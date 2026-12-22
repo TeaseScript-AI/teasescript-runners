@@ -31,7 +31,12 @@
 // the script runs (#5691): the sites per key `code | kind | gate` (the diagnostic's `runCheck`, the gate a sentence as
 // below). `summary` prints each key's sites and packages and the sites per kind; `compare` each key whose sites differ.
 // `warnings` counts every warning of a compile that gave a result, by code and first sentence, its quoted parts
-// `(name)` (`warningSentence`).
+// `(name)` (`warningSentence`): a kind of warning. `summary` prints each kind's sites and packages; `compare` "warnings
+// by kind", before and after, over the packages that planned or gave errors on both sides: how many those are of all,
+// each side's sites, each kind whose sites or packages differ and how many do not. A package one side alone compiled
+// is left out, counted with its warnings, so that a lifted refusal is not read as new warnings; one whose row lacks its
+// warnings on a side (counted before rows held them, or cut off in the screen's walk) is left out and counted too.
+// Where no package is left it says `NO WARNINGS WERE COMPARED`.
 // A sentence is the route's own, with a quoted name replaced by `(name)`; a form is the refused node's kind, a call's
 // with what it calls (a name the language lists), an ask's with its name and the kind of its prefill where it has one
 // (`interactionExpression askForm`, `interactionExpression askInteger prefill stringLiteral`: the AST's `interactionKind`
@@ -54,7 +59,7 @@
 // packages' route, screen or trace differ, how many were analysed on neither side and so are not compared (none on
 // either side: `NOTHING WAS COMPARED`, exit 1), and each package that moved, by its hash: what differs, its route on
 // both sides, and the screen's refusals, the warnings and, with `--gates`, the held gates it lost and gained; warnings
-// are not compared where a side's row was counted before it held them. Each side is a file or a folder, read as `summary`
+// are not compared where a side's row lacks them (above). Each side is a file or a folder, read as `summary`
 // reads them. A row counted before the ask's kind gives an ask the bare form `interactionExpression`, or at an operand
 // only its position: keys apart from the head's (`interactionExpression askForm`). `compare` says so where only one side
 // has a bare form; both sides are counted again with this tool to compare their asks.
@@ -1292,6 +1297,75 @@ function warningKinds(warnings) {
 
 const sorted = (map) => [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 
+const compiledRow = (row) => analysed(row) && ["plan", "errors"].includes(row.route.outcome);
+const holdsWarnings = (row) => compiledRow(row) && row.warnings !== undefined;
+/** Whether a row whose compile gave a plan or errors is without its warnings: an older row, or one cut off. */
+const lacksWarnings = (row) => compiledRow(row) && row.warnings === undefined;
+
+/** Each kind of warning (`warnings`' keys, see the header) among `rows`: its sites and the packages that have it. */
+function warningsByKind(rows) {
+  const kinds = new Map();
+  for (const row of rows)
+    for (const [kind, n] of Object.entries(row.warnings)) {
+      const at = kinds.get(kind) ?? { sites: 0, packages: 0 };
+      kinds.set(kind, { sites: at.sites + n, packages: at.packages + 1 });
+    }
+  return kinds;
+}
+
+const sitesOf = (kinds) => [...kinds.values()].reduce((total, { sites }) => total + sites, 0);
+
+/** `compare`'s warnings by kind (see the header): only packages both sides compiled are counted against each other. */
+function printWarningsByKind(base, head) {
+  const [before, after] = [base, head].map(
+    (rows) => new Map(rows.filter(holdsWarnings).map((row) => [row.name, row])),
+  );
+  const both = [...before.keys()].filter((name) => after.has(name));
+  const [b, h] = [before, after].map((rows) => warningsByKind(both.map((name) => rows.get(name))));
+  const unread = new Set([...base, ...head].filter(lacksWarnings).map((row) => row.name));
+  const alone = [
+    [before, after],
+    [after, before],
+  ].map(([side, other]) =>
+    [...side].filter(([name]) => !other.has(name) && !unread.has(name)).map(([, row]) => row),
+  );
+  const all = new Set([...base, ...head].map((row) => row.name)).size;
+  console.log(
+    "\n## warnings by kind: sites base | head | packages base | head | code and first sentence",
+  );
+  if (both.length === 0)
+    console.log(
+      `NO WARNINGS WERE COMPARED: none of the ${all} packages compiled on both sides with its warnings counted`,
+    );
+  else
+    console.log(
+      `packages compiled on both sides: ${both.length} of ${all}; their warnings: base ${sitesOf(b)}, head ${sitesOf(h)}`,
+    );
+  const kinds = [...new Set([...b.keys(), ...h.keys()])].sort();
+  let alike = 0;
+  for (const kind of kinds) {
+    const [x, y] = [b, h].map((side) => side.get(kind) ?? { sites: 0, packages: 0 });
+    if (x.sites === y.sites && x.packages === y.packages) alike += 1;
+    else
+      console.log(
+        `${[x.sites, y.sites, x.packages, y.packages].map((n) => String(n).padStart(6)).join(" | ")} | ${kind}`,
+      );
+  }
+  if (both.length > 0) console.log(`kinds with the same counts on both sides: ${alike}`);
+  console.log(
+    `packages compiled on one side alone, not compared: ${["base", "head"]
+      .map(
+        (side, at) =>
+          `${side} ${alone[at].length} (${sitesOf(warningsByKind(alone[at]))} warnings)`,
+      )
+      .join(", ")}`,
+  );
+  if (unread.size > 0)
+    console.log(
+      `packages whose row lacks its warnings on a side, not compared: ${unread.size} (count an older side again; a row cut off at its deadline takes a longer one)`,
+    );
+}
+
 /** The rows' deadlines (`count`'s `deadline`, in seconds), each with its packages; `not recorded` before #7024. */
 function deadlinesOf(rows) {
   const deadlines = new Map();
@@ -1366,6 +1440,14 @@ function summary(input) {
     (a, b) => b[1].sites - a[1].sites || (a[0] < b[0] ? -1 : 1),
   ))
     console.log(`${String(sites).padStart(6)} | ${String(packages).padStart(6)} | ${key}`);
+  const byKind = warningsByKind(rows.filter(holdsWarnings));
+  console.log(
+    `\n## warnings by kind, ${sitesOf(byKind)} in the ${rows.filter(holdsWarnings).length} of ${rows.length} packages with their warnings counted: sites | packages | code and first sentence`,
+  );
+  for (const [kind, { sites, packages }] of [...byKind].sort(
+    (a, b) => b[1].sites - a[1].sites || (a[0] < b[0] ? -1 : 1),
+  ))
+    console.log(`${String(sites).padStart(6)} | ${String(packages).padStart(6)} | ${kind}`);
   // (`count --gates`' rows: every gate of the analysis, the first refusal's and those behind it)
   const gates = rows.some((row) => row.gates !== undefined) ? printGates(gatesTally(rows)) : null;
   const reasons =
@@ -1442,10 +1524,6 @@ const more = (sign, what, was = {}, is = {}) =>
     .filter(([key, n]) => n > (is[key] ?? 0))
     .map(([key, n]) => `${sign} ${what} ${key} ×${n - (is[key] ?? 0)}`);
 
-/** Whether a row that has its compile's warnings was counted before rows held them. */
-const lacksWarnings = (row) =>
-  analysed(row) && ["plan", "errors"].includes(row.route.outcome) && row.warnings === undefined;
-
 /**
  * `compare`'s packages that moved, each by its hash: which parts of its row differ (`partsApart` of two rows), its route
  * on both sides, where both sides list gates how many each holds, and what it lost and gained of the screen's refusals,
@@ -1489,7 +1567,7 @@ function printMoved(base, head, partsApart) {
     `\n## packages that moved: package (hash) | what differs | route base → head | held gates base → head | lost (-) and gained (+): the screen's refusals, held gates by site, warnings${
       unread === 0
         ? ""
-        : ` (warnings not compared in ${unread} packages, a side's row counted before rows held them: count that side again)`
+        : ` (warnings not compared in ${unread} packages, whose row lacks them on a side)`
     }`,
   );
   for (const line of lines.sort()) console.log(line);
@@ -1573,6 +1651,7 @@ async function compare(input) {
     const [x, y] = [b.warnings.get(key)?.sites ?? 0, h.warnings.get(key)?.sites ?? 0];
     if (x !== y) console.log(`${String(x).padStart(6)} | ${String(y).padStart(6)} | ${key}`);
   }
+  printWarningsByKind(base, head);
   if (bare[0] !== bare[1])
     console.log(
       `\nthe ${bare[0] ? "base" : "head"}'s rows give an ask the bare form interactionExpression, without its name: count both sides with this tool to compare their asks`,

@@ -48,7 +48,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `compiler-replay.mjs`: a change's or a landing's replay on the queue, its evidence, reading and cleanup.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
 - `protected-names.mjs`: the names no case may declare.
-- `refusal-count.mjs`: the route's refusals over packages per sentence and form.
+- `refusal-count.mjs`: the route's refusals and warnings over packages, by kind.
 - `form-count.mjs`: a syntax form's packages and held entries.
 - `analysis-sites.mjs`: errors by site; answer fields apart.
 - `screen-census.mjs`: each function-place refusal's holder and reasons.
