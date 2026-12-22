@@ -1,0 +1,53 @@
+# One CI run of a landing. Its source is central-queue/github-landing.yml of the agents' tools repository; github_ci.py
+# puts it on the default branch `runs` and is the only one to start it. What a job runs is the files' own:
+# tools/check/github-job.mjs. Everything here is public: the inputs and the logs. No secret, and no artifact.
+name: Landing
+run-name: landing ${{ inputs.id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      id: { required: true, description: "This run's name" }
+      snapshot: { required: true, description: "The commit here that holds the files; its parent holds the base's" }
+      tree: { required: true, description: "The tree id it must have" }
+      jobs: { required: true, description: 'JSON: ["checks","shard-1-of-4", ...], a job for each' }
+      start_by: { required: true, description: "Epoch seconds: a job that begins later runs nothing" }
+
+permissions:
+  contents: read
+
+jobs:
+  job:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20 # github_ci.py's JOB_MINUTES
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(inputs.jobs) }}
+    steps:
+      - name: Begin in time, or not at all
+        env:
+          START_BY: ${{ inputs.start_by }}
+        run: test "$(date +%s)" -le "$START_BY"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.snapshot }}
+          fetch-depth: 2
+          persist-credentials: false
+          show-progress: false
+      - name: Check that these are the files asked for
+        env:
+          TREE: ${{ inputs.tree }}
+        run: test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the job
+        env:
+          JOB: ${{ matrix.job }}
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+        run: node tools/check/github-job.mjs "$JOB"
