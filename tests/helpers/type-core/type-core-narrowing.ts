@@ -1,3 +1,4 @@
+import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import type { CorePass } from "../../../src/type-inference/core/answers.js";
 import { Contract, WrittenDefaults } from "../../../src/type-inference/core/contract.js";
 import {
@@ -61,7 +62,7 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
       // (#1072 R26: captures the indexed program)
       Retained.closure("NestingIndex.operands", (value: PlaceId) => operandsOf(program, value)),
     ),
-    solver: new Solver(program.scope),
+    solver: withWorkRecords(() => new Solver(program.scope)),
     receivingDomain: new ReceivingDomain(),
     writtenDefaults: new WrittenDefaults(program, definitions),
     // (read only by the consumers, which this pass never runs)

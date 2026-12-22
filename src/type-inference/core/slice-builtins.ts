@@ -273,6 +273,15 @@ export const BUILTIN_OPERANDS: Readonly<Record<string, OperandRule>> = Object.fr
       check: { file: "src/runtime/values/list-statistics.ts", function: "numbersOf" },
     },
   ],
+  // (the name of a property of the list's objects, V30 §4)
+  [
+    "randomWeighted.weight",
+    {
+      takes: ["string"],
+      today: ["TSV043"],
+      check: { file: "src/runtime/values/list-statistics.ts", function: "propertyValue" },
+    },
+  ],
   ...[...OTHER_BUILTINS].flatMap(([name, { rules }]) =>
     Object.entries(rules).map(([position, row]) => [`${name}.${position}`, row] as const),
   ),

@@ -295,7 +295,10 @@ export class SliceIndex {
   readonly #store = new Map<Expression, Store>();
   /** The adds of `adds`, for the walk of a call. */
   readonly #adds = new Set<AddCall>();
-  /** Each expression's lexical owner: the statement whose own expressions hold it, or a function for its defaults. */
+  /**
+   * Each expression's lexical owner, a store's target's included: the statement whose own expressions hold it, or a
+   * function for its defaults.
+   */
   readonly #owner = new Map<Expression, Statement>();
   /**
    * Each statement's lexical place, as the walk proves it: at file scope, a block registered there included; or in a
@@ -617,6 +620,7 @@ export class SliceIndex {
           // so do not visit it as a read.
           this.#bySite.set(siteKey(file, statement.target.span), statement.target);
           this.#file.set(statement.target, file);
+          this.#owner.set(statement.target, statement);
           this.#storeOfReceiver.set(statement.target, statement);
           this.#write(statement.target.property.name, file, statement.target.property.span);
           for (const held of operands(statement.target.object))
@@ -631,6 +635,7 @@ export class SliceIndex {
           const key = siteKey(file, statement.target.span);
           if (!this.#bySite.has(key)) this.#bySite.set(key, statement.target);
           this.#file.set(statement.target, file);
+          this.#owner.set(statement.target, statement);
           // an element store reads its receiver and its index
           pending.push({ expression: statement.target.index, store: null });
           pending.push({ expression: statement.target.object, store: null });
@@ -768,9 +773,9 @@ export class SliceIndex {
     return found;
   }
 
-  /** The statement an add stands in, as a statement or a value: its function's declaration for a parameter's default. */
-  public statementOfAdd(add: AddCall): Statement | undefined {
-    return this.#owner.get(add);
+  /** The statement whose own expressions hold `expression`: its function's declaration for a parameter's default. */
+  public statementOf(expression: Expression): Statement | undefined {
+    return this.#owner.get(expression);
   }
 
   /** Whether `expression` stands in a parameter's default, at any depth: its lexical owner is its function's declaration. */
@@ -956,13 +961,21 @@ export function flowNodeAt(
       : answers.graph.expressionAt(site);
 }
 
-/** The `let` that declares each variable of the slice, by its place. */
-export function declarations(answers: Answers, index: SliceIndex): Map<PlaceId, LetStatement> {
+const LETS = new WeakMap<Answers, ReadonlyMap<PlaceId, LetStatement>>();
+
+/** The `let` that declares each variable of the slice, by its place, built once per analysis; `index` is of its files. */
+export function declarations(
+  answers: Answers,
+  index: SliceIndex,
+): ReadonlyMap<PlaceId, LetStatement> {
+  const built = LETS.get(answers);
+  if (built !== undefined) return built;
   const found = new Map<PlaceId, LetStatement>();
   for (const statement of index.lets) {
     const place = answers.at(nodeOf(answers, index, statement))?.place;
     if (place !== null && place !== undefined) found.set(place.id, statement);
   }
+  LETS.set(answers, found);
   return found;
 }
 
@@ -1059,7 +1072,7 @@ export function declaredAt(
     if (parameter !== undefined) return parameter;
     const global = index.globalNamed(root.name);
     if (global !== undefined) return global;
-    const statement = index.statementOfAdd(store);
+    const statement = index.statementOf(store);
     if (statement === undefined) return undefined;
     const variable = index.loopVariableNamed(statement, root.name);
     if (variable !== undefined)

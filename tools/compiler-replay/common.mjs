@@ -172,8 +172,12 @@ export function queue(args) {
   const run = spawnSync("sx-job", args, { encoding: "utf8" });
   if (run.status !== 0)
     throw new Usage(`sx-job ${args[0]} failed: ${run.stderr.trim() || run.stdout.trim()}`);
-  return run.stdout.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
+  return idsIn(run.stdout);
 }
+
+/** The job ids `sx-job` printed, one a line. */
+export const idsIn = (text) =>
+  text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
 /** Git in the checkout `root`, its output trimmed; a `Usage` where it fails. */
 export const gitIn = (root, ...args) => {
@@ -185,10 +189,10 @@ export const gitIn = (root, ...args) => {
 export const git = (...args) => gitIn(ROOT, ...args);
 
 /**
- * The tree of commit `at` with the checkout `root`'s `tests/families/` in its place, tracked, untracked and ignored
- * files alike, written through a scratch index: the checkout's own index and refs are not touched.
+ * The tree of commit `at` with the checkout `root`'s `tests/families/` in its place, and its files `also`, tracked,
+ * untracked and ignored files alike, written through a scratch index: the checkout's own index and refs are not touched.
  */
-export function familiesTree(at, root = ROOT) {
+export function familiesTree(at, root = ROOT, also = []) {
   const scratch = mkdtempSync(path.join(tmpdir(), "families-tree-"));
   const env = { ...process.env, GIT_INDEX_FILE: path.join(scratch, "index") };
   const step = (...args) => {
@@ -198,7 +202,7 @@ export function familiesTree(at, root = ROOT) {
   };
   try {
     step("read-tree", at);
-    step("add", "--all", "--force", "--", path.join("tests", "families"));
+    step("add", "--all", "--force", "--", path.join("tests", "families"), ...also);
     return step("write-tree");
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -234,7 +238,10 @@ export function baselineNameOf(commit) {
   );
   return listedId(list.stdout, (file) => {
     const blob = blobs.get(file);
-    if (blob === undefined) throw new Usage(`${commit} lacks ${file}, which ${INPUTS_LIST} lists`);
+    if (blob === undefined)
+      throw new Usage(
+        `${commit} lacks ${file}, which its ${INPUTS_LIST} lists: write the list there with node tests/families/baseline-inputs.mjs`,
+      );
     return blob;
   });
 }

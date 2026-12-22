@@ -187,4 +187,4 @@ Current proposal sources: [ADR 0004](decisions/0004-expression-engine.md) and
 [`MATH-EXPRESSIONS.md`](MATH-EXPRESSIONS.md).
 
 - Whether the accepted measurement units are built in TeaseScript's own code or through a restricted math.js:
-  [#1169](https://github.com/TeaseScript-AI/teasescript-platform/issues/1169).
+  [#7577](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7577).

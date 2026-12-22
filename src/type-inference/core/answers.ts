@@ -560,15 +560,21 @@ export interface BudgetAnswer {
    * finished; else nothing of it stands and every unit was finished afresh. True without a stop.
    */
   readonly settled: boolean;
-  /** Each consumer read's demand: the work it was the first to compute, against its demand allowance. */
-  readonly demands: readonly ReadWork[];
+  /**
+   * Each consumer read's demand: the work it was the first to compute, against its demand allowance; `null` outside
+   * `withWorkRecords`.
+   */
+  readonly demands: readonly ReadWork[] | null;
   /** Each admission decision's demand, likewise. */
   readonly decisions: readonly DecisionWork[];
-  /** The finished demands with their work. */
-  readonly finished: readonly DemandWork[];
+  /** The finished demands with their work; `null` outside `withWorkRecords`. */
+  readonly finished: readonly DemandWork[] | null;
   /** Facts of the indexes for the identity and mark controls (not work). */
   readonly facts: ContractFacts;
 }
+
+/** The budget's fields captured when the answers are made; the ledger holds the rest (`Answers.budget`). */
+type AnalysisEnd = Omit<BudgetAnswer, "total" | "counts" | "finishing" | "apart">;
 
 export type StopPhase = "setup" | "admission" | "extraction" | "walk" | "publication" | "questions";
 
@@ -620,6 +626,7 @@ export interface Answers {
   /** Whether the ask at `site` is an `askForm` over a dict of toggles, as the collector found it (`SyntaxEvidence`). */
   asksToggleDict(site: SourceSite): boolean;
   readonly dominators: Dominators;
+  /** Each read copies the ledger's totals and counts as they stand; `finished` stays the solver's own list. */
   readonly budget: BudgetAnswer;
   /**
    * The parameters the pass joins (`deferredParameters`) and the results with at least two return or no-value
@@ -662,12 +669,6 @@ export interface Answers {
   waiverAt(site: SourceSite): Waiver | undefined;
   /** The boundaries a checked read's proof relies on (`ReceivingDomain.reservedChecks`), in `publish`'s order. */
   reservedChecks(): readonly ReservedCheck[];
-  /**
-   * `callback` as finishing work counted apart (`WorkLedger.apart`), in the budget's `apart` and never its total.
-   */
-  apart<T>(callback: () => T): T;
-  /** `budget`'s total and counts brought up to the ledger once the compile's questions charged it (`asked`). */
-  countQuestions(): void;
   /**
    * The value at `node`, or a storing statement's place; `null` at a parenthesized group, whose value its inner
    * expression holds (`flowNodeAt` unwraps). `place` is `null` where no binding holds the value. The items are its
@@ -756,13 +757,12 @@ export interface Answers {
   requirement(id: PlaceId, path: readonly string[]): TypeTerm | null;
   /**
    * The name a fix's kept variable takes (`keptVariableName`): chosen once per program and base, its survey and
-   * selection charged as a shared build, to the analysis's total and to no demand, its budget then
-   * counted again.
+   * selection charged as a shared build, to the analysis's total and to no demand.
    */
   keptName(base: string): string;
   /**
    * Counts `units` of a message's work over the source (`MessageSource.landing` and `owner`) as a shared build,
-   * to the analysis's total and to no demand, its budget then counted again.
+   * to the analysis's total and to no demand.
    */
   messageWork(units: number): void;
   /** The occurrence answer at a path step below a value: a collection's `element`, a dict's `entry`, a property. */
@@ -910,13 +910,18 @@ function analysedCore(
   // (whether the analysis runs under a table: its passes and later questions are the speculative attempt's)
   let speculative = false;
   let reserved: Reservations = NO_RESERVATIONS;
+  // (one list for the reservation and the passes: a reserved cell's store has no receiver that selects, and what the
+  // reservation adds to the constraints is no store)
+  let foundSelecting: readonly SelectingStore[] | undefined;
+  const selectingOnce = (): readonly SelectingStore[] =>
+    (foundSelecting ??= selectingStores(program));
   try {
     program.index(
       index !== undefined && mayReserve(index, program.globals)
         ? reserveRequest(
             program,
             index,
-            () => selectingStores(program).map((store) => store.into),
+            () => selectingOnce().map((store) => store.into),
             (decided) => (reserved = decided),
           )
         : undefined,
@@ -944,7 +949,7 @@ function analysedCore(
     // the next starts with every stopped key stopped, once per rejected set (accepted record r4-180)
     let cycling: ReadonlySet<number> = new Set();
     const sets: ReadonlyMap<number, ReadonlySet<Key>>[] = [rejected];
-    const selecting = selectingStores(program);
+    const selecting = selectingOnce();
     const used = new Set<string>();
     for (let last = false; ;) {
       const [passRejected, passTargets] = [rejected, targets];
@@ -1352,8 +1357,7 @@ class CoreAnswers implements Answers {
   readonly ownsAny: boolean;
   readonly speculative: boolean;
   readonly dominators: Dominators;
-  /** As the analysis left it, and again after a shared build its questions made (`#counted`). */
-  budget: BudgetAnswer;
+  readonly #end: AnalysisEnd;
   readonly deferred: {
     readonly parameters: readonly PlaceId[];
     readonly results: readonly PlaceId[];
@@ -1457,19 +1461,26 @@ class CoreAnswers implements Answers {
     this.diagnostics = program.work.apart(() =>
       this.diagnostics.map((diagnostic) => consumers.withFacts(diagnostic)),
     );
-    this.budget = {
-      total: program.work.total,
+    this.#end = {
       allowance: program.work.allowance,
-      counts: program.work.counts(),
       exhausted,
-      finishing: program.work.finishing,
-      apart: program.work.apartCounts(),
       stoppedIn,
       settled: exhausted === null || consumers.settled,
       demands: consumers.reads,
       decisions: consumers.decisions,
       finished: pass.solver.demandWork(),
       facts: factsOf(pass.contract.facts),
+    };
+  }
+
+  public get budget(): BudgetAnswer {
+    const { work } = this;
+    return {
+      ...this.#end,
+      total: work.total,
+      counts: work.counts(),
+      finishing: work.finishing,
+      apart: work.apartCounts(),
     };
   }
 
@@ -1529,7 +1540,6 @@ class CoreAnswers implements Answers {
         work.spender = spender;
       }
       names.set(base, name);
-      this.#counted();
     }
     return name;
   }
@@ -1543,19 +1553,6 @@ class CoreAnswers implements Answers {
     } finally {
       work.spender = spender;
     }
-    this.#counted();
-  }
-
-  /** The budget again after a shared build the answers' questions made (`keptName`, `messageWork`). */
-  #counted(): void {
-    const { work } = this.#pass.program;
-    this.budget = {
-      ...this.budget,
-      total: work.total,
-      counts: work.counts(),
-      finishing: work.finishing,
-      apart: work.apartCounts(),
-    };
   }
 
   public accessStep(access: PropertyAccessExpression): ResolvedStep {
@@ -1792,19 +1789,6 @@ class CoreAnswers implements Answers {
 
   public reservedChecks(): readonly ReservedCheck[] {
     return this.#pass.receivingDomain.reservedChecks;
-  }
-
-  public apart<T>(callback: () => T): T {
-    try {
-      return this.#pass.program.work.apart(callback);
-    } finally {
-      this.#counted();
-    }
-  }
-
-  public countQuestions(): void {
-    const work = this.#pass.program.work;
-    this.budget = { ...this.budget, total: work.total, counts: work.counts() };
   }
 
   #admitted(id: PlaceId, path: readonly string[], term: TypeTerm | null): AdmittedType {

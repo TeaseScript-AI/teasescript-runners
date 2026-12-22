@@ -302,13 +302,10 @@ class QuestionsStopped extends Error {
 }
 
 /**
- * #1837: the oracle's own questions to a finished analysis, each run apart (`Answers.apart`: finishing work, which never
- * stops the analysis nor counts to its allowance) and metered on their own. They stop (`QuestionsStopped`) at the
- * question after which the units they spent pass the bound: the program's allowance plus K per cell returned so far
- * (`withQuestionBound`); or where `QUESTION_BYTES_PER_CELL` per cell returned passes their room in the heap
- * (`memory`), so that they end before V8 runs out of it. Checked between questions, so no question is cut midway; the
- * families runner's limit bounds one question's own cost. A question that passes the read-depth limit or the analysis's work (a decision's restart)
- * stops them there too. Each publication's questions are one meter (`questionWork`).
+ * #1837: the oracle's questions to a finished analysis, each run apart (`WorkLedger.apart`), one meter a publication.
+ * They stop (`QuestionsStopped`) between two questions, once their units pass the program's allowance plus K per cell
+ * returned (`withQuestionBound`) or their cells the room in the heap (`QUESTION_BYTES_PER_CELL`), before V8 runs out;
+ * the families runner's limit bounds one question's own cost.
  */
 export class Questions {
   #units = 0;
@@ -322,20 +319,18 @@ export class Questions {
 
   /** `question`'s answer, asked apart, with its cells (`cells`) counted: `QuestionsStopped` past the bound. */
   public ask<T>(answers: Answers, question: () => T, cells: (answer: T) => number): T {
-    // (the budget's record is brought up to date by each `apart`: what came between two questions is not theirs)
-    answers.apart(() => undefined);
-    const before = answers.budget.finishing;
+    const before = answers.work.finishing;
     let answer: T;
     try {
-      answer = answers.apart(question);
+      answer = answers.work.apart(question);
     } catch (error) {
       if (!(error instanceof BudgetExhausted)) throw error;
       throw new QuestionsStopped(error.limit === "read-depth" ? "read-depth" : "questions");
     }
-    this.#units += answers.budget.finishing - before;
+    this.#units += answers.work.finishing - before;
     this.#cells += cells(answer);
     questionsSoFar = { units: this.#units, cells: this.#cells };
-    const allowance = questionBound.allowance ?? answers.budget.allowance;
+    const allowance = questionBound.allowance ?? answers.work.allowance;
     if (this.#units > allowance + questionBound.perCell * this.#cells)
       throw new QuestionsStopped("questions");
     if (QUESTION_BYTES_PER_CELL * this.#cells > this.#room) throw new QuestionsStopped("memory");
@@ -545,7 +540,7 @@ export function replayAnswer(items: readonly Item[]): string {
  */
 export function settledAnswers(pass: CorePass): Map<string, string> {
   const answers = new Map<string, string>();
-  for (const { key } of pass.solver.demandWork())
+  for (const { key } of pass.solver.demandWork()!)
     answers.set(
       key,
       (pass.solver.answer(key) ?? [])

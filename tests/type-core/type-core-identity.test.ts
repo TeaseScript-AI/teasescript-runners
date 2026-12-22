@@ -451,6 +451,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     2,
     "values: a read's projection links through their parentheses, charged before its answer (`answerAt`)",
   ],
+  "core/check-result/argument-values.ts": [
+    1,
+    "values: an argument, down to the list or set written there (`elementsOf`)",
+  ],
   "core/check-result/call-items.ts": [
     5,
     "place: the add's receiver (P2); values: its batch and the helper's parameter reads, guard and returned batch (#6475)",
@@ -502,7 +506,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/check-result/media-values.ts": [1, "values: a play's `repeat:` written `true`"],
   "core/check-result/operand-errors.ts": [
-    6,
+    5,
     "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands",
   ],
   "core/check-result/otherwise.ts": [4, "values: a fallback's read and its literals"],
@@ -519,8 +523,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a comparison's operand read for the `.length` of a list known empty; `unwrapped` itself, each parenthesis charged",
   ],
   "core/check-result/runtime-plan.ts": [
-    11,
-    "values: a load's key, a selected literal, a stored argument's or default's whole value, a loop's iterable, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
+    7,
+    "values: a load's key, a stored argument's or default's whole value, a loop's iterable, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
   ],
   "core/check-result/single-call-join.ts": [
     7,
@@ -608,7 +612,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a store's value, whether it is a text with an interpolation (`storesInterpolation`)",
   ],
-  "core/narrowing/route-entries.ts": [7, "values: a read's root, literals, a transfer's script"],
+  "core/narrowing/route-entries.ts": [4, "values: a read's root, a transfer's script"],
   "core/narrowing/route-holding.ts": [3, "places: a store's target chain (P1); a callee's value"],
   "core/narrowing/route-tests.ts": [
     4,
@@ -632,13 +636,13 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read or division (`checkedForm`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
   ],
   "core/slice-syntax.ts": [
-    7,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askBooleans`' lists written in place (`booleansLengthRefusal`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
+    6,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
   ],
   // (a choice's labelled and plain list elements are unwrapped in one helper, `elementOperands`)
   "core/slice-syntax/operand-rules.ts": [
-    19,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteralPrefill`), `askForm`'s fields, descriptors and options written in place (`fieldsOperands`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a written list's texts (`writtenTexts`), an image filter's list written in place (`imageFilter`), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
+    17,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteralPrefill`), `askForm`'s fields, descriptors and options written in place (`fieldsOperands`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
   ],
   "core/slice-syntax/positions.ts": [
     1,

@@ -292,6 +292,7 @@ export const UNSELECTED_READERS = {
     "the refusals a listed body's child processes write to a temporary file under TEASESCRIPT_LISTED=refusals",
   "tests/helpers/frozen-files.ts": "the frozen files under tests/ its callers name",
   "tests/helpers/bridge/frozen-record.ts": "the frozen records under tests/ its callers name",
+  "tests/families-runner/families-base-record.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-differential.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-stored-lines.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-runner-compare.test.ts": "what it writes in a temporary tree",
