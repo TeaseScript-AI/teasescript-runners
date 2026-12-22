@@ -20,7 +20,7 @@ jobs:
   job:
     name: ${{ matrix.job }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # github_ci.py's JOB_MINUTES
+    timeout-minutes: 75 # github_ci.py's JOB_MINUTES
     strategy:
       fail-fast: false
       matrix:
