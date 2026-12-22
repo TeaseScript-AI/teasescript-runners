@@ -34,7 +34,6 @@ import {
   copiesPlayerProfile,
   projectSpeakerNames,
   sessionDeclarations,
-  speakerStoreTarget,
 } from "../../project-globals.js";
 import {
   BUILT_IN_VALUES,
@@ -465,6 +464,8 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
           return walk([node.value]);
         case "own property":
           return refuse(node.target.span, "a store into a speaker's own property");
+        case "compound":
+          return refuse(node.span, "a compound store into a speaker's field");
         case null:
           return walk([node.target.object, node.value]);
       }
@@ -585,13 +586,13 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   rangeExpression: modelled((node) => expressionChildren(node)),
   interactionExpression: {
     row: "modelled",
-    // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits and an `askForm`'s fields as their check
-    // admits; its parts in evaluation order, `askParts`: options, presentation, question, `hint:` and `prefill:` as
-    // written, or the named arguments; `as` names its speaker by an identifier, not walked)
+    // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits, an `askBooleans`' lists and an `askForm`'s
+    // fields as their checks admit; its parts in evaluation order, `askParts`: options, presentation, question, `hint:`
+    // and `prefill:` as written, or the named arguments; `as` names its speaker by an identifier, not walked)
     visit: (node) =>
       !SLICE_ASKS.has(node.interactionKind) || !askPrefillAdmitted(node)
         ? refuse(node.span, "this ask")
-        : (formRefusal(node) ?? walk([...askParts(node)])),
+        : (booleansLengthRefusal(node) ?? formRefusal(node) ?? walk([...askParts(node)])),
   },
   // (a say value's operands as the statement's; its value, the message handle, the analysis takes only where the route
   // answers it, `HANDLE_POSITIONS`)
@@ -652,18 +653,20 @@ function globalNames(files: readonly CoreFile[]): ReadonlySet<string> {
 }
 
 /**
- * A store through a speaker's name, in parentheses too (`speakerStoreTarget`, #2819): `field`, into a built-in field,
- * `=` or compound, judged by its domain; `own property`; `null` otherwise, which the row walks. The gate publishes a
- * `speakerField` operand diagnostic only of a `field` store (`outsideAnswers`). No variable or parameter bears a
- * speaker's name: today's checker refuses that first, TSV001.
+ * A store through a speaker's name as written (#2819): `field`, `=` into a built-in field, judged by its domain;
+ * `own property`; `compound` into a built-in field; `null` otherwise (a receiver in parentheses too), which the row
+ * walks. The gate publishes a `speakerField` operand diagnostic only of a `field` store (`outsideAnswers`). No variable
+ * or parameter bears a speaker's name: today's checker refuses that first, TSV001.
  */
 export function speakerStore(
   store: AssignmentStatement,
   speakers: ReadonlySet<string>,
-): "field" | "own property" | null {
-  const target = speakerStoreTarget(store, speakers);
-  if (target === null) return null;
-  return SPEAKER_FIELD_DOMAINS.has(target.property.name) ? "field" : "own property";
+): "field" | "own property" | "compound" | null {
+  if (store.target.kind !== "propertyAccessExpression") return null;
+  const { object, property } = store.target;
+  if (object.kind !== "identifier" || !speakers.has(object.name)) return null;
+  if (!SPEAKER_FIELD_DOMAINS.has(property.name)) return "own property";
+  return store.operator === "=" ? "field" : "compound";
 }
 
 /**
@@ -951,6 +954,30 @@ function importPrefillAdmitted(node: ImportTextExpression): boolean {
     return true;
   const prefill = unwrapped(written);
   return prefill.kind === "stringLiteral";
+}
+
+/**
+ * An `askBooleans` whose lists, written in place, have lengths it does not take (V30 §20: one non-zero length), refused
+ * at the list: `texts:` when it is empty, else `prefill:` when empty or of another length; `null` for any other ask.
+ */
+function booleansLengthRefusal(ask: InteractionExpression): Visit | null {
+  if (ask.interactionKind !== "booleans") return null;
+  const list = (name: string) => {
+    const value = ask.formArguments.find((argument) => argument.name.name === name)?.value;
+    const written = value === undefined ? undefined : unwrapped(value);
+    return written?.kind === "listLiteral" ? written : null;
+  };
+  const texts = list("texts");
+  const prefill = list("prefill");
+  if (texts !== null && texts.elements.length === 0)
+    return refuse(texts.span, "this list, of a length askBooleans does not take");
+  if (
+    prefill !== null &&
+    (prefill.elements.length === 0 ||
+      (texts !== null && prefill.elements.length !== texts.elements.length))
+  )
+    return refuse(prefill.span, "this list, of a length askBooleans does not take");
+  return null;
 }
 
 /**

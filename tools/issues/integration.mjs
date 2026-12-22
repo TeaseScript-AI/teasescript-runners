@@ -199,9 +199,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds), push the branch, open the pull request
-          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
-          pictures that are only not there yet, as where main moved since check, refuse nothing: it asks the queue for
-          them as check does, or takes the job that runs, names it on its last line and goes on, and land judges them)
+          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them)
           A rerun of the list after a red CI run takes over its open pull request, whose head is the branch's tip and
           whose commits beyond main are the ones its body records, each of a change of LIST: it rebuilds the branch on
           main's tip, pushes it with a lease on that head and rewrites the pull request's title and body, so that the
@@ -673,8 +671,8 @@ const oneLineOf = (text) => {
 
 /**
  * The screens of a landing (#7503; `commits` on `main`, in order), as USAGE's check describes them; with `submit`,
- * missing pictures are asked of the queue. `lines` and `kinds` (where its rows change) go per change; `job` takes
- * missing pictures, `coming` is the refusal that says only that, `parted` that of the pictures there that differ.
+ * missing pictures are asked of the queue. `{ lines, landing, refusals, kinds, page, job }`: a line per change and one
+ * for the landing, per change the kind of its line where its rows change, and the queue job that takes missing pictures.
  */
 async function screensOf(ctx, list, changes, commits, main, submit) {
   const git = (args, input) => ctx.git(args, {}, input);
@@ -714,25 +712,13 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
     const parts = whole(run) ? outstanding(ctx.screens, run, listAt(git, tip)) : undefined;
     if (parts?.names.length === 0) [result, reviewed] = [run, change];
   }
-  if (!whole(result)) result = picturesOf(ctx, list, main, tip, inputs, submit) ?? result;
-  const differing = (names, page) =>
-    `what lands: ${names.length} pictures differ from its approved rows (${names.join(", ")}): ` +
-    `${page}; the change that alters them records them: screens.mjs run --pull N, then record --pull N ` +
-    `in a checkout of its head, or each change of the list alone where they differ only together`;
+  if (submit && (result === undefined || Object.values(result.pictures).includes(null)))
+    result = picturesOf(ctx, list, main, tip, inputs);
   let page;
   let job;
-  let coming;
-  let parted;
   if (result?.why !== undefined) {
     refusals.push(`what lands: ${result.why}`);
     job = result.job;
-    if (job !== undefined) {
-      coming = `what lands: ${result.why}`;
-      // (a set that lacks a state, which the queue takes again)
-      const some = readResult(ctx.screens, inputs);
-      const { names } = some ? outstanding(ctx.screens, some, listAt(git, tip)) : { names: [] };
-      if (names.length > 0) parted = differing(names, some.page);
-    }
     result = undefined;
   } else if (result === undefined)
     refusals.push(
@@ -747,7 +733,12 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       refusals.push(
         `what lands: ${failed.length} states not pictured (${failed.join(", ")}): ${page}; check LIST takes them again`,
       );
-    if (names.length > 0) refusals.push(differing(names, page));
+    if (names.length > 0)
+      refusals.push(
+        `what lands: ${names.length} pictures differ from its approved rows (${names.join(", ")}): ` +
+          `${page}; the change that alters them records them: screens.mjs run --pull N, then record --pull N ` +
+          `in a checkout of its head, or each change of the list alone where they differ only together`,
+      );
     if (shown.missing.length > 0)
       refusals.push(
         `what lands: the page lacks main's approved pictures of ${shown.missing.join(", ")}, not kept on this host: ${page}`,
@@ -793,16 +784,16 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       ? `screens of what lands: ${reviewed === undefined ? "pictured" : `the pictures of ${reviewed.key}'s review at ${short(reviewed.head)}, taken`} ` +
         `by queue job ${result.job}, against main ${short(main)}: ${page}`
       : "screens of what lands: none taken";
-  return { lines, landing, refusals, kinds, page, job, coming, parted };
+  return { lines, landing, refusals, kinds, page, job };
 }
 
 /**
  * The pictures' result for `tip` (inputs `inputs`): the newest queue job of this landing check, by submission (the
  * queue lists by state: #7589), that ended with every state pictured; a newer one that pictured fewer (a timeout)
  * is no reading, so an older whole set stands. Else `{ why, job }`: why there is none yet and the job that takes them,
- * newly queued where none runs; without `submit`, undefined there, or only why where one that ended took none.
+ * newly queued where none runs.
  */
-function picturesOf(ctx, list, main, tip, inputs, submit) {
+function picturesOf(ctx, list, main, tip, inputs) {
   const campaign = `landing-screens-${list.branch.replace(/^integration\//u, "")}`;
   const name = `screens-${inputs.slice(0, 12)}`;
   const listed = spawnSync(
@@ -869,10 +860,6 @@ function picturesOf(ctx, list, main, tip, inputs, submit) {
       why: `${again}its pictures, queue job ${running}, have not ended: check again once they have`,
       job: running,
     };
-  if (!submit)
-    return again === ""
-      ? undefined
-      : { why: `${again}integration.mjs check LIST asks the queue for them again` };
   try {
     const id = submitPictures(
       ctx.env,
@@ -1192,34 +1179,6 @@ function heldChain(ctx, changes, commits) {
   return same ? commits : undefined;
 }
 
-/** The line of `assemble` that names the queue job of the pictures land will judge. */
-const picturesAsked = (job) =>
-  `the pictures of what lands, queue job ${job}, have not ended: land judges them\n`;
-/** That job, in what `assemble` said. */
-export const askedPictures = (said) =>
-  /^the pictures of what lands, queue job (\S+), have not ended/mu.exec(said)?.[1];
-
-/**
- * What the screens of `commits`, which assemble pushes or has pushed, refuse, and the line it ends with, `asked`, where
- * their pictures are only not there yet: main can move between check, which asks the queue for them, and the turn.
- */
-async function screensBeforePush(ctx, list, changes, commits, main) {
-  // (not --dry-run, which land-chain runs before check, whose run asks the queue for the pictures)
-  if (ctx.dryRun) return { refusals: [], asked: "" };
-  const { refusals, job, coming, parted } = await screensOf(
-    ctx,
-    list,
-    changes,
-    commits,
-    main,
-    true,
-  );
-  return {
-    refusals: refusals.flatMap((why) => (why === coming ? (parted ?? []) : why)),
-    asked: coming === undefined ? "" : picturesAsked(job),
-  };
-}
-
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
   const refusals = await inspect(ctx, changes, main);
@@ -1230,12 +1189,9 @@ async function assemble(ctx, list, changes) {
   if (refusals.length > 0) return { refusals };
   if (earlier.held !== undefined) {
     const unadopted = unadoptable(ctx, list, main, earlier.tip);
-    if (unadopted !== undefined) return { refusals: [unadopted] };
-    const { refusals, asked } = await screensBeforePush(ctx, list, changes, earlier.held, main);
-    if (refusals.length > 0) return { refusals };
-    const rewritten = await rewriteBody(ctx, list, changes, earlier);
-    ctx.out.write(asked);
-    return rewritten;
+    return unadopted === undefined
+      ? rewriteBody(ctx, list, changes, earlier)
+      : { refusals: [unadopted] };
   }
   const built = build(ctx, changes, main);
   if (built.refusal !== undefined) return { refusals: [built.refusal] };
@@ -1248,9 +1204,12 @@ async function assemble(ctx, list, changes) {
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
   if (unadopted !== undefined) return { refusals: [unadopted] };
-  const shas = built.commits.map(({ sha }) => sha);
-  const screens = await screensBeforePush(ctx, list, changes, shas, main);
-  if (screens.refusals.length > 0) return { refusals: screens.refusals };
+  // (not --dry-run, which land-chain runs before check, whose run asks the queue for the pictures)
+  if (!ctx.dryRun) {
+    const commits = built.commits.map(({ sha }) => sha);
+    const screens = await screensOf(ctx, list, changes, commits, main, false);
+    if (screens.refusals.length > 0) return { refusals: screens.refusals };
+  }
   const { pull, tip } = earlier;
   const body = pullBody(list, built.commits);
   if (ctx.dryRun) {
@@ -1282,7 +1241,7 @@ async function assemble(ctx, list, changes) {
     });
   ctx.out.write(
     `${describe(built.commits)}#${shown.number} ${shown.html_url ?? `${repositoryUrl(ctx.forge)}/pulls/${shown.number}`}` +
-      `${pull === undefined ? "" : `, rebuilt from ${tip}`}\n${screens.asked}`,
+      `${pull === undefined ? "" : `, rebuilt from ${tip}`}\n`,
   );
   return {};
 }

@@ -803,7 +803,7 @@ test("askBooleans asks with one toggle per text and returns their states in orde
       'let a = askBooleans(texts: ["A"], prefill: [true], cancel: "Back")\nlet b: boolean[] = a',
     ),
     [
-      "'a' must be checked for null before it is used here: 'askBooleans' on line 1 can give null. Check that 'a' is not null first, or give a fallback of the same type with 'otherwise'.",
+      "'b' is declared as boolean[], so it cannot start as a list (boolean[]) or null. Check it first: if a != null { ... }, or give a fallback: a otherwise ...",
     ],
   );
   // Lists of different lengths that the compiler cannot see fail when the form opens.

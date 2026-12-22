@@ -1,28 +1,6 @@
 import type { Answers } from "../answers.js";
 import type { FlowNode } from "../flow-graph.js";
 
-const LIVE = new WeakMap<Answers, ReadonlySet<FlowNode>>();
-
-/**
- * The nodes a way over the flow graph's live edges reaches from their region's entry, startup's included, once per
- * analysis; a call whose callee never returns ends its way, where `reachedNodes` goes on past it.
- */
-export function liveNodes(answers: Answers): ReadonlySet<FlowNode> {
-  const built = LIVE.get(answers);
-  if (built !== undefined) return built;
-  const { graph } = answers;
-  const live = new Set(graph.regions.map((region) => region.entry));
-  const pending = [...live];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop())
-    for (const next of graph.successors(node))
-      if (!live.has(next) && !graph.isDeadEdge(node, next)) {
-        live.add(next);
-        pending.push(next);
-      }
-  LIVE.set(answers, live);
-  return live;
-}
-
 /**
  * The nodes a way over the flow graph's live edges reaches from the entry of every region but startup and from every
  * label, which a `goto` can reach whatever comes before it; a call counts as returning, also of a callee that never

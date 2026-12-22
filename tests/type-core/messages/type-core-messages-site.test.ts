@@ -1,6 +1,5 @@
 // A fix's site: the property it names, its landing and owner, and the work of the walk that finds them.
 
-import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compileProject } from "../../../src/compiler.js";
@@ -436,9 +435,8 @@ test("a message's walk and owner index charge their work, to the analysis and no
   const compiled = (k: number, charging: boolean) => {
     const program = `${Array.from({ length: k }, (_, at) => `let w${at} = {inner: [{volume: 5}, hostValue].random}\n`).join("")}exit\n`;
     const request = coreRequest([{ path: "main.tease", source: program }])!;
-    const answers = withWorkRecords(() => analyseCore(request));
+    const answers = analyseCore(request);
     const before = answers.budget;
-    assert.ok(before.demands !== null);
     // (the records as the analysis left them, copied: the budget's lists are the answers' own, #1730)
     const [demands, decisions] = [
       structuredClone(before.demands),

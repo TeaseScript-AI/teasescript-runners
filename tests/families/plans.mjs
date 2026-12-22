@@ -1,6 +1,6 @@
 // node tests/families/plans.mjs <base tree> <head tree> <set> [--shard i/N] [--out f.jsonl] [--stops] [--demands 16,64]
 //   [--limit n] [--units 4] [--timeout 1800] [--ready <seconds>] [--memory 2048] [--only names.json] [--work-differs]
-//   [--plan <plan.json>] [--base-record <plans.jsonl>]
+//   [--plan <plan.json>]
 // node tests/families/plans.mjs <base tree> <head tree> corpus --shard 0/N --owed
 // node tests/families/plans.mjs summary <records>... [--list 40]
 // `--owed` runs nothing: it writes the units the corpus owes, each shard's by the selection a run makes, as JSON lines
@@ -45,10 +45,6 @@
 // where a worker compiling a source posts anything but a run, a run past the limit or that source's record; none of
 // these is recorded. The gate holds against a tree that fails to load, throws, ends, is slow or has a wrong table, not
 // against tree code that posts on the worker's port.
-// `--base-record`, for a corpus shard run whole and unstopped: the base's runs are read from this record of an earlier
-// run where it fits (`base-record.mjs`), and the head runs alone, under the whole `--memory` and `--timeout`; the
-// record written has the rows a run of both trees writes, and its header's `read` names the job read. Where the record
-// does not fit, `read` says why and both trees run, as they do where there is no such file.
 // `summary` classifies the records per set, source and mode (`modes`, each with its demand, stop and questions runs):
 // identical; work only (the plan, the diagnostics, the error and the questions equal, the charge trace not); a question
 // sequence apart; a publication difference; at a demand allowance apart, each row in the same one class and named by
@@ -63,10 +59,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, realpathSync, truncateSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { setFlagsFromString } from "node:v8";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { comparedOf, helpersOf } from "./baseline-key.mjs";
-import { SET_LIMITS, readBase, readText, runnerId, setKey } from "./base-record.mjs";
+import { comparedOf } from "./baseline-key.mjs";
 import { classOf, summarize } from "./plans-summary.mjs";
 import { planRead, slotFault } from "./coverage.mjs";
 import { corpusRead, unitsOf } from "./units.mjs";
@@ -131,19 +125,14 @@ if (isMainThread && process.argv[2] === "summary") {
     refused(`--shard ${option("--shard")} is no shard i/N with 0 <= i < N`);
   const out = option("--out");
   const limit = option("--limit") === undefined ? Infinity : Number(option("--limit"));
-  const units = option("--units") === "none" ? null : Number(option("--units") ?? SET_LIMITS.units);
+  const units = option("--units") === "none" ? null : Number(option("--units") ?? 4);
   if (units !== null && !(Number.isInteger(units) && units > 0))
     refused(`--units ${option("--units")} is no positive whole multiple of the allowance, or none`);
-  const seconds = Number(option("--timeout") ?? SET_LIMITS.timeout);
+  const seconds = Number(option("--timeout") ?? 1800);
   // (a fresh worker's wait to load and check both trees: the safety net, unless a test that shortens the net gives its own)
   const ready = Number(option("--ready") ?? seconds);
   if (!(ready >= 0)) refused(`--ready ${option("--ready")} is no count of seconds`);
-  const memory = Number(option("--memory") ?? SET_LIMITS.memory);
-  if (!(Number.isSafeInteger(memory) && memory > 0))
-    refused(`--memory ${option("--memory")} is no positive whole count of MB`);
-  // (an old space in `NODE_OPTIONS`, which the queue sets from each job's cap, is V8's own flag and overrides a worker's
-  // `resourceLimits`: set here, the flag gives every worker the old space the header records)
-  setFlagsFromString(`--max-old-space-size=${memory}`);
+  const memory = Number(option("--memory") ?? 2048);
   const demands = (option("--demands") ?? "").split(",").filter(Boolean).map(Number);
   const stops = rest.includes("--stops");
   let sources;
@@ -212,8 +201,6 @@ if (isMainThread && process.argv[2] === "summary") {
     trees: [comparedOf(baseRoot), comparedOf(headRoot)],
     cases: given === "corpus" ? corpusRead().digest : null,
     plan: null,
-    run: { runner: runnerId(), helpers: [helpersOf(baseRoot), helpersOf(headRoot)] },
-    read: null,
   };
   // `--plan`: the replay's plan (`plan.mjs`), which `slotFault` holds this run's slot to before any source runs
   if (rest.includes("--plan") && (option("--plan") ?? "--").startsWith("--"))
@@ -236,29 +223,6 @@ if (isMainThread && process.argv[2] === "summary") {
     );
     if (fault !== undefined) refused(`--plan ${option("--plan")}: ${fault}`);
     header.plan = { digest: read.digest, part: "set", slot };
-  }
-  let baseRuns = null;
-  if (rest.includes("--base-record")) {
-    const file = option("--base-record") ?? "--";
-    if (file.startsWith("--")) refused("--base-record names no record");
-    if (given !== "corpus" || only !== null || limit !== Infinity || stops || demands.length > 0)
-      refused(
-        "--base-record reads a whole corpus shard: drop --only, --limit, --stops and --demands",
-      );
-    const found = await readBase("set", file, async () => {
-      const host = await import(
-        pathToFileURL(path.join(distOf(baseRoot), "tests", "helpers", "type-core-held-host.js"))
-          .href
-      );
-      return {
-        key: setKey(header),
-        tree: { ...header.trees[0], helpers: header.run.helpers[0] },
-        places: indices.map((index) => [sources[index].name, sources[index].key]),
-        modes: host.HELD_MODES.map((mode) => mode.name),
-      };
-    });
-    baseRuns = found.rows;
-    header.read = found.read;
   }
   const done = new Map();
   const kept =
@@ -372,7 +336,7 @@ if (isMainThread && process.argv[2] === "summary") {
     await started.terminate().catch(() => {});
     return refused(`the trees could not be compared: ${loaded}`);
   };
-  for (const [at, index] of indices.entries()) {
+  for (const index of indices) {
     const source = sources[index];
     const group = done.get(placed(source));
     const again = group?.rows[group.next];
@@ -436,7 +400,7 @@ if (isMainThread && process.argv[2] === "summary") {
       }
       current.on("message", onMessage).on("error", onError).on("exit", onExit);
       arm();
-      current.postMessage({ index, stored: baseRuns?.[at] });
+      current.postMessage(index);
     });
     if (record.stray !== undefined) {
       await worker.terminate().catch(() => {});
@@ -456,10 +420,10 @@ if (isMainThread && process.argv[2] === "summary") {
   await worker?.terminate();
   summary.seconds = Math.round((performance.now() - started) / 1000);
   if (out !== undefined) {
-    begun().close({ ...summary, began: kept.header === null });
+    begun().close(summary);
     framed.end(null);
   }
-  console.log(JSON.stringify({ ...summary, ...unstopped, ...readText(header.read) }));
+  console.log(JSON.stringify({ ...summary, ...unstopped }));
   process.exitCode =
     summary.differing === workRows &&
     summary.stalled === 0 &&
@@ -766,8 +730,7 @@ if (isMainThread && process.argv[2] === "summary") {
     : null;
   // (loaded and checked: the runner hands this worker its first source only now)
   if (!refused) parentPort.postMessage({ ready: true });
-  // (`stored`: the base's natural compile of the source by its mode's name, read from an earlier run's record)
-  parentPort.on("message", ({ index, stored }) => {
+  parentPort.on("message", (index) => {
     if (refused) return;
     const unit = sources[index];
     const record = {
@@ -779,7 +742,7 @@ if (isMainThread && process.argv[2] === "summary") {
       modes: [],
     };
     for (const [mode, headMode] of modes) {
-      const b = stored?.[mode.name] ?? compile(base, unit, mode);
+      const b = compile(base, unit, mode);
       const h = compile(head, unit, headMode);
       record.runs += 1;
       const entry = { mode: mode.name, base: b, head: h, same: same(b, h) };

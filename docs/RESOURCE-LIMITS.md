@@ -214,7 +214,7 @@ analysis is refused with one `TSC012` error and no plan (#2801).
 
 Past any of these the analysis publishes nothing, on the core's own route (`analyseCore` throws `TypeAnalysisRefused`;
 the value depth, the candidate route's alone, excepted) and in a compile (`TSC012`, no plan). The coordinator's records
-of how a stop behaved (#2116, #1938, #2497, #2216, #2231, #2184, #2236, #2183) and #1526's decision 2 for what
+of how a stop behaved (#2116, #1938, #1072, #2497, #2216, #2231, #2184, #2236, #2183) and #1526's decision 2 for what
 the candidate could publish after a stop are history, in this document's history before #2801.
 
 ### Accepted work products under the allowance

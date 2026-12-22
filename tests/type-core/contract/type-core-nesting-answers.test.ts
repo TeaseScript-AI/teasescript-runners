@@ -4,7 +4,7 @@ import test from "node:test";
 import { compileProjectWithBackend } from "../../../src/compiler.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { coreOutcome } from "../../../src/type-inference/core/backend.js";
-import { withTestAllowance, withWorkRecords } from "../../../src/type-inference/core/budget.js";
+import { withTestAllowance } from "../../../src/type-inference/core/budget.js";
 import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import { withSolverSeam } from "../../../src/type-inference/core/solver.js";
 import { regressionCase } from "../../helpers/regression-case.js";
@@ -224,11 +224,9 @@ test("a wrapping chain of 4, 16 or 32 calls demands no contract key below the cu
   const contracts = (k: number): number => {
     const request = coreRequest([{ path: "main.tease", source: source(k) }]);
     assert.ok(request !== null);
-    const { budget } = withTestAllowance(300_000, () =>
-      withWorkRecords(() => analyseCore(request)),
-    );
+    const { budget } = withTestAllowance(300_000, () => analyseCore(request));
     assert.equal(budget.stoppedIn, null, `${k} calls`);
-    const keys = budget.finished!.map(({ key }) => key).filter((key) => key.startsWith("c|"));
+    const keys = budget.finished.map(({ key }) => key).filter((key) => key.startsWith("c|"));
     assert.ok(keys.length > 0, `${k} calls: contract demands`);
     for (const key of keys) assert.ok(steps(key) <= 1, `${k} calls: ${key}`);
     return keys.length;

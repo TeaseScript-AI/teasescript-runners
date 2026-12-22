@@ -21,39 +21,6 @@ export function parseSpeakerStatement(
   parser: Parser,
 ): SpeakerDeclaration | SpeakerSetterStatement | null {
   const keyword = parser.advance();
-  const name = parseSpeakerName(parser);
-  if (name === null) return null;
-  if (parser.match(TokenKind.LeftBrace)) {
-    return parseSpeakerDeclaration(parser, keyword, name);
-  }
-  return Object.freeze({
-    kind: "speakerSetterStatement",
-    speaker: name,
-    span: spanFrom(keyword.span, name.span),
-  });
-}
-
-/** `global speaker name { ... }`, from `speaker` on; without a block it is no setter but an error. */
-export function parseGlobalSpeaker(
-  parser: Parser,
-  globalKeyword: Token,
-): SpeakerDeclaration | null {
-  parser.advance();
-  const name = parseSpeakerName(parser);
-  if (name === null) return null;
-  if (parser.match(TokenKind.LeftBrace)) {
-    return parseSpeakerDeclaration(parser, globalKeyword, name);
-  }
-  parser.reportInsertion(
-    parserDiagnosticCode.expectedBlock,
-    "Expected '{' after the speaker name.",
-  );
-  parser.synchronizeStatement();
-  return null;
-}
-
-/** The name after `speaker`, or `null` once its absence is reported. */
-function parseSpeakerName(parser: Parser): Identifier | null {
   if (!parser.checkDeclarationName()) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedSpeakerIdentifier,
@@ -65,9 +32,18 @@ function parseSpeakerName(parser: Parser): Identifier | null {
   }
 
   // Only a declaration names a speaker of its own; a setter names one declared elsewhere, as in `speaker player`.
-  return parser.peek(1).kind === TokenKind.LeftBrace
-    ? parser.declarationName("speaker")
-    : parser.identifier(parser.advance());
+  const name =
+    parser.peek(1).kind === TokenKind.LeftBrace
+      ? parser.declarationName("speaker")
+      : parser.identifier(parser.advance());
+  if (parser.match(TokenKind.LeftBrace)) {
+    return parseSpeakerDeclaration(parser, keyword, name);
+  }
+  return Object.freeze({
+    kind: "speakerSetterStatement",
+    speaker: name,
+    span: spanFrom(keyword.span, name.span),
+  });
 }
 
 function parseSpeakerDeclaration(

@@ -185,11 +185,6 @@ One line a screen: its branch on the forge, its head and the owner's approval, a
   [123766 on #6860](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/6860#issuecomment-123766),
   read through [127305 on #7278](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7278#issuecomment-127305),
   which names what he looked at and makes its 30 frames a second an example, not a limit.
-- **Top bar** (#5285, not built): variant C, `proto/playroom-screens` at `96605288b04f3070437c4b6d3acdf1935514d47b`; the
-  owner's choice,
-  [65376 on #5137](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5137#issuecomment-65376). Its
-  timer pill is the later one on the Random draw dialog's branch above, the `/timer` page
-  ([129594 on #5137](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5137#issuecomment-129594)).
 
 ## Open decisions
 

@@ -601,12 +601,7 @@ export class WorkLedger {
 
   /** Whether `counts` holds units of this counter, excluding finishing work. */
   public charged(counter: WorkCounter): boolean {
-    return this.count(counter) > 0;
-  }
-
-  /** The units charged to one counter, finishing work not among them. */
-  public count(counter: WorkCounter): number {
-    return this.#counts.get(counter) ?? 0;
+    return (this.#counts.get(counter) ?? 0) > 0;
   }
 
   /** The charged counters with their units, in the order they were first charged. */
@@ -636,27 +631,6 @@ export const READ_DEPTH_LIMIT = 1_024;
 /** Throws `BudgetExhausted` when a read chain `depth` levels deep exceeds the read-depth limit. */
 export function checkReadDepth(depth: number): void {
   if (depth > READ_DEPTH_LIMIT) throw new BudgetExhausted("read-depth");
-}
-
-let workRecords = false;
-
-/**
- * Test-only: runs `callback` with every solver and consumers' walk made inside it recording the work of each demand
- * (`Solver.demandWork`, `Consumers.reads`); a compile records none. What is charged is the same either way.
- */
-export function withWorkRecords<T>(callback: () => T): T {
-  const outer = workRecords;
-  workRecords = true;
-  try {
-    return callback();
-  } finally {
-    workRecords = outer;
-  }
-}
-
-/** An empty record inside `withWorkRecords`, else `null`: nothing is recorded. */
-export function workRecord<T>(): T[] | null {
-  return workRecords ? [] : null;
 }
 
 /** The allowance a test imposes on every analysis started inside `withTestAllowance`, or `null`. */

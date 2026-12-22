@@ -87,10 +87,6 @@ on only its results.
   external data: it is decoded and validated completely, photos included, before the player confirms, writes each chosen
   script only into the storage scope it names, turns into photos only the references that script lists as its own,
   and gets media references only from the trusted media store.
-- A player's private photos go to the server only with the player's consent (owner, 2026-10-04,
-  [ADR 0023](decisions/0023-tags-for-scripts-and-images.md) §5). Standalone play sends none; online play, not yet built
-  (#6068), sends the photos the camera takes, so that a session can go on at another device (owner, 2026-12-11). Whether
-  choosing online play is that consent is open.
 
 ## Accepted pending-action boundary
 
@@ -157,38 +153,36 @@ underlying browser resources for revocation and cleanup, but adds no permission 
 or stop control of its own; native browser, OS, and device privacy indicators are sufficient. Complete revocation of
 package-created derivatives of raw resources, such as cloned tracks, relies on the sandbox teardown or lifecycle
 contract (ADR 0017). A captured-media reference grants access only when the trusted Playroom media store resolves it
-within the owning package namespace, except that, once #6351 is built, a running Tease can also show a photo whose
-reference it read from another Tease of the same player ([ADR 0031](decisions/0031-data-across-teases-and-players.md)
-decision 2); a well-formed string, including one returned by `load`, is ordinary data. A file the player chooses for
-`askImage(...)` is external data: the Playroom identifies the image type from the file's bytes and has the browser
-decode it before storing it as session media, and only its reference reaches the runtime. An image request
-(`askImage(...)`) offers its camera step only when it allows the camera and the browser has a camera interface
+within the owning package namespace; a well-formed string, including one returned by `load`, is ordinary data. A file
+the player chooses for `askImage(...)` is external data: the Playroom identifies the image type from the file's bytes
+and has the browser decode it before storing it as session media, and only its reference reaches the runtime. An image
+request (`askImage(...)`) offers its camera step only when it allows the camera and the browser has a camera interface
 (`getUserMedia`). The step uses the session camera if that is available, also while a switch or a recovery replaces its
 stream; otherwise, when the player chooses "Open camera", it requests a camera of its own, so the browser may ask
-permission then. It shows its viewfinder while the player frames the photo, takes a photo only from the player's "Take
-photo" or "Self-timer", and turns a camera it opened itself off again when the camera step ends. Such a camera serves
-only that request, never `takePhoto()` or a script's camera view, and a photo or file reaches the runtime only through
-"Use image". `takePhoto()` stays silent and uses only the session camera. When the Playroom detects that the session
-camera's stream has ended or stalled, it tries to recover it while the page is visible; when the page is shown again, it
-checks for a stream that ended or stayed muted in the background. Each recovery makes a few attempts at most, preferring
-the chosen camera and using the browser's default if none was chosen or the chosen camera is gone. A refusal stops
-recovery. If trouble keeps returning shortly after each recovery, the Playroom stops trying after a few recoveries;
-showing the page again resets that limit if the camera is still marked available. A capture waits for a camera switch or
-a running recovery rather than capturing from an ended stream. If the capture first finds the stream missing, ended, or
-persistently muted, it may start recovery itself, so the camera indicator may come on then. A recording contains exactly
-the sources the author requests; whether video includes microphone audio never depends on whether a microphone is
-already open. A Tease's code may call browser capture APIs directly for a device the host site granted the frame
-(above); the exact sandbox flags and frame permissions are open (below). A Tease declares no capabilities: the host site
-grants the frame only the devices its TeaseScript uses
+permission then. It shows its viewfinder while the
+player frames the photo, takes a photo only from the player's "Take photo" or "Self-timer", and turns a camera it opened
+itself off again when the camera step ends. Such a camera serves only that request, never `takePhoto()` or a script's
+camera view, and a photo or file reaches the runtime only through "Use image". `takePhoto()` stays silent and uses only
+the session camera. When the Playroom detects that the session camera's stream has ended or stalled, it tries to
+recover it while the page is visible; when the page is shown again, it checks for a stream that ended or stayed muted in
+the background. Each recovery makes a few attempts at most, preferring the chosen camera and using the browser's default
+if none was chosen or the chosen camera is gone. A refusal stops recovery. If trouble keeps returning shortly after each
+recovery, the Playroom stops trying after a few recoveries; showing the page again resets that limit if the camera is
+still marked available. A capture waits for a camera switch or a running recovery rather than capturing from an ended
+stream. If the capture first finds the stream missing, ended, or persistently muted, it may start recovery itself, so the
+camera indicator may come on then. A recording
+contains exactly the sources the author requests; whether video includes microphone audio never depends on whether a
+microphone is already open. A Tease's code may call browser capture APIs directly for a device the host site granted the
+frame (above); the exact sandbox flags and frame permissions are open (below). A Tease declares no capabilities: the
+host site grants the frame only the devices its TeaseScript uses
 ([ADR 0030](decisions/0030-capabilities-follow-from-teasescript.md), once #5969 builds it). The microphone's device
-switching and failure recovery (the camera's are built: #909, #911), reload and restore, simultaneous-device policy,
-captured-media retention, encryption, and persistent collections remain open; see
+switching and failure recovery (the camera's are built: #909, #911), reload and restore,
+simultaneous-device policy, captured-media retention, encryption, and persistent collections remain open; see
 [`planning/CAMERA-MEDIA-AND-TIME-INTEGRITY-FOLLOW-UPS.md`](planning/CAMERA-MEDIA-AND-TIME-INTEGRITY-FOLLOW-UPS.md).
 
 Exact iframe sandbox flags and frame permissions (the Playroom's screen wake lock needs `allow="screen-wake-lock"` in a
 frame of another origin, and the framing page needs `interactive-widget=resizes-content`, see
 [`playroom-ui/ANSWER-AND-USE-DIALOGS.md`](ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior); the Playroom's engine runs in a module Worker loaded
 from its own origin, which does not start in a frame whose origin is opaque (the Playroom's frame has an origin of its
-own, above) and needs a CSP that allows it, such as `worker-src 'self'`), CSP, message schemas, capability negotiation,
-signing, moderation workflows, the rest of the captured-media privacy policy, and time-integrity policy remain to be
-specified.
+own, above) and needs a CSP that allows it, such as `worker-src 'self'`), CSP, message schemas, capability negotiation, signing, moderation workflows, captured-media
+privacy policy, and time-integrity policy remain to be specified.

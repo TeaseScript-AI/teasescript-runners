@@ -1,3 +1,4 @@
+import { normalizeOpaqueColor } from "../../../color.js";
 import {
   ARGUMENT_KIND_RULES,
   argumentKindFits,
@@ -5,8 +6,6 @@ import {
   type ArgumentPart,
   type ArgumentKindRule,
 } from "../../../argument-kind-rules.js";
-import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
-import { normalizeOpaqueColor } from "../../../color.js";
 import { isTimeoutLength, timeoutLengthMessage } from "../../../delay-rules.js";
 import {
   isBlankTextAnswer,
@@ -172,9 +171,12 @@ export function materializeForm(
         throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
     if (!isList(texts) || !isList(defaults))
       throw fault(internalFault("The prepared askForm request is malformed."), span);
-    const lengths = booleansLengthProblem(texts.items.length, defaults.items.length);
-    if (lengths?.kind === "unequal")
-      throw new RuntimeFault("TSR058", lengths.message, copySpan(span));
+    if (texts.items.length !== defaults.items.length)
+      throw new RuntimeFault(
+        "TSR058",
+        `askBooleans has ${texts.items.length} ${texts.items.length === 1 ? "text" : "texts"} but ${defaults.items.length} prefill ${defaults.items.length === 1 ? "value" : "values"}. Give one prefill value for each text.`,
+        copySpan(span),
+      );
     texts.items.forEach((text, index) => {
       const shown = argumentText(
         ARGUMENT_KIND_RULES["askBooleans.texts"],
@@ -230,7 +232,7 @@ export function materializeForm(
       }
     }
   }
-  if (fields.length === 0) throw fault(EMPTY_FORM_MESSAGE, span);
+  if (fields.length === 0) throw fault("A form needs at least one field.", span);
   const mismatch = formAnswerMismatch(fields, prepared);
   if (mismatch !== null)
     throw new RuntimeFault(

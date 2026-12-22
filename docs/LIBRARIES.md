@@ -284,7 +284,7 @@ The first POC does not settle:
 The owner-selected future product direction distinguishes three author-facing library scopes above the engine:
 
 1. **Platform Standard Library**: platform-owned, version-bound, and available by default so ordinary scripts do not require import boilerplate.
-2. **Published community libraries**: independently published reusable libraries that packages explicitly opt into.
+2. **Published community libraries**: independently published reusable libraries that packages explicitly opt into, comparable to plugins or mods.
 3. **Package-local libraries**: libraries bundled with and intended primarily for one package.
 
 Published community libraries and package-local libraries remain package code. They run under the same sandbox, deterministic runtime, capability, validation, checkpoint, and security rules. Publishing a reusable library does not create a new privilege tier.

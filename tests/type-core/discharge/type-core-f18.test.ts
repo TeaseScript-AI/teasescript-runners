@@ -1,5 +1,4 @@
 // pins: a literal default's total, decision and default work | line /^\s*\{ total: \d/u
-import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -446,12 +445,12 @@ test("a literal default keeps the contract's own walk: cp9-cells/F18/load-intege
   const request = coreRequest(record.files);
   assert.ok(request !== null);
   for (const mode of MODES) {
-    const { budget } = inMode(mode, (): Answers => withWorkRecords(() => analyseCore(request)));
+    const { budget } = inMode(mode, (): Answers => analyseCore(request));
     assert.deepEqual(
       {
         total: budget.total,
         decisions: budget.decisions.map((d) => d.units),
-        default: budget.finished!.filter((f) => f.key.startsWith("dk")).map((f) => f.units),
+        default: budget.finished.filter((f) => f.key.startsWith("dk")).map((f) => f.units),
       },
       { total: 247, decisions: [15], default: [4] },
       JSON.stringify(mode),

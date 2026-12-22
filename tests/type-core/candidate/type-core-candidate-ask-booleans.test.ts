@@ -335,7 +335,9 @@ test("a list of whole numbers stored into a list place an earlier store decided 
 });
 
 test("an askBooleans operand none of whose values it takes is today's error (V30 §20); any other it does not take is refused at the operand, where today errs and where nothing proves V30's text", () => {
-  const refusal = (body: string, at: string) => [`${body}\nexit\n`, `${NOT_TAKEN}: ${at}`] as const;
+  const refusal = (body: string, at: string, what = NOT_TAKEN) =>
+    [`${body}\nexit\n`, `${what}: ${at}`] as const;
+  const LENGTH = "this list, of a length askBooleans does not take";
   // where today's checker errs
   for (const [source, refused, code] of [
     [
@@ -381,6 +383,14 @@ test("an askBooleans operand none of whose values it takes is today's error (V30
           "TSV043",
         ] as const,
     ),
+    [
+      ...refusal(
+        `let r = ${toggles(`"Q?", ${TEXTS}, prefill: [true, false, true]`)}`,
+        "[true, false, true]",
+        LENGTH,
+      ),
+      "TSV043",
+    ],
   ] as const)
     refusedAsToday(source, code, refused);
   // where today plans: a text nothing proves text, outside data among them

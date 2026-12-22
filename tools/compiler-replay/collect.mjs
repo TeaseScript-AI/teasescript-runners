@@ -23,7 +23,6 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ROOT, Usage, jsonWriter, labelOf, usage } from "./common.mjs";
 import { coverageText, ranWhole, rowPlace } from "../../tests/families/coverage.mjs";
-import { readText } from "../../tests/families/base-record.mjs";
 import { decode } from "../../tests/families/frames.mjs";
 import { sourceKey } from "../../tests/families/sources.mjs";
 import { areaOf, campaignCoverage, jobsOf, ranOut, resultsOf } from "./results.mjs";
@@ -282,13 +281,9 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
       }
     }
   const set = { shards: 0, sources: 0, runs: 0, stalled: 0, uncharged: 0, differences: [] };
-  // (each shard's base, where it was given an earlier run's record to read it from, `base-record.mjs`)
-  const bases = [];
   for (const { file, read: record } of admitted("set")) {
     set.shards += 1;
     factsBeside(facts, "set", file);
-    if (record.header.read)
-      bases.push({ shard: record.header.shard, base: readText(record.header.read).base });
     for (const key of ["sources", "runs", "stalled", "uncharged"])
       set[key] += record.closing[key] ?? 0;
     for (const r of record.rows)
@@ -298,7 +293,6 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
           set.differences.push({ name: r.name, place: rowPlace("set", r), mode: m.mode, what });
       }
   }
-  if (bases.length > 0) set.bases = bases;
   const reruns = jobsOf(results, `${prefix}-rerun`).flatMap(({ out }) =>
     existsSync(path.join(out, "rerun"))
       ? readdirSync(path.join(out, "rerun"))
@@ -617,8 +611,6 @@ export function collect({ positional: [prefix], options }) {
     process.stdout.write(
       `${"set".padEnd(10)} ${of("set")} ${r.set.runs} runs ${r.set.differences.length} differing modes\n`,
     );
-  for (const { shard, base } of r.set.bases ?? [])
-    process.stdout.write(`set shard ${shard}'s base: ${base}\n`);
   process.stdout.write(`plan: ${r.plan}\n`);
   for (const v of Object.values(r.coverage)) {
     process.stdout.write(`coverage ${v.part}: ${coverageText(v)}\n`);

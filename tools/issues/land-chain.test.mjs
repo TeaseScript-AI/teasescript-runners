@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import {
   chmodSync,
@@ -14,26 +14,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 
-import { inputKey } from "../player-pictures/approved.mjs";
-import { pixelHash, writePng } from "../player-pictures/png.mjs";
-import { BOUND_SECONDS, waitFor } from "../runner-test-support.mjs";
+import { BOUND_SECONDS } from "../runner-test-support.mjs";
 import { fakeCiWait, fakeForge, FORGE_ENV, output } from "./fake-forge.mjs";
 import { run } from "./land-chain.mjs";
 
 const TEMP = mkdtempSync(join(tmpdir(), "land-chain-"));
 after(() => rmSync(TEMP, { recursive: true, force: true }));
-// A stand-in queue: integration.mjs check's quick-checks job, job0001, ends at once with QUICK_EXIT (default 0) and
-// QUICK_OUTPUT as its output; the wait for a landing's pictures job, pics0001, runs the script PICTURES_COME.
+// A stand-in queue for integration.mjs check's quick-checks job: it ends at once with QUICK_EXIT (default 0) and
+// QUICK_OUTPUT as its output.
 const QUEUE = join(TEMP, "sx-job");
 writeFileSync(
   QUEUE,
-  '#!/bin/sh\nd="$0.out"\ncase "$*" in\n  submit*" landing-screens-"*) echo pics0001 ;;\n' +
-    '  submit*) mkdir -p "$d"; printf %s "$QUICK_OUTPUT" > "$d/stdout"; echo job0001 ;;\n' +
-    '  "wait pics0001 "*) echo "$*" >> "$PICTURES_COME.waits"; exec sh "$PICTURES_COME" ;;\n' +
-    '  status*) printf \'[{"state": "done", "exit": %s, "result_dir": "%s"}]\\n\' "${QUICK_EXIT:-0}" "$d" ;;\nesac\n',
+  '#!/bin/sh\nd="$0.out"\ncase $1 in\n  submit) mkdir -p "$d"; printf %s "$QUICK_OUTPUT" > "$d/stdout"; echo job0001 ;;\n' +
+    '  status) printf \'[{"state": "done", "exit": %s, "result_dir": "%s"}]\\n\' "${QUICK_EXIT:-0}" "$d" ;;\nesac\n',
 );
 chmodSync(QUEUE, 0o755);
 const QUICK_FAILS = {
@@ -52,8 +48,7 @@ const GIT_ENV = {
 };
 // A stand-in turn.sh: the turn's line in $TURN_FILE, its waiters in $TURN_FILE.waiting (one a line), each call's
 // words in $TURN_FILE.calls; `wait` refuses a name that waits, as turn.sh does, once with $TURN_FILE.refuse whatever
-// the waiters, with TURN_HOLD never takes the turn, with TURN_RUNS_OUT runs out of minutes (exit 3), and with
-// TURN_MEANWHILE, a script, runs it before it takes the turn.
+// the waiters, with TURN_HOLD never takes the turn, and with TURN_RUNS_OUT runs out of minutes (exit 3).
 const FAKE_TURN = `#!/bin/sh
 echo "$*" >> "$TURN_FILE.calls"
 case "$1" in
@@ -65,7 +60,6 @@ case "$1" in
         fi
         [ -z "$TURN_HOLD" ] || exec sleep 30
         [ -z "$TURN_RUNS_OUT" ] || { echo "turn.sh: after $3 min, still held" >&2; cat "$TURN_FILE"; exit 3; }
-        [ -z "$TURN_MEANWHILE" ] || sh "$TURN_MEANWHILE" >&2
         echo "holder=$2 main=m written=1 by=$2" > "$TURN_FILE"; cat "$TURN_FILE" ;;
   set) echo "holder=$2 main=m written=2 by=$3" > "$TURN_FILE"; cat "$TURN_FILE" ;;
   release) grep -q "^holder=$2 " "$TURN_FILE" || exit 3
@@ -84,20 +78,15 @@ const git = (cwd, ...args) =>
 
 /**
  * A forge with main and #101 (approved), a checkout, a one-change list of #101, a free turn and a stand-in ci-wait.py
- * beside turn.sh. `keyed`: main's baseline inputs list a.txt, which #101 changes. `start`: main's other files; `file`,
- * the one #101 changes.
+ * beside turn.sh. `keyed`: main's baseline inputs list a.txt, which #101 changes.
  */
-function setup({ keyed = false, start = {}, file = "a.txt" } = {}) {
+function setup({ keyed = false } = {}) {
   const root = mkdtempSync(join(TEMP, "case-"));
   const bare = join(root, "forge.git");
   const work = join(root, "work");
   git(root, "init", "-q", "--bare", "-b", "main", bare);
   git(root, "init", "-q", "-b", "main", work);
   writeFileSync(join(work, "a.txt"), "a\n");
-  for (const [path, text] of Object.entries(start)) {
-    mkdirSync(dirname(join(work, path)), { recursive: true });
-    writeFileSync(join(work, path), text);
-  }
   if (keyed) {
     mkdirSync(join(work, "tests/families"), { recursive: true });
     writeFileSync(join(work, "tests/families/baseline-inputs.txt"), "a.txt\n");
@@ -106,7 +95,7 @@ function setup({ keyed = false, start = {}, file = "a.txt" } = {}) {
   git(work, "commit", "-q", "-m", "Start");
   git(work, "push", "-q", bare, "main");
   git(work, "switch", "-q", "-c", "fix/a");
-  writeFileSync(join(work, file), "a, said\n");
+  writeFileSync(join(work, "a.txt"), "a, said\n");
   git(work, "commit", "-q", "-am", "Say a");
   const change = git(work, "rev-parse", "HEAD");
   git(work, "push", "-q", bare, `${change}:refs/pull/101/head`);
@@ -200,7 +189,6 @@ async function chain(
     install,
     // (when the command started, on the clock, which starts at 0)
     startedAt = 0,
-    pid,
   } = {},
 ) {
   let clock = 0;
@@ -229,7 +217,6 @@ async function chain(
     toolsCheckout,
     installCheck,
     install,
-    pid,
     now: () => (clock += tick),
     started: () => startedAt,
     sleep: async (ms) => {
@@ -249,16 +236,9 @@ const RELEASED = `turn: holder=none main=m written=2 by=${PLACE}`;
 
 test("a green check, a job whose runner was lost run again, lands the list under the turn, land gives the turn back, and the last line names what the cleanup left", async () => {
   const repo = setup();
-  // worktrees of land-chain runs, named though this checkout's tools/ are main's: one of a run that was killed (its
-  // number no process has), one such whose land-chain still works in the folder, one someone locked, and one not locked
+  // a worktree a killed land-chain run left: named, though this checkout's tools/ are main's
   const left = join(repo.root, ".land-chain-left");
-  const [used, someones, unlocked] = [`${left}-used`, `${left}-someones`, `${left}-unlocked`];
-  const locked = ["--lock", "--reason", "land-chain 99999999"];
-  git(repo.checkout, "worktree", "add", "-q", ...locked, "--detach", left);
-  git(repo.checkout, "worktree", "add", "-q", ...locked, "--detach", used);
-  git(repo.checkout, "worktree", "add", "-q", "--lock", "--detach", someones);
-  git(repo.checkout, "worktree", "add", "-q", "--detach", unlocked);
-  const worker = spawn("sleep", ["600"], { cwd: used, stdio: "ignore" });
+  git(repo.checkout, "worktree", "add", "-q", "--detach", left);
   // a busy turn, and another command waiting under the chain's name, whose wait ends at the chain's first poll
   writeFileSync(repo.turnFile, "holder=O4 main=m written=0 by=O4\n");
   const waiting = `${repo.turnFile}.waiting`;
@@ -269,17 +249,14 @@ test("a green check, a job whose runner was lost run again, lands the list under
   const result = await chain(repo, {
     env: { CI_WAIT_SAYS: rerun },
     onSleep: () => rmSync(waiting, { force: true }),
-  }).finally(() => worker.kill());
-  for (const line of [
-    `${left}: left by a killed run: git worktree unlock ${left} && git worktree remove ${left}\n`,
-    `${used}: running (process ${worker.pid})\n`,
-    `${someones}: locked by someone, left to them\n`,
-    `${unlocked}: not locked, so kept by a failed install or an older land-chain's: once no run uses it, git worktree remove ${unlocked}\n`,
-  ])
-    assert.ok(
-      result.stderr.includes(`land-chain: worktree of a land-chain run ${line}`),
-      result.stderr,
-    );
+  });
+  assert.ok(
+    result.stderr.includes(
+      `land-chain: worktrees of land-chain runs, running or left by a killed run: ${left}; remove one no run uses ` +
+        "with git worktree remove DIR, which refuses one with changes\n",
+    ),
+    result.stderr,
+  );
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout.split("\n")[0],
@@ -457,102 +434,6 @@ test("a list refused before the turn leaves the turn alone, and one its check fa
   );
 });
 
-const SCREEN = "tools/player-pictures/approved/start-page.tsv";
-
-/**
- * A case whose #101 changes the Playroom, its pictures taken as main stands. Main moves in the Playroom while the chain
- * waits for the turn (`env`), so that what lands has none; `comes` gives the script the wait for the queue's job runs,
- * in which `takes` puts the pictures there. `waits()`: each such wait's words.
- */
-function unpictured(comes) {
-  const picture = { width: 1, height: 1, rgba: Buffer.from([10, 10, 10, 255]) };
-  const hash = pixelHash(picture);
-  const repo = setup({
-    start: { "player/x.css": "x\n", [SCREEN]: `360x667\t${hash}\thttp://approved/1\n` },
-    file: "player/x.css",
-  });
-  const store = join(repo.root, "screens");
-  const coming = join(repo.root, "coming");
-  for (const folder of [coming, join(store, "results"), join(store, "pictures")])
-    mkdirSync(folder, { recursive: true });
-  writeFileSync(join(store, "pictures", `${hash}.png`), writePng(picture));
-  const work = join(repo.root, "work");
-  const taken = (folder, rev) => {
-    const inputs = inputKey(
-      (args) => execFileSync("git", args, { cwd: work, encoding: "utf8" }),
-      rev,
-    );
-    const main = git(work, "rev-parse", "main");
-    const pictures = { "start-page-360x667": hash };
-    const page = "http://pictures.test/runs/job1/";
-    writeFileSync(
-      join(folder, `${inputs}.json`),
-      JSON.stringify({ job: "job1", inputs, main, page, pictures, missing: [] }),
-    );
-  };
-  taken(join(store, "results"), "fix/a");
-  git(work, "switch", "-q", "main");
-  writeFileSync(join(work, "player/y.css"), "y\n");
-  git(work, "add", ".");
-  git(work, "commit", "-q", "-m", "Move main in the Playroom");
-  taken(coming, git(work, "merge-tree", "--write-tree", "main", "fix/a"));
-  const moves = join(repo.root, "moves.sh");
-  writeFileSync(moves, `git -C '${work}' push -q '${repo.bare}' main\n`);
-  const script = join(repo.root, "comes.sh");
-  writeFileSync(script, comes({ takes: `cp '${coming}'/*.json '${store}/results'`, script }));
-  return {
-    ...repo,
-    script,
-    waits: () => readFileSync(`${script}.waits`, "utf8").split("\n").filter(Boolean),
-    ciWaits: repo.waits,
-    env: {
-      SCREENS_STORE: store,
-      SCREENS_URL: "http://pictures.test",
-      TURN_MEANWHILE: moves,
-      PICTURES_COME: script,
-    },
-  };
-}
-
-test("main moved in the Playroom between check and the turn: the landing keeps its turn, waits for the pictures beside CI and lands", async () => {
-  const repo = unpictured(({ takes }) => `${takes}\n`);
-  const result = await chain(repo, { env: repo.env });
-  assert.equal(result.status, 0, result.stderr);
-  // (the command's 55 minutes less one for the turn's release: more than CI's 30)
-  assert.deepEqual(repo.waits(), ["wait pics0001 --max 54m"]);
-  assert.equal(repo.ciWaits().length, 1);
-  assert.deepEqual(result.calls, [`join ${PLACE} 32`, `wait ${PLACE} 29`, `release ${PLACE}`]);
-  assert.ok(writes(repo.forge).includes("POST /pulls/102/merge"));
-});
-
-test("pictures that do not end in the command's minutes after a green CI end as a CI not done in time: exit 3, the turn given back", async () => {
-  const repo = unpictured(() => "echo 'pics0001 NOT ENDED after 54 min'\nexit 3\n");
-  const result = await chain(repo, { env: repo.env });
-  assert.equal(result.status, 3, result.stderr);
-  assert.deepEqual(writes(repo.forge), ["POST /pulls"]);
-  assert.equal(result.calls.at(-1), `release ${PLACE}`);
-  assert.equal(
-    result.last,
-    `land-chain: ${CHECK} passed on #102 at ${repo.head()}, but the pictures of what lands did not end in the ` +
-      "command's minutes; queue job pics0001 goes on: sx-job wait pics0001 in a new command, then land-chain again with " +
-      `the same LIST; ${RELEASED}`,
-  );
-});
-
-test("a red CI does not wait for the pictures", { timeout: BOUND_SECONDS * 1000 }, async () => {
-  const repo = unpictured(
-    ({ script }) =>
-      `trap 'kill $!; echo stopped >> "${script}.waits"; exit 143' TERM\nsleep ${BOUND_SECONDS} > /dev/null 2>&1 &\n` +
-      `: > '${script}.started'\nwait\n`,
-  );
-  const result = await chain(repo, {
-    env: { ...repo.env, CI_WAIT_STATUS: "1", CI_WAIT_UNTIL: `${repo.script}.started` },
-  });
-  assert.equal(result.status, 1, result.stderr);
-  assert.equal(result.last, `land-chain: ${CHECK} failed on #102 at ${repo.head()}; ${RELEASED}`);
-  await waitFor("the pictures' wait to be stopped", () => repo.waits().at(-1) === "stopped");
-});
-
 // main's land-chain, a stand-in: prints where it runs, at which commit and with what, then ends with STUB_EXIT (0);
 // with STUB_WAIT it writes that file and waits for SIGTERM, which ends it with 143.
 const STUB = `import { execFileSync } from "node:child_process";
@@ -601,11 +482,12 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
     );
   const trees = () =>
     git(repo.checkout, "worktree", "list", "--porcelain").match(/^worktree /gmu).length;
-  const named = (result, dir, state) =>
-    result.stderr.includes(`land-chain: worktree of a land-chain run ${dir}: ${state}`);
+  const named = (result, dir) =>
+    result.stderr.includes(
+      "land-chain: worktrees of land-chain runs, running or left by a killed run: ",
+    ) && result.stderr.includes(dir);
   const leftAsItIs = (result, dir) => result.stderr.includes(`land-chain: ${dir} left as it is:`);
   const folderOf = (result) => result.stdout.split("\n")[0].match(/ in (\S+)$/u)[1];
-  const locks = () => git(repo.checkout, "worktree", "list", "--porcelain").match(/^locked.*$/gmu);
 
   const landed = await chain(repo, { install });
   assert.equal(landed.status, 0, landed.stderr);
@@ -641,24 +523,6 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
     ),
     failing.last,
   );
-  assert.equal(locks(), null);
-  // (as is the one whose install cannot start)
-  const unstarted = await chain(repo, {
-    install: () => {
-      throw new Error("no pnpm");
-    },
-  });
-  assert.deepEqual([unstarted.status, locks()], [1, null], unstarted.stderr);
-  // and the one a post-checkout hook fails, after Git made it
-  const hook = join(repo.checkout, ".git/hooks/post-checkout");
-  mkdirSync(dirname(hook), { recursive: true });
-  writeFileSync(hook, "#!/bin/sh\nexit 1\n");
-  chmodSync(hook, 0o755);
-  const hooked = await chain(repo, { install });
-  rmSync(hook);
-  assert.deepEqual([hooked.status, locks()], [1, null], hooked.stderr);
-  for (const made of folders().filter((name) => name !== basename(kept)))
-    git(repo.checkout, "worktree", "remove", join(repo.root, made));
 
   // main moves: the rerun, LIST given relative to the checkout, lands from a fresh worktree of main's new tip, and
   // names the kept one, which no run removes
@@ -674,10 +538,10 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
     [true, true, second, repo.list, "20"],
   );
   assert.deepEqual(
-    [named(rerun, kept, "not locked"), existsSync(kept), existsSync(again.cwd)],
+    [named(rerun, kept), existsSync(kept), existsSync(again.cwd)],
     [true, true, false],
   );
-  git(repo.checkout, "worktree", "remove", kept);
+  git(repo.checkout, "worktree", "remove", "--force", kept);
 
   // while one run waits, a second lands from a fresh worktree of its own and names the first; the first, switched to a
   // branch during its run, is left at its end, and said
@@ -693,15 +557,7 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
   const waiting = join(repo.root, folders()[0]);
   let red;
   try {
-    // (a process of its own, as a second land-chain is)
-    red = await chain(repo, { install, env: { STUB_EXIT: "1" }, pid: process.ppid });
-    // (in use, it is refused to whoever takes it for a leftover)
-    const taken = spawnSync("git", ["worktree", "remove", "--force", waiting], {
-      cwd: repo.checkout,
-      encoding: "utf8",
-    });
-    assert.notEqual(taken.status, 0);
-    assert.match(taken.stderr, /lock reason: land-chain \d+/u);
+    red = await chain(repo, { install, env: { STUB_EXIT: "1" } });
     git(waiting, "switch", "-q", "-c", "live");
     writeFileSync(join(waiting, "live.txt"), "live\n");
   } finally {
@@ -713,7 +569,7 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
       red.status,
       fresh(stub(red).cwd),
       stub(red).cwd !== waiting,
-      named(red, waiting, `running (process ${process.pid})\n`),
+      named(red, waiting),
       existsSync(stub(red).cwd),
     ],
     [1, true, true, true, false],
@@ -741,8 +597,8 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
   );
   assert.ok(
     interrupted.stderr.includes(
-      `land-chain: worktree of a land-chain run ${waiting}: switched to a branch, someone's work, left to them\n`,
-    ),
+      `land-chain: worktrees of land-chain runs switched to a branch, someone's work, left to them: ${waiting}\n`,
+    ) && !named(interrupted, waiting),
     interrupted.stderr,
   );
   git(repo.checkout, "worktree", "remove", "--force", waiting);

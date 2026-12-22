@@ -1,4 +1,3 @@
-import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
@@ -43,7 +42,7 @@ function analysed(source: string, mode: Mode, record: boolean) {
     check.call(this);
   };
   try {
-    const run = () => inMode(mode, () => withWorkRecords(() => analyseCore(request)));
+    const run = () => inMode(mode, () => analyseCore(request));
     const answers = record ? withContributions(run) : run();
     return { answers, request, pass: passes.at(-1)!, passes };
   } finally {
@@ -84,7 +83,6 @@ test("a pass that asks for none records none, and recording changes no answer, d
       const name = source.includes("let a") ? "a" : "x";
       assert.equal(edges(off.pass, name), "the pass records none");
       const on = analysed(source, mode, true);
-      assert.ok(on.answers.budget.demands !== null && off.answers.budget.demands !== null);
       const projected = (run: typeof off) => ({
         outcome: run.answers.outcome,
         record: JSON.stringify(coreRecord(checkedResult(run.answers, run.request), ["main.tease"])),

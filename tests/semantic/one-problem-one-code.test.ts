@@ -370,7 +370,7 @@ test("a speaker property that a read may miss has one text", () => {
 
 test("a speaker property that only a later assignment gives has the speaker flow's text", () => {
   const fix =
-    "Give 'mood' a start value in the 'global speaker anna' block, or assign it before this line.";
+    "Give it a start value, as in 'speaker anna { mood: ... }', or assign it before this line.";
   // Only a later assignment gives it: the speaker flow.
   assert.deepEqual(diagnostics("speaker anna { }\nsay anna.mood\nanna.mood = 1"), [
     [

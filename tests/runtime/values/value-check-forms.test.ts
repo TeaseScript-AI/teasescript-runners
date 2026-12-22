@@ -5,7 +5,6 @@ import { compileSource } from "../../../src/compiler.js";
 import { timerRecord } from "../../../src/runtime/operations/timer-lifecycle.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
-import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { playValid, type PlayOptions } from "../../helpers/runtime/emitted-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
@@ -16,9 +15,6 @@ const test = skipping(baseTest, import.meta.url);
 // error to be fixed (IMPLEMENTATION-AND-REVIEW.md, "One home for each language rule").
 
 const PICK = "function pick(value) {\n    return value\n}\n";
-
-/** What a problem's text ends with in a function no one calls, where it is a warning (ADR 0021 rule 1.11). */
-const PARKED = ` ${PARKED_SENTENCE}`;
 
 /** A host function that gives back its argument, so `pick(...)` gives a value that comes from the host. */
 function host(warnings: readonly string[]): PlayOptions {
@@ -556,11 +552,7 @@ function lengthFamilies(): readonly Family[] {
         [`${REPEATING}let x = 0.4\nt.repeatDuration = x ms`, "x ms", "repeatDuration"],
         [`${REPEATING}let u = t\nu.repeatDuration = 0 ms`, "0 ms", "repeatDuration"],
         [`${REPEATING}function f {\n    t.repeatDuration = 0 ms\n}\nf()`, "0 ms", "repeatDuration"],
-        [
-          `${REPEATING}function f(h: timer) {\n    h.repeatDuration = 0 ms\n}\nf(t)`,
-          "0 ms",
-          "repeatDuration",
-        ],
+        ["function f(h: timer) {\n    h.repeatDuration = 0 ms\n}", "0 ms", "repeatDuration"],
       ],
       "TSV011",
       ZERO_ROUND,
@@ -814,7 +806,7 @@ function lengthFamilies(): readonly Family[] {
         ["function f(x) {\n    x.removeAt(-1)\n}", "-1"],
       ],
       "TSV045",
-      `A list index cannot be negative, but the index is -1. The first element is at index 0, and the last at 'x.length - 1'.${PARKED}`,
+      "A list index cannot be negative, but the index is -1. The first element is at index 0, and the last at 'x.length - 1'.",
       null,
     ],
     [
@@ -823,22 +815,17 @@ function lengthFamilies(): readonly Family[] {
         ["function f(x) {\n    x.removeAt((-3 / 2))\n}", "(-3 / 2)"],
       ],
       "TSV045",
-      `A list index cannot be negative, but the index is -1.5. The first element is at index 0, and the last at 'x.length - 1'.${PARKED}`,
+      "A list index cannot be negative, but the index is -1.5. The first element is at index 0, and the last at 'x.length - 1'.",
       null,
     ],
     [
       [
         ["say 1 / 0", "1 / 0"],
         ["say 1 s / 0 s", "1 s / 0 s"],
+        ["function f(x) {\n    return x / 0\n}", "x / 0"],
       ],
       "TSV050",
       "This divides by zero, so it has no result. Divide by a value other than zero.",
-      null,
-    ],
-    [
-      [["function f(x) {\n    return x / 0\n}", "x / 0"]],
-      "TSV050",
-      `This divides by zero, so it has no result. Divide by a value other than zero.${PARKED}`,
       null,
     ],
     [
@@ -870,13 +857,8 @@ function lengthFamilies(): readonly Family[] {
       [
         ["function f(k) {\n    save 1 as -k\n}", "-k", "key"],
         ["function f(k) {\n    delete ((+k))\n}", "((+k))", "key"],
+        [`${PICK}save 1 as -pick(3)`, "-pick(3)", "refused"],
       ],
-      "TSV038",
-      `Storage key must be a string.${PARKED}`,
-      null,
-    ],
-    [
-      [[`${PICK}save 1 as -pick(3)`, "-pick(3)", "refused"]],
       "TSV038",
       "Storage key must be a string.",
       null,
@@ -884,7 +866,7 @@ function lengthFamilies(): readonly Family[] {
     [
       [["function f(k) {\n    return load(-k, default: 0)\n}", "-k", "key"]],
       "TSV038",
-      `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.${PARKED}`,
+      "Storage key must be a string. To compare the loaded value, write 'let value: string? = load(\"k\", default: null)', then 'value == null'.",
       null,
     ],
     [

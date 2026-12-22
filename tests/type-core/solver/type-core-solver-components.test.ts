@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { withTestAllowance, withWorkRecords } from "../../../src/type-inference/core/budget.js";
+import { withTestAllowance } from "../../../src/type-inference/core/budget.js";
 import { withConsumerOrder } from "../../../src/type-inference/core/consumers.js";
 import {
   makeItem,
@@ -215,7 +215,7 @@ test("a component found while another is solved is solved on the explicit stack"
   // each demand reads itself, and the next one once its own answer holds an item: each component is found by a run
   // again of a member of the one before it, 4,096 deep (the solver-only control)
   const scope = itemScope();
-  const solver = withWorkRecords(() => new Solver(scope));
+  const solver = new Solver(scope);
   const size = 4096;
   const demands: Demand[] = Array.from({ length: size }, (_, at) => ({
     key: `n${at}`,
@@ -237,7 +237,7 @@ test("a component found while another is solved is solved on the explicit stack"
     items.map((item) => item.tag),
     ["integer"],
   );
-  assert.equal(solver.demandWork()!.length, size);
+  assert.equal(solver.demandWork().length, size);
 });
 
 /**
