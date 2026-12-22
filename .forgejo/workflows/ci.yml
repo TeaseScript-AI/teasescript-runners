@@ -1,14 +1,12 @@
 # Forgejo's copy of .github/workflows/ci.yml, used only by the temporary Forgejo (agents.home.arpa:3000) while GitHub
 # hides the organization; Forgejo reads .forgejo/workflows/ instead of .github/workflows/ when this folder exists, and
-# GitHub ignores it. It differs in five ways: Forgejo does not serve the artifact API that upload-artifact v4+ requires,
+# GitHub ignores it. It differs in four ways: Forgejo does not serve the artifact API that upload-artifact v4+ requires,
 # so the failure logs' upload may fail and each test job prints its files' seconds in its log instead; a push to main
 # runs nothing, because main moves only by merging a pull request whose head contains main's tip and passed this check
 # (branch protection), so a run on main would repeat that run on the same tree; the jobs `classify` and `check` run on
-# their own runner label (`gather`), where `classify` uses the runner's Node instead of `.nvmrc`'s; its job `github` has
-# a full run done on GitHub's free runners where it can be, and check-1 and check-2 run where not; and it has no
+# their own runner label (`gather`), where `classify` uses the runner's Node instead of `.nvmrc`'s; and it has no
 # `permissions:` block, which Forgejo ignores with a warning on every job. Delete this folder when the repository is
-# back on GitHub; until then a change to ci.yml is made in both files, and one to what a full run runs also in
-# `tools/check/github-job.mjs`.
+# back on GitHub; until then a change to ci.yml is made in both files.
 name: CI
 
 on:
@@ -101,45 +99,9 @@ jobs:
           fi
           case "$path" in short | player) ;; *) path=full ;; esac
           echo "path=$path" | tee -a "$GITHUB_OUTPUT"
-  # A full run is done on GitHub's free runners where that works (owner, 2026-12-22), from a copy of the files alone; this
-  # light job asks the driver on its host for it and waits (`tools/check/ask-github.mjs`). `run` is `github` where the
-  # whole run passed there, and `here` where it must be done by check-1 and check-2: a narrower path, no driver, or
-  # anything GitHub does not finish. A test that failed there fails this job, with its log, and nothing runs again.
-  github:
-    needs: classify
-    runs-on: gather
-    # (above the script's own limit of 25 minutes)
-    timeout-minutes: 28
-    outputs:
-      run: ${{ steps.ask.outputs.run }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          show-progress: false
-          fetch-depth: 1
-          filter: blob:none
-          sparse-checkout: tools/check
-          # (kept for the fetch of the base, as in classify)
-          persist-credentials: true
-      - name: Run it on GitHub, or say why not
-        id: ask
-        env:
-          CHOSEN: ${{ needs.classify.outputs.path }}
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          node tools/check/ask-github.mjs --path="$CHOSEN" --event="$EVENT" --base="$BASE" \
-            --head="$(git rev-parse HEAD)" --branch="$HEAD_REF" --pull="$NUMBER"
-      # (a step by which `tools/test-runner/measure-test-files.mjs` knows that no shard ran here: keep its name)
-      - name: GitHub's runners did this run
-        if: ${{ steps.ask.outputs.run == 'github' }}
-        run: echo "check-1 and check-2 are skipped"
   check-1:
-    needs: [classify, github]
-    if: ${{ needs.github.outputs.run == 'here' && needs.classify.outputs.path == 'full' }}
+    needs: classify
+    if: ${{ needs.classify.outputs.path == 'full' }}
     # Shard labels: the laptop's runner is about 1.5x slower than the desktop's (5 test files at once, not 7) and carries
     # `shard-light` only, so it takes check-2, whose shard holds the fewest test seconds; the other runners take any shard.
     runs-on: shard-heavy
@@ -199,8 +161,8 @@ jobs:
           TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
         run: echo "test-file-seconds $(cat "$TEST_FILE_SECONDS")"
   check-2:
-    needs: [classify, github]
-    if: ${{ needs.github.outputs.run == 'here' && (needs.classify.outputs.path == 'full' || needs.classify.outputs.path == 'short' || needs.classify.outputs.path == 'player') }}
+    needs: classify
+    if: ${{ needs.classify.outputs.path == 'full' || needs.classify.outputs.path == 'short' || needs.classify.outputs.path == 'player' }}
     runs-on: shard-light
     timeout-minutes: 15
     steps:
@@ -309,28 +271,25 @@ jobs:
           TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
         run: echo "test-file-seconds $(cat "$TEST_FILE_SECONDS")"
   check:
-    needs: [classify, github, check-1, check-2]
+    needs: [classify, check-1, check-2]
     if: ${{ always() }}
     # Its own runner label: a job waits for a runner in the order jobs were created, so on a shard runner this one-second
     # job waited behind other pull requests' shards (13 minutes on 2026-11-17) after its own test jobs had passed.
     runs-on: gather
     timeout-minutes: 5
     steps:
-      # Exactly the chosen path: on `full` GitHub's whole run passed and both test jobs were skipped, or both test jobs
-      # passed; on `short` and `player` check-2 passed and check-1 was skipped. Anything else fails, a failed classifier,
-      # an unknown path or a test that failed on GitHub included.
+      # Exactly the chosen path: on `full` both test jobs passed; on `short` and `player` check-2 passed and check-1 was
+      # skipped. Anything else fails, a failed classifier or an unknown path included.
       - name: Require the chosen path's jobs
         env:
           RESULTS: >-
-            ${{ needs.classify.result }} ${{ needs.classify.outputs.path }} ${{ needs.github.result }}
-            ${{ needs.github.outputs.run }} ${{ needs.check-1.result }}
+            ${{ needs.classify.result }} ${{ needs.classify.outputs.path }} ${{ needs.check-1.result }}
             ${{ needs.check-2.result }}
         run: |
           case "$RESULTS" in
-            "success full success github skipped skipped" | "success full success here success success" | \
-              "success short success here skipped success" | "success player success here skipped success") ;;
+            "success full success success" | "success short skipped success" | "success player skipped success") ;;
             *)
-              echo "classify, its path, github, who ran it, check-1 and check-2: $RESULTS"
+              echo "classify, its path, check-1 and check-2: $RESULTS"
               exit 1
               ;;
           esac
