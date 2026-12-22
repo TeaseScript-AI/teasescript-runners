@@ -21,7 +21,6 @@ import { filesAtOnce } from "./test-runner/test-files-at-once.mjs";
 import { filesNaming, filesToAdd, namingWords } from "./test-runner/test-naming.mjs";
 import { listedSwitch } from "./test-runner/listed-outcomes.mjs";
 import {
-  EVEN,
   leftOutTestFiles,
   refusalEntries,
   shardFiles,
@@ -81,10 +80,15 @@ async function refuse(text) {
 
 const usage =
   "test-output-filter: this tool runs the tests itself and takes no standard input, so do not pipe into it.\n" +
-  "Usage: node tools/test-output-filter.mjs [--full-output] [--local] [--shard=i/N[:even] | [--naming word ...] test file ...]\n" +
+  "Usage: node tools/test-output-filter.mjs [--full-output] [--local] [--shard=i/N | [--naming word ...] test file ...]\n" +
   "On the LXC a run of more than 5 test files, a folder or the suite goes to focused-run, --local or not; --local keeps a\n" +
   "smaller run here, as without it.\n" +
   "Outside a queue job, a named compiled test file older than its TypeScript source is refused; `pnpm run build:focused` builds it.\n";
+// (else Node would take it, naming no test file, and run the whole suite)
+if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+  await new Promise((resolve) => process.stdout.write(usage, resolve));
+  process.exit(0);
+}
 // Set for a run this filter hands to focused-run, whose refusal of piped data this filter says; a name with
 // focused-run's own prefix, which it counts as a plain shell's, so that the queue still takes the run.
 const SAYS_REFUSAL = "FOCUSED_RUN_FROM_TEST_FILTER";
@@ -156,15 +160,19 @@ if (arguments_.some((argument) => argument.startsWith("--shard"))) {
 }
 const fullSuite = arguments_.length === 0 && naming === null;
 let testFiles = arguments_;
+// (said after the run where the shard given holds no test file; its exit stays 0, as an automatic split may leave one
+// empty: `shardFiles` shares by seconds, and `sx-job submit --shards N` gives Node's own `--test-shard` over any files)
+let emptyShard = null;
+const emptyShardOf = (given, files) =>
+  `shard ${given} is empty: it holds none of the ${files} test file${files === 1 ? "" : "s"}, and NO TEST RAN`;
 if (fullSuite) {
   const whole = leftOutTestFiles("dist/tests", ".test.js");
   const files = [...suiteTestFiles("dist/tests", ".test.js"), ...(plainListed ? whole : [])].sort();
-  testFiles = shardFiles(
-    files,
-    shard?.index ?? 1,
-    shard?.count ?? 1,
-    shard?.even ? EVEN : undefined,
-  ).map((file) => join("dist/tests", file));
+  testFiles = shardFiles(files, shard?.index ?? 1, shard?.count ?? 1).map((file) =>
+    join("dist/tests", file),
+  );
+  if (shard !== null && testFiles.length === 0)
+    emptyShard = `${emptyShardOf(`${shard.index}/${shard.count}`, files.length)}; give --shard=i/N with a smaller N`;
   if (whole.length > 0)
     console.log(
       `${plainListed ? "runs" : "left out"} ${whole.length} test files held whole (${heldWhole()}; tests/helpers/core-refusals.ts, #5692)`,
@@ -203,6 +211,13 @@ if (naming !== null) {
 }
 // (what a run here would run, as `focused-run-route.mjs` counts it)
 const named = new Set([...matches.flat(), ...added]);
+// (Node gives file k of its sorted files to shard k mod N, so a shard past the files' number gets none; it reads the last
+// `--test-shard` given)
+const nodeShard = [...arguments_.join("\n").matchAll(/^--test[-_]shard[=\n](\d+)\/(\d+)$/gmu)].at(
+  -1,
+);
+if (nodeShard !== undefined && named.size > 0 && Number(nodeShard[1]) > named.size)
+  emptyShard = `${emptyShardOf(`${nodeShard[1]}/${nodeShard[2]}`, named.size)}; give --test-shard=i/N with N at most ${named.size}`;
 // (an option alone names no test file: Node then finds every one in the checkout, a run of the whole suite)
 const unnamed = !fullSuite && named.size === 0;
 const route = focusedRunFor(process.env, { whole: fullSuite || unnamed, paths: [...named] });
@@ -517,6 +532,9 @@ child.on("close", (code, signal) => {
     process.kill(process.pid, signal);
     return;
   }
+  // (a run through focused-run has the filter there say so)
+  if (emptyShard !== null && focusedRun === undefined)
+    countLines += `ℹ test-output-filter: ${emptyShard}\n`;
   process.exitCode = code === 0 && ranNothing ? 1 : (code ?? 1);
   const left = focusedRun !== undefined && code === 3 ? leftJob(focusedRunTail) : undefined;
   if (left !== undefined) {

@@ -143,6 +143,19 @@ test("full-output mode preserves passing test lines", () => {
   assert.match(result.stdout, /✔ visible passing test/);
 });
 
+test("--help or -h prints the usage and runs no test, a named file's neither", () => {
+  for (const help of ["--help", "-h"]) {
+    const result = runFixtures(
+      { "ran.test.mjs": 'throw new Error("ran");\n' },
+      true,
+      (directory) => [help, resolve(directory, "ran.test.mjs")],
+    );
+    assert.deepEqual([result.status, result.stderr], [0, ""], help);
+    assert.match(result.stdout, /^Usage: node tools\/test-output-filter\.mjs /m, help);
+    assert.doesNotMatch(result.stdout, /ran|ℹ/, help);
+  }
+});
+
 test("TEST_FULL_OUTPUT=1 gives full output, and the tests it runs do not inherit it", () => {
   // (a test that runs the filter itself, as this file does, would otherwise get full output where it expects compact)
   const result = runFixtures(
@@ -329,6 +342,27 @@ test("compact output ends with each named file's counts, after Node's own output
     );
     // and so does one that passes
     assert.deepEqual(unmatched.leftover, []);
+  }
+  // a shard past the number of files holds none: the line says so, as an exit of 0 there may be an automatic split's
+  for (const [shards, line] of [
+    [
+      // (Node reads the last one given)
+      ["1/4", "4/4"],
+      "shard 4/4 is empty: it holds none of the 3 test files, and NO TEST RAN; give --test-shard=i/N with N at most 3",
+    ],
+    [["4/4", "1/4"], null],
+  ] as const) {
+    const sharded = runFixtures(
+      { ...fixtures, "suites.test.mjs": "", "silent.test.mjs": "" },
+      false,
+      (directory) => [
+        ...shards.map((shard) => `--test-shard=${shard}`),
+        ...Object.keys(fixtures).map((name) => resolve(directory, name)),
+      ],
+    );
+    assert.equal(sharded.status, line === null ? 1 : 0, sharded.stdout);
+    if (line === null) assert.doesNotMatch(sharded.stdout, /NO TEST RAN/);
+    else assert.ok(sharded.stdout.endsWith(`\nℹ test-output-filter: ${line}\n`), sharded.stdout);
   }
   // full output names every test, and adds no counts
   const full = runFixtures(fixtures, true);

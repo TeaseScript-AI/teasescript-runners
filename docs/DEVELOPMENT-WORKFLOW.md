@@ -683,7 +683,7 @@ The merge checklist:
 8. The project's records are updated with the merge: the issue, its labels, the tracker issues that list it, and any
    status document the change makes stale; for a change to what compiles or how scripts behave on the default route
    (not a tool, test, document or pure-move change), the landing
-   builder adds one line to the Log of `/home/agent/notes/teasescript/importer-512-open-items.md`.
+   builder adds one line to the Log of `~/notes/teasescript/importer-512-open-items.md`.
 9. Merge by squash, as `AGENTS.md` prefers, delete the branch, and, when the pull request closes an issue, confirm it
    closed through `Closes #N`.
 

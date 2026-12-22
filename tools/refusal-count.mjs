@@ -2,14 +2,15 @@
 // The candidate route's refusals over packages (below), counted per sentence and form, at the built tree it runs on
 // (#3753): what a change that opens the route's syntax screen (`src/type-inference/core/slice-syntax.ts`) reports in its
 // READY. A package is a folder of the folder given, or a link to one, its project every `.tease` file in it and its
-// subfolders, at its path from the package's folder; or a case of a cases file (`CASES_JSON`'s form, such as the test
-// families' set), its project the case's files; with no host globals.
+// subfolders, at its path from the package's folder, with no host globals; or a case of a cases file, in each form
+// `probe.mjs --route --cases` takes and by its reader (`probe-route.mjs`' header), compiled as the probe compiles it: a
+// lone `source`, and the host names its `globals`, `hostFunctions` and `inputs` give, or else those `--domain FILE`'s do.
 //
-//   node tools/refusal-count.mjs count (--packages DIR | --cases FILE) [--shard I/N] [--tree DIR] [--deadline SECONDS]
-//     [--names] [--modes] [--gates [--uses]]
+//   node tools/refusal-count.mjs count (--packages DIR | --cases FILE [--domain FILE]) [--shard I/N] [--tree DIR]
+//     [--deadline SECONDS] [--names | --hash-names] [--modes] [--gates [--uses]]
 //   node tools/refusal-count.mjs summary [--names] [--function NAMES] ROWS...
-//   node tools/refusal-count.mjs compare [--names] [--modes (--packages DIR | --cases FILE) [--work-factor F]]
-//     [--function NAMES] BASE_ROWS HEAD_ROWS
+//   node tools/refusal-count.mjs compare [--names] [--modes (--packages DIR | --cases FILE [--domain FILE])
+//     [--work-factor F]] [--function NAMES] BASE_ROWS HEAD_ROWS
 //   node tools/refusal-count.mjs run --owner O --campaign C --base SHA --head SHA [--head-patch FILE] --packages DIR
 //     [--shards N] [--timeout DURATION] [--deadline SECONDS] [--modes [--work-factor F]] [--gates [--uses]]
 //     [--function NAMES] [--fresh-base]
@@ -17,7 +18,8 @@
 //
 // `run` counts the base's and the head's tree over DIR's packages through the queue, in N shard jobs and one merge
 // job, and prints `compare`'s output over both sides' rows (with `--modes`, `compare --modes --packages DIR`): what one
-// job's count of both trees below gives, byte for byte. `count-run.mjs` gives its contract, `report` and their exits.
+// job's count of both trees below gives, byte for byte. It waits up to 55 minutes, so run it as a background command;
+// cut off, its jobs go on, and the `report` line it prints first gives the result. `count-run.mjs` gives its contract.
 // `count` prints one JSON line per package (of shard I of N, 0-based, by name):
 // - `route`, the route's outcome: plan, errors, refused (at the syntax screen or at the answers), a limit (`TSC012`),
 //   an internal error (a throw, or native stack exhaustion, `TSC007`), or `reached: false` before the analysis;
@@ -28,6 +30,8 @@
 // A route that plans or gives errors carries `runChecks` where it warns at a gate it plans past, the value checked when
 // the script runs (#5691): the sites per key `code | kind | gate` (the diagnostic's `runCheck`, the gate a sentence as
 // below). `summary` prints each key's sites and packages and the sites per kind; `compare` each key whose sites differ.
+// `warnings` counts every warning of a compile that gave a result, by code and first sentence, its quoted parts
+// `(name)` (`warningSentence`).
 // A sentence is the route's own, with a quoted name replaced by `(name)`; a form is the refused node's kind, a call's
 // with what it calls (a name the language lists), an ask's with its name and the kind of its prefill where it has one
 // (`interactionExpression askForm`, `interactionExpression askInteger prefill stringLiteral`: the AST's `interactionKind`
@@ -39,17 +43,21 @@
 // trace). A link inside a package stops the count at that package, the rows before it printed, with exit 2.
 // Each row gives its `deadline` in seconds, which `summary` prints with its packages, and `compare` for each side.
 // A row holds its package's name, counts, sentences and forms: no package text. A package's name is its folder entry's
-// or its case's, a creator's title, so rows are no text to quote; every other output (`summary`, `compare`, each mode's
-// diagnostics, a refusal of the packages given) gives counts, sentences and forms, and names packages only with
-// `--names`.
+// or its case's, a creator's title, so rows are no text to quote, but those of `count --hash-names`, which hold hashes,
+// codes, places and counts alone, with `--modes` and `--gates` too (`refusal-count-hashed.mjs`) and which `summary` and
+// `compare` read as any others; every other output (`summary`, `compare`, each mode's diagnostics, a refusal of the
+// packages given) gives counts, sentences and forms, and names packages only with `--names`.
 // `summary` reads the rows of the files given and of every `.jsonl` file below a folder given (a gathered campaign). It
 // prints packages per sentence and form, the planned packages, those with no refusal, those stopped before the analysis,
 // the traces by where they ran and by outcome, and those a deadline or a crash cut off. The analysis's counts are lower
-// bounds, marked `≥`, since a trace ends at its first refusal there. `compare` prints both trees' counts and the packages
-// whose route, screen or trace differ; each side is a file or a folder, read as `summary` reads them. A row counted
-// before the ask's kind gives an ask the bare form `interactionExpression`, or at an operand only its position: keys apart
-// from the head's (`interactionExpression askForm`). `compare` says so where only one side has a bare form; both sides
-// are counted again with this tool to compare their asks.
+// bounds, marked `≥`, since a trace ends at its first refusal there. `compare` prints both trees' counts and how many
+// packages' route, screen or trace differ, how many were analysed on neither side and so are not compared (none on
+// either side: `NOTHING WAS COMPARED`, exit 1), and each package that moved, by its hash: what differs, its route on
+// both sides, and the screen's refusals, the warnings and, with `--gates`, the held gates it lost and gained; warnings
+// are not compared where a side's row was counted before it held them. Each side is a file or a folder, read as `summary`
+// reads them. A row counted before the ask's kind gives an ask the bare form `interactionExpression`, or at an operand
+// only its position: keys apart from the head's (`interactionExpression askForm`). `compare` says so where only one side
+// has a bare form; both sides are counted again with this tool to compare their asks.
 // A line is a row when it is a JSON object with `name` and `route`. Below a folder, a `.jsonl` file with no such line is
 // another tool's and passed over, named on stderr; every line of a file given, or of a file holding a row, must be a
 // row.
@@ -61,13 +69,14 @@
 // refusal with the diagnostics by file, offsets, severity and code. A deadline or a crash ends the modes not yet given
 // (`modesCut`). `work` gives each mode's work: the most units one of the compile's work ledgers holds, as the work
 // limit reads them (`WorkLedger`'s `total`; an analysis retried, its larger attempt's), where the tree has `WorkLedger`.
-// Such a row holds names and offsets of its package's text, so it stays where its package's name may be.
+// Such a row holds names and offsets of its package's text, so without `--hash-names` it stays where that name may be.
 // `compare --modes --packages DIR` or `--cases FILE` (in `refusal-count-modes.mjs`) checks both sides against those
-// packages, their digests and this checkout's four modes: a pair (a package in a mode) with no row, no mode, another
-// digest or an answer of another shape (a field missing or of another type, a sentence not its words', a severity, a
-// code or a check's field of no such category's form) on a side is undecided and counted. Answers are compared whatever
-// their keys' order. It counts every pair by its base and head answer; answered to refused by the head's sentence;
-// refused to answered by the base's sentence and the head's answer (plan or errors); refused to refused, apart, by both
+// packages, their digests and this checkout's four modes: a pair (a package in a mode) analysed on neither side is
+// counted apart, neither alike nor different; one with no row, no mode, another digest or an answer of another shape (a
+// field missing or of another type, a sentence not its words', a severity, a code or a check's field of no such
+// category's form) on a side is undecided and counted. Answers are compared whatever their keys' order. It counts every
+// pair by its base and head answer; answered to refused by the head's sentence; refused to answered by the base's
+// sentence and the head's answer (plan or errors); refused to refused, apart, by both
 // sentences; the sites whose diagnostics differ where both answered, by severity and code, with warning to error apart;
 // and the checks lost and gained where both planned, by field; where both answered, the pairs whose work differs by
 // more than `--work-factor` (2 by default) either way, each by its package's hash (below), its mode and both sides'
@@ -149,8 +158,9 @@
 // Its counts are the queue's: another Node (the LXC's system Node 24, where a shell has no mise shims, against the
 // workers' 26) runs out of stack or of a call's arguments elsewhere, so a row cut short there may be whole in the queue.
 // Each mode exits 1 when a row it gives or reads has a screen its walk crashed in (past the route's first refusal, the
-// walk runs only here: a walk that crashed gives no count), and `compare --modes` when a pair is undecided or a row is
-// of no package given; 2 on a usage error or an unreadable input (a folder or a cases file that gives no package, a
+// walk runs only here: a walk that crashed gives no count), `compare` when no package was analysed on either side, and
+// `compare --modes` when a pair is undecided or a row is of no package given; 2 on a usage error, an option `count` does
+// not know included, or an unreadable input (a folder or a cases file that gives no package, a
 // link in the folder to no folder, a package holding a link (at that package), a case of another shape, a case's name
 // or a path in a case twice; a tree not built or without `syntaxRefusals`, with `--modes` one without `HELD_MODES` or
 // this checkout not built, with `--gates` one without `coreGates`, a package twice among the rows read, a line of a
@@ -164,12 +174,21 @@ import {
   answerSites,
   compareModes,
   hashOf,
+  oneSpaced,
   packageDigest,
   printModes,
   sentence,
+  warningSentence,
   workFactorOf,
 } from "./refusal-count-modes.mjs";
-import { compareGates, gatesTally, marksLacking, printGates } from "./refusal-count-gates.mjs";
+import {
+  compareGates,
+  gatesTally,
+  heldMoved,
+  marksLacking,
+  printGates,
+} from "./refusal-count-gates.mjs";
+import { hashedRow, hashedRows, packageHash } from "./refusal-count-hashed.mjs";
 import {
   folderPackages,
   forked,
@@ -185,17 +204,21 @@ import {
   usesTally,
   rowsWithUses,
 } from "./refusal-count-uses.mjs";
+import { casesOf, compileOptionsFor, inputsOf } from "./probe/cases.mjs";
 
 const here = fileURLToPath(import.meta.url);
 const usage = usageOf("refusal-count");
-/** The compile's options: no host globals. */
+/** A folder's package's compile options: no host globals. */
 const OPTIONS = { globals: [] };
 const option = (args, name, fallback) => {
   const at = args.indexOf(name);
   if (at < 0) return fallback;
   if (at + 1 >= args.length) usage(`${name} takes a value`);
+  if (args.lastIndexOf(name) !== at) usage(`${name} is given twice`);
   return args[at + 1];
 };
+/** Whether a row's package reached the analysis: a row without a screen stopped before it, or its child ended first. */
+const analysed = (row) => row.screen !== undefined;
 /** The arguments without `--names`, and whether it was given. */
 const named = (args) => [args.filter((arg) => arg !== "--names"), args.includes("--names")];
 /** A list of packages as printed: its count, and their names with `--names`. */
@@ -291,63 +314,80 @@ async function heldModesOf(root) {
   return HELD_MODES;
 }
 
-/**
- * The packages of a cases file (`CASES_JSON`'s form, `[{ name, files: [{ path, source }] }]`), sorted by name, each
- * `{ name, files, sent }`, its files sorted by path as a folder's are, and `sent` them for its child. No case, a case
- * of another shape, or a name or a path in a case twice is a usage error.
- */
-function casePackages(file, withNames) {
-  let cases;
+/** The JSON of `file`. */
+function jsonOf(file) {
   try {
-    cases = JSON.parse(readFileSync(file, "utf8"));
+    return JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
     // (not the parser's message: it may quote a source)
     usage(`cannot read ${file} as JSON (${error?.code ?? error?.constructor?.name})`);
   }
-  const refuse = (problem) =>
-    usage(`${file} is no cases file ([{ name, files: [{ path, source }] }]): ${problem}`);
-  if (!Array.isArray(cases)) refuse("it is no JSON array");
+}
+
+/**
+ * The packages of a cases file, read as the probe reads it (`casesOf`), sorted by name, each `{ name, files, options,
+ * sent }`: its files sorted by path as a folder's are, its compile's options (`compileOptionsFor`: what it declares, the
+ * host names of its own inputs or else of the domain file `domain`'s), and `sent` them for its child. No case, a case or
+ * an input of another shape, or a name or a path in a case twice is a usage error.
+ */
+function casePackages(file, domain, withNames) {
+  const refuse = (problem) => usage(`${file} is no cases file: ${problem}`);
+  const cases = casesOf(jsonOf(file), refuse);
+  const inputs =
+    domain === null
+      ? [{}]
+      : inputsOf(jsonOf(domain), "--domain", (problem) => usage(`${domain}: ${problem}`));
   if (cases.length === 0) refuse("it holds no case");
   const names = new Set();
   const packages = cases.map((item, index) => {
-    const what = `case ${index}${withNames && typeof item?.name === "string" ? ` (${JSON.stringify(item.name)})` : ""}`;
-    if (typeof item?.name !== "string") refuse(`${what} has no string name`);
+    const what = `case ${index}${withNames ? ` (${JSON.stringify(item.name)})` : ""}`;
     if (names.has(item.name)) refuse(`${what} has a name an earlier case has`);
     names.add(item.name);
     const files = item.files;
-    if (
-      !Array.isArray(files) ||
-      !files.every((one) => typeof one?.path === "string" && typeof one?.source === "string")
-    )
-      refuse(`${what} has no list of files of { path, source }`);
     if (new Set(files.map(({ path }) => path)).size !== files.length)
       refuse(`${what} has a path twice`);
-    const sorted = files
-      .map(({ path, source }) => ({ path, source }))
-      .sort((a, b) => (a.path < b.path ? -1 : 1));
-    return { name: item.name, files: () => sorted, sent: { name: item.name, files: sorted } };
+    const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : 1));
+    const options = compileOptionsFor(item, item.inputs ?? inputs, [], undefined);
+    return {
+      name: item.name,
+      files: () => sorted,
+      options,
+      sent: { name: item.name, files: sorted, options },
+    };
   });
   return packages.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-/** The packages `--packages DIR` or `--cases FILE` gives, one of them in `args` (`mode` names the mode for a usage error). */
+/**
+ * The packages `--packages DIR`, or `--cases FILE` with `--domain FILE` where given, gives, one of them in `args` (`mode`
+ * names the mode for a usage error).
+ */
 function packagesOf(args, withNames, mode) {
   const folder = option(args, "--packages", null);
   const cases = option(args, "--cases", null);
+  const domain = option(args, "--domain", null);
   if ((folder === null) === (cases === null))
     usage(`${mode} takes one of --packages DIR and --cases FILE`);
+  if (domain !== null && cases === null)
+    usage(`${mode} takes --domain with --cases, whose cases it gives host values`);
   return folder === null
-    ? casePackages(cases, withNames)
+    ? casePackages(cases, domain, withNames)
     : folderPackages(folder, withNames, "refusal-count");
 }
+
+/** What the syntax screen reads of a compile's `options`: the host globals' names and the host functions'. */
+const hostsOf = (tree, { globals, builtins = [] }) => [
+  new Set(globals),
+  ...(typeof tree.hostFunctions === "function" ? [tree.hostFunctions(builtins)] : []),
+];
 
 /**
  * Every refusal of the syntax screen, in its order, with its form (`syntaxRefusals`): a part a row refuses is of the
  * form `<row> part`.
  */
-function screenRefusals(tree, files, globals) {
+function screenRefusals(tree, files, hosts) {
   const functionsOf = tree.authorFunctions(files.map((file) => file.program));
-  return [...tree.syntaxRefusals(files, globals)].map(({ file, span, what, node, part }) => ({
+  return [...tree.syntaxRefusals(files, ...hosts)].map(({ file, span, what, node, part }) => ({
     file,
     span,
     what,
@@ -495,8 +535,8 @@ function settle(compile) {
   }
 }
 
-/** A compile of `files` on the candidate route, and the request its analysis received (none before the analysis). */
-function compiled(tree, files) {
+/** A compile of `files` with `options` on the candidate route, and its analysis's request (none before the analysis). */
+function compiled(tree, files, options) {
   let request;
   const tracked = {
     name: tree.CORE_BACKEND.name,
@@ -505,7 +545,7 @@ function compiled(tree, files) {
       return tree.CORE_BACKEND.analyze(received);
     },
   };
-  const settled = settle(() => tree.compileProjectWithBackend(files, OPTIONS, tracked));
+  const settled = settle(() => tree.compileProjectWithBackend(files, options, tracked));
   return { settled, request };
 }
 
@@ -554,12 +594,24 @@ function runChecksOf(diagnostics) {
   return Object.fromEntries([...counts].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+/** The sites of each warning of the compile's `result` of `files`, by its code and sentence, in that order. */
+function warningsOf({ diagnostics }, files) {
+  const sources = files.map(({ source }) => oneSpaced(source));
+  const counts = {};
+  for (const { severity, code, message } of diagnostics) {
+    if (severity !== "warning") continue;
+    const key = `${code} ${warningSentence(message, sources)}`;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 /** The analysis's gates past the screen (`--gates`, see the header), in source order, the first held gate marked. */
-function gatesOf(tree, files) {
+function gatesOf(tree, files, options) {
   let listed;
   const stop = new Error("listed");
   const settled = settle(() =>
-    tree.compileProjectWithBackend(files, OPTIONS, {
+    tree.compileProjectWithBackend(files, options, {
       name: "core",
       analyze(received) {
         listed = tree.coreGates(received);
@@ -627,7 +679,7 @@ function printReasons(rows, heading, partsOf) {
         let entry = tally.get(key);
         if (entry === undefined)
           tally.set(key, (entry = { sites: 0, packages: new Set(), first: new Set() }));
-        const hash = hashOf(row.name);
+        const hash = packageHash(row);
         entry.sites += 1;
         entry.packages.add(hash);
         if (gate.first === true) entry.first.add(hash);
@@ -657,7 +709,7 @@ function perPackage(rows) {
       .map((gate) => `${gate.sentence} (${gate.stage}) | ${gate.because ?? "(none)"}`);
     const screen = Object.keys(row.screen ?? {});
     return [
-      hashOf(row.name),
+      packageHash(row),
       { route: row.route.outcome, screen, end: row.gates?.end ?? null, held },
     ];
   });
@@ -790,10 +842,10 @@ function compareFunctions(base, head, names, named, withNames) {
 }
 
 /** One package's row (see the header). */
-async function row(treeRoot, name, files, withGates, withFunctions, withUses, send) {
+async function row(treeRoot, name, files, options, withGates, withFunctions, withUses, send) {
   const tree = await treeOf(treeRoot);
-  const globals = new Set(OPTIONS.globals);
-  const { settled, request } = compiled(tree, files);
+  const hosts = hostsOf(tree, options);
+  const { settled, request } = compiled(tree, files, options);
   const result = {
     name,
     files: files.length,
@@ -805,7 +857,7 @@ async function row(treeRoot, name, files, withGates, withFunctions, withUses, se
   const core = request.files;
   const programs = core.map((file) => file.program);
   const functionsOf = tree.authorFunctions(programs);
-  const first = tree.outsideSyntax(core, globals);
+  const first = tree.outsideSyntax(core, ...hosts);
   const route = outcomeOf(tree, settled, programs, functionsOf);
   if (route.outcome === "refused") route.stage = first === null ? "answers" : "syntax";
   // (sent before the screen's walk, without the form the walk gives: a deadline or a crash in it ends the screen,
@@ -818,7 +870,7 @@ async function row(treeRoot, name, files, withGates, withFunctions, withUses, se
     screen: "pending",
     ...(first === null ? { trace: traceOf(route) } : {}),
   });
-  const refusals = screenRefusals(tree, core, globals);
+  const refusals = screenRefusals(tree, core, hosts);
   const screen = {};
   for (const refusal of refusals) {
     const key = `${sentence(refusal.what)} | ${refusal.form}`;
@@ -828,12 +880,17 @@ async function row(treeRoot, name, files, withGates, withFunctions, withUses, se
     route.form = refusals[0].form;
   const past = () =>
     settle(() =>
-      tree.compileProjectWithBackend(files, OPTIONS, {
+      tree.compileProjectWithBackend(files, options, {
         name: "core",
         analyze: (received) => tree.coreOutcome(received),
       }),
     );
-  const known = { ...result, route, screen };
+  const known = {
+    ...result,
+    route,
+    screen,
+    ...(settled.result === undefined ? {} : { warnings: warningsOf(settled.result, files) }),
+  };
   let traced;
   if (first === null) traced = { ...known, trace: traceOf(route) };
   else {
@@ -847,7 +904,7 @@ async function row(treeRoot, name, files, withGates, withFunctions, withUses, se
   if (!withGates) return traced;
   // (sent before the gates, so a deadline or a crash in their compile ends them alone)
   await send({ ...traced, gates: "pending" });
-  const gates = gatesOf(tree, files);
+  const gates = gatesOf(tree, files, options);
   if (withUses) {
     const useOf = usesOf(
       { ...tree, boundParameterName: await bindingOf(treeRoot) },
@@ -860,7 +917,7 @@ async function row(treeRoot, name, files, withGates, withFunctions, withUses, se
 }
 
 /** A compile's answer in one mode (`--modes`, see the header). */
-function modeAnswer(tree, own, { settled, request }) {
+function modeAnswer(tree, own, options, { settled, request }) {
   if (settled.result === undefined) {
     const error = settled.error;
     if (!(error instanceof tree.CandidateOutsideSlice))
@@ -871,7 +928,7 @@ function modeAnswer(tree, own, { settled, request }) {
       refusal: {
         what: error.what,
         sentence: sentence(error.what),
-        stage: tree.outsideSyntax(files, new Set(OPTIONS.globals)) === null ? "answers" : "syntax",
+        stage: tree.outsideSyntax(files, ...hostsOf(tree, options)) === null ? "answers" : "syntax",
         path: files[error.site.file].path,
         start: error.site.start,
         end: error.site.end,
@@ -940,7 +997,7 @@ async function workMeterOf(root) {
 }
 
 /** One package's answer in each of the tree's modes, and its work where the tree has a meter, each sent once made. */
-async function modesOf(treeRoot, files, send) {
+async function modesOf(treeRoot, files, options, send) {
   const [tree, held, checks, publication, measured] = await Promise.all([
     treeOf(treeRoot),
     heldModesOf(treeRoot),
@@ -949,13 +1006,13 @@ async function modesOf(treeRoot, files, send) {
     workMeterOf(treeRoot),
   ]);
   const own = { planCheckList: checks.planCheckList, jsonText: publication.jsonText };
-  await send({ digest: packageDigest(files, OPTIONS) });
+  await send({ digest: packageDigest(files, options) });
   for (const mode of held) {
-    const run = () => mode.run(() => compiled(tree, files));
+    const run = () => mode.run(() => compiled(tree, files, options));
     const [settled, work] = measured === null ? [run()] : measured(run);
     await send({
       mode: mode.name,
-      answer: modeAnswer(tree, own, settled),
+      answer: modeAnswer(tree, own, options, settled),
       ...(work === undefined ? {} : { work }),
     });
   }
@@ -964,8 +1021,17 @@ async function modesOf(treeRoot, files, send) {
 /** A screen the walk crashed in, which gives no count (a deadline is a cut too, but no failure of the walk). */
 const walkCrashed = (row) => row.screenCut?.startsWith("exit") === true;
 
+/** `count`'s flags, and its options with a value. */
+const COUNT_FLAGS = ["--names", "--hash-names", "--modes", "--gates", "--uses"];
+const COUNT_VALUED = ["--packages", "--cases", "--domain", "--shard", "--tree", "--deadline"];
+
 async function count(input) {
+  for (let at = 0; at < input.length; at += 1)
+    if (COUNT_VALUED.includes(input[at])) at += 1;
+    else if (!COUNT_FLAGS.includes(input[at])) usage(`count does not take ${input[at]}`);
   const [args, withNames] = named(input);
+  const withHashes = args.includes("--hash-names");
+  if (withHashes && withNames) usage("count takes one of --names and --hash-names");
   const withModes = args.includes("--modes");
   const withGates = args.includes("--gates");
   const withUses = args.includes("--uses");
@@ -1008,7 +1074,7 @@ async function count(input) {
   }
   let crashed = 0;
   let cut = 0;
-  for (const [index, { name, sent }] of packages.entries()) {
+  for (const [index, { name, files, sent }] of packages.entries()) {
     if (index % shards !== shard) continue;
     const line = await childRow(
       treeRoot,
@@ -1025,7 +1091,9 @@ async function count(input) {
       Object.assign(line, await childModes(treeRoot, name, sent, deadline, withNames));
       if (line.modesCut !== undefined) cut += 1;
     }
-    console.log(JSON.stringify({ ...line, deadline: seconds }));
+    const whole = { ...line, deadline: seconds };
+    const paths = () => files().map(({ path }) => path);
+    console.log(JSON.stringify(withHashes ? hashedRow(whole, paths()) : whole));
   }
   if (cut > 0)
     console.error(`refusal-count: a deadline or a crash cut the modes off in ${cut} package(s)`);
@@ -1358,6 +1426,95 @@ function summary(input) {
 /** Whether a key's form is an ask's bare kind, as a row counted before the ask's name gives it. */
 const bareAsk = (key) => /\| interactionExpression( \((syntax|answers)\))?$/.test(key);
 
+/** A row's route as `compare` names it for a package that moved. */
+const routeText = (row) =>
+  row === undefined
+    ? "no row"
+    : row.reached === false
+      ? "stopped before the analysis"
+      : row.route.outcome === "refused"
+        ? `refused: ${row.route.what} (${row.route.stage})`
+        : row.route.outcome;
+
+/** What `was` counts more of than `is`, as `compare` lists it under `sign`: `counts` a key's sites on each side. */
+const more = (sign, what, was = {}, is = {}) =>
+  Object.entries(was)
+    .filter(([key, n]) => n > (is[key] ?? 0))
+    .map(([key, n]) => `${sign} ${what} ${key} ×${n - (is[key] ?? 0)}`);
+
+/** Whether a row that has its compile's warnings was counted before rows held them. */
+const lacksWarnings = (row) =>
+  analysed(row) && ["plan", "errors"].includes(row.route.outcome) && row.warnings === undefined;
+
+/**
+ * `compare`'s packages that moved, each by its hash: which parts of its row differ (`partsApart` of two rows), its route
+ * on both sides, where both sides list gates how many each holds, and what it lost and gained of the screen's refusals,
+ * the held gates and the warnings; then how many packages did not move, but those analysed on neither side.
+ */
+function printMoved(base, head, partsApart) {
+  const [before, after] = [base, head].map((rows) => new Map(rows.map((row) => [row.name, row])));
+  const lines = [];
+  let [alike, unread] = [0, 0];
+  for (const name of new Set([...before.keys(), ...after.keys()])) {
+    const [was, is] = [before.get(name), after.get(name)];
+    const parts = partsApart(was, is);
+    const held = heldMoved(was, is);
+    const gates = [
+      ...more("-", "gate", Object.fromEntries(held?.left ?? [])),
+      ...more("+", "gate", Object.fromEntries(held?.came ?? [])),
+    ];
+    if (gates.length > 0) parts.push("held gates");
+    const unknown = [was, is].some((row) => row !== undefined && lacksWarnings(row));
+    if (unknown) unread += 1;
+    const warnings = unknown
+      ? []
+      : [
+          ...more("-", "warning", was?.warnings, is?.warnings),
+          ...more("+", "warning", is?.warnings, was?.warnings),
+        ];
+    if (warnings.length > 0) parts.push("warnings");
+    if (parts.length === 0) {
+      if (analysed(was)) alike += 1;
+      continue;
+    }
+    const refusals = [
+      ...more("-", "refusal", was?.screen, is?.screen),
+      ...more("+", "refusal", is?.screen, was?.screen),
+    ];
+    lines.push(
+      `${packageHash(was ?? is)} | ${parts.join(", ")} | ${routeText(was)} → ${routeText(is)} | ${held === null ? "-" : `${held.base} → ${held.head}`} | ${[...refusals, ...gates, ...warnings].join("; ") || "-"}`,
+    );
+  }
+  console.log(
+    `\n## packages that moved: package (hash) | what differs | route base → head | held gates base → head | lost (-) and gained (+): the screen's refusals, held gates by site, warnings${
+      unread === 0
+        ? ""
+        : ` (warnings not compared in ${unread} packages, a side's row counted before rows held them: count that side again)`
+    }`,
+  );
+  for (const line of lines.sort()) console.log(line);
+  console.log(`packages that did not move: ${alike}`);
+}
+
+/**
+ * `compare`'s line on the packages analysed on neither side, whose rows are alike without a comparison; where no package
+ * was analysed on either side, that nothing was compared, and exit 1.
+ */
+function printUncompared(base, head, withNames) {
+  const reached = new Set([...base, ...head].filter(analysed).map((row) => row.name));
+  const all = new Set([...base, ...head].map((row) => row.name));
+  const neither = [...all].filter((name) => !reached.has(name)).sort();
+  if (reached.size === 0) {
+    console.log(
+      `NOTHING WAS COMPARED: none of the ${all.size} packages was analysed on either side (each stopped at the compiler's own errors, or its child ended first; a case names its host values in its globals or inputs, or takes them from --domain)`,
+    );
+    process.exitCode = 1;
+  } else if (neither.length > 0)
+    console.log(
+      `packages analysed on neither side, so not compared: ${listed(neither, withNames)} of ${all.size}`,
+    );
+}
+
 async function compare(input) {
   const [given, withNames] = named(input);
   const withModes = given.includes("--modes");
@@ -1365,15 +1522,14 @@ async function compare(input) {
   const factorText = option(given, "--work-factor", null);
   const names = option(given, "--function", null);
   const chosen = names === null ? null : (functionTest(names) ?? usage(FUNCTION_USAGE));
+  const valued = ["--packages", "--cases", "--domain", "--work-factor", "--function"];
   const args = given.filter(
-    (arg, at) =>
-      !["--modes", "--packages", "--cases", "--work-factor", "--function"].includes(arg) &&
-      !["--packages", "--cases", "--work-factor", "--function"].includes(given[at - 1]),
+    (arg, at) => arg !== "--modes" && !valued.includes(arg) && !valued.includes(given[at - 1]),
   );
   if (args.length !== 2) usage("compare needs BASE_ROWS HEAD_ROWS");
-  if (withModes !== sourced)
+  if (withModes !== sourced || (given.includes("--domain") && !withModes))
     usage(
-      "compare takes --modes with --packages DIR or --cases FILE, the packages both sides counted",
+      "compare takes --modes with --packages DIR or --cases FILE [--domain FILE], the packages both sides counted",
     );
   const factor = workFactorOf(factorText ?? "2");
   if (factorText !== null && !withModes)
@@ -1381,6 +1537,9 @@ async function compare(input) {
   if (factor === null) usage("--work-factor is a number above 1");
   const packages = withModes ? packagesOf(given, withNames, "compare --modes") : [];
   const [base, head] = args.map((path) => rowsOf([path], withNames));
+  const hashed = hashedRows([...base, ...head]);
+  if (hashed === null)
+    usage("some rows are of count --hash-names and some are not: count both sides alike");
   const [b, h] = [tally(base), tally(head)];
   const crashed = [...base, ...head].filter(walkCrashed).map((row) => row.name);
   console.log(
@@ -1419,18 +1578,23 @@ async function compare(input) {
       `\nthe ${bare[0] ? "base" : "head"}'s rows give an ask the bare form interactionExpression, without its name: count both sides with this tool to compare their asks`,
     );
   // (in any order of keys, as two versions of this command may write them)
-  const refusalsOf = (row) =>
-    JSON.stringify([row.route, row.screen, row.trace], (_, value) =>
+  const canonical = (part) =>
+    JSON.stringify(part, (_, value) =>
       value !== null && typeof value === "object" && !Array.isArray(value)
         ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
         : value,
     );
+  const refusalsOf = (row) => canonical([row.route, row.screen, row.trace]);
   const before = new Map(base.map((row) => [row.name, refusalsOf(row)]));
   const after = new Map(head.map((row) => [row.name, refusalsOf(row)]));
   const moved = [...new Set([...before.keys(), ...after.keys()])]
     .filter((name) => before.get(name) !== after.get(name))
     .sort();
   console.log(`\npackages whose refusals differ: ${listed(moved, withNames)}`);
+  printUncompared(base, head, withNames);
+  printMoved(base, head, (was, is) =>
+    ["route", "screen", "trace"].filter((part) => canonical(was?.[part]) !== canonical(is?.[part])),
+  );
   if ([...base, ...head].some((row) => row.gates !== undefined)) compareGates(base, head);
   if (names !== null) compareFunctions(base, head, names, chosen, withNames);
   if (rowsWithUses([...base, ...head])) {
@@ -1446,7 +1610,10 @@ async function compare(input) {
   }
   if (withModes) {
     const manifest = new Map(
-      packages.map(({ name, files }) => [name, packageDigest(files(), OPTIONS)]),
+      packages.map(({ name, files, options = OPTIONS }) => [
+        hashed ? hashOf(name) : name,
+        packageDigest(files(), options),
+      ]),
     );
     const held = await ownHelper("type-core-held-host.js").catch(() =>
       usage("this checkout's test helpers are not built: build it first"),
@@ -1457,6 +1624,7 @@ async function compare(input) {
       manifest,
       held.HELD_MODES.map((mode) => mode.name),
       factor,
+      hashed ? (name) => name : hashOf,
     );
     printModes(counts);
     if (counts.undecided > 0 || counts.foreign.base > 0 || counts.foreign.head > 0)
@@ -1473,6 +1641,7 @@ if (!import.meta.main) {
     name,
     files: given,
     root,
+    options = OPTIONS,
   } = await new Promise((received) => process.once("message", received));
   try {
     // (each message delivered before the work after it, which a deadline may cut)
@@ -1488,13 +1657,14 @@ if (!import.meta.main) {
           treeRoot,
           name,
           files,
+          options,
           withGates === "--gates",
           withFunctions === "--functions",
           withUses === "--uses",
           send,
         ),
       );
-    else await modesOf(treeRoot, files, send);
+    else await modesOf(treeRoot, files, options, send);
     process.exit(0);
   } catch (error) {
     // (no message: it may quote a package)

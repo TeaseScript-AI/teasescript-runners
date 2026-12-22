@@ -288,13 +288,11 @@ test("every file with seconds exists, costliest first; a type-core test file wit
 
 test("--shard=i/N names shard i of N, and anything else malformed is refused", () => {
   assert.deepEqual(shardOption("--shard=2/3"), { index: 2, count: 3 });
-  assert.deepEqual(shardOption("--shard=2/3:even"), { index: 2, count: 3, even: true });
   assert.equal(shardOption("dist/tests/a.test.js"), null);
   for (const bad of [
     "--shard=0/2",
     "--shard=3/2",
     "--shard=1/0",
-    "--shard=1/2:odd",
     "--shard=x/2",
     "--shard=1",
     "--shard",
@@ -357,6 +355,10 @@ test("the filter's two shards run every compiled test file once between them, on
   const [first, second] = [ran("1/2"), ran("2/2")];
   assert.ok(first.length > 0 && second.length > 0, `${first} | ${second}`);
   assert.deepEqual([...first, ...second].sort(), [...names].sort());
+  // (a shard of more than there are files: empty, which its last line says)
+  const empty = run(`--shard=${names.length * 2}/${names.length * 2}`);
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.match(empty.stdout, /shard \d+\/\d+ is empty: .* NO TEST RAN; give --shard=i\/N .*\n$/u);
   for (const args of [
     ["dist/tests/a.test.js", "--shard=1/2"],
     ["--shard=1/2", "dist/tests/a.test.js"],

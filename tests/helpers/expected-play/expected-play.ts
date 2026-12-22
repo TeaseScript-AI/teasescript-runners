@@ -10,6 +10,7 @@ import type { InterpreterEvent } from "../../../src/runtime/events.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import {
+  heldUnfrozen,
   keepHeld,
   RECORD_COMMIT,
   RECORD_FROZEN,
@@ -260,8 +261,8 @@ export function keepHeldRows(
   const titles = [...recording.titles].filter(held);
   if (titles.length === 0) return null;
   const data = frozen();
+  if (data === null) return heldUnfrozen(titles);
   const named = titles.map((title) => `'${title}'`).join(", ");
-  if (data === null) return `held, with no frozen rows: ${named}`;
   if (
     recording.start !== null &&
     canonicalText(recording.start) !== canonicalText(data.recorded.start)

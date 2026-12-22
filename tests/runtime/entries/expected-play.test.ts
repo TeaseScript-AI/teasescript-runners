@@ -220,9 +220,12 @@ test("a record run keeps a held title's frozen rows byte for byte in its place, 
     keepHeldRows(run({ status: "moved" }), held, () => frozen),
     "the recorded start differs from the frozen one, which the rows of held 'held' read against",
   );
-  assert.equal(
-    keepHeldRows(run({ status: "ready" }), held, () => ({ ...frozen, tests: { a: [row("a0")] } })),
-    "held, with no frozen rows: 'held'",
+  assert.match(
+    keepHeldRows(run({ status: "ready" }), held, () => ({
+      ...frozen,
+      tests: { a: [row("a0")] },
+    })) ?? "",
+    /^held, with no frozen rows: 'held'; .* write them into the file by hand/u,
   );
 });
 

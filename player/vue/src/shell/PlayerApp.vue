@@ -348,10 +348,18 @@ const toolsShell = ref<InstanceType<typeof PlayerToolsShell> | null>(null);
 // so it stays above Settings or the notification panel.
 const endDialogOpen = ref(false);
 const endDialogOpening = ref(0);
+// Building the end dialog takes a phone about 100 ms, so it waits for the frame that shows the last message (#7822): the
+// timeout runs once that frame is drawn. A session started or stopped meanwhile gets no end dialog.
 watch(props.player.endings, () => {
   if (props.player.hostError.value !== null) return;
-  if (!endDialogOpen.value) endDialogOpening.value += 1;
-  endDialogOpen.value = true;
+  const ended = props.player.generation.value;
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (props.player.generation.value !== ended || props.player.hostError.value !== null) return;
+      if (!endDialogOpen.value) endDialogOpening.value += 1;
+      endDialogOpen.value = true;
+    }),
+  );
 });
 // The start page (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session start and user
 // activation") shows while no session is shown, or one waits for its

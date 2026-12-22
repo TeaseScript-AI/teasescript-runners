@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { caseList, compileOptionsFor } from "../probe-route.mjs";
+import { caseList, compileOptionsFor } from "./cases.mjs";
 
 const probe = fileURLToPath(new URL("../probe.mjs", import.meta.url));
 const fail = (message) => {

@@ -4,10 +4,12 @@
 // answer there), written once in `form-count-forms.mjs`'s `FORMS`, with levels, each narrower than the one before.
 // A FORM ending in `.mjs` is a module of one's own instead, read from that path: its default export is a form shaped as
 // a `FORMS` entry (`issue`, `describe`, `levels`, `hits`), so a reading counts a new form without changing this tool.
-// Every form's `hits` is called as `hits(program, source, { nodes, isName })`, `form-count-forms.mjs`' tree walk and
-// name test, so a module needs no import of its own, and returns an iterable of `{ level, at }`: `level` one of its
-// `levels` (strings), `at` a node of the tree, whose `span.start` is the hit's place. A module not loading or not so
-// shaped, or a hit not so shaped, is a usage error.
+// Every form's `hits` is called per source as `hits(program, source, { nodes, isName, programs })`: `form-count-forms.mjs`'
+// tree walk and name test, so a module needs no import of its own, and the trees of every file of the source's package
+// or case, for a form that needs another file's declaration (a speaker declared in one, used in another). Where no
+// `hits` reads `programs`, the output says that each source was read alone and such a site is missed. It returns an
+// iterable of `{ level, at }`: `level` one of its `levels` (strings), `at` a node of the source's own tree, whose
+// `span.start` is the hit's place. A module not loading or not so shaped, or a hit not so shaped, is a usage error.
 //
 //   node tools/form-count.mjs (FORM | PATH.mjs) (--packages DIR | --cases PATH) [--tree DIR] [--names]
 //   node tools/form-count.mjs --forms
@@ -157,8 +159,9 @@ function casesAt(path) {
 }
 
 /**
- * The set's sources, each `{ key, unit, file, source }`: its unit's key (its kind and name) and the unit and file as
- * printed (the header); its `units`, each key; and `files`, the cases files read (`null` for a folder of packages).
+ * The set's sources, each `{ key, project, unit, file, source }`: its unit's key (its kind and name), the package or case
+ * it is a file of, and the unit and file as printed (the header); its `units`, each key; and `files`, the cases files
+ * read (`null` for a folder of packages).
  */
 function sourcesOf(options) {
   const named = (name) => (options.names ? name : hashOf(name));
@@ -171,7 +174,7 @@ function sourcesOf(options) {
       const key = `package ${name}`;
       units.add(key);
       read.forEach(({ source }, index) =>
-        sources.push({ key, unit: named(name), file: fileOf(read, index), source }),
+        sources.push({ key, project: name, unit: named(name), file: fileOf(read, index), source }),
       );
     }
     return { sources, units, files: null };
@@ -192,6 +195,7 @@ function sourcesOf(options) {
     sorted.forEach(({ path, source }, index) =>
       sources.push({
         key,
+        project: name,
         unit,
         file: held !== null ? `${held[2]} ${path}` : fileOf(sorted, index),
         source,
@@ -247,16 +251,28 @@ const counts = Object.fromEntries(form.levels.map((level) => [level, new Set()])
 const hits = [];
 const thrown = [];
 let parseErrors = 0;
-for (const { key, unit, file, source } of sources) {
-  let result;
+const parsed = [];
+const programsOf = new Map();
+for (const one of sources) {
   try {
-    result = parse(source);
+    const { program, diagnostics } = parse(one.source);
+    if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) parseErrors += 1;
+    parsed.push({ ...one, program });
+    programsOf.set(one.project, [...(programsOf.get(one.project) ?? []), program]);
   } catch (error) {
-    thrown.push({ unit, file, error: error?.constructor?.name ?? "a throw" });
-    continue;
+    thrown.push({ unit: one.unit, file: one.file, error: error?.constructor?.name ?? "a throw" });
   }
-  if (result.diagnostics.some((diagnostic) => diagnostic.severity === "error")) parseErrors += 1;
-  const found = form.hits(result.program, source, { nodes, isName });
+}
+let readsProject = false;
+for (const { key, project, unit, file, source, program } of parsed) {
+  const found = form.hits(program, source, {
+    nodes,
+    isName,
+    get programs() {
+      readsProject = true;
+      return programsOf.get(project);
+    },
+  });
   if (typeof found?.[Symbol.iterator] !== "function")
     usage(`form ${options.form}: its hits gave no iterable of { level, at }`);
   for (const hit of found) {
@@ -276,6 +292,10 @@ console.log(
   `form ${options.form} (#${form.issue}) over ${set}${files === null ? "" : ` (${files} cases file${files === 1 ? "" : "s"})`}: ${units.size} ${kind}, ${sources.length} sources, ${parseErrors} with a parse error, ${thrown.length} the parser threw on`,
 );
 for (const { unit, file, error } of thrown) console.log(`parser threw (${error}): ${unit} ${file}`);
+if (!readsProject)
+  console.log(
+    "each source read alone: a site whose form needs a declaration in another file of its package is missed",
+  );
 for (const level of form.levels)
   console.log(`${level}: ${counts[level].size} of ${units.size} ${kind}`);
 console.log("--- hits: level, unit, place");
@@ -289,6 +309,7 @@ console.log(
     sources: sources.length,
     parseErrors,
     thrown,
+    readsProject,
     counts: Object.fromEntries(form.levels.map((level) => [level, counts[level].size])),
     hits,
   }),

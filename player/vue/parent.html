@@ -178,6 +178,10 @@
         border: 1px solid var(--hallway-control-border);
         background: var(--hallway-control);
         color: inherit;
+        /* As in the Playroom (player/vue/src/style.css): a held finger selects no label (#7906). The prefixed name is for
+           older Safari: the build adds it to the Playroom's stylesheet, not to this page's own. */
+        -webkit-user-select: none;
+        user-select: none;
       }
       /* The one primary action, in the hallway's accent. */
       .hallway button.primary {

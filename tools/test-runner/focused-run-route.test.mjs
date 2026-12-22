@@ -11,6 +11,7 @@ import {
   focusedRunEnvironment,
   focusedRunFor,
   handOff,
+  queuedLine,
   smokeRefusal,
 } from "./focused-run-route.mjs";
 
@@ -71,6 +72,15 @@ test("the browser smoke refuses on the LXC, naming the queue command, and runs w
     /^player-browser-smoke: on this host it runs only as a queue job: sx-job submit .* -- bash -c 'cd "\$SX_CHECKOUT" && node tools\/player-browser-smoke\.mjs'/u,
   );
   assert.equal(smokeRefusal(join(folder, "absent")), undefined);
+});
+
+test("a check focused-run refuses prints as its queue job on the LXC and in a job, whose output is read there, and plainly elsewhere", (t) => {
+  const { folder, command } = lxcFolder(t);
+  const absent = join(folder, "absent");
+  const job = `sx-job submit --owner <you> --wait --worktree-onto abc -- bash -c 'cd "$SX_CHECKOUT" && node x.mjs'`;
+  assert.equal(queuedLine("node x.mjs", "abc", {}, command), job);
+  assert.equal(queuedLine("node x.mjs", "abc", { SX_JOB: "1" }, absent), job);
+  assert.equal(queuedLine("node x.mjs", "abc", {}, absent), "node x.mjs");
 });
 
 test(

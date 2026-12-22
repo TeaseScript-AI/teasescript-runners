@@ -407,6 +407,11 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
     "sexscriptLegacy*",
   );
   assert.equal(queued.status, 3, queued.stderr);
+  // (said before the wait, which a bound on the command may cut off)
+  assert.match(
+    queued.stderr,
+    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*still runs/u,
+  );
   const [shards, merge] = readFileSync(calls, "utf8").split("\n@@\n");
   assert.match(shards, / --modes --deadline 1800$/u);
   assert.doesNotMatch(shards, /work-factor|--function/u);

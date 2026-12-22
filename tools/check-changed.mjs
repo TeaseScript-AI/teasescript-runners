@@ -48,7 +48,7 @@ const [
     suiteTestFiles,
   },
   { installMismatch },
-  { checkChangedRoute, handOff },
+  { checkChangedRoute, handOff, queuedLine },
 ] = siblings;
 const { jobGate, stepEnv } = siblings[6];
 const { testsReaching } = siblings[7];
@@ -1123,7 +1123,11 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
       detail: `${left.length} files`,
       command: compiledCommand(left),
     });
-  if (!lintAll) notRun.push(COMMENT_FORECASTS);
+  if (!lintAll)
+    notRun.push({
+      ...COMMENT_FORECASTS,
+      command: queuedLine(COMMENT_FORECASTS.command, mergeBase),
+    });
   notRun.push(
     ...suitesLeft(
       touched,

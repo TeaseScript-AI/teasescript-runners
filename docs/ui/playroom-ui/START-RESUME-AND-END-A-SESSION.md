@@ -165,8 +165,9 @@ reopen the room. Back before the room is ready cancels the press, and nothing of
 An ordinary end opens the end dialog by itself: **The end**, a review placeholder, and **Close**, which takes focus. The
 review is a placeholder that sends and stores nothing: a 1 to 5 star rating, a radio group of 44px stars chosen by click
 or arrow keys, an empty "Write a review (optional)", and **Send review**, unavailable, with the note "Sending reviews
-will be possible once TeaseScript has its website.". An end Debug's [rewind](../../DEBUGGER.md#rewind) restores, where
-rewind runs, does not open it again. While the dialog is open the session stays behind it, so its last messages remain visible; closing it,
+will be possible once TeaseScript has its website.". The last message gets a frame before the dialog opens (#7822). An
+end Debug's [rewind](../../DEBUGGER.md#rewind) restores, where rewind runs, does not open it again. While the dialog is
+open the session stays behind it, so its last messages remain visible; closing it,
 with Close or Escape, returns to the [start page](#session-start-and-user-activation), whose Start begins a new session
 and takes focus. In a hosted room its button is **Exit**, and closing it returns to the [hallway](#the-hallway) (owner,
 89198 on #5853).

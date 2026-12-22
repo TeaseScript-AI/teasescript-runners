@@ -79,6 +79,15 @@ export function smokeRefusal(command = FOCUSED_RUN) {
 }
 
 /**
+ * `line`, a check that focused-run neither runs on the LXC nor queues itself, as an agent there runs it: a queue job
+ * over the worktree on the pushed commit `onto`; elsewhere `line` alone. A queue job's output (SX_JOB) is read there.
+ */
+export const queuedLine = (line, onto, env = process.env, command = FOCUSED_RUN) =>
+  asks(env.SX_JOB) || existsSync(command)
+    ? `sx-job submit --owner <you> --wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line}'`
+    : line;
+
+/**
  * Runs `node script ...argv` in `cwd` through focused-run `command` and resolves to its exit status, 128 + N for an end
  * by signal N, or 2 where it cannot start; SIGINT, SIGTERM and SIGHUP pass on to it. Its environment is
  * `focusedRunEnvironment`'s, or `env` where pnpm says nothing of its additions (focused-run then keeps the run on this

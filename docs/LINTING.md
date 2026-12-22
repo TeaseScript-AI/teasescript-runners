@@ -230,6 +230,9 @@ declares or reads: it proves only that the name exists somewhere, not that it na
 `pnpm run check:em-dashes` (`tools/repository-checks/em-dashes.mjs`, in `check:pretest`) refuses each line that holds an
 em dash (U+2014) in every text file Git lists: product text, comments and documents. Its message: "No em dashes. Use a
 period, comma, colon, or parentheses instead." A test that needs the character as data writes it as an escape (`\u2014`).
+It also refuses a path in a person's home folder (`/home/…`, `C:\Users\…`), since the files are published and it
+holds a name: write `~/`, or `homedir()` in code. The tool's `HOME` lists the made-up names a test or an example may
+use. A pull request's body, which the tool is given by an absolute path, may hold such a path.
 
 ## Type evidence
 

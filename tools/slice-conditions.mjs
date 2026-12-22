@@ -221,8 +221,8 @@ function bindingAt(model, identifier, purpose) {
 
 /**
  * A top-level statement's own value names, for the forms the scan reads: an import, an `interface` or a `type` alias
- * (none), a `function` with a body or a `declare function` (its name), a `const` of names with initializers (theirs).
- * Any other statement is refused.
+ * (none), an overload's signature (none: its implementation names it), a `function` with a body or a `declare function`
+ * (its name), a `const` of names with initializers (theirs). Any other statement is refused.
  */
 function statementNames(model, statement) {
   if (
@@ -232,13 +232,8 @@ function statementNames(model, statement) {
   )
     return [];
   const exportsDefault = (ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Default) !== 0;
-  if (
-    ts.isFunctionDeclaration(statement) &&
-    statement.name !== undefined &&
-    !exportsDefault &&
-    (statement.body !== undefined || ambient(statement))
-  )
-    return [statement.name.text];
+  if (ts.isFunctionDeclaration(statement) && statement.name !== undefined && !exportsDefault)
+    return statement.body !== undefined || ambient(statement) ? [statement.name.text] : [];
   if (
     ts.isVariableStatement(statement) &&
     !ambient(statement) &&

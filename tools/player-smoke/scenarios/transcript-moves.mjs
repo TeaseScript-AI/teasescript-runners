@@ -475,8 +475,8 @@ const READER_WHEELS = [
 
 /**
  * What `readerDecision` missed: each case of `READER_WHEELS` on a page of its own (`open`); then, each on its own page,
- * a press on the conversation with a reply at the end in the first frame drawn after them, and brushes each frame that
- * do not keep a reply from the end four frames on.
+ * a press on the conversation with a reply at the end in the first frame drawn after them, brushes and notches each
+ * frame that move nothing and do not keep a reply from the end past one wait, and notches whose scroll shows late.
  */
 async function readerDecisionMissed(cdp, open) {
   const misses = [];
@@ -519,12 +519,30 @@ async function readerDecisionMissed(cdp, open) {
   const distance = await evaluate(cdp, "return window.fixture.pressThenReply();");
   if (distance > 1)
     misses.push(`a press, then a reply: at the end in the first frame, got ${distance} px from it`);
-  await open();
-  const brushed = await evaluate(cdp, "return window.fixture.brushes();");
-  if (brushed > 1)
-    misses.push(
-      `brushes each frame, a reply at the first: at the end four frames on, got ${brushed} px from it`,
-    );
+  for (const [deltaY, count] of [
+    [-0.25, 5],
+    [-96, 9],
+  ]) {
+    await open();
+    const off = await evaluate(cdp, `return window.fixture.brushes(${deltaY}, ${count});`);
+    if (off > 1)
+      misses.push(
+        `turns of ${deltaY} px each frame that move nothing, a reply at the first: at the end ${count - 1} frames on, got ${off} px from it`,
+      );
+  }
+  for (const [deltaY, second] of [
+    [-96, false],
+    [-0.75, false],
+    [96, false],
+    [-96, true],
+  ]) {
+    await open();
+    const off = await evaluate(cdp, `return window.fixture.lateWheel(${deltaY}, ${second});`);
+    if (off > 1)
+      misses.push(
+        `a ${second ? "second " : ""}turn of ${deltaY} px ${deltaY < 0 ? "back, where it led" : "past the end, at the end"}, its scroll four frames late: got ${off} px from there`,
+      );
+  }
   return misses.length > 0 ? misses.join("; ") : null;
 }
 

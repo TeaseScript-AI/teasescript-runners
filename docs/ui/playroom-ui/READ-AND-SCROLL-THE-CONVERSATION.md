@@ -48,7 +48,8 @@ is no update: while the user follows, the transcript keeps its end. The scrollba
 not for the transcript's own moves (owner, 2026-12-16, #6920).
 What decides is how far the transcript actually travelled, whatever the input: a wheel, key, touch or drag that moves it
 nothing, such as a trackpad brushed sideways, leaves the user following. Since a wheel's travel, or the browser's scroll
-to what keyboard focus reaches, shows only a frame after it, the transcript's own move waits up to two frames for it, and
+to what keyboard focus reaches, shows a frame or more after it, the transcript's own move waits up to two frames for it,
+up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
 meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
 messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view.

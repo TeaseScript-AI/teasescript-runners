@@ -301,6 +301,20 @@ function shownAt(at, named, withNames) {
 }
 
 /** A type in a key: its union's bars without spaces, so that ` | ` parts the key's columns alone. */
+/** A gate's `use` without a name of its package (`count --hash-names`), which `shownAt` prints as it prints the use's. */
+export const namelessUse = (use) => {
+  const nameless = (at) =>
+    shownAt(at, () => false, false).replace("another function argument", "(name) argument");
+  return {
+    ...use,
+    at: nameless(use.at),
+    function: use.function === null ? null : "(name)",
+    ...(use.parameter === undefined || use.parameter === null
+      ? {}
+      : { parameter: { ...use.parameter, uses: use.parameter.uses.map(nameless) } }),
+  };
+};
+
 const typeText = (type) => (type === null ? "untyped" : type.replaceAll(" | ", "|"));
 
 const declaredText = (declared) =>

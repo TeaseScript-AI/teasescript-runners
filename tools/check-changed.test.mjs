@@ -656,7 +656,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     ]);
     assert.match(
       notRun[3],
-      /^not run comment forecasts' cross-file rules \(.+\): node tools\/oxlint\/run\.mjs --checks comment-forecasts$/u,
+      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
     );
     assert.equal(
       notRun[4],

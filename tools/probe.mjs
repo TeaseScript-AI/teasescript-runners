@@ -484,7 +484,7 @@ if (options.route) {
     fail,
   });
 } else if (options.time) {
-  const { domainInputs } = await import("./probe-route.mjs");
+  const { domainInputs } = await import("./probe/cases.mjs");
   const { conditionsOf, probeTime } = await import("./probe/time.mjs");
   const inputs =
     options.domain === undefined ? [{}] : domainInputs(read(options.domain), "--domain", fail);

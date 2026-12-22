@@ -56,8 +56,10 @@ export const SUPPORT = {
   "pnpm-install.mjs": "check-changed.mjs",
   "player-texts/": "player-texts.mjs, whose extractor it holds",
   "probe-route.mjs": "probe.mjs, whose --route mode it holds",
-  "probe/": "probe.mjs, whose --time, --summary, --compare-route and --judge modes it holds",
+  "probe/":
+    "probe.mjs, whose --time, --summary, --compare-route and --judge modes it holds, and refusal-count.mjs (its cases)",
   "refusal-count-gates.mjs": "refusal-count.mjs, whose --gates counts it holds",
+  "refusal-count-hashed.mjs": "refusal-count.mjs, whose --hash-names rows it holds",
   "refusal-count-modes.mjs":
     "refusal-count.mjs, whose --modes comparison it holds, and form-count.mjs (hashOf)",
   "refusal-count-packages.mjs":

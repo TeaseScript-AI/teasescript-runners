@@ -1028,16 +1028,42 @@ window.fixture = {
     await frames(2);
     return Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
   },
-  // A trackpad brushed without moving the conversation, a wheel event each frame, the first met by four messages: the
-  // distance to the end four frames later, as more brushes extend no wait (#6920).
-  async brushes() {
+  // A turn of the wheel whose scroll, in whole pixels, shows four frames after its event, as on a busy machine, four
+  // messages arriving at the event (#7698): back from the end, or past it from 80 px before it; a second one comes five
+  // frames after a turn that moved nothing. How far the view then rests from where the turn back alone leads, or from
+  // the end.
+  async lateWheel(deltaY, second) {
+    const view = document.querySelector(".transcript-scroll");
+    const top = () => Math.round(view.scrollTop);
+    const end = () => Math.round(view.scrollHeight - view.clientHeight);
+    await settled(view, top, "the end");
+    if (deltaY > 0) view.scrollTop -= 80;
+    const from = await settled(view, top, "the start");
+    if (Math.abs(end() - from - (deltaY > 0 ? 80 : 0)) > 1) throw new Error("a late wheel from " + from + " of " + end());
+    const turn = () => view.querySelector(".transcript-entry:last-child").dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }));
+    if (second) {
+      turn();
+      await frames(5);
+    }
+    turn();
+    entries.value.push(...history(4, "late-"));
+    revision.value += 1;
+    await frames(4);
+    const turned = Math.round(deltaY);
+    view.scrollTop += turned;
+    const rest = await settled(view, top, "after the late notch");
+    return Math.abs(rest - (deltaY < 0 ? from + turned : end()));
+  },
+  // Wheel events that do not move the conversation, one each frame, the first met by four messages: the distance to the
+  // end at the last, as more of them extend no wait (#6920).
+  async brushes(deltaY, count) {
     const view = document.querySelector(".transcript-scroll");
     await settled(view, () => Math.round(view.scrollTop), "the start");
     const row = view.querySelector(".transcript-entry:last-child");
-    for (let count = 0; count < 5; count += 1) {
+    for (let frame = 0; frame < count; frame += 1) {
       await frames(1);
-      row.dispatchEvent(new WheelEvent("wheel", { deltaY: -0.25, bubbles: true }));
-      if (count === 0) {
+      row.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }));
+      if (frame === 0) {
         entries.value.push(...history(4, "brushed-"));
         revision.value += 1;
       }

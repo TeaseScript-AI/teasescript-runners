@@ -282,6 +282,10 @@
   body {
     margin: 0;
   }
+  /* A button's label is no text to copy: a phone would select it under a held finger and open its Copy bar (#7906). */
+  button {
+    user-select: none;
+  }
   /* Brought into view, a dialog's final group (`data-dialog-final`: every DialogActions row, and each custom group
      its template marks) and its buttons keep the shell's padding (`--dialog-padding`) below them; only they get this
      margin (#7434). In this layer, a control's own scroll margin wins. */

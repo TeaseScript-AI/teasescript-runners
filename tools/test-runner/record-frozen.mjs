@@ -7,6 +7,7 @@
 // 2. The rest of the caller's environment passes through, so `TEASESCRIPT_SWEEP=full` stays the caller's to set.
 // 3. It exits non-zero when any file's run does; it writes no frozen file itself.
 // 4. The gate in `tests/helpers/frozen-files.ts` writes a frozen file, after a zero exit with exactly its keys recorded.
+//    A held test is skipped here and its rows kept; one with no rows yet keeps the file unwritten (`heldUnfrozen`).
 // 5. Each frozen file's `how` names this recorder; nothing else documents a record run. Not claimed: a person who sets
 //    `TEASESCRIPT_RECORD_FROZEN=1` by hand with a command of their own.
 // 6. It runs in the builder's checkout through `focused-run`, after a build.

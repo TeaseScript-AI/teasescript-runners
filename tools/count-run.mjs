@@ -583,7 +583,9 @@ export function run(tool, args) {
     return 2;
   }
   console.error(`queued shards ${shardIds.join(" ")} and the merge ${mergeIds[0]}`);
-  console.error(`report: node ${tool.file} report --owner ${options.owner} ${mergeIds[0]}`);
+  console.error(
+    `waiting; where this command is cut off, the jobs go on, and this gives the result: node ${tool.file} report --owner ${options.owner} ${mergeIds[0]}`,
+  );
   return report(tool, options.owner, mergeIds[0]);
 }
 
