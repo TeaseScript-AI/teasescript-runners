@@ -2,7 +2,13 @@
 // record r4-528): every execution owes that call's check, so the route uses that one whole-list check for the join's
 // items instead of refusing the place (`untypedFunctionPlace`); the store's warning, where the analysis reports one,
 // names the call.
-import type { CallExpression, Expression, FunctionDeclaration, Identifier } from "../../../ast.js";
+import type {
+  CallExpression,
+  Expression,
+  FunctionDeclaration,
+  Identifier,
+  LetStatement,
+} from "../../../ast.js";
 import type { TypeCheckPlan, TypePlan } from "../../../plan/model.js";
 import type { PlaceId, SourceSite } from "../../graph.js";
 import type { Answers } from "../answers.js";
@@ -54,6 +60,7 @@ export function joinCovers(
 export class SingleCallJoins {
   readonly #proved = new Map<Store, ProvedJoin | null>();
   #inventory: SourceInventory | null = null;
+  #lets: ReadonlyMap<PlaceId, LetStatement> | null = null;
   #byPlace: Uses | null = null;
 
   public constructor(
@@ -92,8 +99,7 @@ export class SingleCallJoins {
     const { call, file } = only;
     const argument = unwrap(call.arguments[fn.parameters.indexOf(parameter)]!.value);
     const seed = argument.kind === "identifier" ? this.#binding(argument) : null;
-    const declaration =
-      seed === null ? undefined : declarations(this.answers, this.index).get(seed);
+    const declaration = seed === null ? undefined : this.#letsOf().get(seed);
     const kind =
       declaration === undefined || declaration.typeAnnotation !== null
         ? null
@@ -143,6 +149,10 @@ export class SingleCallJoins {
       only.call.arguments.length === fn.parameters.length
       ? only
       : null;
+  }
+
+  #letsOf(): ReadonlyMap<PlaceId, LetStatement> {
+    return (this.#lets ??= declarations(this.answers, this.index));
   }
 
   #binding(read: Identifier): PlaceId | null {

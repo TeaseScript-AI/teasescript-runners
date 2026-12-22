@@ -3,8 +3,7 @@
 // it as one report.
 //
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <o> [--campaign <prefix>] [--areas set|""]
-//     [--packages <folder>]... [--package-shards 16] [--timeout 3600] [--memory 6500] [--tests <dist/….js,…>]
-//     [--two-trees] [--dry]
+//     [--packages <folder>]... [--package-shards 16] [--timeout 3600] [--memory 6500] [--tests <dist/….js,…>] [--dry]
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>]
 //     [--json <file>]
 //
@@ -22,9 +21,6 @@
 // A prefix names one submission: one that has a manifest is refused (2), so that no later run is ever read as this
 // one's; the manifest is claimed before anything is queued and dropped if the queue refuses the plan job or the batch.
 // It covers no area: an area asked is refused, and a comparison's areas are read with `collect`.
-// The set's and the packages' shards read their base from an earlier run's record where one fits, as `submit`'s set does
-// (`base-records.mjs`, #7779), which its first lines say, but with `--two-trees`, as a landing's evidence runs; the
-// report reads the same rows either way.
 // It runs no mutants and no stop-position search: neither `--stops` nor `--demands`.
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -38,11 +34,11 @@ import {
   casesExport,
   casesFile,
   git,
+  inTemporaryFolder,
   queue,
   quoted,
 } from "./common.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
-import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import { areasAt, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
 
 const DEFAULTS = { packageShards: 16, timeout: 3600, memory: 6500 };
@@ -251,21 +247,6 @@ export function evidence({ positional: [base, head], options }) {
     `packages: ${packagesText(folders, listed && { owed: listed.sources.length, listed: listed.listed })}\n`,
   );
   process.stdout.write(`jobs: ${jobs.length}${plan === null ? "" : ", after the plan job"}\n`);
-  const parts = options["two-trees"]
-    ? []
-    : [
-        ...(cases === null ? [] : [["set", SHARDS, { cases }]]),
-        ...(folders.length === 0
-          ? []
-          : [["packages", packageShards, { roots: folders, timeout, memory }]]),
-      ];
-  const stale = parts.length === 0 ? undefined : staleList(baseSha);
-  if (stale !== undefined && !options.dry) process.stderr.write(`running both trees: ${stale}\n`);
-  for (const [part, shards, input] of stale === undefined ? parts : []) {
-    const found = baseRecords(part, shards, { base: baseSha, head: headSha, ...input });
-    if (!options.dry) process.stderr.write(recordsLine(part, shards, found));
-    for (const [at, args] of jobs.entries()) jobs[at] = withRecord(args, found);
-  }
   if (options.dry) {
     for (const args of plan === null ? jobs : [plan, ...jobs])
       process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
@@ -287,7 +268,11 @@ export function evidence({ positional: [base, head], options }) {
         args[at - 1] === "--in-result" && a === `plan=${PLAN_ID}` ? `plan=${planId}` : a,
       ),
     );
-    ids = queueBatch(named, (text) => process.stderr.write(text));
+    ids = inTemporaryFolder((folder) => {
+      const batch = path.join(folder, "batch.txt");
+      writeFileSync(batch, named.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
+      return queue(["submit-batch", batch]);
+    });
   } catch (error) {
     rmSync(file, { force: true });
     throw error;

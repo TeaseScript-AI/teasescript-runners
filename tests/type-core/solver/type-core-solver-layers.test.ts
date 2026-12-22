@@ -62,7 +62,7 @@ test("every finished layer summary is asked again in a fresh pass by its name an
       if (place.kind.kind === "binding")
         for (const path of [["g"], ["element", "g"], ["g", "g"]])
           pass.solver.run(pass.contract.contractOf(keyOf(place.id, path)));
-    for (const { key } of pass.solver.demandWork()!) {
+    for (const { key } of pass.solver.demandWork()) {
       if (!key.startsWith("protoLayer|")) continue;
       kinds.add(key.split("|")[1]!);
       const exported = exportNames(pass.contract, [key])!;
@@ -123,7 +123,7 @@ test("a layer's summary of a written value keeps its spelling, asked again from 
           if (place.kind.kind === "binding")
             pass.solver.run(pass.contract.contractOf(keyOf(place.id, ["g"])));
         const summaries: string[] = [];
-        for (const { key } of pass.solver.demandWork()!) {
+        for (const { key } of pass.solver.demandWork()) {
           if (!key.startsWith("protoLayer|")) continue;
           const exported = exportNames(pass.contract, [key])!;
           const packet: unknown = JSON.parse(JSON.stringify(exported.packet));
@@ -160,7 +160,7 @@ test("a copy's value demand below its root is asked again in a fresh pass from i
     for (const [result] of copies)
       pass.solver.run(pass.values.valueItems(result, null, ["element"]));
     const keys = pass.solver
-      .demandWork()!
+      .demandWork()
       .map((demand) => demand.key)
       .filter((key) => key.startsWith("op|") && key.split("|")[2] !== "");
     assert.ok(keys.length > 0, source);

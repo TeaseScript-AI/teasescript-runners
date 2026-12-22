@@ -11,7 +11,6 @@ import {
   WorkLedger,
   withTestAllowance,
   withTestDemandAllowance,
-  withWorkRecords,
 } from "../../src/type-inference/core/budget.js";
 import {
   alternatives,
@@ -528,19 +527,19 @@ test("a demand allowance, however small, stops no read and no decision: the anal
   ).join("");
   const source = `let box = {branch: {branch: {n: 1}}}\n${stores}box = {branch: {branch: {n: 4}}}\nrepeat box.branch.branch.n {}\nexit\n`;
   const request = requestOf(main(source));
-  const natural = withWorkRecords(() => analyseCore(request));
-  const small = withTestDemandAllowance(1, () => withWorkRecords(() => analyseCore(request)));
+  const natural = analyseCore(request);
+  const small = withTestDemandAllowance(1, () => analyseCore(request));
   assert.ok(
     natural.budget.decisions.some((decision) => decision.units > 1),
     "a decision of more than one unit",
   );
   assert.ok(
-    natural.budget.demands!.some((read) => read.units > 1),
+    natural.budget.demands.some((read) => read.units > 1),
     "a read of more than one unit",
   );
   assert.equal(small.budget.exhausted, null);
   assert.ok(small.budget.decisions.every((decision) => !decision.stopped));
-  assert.ok(small.budget.demands!.every((read) => !read.stopped));
+  assert.ok(small.budget.demands.every((read) => !read.stopped));
   assert.deepEqual(small.diagnostics, natural.diagnostics);
   assert.equal(small.budget.total, natural.budget.total);
 });
@@ -548,11 +547,11 @@ test("a demand allowance, however small, stops no read and no decision: the anal
 test("a read past its function's own former allowance runs on within the work limit (#2801)", () => {
   // a function of a few nodes reads a list of many stores: before #2801 its read stopped at 256 × its nodes
   const source = `let items = [0]\n${Array.from({ length: 256 }, (_, i) => `items.add(${i})\n`).join("")}function first {\n  return items[0]\n}\nlet f = first()\nexit\n`;
-  const answers = withWorkRecords(() => analyseCore(requestOf(main(source))));
+  const answers = analyseCore(requestOf(main(source)));
   assert.equal(answers.budget.exhausted, null);
-  assert.ok(answers.budget.demands!.every((read) => !read.stopped));
+  assert.ok(answers.budget.demands.every((read) => !read.stopped));
   assert.ok(
-    answers.budget.demands!.some((read) => read.units > read.allowance),
+    answers.budget.demands.some((read) => read.units > read.allowance),
     "some read spends more than its former allowance",
   );
 });

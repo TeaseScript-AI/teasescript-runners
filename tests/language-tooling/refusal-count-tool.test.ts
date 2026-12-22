@@ -46,7 +46,7 @@ const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
   part: {
     // (`("a".trim)(1)`: a computed callee as the source writes it, a grouped method of a shape no text takes, r4-519)
-    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(("a".trim)(1))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
+    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet xs = [1]\nlet v = ("a".trim)(1)\nlet w = "w"\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(randomWeighted([{w: 1}], weight: w))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
     "scenes/other.tease": 'say "scene"\n',
   },
   argument: { "main.tease": 'function f(x) {\n  return x\n}\nsay f(askChoice [1, "a"])\nexit\n' },
@@ -90,6 +90,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,
+    "this call expression | callExpression randomWeighted": 1,
     "this ask | interactionExpression askForm": 1,
     "this ask | interactionExpression askText prefill numberLiteral": 1,
     [REFUSED_KEY]: 4,
@@ -121,7 +122,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
       "   ≥ 1 | an operand its instruction does not take | playMediaStatement volume (answers)",
     ),
   );
-  assert.ok(lines.includes("     1 | this call expression | callExpression (computed callee)"));
+  assert.ok(lines.includes("     1 | this call expression | callExpression randomWeighted"));
   assert.ok(lines.includes("     1 | this written type | switchStatement part (syntax)"));
   // no package's name unless asked
   assert.ok(lines.includes("stopped before the analysis (the compiler's own errors): 1"));
@@ -167,7 +168,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
     ),
   );
   assert.ok(
-    compared.includes("     1 |      0 | this call expression | callExpression (computed callee)"),
+    compared.includes("     1 |      0 | this call expression | callExpression randomWeighted"),
   );
   assert.match(
     compared.join("\n"),

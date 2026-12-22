@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
-import { DiagnosticSeverity } from "../../../src/diagnostics.js";
 import { coreOutcome } from "../../../src/type-inference/core/backend.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import {
@@ -31,6 +30,7 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 const OWN = "a store into a speaker's own property";
+const OPERAND = "this operand";
 
 /**
  * The kinds of value a store in the product takes: the lines before the store, the stored expression, its kind (a
@@ -399,40 +399,9 @@ const DECLARED_AT: readonly (readonly [string, readonly (readonly [string, strin
     ],
   ],
 ];
-/** The error of a compound store's read of a field no way gave before it (V30 §37); its own store names no source. */
-const NOT_YET: Readonly<Record<string, string>> = {
-  firstName:
-    "Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.",
-  defaultSaySkippable:
-    "Speaker 'player' has no 'defaultSaySkippable' yet here: nothing assigns 'defaultSaySkippable' before this line runs. Assign it before this line, as in 'player.defaultSaySkippable = ...'.",
-};
-const PLUS_HOST = `'+' needs a number, text (string), a duration, a calendar duration, an angle, or a list, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. ${OUTSIDE}`;
-const MINUS_HOST = `'-' needs a number, a duration, a calendar duration, an angle, a date, or an absolute date and time, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a number, a duration, a calendar duration, an angle, a date, or an absolute date and time first. ${OUTSIDE}`;
-/** A compound store of the host value into `player.firstName` before any store, the read's place as `target` marks it. */
-const compoundFirstName = (target: string): readonly Written[] => [
-  ["warning", "TSV043", "+= «hostValue»", PLUS_HOST],
-  ["warning", "TSV043", "+= «hostValue»", CHECKED["firstName"]!],
-  ["error", "TSV043", target, NOT_YET["firstName"]!],
-];
+const NO_FIELD = (field: string) =>
+  `Speaker 'player' has no '${field}': no assignment or copy of the player profile gives it one. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.${field}' first.`;
 const HOST_PLAYER = ["player", "hostValue"];
-const TITLE_MAY_LACK =
-  "'vera' may not have property 'title' here. If it does not, the Tease stops with an error at this line. Assign 'vera.title' before this line. 'vera' is a speaker, whose properties are known only when the script runs.";
-const declaredTitleReads: readonly Written[] = [
-  [
-    "warning",
-    "TSV043",
-    "«vera.title» +=",
-    "'+' needs text (string), but 'vera.title' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'vera.title' is text (string) first. The type of 'vera.title' is known only when the script runs.",
-  ],
-  ["warning", "TSV043", "«vera.title» +=", TITLE_MAY_LACK],
-  [
-    "warning",
-    "TSV042",
-    "${«vera.title»}",
-    "'${vera.title}' shows its value as text, but 'vera.title' may be a value of another type here. If it is, the Tease stops with an error at this line. The type of 'vera.title' is known only when the script runs.",
-  ],
-  ["warning", "TSV043", "${«vera.title»}", TITLE_MAY_LACK],
-];
 
 const directStore: readonly Written[] = [
   ["warning", "TSV043", "= «hostValue»", CHECKED["firstName"]!],
@@ -480,35 +449,26 @@ const WITNESSES: readonly Witness[] = [
     today: [],
     candidate: { refused: OWN, at: "player.score" },
   },
-  // (a compound store reads the field first, which no way gave it here, V30 §37; a grouped name is the bare one)
   {
     name: "a compound store through a grouped name with no store before",
     files: main(["(player).firstName += hostValue"]),
     globals: HOST_PLAYER,
-    today: compoundFirstName("(player).«firstName»"),
-    candidate: compoundFirstName("(player).«firstName»"),
+    today: [["error", "TSV043", "(player).«firstName»", NO_FIELD("firstName")]],
+    candidate: { refused: OPERAND, at: "+= «hostValue»" },
   },
   {
     name: "a compound skip default through a grouped name with no store before",
     files: main(["(player).defaultSaySkippable -= hostValue"]),
     globals: HOST_PLAYER,
-    today: [
-      ["warning", "TSV043", "-= «hostValue»", MINUS_HOST],
-      ["warning", "TSV043", "-= «hostValue»", CHECKED["defaultSaySkippable"]!],
-      ["error", "TSV043", "(player).«defaultSaySkippable»", NOT_YET["defaultSaySkippable"]!],
-    ],
-    candidate: [
-      ["warning", "TSV043", "-= «hostValue»", MINUS_HOST],
-      ["warning", "TSV043", "-= «hostValue»", CHECKED["defaultSaySkippable"]!],
-      ["error", "TSV043", "(player).«defaultSaySkippable»", NOT_YET["defaultSaySkippable"]!],
-    ],
+    today: [["error", "TSV043", "(player).«defaultSaySkippable»", NO_FIELD("defaultSaySkippable")]],
+    candidate: { refused: OPERAND, at: "-= «hostValue»" },
   },
   {
     name: "a misfit through a grouped name",
     files: main(["(player).firstName = {a: 1}"]),
     globals: HOST_PLAYER,
     today: [["error", "TSV042", "{a: 1}", "The speaker's firstName cannot be an object."]],
-    candidate: [["error", "TSV042", "{a: 1}", "The speaker's firstName cannot be an object."]],
+    candidate: { refused: OPERAND, at: "{a: 1}" },
   },
   {
     name: "a host value through the bare name, beside the grouped forms",
@@ -517,31 +477,13 @@ const WITNESSES: readonly Witness[] = [
     today: directStore,
     candidate: directStore,
   },
-  // (a compound store reads the value a declaration gave and stores the result by the field's domain; its read and the
-  // message's are warned as any read of a declared speaker's field is, which the run's value settles)
+  // (the bare store is admitted, so the first refusal is the grouped store's, where the base's was the bare one's)
   {
-    name: "a compound store into a title a declaration gave",
-    files: main([
-      'speaker vera { title: "Mistress" }',
-      'vera.title += " Vera"',
-      'say "${vera.title}"',
-    ]),
-    today: declaredTitleReads,
-    candidate: declaredTitleReads,
-    runs: [[1, null, ["Mistress Vera", "done"]]],
-  },
-  {
-    name: "a bare store before a grouped one: each judged as the bare store is",
+    name: "a bare store before a grouped one: the refusal at the grouped store",
     files: main(["player.firstName = hostValue", "(player).title = {a: 1}"]),
     globals: HOST_PLAYER,
-    today: [
-      ...directStore,
-      ["error", "TSV042", "{a: 1}", "The speaker's title cannot be an object."],
-    ],
-    candidate: [
-      ...directStore,
-      ["error", "TSV042", "{a: 1}", "The speaker's title cannot be an object."],
-    ],
+    today: [["error", "TSV042", "{a: 1}", "The speaker's title cannot be an object."]],
+    candidate: { refused: OPERAND, at: "{a: 1}" },
   },
   // (a store admitted through two written parameters: the plan keeps the outer one's argument check, TSR058)
   {
@@ -558,12 +500,13 @@ const WITNESSES: readonly Witness[] = [
       [3, "TSR058@3", []],
     ],
   },
-  // (past the screen: the gate takes a compound store's field diagnostic as the screen takes the store, `speakerStore`)
+  // (past the screen, which refuses a compound store first: the gate refuses the field's diagnostic of a store the
+  // syntax does not take as one, `speakerStore`)
   {
-    name: "past the screen, the gate takes a compound store's field diagnostic",
+    name: "past the screen, the gate refuses a compound store's field diagnostic",
     files: [{ path: "main.tease", source: "player.firstName += hostValue\nexit\n" }],
-    today: compoundFirstName("player.«firstName»"),
-    candidate: compoundFirstName("player.«firstName»"),
+    today: [["error", "TSV043", "player.«firstName»", NO_FIELD("firstName")]],
+    candidate: { refused: OPERAND, at: "+= «hostValue»" },
     pastScreen: true,
   },
 ];
@@ -628,19 +571,15 @@ test("a host value stored into gender runs as text and fails as another value wh
 
 // (V30 §37 "Authored colours": a stored option object's colours as its declaration's, a palette of known texts
 // included; its other options, such as an `align` no message takes, are checked at each message that uses it)
-test("a colour the compiler knows written into a stored bubble or prose, by name or in parentheses, is the error its declaration gets", () => {
+test("a colour the compiler knows written into a stored bubble or prose is the error its declaration gets", () => {
   const notColour = (name: string, value: string) =>
     `A message's ${name} must be a CSS colour, such as "#336699", not ${value}.`;
-  for (const [receiver, field] of [
-    ["vera", "bubble"],
-    ["vera", "prose"],
-    ["(vera)", "bubble"],
-  ]) {
+  for (const field of ["bubble", "prose"]) {
     const files = main([
       ...VERA,
       'let shade = "blu"',
       'let palette = ["red", "blue"]',
-      `${receiver}.${field} = ({ background: shade, color: palette, align: "sideways" })`,
+      `vera.${field} = ({ background: shade, color: palette, align: "sideways" })`,
     ]);
     assert.deepEqual(
       compileProject(files, { globals: HOST }).diagnostics.map((d) => [d.code, d.message]),
@@ -648,7 +587,7 @@ test("a colour the compiler knows written into a stored bubble or prose, by name
         ["TSC008", notColour("background", '"blu"')],
         ["TSC008", notColour("color", "a list")],
       ],
-      `${receiver}.${field}`,
+      field,
     );
   }
   const declared = main(["speaker vera {", '  color: ["red", "blue"]', "}"]);
@@ -656,65 +595,4 @@ test("a colour the compiler knows written into a stored bubble or prose, by name
     compileProject(declared, { globals: HOST }).diagnostics.map((d) => [d.code, d.message]),
     [["TSC008", notColour("color", "a list")]],
   );
-});
-
-// (ADR 0021 rule 1.9: a `null` the script itself can store into a field that takes none is a compile error naming the
-// check, also read through parentheses; under that check it fits, and a value from outside keeps the setter's warning)
-test("a null the script can store into a field that takes none is rule 1.9's error, and fits under its check", () => {
-  for (const [field, start] of [
-    ["heShe", '"she"'],
-    ["gender", '"female"'],
-    ["alias", '"pet"'],
-    ["petNames", '["pet"]'],
-    ["defaultSaySkippable", "true"],
-  ] as const)
-    for (const value of field === "heShe" ? ["nick", "(nick)"] : ["nick"]) {
-      const lines = [`let nick = ${start}`, "if hostValue == 1 {", "  nick = null", "}"];
-      const stored = compileProject(main([...lines, `player.${field} = ${value}`]), {
-        globals: HOST,
-      });
-      assert.deepEqual(
-        stored.diagnostics.map((d) => [d.severity, d.code, d.message.split(" or give")[0]]),
-        [
-          [
-            "error",
-            "TSV043",
-            `'nick' must be checked for null before it is used here: it is set to null on line 3. ${
-              value === "nick"
-                ? `Check 'nick' first, as in 'if nick != null { player.${field} = nick }',`
-                : `Keep '(nick)' in a new variable, as in 'let value = (nick)', and check it, as in 'if value != null { player.${field} = value }',`
-            }`,
-          ],
-        ],
-        `${field} = ${value}`,
-      );
-      const guarded = main([...lines, "if nick != null {", `  player.${field} = ${value}`, "}"]);
-      assert.deepEqual(
-        compileProject(guarded, { globals: HOST }).diagnostics,
-        [],
-        `${field} guarded`,
-      );
-    }
-});
-
-// (V30 §37: a field no way gave is an error where it is read; the message names a later store of it, never the
-// compound's own, whose operand may run first, as an ask does)
-test("a compound store's read of a field no way gave names a later store, never its own, also around an ask", () => {
-  const VERA_V = 'speaker vera { displayName: "V" }';
-  const NOT_YET_TITLE =
-    "Speaker 'vera' has no 'title' yet here: nothing assigns 'title' or 'shortTitle' before this line runs.";
-  const LATER = " Line 3 assigns 'title', but only later.";
-  for (const [lines, late] of [
-    [[VERA_V, 'vera.title += askText "Suffix?"'], false],
-    [[VERA_V, 'vera.title += askText "Suffix?"', 'vera.title = "Dr"'], true],
-    [[VERA_V, "say vera.title", 'vera.title = "Dr"'], true],
-  ] as const) {
-    const errors = compileProject(main(lines), { globals: HOST }).diagnostics.filter(
-      (d) => d.code === "TSV043" && d.severity === DiagnosticSeverity.Error,
-    );
-    assert.equal(errors.length, 1, lines.join("; "));
-    assert.ok(errors[0]!.message.startsWith(NOT_YET_TITLE), errors[0]!.message);
-    if (late) assert.ok(errors[0]!.message.includes(LATER), errors[0]!.message);
-    else assert.doesNotMatch(errors[0]!.message, /but only later/u);
-  }
 });

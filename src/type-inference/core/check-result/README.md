@@ -41,15 +41,12 @@ Governed by:
 - `ruled-out-selections.ts`: the `.first`, `.last` and `.random` of a list or a set the fold knows empty that a check
   keeps from running, by the ways (`ways.ts`) and the length of a list known empty, where TSV043 is not given (V30 §§13, 16,
   #7135); `reached.ts`: the flow nodes reached from the entry of every region except startup, and from every label (ADR
-  0022 §4.3), and the live nodes, reached from their region's own entry alone, by which a warning is reported.
+  0022 §4.3).
 - `conversion-operands.ts`: a conversion's value by the kinds that may reach it, `null` included, through `otherwise` and
   a read's exact store, cut to the proof at a read, and whether a way brings one that converts (V30 §13, #4960); read by
   the operand's admission and its error.
 - `lengths.ts`: the known lengths a wait, a timer, a say's pacing or a show button's timeout cannot have (TSV010,
   TSV011).
-- `argument-values.ts`: the values `takePhoto`'s tags, `askImage`'s filters, `askBooleans`' lists and a text prefill
-  cannot have, written in the call or folded from what is written there; one read through a variable keeps the run's
-  check, as a run may never bring it to the argument (TST004, TST005, TSV039, TSV043; V30 §20, §41, #7439).
 - `media-values.ts`: the known values a play's options cannot have (TSV036).
 - `own-handles.ts`: the refusal of a play written as a value with a block whose variable has a written type or may
   hold more than its handle, which the blocks read as their own handle or as the variable as #6421 decides.

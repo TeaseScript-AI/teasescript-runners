@@ -1,4 +1,3 @@
-import { withWorkRecords } from "../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -239,12 +238,12 @@ function whole(pass: CorePass): boolean {
 test("an indexed run's answers replay by their names, and a cycle through its terms keeps its solver (#1384)", () => {
   for (const source of [left(3), right(3)]) {
     const made = request(source);
-    const { result, admission } = observed(() => withWorkRecords(() => analyseCore(made)));
+    const { result, admission } = observed(() => analyseCore(made));
     const pass = admission.at(-1)!;
     assert.ok(published(pass), "the run is indexed");
     // (each below an element's property, answered alone in a fresh pass: there by the walk)
-    const names = result.budget
-      .finished!.map((demand) => demand.key)
+    const names = result.budget.finished
+      .map((demand) => demand.key)
       .filter((key) => /^(op|lit)\|/.test(key) && key.includes("|element."));
     assert.ok(names.length > 0);
     for (const name of names)

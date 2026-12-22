@@ -4,17 +4,16 @@ import test from "node:test";
 import { firstStop, saidTexts } from "../../helpers/type-core/emitted-build.js";
 import { candidate, insideSlice } from "../../helpers/type-core/type-core-candidate-setup.js";
 
-// #5796, V30 §4 "Arithmetic operators": TSV050 at a step the source alone proves has no result, wherever it stands,
-// a warning where it cannot run (ADR 0021 rule 1.11); a step whose proof would need a name's value, its first value or
-// a function's, plans and fails when it runs (109019).
+// #5796, V30 §4 "Arithmetic operators": TSV050 at a step the source alone proves has no result, wherever it stands;
+// a step whose proof would need a name's value, its first value or a function's, plans and fails when it runs (109019).
 
 const DYNAMIC = "function dynamic(value) {\n  return value\n}\n";
 
-test("a step the source alone proves has no result gives TSV050, a warning where no run reaches it (#5796)", () => {
+test("a step the source alone proves has no result gives TSV050, wherever a run would reach it (#5796)", () => {
   for (const [source, codes] of [
     ['say "${5 % (2 - 2)}"\nexit\n', ["error TSV050"]],
     ["global g = 1 / 0\nexit\n", ["error TSV050"]],
-    ['let b = false and 1 / 0 == 0\nsay "${b}"\nexit\n', ["warning TSV050"]],
+    ['let b = false and 1 / 0 == 0\nsay "${b}"\nexit\n', ["error TSV050"]],
     // (an untyped function's result too)
     ['function f {\n  return 9 / 0\n}\nsay "${f()}"\nexit\n', ["error TSV050"]],
     // (a guard the name's value never passes)
@@ -27,8 +26,7 @@ test("a step the source alone proves has no result gives TSV050, a warning where
   ] as const) {
     const result = insideSlice(() => candidate(source));
     assert.notEqual(result, null, source);
-    if (!codes.some((code) => code.startsWith("error")))
-      assert.notEqual(result!.plan ?? null, null, source);
+    if (codes.length === 0) assert.notEqual(result!.plan ?? null, null, source);
     assert.deepEqual(
       result!.diagnostics.filter((d) => d.code === "TSV050").map((d) => `${d.severity} ${d.code}`),
       codes,

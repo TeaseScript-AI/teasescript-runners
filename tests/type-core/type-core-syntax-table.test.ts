@@ -390,8 +390,8 @@ const CONDITIONS: readonly Condition[] = [
   {
     row: "callExpression",
     condition: "one of `sliceCall`'s shapes",
-    source: "let n = linearRegression(hostValue, x: hostValue)",
-    at: "linearRegression(hostValue, x: hostValue)",
+    source: "let n = randomWeighted(hostValue, weight: hostValue)",
+    at: "randomWeighted(hostValue, weight: hostValue)",
     what: "this call expression",
   },
   {
@@ -605,6 +605,35 @@ const CONDITIONS: readonly Condition[] = [
       },
     ];
   }),
+  // (`askBooleans`' lists written in place, of lengths V30 §20 does not take: one non-zero length)
+  {
+    row: "interactionExpression",
+    condition: "askBooleans' texts written empty",
+    source: 'let r = askBooleans "q", texts: [], prefill: [true]',
+    at: "[]",
+    what: "this list, of a length askBooleans does not take",
+  },
+  {
+    row: "interactionExpression",
+    condition: "askBooleans' texts written empty in parentheses",
+    source: 'let r = askBooleans "q", texts: ([]), prefill: [true]',
+    at: "[]",
+    what: "this list, of a length askBooleans does not take",
+  },
+  {
+    row: "interactionExpression",
+    condition: "askBooleans' prefill written empty beside computed texts",
+    source: 'let ts = ["a"]\nlet r = askBooleans "q", texts: ts, prefill: []',
+    at: "[]",
+    what: "this list, of a length askBooleans does not take",
+  },
+  {
+    row: "interactionExpression",
+    condition: "askBooleans' two written lists of other lengths",
+    source: 'let r = askBooleans "q", texts: ["a"], prefill: [true, false]',
+    at: "[true, false]",
+    what: "this list, of a length askBooleans does not take",
+  },
   // (`askForm`'s refusals at the ask, `formRefusal`, #5696: each condition that refuses it)
   {
     row: "interactionExpression",
@@ -869,12 +898,11 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     open: ["^global & = @, default: @", "^global & = @"],
   },
   assignmentStatement: {
-    refused: ["speaker s~ {\n  mood: 1\n}¦^s~.own = @"],
-    open: [
-      "^(@)[@] = @",
-      "speaker r~ {\n  mood: 1\n}¦^r~.alias = @",
+    refused: [
+      "speaker s~ {\n  mood: 1\n}¦^s~.own = @",
       "speaker u~ {\n  mood: 1\n}¦^u~.alias += @",
     ],
+    open: ["^(@)[@] = @", "speaker r~ {\n  mood: 1\n}¦^r~.alias = @"],
   },
   ifStatement: { open: ["^if @ #\nelse if @ #\nelse #"] },
   switchStatement: {

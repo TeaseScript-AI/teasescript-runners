@@ -5,7 +5,6 @@ import baseTest from "node:test";
 import { compileProject, compileSource } from "../../../src/compiler.js";
 import { MAX_TEXT_LENGTH } from "../../../src/runtime/values/text-length.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
-import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import {
   stringLength,
   TEXT_METHODS,
@@ -709,7 +708,7 @@ test("a domain of a text method fails alike when the compiler sees the values it
     ).failure;
     assert.deepEqual([failure?.code, failure?.message], ["TSV043", message], `${name} ${values}`);
     // The compiler gives the runtime's text at the last argument the domain reads, when it sees all the values and when it
-    // sees only those the domain reads, here in a function no one calls (a warning, ADR 0021 rule 1.11).
+    // sees only those the domain reads.
     const last = Math.max(
       ...domain.reads.map((position) => (position === "length" ? -1 : position)),
     );
@@ -718,7 +717,7 @@ test("a domain of a text method fails alike when the compiler sees the values it
     const seen = `${receiver}.${name}(${values.map((value, position) => (domain.reads.includes(position) ? value : `p${position}`)).join(", ")})`;
     assert.deepEqual(
       diagnostics(`function f(${parameters}) {\n    return ${seen}\n}\nexit`),
-      [["TSV043", `${message} ${PARKED_SENTENCE}`, values[last]!]],
+      [["TSV043", message, values[last]!]],
       seen,
     );
   }

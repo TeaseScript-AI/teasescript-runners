@@ -312,6 +312,18 @@ export interface VisibleOverflow {
 const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(["+", "-", "*", "/", "%"]);
 
 /**
+ * A unary operation (`-`, `+`, `not`) or a binary `+`, `-`, `*`, `/` or `%`, text concatenation among them: the forms
+ * today's checker refuses as an `askText` prefill whatever their operands (TSV039).
+ */
+export function isArithmetic(expression: Expression): boolean {
+  const node = unwrapParentheses(expression);
+  return (
+    node.kind === "unaryExpression" ||
+    (node.kind === "binaryExpression" && ARITHMETIC_OPERATORS.has(node.operator))
+  );
+}
+
+/**
  * Every arithmetic step in the program whose operands are known (see `KnownValues`) and finite but whose result is not,
  * and every division or remainder by a known zero, in source order. A reported step is unknown to the steps around it,
  * so one overflow is reported once. `known` computes each value once, so the walk is linear in the program size.

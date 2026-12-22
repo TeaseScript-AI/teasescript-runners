@@ -29,7 +29,7 @@ import type { SourceSpan } from "../../../source.js";
 import { checkedKnownLength, type KnownValue } from "../../../static-evaluation.js";
 import { NUMBER_TYPE } from "../../../static-types.js";
 import { describeValue } from "../../../static-types/type-names.js";
-import type { StaticErrorRule } from "../result.js";
+import type { StaticRule } from "../result.js";
 import type { Answers } from "../answers.js";
 import { withoutEmpty } from "../exact-path.js";
 import { mediaValueProblems } from "./media-values.js";
@@ -64,7 +64,7 @@ export interface TodayValues {
 interface LengthProblem {
   readonly at: Statement | Expression;
   readonly span: SourceSpan;
-  readonly rule: StaticErrorRule;
+  readonly rule: StaticRule;
 }
 
 const problem = (at: Expression, code: "TSV010" | "TSV011", message: string): LengthProblem => ({

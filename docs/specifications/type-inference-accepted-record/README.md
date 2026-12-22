@@ -153,7 +153,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `R2` | each open landing record retains one earlier event per path text |
 | `R3` | a covered listing is skipped at its taker’s order and invalidates older open records |
 | `AD-1` | a proved unchecked nullable or written-union route makes the use a compile error ([r4-444](contract.md#r4-444)) |
-| `AD-3` | intrinsic known-type errors remain errors in the analysis of unreachable code, with flow facts conservatively dropped; ADR 0021 rule 1.11 publishes them as warnings |
+| `AD-3` | intrinsic known-type errors remain errors in unreachable code, with flow facts conservatively dropped |
 | `§N` | a section number names its document right before it (`V30 §13`, `ADR 0021 §6`); a comment that cited a section of the research design or the port plan states the fact or links its entry here instead |
 
 ## Index
@@ -347,4 +347,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-542](admission.md#r4-542) | admission | An outside value guard P reserves in a literal of written numbers is checked there as its peers' kind, and reads as a written whole number wherever the literal is taken. |
 | [r4-543](admission.md#r4-543) | admission | A function's result of `number` beside other families is read where a use finishes it, as `number` beside more than one family at a `let` is; a call statement drops a read. |
 | [r4-544](admission.md#r4-544) | admission | A `number` beside other families is read at an ordering where it is narrowed to one kind, and stored whole into an equal or wider such union. |
-| [r4-546](contract.md#r4-546) | contract | A selected fallback's check takes each level's collections from the kinds that reach it. |

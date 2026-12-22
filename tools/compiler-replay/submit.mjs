@@ -1,9 +1,9 @@
-// `submit` queues the set (`tests/families/plans.mjs corpus`, 16 shards) as `<prefix>-set` and every area
+// `submit` queues the set (`tests/families/plans.mjs corpus`, 16 shards, two trees) as `<prefix>-set` and every area
 // (`tests/families/run.mjs`) as `<prefix>-areas`: the areas are the folders of `tests/families` that hold a generator
 // and the fixture folder `tools/corpus/fixture`, as `baselines.mjs` takes them, each passed by its folder; copies at
 // `--memory 6144` on both trees. `--baseline` runs the areas against the base's stored runs (`--needs-baseline`,
-// `~/work/baselines/<base's baseline name, baselineNameOf>/<area>`, at the baseline's heap), never the set.
-// With `--baseline` it also stores the head's runs in `$SX_OUT/head-store` (`run.mjs --baseline --store`), as
+// `~/work/baselines/<base's baseline name, baselineNameOf>/<area>`, at the baseline's heap); the set always runs two
+// trees. With `--baseline` it also stores the head's runs in `$SX_OUT/head-store` (`run.mjs --baseline --store`), as
 // the replay runs them (capped or full, below; `--store` marks a landing's or the daily replay), for `sx-fill adopt`
 // (the queue's side) to take as a baseline at a landing: first one job
 // (`<prefix>-head-seed`) seeds the head's baseline (`baselines.mjs seed`: its MANIFEST naming the build, every area's
@@ -43,9 +43,6 @@
 // `--baseline`. It runs both trees where no such store is confirmed, or with `--two-trees`. Its first line, on stderr
 // and not with `--dry`, says which of the two it took and why (`firstLine`). `--baseline` itself is refused there, a
 // dry run aside, as its area jobs would make the queue fill a full store; `--fill` with it queues them all the same.
-// The set's shards read their base from an earlier run's record where one fits (`base-records.mjs`, #7779), which a line
-// says too; none does with `--two-trees` or `--store`, whose verdict a landing rests on. A base that is no commit of
-// `main` and whose list of baseline inputs is stale (`staleList`) reads neither a store nor a record.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -71,7 +68,6 @@ import {
 import { SIZE_CAP, generatorsOf, placeOf, placesOf } from "../../tests/families/sources.mjs";
 import { sxFill } from "../issues/landing-steps.mjs";
 import { campaignRecords } from "./campaign-records.mjs";
-import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import {
   FIRST_RUN_MEM,
   ROOT,
@@ -85,7 +81,9 @@ import {
   baselineNameOf,
   casesExport,
   casesFile,
+  inTemporaryFolder,
   queue,
+  quoted,
 } from "./common.mjs";
 
 /** The seconds an area's shard is sized for where its sources' seconds are recorded (#2272). */
@@ -658,7 +656,7 @@ function storeOf(base, every) {
 function firstLine({ kind, why }, baseSrc, every, { baseline, fill }) {
   if (why !== undefined) {
     const none = `no ${every ? "full store" : "store"} of the base is confirmed (${why})`;
-    if (!baseline) return `running both trees for the areas: ${none}\n`;
+    if (!baseline) return `running both trees: ${none}\n`;
     const shards = areasOf(ROOT).reduce((count, { name }) => count + shardsOf(name), 0);
     const cost = `the area jobs wait for a full fill, ${shards} shards of the base, which the queue starts unless one runs`;
     if (fill) return `${none}: ${cost}\n`;
@@ -710,39 +708,19 @@ export async function submit({ positional: [given, head], options }) {
   const commit = options.baseline
     ? git("rev-parse", "--verify", `${given}^{commit}`)
     : commitOf(given);
-  const stale = options["two-trees"] || commit === undefined ? undefined : staleList(commit);
-  if (stale !== undefined && options.baseline)
-    throw new Usage(`${stale}. Nothing queued: give --two-trees instead of --baseline`);
-  // (a list that names a file its commit lacks gives no key, which the areas' costs need: refused before any line)
-  if (stale !== undefined) baselineNameOf(commit);
   const store = options["two-trees"]
     ? {}
     : commit === undefined
       ? { why: `this clone has no commit ${given}` }
-      : stale !== undefined
-        ? { why: stale }
-        : storeOf(commit, full);
+      : storeOf(commit, full);
   const stored = options.baseline === true || store.kind !== undefined;
   // (a stored base's facts step names its commit, as `rerun-shard`'s submission does: a full SHA)
   const base = stored ? commit : given;
   const baseSrc = stored ? baselineNameOf(base) : null;
-  const records =
-    options["two-trees"] || options.store || commit === undefined || stale !== undefined
-      ? undefined
-      : baseRecords("set", SHARDS, {
-          base: commit,
-          head: git("rev-parse", `${head}^{commit}`),
-          cases,
-        });
-  const line = options.dry
-    ? ""
-    : stale !== undefined
-      ? `running both trees: ${stale}\n`
-      : firstLine(store, baseSrc, full, options) +
-        (records === undefined ? "" : recordsLine("set", SHARDS, records));
+  const line = options.dry ? "" : firstLine(store, baseSrc, full, options);
   if (stored) {
     const instead = options.baseline ? "" : ", or give --two-trees to run both trees";
-    const how = { options, prefix, baseSrc, cases, capped: !full, line, instead, records };
+    const how = { options, prefix, baseSrc, cases, capped: !full, line, instead };
     await submitStored(base, head, how);
     return;
   }
@@ -789,7 +767,7 @@ export async function submit({ positional: [given, head], options }) {
     full,
   };
   const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix, records);
+  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix);
 }
 
 function queuePlan(base, head, settings, options) {
@@ -811,17 +789,21 @@ function levelOf(options) {
   return level === undefined ? [] : ["--priority", level];
 }
 
-/** The submissions' shards, in one batch (`--dry`: printed), each at `levelOf`'s level, the set's with their `records`. */
-function queueAll(all, sized, options, prefix, records) {
+/** The submissions' shards, in one batch (`--dry`: printed), each at `levelOf`'s level. */
+function queueAll(all, sized, options, prefix) {
   // (one batch, one process: the queue keeps its lines' order among one owner's jobs)
   const level = levelOf(options);
-  const shards = batchOf(all, sized).map((args) => [...level, ...withRecord(args, records)]);
+  const shards = batchOf(all, sized).map((args) => [...level, ...args]);
   process.stdout.write(`jobs: ${shards.length} in one batch\n`);
   if (options.dry)
     for (const args of shards) process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
   else
-    for (const id of queueBatch(shards, (text) => process.stderr.write(text)))
-      process.stdout.write(`${id}\n`);
+    // (`sx-job submit-batch` reads the file whole before it returns)
+    inTemporaryFolder((folder) => {
+      const file = path.join(folder, "batch.txt");
+      writeFileSync(file, shards.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
+      for (const id of queue(["submit-batch", file])) process.stdout.write(`${id}\n`);
+    });
   process.stdout.write(`campaigns: ${prefix}-plan, ${prefix}-set, ${prefix}-areas\n`);
 }
 
@@ -845,7 +827,7 @@ function planShards(baseSrc, name, instead) {
 async function submitStored(
   base,
   head,
-  { options, prefix, baseSrc, cases, capped, line, instead, records },
+  { options, prefix, baseSrc, cases, capped, line, instead },
 ) {
   familiesAtHead(head, instead);
   process.stderr.write(line);
@@ -956,5 +938,5 @@ async function submitStored(
     capped,
   };
   const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix, records);
+  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix);
 }

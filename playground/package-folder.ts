@@ -47,16 +47,6 @@ export const PACKAGE_MEDIA_TYPES: ReadonlyMap<string, string> = new Map([
 
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
-/** How many files a scan reads at a time: each one under way holds its bytes and a file handle. */
-const READ_TOGETHER = 16;
-
-/** What a scan found in one file: what the catalog lists of it, or why it cannot be read. */
-type Found =
-  | { readonly source: ProjectSourceFile }
-  | { readonly image: ProjectImageFile }
-  | { readonly media: string }
-  | { readonly unreadable: UnreadablePackageFile };
-
 /** An SVG image's tags come from its sidecar only. */
 const SIDECAR_ONLY: XmpKeywordsResult = { kind: "none" };
 
@@ -87,79 +77,68 @@ export class PackageFolder {
     const images: ProjectImageFile[] = [];
     const media: string[] = [];
     const sources: ProjectSourceFile[] = [];
-    // The files are read together, and listed in their own order.
-    const found: (Found | null)[] = Array.from(files, () => null);
-    const waiting = files.entries();
-    const readOn = async () => {
-      for (const [index, path] of waiting) found[index] = await this.#file(path, present);
-    };
-    await Promise.all(Array.from({ length: READ_TOGETHER }, readOn));
-    for (const each of found) {
-      if (each === null) continue;
-      if ("source" in each) sources.push(each.source);
-      else if ("image" in each) images.push(each.image);
-      else if ("media" in each) media.push(each.media);
-      else unreadable.push(each.unreadable);
-    }
-    return { images, media, sources, unreadable };
-  }
-
-  /** The file at `path`, `null` for one no package holds; `present` are the folder's files, a sidecar among them. */
-  async #file(path: string, present: ReadonlySet<string>): Promise<Found | null> {
-    const extension = extname(path).toLowerCase();
-    if (extension === ".tease") {
-      // A path that is not a package path stays listed: compiling the project reports it.
-      try {
-        return { source: { path, source: UTF8.decode(await readFile(join(this.root, path))) } };
-      } catch (error) {
-        return {
-          unreadable: {
+    for (const path of files) {
+      const extension = extname(path).toLowerCase();
+      if (extension === ".tease") {
+        // A path that is not a package path stays listed: compiling the project reports it.
+        try {
+          sources.push({ path, source: UTF8.decode(await readFile(join(this.root, path))) });
+        } catch (error) {
+          unreadable.push({
             path,
             reason:
               error instanceof TypeError
                 ? `The text of '${path}' uses a character encoding the Playroom cannot read. Save the file as UTF-8 in your text editor.`
                 : cannotOpen(path, error),
-          },
-        };
+          });
+        }
+        continue;
       }
-    }
-    const isMedia = PACKAGE_MEDIA_TYPES.has(extension);
-    if (!isMedia && !PACKAGE_IMAGE_TYPES.has(extension)) return null;
-    const problem = packageAssetPathProblem(path);
-    if (problem !== null)
-      return {
-        unreadable: {
+      const isMedia = PACKAGE_MEDIA_TYPES.has(extension);
+      if (!isMedia && !PACKAGE_IMAGE_TYPES.has(extension)) continue;
+      const problem = packageAssetPathProblem(path);
+      if (problem !== null) {
+        unreadable.push({
           path,
           reason: `The name of '${path}' cannot be used in a package: ${problem}. Rename the file.`,
-        },
-      };
-    if (isMedia) return { media: path };
-    const sidecar = `${path}.xmp`;
-    const tagsFile = present.has(sidecar) ? sidecar : path;
-    let result: XmpKeywordsResult;
-    try {
-      result =
-        tagsFile === sidecar
-          ? await this.#read(sidecar, readXmpPacketKeywords)
-          : extension === ".svg"
-            ? SIDECAR_ONLY
-            : await this.#read(path, readImageXmpKeywords);
-    } catch (error) {
-      // An image whose sidecar cannot be opened still loads, without tags.
-      return tagsFile === sidecar
-        ? { image: { path, keywords: [], tagsProblem: cannotOpen(sidecar, error) } }
-        : { unreadable: { path, reason: cannotOpen(path, error) } };
+        });
+        continue;
+      }
+      if (isMedia) {
+        media.push(path);
+        continue;
+      }
+      const sidecar = `${path}.xmp`;
+      const tagsFile = present.has(sidecar) ? sidecar : path;
+      let result: XmpKeywordsResult;
+      try {
+        result =
+          tagsFile === sidecar
+            ? await this.#read(sidecar, readXmpPacketKeywords)
+            : extension === ".svg"
+              ? SIDECAR_ONLY
+              : await this.#read(path, readImageXmpKeywords);
+      } catch (error) {
+        // An image whose sidecar cannot be opened still loads, without tags.
+        if (tagsFile === sidecar)
+          images.push({ path, keywords: [], tagsProblem: cannotOpen(sidecar, error) });
+        else unreadable.push({ path, reason: cannotOpen(path, error) });
+        continue;
+      }
+      if (result.kind === "keywords" || result.kind === "none") {
+        images.push({ path, keywords: result.kind === "keywords" ? result.keywords : [] });
+        continue;
+      }
+      // A malformed file says what is wrong only; saving it again from a photo tool repairs it.
+      const repair =
+        result.kind === "unsupported"
+          ? ""
+          : tagsFile === sidecar
+            ? ` Save '${sidecar}' again with your photo tool.`
+            : ` Save the tags of '${path}' again with your photo tool.`;
+      images.push({ path, keywords: [], tagsProblem: `${result.reason}${repair}` });
     }
-    if (result.kind === "keywords" || result.kind === "none")
-      return { image: { path, keywords: result.kind === "keywords" ? result.keywords : [] } };
-    // A malformed file says what is wrong only; saving it again from a photo tool repairs it.
-    const repair =
-      result.kind === "unsupported"
-        ? ""
-        : tagsFile === sidecar
-          ? ` Save '${sidecar}' again with your photo tool.`
-          : ` Save the tags of '${path}' again with your photo tool.`;
-    return { image: { path, keywords: [], tagsProblem: `${result.reason}${repair}` } };
+    return { images, media, sources, unreadable };
   }
 
   async #read(

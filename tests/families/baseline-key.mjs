@@ -38,7 +38,7 @@ function treeId(folder) {
 }
 
 /** A file's git blob id, or `none`. */
-export const blobId = (file) =>
+const blobId = (file) =>
   existsSync(file) ? gitId("blob", readFileSync(file)).toString("hex") : "none";
 
 /**
@@ -83,12 +83,6 @@ export function comparedOf(root) {
     oracles: oraclesId(path.join(dist, "tests", "helpers")),
     identity: identityOf(root),
   };
-}
-
-/** A built tree's whole folder of test helpers (`dist/tests/helpers/`) by its git tree id, `none` where it has none. */
-export function helpersOf(root) {
-  const folder = path.join(distOf(root), "tests", "helpers");
-  return (existsSync(folder) ? treeId(folder)?.toString("hex") : undefined) ?? "none";
 }
 
 /** A pnpm tree's install inputs beside package.json (sx-fill's `PNPM_INPUTS`), with every file under `patches/`. */

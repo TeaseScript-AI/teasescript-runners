@@ -29,7 +29,7 @@ import {
   valueConversionTakesKind,
 } from "../../../conversions.js";
 import { dictMethod } from "../../../dict-operations.js";
-import { IMAGE_REQUEST_OPTIONS } from "../../../image-input.js";
+import { IMAGE_REQUEST_OPTIONS, imageFilterTextProblem } from "../../../image-input.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
 import {
@@ -42,10 +42,11 @@ import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
-import { staticVisibleText } from "../../../static-evaluation.js";
+import { isArithmetic, staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
+import { addTag, readTagText, type Tag } from "../../../tags.js";
 import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
@@ -295,7 +296,16 @@ const prefillRule = (
  * the text row (`askText`'s and `importText`'s) text that may be (`opensEmpty`); a `null` leaves the prefill empty.
  */
 const PREFILL_RULES = {
-  text: { ...prefillRule(["string"], "interactionPrefill"), opensEmpty: true },
+  // (today's checker refuses arithmetic as a text prefill by its form, `isArithmetic`, whatever its operands)
+  text: {
+    ...prefillRule(
+      ["string"],
+      "interactionPrefill",
+      (operand) =>
+        !isArithmetic(operand) && knownVisible((text) => !isBlankTextAnswer(text))(operand),
+    ),
+    opensEmpty: true,
+  },
   number: prefillRule(["integer", "number"], "interactionPrefill"),
   integer: prefillRule(["integer"], "interactionPrefill", (operand) => {
     const value = staticNumber(operand);
@@ -308,6 +318,27 @@ const PREFILL_RULES = {
   datetime: { ...prefillRule(["datetime"], "temporalPrefill"), unknowns: "none" },
 } satisfies Partial<Record<InteractionExpression["interactionKind"], OperandRule>>;
 
+/**
+ * The texts of a list written in place, each a text written without interpolation or parentheses, as today's checker
+ * reads them; `[]` for any other operand.
+ */
+function writtenTexts(operand: Expression): readonly string[] {
+  const list = unwrapped(operand);
+  if (list.kind !== "listLiteral") return [];
+  return list.elements.flatMap((element) =>
+    element.kind === "stringLiteral" ? (staticText(element) ?? []) : [],
+  );
+}
+
+/** V30 §41 "Image tags": each written text of a written list is a tag, and no tag has two numbers. */
+function writtenTags(operand: Expression): boolean {
+  const seen = new Map<string, Tag>();
+  return writtenTexts(operand).every((text) => {
+    const tag = readTagText(text);
+    return tag !== null && addTag(seen, tag) !== "conflict";
+  });
+}
+
 /** The decrypt calls, each with its value's position (V30 §33). */
 const DECRYPT_PARAMETERS = [
   ["decryptText", "text"],
@@ -315,13 +346,21 @@ const DECRYPT_PARAMETERS = [
 ] as const;
 
 const IMAGE_CHECK: OperandCheck = { file: INTERACTION, function: "imageInteractionUi" };
-/** `askImage`'s `types:` or `mime:` (V30 §20): a list of texts, its known values judged by `argument-values.ts`. */
-const IMAGE_FILTER: OperandRule = {
+/** `askImage`'s `types:` or `mime:` (V30 §20): a list of texts; one written in place not empty, each written text valid. */
+const imageFilter = (option: "types" | "mime"): OperandRule => ({
   takes: ["list"],
   elements: ["string"],
+  form: (operand) => {
+    const list = unwrapped(operand);
+    return (
+      list.kind !== "listLiteral" ||
+      (list.elements.length > 0 &&
+        writtenTexts(list).every((text) => imageFilterTextProblem(option, text) === null))
+    );
+  },
   today: ["TSV043"],
   check: { file: INTERACTION, function: "imageFilterTexts" },
-};
+});
 /** `askImage`'s arguments by name, its message the one it may also take first without a name (V30 §20). */
 const IMAGE_OPERANDS: Readonly<Record<string, OperandRule>> = {
   message: shown(SHOWN_TEXT),
@@ -329,8 +368,8 @@ const IMAGE_OPERANDS: Readonly<Record<string, OperandRule>> = {
   allowCamera: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
   allowFile: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
   allowSkip: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
-  types: IMAGE_FILTER,
-  mime: IMAGE_FILTER,
+  types: imageFilter("types"),
+  mime: imageFilter("mime"),
 };
 
 /**
@@ -441,10 +480,11 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
       Object.hasOwn(IMAGE_OPERANDS, name) ? [[`askImage.${name}`, IMAGE_OPERANDS[name]!]] : [],
     ),
   ),
-  // (V30 §41 "Image tags": a list of tags, read before the photo is taken, its known ones judged by `argument-values.ts`)
+  // (V30 §41 "Image tags": a list of tags, read before the photo is taken)
   "takePhoto.tags": {
     takes: ["list", "set"],
     elements: ["string"],
+    form: writtenTags,
     today: ["TSV043", "TST004", "TST005"],
     check: { file: "src/runtime/statement-rules/camera.ts", function: "captureTags" },
   },
@@ -832,8 +872,10 @@ const RUN_CHECKED_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The built-ins' arguments `runCheckedPosition` lifts (#5691, decision 106085 point 5), each because its row's cited
- * check refuses, as the call runs, every kind V30 does not take there.
+ * The built-ins' arguments `runCheckedPosition` lifts (#5691, decision 106085 point 5), each by its row's cited check,
+ * which refuses as the call runs every kind V30 does not take there: `script(...)`'s path (`scriptReference`, TSR058),
+ * `takePhoto`'s `tags:` (`captureTags`), `askImage`'s `types:` (`imageFilterTexts`), `encryptText`'s `password:` (the
+ * lock's check) and the stored file `fileToBase64` and `hashFile` read (`startFileStore`, TSV043 for any value not text).
  */
 const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "script.path",
@@ -842,7 +884,6 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "encryptText.password",
   "fileToBase64.file",
   "hashFile.file",
-  "randomWeighted.weight",
 ]);
 
 /**
@@ -1687,16 +1728,17 @@ export function kindedCall(name: string, call: CallExpression): KindedCallShape 
   return property === undefined ? null : { name, compared: ["element", propertyStep(property)] };
 }
 
-/** A call of `weightedOrLineCall`: its name, and by its name each argument that names a property. */
+/** A call of `weightedOrLineCall`: its name, and the property step of each named argument by its name. */
 export interface WeightedOrLineShape {
   readonly name: "randomWeighted" | "linearRegression" | "predict";
-  readonly selectors: Readonly<Partial<Record<"weight" | "x" | "y", Expression>>>;
+  readonly steps: Readonly<Partial<Record<"weight" | "x" | "y", string>>>;
 }
 
 /**
  * The shape of a call of `randomWeighted`, `linearRegression` or `predict` whose result `weightedOrLineItems` gives
- * (#5779): one argument, or `predict`'s line and x, with only its own named ones, `x:` only beside `y:` (V30 §4, §16).
- * `null` for one of the three in another shape; `undefined` for another name.
+ * (#5779): one argument, or `predict`'s line and x, with only its own named ones written as a text without
+ * interpolation, `x:` only beside `y:` (V30 §4, §16). `null` for one of the three in another shape; `undefined` for
+ * another name.
  */
 export function weightedOrLineCall(
   name: string,
@@ -1715,21 +1757,15 @@ export function weightedOrLineCall(
           names: LIST_FUNCTION_CONTRACTS[name].named,
         };
   if (call.arguments.length - named.length !== count) return null;
-  const selectors: Partial<Record<"weight" | "x" | "y", Expression>> = {};
+  const steps: Partial<Record<"weight" | "x" | "y", string>> = {};
   for (const argument of named) {
+    const text = staticText(argument.value);
     const key = argument.name.name;
     if (key !== "weight" && key !== "x" && key !== "y") return null;
-    if (!names.includes(key)) return null;
-    selectors[key] = argument.value;
+    if (!names.includes(key) || text === undefined) return null;
+    steps[key] = propertyStep(text);
   }
-  return selectors.x !== undefined && selectors.y === undefined ? null : { name, selectors };
-}
-
-/** The properties a call of `linearRegression` names, by its `y:` and `x:`. */
-export function lineSelectors(call: CallExpression): readonly Expression[] {
-  if (call.callee.kind !== "identifier") return [];
-  const { x, y } = weightedOrLineCall(call.callee.name, call)?.selectors ?? {};
-  return [y, x].filter((selector) => selector !== undefined);
+  return steps.x !== undefined && steps.y === undefined ? null : { name, steps };
 }
 
 /** An ask's `prefill:`, a basic ask's or a choice's own, or `askBoolean`'s named argument. */

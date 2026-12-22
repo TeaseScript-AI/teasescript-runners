@@ -22,7 +22,6 @@ import {
   planOf,
 } from "../../tests/families/baselines.mjs";
 import { familiesTree } from "./common.mjs";
-import { INPUTS_LIST } from "../../tests/families/baseline-key.mjs";
 import { PLAN, planText } from "../../tests/families/coverage.mjs";
 import { FRAME, KINDS, tally } from "../../tests/families/frames.mjs";
 import { ORACLE_MODULES } from "../../tests/families/run-child.mjs";
@@ -76,12 +75,11 @@ export async function headStore(root, src, area, lines) {
   return storing.file;
 }
 /**
- * A commit of this checkout's `tests/families/` and of the files its `INPUTS_LIST` names: HEAD where the checkout holds
- * HEAD's, else a commit of HEAD's tree with the checkout's (`familiesTree`: a branch's diff applied to its merge base,
- * as `check-changed` runs on the queue), which a stored submit's checkout rule (`familiesAtHead`) takes, and whose
- * baseline has a name where the diff adds a listed file (`baselineNameOf`).
+ * A commit of this checkout's `tests/families/`: HEAD where the checkout holds HEAD's, else a commit of HEAD's tree with
+ * the checkout's `tests/families/` (`familiesTree`: a branch's diff applied to its merge base, as `check-changed` runs
+ * on the queue), which a stored submit's checkout rule (`familiesAtHead`) takes.
  */
-export const headCommit = () => (process.env.REPLAY_MAIN = head ??= checkoutCommit());
+export const headCommit = () => (head ??= checkoutCommit());
 function checkoutCommit() {
   const git = (...args) =>
     execFileSync("git", ["-C", ROOT, ...args], {
@@ -96,20 +94,13 @@ function checkoutCommit() {
       },
     }).trim();
   const at = git("rev-parse", "HEAD");
-  const listed = readFileSync(join(ROOT, INPUTS_LIST), "utf8")
-    .split("\n")
-    .filter((line) => line !== "" && !line.startsWith("#"));
-  const tree = familiesTree(at, ROOT, listed);
+  const tree = familiesTree(at);
   return tree === git("rev-parse", `${at}^{tree}`)
     ? at
-    : git("commit-tree", tree, "-p", at, "-m", "the checkout's tests/families/ and listed inputs");
+    : git("commit-tree", tree, "-p", at, "-m", "the checkout's tests/families/");
 }
 // (no store of any base, whatever this machine holds: a test that wants one names its own stand-in)
 process.env.SX_FILL = "false";
-// (and every base a test names is a commit of main: a test of another names its own)
-process.env.REPLAY_MAIN = "HEAD";
-// (nor any earlier run's results, which a replay looks for under the home: a test that wants some names its own)
-process.env.HOME = "/nonexistent";
 export const tool = fileURLToPath(new URL("../compiler-replay.mjs", import.meta.url));
 /** A cases file for `CASES_JSON`, which only a queued job would read. */
 export const CASES_FILE = "/w/cases.json";
@@ -128,8 +119,7 @@ export function writeLibrary(tree, text) {
 /**
  * A stand-in `sx-job` in `bin` that logs each call's arguments, a batch's lines and each `--in` file's text (read before
  * it answers, as `sx-job` snapshots them: a missing one fails the call), and prints an id a job: `id`, or with
- * `distinct` a batch's line's own (`id`'s first eight digits, the call's index and the line's). A batch's line that names
- * the job in the file `removed` in `bin`, if any, is refused as the queue refuses it, the lines before it taken.
+ * `distinct` a batch's line's own (`id`'s first ten digits and the line's index).
  */
 export function standInQueue(bin, id = "11111111111111", { distinct = false } = {}) {
   const log = join(bin, "calls.jsonl");
@@ -138,14 +128,7 @@ export function standInQueue(bin, id = "11111111111111", { distinct = false } = 
     `#!/bin/sh
 node -e 'const fs = require("fs"); const [log, ...args] = process.argv.slice(1);
 const call = fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\\n").length - 1 : 0;
-const given = args[0] === "submit-batch" ? fs.readFileSync(args[1], "utf8").trim().split("\\n") : [];
-const removed = fs.existsSync("${bin}/removed") ? fs.readFileSync("${bin}/removed", "utf8") : null;
-const at = removed === null ? -1 : given.findIndex((line) => line.includes("=" + removed));
-const lines = at === -1 ? given : given.slice(0, at);
-if (at !== -1) {
-  console.error("sx-job submit-batch: line " + (at + 1) + " (the lines before it were submitted): sx-job submit: no job " + removed + " (--after and --in-result name a job\\u0027s id)");
-  process.exitCode = 1;
-}
+const lines = args[0] === "submit-batch" ? fs.readFileSync(args[1], "utf8").trim().split("\\n") : [];
 const inputs = Object.fromEntries(args.flatMap((arg, at) => args[at - 1] === "--in"
   ? [[arg.slice(0, arg.indexOf("=")), fs.readFileSync(arg.slice(arg.indexOf("=") + 1), "utf8")]] : []));
 fs.appendFileSync(log, JSON.stringify({ args, lines, inputs }) + "\\n");
