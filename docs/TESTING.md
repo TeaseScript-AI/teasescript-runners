@@ -107,7 +107,8 @@ least 3 minutes under its 15-minute limit at the slow end of runner variance (#1
 the compiled tests (`pnpm test --shard=i/2`; `check-1` builds without the Playroom's type check, which `check-2` runs),
 `check-2` also the checks before them (`pnpm run check:pretest`); a pull request of
 documents only runs `check-2` alone, with the tests that read documents, and one of the Playroom's files with the
-Playroom's tests ([CI's paths](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#cis-paths)). Every type-core test
+Playroom's tests ([CI's paths](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#cis-paths)); GitHub's free runners do a full run
+in place of both where they can ([CI on GitHub](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#ci-on-github)). Every type-core test
 file and every other of 10 s or more is listed, costliest first, with its median seconds over three CI runs or more in
 `tools/test-runner/costly-test-files.mjs`, beside the seconds of `check:pretest`: each test job keeps its files' seconds as an
 artifact for 7 days, and `node tools/test-runner/measure-test-files.mjs --write --from-ci RUN ...` regenerates the module from them
