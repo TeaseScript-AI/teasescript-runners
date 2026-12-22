@@ -718,6 +718,7 @@ changes that touch one path unless the later one's head descends from the earlie
 change whose commit fails; `land` merges it with a merge commit, closes each included pull request with "Landed in #M as
 <commit>", and cleans up what it can prove landed: the landed branches deleted on the forge (each deletion logged),
 `in progress` off the closed issues, and the landed `main`'s baseline adopted when the landing moves its baseline key;
+or carried over from the old key where only spacing and plain comments move it;
 it names what it leaves, always the worktrees on a landed branch, which are their owners', and the shared clone's
 branches, for the landing builder to remove when no other builder works there. `cleanup` runs that part again;
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as

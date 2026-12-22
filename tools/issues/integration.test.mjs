@@ -1756,10 +1756,11 @@ test("check names a refusal, a failed diff --check, the scan's lines, baseline i
 });
 
 /**
- * A stand-in sx-fill: baseline-status says complete once adopt has run, a capped store (`capped`) only with --capped,
+ * A stand-in sx-fill: baseline-status says complete once adopt or carry has run (carry refuses a commit without a store,
+ * `carries: false`), a capped store (`capped`) only with --capped,
  * as sx-fill does; each call's words in `<script>.calls`.
  */
-function fakeSxFill(repo, { capped = false } = {}) {
+function fakeSxFill(repo, { capped = false, carries = true } = {}) {
   const script = placesOf(repo).SX_FILL;
   const complete = capped
     ? '[ "$3" = --capped ] && { echo "complete, capped at 256"; exit 0; }; echo "its capped store only"; exit 1'
@@ -1768,7 +1769,8 @@ function fakeSxFill(repo, { capped = false } = {}) {
     script,
     '#!/bin/sh\necho "$*" >> "$0.calls"\ncase "$1" in\n' +
       `  baseline-status) [ -e "$0.adopted" ] && { ${complete}; }; echo "not complete"; exit 1 ;;\n` +
-      '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\nesac\nexit 2\n',
+      '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\n' +
+      `  carry) ${carries ? 'touch "$0.adopted"; echo carried; exit 0' : "echo no store; exit 1"} ;;\nesac\nexit 2\n`,
   );
   chmodSync(script, 0o755);
   return () => readFileSync(`${script}.calls`, "utf8").trim().split("\n");
@@ -2630,6 +2632,55 @@ test("check says nothing of head stores where the landing keeps main's baseline 
   const result = await integration(repo, fakeForge(repo.forge), ["check", "LIST"]);
   assert.doesNotMatch(result.stdout, /head store|^adoption:/mu, result.stdout);
   assert.equal(existsSync(`${queue}.calls`), false, "the campaign's status was asked");
+});
+
+test("a landing that moves the baseline key in spacing and plain comments only needs no replay and no adopt campaign: check passes, and land carries main's stored baseline over; where that leaves none, its last line gives the command (#8119)", async () => {
+  const wrap = "tests/helpers/type-core-oracles-wrap.ts";
+  const { repo, forge, env, listFile } = await landable({
+    start: {
+      "tests/helpers/type-core-oracles.ts": 'export * from "./type-core-oracles-wrap.js";\n',
+      [wrap]: "// one\nexport const wrap = 1;\n",
+    },
+    extra: { [wrap]: "// two\nexport const wrap = 1;\n" },
+  });
+  sharedClone(repo);
+  // a campaign without a head store, as the landing would otherwise be refused for (#5958)
+  repo.list.adopt = "replay-1";
+  writeFileSync(listFile, JSON.stringify(repo.list));
+  const checked = await integration(repo, forge, ["check", listFile], env);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+  for (const line of [
+    "  baseline key: moves from main's in spacing and plain comments only (1 file): no landing replay is due",
+    "adoption: none: the landing moves main's baseline key in spacing and plain comments only; cleanup carries main's " +
+      "stored baseline over (sx-fill carry)",
+  ])
+    assert.ok(checked.stdout.includes(`${line}\n`), checked.stdout);
+  assert.doesNotMatch(checked.stdout, /head store/u);
+
+  const before = git(repo.bare, "rev-parse", "main");
+  const calls = fakeSxFill(repo, { carries: false });
+  const without = await integration(repo, forge, LAND(listFile), env);
+  const merge = git(repo.bare, "rev-parse", "main");
+  const carry = `carry ${before} ${merge}`;
+  assert.equal(without.status, 1, without.stdout + without.stderr);
+  assert.ok(
+    without.stdout.includes(
+      `; no complete baseline of the landed main ${merge}: run ${placesOf(repo).SX_FILL} ${carry}\n`,
+    ),
+    without.stdout,
+  );
+  fakeSxFill(repo);
+  const carried = await integration(repo, forge, ["cleanup", listFile], env);
+  assert.deepEqual([carried.status, carried.stderr], [0, ""], carried.stdout);
+  assert.ok(
+    carried.stdout.includes(
+      "done: the landing moves main's baseline key (1 file, in spacing and plain comments only); carried over: the " +
+        `baseline of ${short(merge)} is complete\n`,
+    ),
+    carried.stdout,
+  );
+  const status = `baseline-status ${merge} --capped`;
+  assert.deepEqual(calls(), [status, carry, status, status, carry, status]);
 });
 
 /** Commits `files` (`null` deletes one) on `branch` of `repo`'s work and pushes it; its new head. */

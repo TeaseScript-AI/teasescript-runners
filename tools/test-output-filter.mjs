@@ -1,11 +1,24 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  fstatSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stalePlayerBundle } from "./test-runner/stale-player-bundle.mjs";
 import { staleCompiledTests } from "./test-runner/stale-compiled-tests.mjs";
-import { asks, focusedRunEnvironment, focusedRunFor } from "./test-runner/focused-run-route.mjs";
+import {
+  asks,
+  focusedRunEnvironment,
+  focusedRunFor,
+  waitOptions,
+} from "./test-runner/focused-run-route.mjs";
 import { earlierJob, keepPending, leftJob, pendingLine } from "./test-runner/queue-pending.mjs";
 import { filesOf, testPathArguments } from "./test-runner/test-arguments.mjs";
 import { TEST_LIMIT_MS } from "./test-runner/test-in-flight.mjs";
@@ -368,6 +381,17 @@ const instrument = join(
 // (each test file's process keeps one V8 helper thread, not one per CPU: with a file per core the helpers would
 // otherwise leave more threads runnable than the cores the run may use)
 environment.NODE_OPTIONS = [environment.NODE_OPTIONS, "--v8-pool-size=1"].filter(Boolean).join(" ");
+// (the suite of a queue job's own tree names its files in the job's results, `test-runner/run-test-files.mjs`; one that
+// a test runs, in a folder of its own, does not)
+const { SX_OUT, SX_CHECKOUT, SX_TREE } = process.env;
+const ownTree = [SX_CHECKOUT, SX_TREE].some(
+  (tree) => tree && existsSync(tree) && realpathSync(tree) === realpathSync(process.cwd()),
+);
+if (fullSuite && SX_OUT && ownTree)
+  environment.TEST_FILES_NAMED = join(
+    SX_OUT,
+    `test-files${shard === null ? "" : `-${shard.index}-of-${shard.count}`}.txt`,
+  );
 if (existsSync(instrument))
   environment.NODE_OPTIONS = [
     environment.NODE_OPTIONS,
@@ -387,19 +411,17 @@ if (plainListed === "refusals")
 // (focused-run runs this filter again, which compacts its own output; a pipe on standard input reaches it through this
 // one, below)
 const compact = !fullOutput && focusedRun === undefined;
-// (a run here has no bound either, so focused-run waits for its slot or job however long, unless the caller gives it
-// FOCUSED_RUN_WITHIN)
-const waits = process.env.FOCUSED_RUN_WITHIN ? [] : ["--wait"];
 const child =
   focusedRun === undefined
     ? spawn(process.execPath, nodeArguments, {
         env: environment,
         stdio: compact ? ["inherit", "pipe", "inherit"] : "inherit",
       })
-    : spawn(focusedRun, [...waits, process.execPath, import.meta.filename, ...passedOn], {
-        env: focusedRunEnv,
-        stdio: [input === "stream" ? "pipe" : "ignore", "inherit", "pipe"],
-      });
+    : spawn(
+        focusedRun,
+        [...waitOptions(process.env), process.execPath, import.meta.filename, ...passedOn],
+        { env: focusedRunEnv, stdio: [input === "stream" ? "pipe" : "ignore", "inherit", "pipe"] },
+      );
 // (focused-run's standard error relayed, its end kept: where it exits 3, it names the job it left there)
 let focusedRunTail = "";
 child.stderr?.setEncoding("utf8").on("data", (chunk) => {
