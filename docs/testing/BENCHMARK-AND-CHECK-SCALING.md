@@ -30,8 +30,10 @@ bytes) rather than treating file size alone as the scale model.
 
 Prefer deterministic structural measurements before wall-clock timing: emitted instructions, temporaries/frames,
 traversal or validation visits, serialized plan/checkpoint bytes, and observed depth are examples. Use timing and peak
-memory/RSS when CPU or memory cost is the actual question. Exercise the relevant public or trusted pipeline when a
-native failure is the concern so a helper-specific or host-library failure is not mistaken for engine behavior.
+memory/RSS when CPU or memory cost is the actual question; for a whole compile's on two trees,
+`tools/time-compile.mjs` gives both, and whether the trees differ by more than a loaded machine's noise. Exercise the
+relevant public or trusted pipeline when a native failure is the concern so a helper-specific or host-library failure
+is not mistaken for engine behavior.
 
 These probes are diagnostic evidence, not capacity contracts. The largest passing fixture, first observed JavaScript
 `RangeError` or other native failure, host timing, and peak memory do not become supported TeaseScript maxima. Test an
@@ -51,16 +53,17 @@ growth: a factor near 4 per doubling of a linearly growing input is quadratic.
 For the type checker correctness comes first and performance second (owner, 2026-11-16): first a type checker that
 works, its speed after (owner, 2026-12-21). It must work well and give the developer true, useful feedback. A checker
 that checks more needs more work, so a change that builds a rule, adds a check or repairs a defect keeps its extra work
-as low as it can and says what it costs; the bottlenecks are found and repaired once the checker works, and ordinary
-optimisation continues. There is no owner percentage, speed bar or absolute limit on work. The growth gate is a signal
-that the checker is getting out of hand: that work should in general not grow quadratically is the compiler
+as low as it can and says what it costs; the bottlenecks are found and repaired once the checker works. An optimisation
+that takes little effort and gains much need not wait for that, since a faster compiler also gets through the tests
+faster (owner, 2026-12-21). There is no owner percentage, speed bar or absolute limit on work. The growth gate is a
+signal that the checker is getting out of hand: that work should in general not grow quadratically is the compiler
 coordinator's idea, which the owner wants applied with common sense, with an exception where one makes sense, and as no
-hard rule (owner, 2026-12-21). Such a change still makes its gate report and states every row as measured; a row over
-the gate is recorded with its figures and its cause and is no reason to hold the change. In a change that only makes the
-checker faster or cleaner, a row over the gate is a regression under the workflow's rule
-([DEVELOPMENT-WORKFLOW.md](../DEVELOPMENT-WORKFLOW.md#evidence)). Work is never saved by silently dropping a check from
-a script that compiles. Large scripts must compile well; the converted scripts use only part of the language, so nothing
-is tuned to that corpus alone.
+hard rule (owner, 2026-12-21). A change that builds a rule, adds a check or repairs a defect still makes its gate report
+and states every row as measured; a row over the gate is recorded with its figures and its cause and is no reason to
+hold the change. In a change that only makes the checker faster or cleaner, a row over the gate is a regression under
+the workflow's rule ([DEVELOPMENT-WORKFLOW.md](../DEVELOPMENT-WORKFLOW.md#evidence)). Work is never saved by silently
+dropping a check from a script that compiles. Large scripts must compile well; the converted scripts use only part of
+the language, so nothing is tuned to that corpus alone.
 
 A structural repair of the type core reports against its growth gate, and these rules define what its gate report must
 show. A row is within the gate where per-doubling growth is no greater than `main`'s at every measured doubling. Total

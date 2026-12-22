@@ -111,8 +111,8 @@ export function runOptions(tool, args) {
   // (sorted, so that one count's options give one key)
   const counted = [...new Set(flags)].sort();
   // (`--deadline` as the count reads it, refused before any submit)
-  const deadline = Number(options.deadline ?? "120") * 1000;
-  if (!(deadline > 0 && deadline <= 2 ** 31 - 1))
+  const deadline = Number(options.deadline) * 1000;
+  if (options.deadline !== undefined && !(deadline > 0 && deadline <= 2 ** 31 - 1))
     throw new RunUsage("--deadline is seconds above 0, at most 2147483");
   for (const name of tool.valued)
     if (options[name.slice(2)] !== undefined) counted.push(name, options[name.slice(2)]);

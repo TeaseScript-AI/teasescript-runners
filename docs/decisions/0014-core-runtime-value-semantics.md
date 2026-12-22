@@ -25,8 +25,8 @@ retains the first insertion order. A member is copied when it is added, and
 member never changes the set or its uniqueness. Speakers and timer and media
 handles are members by identity, as they are list elements, and stay
 session-only.
-[ADR 0032](0032-speakers-as-objects.md) decision 7 lets `save` keep a speaker saved directly when #7203 builds it;
-whether one in a set or a list can be saved is open.
+[ADR 0032](0032-speakers-as-objects.md) decision 7 lets `save` keep a speaker, directly or inside a list, set or
+object, when #7203 builds it.
 
 A dict (#536) maps text keys to values in insertion order; storing to an
 existing key keeps its position, and its `keys` and `values` are new lists. Two

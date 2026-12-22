@@ -485,11 +485,23 @@ watch(
   },
 );
 // The player's next press dismisses the notice, which takes no room: a press on a control it covers reaches the control.
+// A finger's press is its tap, told by the tap's click: a finger that lands may scroll or pinch the page (#7930).
+let fingerLanded = false;
 useEventListener(
   document,
   "pointerdown",
-  () => {
-    if (feedback.value) clearFeedback();
+  (event: PointerEvent) => {
+    fingerLanded = event.pointerType === "touch";
+    if (feedback.value && !fingerLanded) clearFeedback();
+  },
+  { capture: true },
+);
+useEventListener(
+  document,
+  "click",
+  (event: PointerEvent) => {
+    // Not a key's click, which names pointer -1; WebKit names its mouse in a tap's.
+    if (feedback.value && fingerLanded && event.pointerId !== -1) clearFeedback();
   },
   { capture: true },
 );

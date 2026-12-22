@@ -6,7 +6,7 @@ import {
 } from "../../../project-paths.js";
 import type { TypeCheckOptions } from "../../backend.js";
 import { staticCode } from "../messages.js";
-import type { StaticDiagnostic, StaticRule } from "../result.js";
+import type { StaticDiagnostic, StaticErrorRule } from "../result.js";
 import type { SliceIndex } from "./slice-index.js";
 
 /**
@@ -20,28 +20,42 @@ export function queryFromProblems(
 ): StaticDiagnostic[] {
   if (scriptCatalog === undefined) return [];
   let files: ProjectFiles | undefined;
-  const answers = new Map<string, StaticRule | null>();
+  const answers = new Map<string, FromFault | null>();
   const found: StaticDiagnostic[] = [];
   for (const query of index.tagQueries) {
     const from = query.from;
     if (from === null) continue;
-    let rule = answers.get(from.pattern);
-    if (rule === undefined) {
+    const { pattern } = from;
+    let fault = answers.get(pattern);
+    if (fault === undefined) {
       files ??= projectFiles(scriptCatalog);
-      rule = fromRule(from.pattern, files);
-      answers.set(from.pattern, rule);
+      fault = fromFault(pattern, files);
+      answers.set(pattern, fault);
     }
-    if (rule === null) continue;
+    if (fault === null) continue;
+    const rule: StaticErrorRule =
+      "problem" in fault
+        ? { rule: "from-path", pattern, problem: fault.problem }
+        : {
+            rule: query.select === "random" ? "from-transfer" : "from-list",
+            pattern,
+            reason: fault.reason,
+          };
     found.push({
       class: "compile-error",
       kind: "static",
       code: staticCode(rule),
       site: { file: index.fileOf(query), start: from.span.start.offset, end: from.span.end.offset },
+      at: query,
       rule,
     });
   }
   return found;
 }
+
+/** What is wrong with a `from:` pattern: it is no package path or glob, or no file it names runs anything. */
+type FromFault =
+  { readonly problem: string } | { readonly reason: "no file" | "declarations only" };
 
 /** The project's paths by their first folder or file name, and whether each runs something (tags, not `null`). */
 interface ProjectFiles {
@@ -66,20 +80,19 @@ function projectFiles(catalog: NonNullable<TypeCheckOptions["scriptCatalog"]>): 
 }
 
 /**
- * The rule a `from:` pattern breaks over the project's files, or `null`; a pattern whose first name holds no `*`
+ * What is wrong with a `from:` pattern over the project's files, or `null`; a pattern whose first name holds no `*`
  * matches only paths that begin with that name, so only that folder's paths are read, every path otherwise.
  */
-function fromRule(pattern: string, files: ProjectFiles): StaticRule | null {
+function fromFault(pattern: string, files: ProjectFiles): FromFault | null {
   const problem = isPathGlob(pattern) ? packageGlobProblem(pattern) : packagePathProblem(pattern);
-  if (problem !== null) return { rule: "query-from", pattern, reason: "malformed", problem };
+  if (problem !== null) return { problem };
   const first = pattern.split("/", 1)[0]!;
   const matched = globMatches(
     pattern,
     isPathGlob(first) ? files.all : (files.byFirst.get(first) ?? []),
   );
-  if (matched.length === 0)
-    return { rule: "query-from", pattern, reason: "no file", problem: null };
+  if (matched.length === 0) return { reason: "no file" };
   return matched.some((path) => files.runs.get(path) === true)
     ? null
-    : { rule: "query-from", pattern, reason: "declarations only", problem: null };
+    : { reason: "declarations only" };
 }

@@ -43,3 +43,22 @@ export function requiredAskOptionNames(
 export function requestKey(kind: InteractionExpression["interactionKind"], name: string): string {
   return kind === "booleans" && name === "prefill" ? "defaults" : name;
 }
+
+/** Why a form of no fields is none. */
+export const EMPTY_FORM_MESSAGE = "A form needs at least one field.";
+
+/**
+ * Why `askBooleans` takes no lists of these lengths (V30 §20: one non-zero length), `undefined` a length not known:
+ * lengths that differ, or no field; else `null`.
+ */
+export function booleansLengthProblem(
+  texts: number | undefined,
+  prefill: number | undefined,
+): { readonly kind: "unequal" | "empty"; readonly message: string } | null {
+  if (texts !== undefined && prefill !== undefined && texts !== prefill)
+    return {
+      kind: "unequal",
+      message: `askBooleans has ${texts} ${texts === 1 ? "text" : "texts"} but ${prefill} prefill ${prefill === 1 ? "value" : "values"}. Give one prefill value for each text.`,
+    };
+  return texts === 0 || prefill === 0 ? { kind: "empty", message: EMPTY_FORM_MESSAGE } : null;
+}

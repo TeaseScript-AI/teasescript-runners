@@ -28,6 +28,11 @@ Title bar on short screens A/B test ([A/B tests](#playroom-settings)) chooses th
   focus, then hides again 3 seconds after the pointer and focus leave. Hidden controls do not take pointer input;
   reduced motion removes the fade.
 
+The owner chose neither: one bar, variant C, replaces A, B and their test once it is built (2026-12-02; not built:
+#5285). Its controls (notifications, theme, fullscreen) always stay at the far right, and where a phone leaves too
+little room the round timers become a pill to their left. Whether a row that does not fit on a wider screen scrolls
+sideways or folds into the pill too is open.
+
 Tools access, fullscreen exit, and other critical global controls must remain discoverable and reachable in both
 variants. Timing and exact reveal zones remain tuning details.
 

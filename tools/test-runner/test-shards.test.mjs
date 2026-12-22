@@ -324,7 +324,7 @@ test("the filter's two shards run every compiled test file once between them, on
     mkdirSync(dirname(join(cwd, "dist", "tests", name)), { recursive: true });
     writeFileSync(
       join(cwd, "dist", "tests", name),
-      `import { test } from "node:test";\ntest(${JSON.stringify(`ran ${name}`)}, () => {${name === "b.test.js" ? " throw new Error('fails');" : ""}});\n`,
+      `import { test } from "node:test";\ntest(${JSON.stringify(`ran ${name}`)}, () => {${name === "b.test.js" ? " throw new Error('fails');" : " if (process.env.TEST_FILES_AT_ONCE) throw new Error('reaches a test');"}});\n`,
     );
   }
   // (here on the LXC too, where a shard would go through focused-run: as inside one focused-run started)
@@ -340,6 +340,7 @@ test("the filter's two shards run every compiled test file once between them, on
   const ran = (shard) => {
     // (with TEST_FILE_SECONDS, as CI runs it: each file the shard ran has its seconds there)
     environment.TEST_FILE_SECONDS = join(cwd, `seconds-${shard.replace("/", "of")}.json`);
+    environment.TEST_FILES_AT_ONCE = "2";
     const result = run("--full-output", `--shard=${shard}`);
     // (a failed test's name is printed again in the failures' list)
     const files = [
@@ -348,10 +349,12 @@ test("the filter's two shards run every compiled test file once between them, on
     const failed = files.filter((file) => file === "b.test.js");
     assert.equal(result.status, failed.length, result.stderr);
     const kept = JSON.parse(readFileSync(environment.TEST_FILE_SECONDS, "utf8"));
+    assert.equal(kept.filesAtOnce, 2);
     assert.deepEqual(Object.keys(kept.seconds).sort(), [...files].sort());
     assert.ok(Object.values(kept.seconds).every((seconds) => seconds > 0));
     assert.deepEqual(kept.failed, failed);
     delete environment.TEST_FILE_SECONDS;
+    delete environment.TEST_FILES_AT_ONCE;
     return files;
   };
   const [first, second] = [ran("1/2"), ran("2/2")];

@@ -1,7 +1,7 @@
 import { mayMatchTags } from "../../../tag-query.js";
 import type { TypeCheckOptions } from "../../backend.js";
 import { staticCode } from "../messages.js";
-import type { StaticDiagnostic, StaticRule } from "../result.js";
+import type { StaticDiagnostic, StaticErrorRule } from "../result.js";
 import type { SliceIndex } from "./slice-index.js";
 
 /**
@@ -31,12 +31,13 @@ export function emptyPicks(
       empty.set(key, matchesNone);
     }
     if (!matchesNone) continue;
-    const rule: StaticRule = { rule: "empty-pick", none: imageCatalog.length === 0 };
+    const rule: StaticErrorRule = { rule: "empty-pick", none: imageCatalog.length === 0 };
     found.push({
       class: "compile-error",
       kind: "static",
       code: staticCode(rule),
       site: index.site(query),
+      at: query,
       rule,
     });
   }

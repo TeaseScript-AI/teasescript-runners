@@ -1,9 +1,10 @@
 # ADR 0032: Speakers are objects kept by reference, who sends a message, and what a save keeps
 
-**Status:** Accepted; not yet built
+**Status:** Accepted; built: `global speaker` (decision 2); the rest not yet
 **Decision source:** the owner's decisions of 17, 21 and 22 December 2026, which his assistant wrote from his words in
-seven comments on #7203, cited by number at each clause: **142290**, **142350**, **143790**, **143802**, **143835**,
-**143862** and **143954**. The last replaces the word that opens a block: where the earlier comments write
+comments on #7203, cited by number at each clause: **142290**, **142350**, **143790**, **143802**, **143835**,
+**143862** and **143954**, and later on 22 December **149937**, **150002**, **150007**, **150031**, **150169**,
+**150191**, **150266** and **150318**. 143954 replaces the word that opens a block: where the earlier comments write
 `as opponent { … }`, this record writes `speak as opponent { … }`, also in his examples. He decided on the proposal in
 comment 125107 and its full text.
 
@@ -56,19 +57,35 @@ Not built: #7203, and #6611 for custom fields
   object." ("a speaker is simply an object, with the difference that it is a reference instead of a copy when you copy
   it. And it already has a number of prefilled properties. And for the rest it is, practically speaking, simply an
   object.") (143862)
-- *(Assistant)* So where a question about speakers comes up, the object's rule holds, unless the difference follows from
-  the reference, from the built-in fields, or from a decision of his, such as who speaks (decision 5) or that
-  `save vera` keeps who and not the fields (decision 7) (143862).
+- Later on 22 December, after questions whose answer was what an object does anyway: "Het is hetzelfde met een paar
+  uitzonderingen." ("It is the same, with a few exceptions.") (150318)
+
+**So the object's rule holds wherever this record or V30 §37 names no exception.** The exceptions today *(Record)*:
+
+1. A speaker is a reference: a copy, a role and an element of a collection are the same person.
+2. It has built-in fields, and `player` and `nobody` exist without a declaration.
+3. It sends messages (decision 5).
+4. `save` keeps who, and each session starts a speaker as made in its block (decision 7).
+5. Inside its declaration, `speaker` reads the speaker's own earlier properties, which an object literal cannot (V30
+   §37).
+
+**A new exception is his decision, and he is asked for it in one form:** what the object does in the same script, why
+that does not work in practice for a speaker, and the exception wanted instead. "Ben je akkoord met een extra
+uitzondering? Dat mag wel gevraagd worden. Maar niet gewoon overvragen van optie A, B of C." ("Do you agree with an
+extra exception? That may be asked. But not simply asking too much, option A, B or C.") Where the object's rule works,
+it is built and nobody asks him (150318).
 
 ### 2. `let speaker` and `global speaker`
 
-Not built: #7203
+Not built: #7203, but for `global speaker`, which stands beside the bare declaration until that goes
 
 - A speaker is always declared with `let` or `global`, as in `global speaker vera { firstName: "Vera" }`. The bare
   declaration `speaker vera { … }` goes: "geen alias. Absoluut geen alias" ("no alias. Absolutely no alias"), his words
   of 18 December. The importer is fixed and rerun (142290).
-- There is no `id:`: the declared name is the identity (142290).
+- There is no `id:`: the declared name is the identity (142290). *(Record)* That is so for a global speaker. Each time a
+  `let speaker` is reached it makes a person of its own (150031).
 - A role, as in `let opponent = vera`, refers to the same Vera, not a copy (142290).
+- A `let speaker` lives as any `let`, so two scenes may each have a local speaker of the same name (150002).
 
 ### 3. `speaker = vera`, and reading `speaker`
 
@@ -90,6 +107,8 @@ Not built: #7203
   (143790).
 - The compiler only says that nobody is chosen; how that looks stays with the runtime. Today's look stays, no name and
   no avatar: "Prima doen we dat gewoon." ("Fine, we'll just do that.") (143790)
+- The built-in speaker is called `nobody`, and a script can choose it: `speaker = nobody`, `say as nobody "The door
+  closes."`, `if speaker == nobody`. It is an ordinary speaker and never `null` (150007).
 - The built-in speaker's text fields are empty. Reading `speaker.firstName` where the compiler cannot know whether
   somebody is chosen gives an empty name and no longer stops the game (today `TSR071`) (143790).
 - Where the compiler is certain that nobody is chosen, reading such a field is a compile error. He weighed a warning
@@ -125,8 +144,8 @@ confusing at first sight (143954).
 *(Assistant)* A suggestion for the proposal, not his decision: where somebody mixes the two up (`say as anna { … }`,
 `speak as anna "…"`), the compile error names the form that was meant, with the author's own speaker in it (143954).
 
-*(Assistant)* For the parser: a block that opens with `speak` cannot be read as the `as` of a question or a `save` before
-it, for which the proposal's section 2 D had rules of its own (143954).
+*(Assistant)* For the parser: a block that opens with `speak` cannot be read as the `as` of a question or a `save`
+before it, for which the proposal's section 2 D had rules of its own (143954).
 
 **Functions.** A function that chooses no speaker of its own speaks as whoever is chosen at the moment it is called. His
 reason: several persons may have to say similar things, and some things are universal, so one function serves them all:
@@ -147,6 +166,13 @@ speak as anna {
 **Nesting.** `speak as` blocks can be nested, also through a function: he found both forms useful, a function with a
 `speak as anna { … }` block of its own and one like `praise()`. The innermost block decides who speaks; when it ends,
 the block around it goes on (143802).
+
+**Buttons, timers and other files.** Code belongs to the block it stands in, also when it runs later: a button or timer
+made inside `speak as vera { … }` speaks as Vera whenever it runs, and `say as` still goes first: "deze code staat toch
+in het blok van Vera. Dus dan zegt Vera dit toch." ("this code stands in Vera's block, doesn't it. So then Vera says
+this.") (149937) A file called from inside a block speaks as that block's speaker, as a function does (150002).
+*(Assistant)* One made outside every block has the default speaker, read when its message is sent; one made in a
+function called from inside a block belongs to that block (149937).
 
 **`speaker = …` changes the default speaker and may stand anywhere,** also inside a `speak as` block and in a function.
 It is no compile error. A block goes before the default, so inside it the block's speaker goes on, and the new default
@@ -199,12 +225,48 @@ When #6611 was put to him again, his answer was decision 1, so a custom field is
   on #6611).
 - *(Assistant)* Built-in fields such as `firstName` can still be given a value anywhere.
 - *(Assistant)* §15's exception for speakers and its rules in §37 go.
+- The player's own fields are declared the same way, with `global` only: `global speaker player { points: 0 }`. It makes
+  no second player but gives the existing one a field (150002). `let speaker player { … }` is a compile error that says
+  to write `global`, since there is one player in the whole Tease (150007).
+- A list of speakers whose own field has different types is a compile error, as for plain objects (150002).
 
 ### 7. `save` keeps who
 
 Not built: #7203
 
-`save opponent as "lastSpeaker"` keeps the reference, who it was, not the values in it (142290).
+`save opponent as "lastSpeaker"` keeps the reference, who it was, not the values in it (142290). **One rule holds for a
+global and a local speaker,** since a guest that worked differently would give a creator two things to learn (150031):
+
+1. `save` keeps who it is, not what the fields hold.
+2. In a new session every speaker starts as made in its block.
+3. A field that has to remember changes uses `loadAndAutosave`.
+
+```tease
+let names = ["Jo", "May", "Kim"]
+let speaker guest {
+  firstName: names.random                  // stays "Jo"
+  points: loadAndAutosave(default: 0)      // remembers every change
+}
+save guest as "lastGuest"
+
+// next session
+let last = load("lastGuest", default: vera)
+say as last "Remember me?"                 // Jo
+```
+
+- Vera's fields come from her block in the script. For a guest the runtime keeps the values the guest was made with; a
+  creator sees nothing of that and writes no id. Ten guests of one declaration are ten persons. A guest that no save
+  refers to any more is cleaned up (150031). *(Record)* The prototype he asked for found the rule feasible (150227 on
+  #7931).
+- **The block changed since the save** (150266): the guest comes back. An added field, or one of another type, gets its
+  value from the block; a removed one falls away. Only where such a value cannot be worked out any more does the load
+  give its default, with the warning. An object does the same, field by field, with the `default:` of its `load` (V30
+  [§25](../specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)).
+- A speaker may stand inside a saved list, set or object, which keeps who (150002).
+- A saved speaker that is no longer declared gives the load's default, with the warning (150002). From a saved list
+  `load` gives the speakers that are left, with that warning and without the default: "die Diva gebruik je alleen als er
+  niks is" ("you use the default only when there is nothing"; speech-to-text wrote "Diva") (150191). *(Assistant)* The
+  same holds for a set and a dict, and a list with no speaker left gives the default.
 
 ### 8. `loadAndAutosave`, in a declaration only
 
@@ -217,30 +279,37 @@ Not built: #7203
   `let score = 4` and `if won { score = loadAndAutosave(default: 0) }`, the line `score += 1` saves on one path and not
   on the other. "Laten we geen bugs maken en gewoon eenvoudig houden." ("Let's not make bugs and just keep it simple.")
   (142350)
+- **The variable's name is the name in the storage,** for `let` as for `global`:
+  `let score = loadAndAutosave(default: 0)` is stored as `"score"`. The file counts nowhere in it, since a script copied
+  into another Tease has to work (150169).
+- A creator may give another name, in the same form as `load`: `loadAndAutosave("quizScore", default: 0)` (150169).
+- A name that is saved automatically has one place that writes it. A second place is a compile error that says so and
+  advises another name (150169). *(Assistant)* A plain `save` under that name is such a second place; a plain `load` is
+  not. Several plain `save`s under one name stay allowed.
+- *(Assistant)* A speaker's field is stored with its owner, as `"vera.points"`; a local speaker's belongs to that person
+  (150169).
 
 ### 9. Saving does not block
 
 Not built: #7203
 
 Saving must not block and must be efficient. His idea for that is a write-ahead log that bundles what is queued; a
-better proposal with good performance is welcome (142290).
+better proposal with good performance is welcome (142290). The rule he then chose, "goed idee" ("good idea") (150266):
+
+- A change counts at once in the script.
+- **Stored values and the player's place in the game go into the browser's storage in one write,** at the moments the
+  session is kept ([the list](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md)) and at `exit`, for `save` and
+  `loadAndAutosave` alike. Either both are new or both stay old, so nothing is ever turned back.
+- Continue goes on exactly where the player was. A crash between two writes can cost the last moments, of the place and
+  the values alike; he accepts that race, and it may be repaired where that is easy.
+- Full storage follows his decision of 8 December (87535 on #5653): the player is told to free up space, the game goes
+  on without storing, and stores again once there is room. Otherwise the next session starts from the last kept moment.
+- The creator's warning shows only where creators test their own Tease; nothing is sent from a player to a creator.
+- He was told that the runtime side first measures whether this is fast enough.
 
 ## Not decided
 
-Each of these is shown to the owner before it is built. For the first that is what 143802 and 143835 say; for the others
-it is the compiler coordinator's plan (143866).
-
-- Timers and buttons made inside a `speak as` block: who sends their messages (143802, 143835).
-- How saving that does not block works (decision 9), a failed write included (143866).
-- What the built-in speaker of decision 4 is called, if it needs a name in the language at all (143790).
-- Where the player's own custom fields are declared, now that an assignment no longer declares one (decision 6). He was
-  shown the proposal's form for it and said nothing about it. *(Assistant)* It follows from the principle, and he can
-  still say otherwise (143862).
-
-*(Record)* The comments also state no outcome for these details of the proposal, so this record accepts none of them:
-the scope and lifetime of a `let speaker` and whether it can be saved; who speaks in a file called from inside a
-`speak as` block; a speaker saved inside a list, a set or an object; what `load` gives when the saved speaker no longer
-exists; and `loadAndAutosave`'s keys, and two places that use one key.
+*(Record)* Nothing that stood here is still open with the owner. What a build meets later follows decision 1.
 
 ## Consequences
 

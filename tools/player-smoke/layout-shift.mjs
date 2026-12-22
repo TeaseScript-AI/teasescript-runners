@@ -16,10 +16,12 @@
 //
 // A move that is intended has no allowance: what moves is left out of `stay`, or the move gets a window of its own.
 //
-// Once the protected controls keep the same boxes for two frames, with the fonts loaded, the window reads them, starts a
-// `layout-shift` observer and plays the action. A changed box fails without an entry (a transform makes none), and an
-// entry fails although the boxes are back by the next read. Its message names the viewport, each fault with the boxes
-// and scroll offsets before and after, and the entries. A window that a navigation ends fails.
+// Once the protected controls keep the same boxes for two frames and none is in a glide, which can hold its first frame
+// a while before it moves (#7926), with the fonts loaded, the window reads them, starts a `layout-shift` observer and
+// plays the action. It waits for no other animation: an action that breaks off a colour's fade is part of what it
+// measures. A changed box fails without an entry (a transform makes none), and an entry fails although the boxes are
+// back by the next read. Its message names the viewport, each fault with the boxes and scroll offsets before and after,
+// and the entries. A window that a navigation ends fails.
 import { evaluate, value } from "./driver.mjs";
 
 const PROPERTIES = ["x", "y", "width", "height"];
@@ -150,12 +152,19 @@ export function layoutFaults(contract, record) {
 /**
  * The window's part in the page, `__layoutWindow`, over the protected controls' `selectors`, its `id`, its `states` as
  * [name, test] and their `bound`; it closes over nothing. It resolves to `fault`, or, once the boxes kept still for two
- * frames, to `before` (their reads), `heldBefore` and `viewport`; its `ended`, to `reads` ({ state, boxes }), `entries`
- * (with `start` in ms from the window's start) and `unreached` or `fault`.
+ * frames in no glide, to `before` (their reads), `heldBefore` and `viewport`; its `ended`, to `reads`
+ * ({ state, boxes }), `entries` (with `start` in ms from the window's start) and `unreached` or `fault`.
  */
 function inPage(selectors, id, states, bound) {
-  const { document, requestAnimationFrame, cancelAnimationFrame, Element, Node, Performance } =
-    globalThis;
+  const {
+    document,
+    requestAnimationFrame,
+    cancelAnimationFrame,
+    Document,
+    Element,
+    Node,
+    Performance,
+  } = globalThis;
   if (!PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
     return { fault: "this browser gives no layout-shift entries" };
   // The entries' clock: a scenario's page clock (`page-clock.mjs`) shifts `performance.now` alone.
@@ -185,6 +194,21 @@ function inPage(selectors, id, states, bound) {
       return false;
     }
   };
+  // Whether a protected control or what holds it is in a glide: an animation of `translate` or `transform` that ends.
+  // Past a scenario's own `getAnimations`.
+  const gliding = () => {
+    const controls = selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
+    return Document.prototype.getAnimations
+      .call(document)
+      .some(
+        ({ playState, effect }) =>
+          playState === "running" &&
+          effect?.pseudoElement === null &&
+          effect.getComputedTiming().endTime !== Infinity &&
+          effect.getKeyframes().some((frame) => "translate" in frame || "transform" in frame) &&
+          controls.some((control) => effect.target?.contains(control)),
+      );
+  };
   const describe = (node) =>
     !(node instanceof Element)
       ? (node?.nodeName ?? "a removed node")
@@ -202,7 +226,7 @@ function inPage(selectors, id, states, bound) {
         const settle = () => {
           const before = read();
           const shown = JSON.stringify(before);
-          still = shown === last ? still + 1 : 0;
+          still = shown === last && !gliding() ? still + 1 : 0;
           last = shown;
           if (still < 1 && now() < settleBy) return requestAnimationFrame(settle);
           if (still < 1)

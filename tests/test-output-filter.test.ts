@@ -845,7 +845,7 @@ test("the full suite runs every file once, each in its own process, with the cos
   }
 });
 
-test("the full suite fails on a file that reported no test of its own, and names it (#2154)", () => {
+test("the full suite fails on a file whose process ended before its tests were done, and names it (#2154)", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "test-output-filter-"));
   // (with the seconds file CI keeps, which names each failed file for a red integration run's report)
   const seconds = resolve(directory, "seconds.json");
@@ -872,11 +872,11 @@ test("the full suite fails on a file that reported no test of its own, and names
       encoding: "utf8",
       env: environment,
     });
-  const named = "run-test-files: dist/tests/exit.test.js reported no test of its own";
+  const early = "did not run all its tests";
   try {
     const alone = run();
     assert.equal(alone.status, 0, alone.stderr);
-    assert.ok(!alone.stderr.includes("reported no test of its own"), alone.stderr);
+    assert.ok(!alone.stderr.includes(early), alone.stderr);
     // (its process ends before its test reports: `node:test` passes it as its file entry alone)
     writeFileSync(
       resolve(directory, "dist/tests/exit.test.js"),
@@ -884,9 +884,22 @@ test("the full suite fails on a file that reported no test of its own, and names
     );
     const beside = run();
     assert.equal(beside.status, 1, beside.stderr);
-    assert.ok(beside.stderr.includes(named), beside.stderr);
-    assert.equal(beside.stderr.split("reported no test of its own").length, 2, beside.stderr);
+    assert.ok(beside.stderr.includes(`dist/tests/exit.test.js ${early}`), beside.stderr);
+    assert.equal(beside.stderr.split(early).length, 2, beside.stderr);
     assert.deepEqual(JSON.parse(readFileSync(seconds, "utf8")).failed, ["exit.test.js"]);
+    // (its first test is reported before its process ends in the second: the third never runs)
+    writeFileSync(
+      resolve(directory, "dist/tests/exit.test.js"),
+      `const test = require("node:test");
+       const wait = () => new Promise((done) => setTimeout(done, 200));
+       test("reported", wait);
+       test("ends", () => wait().then(() => process.exit(0)));
+       test("never run", () => { throw new Error("deliberate failure"); });`,
+    );
+    const halfway = run();
+    assert.equal(halfway.status, 1, halfway.stderr);
+    assert.match(halfway.stdout, /^✔ reported \(/mu);
+    assert.ok(halfway.stderr.includes(`dist/tests/exit.test.js ${early}`), halfway.stderr);
     // (a file whose own process reports nothing is named though another file imports it and reports its test)
     writeFileSync(
       resolve(directory, "dist/tests/imported.test.js"),
@@ -894,12 +907,7 @@ test("the full suite fails on a file that reported no test of its own, and names
     );
     const imported = run();
     assert.equal(imported.status, 1, imported.stderr);
-    assert.ok(
-      imported.stderr.includes(
-        "run-test-files: dist/tests/imported.test.js reported no test of its own",
-      ),
-      imported.stderr,
-    );
+    assert.ok(imported.stderr.includes(`dist/tests/imported.test.js ${early}`), imported.stderr);
     assert.match(beside.stdout, /^✔ a \(/mu);
   } finally {
     rmSync(directory, { recursive: true, force: true });

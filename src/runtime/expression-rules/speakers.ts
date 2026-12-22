@@ -1,6 +1,6 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
 import { normalizeColor } from "../../color.js";
-import { escapedMarkupLength, escapeMarkup } from "../../message-markup.js";
+import { escapedMarkupLength, escapeMarkup, parseMessageMarkup } from "../../message-markup.js";
 import {
   PERSON_FIELDS,
   PLAYER,
@@ -177,6 +177,21 @@ export interface HandleNotation {
   notation(handle: Parameters<Parameters<typeof valueNotation>[2]>[0]): string;
 }
 
+/**
+ * The markup that shows `text`, a value's that is no text, as it stands. It is escaped only where the parse would read
+ * markup in it, as in a date's local form `14. 10. 2026`, which begins like a list item (#7859): a script reads it back
+ * as its message's `text`.
+ */
+export function literalMarkup(text: string): string {
+  const { blocks, visibleText: shown } = parseMessageMarkup(text);
+  const plain =
+    shown === text &&
+    blocks.every(
+      (block) => block.kind === "paragraph" && block.lines.every((line) => line.spans.length === 0),
+    );
+  return plain ? text : escapeMarkup(text);
+}
+
 /** `sayText` over the state `snapshot` holds, with `handles` giving a handle's text. */
 export function sayTextOf(
   value: NativeView,
@@ -188,8 +203,10 @@ export function sayTextOf(
     !isNativeComposite(value) &&
     isVisibleScalar(value) &&
     VALUE_KINDS[valueKindOf(value)].shown === "text"
-  )
-    return visibleText(value, span, currentTemporalContext(snapshot));
+  ) {
+    const text = visibleText(value, span, currentTemporalContext(snapshot));
+    return typeof value === "string" ? text : literalMarkup(text);
+  }
   const shown = valueNotation(value, span, (handle) => handles.notation(handle), "say");
   // Escaping puts a backslash before some characters, so only a notation that could get too long is measured first.
   if (shown.length * 2 > MAX_TEXT_LENGTH) checkTextLength(escapedMarkupLength(shown), "say", span);

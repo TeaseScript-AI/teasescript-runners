@@ -1384,7 +1384,7 @@ test("a replayed component below a place replaced by objects answers alike, its 
         itemsText(pass.solver.run(pass.contract.contractOf(keyOf(wrapper, ["box", property])))),
       );
       const members = pass.solver
-        .demandWork()
+        .demandWork()!
         .filter((demand) => /^(c|cop|rc|s)\|/.test(demand.key))
         .flatMap((demand) => {
           const items = pass.solver.answer(demand.key);

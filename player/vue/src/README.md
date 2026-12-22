@@ -227,6 +227,7 @@ at the defaults (`abChoicesLeave` in
 | root | `--photo-fade-duration`, `--player-vignette` | `stage/usePhotoColour.ts` | always: the fade time, the mode's vignette | at unmount | Photo colour fade time |
 | root | `data-player-keyboard-focus` | `shell/usePlayerKeyboardFocus.ts`, `interaction/RuntimeInteraction.vue` | the input modality | the page's own back at unmount | none |
 | root | `data-player-resizing`, `data-reorder-dragging` | `shell/PlayerToolsShell.vue` | while a panel resizes or a tool is dragged | at its end | none |
+| root | `data-player-magnified` | `interaction/usePlayerConditions.ts` | while a pinch magnifies the page | when the page shows whole again, and at unmount | none |
 | root | `data-dialog-over` | `parent/dialogs.ts` | while a parent page's dialog shows over the hallway | when it closes | none |
 | canvas | `--player-field`, `data-canvas-fade` | `stage/useCanvasFade.ts` | the photo's canvas colour; `still` under Off or reduced motion | at unmount | Photo colour fade time C |
 | canvas | its `::after` layer's animation | `stage/useCanvasFade.ts` | as the canvas's colour changes | at its end; on Off or reduced motion | Photo colour fade time C |

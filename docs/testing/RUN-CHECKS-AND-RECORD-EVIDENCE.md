@@ -215,10 +215,13 @@ manifest and plan, its expected source membership and a source-bound certificate
 shard by its lines and refuse differences without replacement; baseline status succeeds only when the seed names its
 build and every recorded area is complete.
 
-**Replay sizes and stores (#5829).** A builder's `compiler-replay.mjs submit <base> <head>` reads the base's store by
+**Replay sizes and stores (#5857).** A builder's `compiler-replay.mjs submit <base> <head>` reads the base's store by
 itself where one holds the sizes asked, so that the base's areas are not run again, and names it in its first line; it
 runs both trees where the base has none, or with `--two-trees`. `--baseline` is refused there, since the queue would
-fill a full store of the base for it, unless `--fill` asks for that (#7764). A builder's replay against the store
+fill a full store of the base for it, unless `--fill` asks for that (#7764). The set of a builder's `submit` or
+`evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
+them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
+replay against the store
 (`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
 capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by

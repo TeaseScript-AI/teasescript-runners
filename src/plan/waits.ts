@@ -5,18 +5,10 @@ import { instructionExpressions } from "./instruction-expressions.js";
 import type { DurationUnitPlan, ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
 
 /**
- * Which parts of a plan may be live while the session waits for the host: the instructions that can leave it waiting,
- * the author functions and blocks whose activation may stand below such a wait, and the file activations that may.
- *
- * Sound: a function the plan can reach a wait from is marked. A marked function has a path in the plan to an
- * instruction that can wait, or to one that can start a block that can wait (see `blocksItMayStart`); a pacing that
- * evaluates to `instant`, a lock that never blocks, a branch that never runs, or a store that only names a handle's
- * field still marks. A block's own waits are its own: the runtime starts a block at a wait, above frames that wait
- * already, or right after an instruction of the script that made it due, which can bring a wait into an activation
- * that does not wait otherwise: the one holding the instruction, and the one the instruction enters.
- *
- * `file` is an index into this plan's `files`. These flags classify potential host waits, not checkpoint eligibility,
- * restored waits, or Debug stops.
+ * Which parts of a plan may be live while the session waits for the host; not checkpoint eligibility, restored waits or
+ * Debug stops. Sound, not exact: whatever can reach a wait is marked, also through a block it may make due
+ * (`blocksItMayStart`), which then stands above it (`blockStartAfter`), and a branch that never runs still marks. A
+ * block's own waits are its own. `file` is an index into this plan's `files`.
  */
 export interface PlanWaits {
   /** The instruction at `index` can leave the session waiting by itself. */
@@ -27,15 +19,10 @@ export interface PlanWaits {
    */
   mayWaitAt(index: number): boolean;
   /**
-   * The instruction at `index` may make a block of this plan due while the script runs, so that the runtime starts it
-   * right after the instruction (or at the entry of the activation the instruction enters): it is one that
-   * `blocksItMayStart` names, and the plan has a block of a kind it may start. Every block counts, also one that cannot
-   * wait, so the answer does not depend on `functionMayWait`. Sound, not exact, as `blocksItMayStart` is.
-   *
-   * A block starts right after instruction `i` inside a running operation only if this query or `waitsAt(i)` holds.
-   * The starts at a waiting instruction belong to that stop: once it leaves the session waiting, time catches up and
-   * the blocks due by then start at the wait. This query does not mark them, so `false` does not mean that no block can
-   * start after `i`.
+   * The instruction at `index` may make a block of this plan due while the script runs (`blocksItMayStart`), so that the
+   * block starts without a wait, where `blockStartAfter` puts it. Sound, not exact: every block counts, also one that
+   * cannot wait. A waiting instruction's catch-up is not marked (`waitsAt`), so `false` does not mean that no block can
+   * start there.
    */
   mayStartBlockWithoutWaitingAt(index: number): boolean;
   /** An author function's or a block's activation may be live while the session waits. */
@@ -117,7 +104,7 @@ const HANDLE_STORES: ReadonlySet<string> = new Set([
 
 /**
  * long-comment -- the classes of instruction that may make a block due, which only this function counts and the handle-operations test sets against the runtime's queue writers
- * The blocks an instruction may make due while the script runs, which the runtime then starts right after it. Each
+ * The blocks an instruction may make due while the script runs, which the runtime then starts without a wait. Each
  * class covers what reaches a write to the queue of due blocks in the runtime (`queueTimerHandler`, `queueMediaCue`),
  * counted at the function that dispatches the operation, not branch by branch:
  * - an async timer's own block when its round may be 0 (a duration written as a constant above zero never is);

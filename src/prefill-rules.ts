@@ -6,12 +6,8 @@
 
 import type { Expression, InteractionExpression } from "./ast.js";
 import { conversionTo } from "./conversions.js";
-import {
-  isBlankTextAnswer,
-  isValidInteractionPrefill,
-  numberAnswerText,
-} from "./interaction-answers.js";
-import { isArithmetic, staticVisibleText } from "./static-evaluation.js";
+import { isValidInteractionPrefill, numberAnswerText } from "./interaction-answers.js";
+import { staticVisibleText } from "./static-evaluation.js";
 import { staticNumber } from "./static-number.js";
 import {
   BOOLEAN_TYPE,
@@ -127,12 +123,14 @@ export function prefillProblem(
       ? null
       : error(`The prefill of askNumber must be a number${holds}.${fix}`);
   const asking = kind === "import" ? "importText" : "askText";
-  if (!isAssignable(STRING_TYPE, value) || isArithmetic(expression))
-    return error(`The prefill of ${asking} must be text${holds}.${fix}`);
-  const text = staticVisibleText(expression);
-  return text !== undefined && isBlankTextAnswer(text)
-    ? error(`The prefill of ${asking} must contain a non-whitespace character.${EMPTY_FIELD_FIX}`)
-    : null;
+  return isAssignable(STRING_TYPE, value)
+    ? null
+    : error(`The prefill of ${asking} must be text${holds}.${fix}`);
+}
+
+/** The sentence for a text prefill known to be blank, but a literal one, which warns (`emptyLiteralPrefill`). */
+export function blankPrefillMessage(asking: "askText" | "importText"): string {
+  return `The prefill of ${asking} must contain a non-whitespace character.${EMPTY_FIELD_FIX}`;
 }
 
 /** How to offer a non-text prefill as text: interpolate it explicitly. */

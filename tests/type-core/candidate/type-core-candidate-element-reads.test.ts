@@ -126,7 +126,10 @@ const PLACES: Readonly<Record<string, (lines: string) => string>> = {
 };
 const indent = (lines: string) => lines.replace(/^/gmu, "  ");
 
-/** A row's answer from its inputs: a compile error at the read, or a plan whose run says `said` or fails at the read. */
+/**
+ * A row's answer from its inputs: a compile error at the read, or a plan whose run says `said` or fails at the read,
+ * with the proof's `warning` where the read cannot run (ADR 0021 rule 1.11).
+ */
 type Expect =
   | { readonly kind: "error"; readonly at: readonly [number, number] }
   /** An integer element stored into a `string` place: TSV041 at the read (V30 §13). */
@@ -136,6 +139,7 @@ type Expect =
       /** Each line V30 admits the run to say, or the error at the read (`fault`). */
       readonly said?: readonly (readonly string[])[];
       readonly fault?: { readonly code: string; readonly at: readonly [number, number] };
+      readonly warning?: readonly [number, number];
     };
 interface Row {
   readonly name: string;
@@ -185,7 +189,9 @@ function judged(
   )
     return null;
   const expect: Expect = proved
-    ? { kind: "error", at: spanOf(source, site) }
+    ? place === "entry"
+      ? { kind: "error", at: spanOf(source, site) }
+      : { kind: "run", said: [[]], warning: spanOf(source, site) }
     : typed && (runs !== undefined || receiver.integers === true)
       ? { kind: "wrong type", at: [start, end] }
       : place !== "entry"
@@ -194,7 +200,7 @@ function judged(
           ? { kind: "run", fault: { code: fails, at: fault } }
           : { kind: "run", said: runs.map((v) => [say(v)]) };
   const said = use === "say" || use === "say in parentheses";
-  // (a row the fold proves fails is never refused here: its error stands at each use these rows play)
+  // (a row the fold proves fails is never refused here: its diagnostic stands at each use these rows play)
   const refusable = receiver.screened === true || (!said && !proved);
   return { name, source, receiver, expect, refusable };
 }
@@ -342,7 +348,7 @@ test("the selections are the members V30 §16 gives an element", () => {
   assert.deepEqual(giving.sort(), [...SELECTIONS].sort());
 });
 
-test("an element read gives a compile error where the shared fold proves it fails, else a plan, which runs to V30's value or its error at the read", async () => {
+test("an element read the shared fold proves fails gives a compile error, a warning where it cannot run, else a plan, which runs to V30's value or its error at the read", async () => {
   const failures: string[] = [];
   const all = rows();
   for (const row of all) {
@@ -354,16 +360,17 @@ test("an element read gives a compile error where the shared fold proves it fail
     }
     if (mine.diagnostics.some((d) => d.message.includes("may be empty here")))
       fail("a warning that an element may be missing (#4145)");
-    if (row.expect.kind === "error") {
-      const [start, end] = row.expect.at;
-      const at = mine.diagnostics.filter(
+    const proof = (severity: "error" | "warning", [start, end]: readonly [number, number]) =>
+      mine.diagnostics.filter(
         (d) =>
-          d.severity === "error" &&
+          d.severity === severity &&
           d.code === "TSV043" &&
           d.span.start.offset === start &&
           d.span.end.offset === end,
-      );
-      if (mine.plan !== null || at.length !== 1)
+      ).length === 1;
+    if (row.expect.kind === "error") {
+      const [start, end] = row.expect.at;
+      if (mine.plan !== null || !proof("error", row.expect.at))
         fail(`no TSV043 at ${start}:${end}: ${errors(mine.diagnostics).join(" | ")}`);
       continue;
     }
@@ -379,6 +386,8 @@ test("an element read gives a compile error where the shared fold proves it fail
       fail(`no plan: ${errors(mine.diagnostics).join(" | ")}`);
       continue;
     }
+    if (row.expect.warning !== undefined && !proof("warning", row.expect.warning))
+      fail(`no TSV043 warning at ${row.expect.warning.join(":")}`);
     const run = await played(mine.plan, row.receiver);
     const { said, fault } = row.expect;
     if (fault !== undefined) {

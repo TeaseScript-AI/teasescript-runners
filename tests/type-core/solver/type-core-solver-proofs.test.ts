@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BudgetExhausted } from "../../../src/type-inference/core/budget.js";
+import { BudgetExhausted, withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import {
   itemsSignature,
   makeItem,
@@ -55,7 +55,7 @@ function proofDemand(
 
 test("a finished proof is read with its answer by its first reader and by a later one, made once", () => {
   const scope = itemScope();
-  const solver = new Solver(scope);
+  const solver = withWorkRecords(() => new Solver(scope));
   let runs = 0;
   const producer = proofDemand("p", 0, function* () {
     runs += 1;
@@ -92,7 +92,7 @@ test("a finished proof is read with its answer by its first reader and by a late
   // (the later read pays its lookup, not the producer's work, which stays its first reader's)
   assert.ok(scope.work.total - before < 100);
   assert.deepEqual(
-    solver.demandWork().map(({ key, units }) => [key, units >= 100]),
+    solver.demandWork()!.map(({ key, units }) => [key, units >= 100]),
     [
       ["p", true],
       ["d", true],

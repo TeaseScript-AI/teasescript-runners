@@ -75,11 +75,13 @@ before(() => {
 after(() => rmSync(root, { recursive: true, force: true }));
 
 test("a comment-only change runs the same, counted from the merge base over the whole tree", () => {
+  // (a ref with its commit, which can move between two runs, and a base beside the merge base it gave)
+  const at = (name) => `${name} (${git("rev-parse", name).slice(0, 10)})`;
   const expected = {
     status: 0,
     lines: [
       "same a.ts",
-      `1 changed files from ${start.slice(0, 10)} to change, 0 differ, 0 not compared`,
+      `1 changed files from ${start.slice(0, 10)}, the merge base with ${at("main")}, to ${at("change")}, 0 differ, 0 not compared`,
     ],
   };
   assert.deepEqual(sameCode(["main", "change"]), expected);
@@ -102,9 +104,18 @@ test("a code change differs, and so do a mode and a comment TypeScript or a bund
       "DIFFERS (a read comment or its lines) refs.ts",
       "DIFFERS req.ts",
       "DIFFERS (a read comment or its lines) spaced.ts",
-      `6 changed files from ${start.slice(0, 10)} to main, 6 differ, 0 not compared`,
+      `6 changed files from ${start.slice(0, 10)} to main (${git("rev-parse", "main").slice(0, 10)}), 6 differ, 0 not compared`,
     ],
   });
+});
+
+test("--help prints the usage with the exit codes and exits 0", () => {
+  const { status, lines } = sameCode(["--help"]);
+  assert.equal(status, 0);
+  assert.match(lines.join("\n"), /^usage: .* 3: it could not run$/u);
+  // (after another word it is a path like any other)
+  const asPath = sameCode(["--trees", start, start, "--help"]);
+  assert.deepEqual([asPath.status, asPath.lines[0]], [2, "not compared (in neither tree) --help"]);
 });
 
 test("a file it cannot judge is named and not compared, and an added and a deleted file that runs differ", () => {
@@ -187,7 +198,7 @@ test("two deltas are the same change where B's head is A's change applied to B's
     "split.ts": "export const a = 3;\nexport const c = 5;\nexport const b = 4;\n",
     "x.bin": { text: binary(2), mode: 0o755 },
   });
-  assert.deepEqual(sameCode(["--pair", parent, child, "--pair", landed, rebased]), {
+  const paired = {
     status: 0,
     lines: [
       "same adjacent.ts",
@@ -200,7 +211,9 @@ test("two deltas are the same change where B's head is A's change applied to B's
       "same x.bin",
       `8 changed files in A from ${parent.slice(0, 10)} to ${child} or B from ${landed.slice(0, 10)} to ${rebased}, 0 differ, 0 not compared`,
     ],
-  });
+  };
+  assert.deepEqual(sameCode(["--pair", parent, child, "--pair", landed, rebased]), paired);
+  assert.deepEqual(sameCode(["--pair", parent, child, landed, rebased]), paired);
   // (B's base changes the line A's change changes, the line between the two it changes in another file, so that Git's
   // merge refuses both, and a third file, which B's head changes back; B's head adds a file A's change does not; an
   // inter-hunk context set in Git's configuration does not join a delta's two hunks; a missing final newline that
@@ -280,7 +293,7 @@ test("--trees compares the two trees themselves, where the merge base hides a ch
     status: 0,
     lines: [
       "same count.ts",
-      `1 changed files from ${base.slice(0, 10)} to ${landed}, 0 differ, 0 not compared`,
+      `1 changed files from ${base.slice(0, 10)}, the merge base with ${replayed}, to ${landed}, 0 differ, 0 not compared`,
     ],
   });
   assert.deepEqual(sameCode(["--trees", replayed, landed]), {
@@ -304,7 +317,7 @@ test("--trees with paths judges only those files, where the merge base counts ma
     lines: [
       "DIFFERS a.ts",
       "DIFFERS b.ts",
-      `2 changed files from ${start.slice(0, 10)} to ${landed}, 2 differ, 0 not compared`,
+      `2 changed files from ${start.slice(0, 10)}, the merge base with ${replayed}, to ${landed}, 2 differ, 0 not compared`,
     ],
   });
   assert.deepEqual(sameCode(["--trees", replayed, landed, "a.ts"]), {

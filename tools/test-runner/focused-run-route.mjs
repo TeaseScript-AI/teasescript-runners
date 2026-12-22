@@ -65,6 +65,25 @@ export function checkChangedRoute(env, argv, command = FOCUSED_RUN, cgroup = own
 }
 
 /**
+ * focused-run, for a tool too heavy for the LXC that an agent started there directly; undefined where it runs here: in
+ * focused-run's run, a queue job or CI's, by its `cgroup`, and off the LXC.
+ */
+export function heavyToolRoute(env, command = FOCUSED_RUN, cgroup = ownCgroup()) {
+  if (!existsSync(command) || asks(env.FOCUSED_RUN_INSIDE) || asks(env.SX_JOB)) return undefined;
+  const ci = asks(env.CI) && env.CI !== "false";
+  return ci && under(cgroup, "forgejo-runner-[^/\\n]+\\.service") ? undefined : command;
+}
+
+/** Hands this process's run of `script` over where `heavyToolRoute` says so, and sets its exit status; else false. */
+export async function throughFocusedRun(script) {
+  const command = heavyToolRoute(process.env);
+  if (command === undefined) return false;
+  const argv = process.argv.slice(2);
+  process.exitCode = await handOff(command, script, argv, process.env, process.cwd());
+  return true;
+}
+
+/**
  * Why the browser smoke does not start on this host (where `command`, its focused-run, exists, and no queue job runs):
  * the commands that queue it; undefined elsewhere.
  */

@@ -226,23 +226,25 @@ function speakerField(walk: Consumers, c: Extract<Constraint, { kind: "speakerSt
   }
   const offending = items.find((item) => !fits(item)) ?? items[0];
   const fitting = items.filter(fits);
-  // (the runtime's own check, which the setter makes where it sets the field)
+  // (the runtime's own check, which the setter makes where it sets the field; a `null` the script itself can store
+  // is ADR 0021 rule 1.9's compile error where its route is proved, read through any parentheses, as an operand's is)
+  const nullItem = offending!.tag === "null";
   warning(
     walk,
     "operator",
     c.site,
     offending!,
     obligation(
-      "operand",
+      nullItem ? "null-check" : "operand",
       c.site,
       program.textAt(c.site),
       against.map((kind) => requiredKind(kind)),
-      text
-        ? `check the speaker's ${c.property} where it is shown`
-        : `check the speaker's ${c.property} where it is set`,
+      `check the speaker's ${c.property} where it is set`,
     ),
     // (a name list whose value is a list is judged by its elements, which its warning names)
     rule(elements.length > 0),
     fitting,
+    null,
+    nullItem ? c.value : undefined,
   );
 }

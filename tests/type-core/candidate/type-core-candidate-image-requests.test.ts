@@ -377,8 +377,6 @@ test("askImage plans as today's, with today's checks and runs, for each argument
       'let p = askImage("Q", mime: hostValue)',
       'let p = askImage("Q", types: [hostValue, ".png"])',
       'let e = "png"\nlet p = askImage("Q", types: [".${e}"])',
-      // (a text in parentheses or computed is checked as the request opens, on both: TSR052)
-      'let p = askImage("Q", types: [("png")])',
       'let p = askImage bubble(color: "#336699") ("Q")',
       'let p = askImage prose ("Show me your setup", hint: "Attach a photo")',
       'let p = askImage bubble(color: hostValue) ("Q")',
@@ -481,14 +479,6 @@ test("an askImage argument none of whose values it takes is today's error (V30 �
   rows([
     // (a list read from a place, which may be empty: its elements' kind proves no bad element, refused, #3971)
     refused('let t = [1]\nlet p = askImage("Q", types: t)', "error TSV043 «t»", "t"),
-    // (a value check no rule of V30 or ADR 0021 makes a compile error: refused, #2720)
-    refused('let p = askImage("Q", types: [])', "error TSV043 «[]»", "[]"),
-    refused('let p = askImage("Q", types: ["jpg"])', 'error TSV043 «"jpg"»', '["jpg"]'),
-    refused(
-      'let p = askImage("Q", mime: ["text/plain"])',
-      'error TSV043 «"text/plain"»',
-      '["text/plain"]',
-    ),
     // (a filter from a load of no written type: refused, where today plans and the request checks it as it opens)
     ['let s = load("k", default: hostValue)\nlet p = askImage("Q", types: s)', [], `${TAKEN} «s»`],
     ...[

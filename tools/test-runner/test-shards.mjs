@@ -19,9 +19,10 @@ const MEASURED = {
 
 /**
  * The weights of shards that all start their tests at once (`--shard=i/N:even`): the pre-test checks run elsewhere, on
- * GitHub's runners of four cores in a job of their own (`tools/check/github-job.mjs`).
+ * GitHub's runners of four cores in a job of their own (`tools/check/github-job.mjs`). Four files at once keep those cores
+ * 95 to 99% busy, three 81 to 91%, and five gain nothing (2026-12-22).
  */
-export const EVEN = { ...MEASURED, pretestSeconds: 0, testFilesAtOnce: 3 };
+export const EVEN = { ...MEASURED, pretestSeconds: 0, testFilesAtOnce: 4 };
 
 const secondsOf = (weights) => (file) =>
   weights.costlyTestSeconds[file] ?? weights.otherTestSeconds;

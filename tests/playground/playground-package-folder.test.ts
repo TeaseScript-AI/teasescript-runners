@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { closeAfter, get, listening, writableCopy } from "./http-fixture.js";
+import { PackageFolder } from "../../playground/package-folder.js";
 import { createPlaygroundServer } from "../../playground/server.js";
 import {
   compileWorkspaceProject,
@@ -279,6 +280,17 @@ test("a root of packages offers each direct subfolder as a package, with only it
       message: "Unknown variable 'candle'.",
     },
   ]);
+});
+
+test("a package's files are listed in their own order, however long each takes to read", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-packages-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "a.tease"), "// long\n".repeat(1_000_000));
+  await writeFile(join(root, "b.tease"), "exit\n");
+  assert.deepEqual(
+    (await new PackageFolder(root).scan()).sources.map(({ path }) => path),
+    ["a.tease", "b.tease"],
+  );
 });
 
 test("a package lists every .tease file it can read, and compiling it reports the others", async (context) => {

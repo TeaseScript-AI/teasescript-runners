@@ -81,6 +81,7 @@ export function knownArgumentErrors(
       kind: "static",
       code: "TSV043",
       site: index.site(at),
+      at,
       rule: { rule: "operand", code: "TSV043", message },
     };
     found.push(diagnostic);
@@ -92,7 +93,16 @@ export function knownArgumentErrors(
     const { positional, named } = argumentsOf(call);
     const numbered = domainsOf(name);
     if (numbered === null) continue;
-    const failed = numbered.domains.some((domain) => {
+    // (`pow`'s result too can fail, past its domains, which both read both its numbers: its result asks them; a draw's
+    // result needs its draw)
+    if (name === "pow") {
+      const [base, exponent] = positional.map((argument) => values.known(argument));
+      if (typeof base !== "number" || typeof exponent !== "number") continue;
+      const result = numericResult(NUMERIC_CONTRACTS.pow, [base, exponent], {});
+      if (isNumericFailure(result)) error(call, result.failure, false);
+      continue;
+    }
+    for (const domain of numbered.domains) {
       const read = domain.reads.map((parameter) =>
         parameterArgument(numbered.signature, parameter, positional, named),
       );
@@ -101,17 +111,10 @@ export function knownArgumentErrors(
         return typeof value === "number" ? [value] : [];
       });
       const problem = numbers.length < read.length ? undefined : domain.problem(numbers);
-      if (problem !== undefined)
-        error(read.length === 1 ? read[0]! : call, problem, read.length === 1);
-      return problem !== undefined;
-    });
-    // (only `pow` needs a known result checked past its domains: a draw's result needs its draw; asking another's
-    // arguments again would spend the known values' work, `compiler.known-value-work`)
-    if (failed || name !== "pow") continue;
-    const [base, exponent] = positional.map((argument) => values.known(argument));
-    if (typeof base !== "number" || typeof exponent !== "number") continue;
-    const result = numericResult(NUMERIC_CONTRACTS.pow, [base, exponent], {});
-    if (isNumericFailure(result)) error(call, result.failure, false);
+      if (problem === undefined) continue;
+      error(read.length === 1 ? read[0]! : call, problem, read.length === 1);
+      break;
+    }
   }
   return { errors: found, atArguments };
 }
