@@ -12,6 +12,7 @@ import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "@/components/ui/tooltip/TooltipContent.vue";
 import TooltipTrigger from "@/components/ui/tooltip/TooltipTrigger.vue";
 import type { PlayerNoticeLevel } from "../../../presentation/notices.js";
+import { useRoomPadding } from "../interaction/usePlayerConditions";
 import { useFocusRecovery } from "./useFocusRecovery.js";
 import type { PlayerNotification } from "./usePlayerNotifications.js";
 
@@ -26,6 +27,7 @@ const emit = defineEmits<{ dismiss: [key: string]; open: [] }>();
 const icons = { info: Info, warning: TriangleAlert, error: CircleAlert } as const;
 const levelLabels = { info: "Info", warning: "Warning", error: "Error" } as const;
 const open = ref(false);
+const roomPadding = useRoomPadding(8);
 const now = ref(Date.now());
 const panel = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLElement | null>(null);
@@ -82,10 +84,10 @@ function clearAll() {
               </span>
             </Button>
           </PopoverTrigger>
-          <!-- Kept the Playroom's edge space (8px) from the window edge when it shifts to fit a narrow screen. -->
+          <!-- Kept the Playroom's edge space (8px) from the room's edge when it shifts to fit a narrow screen. -->
           <PopoverContent
             align="end"
-            :collision-padding="8"
+            :collision-padding="roomPadding"
             class="player-notification-panel"
             data-player-notification-panel
           >

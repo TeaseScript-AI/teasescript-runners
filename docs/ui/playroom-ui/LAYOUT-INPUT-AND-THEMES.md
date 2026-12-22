@@ -81,7 +81,8 @@ active Playroom region. A future persistent user preference may refine this sess
 
 The Playroom must size against the currently usable visual viewport when a software keyboard or similar browser UI reduces
 available space. A pinch magnifies the Playroom as it stands, as a photo is magnified, and never lays it out again; a
-browser's own zoom does lay it out again (owner, 3 December 2026, 65833 on #5137).
+browser's own zoom does lay it out again (owner, 3 December 2026, 65833 on #5137). The notification panel and a tool
+panel's menu keep their place on the magnified page, so that a finger can bring each part of them into view.
 
 ## Global geometry and overflow
 

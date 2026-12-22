@@ -14,7 +14,7 @@ Invalid submissions show a short red notice floating directly above the composer
 room, so nothing on the screen moves when it shows or goes. It never covers the input, and may cover what lies above it,
 such as a question's controls, for as long as it shows. A press passes through it to what it covers. It clears when
 typing resumes, the interaction changes, or at the player's next press anywhere, and not after a delay (owner,
-2026-12-04).
+2026-12-04). A finger's press is its tap: one that scrolls or pinches the page leaves the notice (#7930).
 
 While Debug runs ([`DEBUGGER.md`](../../DEBUGGER.md#playroom-debug)), one small muted status line below the foreground
 controls counts down the current foreground wait, also while the Debug panel is closed: **Debug · Continues in 4 s**,
