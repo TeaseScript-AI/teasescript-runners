@@ -304,7 +304,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    or value of the default, in the default's own order, as the object default at each collection level; one that is no
    object takes it whole, a permitted `null` stays `null`, and where the default has none that can supply a needed
    repair the whole collection takes its default. A JSON array decodes to a list; where the expected type is a set, the
-   call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply.
+   call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply. Accepted and
+   not yet built (owner decision, 2026-11-29): where the expected type is a set, the array becomes that set and
+   duplicates are dropped without a message. Not built: #4632.
 
    Not built: #6033, the proof of presence under a dict and where the compiler cannot prove which records reach the
    default. There, by the owner's decision A on #5087 (2026-12-08), JSON missing a property in an element gives the
@@ -317,7 +319,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `(integer | string)[]` is a list whose elements are integers or strings, and `integer | string[]`
    is an integer or a list of strings.
 2. `T?` is shorthand for `T | null`.
-3. The type names are those of V30 §13.
+3. The type names are those of V30 §13. A written type that can hold nothing but `null` is a compile error:
+   `let m: null`, a parameter or result `: null`, and `null[]`. `null` in a union (`string | null`, the same as
+   `string?`) and the test `x is null` stay valid (owner decision, 2026-11-21). Not built: #2758.
 4. Unions are usable everywhere a type is allowed. A union holds a whole list, set, or dict only beside `null`, a
    scalar type or another whole list, set, or dict, in any type position, also inside another type
    ([ADR 0029](0029-collection-types.md) decision 1): `integer[] | string[]`, `string[] | string`, and
@@ -360,9 +364,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
 ### 4. Type tests
 
-1. `value is T` tests a value against any type `T` that can follow `let x:`, and `value is not T` is its negation.
-   `is` binds like the comparison operators, so `x is integer and x > 3` needs no parentheses. `is` is a protected
-   grammar keyword.
+1. `value is T` tests a value against `null` or any type `T` that can follow `let x:`, and `value is not T` is its
+   negation. `is` binds like the comparison operators, so `x is integer and x > 3` needs no parentheses. `is` is a
+   protected grammar keyword.
 2. `x is T` tests whether the value passes the runtime fit check of a store into a place of type `T` (rule 1.7).
    For a shape, it tests the required properties and the types of named properties it finds (rules 3.6–3.7).
    Unnamed keys do not affect the test. On success the named properties have their shape types and other properties

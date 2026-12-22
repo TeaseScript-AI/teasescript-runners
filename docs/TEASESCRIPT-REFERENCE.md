@@ -196,7 +196,8 @@ say total // 10; step is not visible here
   `number` beside a collection, one in a timer's or a permanent button's block, and the other positions and widths
   (#3965) ·
   [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types),
-  [ADR 0029](decisions/0029-collection-types.md) decision 1
+  [ADR 0029](decisions/0029-collection-types.md) decision 1. Not built: `list[T]`, `set[T]` and `dict[K, V]`, which
+  replace `T[]`, `T set` and `T dict` (#4762)
 
 ```tease
 let values: (integer | string)[] = [1, "two"]
@@ -272,7 +273,8 @@ if score > 10 { say "High" } else if score > 5 { say "Medium" } else { say "Low"
   evaluated once.
 - **Gives:** `for` visits a snapshot. `break` leaves the innermost loop, `continue` starts its next round.
 - **Fails:** a negative count; `break` outside a loop. A loop that provably never ends warns.
-- **Status:** Implemented · [§23](specifications/accepted-syntaxes-v30.md#23-loops)
+- **Status:** Implemented. Not built: `for key, value` over a list or an object (#4762) ·
+  [§23](specifications/accepted-syntaxes-v30.md#23-loops)
 
 ```tease
 repeat 3 { say "Again" }
@@ -1245,7 +1247,8 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
-- **Status:** Implemented; as for lists, the `get` default does not decide the value type ·
+- **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
+  a key always quoted, a bare name read as an expression (#4762) ·
   [§40](specifications/accepted-syntaxes-v30.md#40-dictionaries)
 
 ```tease
@@ -1414,10 +1417,10 @@ let nickname: string? = load("nickname", default: null)
   `data:` URLs unless `files: false`. Into a written `object`, every JSON key is kept, and a property the object default
   names takes the default's value when it is missing and required, or of the wrong type. In a list or dict of objects,
   the default's first element or value supplies each such property. A JSON array decodes to a list; where the expected
-  type is a set, the call gives its default. A property that some object the default can give lacks is not required. A
-  dict of objects differs from a list: in any dict, and where the compiler cannot tell which objects the default holds,
-  JSON missing a property in an element gives the whole default; a property of the wrong type is still repaired
-  (#6033).
+  type is a set, the call gives its default. Not built: the array becoming the set (#4632). A property that some object
+  the default can give lacks is not required. A dict of objects differs from a list: in any dict, and where the compiler
+  cannot tell which objects the default holds, JSON missing a property in an element gives the whole default; a property
+  of the wrong type is still repaired (#6033).
 - **Fails:** calendar durations, ranges, scripts, regexes and handles in JSON.
 - **Status:** Implemented · [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
 

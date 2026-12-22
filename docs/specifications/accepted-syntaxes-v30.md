@@ -1569,12 +1569,13 @@ calendarDuration
 angle
 ```
 
-The other type names are `null`; `list`, `set`, `dict`, and `object` for any list, set, dict, or object; and the
-program-control types `range`, `speaker`, `timer` (a timer handle), `media` (a media handle), `messageHandle` (a shown
-message, [§37](#updatable-messages)), `script` (a script reference, [§29](#29-script-files-and-paths)), and `regex` (a
-pattern, [§8](#regexes)). [ADR 0029](../decisions/0029-collection-types.md) decision 1, accepted and not yet built (#4762),
-replaces what a bare `list`, `set` or `dict` means: its contents follow from what goes in, as for a variable without a
-type (#5835).
+The other type names are `null` (in a written type only beside another type, as in `string | null`:
+[ADR 0021](../decisions/0021-static-types.md) rule 3.3, accepted and not yet built, #2758); `list`, `set`, `dict`, and
+`object` for any list, set, dict, or object; and the program-control types `range`, `speaker`, `timer` (a timer handle),
+`media` (a media handle), `messageHandle` (a shown message, [§37](#updatable-messages)), `script` (a script reference,
+[§29](#29-script-files-and-paths)), and `regex` (a pattern, [§8](#regexes)).
+[ADR 0029](../decisions/0029-collection-types.md) decision 1, accepted and not yet built (#4762), replaces what a bare
+`list`, `set` or `dict` means: its contents follow from what goes in, as for a variable without a type (#5835).
 
 A type is a type name or one of these forms ([ADR 0021](../decisions/0021-static-types.md)):
 
@@ -1588,6 +1589,14 @@ integer | string     // an integer or text
 integer?[]           // a list of integers or nulls
 integer[]?           // a list of integers, or null
 ```
+
+[ADR 0029](../decisions/0029-collection-types.md) decisions 1 and 2, accepted and not yet built (#4762), replace how a
+collection type is written: `list[integer]`, `set[integer]` and `dict[string, integer]`, where brackets on a dict always
+hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
+
+[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
+names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`. Named
+shapes are accepted in principle; their rules are open.
 
 `[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
 may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
@@ -1766,9 +1775,10 @@ conversion is a compile error. A value of unknown type there gets the warning an
 script runs; the runtime cannot tell a whole `number` from an `integer`, an accepted limit.
 
 A check of a value rather than a type, such as an index within its list, a divisor that is not zero or text that holds
-a number, runs when the script runs; the compiler warns there only where the maker can write something that lets it
-check now, such as a `default:` on a conversion (owner decision, 2026-11-24); a test in the code around the use does
-not count (wish W-058; owner decision, 2026-11-29).
+a number, runs when the script runs, and is a compile error too where the compiler is certain that it fails (owner
+decisions, 2026-11-24 and 2026-11-29; what is not built: #4794). Otherwise the compiler warns only where the maker can
+write something that lets it check now, such as a `default:` on a conversion (owner decision, 2026-11-24); a test in the
+code around the use does not count (wish W-058; owner decision, 2026-11-29).
 
 The compiler gives an exact answer, a compile error or acceptance without a warning, only where it can prove that
 answer. Everywhere else it gives the warning, and the value is checked when the script runs, except a check of a value
@@ -1781,6 +1791,11 @@ where the code is certainly wrong, or disappears where the code is certainly fin
 Some warnings point at code that is valid and checked as written but may not do what its author means, such as a right
 side of `and` or `or` that the player sees or answers ([§5](#5-logical-and-comparison-operators)); no check runs for
 them when the script runs.
+
+A fault that exists only in code that cannot run, or only because of it, is a warning, so that an unfinished side-track
+does not stop the script from compiling (owner decision, 2026-12-20). [ADR 0021](../decisions/0021-static-types.md) rule
+1.11 says which code that is and which errors stay, such as a misspelled name. Built for a fault of a type or of a
+known value that exists only in it; not built: a fault only because of it (#7492).
 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
@@ -2008,10 +2023,11 @@ takes that default object whole. A list keeps the JSON's length and order, and a
 decodes to a list; where the expected type is a set, the call gives its default. The rule holds for a set read by
 `load` ([§25](#25-persistent-storage-and-keys)). The rule holds inside objects, nested collections and optional types,
 where a permitted `null` stays `null`. Where the default has no element or value that can supply a needed repair, the
-whole collection takes its default.
-Under a dict, and where the compiler cannot prove which objects reach the default, JSON missing a property in an
-element gives the whole default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-static-types.md)
-rule 2.6: owner decision on #5087, 2026-12-08; #6033 holds the proof for them).
+whole collection takes its default. [ADR 0021](../decisions/0021-static-types.md) rule 2.6, accepted and not yet built
+(#4632), replaces what a set gets from a JSON array: the array becomes the set, not the default. Under a dict, and where
+the compiler cannot prove which objects reach the default, JSON missing a property in an element gives the whole
+default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-static-types.md) rule 2.6: owner
+decision on #5087, 2026-12-08; #6033 holds the proof for them).
 
 ```text
 let tasks: string[] = fromJson(saved, default: [])      // a string[]; JSON that is not a list of text gives []
@@ -2427,7 +2443,10 @@ property set to `null` differs from a missing property:
 { name: "door" } == { name: "door", locked: null }                // false
 ```
 
-Custom structured type declarations are not required in the initial language. Advanced developers may extend the engine through TypeScript libraries.
+Custom structured type declarations are not required in the initial language.
+[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
+object's properties, which a script may write ([§13](#13-explicit-types)). Advanced developers may extend the engine
+through TypeScript libraries.
 
 ## 16. Lists
 
@@ -3487,8 +3506,8 @@ A question and yes/no buttons:
 - The default yes/no buttons come only when no options are written at all. An empty list, set or dict given as the
   buttons (`askChoice []`, or an empty variable) is an error, as today: a compile error where the compiler sees it,
   otherwise at play time.
-- With the default yes/no buttons, `prefill:` takes `true` or `false`. The buttons read "Yes" and "No"; per-speaker
-  texts are not built: #4818.
+- With the default yes/no buttons, `prefill:` takes `true` or `false`. The buttons read "Yes" and "No". Not built: texts
+  per speaker (#4818), and a button colour per speaker or for all buttons of a call (#4819).
 - `bubble` and `prose` apply to the new question forms (`askChoice prose "Ready?"`), as to every ask.
 - A one-button pause is `showButton`: an `askChoice` with exactly one option that is not a list, set or dict, and is not
   such a text, is a compile error that says to write `askChoice message: …` or use `showButton`. That covers
@@ -4503,7 +4522,9 @@ The entries are taken when the loop starts, and each value is a copy: changing i
 entries of the dict inside the loop, changes neither the dict's other entries nor what the loop visits. The key is text
 and the value has the dict's value type, as a copy has it ([§12](#12-variable-declarations)). The two names must differ.
 Another source is an error: a compile error when the compiler can see it, and runtime error `TSR044` otherwise. A list
-has no two-variable `for`.
+has no two-variable `for`. [ADR 0029](../decisions/0029-collection-types.md) decision 8, accepted and not yet built
+(#4762), replaces this: a two-variable `for` also takes a list, giving each position from 0 and its element, and an
+object, giving the name and value of each property that is present, in the object's order.
 
 ```text
 while player.health > 0 {
@@ -7019,9 +7040,10 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 ```
 
 - **Keys** are text. In a literal, `collar:` is the key `"collar"`, quoted text is any key, and `[expr]:` computes one.
-  Entries are evaluated in source order, each key before its value. A key that is not text, such as a number, is a
-  compile error when the compiler can see it and runtime error `TSR062` otherwise; write a number key as text, as in
-  `toys["${id}"]`.
+  [ADR 0029](../decisions/0029-collection-types.md) decision 4, accepted and not yet built (#4762), replaces this: a
+  text written as a key is quoted, a bare name reads that name's value, and `[a]:` is a list with one element. Entries
+  are evaluated in source order, each key before its value. A key that is not text, such as a number, is a compile error
+  when the compiler can see it and runtime error `TSR062` otherwise; write a number key as text, as in `toys["${id}"]`.
 - **Duplicate keys:** two identical literal keys, as in `dict{ "a": 1, "a": 2 }`, are a compile error. Equal keys from
   variables are not detected, also where the compiler knows their text, and neither are equal keys known only at
   runtime: the later entry replaces the earlier one in its position, so after `let k = "a"`, `dict{ "a": 1, [k]: 2 }`

@@ -205,3 +205,5 @@ Do not add the following merely to make the repository self-contained:
 - GitHub is the source of truth for exact implementation, decision, and stable workflow documentation.
 - The shared project context must not claim an exact current commit or test count unless it is a dated handoff note.
 - When a chat lacks GitHub access, provide a current repository ZIP or patch.
+- Do not tie a sentence to a passing moment, such as "planned after the switch": once it has passed, the sentence is
+  untrue (owner, 2026-12-20, #7569).

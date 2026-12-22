@@ -54,21 +54,21 @@ acting on the media element
 The trusted host resolves authored package-relative references, such as `sounds/bell.mp3`, to playable sources; the
 runtime keeps them opaque, and arbitrary external URLs are not resolved. The development package folder holds every
 image type that a current browser shows (`PACKAGE_IMAGE_TYPES` in `playground/package-folder.ts`); a file of another
-type is left out.
-An audio reference the host cannot resolve, or
-that the browser cannot load, is reported as a failed load; a Stage image that does not resolve, or that the browser
-cannot load or decode, leaves the Stage empty. The Playroom plays audio; a `playVideo` request is reported as a failed
-load ("Video playback is not supported by this Playroom yet."), so the script continues with the runtime's warning. Each
-such package file is a warning [Playroom notice](START-RESUME-AND-END-A-SESSION.md#playroom-notices), once per session and authored path,
-in one short line the player cannot act on: "An image could not be shown.", "A sound could not be played." or "A video
-could not be played." (#5823). Its Technical details name the path and the problem, and for audio and video the file
-and line of the play that started them, for example "images/hall.jpg: not found" or "sounds/bell.wav: could not be
+type is left out. The owner would like every image format a browser shows to work and be fast, the modern ones included,
+unless a format brings a real problem (2026-12-21, #7727). An audio reference the host cannot resolve, or that the
+browser cannot load, is reported as a failed load; a Stage image that does not resolve, or that the browser cannot load
+or decode, leaves the Stage empty. The Playroom plays audio; a `playVideo` request is reported as a failed load ("Video
+playback is not supported by this Playroom yet."), so the script continues with the runtime's warning. Each such package
+file is a warning [Playroom notice](START-RESUME-AND-END-A-SESSION.md#playroom-notices), once per session and authored
+path, in one short line the player cannot act on: "An image could not be shown.", "A sound could not be played." or "A
+video could not be played." (#5823). Its Technical details name the path and the problem, and for audio and video the
+file and line of the play that started them, for example "images/hall.jpg: not found" or "sounds/bell.wav: could not be
 loaded (main.tease, line 4)". Audio that loaded and then fails while it plays, as when the browser's audio output
 errors, has "could not be played" there instead, and the script goes on as after a failed load: a source that loaded and
 then could not be played is a different event from one that never loaded (the owner's decision of 2026-11-09). A video
-that does resolve gets no notice, since only video playback itself is missing;
-captured photos, chosen images, and stored files are no package files and are never reported. A stored file that is not
-an image, such as SVG or HTML from `fileFromBase64`, is never shown, and stored audio and video are not played
+that does resolve gets no notice, since only video playback itself is missing; captured photos, chosen images, and
+stored files are no package files and are never reported. A stored file that is not an image, such as SVG or HTML from
+`fileFromBase64`, is never shown, and stored audio and video are not played
 ([stored files](../../runtime/VALUES-AND-STORAGE.md#stored-files)). An authored Stage image has no alternative text yet.
 Explicit transitions and custom stage rendering are not yet implemented in the Playroom; the development preview's Stage
 media picker can override the Stage for layout comparison.
@@ -138,6 +138,11 @@ once with a mode or contrast change, and the Photo accent's A switches the accen
 more A/B test sets the fade, its B as in Milovana's player: Photo colour fade time, 0.6 s (A), 0.3 s (B, the default)
 or Off (C). Off and reduced motion remove the fade. The colours are measured as node-vibrant measures its swatches
 (`player/theme/node-vibrant/`).
+
+The owner's idea for loading images, still to be worked out: first what is needed now, then the predicted next image, or
+every one that can come next where an `if` branches, then the rest at low priority in the background, so that play goes
+on when the connection drops. Loading every image the script uses is the choice for now. Videos should load in the
+background too, probably as an option for the player; that is not decided (owner, 2026-10-14; #1125).
 
 Accepted future background/foreground/overlay media, canvas, and custom stage rendering should replace stage content
 without changing the surrounding Standard Playroom geometry. Per-asset fit/background/transition metadata may be needed

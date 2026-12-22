@@ -309,6 +309,7 @@ Additional maintained presentation invariants:
 - authored Standard control fills receive Playroom-owned readable black/white label text;
 - reduced-motion preference suppresses non-essential motion without changing layout or interaction semantics.
 
-Broader text scaling, final minimum-control sizing, custom-view accessibility responsibility, and exact numeric contrast
-requirements remain controlled by accepted accessibility requirements plus unresolved decisions; do not invent a
-project-wide threshold here without an accepted source.
+Text sizes are decided ([Supported sizes and capability](../DESIGN-AND-REVIEW-UI.md#supported-sizes-and-capability)).
+Final minimum-control sizing, custom-view accessibility responsibility, and exact numeric contrast requirements remain
+controlled by accepted accessibility requirements plus unresolved decisions; do not invent a project-wide threshold here
+without an accepted source.
