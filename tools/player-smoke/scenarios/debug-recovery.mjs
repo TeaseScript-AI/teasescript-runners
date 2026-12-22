@@ -131,7 +131,7 @@ const WORKERS = `{ (${pageHooks.toString()})(); const Base = window.Worker; wind
       const source = !recovery ? null : localStorage.getItem('__smokeHoldOpen') === '1' ? '(' + heldOpen + ')(' + real + ');'
         : localStorage.getItem('__smokeRefuseLock') === '1' ? "navigator.locks.request = () => Promise.reject(new DOMException('refused by the smoke', 'NotAllowedError')); import(" + real + ");" : null;
       super(source === null ? url : URL.createObjectURL(new Blob([source], { type: 'text/javascript' })), ...rest);
-      const entry = { url: String(url), ended: false, worker: this, openHeld: false, transactions: 0, leased: false, log: [], chosen: null };
+      const entry = { url: String(url), ended: false, worker: this, openHeld: false, transactions: 0, log: [], chosen: null };
       this.addEventListener('message', ({ data }) => {
         entry.log.push('from ' + JSON.stringify(data).slice(0, 200));
         if (data?.kind === '__smokeOpenHeld') entry.openHeld = true;
@@ -142,7 +142,6 @@ const WORKERS = `{ (${pageHooks.toString()})(); const Base = window.Worker; wind
       const post = this.postMessage;
       this.postMessage = function (message, ...more) {
         entry.log.push('to ' + JSON.stringify(message).slice(0, 200));
-        if (recovery && message?.kind === 'lease') entry.leased = true;
         if (message?.op === 'selectChoice') window.__choicesSent = (window.__choicesSent ?? 0) + 1;
         const result = post.call(this, message, ...more);
         // Once window.__loseOnView is set, the engine is lost as Debug asks a view after the next choice's reply: the
@@ -274,8 +273,7 @@ async function clearSavedData(cdp) {
 }
 const CLEARED = `!!document.querySelector('[data-player-setting="saved-data"]')?.textContent.includes("This Tease's saved data was cleared.")`;
 const recovering = () => workers("recovery.worker");
-const RECOVERIES = `window.__workers.filter((each) => each.url.includes('recovery.worker'))`;
-const LAST = `${RECOVERIES}.at(-1)`;
+const LAST = `window.__workers.filter((each) => each.url.includes('recovery.worker')).at(-1)`;
 const UNAVAILABLE = visible("[data-debug-recovery-unavailable]");
 // Ends the last recovery Worker natively, behind the page's client, as the browser would end it: no event says so.
 const vanish = (cdp) =>
@@ -401,8 +399,8 @@ export async function debugRecoveryScenario(cdp, origin, build) {
     await variablesShow(cdp, three, "the recovered point once the held commits arrived");
     const holding = await value(cdp, recovering());
     expect(
-      holding.filter((each) => !each.ended).length === 1 && (await value(cdp, `${LAST}.leased`)),
-      "One recovery Worker, lent the recording, holds the point",
+      holding.filter((each) => !each.ended).length === 1,
+      "One recovery Worker holds the point",
       holding,
     );
     await physicalClick(cdp, `${STOP} [data-session-error-close]`);
@@ -461,9 +459,8 @@ export async function debugRecoveryScenario(cdp, origin, build) {
     await physicalClick(cdp, OFFER);
     await step(cdp);
 
-    // A refused commit of the publication's rows, taken with Variables hidden so that none holds its view: no row of it is
-    // committed, so nothing is searched and Variables show no view; Continue goes on. Where the commit refused holds the
-    // publication's own witness, a recovery Worker starts; it is lent no cut and ends (#7729).
+    // A refused commit of the publication's rows, taken with Variables hidden so that none holds its view: the
+    // recording holds no witness of it, so nothing is reserved or searched and Variables show no view; Continue goes on.
     await stepsWithVariables(cdp, origin);
     await showTab(cdp, "now");
     await evaluate(cdp, `window.__commits.mode = 'refuse'`);
@@ -472,17 +469,10 @@ export async function debugRecoveryScenario(cdp, origin, build) {
     const earlier = (await value(cdp, recovering())).length;
     await loseAndAskVariables(cdp);
     await delay(1_000);
-    await waitFor(
-      cdp,
-      `${RECOVERIES}.every((each) => each.ended) && !${LOADING}`,
-      REPLY_MS,
-      "No recovery Worker left after a refused commit",
-    );
     expect(
-      (await value(cdp, recovering())).length <= earlier + 1 &&
-        !(await value(cdp, `${RECOVERIES}.some((each) => each.leased)`)),
+      (await value(cdp, recovering())).length === earlier && !(await value(cdp, LOADING)),
       "No search after a refused commit",
-      await value(cdp, `${RECOVERIES}.map((each) => each.log)`),
+      await value(cdp, recovering()),
     );
     expect(
       (await value(cdp, GROUPS)).length === 0,

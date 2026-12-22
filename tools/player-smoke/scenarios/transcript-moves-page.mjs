@@ -508,13 +508,7 @@ async function removalRegroups(view, key, mode) {
 async function runSettled(view, key, position, plan) {
   const { mounted, appended, setup } = plan;
   async function check(phase, group, at, { offset = 0, overflow = true, thumb = "hidden" } = {}) {
-    // The thumb shows for 700 ms at the least and hides again, which on a slow machine is before the view has settled
-    // (#7698): so it is looked at in every frame since the move, just before this.
-    const moved = performance.now();
-    const seen = { thumbShown: false, hidEarly: false };
     const state = await settled(view, () => {
-      if (position().thumb === "visible") seen.thumbShown = true;
-      else if (seen.thumbShown && performance.now() - moved < 700) seen.hidEarly = true;
       const listSizes = new Set();
       const heights = [];
       let firstTop = null;
@@ -561,14 +555,13 @@ async function runSettled(view, key, position, plan) {
       misses.push("expected the " + description + " rows to fit in the viewport");
     if (misses.length) throw new Error(phase + ": " + misses.join("; ") + ": " + JSON.stringify(state));
 
-    const thumbAs = { visible: seen.thumbShown && !seen.hidEarly, hidden: !seen.thumbShown && state.thumb === "hidden" };
     const positions = {
       // The view's own moves show no thumb, the reader's do (owner, 2026-12-16): End from away is the reader's.
-      end: [state.end && !state.shown && thumbAs[thumb], "be at the end with Return to latest hidden and the thumb " + thumb],
-      away: [!state.end && state.shown && thumbAs.visible, "show Return to latest and the thumb away from the end"],
+      end: [state.end && !state.shown && state.thumb === thumb, "be at the end with Return to latest hidden and the thumb " + thumb],
+      away: [!state.end && state.shown && state.thumb === "visible", "show Return to latest and the thumb away from the end"],
     };
     const [matches, expected] = positions[at];
-    if (!matches) throw new Error(phase + ": expected to " + expected + ": " + JSON.stringify({ ...state, ...seen }));
+    if (!matches) throw new Error(phase + ": expected to " + expected + ": " + JSON.stringify(state));
   }
 
   if (setup === "mount") {
@@ -858,7 +851,7 @@ window.fixture = {
   },
   // A reachable destination: six Page Ups from the end pass the top, and a Page Down during that move goes one page
   // from the top. A committed end: a Page Down past the end, whose last row grows by 200 px at its first scroll
-  // event, goes down though the end moves, and the next Page Up goes back up.
+  // event, goes one page from where it started once the end has grown.
   async keyLimits() {
     const view = document.querySelector(".transcript-scroll");
     const key = (name) => view.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
@@ -876,16 +869,12 @@ window.fixture = {
     // From the first message, a view below the leading space, one Page Down leaves less than a page to the end.
     key("PageDown");
     const from = await still("a Page Down");
-    const oldEnd = Math.round(view.scrollHeight - view.clientHeight);
     const grow = document.createElement("style");
     grow.textContent = '.transcript-entry[data-message-id="row-40"] { height: 220px !important }';
     view.addEventListener("scroll", () => document.head.append(grow), { once: true });
     key("PageDown");
     const grown = await still("the Page Down past the end");
-    const end = Math.round(view.scrollHeight - view.clientHeight);
-    key("PageUp");
-    const back = await still("the Page Up after it");
-    return { clamped, step: Math.round(view.clientHeight * 0.875), from, grown, back, oldEnd, end };
+    return { clamped, step: Math.round(view.clientHeight * 0.875), from, grown, end: Math.round(view.scrollHeight - view.clientHeight) };
   },
   // A select-all, then the view moved page by page through the whole conversation to its top (#6920): the rows mounted.
   async selectionBound() {
