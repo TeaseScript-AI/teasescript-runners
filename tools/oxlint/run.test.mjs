@@ -16,6 +16,9 @@ import { fileURLToPath } from "node:url";
 
 import { OXLINT_OPTIONS, repositoryRoot } from "./files.mjs";
 
+// (the runner runs here, on the LXC too: `throughFocusedRun`)
+process.env.FOCUSED_RUN_INSIDE = "1";
+
 const runner = fileURLToPath(new URL("./run.mjs", import.meta.url));
 
 test("the lint runner refuses an argument, before linting anything, and names oxlint's command for files", () => {
@@ -122,20 +125,25 @@ test("--files lints named files only, a forecast comment refused too, and says s
 test("--checks prints every finding of a check that finds 200,000 and exits 1, listing no lint files for it", () => {
   const folder = mkdtempSync(join(tmpdir(), "lint-runner-"));
   try {
-    cpSync(runner, join(folder, "run.mjs"));
+    const at = join(folder, "oxlint");
+    cpSync(runner, join(at, "run.mjs"));
+    cpSync(
+      join(repositoryRoot, "tools/test-runner/focused-run-route.mjs"),
+      join(folder, "test-runner/focused-run-route.mjs"),
+    );
     // (stand-ins: the lint's file list refuses to be read; the declarations check finds one per line of a file)
     writeFileSync(
-      join(folder, "files.mjs"),
+      join(at, "files.mjs"),
       'export const lintFiles = () => { throw new Error("listed"); };\nexport const OXLINT_OPTIONS = [];\nexport const repositoryRoot = ".";\n',
     );
-    mkdirSync(join(folder, "comments"));
+    mkdirSync(join(at, "comments"));
     writeFileSync(
-      join(folder, "comments", "check-comment-declarations.mjs"),
+      join(at, "comments", "check-comment-declarations.mjs"),
       'export const checkCommentDeclarations = () => Array.from({ length: 200_000 }, (_, at) => ({ fileName: "a.ts", line: at + 1, column: 1, message: "m" }));\n',
     );
     const result = spawnSync(
       process.execPath,
-      [join(folder, "run.mjs"), "--checks", "comment-declarations"],
+      [join(at, "run.mjs"), "--checks", "comment-declarations"],
       { encoding: "utf8", maxBuffer: 1 << 26, timeout: 30_000 },
     );
     assert.equal(result.status, 1, result.stderr.slice(-500));
