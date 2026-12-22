@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fill
+  group: trial-fill
 
 env:
   START_BY: ${{ inputs.start_by }}
@@ -99,6 +99,8 @@ jobs:
     steps:
       - name: Begin in time, or not at all
         run: test "$(date +%s)" -le "$START_BY"
+      - name: Sample
+        run: nohup bash -c 'while :; do echo "sample $(date +%s) $(head -n 1 /proc/stat) $(grep MemAvailable /proc/meminfo)"; sleep 5; done' > "$RUNNER_TEMP/samples" 2>&1 &
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ inputs.node }}
@@ -132,8 +134,11 @@ jobs:
             fi
           }
           export -f one
-          tr ';' '\n' <<< "$SHARDS" | xargs -d '\n' -P 4 -I{} bash -c 'one "$1"' one {}
+          tr ';' '\n' <<< "$SHARDS" | xargs -d '\n' -P ${{ fromJSON('[4,5,6]')[matrix.pack.n] }} -I{} bash -c 'one "$1"' one {}
           free -m
+      - name: Show the samples
+        if: always()
+        run: cat "$RUNNER_TEMP/samples"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:

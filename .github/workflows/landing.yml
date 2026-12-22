@@ -30,8 +30,6 @@ jobs:
         env:
           START_BY: ${{ inputs.start_by }}
         run: test "$(date +%s)" -le "$START_BY"
-      - name: Sample
-        run: nohup bash -c 'while :; do echo "sample $(date +%s) $(head -n 1 /proc/stat) $(grep MemAvailable /proc/meminfo)"; sleep 5; done' > "$RUNNER_TEMP/samples" 2>&1 &
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.snapshot }}
@@ -56,6 +54,3 @@ jobs:
           JOB: ${{ matrix.job }}
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: node tools/check/github-job.mjs "$JOB"
-      - name: Show the samples
-        if: always()
-        run: cat "$RUNNER_TEMP/samples"
