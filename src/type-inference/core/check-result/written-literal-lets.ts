@@ -1,6 +1,6 @@
 import type { Expression, Identifier, LetStatement } from "../../../ast.js";
 import { dictMethod } from "../../../dict-operations.js";
-import type { PlaceId, SourceSite, TypeTerm } from "../../graph.js";
+import type { PlaceId, TypeTerm } from "../../graph.js";
 import { listMethod } from "../../../list-methods.js";
 import type { TypePlan } from "../../../plan/model.js";
 import type { Answers } from "../answers.js";
@@ -89,9 +89,7 @@ const VALUELESS = new Set(["removes", "clears", "reorders"]);
  */
 export class WrittenLiteralLets {
   #debts: Debt[][] | undefined;
-  #lets: Map<PlaceId, LetStatement> | undefined;
-  /** Each binding's write sites, and the binding each read's site reads, with the count of its reads. */
-  #writes = new Map<PlaceId, SourceSite[]>();
+  /** The binding each read's site reads, with the count of its reads. */
   #reads = new Map<string, PlaceId>();
   #readCount = new Map<PlaceId, number>();
 
@@ -110,15 +108,11 @@ export class WrittenLiteralLets {
     const constraints = this.answers.program().constraints;
     this.answers.messageWork(constraints.length);
     for (const constraint of constraints)
-      if (constraint.kind === "assign" || constraint.kind === "mutate") {
-        const list = this.#writes.get(constraint.binding) ?? [];
-        list.push(constraint.point.site);
-        this.#writes.set(constraint.binding, list);
-      } else if (constraint.kind === "read") {
+      if (constraint.kind === "read") {
         this.#reads.set(siteKey(constraint.point.site), constraint.binding);
         this.#readCount.set(constraint.binding, (this.#readCount.get(constraint.binding) ?? 0) + 1);
       }
-    for (const [root, statement] of this.#letsOf()) {
+    for (const [root, statement] of declarations(this.answers, this.index)) {
       this.answers.messageWork(1);
       try {
         const debts = this.#account(root, statement);
@@ -130,11 +124,6 @@ export class WrittenLiteralLets {
     return this.#debts;
   }
 
-  #letsOf(): Map<PlaceId, LetStatement> {
-    if (this.#lets === undefined) this.#lets = declarations(this.answers, this.index);
-    return this.#lets;
-  }
-
   #account(root: PlaceId, statement: LetStatement): Debt[] {
     if (
       !this.written.has(statement) ||
@@ -142,7 +131,7 @@ export class WrittenLiteralLets {
       !LITERALS.has(unwrap(statement.initializer).kind)
     )
       return [];
-    const sites = this.#writes.get(root) ?? [];
+    const sites = this.answers.program().writes.get(root) ?? [];
     // (the name pass counts a write the collector's constraints do not show)
     if (sites.length === 0) throw new Unproved();
     const shape = newShape();
@@ -329,7 +318,8 @@ export class WrittenLiteralLets {
       )
         return false;
       const binding = this.#readOf(object);
-      const statement = binding === undefined ? undefined : this.#letsOf().get(binding);
+      const statement =
+        binding === undefined ? undefined : declarations(this.answers, this.index).get(binding);
       if (statement === undefined || !this.#unwritten(binding!, statement)) return false;
       const written = this.answers.program().place(binding!).kind;
       const start = unwrap(statement.initializer);
@@ -360,7 +350,7 @@ export class WrittenLiteralLets {
   /** Whether `expression` reads a host name no code writes. */
   #host(expression: Identifier): boolean {
     const binding = this.#readOf(expression);
-    if (binding === undefined || this.#writes.has(binding)) return false;
+    if (binding === undefined || this.answers.program().writes.has(binding)) return false;
     const kind = this.answers.program().place(binding).kind;
     return kind.kind === "binding" && kind.declared === "host";
   }
@@ -372,7 +362,8 @@ export class WrittenLiteralLets {
   #copy(expression: Expression, uses: Map<PlaceId, Set<string>>) {
     if (expression.kind !== "identifier") return null;
     const binding = this.#readOf(expression);
-    const statement = binding === undefined ? undefined : this.#letsOf().get(binding);
+    const statement =
+      binding === undefined ? undefined : declarations(this.answers, this.index).get(binding);
     if (statement === undefined || statement.typeAnnotation !== null) return null;
     const start = unwrap(statement.initializer);
     if (
@@ -386,7 +377,7 @@ export class WrittenLiteralLets {
   }
 
   #unwritten(binding: PlaceId, statement: LetStatement): boolean {
-    return !this.written.has(statement) && !this.#writes.has(binding);
+    return !this.written.has(statement) && !this.answers.program().writes.has(binding);
   }
 
   #readOf(identifier: Identifier): PlaceId | undefined {

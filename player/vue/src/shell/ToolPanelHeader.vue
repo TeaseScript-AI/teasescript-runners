@@ -2,6 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { Pin, ChevronDown, Ellipsis, GripVertical } from "@lucide/vue";
 import { toolPanelSizes, type ToolPanelSize } from "./toolPanelSizes";
+import { useRoomPadding } from "../interaction/usePlayerConditions";
 import { Button } from "@/components/ui/button";
 import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "@/components/ui/tooltip/TooltipContent.vue";
@@ -34,6 +35,7 @@ const emit = defineEmits<{
 // EVIDENCE: invariant: `toolPanelSizes` is a constant literal whose own keys are exactly `ToolPanelSize`.
 const panelSizeNames = Object.keys(toolPanelSizes) as ToolPanelSize[];
 const settingsOpen = ref(false);
+const roomPadding = useRoomPadding(0);
 watch(
   () => props.active,
   (active) => {
@@ -155,11 +157,12 @@ onBeforeUnmount(() => observer?.disconnect());
               <DropdownMenuContent
                 data-tools-context
                 align="end"
+                :collision-padding="roomPadding"
                 @close-auto-focus="closeSettingsFocus"
               >
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Width</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent data-tools-context>
+                  <DropdownMenuSubContent data-tools-context :collision-padding="roomPadding">
                     <DropdownMenuRadioGroup
                       :model-value="size"
                       @update:model-value="selectSize"

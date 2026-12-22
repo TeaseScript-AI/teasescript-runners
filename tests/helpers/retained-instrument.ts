@@ -344,8 +344,6 @@ export interface InstrumentReport {
   /** The plain objects frozen. */
   readonly sealed: number;
   readonly made: ReadonlyMap<KindName, number>;
-  /** Writes outside any solver run (R3), by owner or kind name and site, with their counts. */
-  readonly outside: ReadonlyMap<string, number>;
   /** `amend` of an object that is no owner, by site: a mark this construction no longer reads. */
   readonly valueMarks: ReadonlyMap<string, number>;
   /** The refusals noted in a survey (`note`), with their counts. */
@@ -464,7 +462,6 @@ export class RetainedInstrument implements RetainedRecorder {
   readonly #marks = new WeakMap<WeakKey, Set<OwnerRecord>>();
   #switches = 0;
   readonly #made = new Map<KindName, number>();
-  readonly #outsideWrites = new Map<string, number>();
   readonly #valueMarks = new Map<string, number>();
 
   /**
@@ -486,7 +483,6 @@ export class RetainedInstrument implements RetainedRecorder {
       switches: this.#switches,
       sealed: this.#sealedCount,
       made: this.#made,
-      outside: this.#outsideWrites,
       valueMarks: this.#valueMarks,
       noted: this.#noted,
       owners: this.#ownerCounts,
@@ -636,12 +632,6 @@ export class RetainedInstrument implements RetainedRecorder {
     if (this.#measure) this.#exercised.add(`${what} @ ${siteOf(new Error().stack)}`);
   }
 
-  #outsideWrite(name: string): void {
-    if (!this.#outside) return;
-    const key = `${name} at ${siteOf(new Error().stack)}`;
-    this.#outsideWrites.set(key, (this.#outsideWrites.get(key) ?? 0) + 1);
-  }
-
   /** A collection's or a maker's store of `value` (and, for a map, of its object `key`): checked now, sealed at the switch. */
   public stored(made: Made, key: unknown, value: unknown, keyed: boolean): void {
     if (keyed && isReference(key)) this.#admit(key, `${made.name}'s key`, false);
@@ -649,7 +639,6 @@ export class RetainedInstrument implements RetainedRecorder {
     // (a primitive stored under a primitive key has nothing to check again or seal at the switch; one written over it
     // later is a store of its own)
     if (isReference(value) || (keyed && isReference(key))) this.#pending.push([made, key]);
-    this.#outsideWrite(made.name);
   }
 
   #collection<T extends object>(
@@ -761,7 +750,6 @@ export class RetainedInstrument implements RetainedRecorder {
       this.#admit(value, name, false);
       const made = this.#byTarget.get(target);
       if (made !== undefined) this.#pending.push([made, key]);
-      this.#outsideWrite(name);
     };
     return {
       set: (target, key, value): boolean => {
@@ -781,7 +769,6 @@ export class RetainedInstrument implements RetainedRecorder {
       },
       deleteProperty: (target, key): boolean => {
         if (kind === "arena") this.#raise(`${name}: a delete in an arena`);
-        this.#outsideWrite(name);
         return Reflect.deleteProperty(target, key);
       },
       setPrototypeOf: (): boolean =>
@@ -831,7 +818,6 @@ export class RetainedInstrument implements RetainedRecorder {
     if (marked === undefined) this.#marks.set(this.#run, (marked = new Set()));
     marked.add(owner);
     this.#unlock(owner);
-    this.#outsideWrite(owner.name);
   }
 
   public run<T extends object>(run: T | null): void {

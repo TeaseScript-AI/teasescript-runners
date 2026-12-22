@@ -59,6 +59,43 @@ test("serves the Playroom build at its maintained route", async () => {
   );
 });
 
+test("sends a built script compressed where the client takes it and lets the browser keep it, but not the page or a source map", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-playground-"));
+  context.after(async () => rm(root, { recursive: true, force: true }));
+  const built = join(root, "dist/player-app");
+  await mkdir(join(built, "assets"), { recursive: true });
+  const script = "export const line = 1;\n".repeat(200);
+  await writeFile(join(built, "index.html"), "<!doctype html>");
+  await writeFile(join(built, "assets/index-Cze_mUie.js"), script);
+  // A source map is named after its script's bytes, so its own can change under one name.
+  await writeFile(join(built, "assets/index-Cze_mUie.js.map"), "{}");
+  const isolatedServer = createPlaygroundServer({ projectRoot: root });
+  const isolatedPort = await listenAt(isolatedServer, "127.0.0.1");
+  context.after(async () => close(isolatedServer));
+  const sent = async (path: string, accepted: string) => {
+    const response = await fetch(`http://127.0.0.1:${isolatedPort}/player/${path}`, {
+      headers: { "Accept-Encoding": accepted },
+    });
+    const header = (name: string) => response.headers.get(name);
+    return {
+      body: await response.text(),
+      facts: [header("content-encoding"), header("cache-control"), header("vary")],
+    };
+  };
+  const kept = "public, max-age=31536000, immutable";
+
+  for (const [accepted, encoding] of [
+    ["gzip", "gzip"],
+    ["identity", null],
+  ] as const)
+    assert.deepEqual(await sent("assets/index-Cze_mUie.js", accepted), {
+      body: script,
+      facts: [encoding, kept, "Accept-Encoding"],
+    });
+  for (const path of ["", "assets/index-Cze_mUie.js.map"])
+    assert.deepEqual((await sent(path, "gzip")).facts, [null, "no-store", null], path);
+});
+
 test("serves required JavaScript and CSS assets", async () => {
   const [javascript, css] = await Promise.all([
     get("/dist/playground/browser.js"),

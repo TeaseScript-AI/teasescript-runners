@@ -97,12 +97,13 @@ export const SCALAR_LITERALS: readonly string[] = [
 
 /**
  * The kinds of the scalar literals each prefill takes as written (V30 §20; `askPrefillAdmitted` in
- * `src/type-inference/core/slice-syntax.ts` admits these and refuses the others): stated here apart from it.
+ * `src/type-inference/core/slice-syntax.ts` admits these and refuses the others): stated here apart from it. For these
+ * samples text is not blank; a literal `null` warns on the date and time asks (owner, 2026-11-29, #4794).
  */
 export const PREFILL_LITERALS: Readonly<Record<string, readonly string[]>> = {
-  "askDate.prefill": [],
-  "askTime.prefill": [],
-  "askDateTime.prefill": [],
+  "askDate.prefill": ["null"],
+  "askTime.prefill": ["null"],
+  "askDateTime.prefill": ["null"],
   "askChoice.prefill": SCALAR_LITERALS,
 };
 

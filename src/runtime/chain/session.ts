@@ -159,6 +159,12 @@ import { randomDrawPending } from "../operations/model.js";
 import { RuntimeDataError } from "../operations/support.js";
 import { completeWaiting, familyEntries } from "./waiting-kinds.js";
 import {
+  type GeneratedHostMove,
+  type GeneratedPlay,
+  type GeneratedPlayPoint,
+  playThrough,
+} from "./play-on.js";
+import {
   applyStorageEdit,
   type ExternalStorageEditOutcome,
 } from "../operations/external-storage-edit.js";
@@ -244,6 +250,17 @@ export interface GeneratedDebugMode extends GeneratedRunResult {
   readonly outcome: DebugModeOutcome;
 }
 
+/** A session as `playOn` works on it, inside its one operation. */
+export interface PlayedSession {
+  readonly chain: readonly ChainFrame[];
+  state(): GeneratedState;
+  /** Drops the events so far, so that they do not pile up over the call. */
+  drive(): GeneratedRunResult;
+  catchUp(): void;
+  load(mediaId: unknown, report: unknown): GeneratedMediaReport;
+  answer(request: unknown, capturedMedia: CapturedMediaAdmission | undefined): GeneratedCompletion;
+}
+
 /** The whole state as detached plain data: the session's fields with its speakers, its globals and its chain. */
 export interface GeneratedStateView {
   readonly state: GeneratedState & Pick<RuntimeSnapshot, "speakers">;
@@ -254,6 +271,8 @@ export interface GeneratedStateView {
 }
 
 const CREATE = Symbol("GeneratedRuntimeSession");
+/** Only this module holds it, so that no caller of `playInside` reaches a session's state (ADR 0025). */
+const PLAY = Symbol("playOn");
 
 /**
  * What a fork copies of a session: its fields, globals, speakers, chain and creators, sharing nothing with it; a unit's
@@ -964,29 +983,77 @@ export class GeneratedRuntimeSession {
           );
         capturedMedia = capturedMediaAdmission(options.capturedMedia);
       },
-      () => {
-        const state = this.#state.snapshot;
-        const execution = this.#execution;
-        const target = completionTarget<PlaceOwner>(state, request, {
-          parkedAction: () => execution.parkedAction(state),
-          blockMayStart: () => blockMayStart(state, execution.blockRunning),
-          settlementOutcome: (settlement) => settlement,
-        });
-        if ("outcome" in target) return { events: [], outcome: target.outcome };
-        const { active, value } = target;
-        const parked = execution.parkedAction(state);
-        return completeWaiting(active, value, {
-          state,
-          speakers: this.#state.speakers,
-          awaits: this.#build.awaits,
-          reentries: this.#build.reentries,
-          execution,
-          parked,
-          capturedMedia,
-          trace: this.#state.trace,
-        });
-      },
+      () => this.#answer(request, capturedMedia),
       options,
+    );
+  }
+
+  /** `completeAction`'s answer to this session's state, inside an operation. */
+  #answer(
+    request: unknown,
+    capturedMedia: CapturedMediaAdmission | undefined,
+  ): GeneratedCompletion {
+    const state = this.#state.snapshot;
+    const execution = this.#execution;
+    const target = completionTarget<PlaceOwner>(state, request, {
+      parkedAction: () => execution.parkedAction(state),
+      blockMayStart: () => blockMayStart(state, execution.blockRunning),
+      settlementOutcome: (settlement) => settlement,
+    });
+    if ("outcome" in target) return { events: [], outcome: target.outcome };
+    const { active, value } = target;
+    const parked = execution.parkedAction(state);
+    return completeWaiting(active, value, {
+      state,
+      speakers: this.#state.speakers,
+      awaits: this.#build.awaits,
+      reentries: this.#build.reentries,
+      execution,
+      parked,
+      capturedMedia,
+      trace: this.#state.trace,
+    });
+  }
+
+  /**
+   * Runs `play` as one operation of `session`, for `playOn` alone. A static and not a `static` block or a method of the
+   * session: a method would put `playOn` into every bundle, and a block grew the Playroom's (#7751).
+   */
+  public static playInside<R extends GeneratedRunResult>(
+    token: typeof PLAY,
+    session: GeneratedRuntimeSession,
+    check: () => void,
+    play: (inside: PlayedSession) => R,
+  ): R {
+    if (token !== PLAY) throw new TypeError("Play a session on with playOn.");
+    return session.#operate(
+      () => {
+        if (session.#build.debug !== null)
+          throw new TypeError("playOn takes no session of a debug build.");
+        if (session.#randomPolicy?.pauses === true)
+          throw new TypeError("playOn takes no session whose random control has mayPause.");
+        check();
+      },
+      () =>
+        play({
+          chain: session.#chain,
+          state: () => session.#state.snapshot,
+          drive: () => {
+            session.#state.events = [];
+            const driven = session.#drive();
+            session.#countChoices();
+            return driven;
+          },
+          catchUp: () =>
+            void catchUpThrough(
+              session.#state.snapshot,
+              session.#state.events,
+              null,
+              session.#execution,
+            ),
+          load: (mediaId, report) => session.#reportMedia(mediaId, report),
+          answer: (request, capturedMedia) => session.#answer(request, capturedMedia),
+        }),
     );
   }
 
@@ -1426,12 +1493,8 @@ export class GeneratedRuntimeSession {
     try {
       let done = operate();
       if (control !== null && (control.receipts.length > 0 || control.refusal !== null)) {
-        const state = this.#state.snapshot;
         if (control.receipts.length > 0) {
-          state.randomControl = {
-            forcedChoices: (state.randomControl?.forcedChoices ?? 0) + control.receipts.length,
-            pending: state.randomControl?.pending ?? null,
-          };
+          this.#countChoices();
           done = { ...done, randomChoices: Object.freeze([...control.receipts]) };
         }
         if (control.refusal !== null) done = { ...done, randomRefusal: control.refusal };
@@ -1457,6 +1520,19 @@ export class GeneratedRuntimeSession {
       if (this.#stops !== null) this.#stops.units = null;
       this.#unit = null;
     }
+  }
+
+  /** Adds the running operation's choices to the state's count, once each. */
+  #countChoices(): void {
+    const control = this.#state.randomControl;
+    if (control === null || control.counted === control.receipts.length) return;
+    const state = this.#state.snapshot;
+    state.randomControl = {
+      forcedChoices:
+        (state.randomControl?.forcedChoices ?? 0) + control.receipts.length - control.counted,
+      pending: state.randomControl?.pending ?? null,
+    };
+    control.counted = control.receipts.length;
   }
 
   /** An anchor for the state as it stands now, reading the state's fields when the trace asks. */
@@ -1535,6 +1611,23 @@ export class GeneratedRuntimeSession {
       this.#operating = false;
     }
   }
+}
+
+/** Plays `session` on through its waits in one operation, `host` giving a move at each stop until `null`. */
+export function playOn(
+  session: GeneratedRuntimeSession,
+  host: (point: GeneratedPlayPoint) => GeneratedHostMove | null,
+  options: Pick<ActionCompletionOptions, "capturedMedia"> = {},
+): GeneratedPlay {
+  let capturedMedia: CapturedMediaAdmission | undefined;
+  return GeneratedRuntimeSession.playInside(
+    PLAY,
+    session,
+    () => {
+      capturedMedia = capturedMediaAdmission(options.capturedMedia);
+    },
+    (inside) => playThrough(inside, host, capturedMedia),
+  );
 }
 
 /**

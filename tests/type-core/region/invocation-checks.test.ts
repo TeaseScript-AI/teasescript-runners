@@ -54,7 +54,7 @@ function result(
     diagnostics: [diagnostics],
     runtimeChecks: new Map(checks),
     formShapes: new Map(),
-    ways: { paths: new Map(), operands: new Map() },
+    ways: { paths: new Map(), operands: new Map(), cannotRun: new Set() },
     unreachable: new Set(),
     speakerFlow: { reads: new Map(), stores: new Map() },
     storageTypes: [],

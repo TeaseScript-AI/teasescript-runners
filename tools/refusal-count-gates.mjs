@@ -114,6 +114,32 @@ const siteOf = (gate) => `${keyOf(gate)} @${gate.path}:${gate.start}:${gate.end}
 const holds = (gates, gate) =>
   gates.met.some((other) => held(other) && siteOf(other) === siteOf(gate));
 
+/**
+ * The held gates of the rows `was` and `is` (a package's on each side): how many each side holds, and per sentence and
+ * stage those `left`, at a site the base alone holds them at, and `came`; `null` where a side lists no gates.
+ */
+export function heldMoved(was, is) {
+  const [from, to] = [was, is].map((row) => (row === undefined ? null : gatesOf(row)));
+  if (from === null || to === null) return null;
+  const [before, after] = [from, to].map((gates) => gates.met.filter(held));
+  const apart = (these, those) => {
+    const rest = those.map(siteOf);
+    const moved = new Map();
+    for (const gate of these) {
+      const at = rest.indexOf(siteOf(gate));
+      if (at < 0) add(moved, keyOf(gate));
+      else rest.splice(at, 1);
+    }
+    return moved;
+  };
+  return {
+    base: before.length,
+    head: after.length,
+    left: apart(before, after),
+    came: apart(after, before),
+  };
+}
+
 /** The route's stages in the order it meets them (`GateStage`, `backend.ts`). */
 const STAGES = [
   "capture",

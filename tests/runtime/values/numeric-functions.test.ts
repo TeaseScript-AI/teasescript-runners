@@ -38,7 +38,7 @@ function failure(
   return [failed?.code, failed?.message];
 }
 
-/** Hides a value's type from the compiler, as host data or untyped storage would. */
+/** The checker sees through this function to its argument; `HOST` gives an unknown value. */
 const DYNAMIC = "function dynamic(value) {\n    return value\n}\n";
 // A host function that gives back its argument, so `dynamic(...)` gives a value that comes from the host.
 const HOST = { dynamic: (call: RuntimeCapabilityCall) => call.positional[0]! };
@@ -163,6 +163,7 @@ test("abs keeps an integer whole, and pow and sqrt give a number", () => {
     "    let part: integer = pow(ratio, 2)",
     "    let size: integer = abs(ratio)",
     "}",
+    "shapes(2, 0.5)",
     "exit",
   ].join("\n");
   assert.deepEqual(
@@ -199,7 +200,11 @@ test("a call without a finite result is a compile error when the arguments are k
   for (const [call, message, at = call] of cases) {
     assert.deepEqual(diagnostics(`say ${call}\nexit`), [["TSV043", message, at]], call);
     const hidden = call.replace(/-?[\d.]+/gu, (number) => `dynamic(${number})`);
-    assert.deepEqual(failure(`${DYNAMIC}say ${hidden}\nexit`), ["TSR036", message], hidden);
+    assert.deepEqual(
+      failure(`say ${hidden}\nexit`, { builtins: HOST, warnings: ["TSV078", "TSV078"] }),
+      ["TSR036", message],
+      hidden,
+    );
   }
 });
 
@@ -296,7 +301,7 @@ test("a domain of a numeric function's numbers fails alike when the compiler can
       ].join(", ")})`;
     // The runtime checks the numbers it is given, before the result.
     const hidden = call((_, value) => `dynamic(${value})`);
-    assert.deepEqual(failure(`${DYNAMIC}say ${hidden}\nexit`), [code, message], hidden);
+    assert.deepEqual(failure(`say ${hidden}\nexit`, { builtins: HOST }), [code, message], hidden);
     // The compiler gives the runtime's text when it sees all the numbers, and when it sees only those the domain reads.
     // A domain of one number names it.
     const known = call((_, value) => String(value));

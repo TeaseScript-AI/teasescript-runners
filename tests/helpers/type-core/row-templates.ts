@@ -661,6 +661,7 @@ const EXPRESSION_OPERANDS: Readonly<
     "max.value": ["let r = max(hostValue, 1)", "let r = max(1, hostValue)"],
     "percentile.percentage": ["let r = percentile([1, 2], hostValue)"],
     "takePhoto.tags": ["let r = takePhoto(tags: hostValue)"],
+    "randomWeighted.weight": ["let r = randomWeighted([{ w: 1 }], weight: hostValue)"],
     "askImage.message": ["let r = askImage(hostValue)", "let r = askImage(message: hostValue)"],
     "askImage.hint": ['let r = askImage("Q", hint: hostValue)'],
     "askImage.allowCamera": ['let r = askImage("Q", allowCamera: hostValue)'],
@@ -757,7 +758,7 @@ const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The positions that hold an unknown (#5696): a cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a
+ * The positions that hold an unknown (#5691): a cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a
  * field's `optional:` (#5799), each with the host global there, which they refuse.
  */
 const HELD_OPERANDS = {

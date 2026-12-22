@@ -162,6 +162,38 @@ test("say, interpolation and format use the captured presentation", () => {
     "[<date 2026-10-04>, <time 14:30>, <datetime 2026-10-04 18:30:05>, <absoluteDateTime 2026-10-04T16:30:00Z>]",
   ]);
 });
+test("a value that is no text is shown as it stands, also a date whose local form begins like a list item, in a say, a question and a changed message (#7859)", () => {
+  const presentation = {
+    ...AMSTERDAM.presentation,
+    date: "{day}. {month}. {year}",
+    dateTime: "{day}. {month}. {year} {hour}:{minute}",
+  };
+  const shown = (body: string) =>
+    start(`let d = toDate("2026-10-14")\n${body}\nexit`, {
+      ...AMSTERDAM,
+      presentation,
+    }).events.flatMap((event) =>
+      event.kind === "say" || event.kind === "messageUpdated"
+        ? [[event.text, ...event.content.blocks.map(({ kind }) => kind)]]
+        : [],
+    );
+  const date = ["14. 10. 2026", "paragraph"];
+  assert.deepEqual(shown('say toDateTime("2026-10-14T14:05"), instant'), [
+    ["14. 10. 2026 14:05", "paragraph"],
+  ]);
+  assert.deepEqual(shown("let name = askText d"), [date]);
+  assert.deepEqual(shown('let name = askText prose "1. Name"'), [["Name", "list"]]);
+  assert.deepEqual(shown('let line = say d, instant\nline.text += " **now**"'), [
+    date,
+    ["14. 10. 2026 now", "paragraph"],
+  ]);
+  // A script reads a message's text back: a value the parse shows as it stands is not escaped in it.
+  assert.deepEqual(shown('let line = say -3.5, instant\nsay line.text == "-3.5", instant'), [
+    ["-3.5", "paragraph"],
+    ["true", "paragraph"],
+  ]);
+});
+
 test("say, interpolation and format use the neutral presentation", () => {
   assert.deepEqual(runSays(PRESENTATION_SOURCE).slice(0, 3), [
     "2026-10-04",

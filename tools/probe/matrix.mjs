@@ -18,7 +18,7 @@
 // those all gives, as a file's plain controls beside its crossed grid do. It refuses (`fail`) two cases in the table
 // with equal axes, and a ROWS:COLUMNS that does not name each axis at most once. It judges nothing.
 import { recordsOf } from "./compare.mjs";
-import { caseList } from "../probe-route.mjs";
+import { caseList } from "./cases.mjs";
 
 const json = JSON.stringify;
 /** A label part written as it is: any other is written as a JSON string. */

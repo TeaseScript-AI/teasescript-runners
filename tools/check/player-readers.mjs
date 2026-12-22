@@ -77,6 +77,12 @@ const SITES = [
     ],
   ],
   [
+    "tests/compiler-javascript/counted.test.ts",
+    false,
+    "tests/helpers/generated-waiting/modules/",
+    ["readdirSync(MODULES)"],
+  ],
+  [
     "tests/compiler-javascript/entries.test.ts",
     false,
     "src/compiler/javascript/",
@@ -267,6 +273,12 @@ const SITES = [
     ],
   ],
   [
+    "tests/families/base-record.mjs",
+    false,
+    "tests/families/'s modules, the build's, and the temporary stores and trees it makes",
+    ["readdirSync(folder, { withFileTypes: true })"],
+  ],
+  [
     "tests/families/baselines.mjs",
     false,
     "tests/families/'s modules, the build's, and the temporary stores and trees it makes",
@@ -295,13 +307,19 @@ const SITES = [
     "tests/families/packages.mjs",
     false,
     "tests/families/'s modules, the build's, and the temporary stores and trees it makes",
-    ["import(pathToFileURL(path.join(dist, file)).href)", "readdirSync(at)", "readdirSync(root)"],
+    [
+      'import( pathToFileURL(path.join(dist, "tests", "helpers", "type-core-held-host.js")).href )',
+      "import(pathToFileURL(path.join(dist, file)).href)",
+      "readdirSync(at)",
+      "readdirSync(root)",
+    ],
   ],
   [
     "tests/families/plans.mjs",
     false,
     "tests/families/'s modules, the build's, and the temporary stores and trees it makes",
     [
+      'import( pathToFileURL(path.join(distOf(baseRoot), "tests", "helpers", "type-core-held-host.js")) .href )',
       'import( pathToFileURL(path.join(distOf(headRoot), "tests", "helpers", "type-core-held-host.js")).href )',
       "import(pathToFileURL(path.join(dist, file)).href)",
       "new Worker(fileURLToPath(import.meta.url), { workerData: { baseRoot, headRoot, set, stops, demands, units, select, indices, selection: header.selection, cases: header.cases, }, resourceLimits: { maxOl",
@@ -453,6 +471,7 @@ const SITES = [
     [
       '"/player/".length',
       'assetPath.startsWith("/player/assets/")',
+      'fetch(`http://127.0.0.1:${isolatedPort}/player/${path}`, { headers: { "Accept-Encoding": accepted }, })',
       'get("/player/")',
       'join(projectRoot, "player")',
     ],

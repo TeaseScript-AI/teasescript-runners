@@ -13,7 +13,10 @@ Push the repairs of one review round in one push.
 Put no whole Tease or story with sexual content into the repository, on any branch, nor anything that reads plainly as
 a sexual interactive story: the repository must be mirrorable on GitHub without being blocked or banned (owner,
 2026-12-06). A single line or a word of a Tease is fine, a word for a body part included, as long as it is not made
-sexual.
+sexual. What an agent may see is another matter: a Tease's pictures and text are normal imagery, kink, bondage, BDSM and
+sex included. Nobody needs to look for it on purpose, judge a Tease's content, or act as if they may not see it (owner,
+2026-12-16, 2026-12-22). Minors are not okay (owner, 2026-12-22): a Tease that makes a minor part of sex is not worked
+with; take another.
 
 ## Turns cost the whole context
 
@@ -32,10 +35,16 @@ writes code.
   It ends at the latest after 55 minutes; on exit 3 (still open) run it again. The landing order normally comes with
   the approval; where it must wait, the coordinator says for what. On the order, land as
   [Merge](../DEVELOPMENT-WORKFLOW.md#merge) says; as a stack's lower builder, end once approved.
+- Your pull request stays a draft until it lands, without a CI run of its own
+  ([Merge](../DEVELOPMENT-WORKFLOW.md#merge), point 3), so a push needs no CI turn. Where a change does need its own run,
+  waits for the turn keep one place per pull request (#7466), and a repair can be pushed while your own `ready` still
+  waits for the check: run `node tools/issues/pull-request.mjs push '#N' --by NAME` beside it, which waits in the line
+  for that check to end, then goes up and waits for its own.
 - Keep `commands.md` in the change's evidence folder from the first command you work out (a queue chain, a build of a
   tree, the CI turn, a landing list, a brief's fields), each as the exact line that ran, and read it after a compaction
-  instead of your own transcript, which a compaction cuts to a summary; a form you had to work out is also a friction
-  line, so that it reaches the tool's header. A line about a wrong turn in the code names what
+  instead of your own transcript, which a compaction cuts to a summary. Leave it out of `SHA256SUMS`, as it grows until
+  the landing. A form you had to work out is also a friction line, so that it reaches the tool's header. A line about a
+  wrong turn in the code names what
   [FRICTION.md](../FRICTION.md) asks under its class table.
 - Put independent reads and searches in one turn: several tool calls in one message, or one bounded command that prints
   several small excerpts.
@@ -49,9 +58,12 @@ writes code.
   line is not unique; for one small change, the Edit tool. `apply_patch` refuses a patch whose context does not match; a
   replace script of your own does nothing, without a warning, when its text is missing.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
-  changed files and names the slow rest with their commands. On the LXC it hands itself to `focused-run`, which runs it
+  changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Among
+  those are the suites your change can fail, such as the held tests it frees: run them before READY, since what nobody
+  runs fails first in the landing's CI run. On the LXC it hands itself to `focused-run`, which runs it
   on the queue, but for a change of documents alone, whose document checks it runs here (its header); the browser smoke
-  runs there only as a queue job. To read your tree's type errors alone, run
+  runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs` (its header). To read
+  your tree's type errors alone, run
   `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
   also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run.
 - A case meant to compile declares no protected name (`TSV001`; `TEASESCRIPT_PROTECTED_NAMES`, `src/language-facts.ts`):
@@ -136,7 +148,10 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   dimension the repair adds. Each counterexample a reviewer finds outside your sample costs a round.
 - Put the whole output of `node tools/review-list.mjs --base <merge base>`, run in a checkout of the head, in the
   round's folder as `review-list.txt`. The command reads exports by pattern, so a destructured `export const { a } =` is not
-  listed: add such an export to that list yourself.
+  listed: add such an export to that list yourself. A change to `src/type-inference/` puts beside it the output of
+  `node tools/oxlint/type-core/new-walks.mjs --base <merge base>` as `new-walks.txt`: each walk over the program the
+  change adds, beside the walks over the same structure that stand. A reader says which items work out again what
+  stands, and why; nobody answers it item by item.
 - Put one line per claim in the round's folder as `plants.tsv`: the claim, the planted change, its verdict, and the test
   and suite it fails in. Either runner below writes it from `claims.tsv` beside the patches (`NAME<tab>CLAIM` a line).
   READY names the file and its count. Plant them with the mutant runner, not a script of your own:
@@ -179,7 +194,10 @@ inputs, by spacing or comments alone too. One that moves it gets the landing rep
 
 READY of a change to `src/type-inference/core/**` carries the whole frozen survey at its head, unless
 `tools/same-code.mjs` shows each of its files there changed in spacing and plain comments only, run and counted as
-[Frozen retained state](../TESTING.md#frozen-retained-state) says.
+[Frozen retained state](../TESTING.md#frozen-retained-state) says. It runs whole once, at the head READY names, and
+again only where a later repair changes `src/type-inference/core/**` (a type-core test file that a repair adds or
+changes is surveyed alone); before that, run the focused tests or the frozen subset CI runs (`FROZEN_IN_CI`,
+`tests/helpers/retained-subset.ts`).
 
 A count of the candidate route's refusals over a folder of packages, per sentence and form, as a READY gives it for a
 change to the route's syntax screen, comes from `tools/refusal-count.mjs` at base and at head (its header says how to
@@ -193,7 +211,8 @@ named (focused-run refuses a run with the variable set, and a `.ts` path fails;
 `TEASESCRIPT_LISTED_FAILURES=1`, `TEASESCRIPT_LISTED_SINCE=REV` or `TEASESCRIPT_LISTED_CASES=PATH`, the failing lines,
 the entries a list diff adds or moves, or the failing rows as probe cases. A head's outcomes against main's, by entry
 added, removed, moved or freed, print with `node tools/test-runner/main-listing.mjs compare --commit SHA` (or `--patch
-FILE --onto SHA`), which makes each commit's whole listed suite once on the queue and keeps it (its header). Both
+FILE --onto SHA`), which runs each commit's test files that can hold a listed test once on the queue and keeps their
+outcomes (its header). Both
 commits need the tool's listing reporter (#6812): for a branch from before it, give the change as `--patch FILE --onto
 SHA`, SHA a main commit that has it.
 What each row of the screen's `DISPOSITIONS` walks, refuses and calls prints with `node tools/slice-conditions.mjs

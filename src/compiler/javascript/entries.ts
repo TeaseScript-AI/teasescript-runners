@@ -217,6 +217,9 @@ export const PROGRAM_HEAD = "export default function program(rt) {";
 /** The debug form's: `d`, the session's statement stops and event holds or `undefined`, beside the library. */
 export const DEBUG_PROGRAM_HEAD = "export default function program(rt, d) {";
 
+/** The counted form's: `m`, the host's `Meter`, beside the library. */
+export const COUNTED_PROGRAM_HEAD = "export default function program(rt, m) {";
+
 /** The capability's members the debug form calls: the only writer of their names (`markEntryCode`). */
 const [ASK, STOP]: readonly [keyof StatementStops, keyof StatementStops] = ["ask", "stop"];
 

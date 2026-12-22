@@ -44,7 +44,7 @@ The Playroom (`player/`) is outside `src/`: `player/README.md`.
   `expression-children.ts`, `static-evaluation.ts`, `static-number.ts`, `parse-continuation.ts` and
   `compile-continuation.ts`. Beside them,
   `external-data-capture.ts` captures data from outside as plain data, refusing accessors, cycles and unsupported
-  values; `plan/`, `ast-validation.ts`, the runtime and the Playroom read it.
+  values; `plan/`, the runtime and the Playroom read it.
 - **The shared value modules**, each read by more than one of the type analysis, `plan/` and the runtime:
   - the language's facts and conversions: `language-facts.ts`, `conversions.ts`;
   - the built-in families, such as `list-methods.ts`, `dict-operations.ts`, `duration.ts` and `temporal.ts`;

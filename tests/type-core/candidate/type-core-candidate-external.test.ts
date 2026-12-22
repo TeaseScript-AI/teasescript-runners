@@ -36,13 +36,14 @@ const test = skipping(baseTest, import.meta.url);
 
 test("C1's copy check and C9's boundary check run where external data enters a written place", () => {
   // the shape of the set's `s4/choice-external/written` with a literal for the choice: the warning and the boundary
-  // check at the external value inside the literal, one check on the store
+  // check at the external value inside the literal, which the literal reserves (#4551): the cell's check alone, as
+  // its written twin `[2, 1][0]` checks nothing on the store
   const source =
     'let picked: integer = [hostValue, 1][0]\nsay "picked"\nrepeat picked {\n  say "turn"\n}\nexit\n';
   const compiled = candidate(source);
   assert.deepEqual(sited(compiled), ["warning TSV041@23"]);
   assert.ok(compiled.plan !== null);
-  assert.deepEqual(checksOf(compiled.plan), ["0:39 integer"]);
+  assert.deepEqual(checksOf(compiled.plan), []);
   // a value that passes runs on; one that does not stops at its cell with the runtime's error (r4-509)
   assert.deepEqual(runWith(compiled.plan, 2), {
     status: "halted",
@@ -124,11 +125,12 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     ['let a: integer[] = []\nlet b = a\nb = ["bad"]\nexit\n', ["error TSV041@37"], null, []],
     ["let b = 1\nlet a: integer = 2\nb = a\nexit\n", [], [], []],
     // C9: external data in an inferred collection, checked at its store against the elements' admitted type, at any
-    // depth, never by an element check of no type
+    // depth, never by an element check of no type; a reserved cell (#4551) reads as its written twin, `[1, 2]`, so
+    // neither the store nor the count is checked beside it
     [
       'let xs = [1, hostValue]\nsay "after ingress"\nrepeat xs[0] {}\nexit\n',
-      ["warning TSV011@51", "warning TSV041@13"],
-      ["0:23 list<integer>"],
+      ["warning TSV041@13"],
+      [],
       [
         [2, null],
         ["bad", "TSR058@13:22"],

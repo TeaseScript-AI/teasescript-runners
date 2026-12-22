@@ -662,9 +662,21 @@ export function derive(
           (site(expression) === at ||
             expression.arguments.some((argument) => site(unwrap(argument.value)) === at)),
       );
-      if (call === undefined)
+      // (or a button's value inside an `askChoice`, which the ask's own check of its buttons takes there, V30 §19:
+      // planned once its literal cell is reserved, #4551)
+      const [start, end] = at.split(":").map(Number);
+      const taker =
+        call ??
+        all.find(
+          (expression) =>
+            expression.kind === "interactionExpression" &&
+            expression.interactionKind === "choice" &&
+            expression.span.start.offset <= start! &&
+            end! <= expression.span.end.offset,
+        );
+      if (taker === undefined)
         throw new Underivable(`an operand obligation at ${at} without a call`);
-      native("argument", site(call));
+      native("argument", site(taker));
     } else if (
       check.kind === "null-check" &&
       check.against.length === 1 &&

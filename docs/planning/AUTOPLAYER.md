@@ -92,6 +92,11 @@ runs now and then, since a few hundred Teases of up to half an hour each take ho
 the same and changed a lot. The builders make their own tools to analyse the results, and add an analysis whenever they
 think it would help: there is more data than an agent can read.
 
+**Beside `main`, never far behind it** (owner, 2026-12-21). Experiments live on a branch. A version that works and is
+better than the last goes to `main` soon, in a folder of its own, after a light check that it works in practice. The
+branch takes `main` over often, the compiler and the runtime alike, so that the autoplayer never plays on an old
+version. An optimisation of the runtime that only helps the autoplayer is welcome where it does no harm to the rest.
+
 **What went wrong before, and must not come back.** The first explorer (the "Branch explorer" of
 `sexscript-importer/README.md` on the side branch `poc/sexscript-importer`) ran into all of the above:
 

@@ -2,8 +2,9 @@
 
 A literal's and a list join's elements: the type all of a literal's elements fit at one path (its cell, `cell.ts`), the
 check that a literal's elements have one type (`literalElements`, `elements.ts`), a join's right operand against the
-left operand's element type (`joinElements`, `join.ts`), and the parts of a mixed error's sentence
-(`mixed-sentence.ts`).
+left operand's element type (`joinElements`, `join.ts`), the parts of a mixed error's sentence
+(`mixed-sentence.ts`), and the literal cells checked where their literal is built, decided before any pass reads a
+cell's type (`reserveCells`, `reserve.ts`, #4551), which `analyseCore` (`../../answers.ts`) calls while it indexes.
 
 Entry points: `Admission.literalElements` and `Admission.joinElements` (`../../admission.ts`), which `Consumers.check`
 calls with its reporters; `literalChildren`, `offendingAt`, `siteAt` and `storesAt` (`stores.ts`) through `Admission`;

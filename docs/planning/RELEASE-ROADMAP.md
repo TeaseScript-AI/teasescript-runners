@@ -119,6 +119,10 @@ the scripting, editor/tooling, and Playroom experience selected for alpha.
 website, community platform, or every planned product feature is not required. Rough UX, missing secondary capabilities,
 and breaking changes remain acceptable.
 
+- [ ] **Debug for creators**
+  - **Outcome:** A creator can debug the story, more than its code: see the variables, choose random draws, rewind, and
+    see which formula and inputs gave a value such as "22 min cornertime" (owner, 2026-12-08).
+  - **Reference:** #2063 and [`DEBUGGER.md`](../DEBUGGER.md).
 - [ ] **Review TeaseScript syntax coherence**
   - **Outcome:** Compare author-facing syntax across the language for consistent names, modifier and argument order,
     defaults, and compact versus named forms. Record any approved corrections in the canonical syntax specification.

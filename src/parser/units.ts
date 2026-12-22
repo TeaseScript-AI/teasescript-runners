@@ -31,6 +31,7 @@ import type { Parser } from "../parser.js";
 import { expressionChildren } from "../expression-children.js";
 import { staticNumber } from "../static-number.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { amountLiteral } from "./finite-literals.js";
 import { copySpan, spanFrom } from "./tokens.js";
 
 /**
@@ -271,13 +272,16 @@ export function parseDurationUnit(
       | { readonly calendar: true; readonly unit: CalendarDurationUnit },
     last: Token,
   ): DurationLiteral =>
-    Object.freeze({
-      kind: "durationLiteral",
-      amount,
-      ...unit,
-      unitSpan: copySpan(last.span),
-      span: spanFrom(amount.span, last.span),
-    });
+    amountLiteral(
+      parser,
+      Object.freeze({
+        kind: "durationLiteral",
+        amount,
+        ...unit,
+        unitSpan: copySpan(last.span),
+        span: spanFrom(amount.span, last.span),
+      }),
+    );
   if (token.lexeme === "calendar") {
     const unit = calendarUnit(parser, parser.advance());
     if (unit === undefined) return amount;

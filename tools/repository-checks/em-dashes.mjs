@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Refuses the em dash (U+2014) in all repository text: product text, comments and documents (the owner, 2026-11-17).
+// Refuses the em dash (U+2014) in all repository text: product text, comments and documents (the owner, 2026-11-17);
+// and the path of a person's home folder, since these files are published and it holds a name (the owner, 2026-12-22):
+// not in a file named by an absolute path, as a pull request's body is, which is not published.
 //
 //   node tools/repository-checks/em-dashes.mjs [FILE...]   (in the repository's top folder; `pnpm run check:em-dashes`)
 //
@@ -17,10 +19,19 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 
 export const MESSAGE = "No em dashes. Use a period, comma, colon, or parentheses instead.";
+export const HOME_MESSAGE =
+  "No path of a person's home folder: it holds a name, and this file is published. Write ~/ or homedir().";
 
 const EM_DASH = "\u2014";
+/**
+ * A path in a home folder, its separators also `\` or escaped, but for the made-up names tests and examples use and a
+ * hosted runner's; after a letter, a digit or a dot it is a web address's route or a folder of that name elsewhere.
+ */
+const HOME =
+  /(?<![\p{L}\p{N}.])[\\/]+(?:home|Users)[\\/]+(?!(?:a|player|runner|someone|user)(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}]))[\p{L}\p{N}_]/u;
 /** The bytes Git reads to tell a binary file from text. */
 const SNIFF = 8000;
 
@@ -29,15 +40,16 @@ class CannotRun extends Error {}
 
 const decoder = new TextDecoder("utf-8");
 
-/** The numbers, from 1, of the lines of `bytes` that hold an em dash; none for a binary file. */
-function emDashLines(bytes) {
+/** What is refused in `bytes`, each `line: message`, lines from 1 (home folders if `published`); none for a binary file. */
+function refusedLines(bytes, published) {
   if (bytes.subarray(0, SNIFF).includes(0)) return [];
   const lines = [];
   decoder
     .decode(bytes)
     .split("\n")
     .forEach((line, index) => {
-      if (line.includes(EM_DASH)) lines.push(index + 1);
+      if (line.includes(EM_DASH)) lines.push(`${index + 1}: ${MESSAGE}`);
+      if (published && HOME.test(line)) lines.push(`${index + 1}: ${HOME_MESSAGE}`);
     });
   return lines;
 }
@@ -83,7 +95,7 @@ function report(files) {
     } catch (error) {
       throw new CannotRun(`cannot read ${path}: ${error.message}`);
     }
-    for (const line of emDashLines(bytes)) lines.push(`${path}:${line}: ${MESSAGE}`);
+    for (const line of refusedLines(bytes, !isAbsolute(path))) lines.push(`${path}:${line}`);
   }
   return lines;
 }

@@ -15,12 +15,12 @@ import { gunzipSync } from "node:zlib";
 import { PLAYGROUND_EXAMPLES } from "./examples.js";
 import {
   isPackageId,
-  PACKAGE_IMAGE_EXTENSIONS,
-  PACKAGE_MEDIA_EXTENSIONS,
+  PACKAGE_IMAGE_TYPES,
+  PACKAGE_MEDIA_TYPES,
   PackageFolder,
   PackageRoot,
 } from "./package-folder.js";
-import { NO_STEPPING, PublishedScripts } from "./published-script.js";
+import { gzipped, Kept, NO_STEPPING, PublishedScripts } from "./published-script.js";
 import {
   isReleaseRoute,
   latestRelease,
@@ -86,6 +86,7 @@ function playgroundRequestListener(options: PlaygroundServerOptions): RequestLis
     resultRevision: null,
   };
   const publishedScripts = new PublishedScripts();
+  const assets = new Kept<Buffer>(KEPT_ASSETS);
 
   return (request, response) => {
     void serveRequest(
@@ -93,6 +94,7 @@ function playgroundRequestListener(options: PlaygroundServerOptions): RequestLis
       { projectRoot, playgroundRoot, distRoot, examplesRoot, packageFolder, packageRoot },
       workspace,
       publishedScripts,
+      assets,
       response,
     ).catch((error: unknown) => {
       const cause = error instanceof Error ? (error.stack ?? error.message) : String(error);
@@ -209,6 +211,7 @@ async function serveRequest(
   roots: StaticRoots,
   workspace: AutomationWorkspace,
   publishedScripts: PublishedScripts,
+  assets: Kept<Buffer>,
   response: ServerResponse,
 ): Promise<void> {
   const method = request.method ?? "GET";
@@ -354,12 +357,22 @@ async function serveRequest(
       sendText(response, 404, "Not found.\n", method === "HEAD");
       return;
     }
+    if (target.gzipped === true && request.headers.range === undefined) {
+      const body = await assets.get(
+        canonicalPath,
+        `${information.size}:${information.mtimeMs}`,
+        async () => gzipped(await readFile(canonicalPath)),
+      );
+      sendGzipped(request, response, contentType(target.path), body, method === "HEAD", IMMUTABLE);
+      return;
+    }
     // A release path names one immutable byte sequence (#6334). Hashing the path keeps the strong tag short
     // without reading the whole file for a range.
     const tag = target.immutable
       ? `"${createHash("sha256").update(pathname).digest("base64url")}"`
       : undefined;
     if (tag !== undefined) response.setHeader("ETag", tag);
+    if (target.gzipped === true) response.setHeader("Vary", "Accept-Encoding");
     // Chromium seeks with single ranges (#6016). A mismatched If-Range gets the whole file (RFC 9110, If-Range).
     const ifRange = request.headers["if-range"];
     const range =
@@ -547,8 +560,13 @@ interface StaticTarget {
   readonly path: string;
   /** Whether the path may pass through a link, as long as it stays inside the root. */
   readonly linksAllowed?: false;
-  /** Whether the file never changes, as a release's does: the browser may keep it. */
+  /**
+   * Whether the path only ever names these bytes, as a release's does and as a built asset's, whose name holds a hash
+   * (`player/vue/vite.config.ts`): the browser may keep the file.
+   */
   readonly immutable?: true;
+  /** Whether it is text worth compressing, sent whole. */
+  readonly gzipped?: true;
 }
 
 function resolveTarget(pathname: string, roots: StaticRoots): StaticTarget | null {
@@ -573,7 +591,15 @@ function resolveTarget(pathname: string, roots: StaticRoots): StaticTarget | nul
   if (pathname.startsWith("/player/")) {
     const relativePath = pathname.slice("/player/".length);
     const playerBuildRoot = resolve(roots.distRoot, "player-app");
-    return resolveInside(playerBuildRoot, relativePath);
+    const target = resolveInside(playerBuildRoot, relativePath);
+    // A source map is named after its script's bytes, not its own.
+    const hashed = relativePath.startsWith("assets/") && !relativePath.endsWith(".map");
+    if (target === null || !hashed) return target;
+    return {
+      ...target,
+      immutable: true,
+      ...(/\.(?:js|css)$/u.test(relativePath) ? { gzipped: true } : {}),
+    };
   }
   if (pathname.startsWith("/dist/")) {
     return resolveInside(roots.distRoot, pathname.slice("/dist/".length));
@@ -647,6 +673,9 @@ function developmentPackagePath(
 /** How a route that never changes is cached: a release's (#6334). */
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
+/** How many of the built Playroom's scripts and styles are kept compressed: more than one build has, a few MB. */
+const KEPT_ASSETS = 64;
+
 /**
  * The release a package path of a root names, `releases/<name>/<route>`, with its folder (`null` for a name that is no
  * folder name); `null` for a path of the package itself.
@@ -687,7 +716,7 @@ function byteRange(
 }
 
 function servedExtension(extension: string): boolean {
-  return PACKAGE_IMAGE_EXTENSIONS.has(extension) || PACKAGE_MEDIA_EXTENSIONS.has(extension);
+  return PACKAGE_IMAGE_TYPES.has(extension) || PACKAGE_MEDIA_TYPES.has(extension);
 }
 
 function resolveInside(root: string, relativePath: string): StaticTarget | null {
@@ -709,39 +738,18 @@ function unsafePath(pathname: string): boolean {
 }
 
 function contentType(path: string): string {
-  switch (extname(path).toLowerCase()) {
+  const extension = extname(path).toLowerCase();
+  const packageType = PACKAGE_IMAGE_TYPES.get(extension) ?? PACKAGE_MEDIA_TYPES.get(extension);
+  if (packageType !== undefined) return packageType;
+  switch (extension) {
     case ".html":
       return "text/html; charset=utf-8";
     case ".css":
       return "text/css; charset=utf-8";
     case ".js":
       return "text/javascript; charset=utf-8";
-    case ".jpg":
-    case ".jpeg":
-      return "image/jpeg";
-    case ".png":
-      return "image/png";
-    case ".webp":
-      return "image/webp";
-    case ".gif":
-      return "image/gif";
-    case ".tif":
-    case ".tiff":
-      return "image/tiff";
-    case ".svg":
-      return "image/svg+xml";
     case ".ttf":
       return "font/ttf";
-    case ".mp3":
-      return "audio/mpeg";
-    case ".wav":
-      return "audio/wav";
-    case ".ogg":
-      return "audio/ogg";
-    case ".mp4":
-      return "video/mp4";
-    case ".webm":
-      return "video/webm";
     case ".json":
     case ".map":
       return "application/json; charset=utf-8";
@@ -777,14 +785,25 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 function sendGzippedJson(
   request: IncomingMessage,
   response: ServerResponse,
-  gzipped: Buffer,
+  compressed: Buffer,
   headOnly: boolean,
   cache = "no-store",
 ): void {
-  const body = acceptsGzip(request.headers["accept-encoding"]) ? gzipped : null;
-  const sent = body ?? gunzipSync(gzipped);
+  sendGzipped(request, response, "application/json; charset=utf-8", compressed, headOnly, cache);
+}
+
+function sendGzipped(
+  request: IncomingMessage,
+  response: ServerResponse,
+  type: string,
+  compressed: Buffer,
+  headOnly: boolean,
+  cache: string,
+): void {
+  const body = acceptsGzip(request.headers["accept-encoding"]) ? compressed : null;
+  const sent = body ?? gunzipSync(compressed);
   response.statusCode = 200;
-  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.setHeader("Content-Type", type);
   if (body !== null) response.setHeader("Content-Encoding", "gzip");
   response.setHeader("Vary", "Accept-Encoding");
   response.setHeader("Content-Length", sent.length);

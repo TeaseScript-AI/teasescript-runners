@@ -11,7 +11,7 @@ import test from "node:test";
 
 /** Modules of the compiler and the language tools, by their path under `dist/src/`. */
 const AUTHORING_MODULE =
-  /\/dist\/src\/(compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types|ast-validation)(\.js$|\/)|\/dist\/src\/(type-inference|editor)\//;
+  /\/dist\/src\/(compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types)(\.js$|\/)|\/dist\/src\/(type-inference|editor)\//;
 
 /** The removed interpreter's engine, session and evaluator, by their path under `dist/src/`. */
 const ENGINE_MODULE = /\/dist\/src\/runtime\/(engine|session|evaluator)\.js$/;

@@ -284,7 +284,7 @@ test("probe --route gives each refusal's reason, the syntax screen's, its gate's
   const cases = [
     { name: "screen", source: `let a = ${refusedExpression()}\nexit\n` },
     { name: "gate", source: 'let s = "a"\ns += hostValue\nexit\n' },
-    { name: "none named", source: "let x = askChoice set[]\nexit\n" },
+    { name: "none named", source: 'let x = askText(askChoice [1, "a"])\nexit\n' },
   ];
   const reasons = {
     screen: "(the syntax screen)",

@@ -5,6 +5,9 @@
  * keeps `rulesBroken`'s rules. `FIXTURE` is a `String.raw` template: a backtick in it, a comment's included, ends it,
  * and the page then does not mount.
  */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { evaluate, focusSeen, key, pressPoint, setViewport, value, waitFor } from "../driver.mjs";
@@ -420,15 +423,18 @@ async function selectionBoundMissed(cdp) {
 }
 
 /**
- * What `keyLimits` missed: a Page Down during a move past the top goes one page from the top, and a Page Down past
- * the end goes one page from where it started once the end has grown beyond that, with 2 px of tolerance.
+ * What `keyLimits` missed: a Page Down during a move past the top goes one page from the top, within 2 px; and one past
+ * the end, which grows as it moves, goes down at least half a page, and the next Page Up goes up again. How far exactly
+ * is no requirement (owner, #3632): the move may have reached the end before it grew, which the view then follows.
  */
 async function keyLimitsMissed(cdp) {
   const result = await evaluate(cdp, "return window.fixture.keyLimits();");
   const misses = [];
   if (!(Math.abs(result.clamped - result.step) <= 2)) misses.push("one page from the top");
-  if (!(Math.abs(result.grown - (result.from + result.step)) <= 2 && result.grown < result.end - 2))
-    misses.push("one page from where the Page Down started, short of the grown end");
+  if (!(result.end > Math.max(result.oldEnd, result.from + result.step + 2)))
+    misses.push("an end that grew beyond one page from where the Page Down started");
+  if (!(result.grown - result.from >= result.step / 2 && result.back < result.grown))
+    misses.push("a Page Down towards the growing end, then a Page Up back");
   return misses.length > 0 ? `${misses.join("; ")}: ${JSON.stringify(result)}` : null;
 }
 
@@ -472,8 +478,8 @@ const READER_WHEELS = [
 
 /**
  * What `readerDecision` missed: each case of `READER_WHEELS` on a page of its own (`open`); then, each on its own page,
- * a press on the conversation with a reply at the end in the first frame drawn after them, and brushes each frame that
- * do not keep a reply from the end four frames on.
+ * a press on the conversation with a reply at the end in the first frame drawn after them, brushes and notches each
+ * frame that move nothing and do not keep a reply from the end past one wait, and notches whose scroll shows late.
  */
 async function readerDecisionMissed(cdp, open) {
   const misses = [];
@@ -516,12 +522,30 @@ async function readerDecisionMissed(cdp, open) {
   const distance = await evaluate(cdp, "return window.fixture.pressThenReply();");
   if (distance > 1)
     misses.push(`a press, then a reply: at the end in the first frame, got ${distance} px from it`);
-  await open();
-  const brushed = await evaluate(cdp, "return window.fixture.brushes();");
-  if (brushed > 1)
-    misses.push(
-      `brushes each frame, a reply at the first: at the end four frames on, got ${brushed} px from it`,
-    );
+  for (const [deltaY, count] of [
+    [-0.25, 5],
+    [-96, 9],
+  ]) {
+    await open();
+    const off = await evaluate(cdp, `return window.fixture.brushes(${deltaY}, ${count});`);
+    if (off > 1)
+      misses.push(
+        `turns of ${deltaY} px each frame that move nothing, a reply at the first: at the end ${count - 1} frames on, got ${off} px from it`,
+      );
+  }
+  for (const [deltaY, second] of [
+    [-96, false],
+    [-0.75, false],
+    [96, false],
+    [-96, true],
+  ]) {
+    await open();
+    const off = await evaluate(cdp, `return window.fixture.lateWheel(${deltaY}, ${second});`);
+    if (off > 1)
+      misses.push(
+        `a ${second ? "second " : ""}turn of ${deltaY} px ${deltaY < 0 ? "back, where it led" : "past the end, at the end"}, its scroll four frames late: got ${off} px from there`,
+      );
+  }
   return misses.length > 0 ? misses.join("; ") : null;
 }
 
@@ -640,6 +664,7 @@ const NOT_MOUNTED = "The transcript fixture did not mount";
 
 /** What a move's page broke of the rules its fixture counts, or null. */
 function rulesBroken(rules) {
+  if (rules.stopped !== null) return `the layout rules' loop stopped: ${rules.stopped}`;
   return rules.reads.length > 0 || rules.late.length > 0 || rules.putOff.length > 0
     ? `the conversation read layout outside its size report (${rules.reads.join("; ")}), left a scroll unreported for a frame (${rules.late.join("; ")}) or showed rows unmeasured for a frame (${rules.putOff.join("; ")})`
     : null;
@@ -654,11 +679,12 @@ const MOUNT_STATE = `({
   scrollHeight: document.querySelector(".transcript-scroll")?.scrollHeight ?? null,
 })`;
 
-export async function transcriptMovesScenario(cdp) {
-  const moves = selectedMoves();
+/** The Playroom's Vite server with the fixture's page, its prepared dependencies in `cacheDir`. */
+function fixtureServer(cacheDir) {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const server = await createServer({
+  return createServer({
     configFile: `${root}player/vue/vite.config.ts`,
+    cacheDir,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: false },
     plugins: [
@@ -685,23 +711,21 @@ export async function transcriptMovesScenario(cdp) {
       },
     ],
   });
-  await server.listen();
-  const { port } = server.httpServer.address();
+}
+
+/** Plays the selected moves on the fixture's page at `port`. */
+async function playMoves(cdp, port) {
+  const moves = selectedMoves();
   const failures = [];
   // The rules of the page a move leaves, read before the next page opens and after the last.
   let ruledMove = null;
   const rulesKept = async () => {
-    const broken =
-      ruledMove === null
-        ? null
-        : rulesBroken(
-            (await value(cdp, "window.fixture?.rules")) ?? { reads: [], late: [], putOff: [] },
-          );
+    const rules = ruledMove === null ? null : await value(cdp, "window.fixture?.rules");
+    const broken = rules ? rulesBroken(rules) : null;
     if (broken !== null) failures.push(`${ruledMove}: ${broken}`);
   };
-  // The first failure of the moves stands; the reset and the server's close are both tried after it (#5628).
-  let failure;
-  try {
+  const resetMedia = () => cdp.call("Emulation.setEmulatedMedia", { features: [] });
+  await withCleanup(async () => {
     for (const move of moves) {
       const plan = SETTLED.get(move);
       await cdp.call("Emulation.setEmulatedMedia", {
@@ -843,19 +867,23 @@ export async function transcriptMovesScenario(cdp) {
         failures.push(`${move}: ${result.animations} animations of the history`);
     }
     await rulesKept();
-  } catch (error) {
-    failure = error;
-  }
-  const ends = await Promise.allSettled([
-    cdp.call("Emulation.setEmulatedMedia", { features: [] }),
-    server.close(),
-  ]);
-  const ended = ends.find(({ status }) => status === "rejected");
-  if (failure !== undefined) {
-    if (ended !== undefined)
-      console.error(`transcriptMoves: its cleanup failed too: ${ended.reason}`);
-    throw failure;
-  }
-  if (ended !== undefined) throw ended.reason;
+  }, resetMedia);
   if (failures.length > 0) throw new Error(failures.join("\n"));
+}
+
+export async function transcriptMovesScenario(cdp) {
+  // By default Vite's prepared dependencies lie in `node_modules/.vite`, which checkouts can share through a linked
+  // `node_modules`: a server that starts from another checkout empties it, and this one then answers `504` for them,
+  // without a reload.
+  const cacheDir = await mkdtemp(join(tmpdir(), "transcript-moves-vite-"));
+  const removeCache = () => rm(cacheDir, { recursive: true, force: true });
+  // Each cleanup is tried however the one before it ended, and the first failure stands (#5628).
+  await withCleanup(async () => {
+    const server = await fixtureServer(cacheDir);
+    const close = () => server.close();
+    await withCleanup(async () => {
+      await server.listen();
+      await playMoves(cdp, server.httpServer.address().port);
+    }, close);
+  }, removeCache);
 }

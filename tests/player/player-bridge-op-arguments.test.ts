@@ -57,6 +57,8 @@ interface Row {
   readonly also?: readonly unknown[];
   /** Arguments refused for what the kinds do not say: refinements, literals, nested shapes; by what is wrong. */
   readonly rejected?: Readonly<Record<string, unknown>>;
+  /** Whether each form also admits the page's time observation (`observe`, #6970); every other form refuses it. */
+  readonly carries?: boolean;
 }
 
 /** Type only, never set: a row's admitted samples, which `ROWS` checks against its op's admitted arguments. */
@@ -92,6 +94,8 @@ const row = <const T extends Readonly<Record<string, unknown>>, const U = never>
   },
 ): Row & Samples<T | U> => value;
 const NULL_ONLY: Row & Samples<null> = { top: ["null"], also: [null] };
+/** `row`, whose forms also admit the time observation. */
+const carried = <R extends Row>(row: R): R => ({ ...row, carries: true });
 /** The samples a row's type carries (`Samples`). */
 type SamplesOf<R> = R extends Samples<infer T> ? T : never;
 
@@ -101,17 +105,19 @@ const answering = <const T extends Readonly<Record<string, unknown>>, const U = 
   fields: Readonly<Record<string, readonly Kind[]>>,
   rest: Omit<Row, "forms" | "also"> & { readonly also?: readonly U[] } = {},
 ) =>
-  record(
-    { actionId: 1, ...sample, input: null },
-    { actionId: N, ...fields, input: NS },
-    {
-      ...rest,
-      also: [{ actionId: 1, ...sample, input: "enter" }, ...(rest.also ?? [])],
-      rejected: {
-        "an input of no kind": { actionId: 1, ...sample, input: "typed" },
-        ...rest.rejected,
+  carried(
+    record(
+      { actionId: 1, ...sample, input: null },
+      { actionId: N, ...fields, input: NS },
+      {
+        ...rest,
+        also: [{ actionId: 1, ...sample, input: "enter" }, ...(rest.also ?? [])],
+        rejected: {
+          "an input of no kind": { actionId: 1, ...sample, input: "typed" },
+          ...rest.rejected,
+        },
       },
-    },
+    ),
   );
 
 const SPAN = createSourceSpan(createSourcePosition(0, 1, 1), createSourcePosition(0, 1, 1));
@@ -373,7 +379,7 @@ const ROWS = {
   observeTime: OBSERVATION,
   observeInput: OBSERVATION,
   stepTime: TIME("targetMs"),
-  skipPacing: record({ actionId: 1 }, { actionId: N }),
+  skipPacing: carried(record({ actionId: 1 }, { actionId: N })),
   beginCatchUp: TIME("targetMs"),
   stepCatchUp: TIME("budgetMs"),
   adoptCatchUp: NULL_ONLY,
@@ -423,14 +429,18 @@ const ROWS = {
   submitComposer: answering({ text: "answer" }, { text: S }),
   selectChoice: answering({ optionId: "o1" }, { optionId: S }),
   activateButton: answering({}, {}),
-  stepFormField: record(
-    { actionId: 1, fieldId: "f", draft: null },
-    { actionId: N, fieldId: S, draft: NS },
-    { also: [{ actionId: 1, fieldId: "f", draft: "d" }] },
+  stepFormField: carried(
+    record(
+      { actionId: 1, fieldId: "f", draft: null },
+      { actionId: N, fieldId: S, draft: NS },
+      { also: [{ actionId: 1, fieldId: "f", draft: "d" }] },
+    ),
   ),
-  dismissFormField: record({ actionId: 1 }, { actionId: N }),
-  clearFormField: record({ actionId: 1 }, { actionId: N }),
-  draftForm: record({ actionId: 1, fieldId: "f", text: "t" }, { actionId: N, fieldId: S, text: S }),
+  dismissFormField: carried(record({ actionId: 1 }, { actionId: N })),
+  clearFormField: carried(record({ actionId: 1 }, { actionId: N })),
+  draftForm: carried(
+    record({ actionId: 1, fieldId: "f", text: "t" }, { actionId: N, fieldId: S, text: S }),
+  ),
   submitForm: answering(
     { draft: null },
     { draft: NS },
@@ -460,7 +470,7 @@ const ROWS = {
   closeExport: answering({}, {}),
   importText: answering({ text: "notes" }, { text: S }),
   cancelImport: answering({}, {}),
-  draftImport: record({ actionId: 1, text: "t" }, { actionId: N, text: S }),
+  draftImport: carried(record({ actionId: 1, text: "t" }, { actionId: N, text: S })),
   pressPermanentButton: record({ buttonId: 1 }, { buttonId: N }),
   completeStorageWrite: record(
     { actionId: 1, stored: true },
@@ -885,6 +895,11 @@ function casesOf(row: Row): Case[] {
           refuse(`${name} with ${field} of kind ${kind}`, { ...form.sample, [field]: value });
     }
     refuse(`${name} with an unknown key`, { ...form.sample, extra: 1 });
+    const observed = { ...form.sample, observe: { atMs: 0, media: [] } };
+    if (row.carries === true) {
+      admit(`${name} with an observation`, observed);
+      refuse(`${name} with a malformed observation`, { ...observed, observe: { atMs: -1 } });
+    } else refuse(`${name} with an observation`, observed);
   });
   for (const [kind, value] of OTHER_KIND)
     if (!top.includes(kind) && (kind !== "object" || row.forms === undefined))

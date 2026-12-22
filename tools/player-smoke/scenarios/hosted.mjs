@@ -95,6 +95,13 @@ export async function hostedPlayroomScenario(cdp) {
       '{"v":1,"value":1}',
       "The parent keeps the saved value",
     );
+    // A phone's pull to refresh, which this browser lacks, is off for the shown page only while a room stands (#7965).
+    const pulled = `getComputedStyle(document.documentElement).overscrollBehaviorY`;
+    assertEqual(
+      [await evaluate(cdp, `return ${pulled}`), await inFrame(cdp, frame, pulled)].join("|"),
+      "contain|contain",
+      "A finger moving down could load the page again in a room",
+    );
 
     // Export on the parent's page, as text, from the room's Settings; Escape closes it and Export has focus again.
     await inFrame(cdp, frame, `document.querySelector('[data-settings-trigger]').click()`);
@@ -231,6 +238,12 @@ export async function hostedPlayroomScenario(cdp) {
       "The sidebar's Exit wrote the session or saved data, or the parent showed a dialog",
     );
     assertEqual(roomDialogs.length, 0, "The room showed a dialog on the way out");
+    // Also after the parent's dialogs, whose stylesheet stays on the page.
+    assertEqual(
+      await evaluate(cdp, `return ${pulled}`),
+      "auto",
+      "The hallway lost the browser's pull to refresh",
+    );
     frame = await enter(cdp, "continue");
     await waitInFrame(
       cdp,
@@ -254,12 +267,7 @@ export async function hostedPlayroomScenario(cdp) {
     assertEqual(await frames(cdp), 0, "A held Enter opened the room again from the hallway");
     await enterKey(cdp, "keyDown");
     await enterKey(cdp, "keyUp");
-    await waitFor(
-      cdp,
-      `!!document.querySelector('iframe[data-room="ready"]')`,
-      15_000,
-      "A fresh Enter on the hallway's Continue did not open the room",
-    );
+    await roomReady(cdp, "A fresh Enter on the hallway's Continue did not open the room");
     frame = await playroomFrame(cdp);
     await waitInFrame(cdp, frame, `!!${choice("One point")}`);
 
@@ -413,12 +421,7 @@ export async function hostedPlayroomScenario(cdp) {
     );
     await wakeHallway(cdp);
     await evaluate(cdp, `document.querySelector('[data-restart-confirm-restart]').click()`);
-    await waitFor(
-      cdp,
-      `!!document.querySelector('iframe[data-room="ready"]')`,
-      15_000,
-      "Restart after a wake opened no room",
-    );
+    await roomReady(cdp, "Restart after a wake opened no room");
     frame = await playroomFrame(cdp);
     await waitInFrame(cdp, frame, `document.body.textContent.includes('This is visit 2.')`);
   });
@@ -595,12 +598,7 @@ export async function hostedRewindScenario(cdp) {
       `document.querySelector('[data-player-setting="debug-menu"]').click()`,
     );
     // Debug on goes on in the Debug room, whose Debug menu is on (95296 on #6151).
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Debug on did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Debug on did not go on in the Debug room", "debug");
     const frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -721,12 +719,7 @@ export async function hostedDebugRoomScenario(cdp) {
       frame,
       `document.querySelector('[data-player-setting="debug-menu"]').click()`,
     );
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Debug on did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Debug on did not go on in the Debug room", "debug");
     frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -808,12 +801,7 @@ export async function hostedDebugRoomScenario(cdp) {
       "Debug on did not ask again",
     );
     await evaluate(cdp, `document.querySelector('[data-overwrite-confirm-overwrite]').click()`);
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Overwrite did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Overwrite did not go on in the Debug room", "debug");
     frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -946,12 +934,7 @@ export async function hostedDebugRoomScenario(cdp) {
         "A frame that could not reach its parent does not show that the Tease could not open",
       );
       await evaluate(cdp, "document.querySelector('.tab-message-action button').click()");
-      await waitFor(
-        cdp,
-        `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-        15_000,
-        "Try again did not open the Debug room",
-      );
+      await roomReady(cdp, "Try again did not open the Debug room", "debug");
       assertEqual(
         JSON.stringify(opened),
         "[]",
@@ -1205,6 +1188,20 @@ async function withHostedServer(run, launch) {
 // is its frame's first view and takes `FIRST_VIEW_MS`, as the first wait after a page's load does (#5803).
 const unshown = new WeakMap();
 
+/**
+ * Waits until a room's frame is ready, of any room or of the Debug room (`room` "debug"). Opening a room loads the
+ * Playroom in a new frame, so it takes a load's limit; the parent page itself waits longer still (#7810).
+ */
+function roomReady(cdp, failure, room = null) {
+  const READY = `document.querySelector('iframe[data-room="ready"]')`;
+  return waitFor(
+    cdp,
+    room === null ? `!!${READY}` : `${READY}?.src.includes('room=${room}') === true`,
+    FIRST_VIEW_MS,
+    failure,
+  );
+}
+
 /** An execution context in the Playroom frame of the page, once it has one: a world of its own over the frame's DOM. */
 async function playroomFrame(cdp) {
   let frameId = null;
@@ -1336,12 +1333,7 @@ const frames = (cdp) => evaluate(cdp, "return document.querySelectorAll('iframe'
 async function enter(cdp, entry, failure = `The hallway did not offer ${entry}`, room = "normal") {
   await waitFor(cdp, `!!document.querySelector('${HALLWAY(entry, room)}')`, 15_000, failure);
   await physicalClick(cdp, HALLWAY(entry, room));
-  await waitFor(
-    cdp,
-    `!!document.querySelector('iframe[data-room="ready"]')`,
-    15_000,
-    `${failure}: its room did not open`,
-  );
+  await roomReady(cdp, `${failure}: its room did not open`);
   return playroomFrame(cdp);
 }
 
@@ -1508,6 +1500,65 @@ export async function hostedFrameReloadScenario(cdp, debugPort) {
       }
     });
   }
+}
+
+/**
+ * A chosen dark mode stays when the Playroom's page loads anew (#5896): the direct page's after a reload, and a hosted
+ * Playroom's in the frame the parent mounts next, as after an import, here at Continue after the parent's reload. A
+ * player who never chose sees the light default. The development preview, which binds the theme, keeps High contrast too.
+ */
+export async function themeModeKeptScenario(cdp, origin) {
+  const mode = "document.documentElement.dataset.playerTheme";
+  const control = "[data-theme-mode-control]";
+  const contrast = `document.querySelector('[data-player-setting="contrast"]')`;
+  await setViewport(cdp, 1440, 900);
+  // A reload's new document, not the old one still answering.
+  const reload = async () => {
+    await evaluate(cdp, "window.__beforeReload = true");
+    await cdp.call("Page.reload");
+    await waitFor(
+      cdp,
+      `!window.__beforeReload && !!document.querySelector('${control}')`,
+      15_000,
+      "No mode control after the reload",
+    );
+  };
+  try {
+    await navigate(cdp, `${origin}/player/?package=page-timed`);
+    await evaluate(cdp, `localStorage.removeItem("player-theme-mode")`);
+    await reload();
+    assertEqual(await value(cdp, mode), "light", "A player who never chose");
+    await physicalClick(cdp, control);
+    await waitFor(cdp, `${mode} === 'dark'`, 4_000, "The control did not switch to dark");
+    await reload();
+    assertEqual(await value(cdp, mode), "dark", "The direct page after a reload");
+    await evaluate(cdp, `localStorage.setItem("player-contrast", "high")`);
+    await navigate(cdp, `${origin}/player/?dev&package=page-timed`);
+    await waitFor(cdp, `!!document.querySelector('${control}')`, 15_000, "No preview mode control");
+    assertEqual(await value(cdp, mode), "dark", "The development preview's mode");
+    await physicalClick(cdp, "[data-settings-trigger]");
+    await waitFor(cdp, `!!${contrast}`, 8_000, "No contrast setting in the preview");
+    assertEqual(
+      await value(cdp, `${contrast}.value`),
+      "high",
+      "The development preview's contrast",
+    );
+  } finally {
+    await evaluate(
+      cdp,
+      `localStorage.removeItem("player-theme-mode"); localStorage.removeItem("player-contrast");`,
+    );
+  }
+  await withHostedServer(async (parent) => {
+    await navigate(cdp, `${parent}/?package=kept-session`);
+    let frame = await startKept(cdp);
+    assertEqual(await inFrame(cdp, frame, mode), "light", "A hosted player who never chose");
+    await inFrame(cdp, frame, `document.querySelector('${control}').click()`);
+    await waitInFrame(cdp, frame, `${mode} === 'dark'`, "The hosted control did not switch");
+    await cdp.call("Page.reload");
+    frame = await enter(cdp, "continue");
+    assertEqual(await inFrame(cdp, frame, mode), "dark", "The hosted Playroom's next frame");
+  });
 }
 
 /**

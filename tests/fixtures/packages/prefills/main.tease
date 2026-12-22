@@ -8,6 +8,7 @@ let count = askInteger "How many?", prefill: 3
 let when = askTime "When?", prefill: toTime("20:00")
 let pick = askChoice "Red", "Blue", prefill: "Blue"
 let afterButton = askText "After a button?", prefill: "Kept"
+timer async hidden 1 h { let inBlock = askText "Over a refusal?" }
 let refused = askInteger "A number first?"
 let afterRefusal = askText "After a refusal?", prefill: "Still"
 say "Done.", instant

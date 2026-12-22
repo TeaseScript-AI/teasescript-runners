@@ -135,7 +135,7 @@ The `xorshift32-v1` seed and serialized state must be non-zero unsigned 32-bit i
 - a valid non-zero seed produces the deterministic sequence of the versioned `xorshift32-v1` algorithm; a deliberate
   algorithm change uses a new algorithm version (ADR 0015) instead of changing the sequence under that identifier.
 
-The zero-state rule prevents the absorbing xorshift32 state in which every future state and output remains zero. It does not change the plan, runtime-snapshot, or checkpoint format version.
+The zero-state rule prevents the absorbing xorshift32 state in which every future state and output remains zero. It does not change the plan, runtime-snapshot, or checkpoint format version. A session started with a small seed draws a first value near 0, so a test whose claim rests on draws that differ between seeds takes its seeds from the whole range, 1 through 2^32 − 1, and not from 1 to 8 (#4334).
 
 ## Debug trace
 
@@ -183,7 +183,9 @@ returns the same snapshot, events, random state, and checkpoint with or without 
   property: its assignment or a change inside its value, a timer or media method for the timed properties, or a
   declaration or `showCamera` for all of it. A change does not depend on the version it replaces, except that a change
   inside a speaker property keeps the rest of it and each tagged photo joins the earlier ones. A compiled copy of one
-  value shares that value's record.
+  value shares that value's record. A record lists its causes in the order generated code read them: where the argument
+  of a method that changes its receiver holds a call that waits, the receiver is read after the wait, so its cause comes
+  after the argument's (#4846).
 - **Staging.** Records made while a `say` or a speaker declaration is staged commit or vanish with it, and they and the
   stage's rollback bookkeeping count toward the bounds meanwhile.
 - **Bounds.** At most 8,192 records or 8 MiB of accounted data (`RUNTIME_DEBUG_TRACE_LIMITS`), which drops the oldest

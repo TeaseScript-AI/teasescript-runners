@@ -15,6 +15,7 @@ of `src/ast.ts`, with the parser's diagnostics.
   - `say.ts`, `asks.ts`, `buttons-and-popups.ts`, `media.ts`, `timers.ts`, `storage.ts`, `tag-queries.ts`: commands.
   - `control-flow.ts`, `declarations.ts`: statements.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
+  - `finite-literals.ts`: the error of a number or duration literal that is not finite.
   - `tokens.ts`: token classes and delimiters.
   - `syntax-nodes.ts`: every node of a parsed tree, in one walk.
   - `diagnostic-codes.ts`, `diagnostic-log.ts`: the parser's diagnostics.

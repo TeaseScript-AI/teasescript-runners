@@ -8,7 +8,7 @@
 //   node tools/analysis-sites.mjs fields --packages DIR --package NAME|HASH --base DIR --head DIR
 //     [--deadline SECONDS] [--names]
 //   node tools/analysis-sites.mjs run --owner O --campaign C --base SHA --head SHA [--head-patch FILE] --packages DIR
-//     [--shards N] [--timeout DURATION] [--deadline SECONDS]
+//     [--shards N] [--timeout DURATION] [--deadline SECONDS] [--fresh-base]
 //   node tools/analysis-sites.mjs report --owner O MERGE_ID
 //
 // `count` prints one JSON row per package (of shard I of N, 0-based, by name), each made in a child process cut off

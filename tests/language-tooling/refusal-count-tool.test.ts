@@ -40,17 +40,19 @@ const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: ""\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
   part: {
     // (`("a".trim)(1)`: a computed callee as the source writes it, a grouped method of a shape no text takes, r4-519)
-    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet xs = [1]\nlet v = ("a".trim)(1)\nlet w = "w"\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(randomWeighted([{w: 1}], weight: w))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
+    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(("a".trim)(1))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
     "scenes/other.tease": 'say "scene"\n',
   },
-  argument: { "main.tease": "function f(x) {\n  return x\n}\nsay f(askChoice [])\nexit\n" },
-  asks: { "main.tease": `let x = askText(askChoice [])\nlet s = ${refusedExpression()}\nexit\n` },
+  argument: { "main.tease": 'function f(x) {\n  return x\n}\nsay f(askChoice [1, "a"])\nexit\n' },
+  asks: {
+    "main.tease": `let x = askText(askChoice [1, "a"])\nlet s = ${refusedExpression()}\nexit\n`,
+  },
   limit: {
     "main.tease": `global d: integer | string = ${refusedExpression("b")}, default: ${refusedExpression("c")}\nlet s = ${refusedExpression()}\n${"if true {\n".repeat(DEEP)}say "deep"\n${"}\n".repeat(DEEP)}exit\n`,
   },
@@ -73,8 +75,8 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.match(summary.stdout, /^a count at the analysis stage is a lower bound/m);
   const last = JSON.parse(summary.stdout.trim().split("\n").at(-1)!);
   // (each row's deadline, the default's, which the summary names)
-  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 120 s 9$/m);
-  assert.deepEqual(last.deadlines, { "120 s": 9 });
+  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 600 s 9$/m);
+  assert.deepEqual(last.deadlines, { "600 s": 9 });
   // four traces are the route's own, four forced past the screen; the deep one ends at the limit, not completed
   assert.deepEqual(
     [last.packages, last.planned, last.clean, last.before, last.traceSources, last.traces.limit],
@@ -88,9 +90,8 @@ test("the refusal count gives packages per sentence and form, past a refused con
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,
-    "this call expression | callExpression randomWeighted": 1,
     "this ask | interactionExpression askForm": 1,
-    "this ask | interactionExpression askText prefill stringLiteral": 1,
+    "this ask | interactionExpression askText prefill numberLiteral": 1,
     [REFUSED_KEY]: 4,
     "a store into a play's own name inside its block | assignmentStatement": 1,
     "this written type | globalStatement": 1,
@@ -107,8 +108,8 @@ test("the refusal count gives packages per sentence and form, past a refused con
   for (const key of [
     "an operand its instruction does not take | playMediaStatement volume",
     "an operand its instruction does not take | interactionExpression askChoice.text",
-    "a choice without buttons | interactionExpression askChoice in callExpression (author function) argument",
-    "a choice without buttons | interactionExpression askChoice in interactionExpression askText.question",
+    "this ask | interactionExpression askChoice in callExpression (author function) argument",
+    "this ask | interactionExpression askChoice in interactionExpression askText.question",
   ])
     assert.equal(last.stops[key], 1, key);
   assert.ok(
@@ -120,7 +121,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
       "   ≥ 1 | an operand its instruction does not take | playMediaStatement volume (answers)",
     ),
   );
-  assert.ok(lines.includes("     1 | this call expression | callExpression randomWeighted"));
+  assert.ok(lines.includes("     1 | this call expression | callExpression (computed callee)"));
   assert.ok(lines.includes("     1 | this written type | switchStatement part (syntax)"));
   // no package's name unless asked
   assert.ok(lines.includes("stopped before the analysis (the compiler's own errors): 1"));
@@ -166,7 +167,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
     ),
   );
   assert.ok(
-    compared.includes("     1 |      0 | this call expression | callExpression randomWeighted"),
+    compared.includes("     1 |      0 | this call expression | callExpression (computed callee)"),
   );
   assert.match(
     compared.join("\n"),
@@ -176,7 +177,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.ok(compared.includes("packages whose refusals differ: 4"));
   assert.ok(
     compared.includes(
-      "packages per deadline (a package child's CPU time): base 120 s 9; head 120 s 7, not recorded 1",
+      "packages per deadline (a package child's CPU time): base 600 s 9; head 600 s 7, not recorded 1",
     ),
   );
   assert.ok(
@@ -754,7 +755,7 @@ test("--modes: each mode's answer on the route, and each pair's transition count
         work: { factor: 2, measured: 0, unmeasured: 1, beyond: [] },
       },
       lines: [
-        `packages per deadline (a package child's CPU time): base 120 s 1; head ${DEADLINE} s 1`,
+        `packages per deadline (a package child's CPU time): base 600 s 1; head ${DEADLINE} s 1`,
       ],
     },
   ];
@@ -796,9 +797,9 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   // parameter without a written type, then two loads of one key, whose refusal ends what the analysis can go on with)
   const SOURCES = {
     "zg-two":
-      'playAudio(volume: "loud", file: null)\nlet c = askChoice []\nfunction f(n: integer) {\n  return n\n}\nfunction g(u) {\n  say f(u)\n}\ng("x")\nexit\n',
+      'playAudio(volume: "loud", file: null)\nlet shape = { name: { type: "text" } }\nlet c = askForm "Q", fields: shape\nfunction f(n: integer) {\n  return n\n}\nfunction g(u) {\n  say f(u)\n}\ng("x")\nexit\n',
     "zg-behind":
-      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askChoice []\nexit\n',
+      'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
     // (operands held by a kind outside their domain, the function's own `null` and not its parameter's `true`, beside
@@ -842,7 +843,9 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   );
   const PLACE =
     "a check or a diagnostic at a function's parameter or result without a written type";
-  const CHOICE = "a choice without buttons";
+  const CHOICE = "this ask";
+  const FORM = "a form's fields the analysis does not list";
+  const fields = at("zg-two", "fields: shape");
   const DERIVED = "a diagnostic that depends on an answer taken from a function's transfers";
   const relayed = SOURCES["zg-two"].indexOf("f(u)") + "f(".length;
   // (a play's volume has a row since #5691: a written text is held by its kind)
@@ -860,9 +863,10 @@ test("--gates: each gate the analysis meets in source order, the first held gate
         because: LOUD,
       },
       {
-        sentence: CHOICE,
+        sentence: FORM,
         stage: "answers",
-        ...at("zg-two", "askChoice []"),
+        ...fields,
+        start: fields.start + "fields: ".length,
         order: 1,
         lift: "held",
       },
@@ -929,7 +933,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       {
         sentence: CHOICE,
         stage: "answers",
-        ...at("zg-behind", "askChoice []"),
+        ...at("zg-behind", 'askChoice [1, "a"]'),
         order: 0,
         first: true,
         lift: "held",
@@ -956,12 +960,17 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const summary = run(["summary", join(folder, "base.jsonl")]);
   assert.equal(summary.status, 0, summary.stderr);
   const last = JSON.parse(summary.stdout.trim().split("\n").at(-1)!);
-  assert.equal(last.stops[`${CHOICE} | interactionExpression askChoice`], 1);
+  assert.equal(
+    last.stops[
+      `${CHOICE} | interactionExpression askChoice in interactionExpression askText.question`
+    ],
+    1,
+  );
   assert.ok(!Object.keys(last.stops).some((key) => key.startsWith(PLACE)));
   assert.equal(last.gates.packages[`${PLACE} (publication)`], 1);
   // (zg-two's and zg-behind's pairs; zh-held adds its own)
   for (const [pair, packages] of Object.entries({
-    [`${OPERAND} (answers) → ${CHOICE} (answers)`]: 1,
+    [`${OPERAND} (answers) → ${FORM} (answers)`]: 1,
     [`${OPERAND} (answers) → ${DERIVED} (publication)`]: 1,
     [`${CHOICE} (answers) → ${PLACE} (publication)`]: 1,
     [`${CHOICE} (answers) → ${KEYS} (publication)`]: 1,
@@ -1060,6 +1069,13 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   );
   assert.ok(lines.includes(`     1 | ${PLACE} (publication)`), compared.stdout);
   assert.ok(lines.includes(`     1 | ${DERIVED} (publication) | held → checked`), compared.stdout);
+  // (each package that moved by its hash, with the held gates that left: one alone, the others' lists cut or emptied)
+  const moved = createHash("sha256").update("zh-held").digest("hex").slice(0, 12);
+  const left = lines.filter((line) => line.startsWith(`${moved} | held gates | `));
+  assert.equal(left.length, 1, compared.stdout);
+  assert.ok(left[0]!.endsWith(`| 1 → 0 | - gate ${DERIVED} (publication) ×1`), left[0]);
+  const alike = run(["compare", join(folder, "base.jsonl"), join(folder, "base.jsonl")]);
+  assert.match(alike.stdout, /\n## packages that moved: .*\npackages that did not move: \d+\n/);
   assert.doesNotMatch(summary.stdout + compared.stdout, /z[fghrs]-/);
   // a self-comparison moves nothing, where two gates of one sentence share a site lifted apart (a site's diagnostics);
   // of a site's gates that do not cancel, a rest that pairs one way moves, any other is ambiguous
@@ -1252,7 +1268,7 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
       /holds no package$/m,
     ],
     [casesOf("[]"), /: it holds no case$/m],
-    [casesOf('{"name":"zq-a"}'), /: it is no JSON array$/m],
+    [casesOf('{"name":"zq-a"}'), /: a case file is a JSON array of cases\.$/m],
     [casesOf("[{"), /^refusal-count: cannot read .* as JSON \(SyntaxError\)$/m, true],
     [
       casesOf(JSON.stringify([one("zq-a", [file]), one("zq-a", [file])])),
@@ -1261,9 +1277,10 @@ test("a folder of links to packages, or a cases file of them, counts as the pack
     [casesOf(JSON.stringify([one("zq-a", [file, file])])), /: case 0 has a path twice$/m],
     [
       casesOf(JSON.stringify([one("zq-a", "main.tease")])),
-      /: case 0 has no list of files of \{ path, source \}$/m,
+      /: case 0 has not exactly one of a source and files of \{ path, source \}\.$/m,
     ],
-    [casesOf(JSON.stringify([{ files: [file] }])), /: case 0 has no string name$/m],
+    [casesOf(JSON.stringify([{ files: [file] }])), /: case 0 has no name\.$/m],
+    [["--hash-nmaes", ...casesOf("[]")], /^refusal-count: count does not take --hash-nmaes$/m],
   ] as const) {
     for (const mode of compared ? [["count"], ["compare", "--modes"]] : [["count"]]) {
       const at = `${mode[0]} ${given.join(" ")}`;
@@ -1303,7 +1320,11 @@ test("a warning where the route plans past a gate is counted by code, kind and g
   assert.equal(counted.status, 0, counted.stderr);
   const KEY = "TSV078 | checker lacks a rule | this case";
   // (one row per line, each with `name` and `route`: the tool's header)
-  const rows: { name: string; route: Record<string, unknown> }[] = counted.stdout
+  const rows: {
+    name: string;
+    route: Record<string, unknown>;
+    warnings?: Record<string, number>;
+  }[] = counted.stdout
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
@@ -1320,7 +1341,9 @@ test("a warning where the route plans past a gate is counted by code, kind and g
   writeFileSync(
     base,
     rows
-      .map(({ route: { runChecks: _, ...route }, ...row }) => JSON.stringify({ ...row, route }))
+      .map(({ route: { runChecks: _, ...route }, ...row }) =>
+        JSON.stringify({ ...row, route, warnings: {} }),
+      )
       .join("\n"),
   );
   const summarized = run(["summary", head]);
@@ -1337,6 +1360,31 @@ test("a warning where the route plans past a gate is counted by code, kind and g
     compared.stdout,
     new RegExp(`\\n {5}0 \\| {6}1 \\| ${KEY.replaceAll("|", "\\|")}\\n`),
   );
+  // each package that moved names the warnings it gained, by code and sentence; the other is counted
+  const warnings = Object.entries(rows[0]!.warnings!);
+  assert.deepEqual(
+    warnings.map(([warning, n]) => [warning.slice(0, 7), n]),
+    [
+      ["TSV065 ", 1],
+      ["TSV078 ", 1],
+    ],
+  );
+  const hash = createHash("sha256").update("zw-case").digest("hex").slice(0, 12);
+  const lines = compared.stdout.split("\n");
+  assert.ok(
+    lines.includes(
+      `${hash} | route, warnings | plan → plan | - | ${warnings.map(([warning]) => `+ warning ${warning} ×1`).join("; ")}`,
+    ),
+    compared.stdout,
+  );
+  assert.ok(lines.includes("packages that did not move: 1"), compared.stdout);
+  // a side counted before rows held warnings is read, and named as not compared in them
+  const earlier = join(folder, "earlier.jsonl");
+  writeFileSync(earlier, rows.map(({ warnings: _, ...row }) => JSON.stringify(row)).join("\n"));
+  const old = run(["compare", earlier, head]);
+  assert.equal(old.status, 0, old.stderr);
+  assert.match(old.stdout, /\n## packages that moved: .*\(warnings not compared in 2 packages, /);
+  assert.match(old.stdout, /\npackages that did not move: 2\n/);
 });
 
 test("--function: each mode's answers and each gate by the function their site stands in, named where --function takes it, in summary and compare (#7095)", (t) => {
@@ -1348,7 +1396,7 @@ test("--function: each mode's answers and each gate by the function their site s
     "zf-errors":
       'global function helperOne(x) {\n  let n: integer = "x"\n  return x\n}\nfunction zOther(y) {\n  let m: integer = "y"\n  return y\n}\nlet t: integer = "z"\nsay helperOne(1)\nsay zOther(2)\nexit\n',
     "zf-choice":
-      "global function helperTwo(x) {\n  let c = askChoice []\n  return c\n}\nsay helperTwo(1)\nexit\n",
+      'global function helperTwo(x) {\n  let c = askText(askChoice [1, "a"])\n  return c\n}\nsay helperTwo(1)\nexit\n',
     "zf-nested":
       "global function helperThree(x) {\n  function zInner(y) {\n    return y\n  }\n  return x\n}\nsay helperThree(1)\nexit\n",
   };
@@ -1382,11 +1430,11 @@ test("--function: each mode's answers and each gate by the function their site s
     "helperOne | error TSV041",
     "another function | error TSV041",
     "(top level) | error TSV041",
-    "helperTwo | refused: a choice without buttons",
+    "helperTwo | refused: this ask",
     "another function | error TSV016",
   ])
     assert.deepEqual(byFunction.modes[key], pairs, key);
-  assert.deepEqual(byFunction.gates["helperTwo | a choice without buttons (answers) | held"], {
+  assert.deepEqual(byFunction.gates["helperTwo | this ask (answers) | held"], {
     sites: 1,
     packages: 1,
   });
@@ -1419,12 +1467,233 @@ test("--function: each mode's answers and each gate by the function their site s
   for (const line of [
     "     4 |      0 |      1 |      0 | helperOne | error TSV041",
     "     0 |     12 |      0 |      1 | (no function list) | error TSV041",
-    "     4 |      4 |      1 |      1 | helperTwo | refused: a choice without buttons",
+    "     4 |      4 |      1 |      1 | helperTwo | refused: this ask",
   ])
     assert.ok(compared.stdout.split("\n").includes(line), `${line}\n${compared.stdout}`);
   for (const mode of ["summary", "compare"]) {
     const refused = run([mode, "--function", ",", rows, ...(mode === "compare" ? [rows] : [])]);
     assert.deepEqual([refused.status, refused.stdout], [2, ""], mode);
     assert.match(refused.stderr, /--function takes NAMES/);
+  }
+});
+
+test("--uses: each gate's use, function, declarations and parameter, the node at a span its wrapper shares the value's, in summary and compare (#7739)", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  // (a written union read as an argument, whose `positionalArgument` has its span; an add alone as a statement, whose
+  // `expressionStatement` has the call's; `x` read as a button's label and in a form's argument, a part of the
+  // parser's tree without a `kind`)
+  const source =
+    'function f(x) {\n  say "${x}"\n  showButton x\n  let b = askForm "q", fields: x\n  x = 1\n  return x\n}\nfunction g(y: number | string): number | string {\n  return y\n}\nlet v: number | string = 1\nf(v)\nlet w = g(v)\nlet ys: list = [1]\nys.add("a")\nlet xs = [1]\nxs.zMethod(zArgument: v)\nexit\n';
+  const packages = packagesIn(join(folder, "packages"), { "zu-uses": { "main.tease": source } });
+  assert.deepEqual(run(["count", "--uses", "--packages", packages]).status, 2);
+  const counted = run(["count", "--gates", "--uses", "--packages", packages]);
+  assert.equal(counted.status, 0, counted.stderr);
+  const met: { start: number; use: unknown }[] = JSON.parse(counted.stdout.trim()).gates.met;
+  const at = (text: string, from = 0) =>
+    met.find((gate) => gate.start === source.indexOf(text, from))?.use;
+  const union = [{ kind: "let", type: "number | string" }];
+  assert.deepEqual(at("v)\nlet w"), {
+    node: "identifier",
+    at: "author function f argument #1",
+    function: null,
+    declared: union,
+    parameter: {
+      type: null,
+      uses: [
+        "${…}",
+        "showButtonStatement .label",
+        "interactionExpression .formArguments.value",
+        "assignment target =",
+        "return value (untyped result)",
+      ],
+    },
+  });
+  assert.deepEqual(at("g(v)\nlet"), {
+    node: "callExpression",
+    at: "let initializer (no type)",
+    function: null,
+    declared: [{ kind: "result", type: "number | string" }],
+  });
+  assert.deepEqual(at('ys.add("a")'), {
+    node: "callExpression",
+    at: "expressionStatement .expression",
+    function: null,
+  });
+  assert.deepEqual(at("y\n}"), {
+    node: "identifier",
+    at: "return value (typed result)",
+    function: "g",
+    declared: [{ kind: "parameter", type: "number | string" }],
+  });
+  const rows = join(folder, "rows.jsonl");
+  writeFileSync(rows, counted.stdout);
+  const key = (name: string) =>
+    `this read of a written union (answers) | held | in (top level) | author function ${name} argument #1 | declared let number|string | parameter untyped`;
+  const summary = run(["summary", "--function", "f", rows]);
+  assert.equal(summary.status, 0, summary.stderr);
+  assert.deepEqual(JSON.parse(summary.stdout.trim().split("\n").at(-1)!).uses.keys[key("f")], {
+    sites: 1,
+    packages: 1,
+  });
+  const unnamed = run(["summary", rows]).stdout;
+  assert.ok(unnamed.split("\n").includes(`     1 |      1 | ${key("another function")}`));
+  // (a method's and its named argument's names are the package's)
+  assert.match(unnamed, /\| \.\(name\) argument \(name\): \|/);
+  assert.doesNotMatch(unnamed, /zMethod|zArgument/);
+  // compare: a base counted without --uses has its gates counted without one
+  const base = join(folder, "base.jsonl");
+  const row = JSON.parse(counted.stdout);
+  for (const gate of row.gates.met) delete gate.use;
+  writeFileSync(base, JSON.stringify(row));
+  const compared = run(["compare", base, rows]);
+  assert.equal(compared.status, 0, compared.stderr);
+  assert.ok(
+    compared.stdout.includes(
+      `gates without one: base ${met.length}, head 0; keys alike on both sides: 0)`,
+    ),
+  );
+  assert.ok(
+    compared.stdout
+      .split("\n")
+      .includes(`     0 |      1 |      0 |      1 | ${key("another function")}`),
+  );
+});
+
+test("a comparison in which no package was analysed on either side says so and exits 1, one with some counts them; a case's host values, its own or a domain file's, are given to its compile (#7593)", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const write = (name: string, text: string) => {
+    writeFileSync(join(folder, name), text);
+    return join(folder, name);
+  };
+  const reading = (name: string, more: { globals?: string[]; inputs?: unknown[] } = {}) => ({
+    name,
+    source: `let n: integer = ${name}\nsay n\nexit\n`,
+    ...more,
+  });
+  const domain = write("domain.json", JSON.stringify([{ globals: { fed: 1 } }]));
+  const cases = write(
+    "cases.json",
+    JSON.stringify([
+      reading("fed"),
+      reading("listed", { globals: ["listed"] }),
+      reading("own", { inputs: [{ globals: { own: 1 } }] }),
+      { name: "called", source: "say pick(2)\nexit\n", hostFunctions: { pick: "argument" } },
+      reading("undeclared", { globals: ["fed"] }),
+    ]),
+  );
+  const count = (...args: readonly string[]) => {
+    const counted = run(["count", "--cases", cases, ...args]);
+    assert.equal(counted.status, 0, counted.stderr);
+    return counted.stdout;
+  };
+  const outcomes = (rows: string) =>
+    Object.fromEntries(
+      rows
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .map(({ name, reached, route }) => [name, reached ?? route.outcome]),
+    );
+  const fed = count("--domain", domain, "--modes");
+  const plans = { called: "plan", listed: "plan", own: "plan" };
+  assert.deepEqual(outcomes(fed), { ...plans, fed: "plan", undeclared: false });
+  const unfed = count();
+  assert.deepEqual(outcomes(unfed), { ...plans, fed: false, undeclared: false });
+  const [fedRows, unfedRows] = [write("fed.jsonl", fed), write("unfed.jsonl", unfed)];
+  const some = run(["compare", unfedRows, unfedRows]);
+  assert.equal(some.status, 0, some.stderr);
+  assert.match(some.stdout, /^packages analysed on neither side, so not compared: 2 of 5$/m);
+  // (a pair of modes needs the packages' own options: the domain file the count had)
+  const modes = run(["compare", "--modes", "--cases", cases, "--domain", domain, fedRows, fedRows]);
+  assert.equal(modes.status, 0, modes.stdout + modes.stderr);
+  const { modes: counts } = JSON.parse(modes.stdout.trim().split("\n").at(-1)!);
+  assert.deepEqual(
+    [counts.transitions, counts.work.measured, counts.unreached],
+    [{ "plan → plan, alike": 16, "errors → errors, analysed on neither side": 4 }, 16, 4],
+  );
+  const stopped = (rows: string, names: readonly string[]) =>
+    rows
+      .trim()
+      .split("\n")
+      .filter((line) => names.includes(JSON.parse(line).name))
+      .join("\n");
+  // (stopped before the analysis, or a child that ended before it gave a row)
+  const none = write(
+    "none.jsonl",
+    `${stopped(unfed, ["fed", "undeclared"])}\n{"name":"gone","route":{"outcome":"exit 3"}}\n`,
+  );
+  const nothing = run(["compare", none, none]);
+  assert.equal(nothing.status, 1, nothing.stdout);
+  assert.match(nothing.stdout, /^NOTHING WAS COMPARED: none of the 3 packages was analysed/m);
+});
+
+test("count --hash-names: a row holds no name or text of its package in any field, and summary and compare read it as they read a plain one (#7593)", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  // (each name and text of the packages' own holds `zq`: a folder, a file, a function, a parameter, a member, a variable
+  // and a form's field; one meets gates in a function, one plans with a check)
+  const packages = packagesIn(join(folder, "packages"), {
+    "zq-gates": {
+      "main.tease":
+        'function zqAdds(zqValue) {\n  let zqList = []\n  zqList.add(zqValue)\n  say zqValue.zqMember.zqDeep\n  return zqList\n}\nlet a = zqAdds("a")\nlet b = zqAdds(zqValue: 1)\nexit\n',
+      "scenes/zq-scene.tease": 'let zqForm = askForm "q", fields: {}\nexit\n',
+    },
+    // (a quote in a comment of a warned operand, before a period: the message quotes it)
+    "zq-comment": {
+      "main.tease":
+        'function zqF(x) {\n  say (x /* \' zqSecret. */ + 1).zqField\n  return x\n}\nlet a = zqF(1)\nlet b = zqF("test")\nexit\n',
+    },
+    "zq-plan": {
+      "main.tease":
+        'let zqForm = askForm "q", fields: {zqField: askText "x"}\nsay zqForm.zqField\nexit\n',
+    },
+  });
+  const count = (...args: readonly string[]) => {
+    const counted = run(["count", "--modes", "--gates", "--uses", "--packages", packages, ...args]);
+    assert.equal(counted.status, 0, counted.stderr);
+    const file = join(folder, `rows${args.join("")}.jsonl`);
+    writeFileSync(file, counted.stdout);
+    const rows = counted.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    return { file, text: counted.stdout, rows };
+  };
+  const [plain, hashed] = [count(), count("--hash-names")];
+  // (not vacuous: a plain row holds them in its sites' functions, uses, refusals and checks)
+  for (const held of ["zqAdds", ".zqDeep", "'zqField'", "scenes/zq-scene.tease"])
+    assert.ok(plain.text.includes(held), held);
+  assert.doesNotMatch(hashed.text, /zq|\.tease/i);
+  assert.ok(plain.rows.some(({ warnings = {} }) => Object.keys(warnings).length > 0));
+  for (const { warnings = {} } of plain.rows)
+    assert.doesNotMatch(Object.keys(warnings).join(), /zq/);
+  assert.deepEqual(
+    hashed.rows.map(({ name }) => name).sort(),
+    ["zq-comment", "zq-gates", "zq-plan"]
+      .map((name) => createHash("sha256").update(name).digest("hex").slice(0, 12))
+      .sort(),
+  );
+  for (const row of hashed.rows) {
+    const { hashed: mark, ...fields } = row;
+    assert.equal(mark, true);
+    const own = plain.rows.find(({ digest }) => digest === row.digest);
+    assert.deepEqual(Object.keys(fields).sort(), Object.keys(own).sort());
+  }
+  // (the same counts, a gate's use and a package's hash included)
+  const summaries = [plain, hashed].map(({ file }) => run(["summary", file]).stdout);
+  assert.equal(summaries[0], summaries[1]);
+  const compared = run(["compare", "--modes", "--packages", packages, hashed.file, hashed.file]);
+  assert.equal(compared.status, 0, compared.stdout + compared.stderr);
+  assert.match(compared.stdout, /= 12 pairs, 0 undecided; .*: base 0, head 0$/m);
+  for (const [args, message] of [
+    [["compare", plain.file, hashed.file], /some rows are of count --hash-names and some are not/],
+    [["count", "--names", "--hash-names", "--packages", packages], /one of --names and --hash-/],
+    [["count", "--packages", packages, "--packages", folder], /--packages is given twice/],
+  ] as const) {
+    const refused = run(args);
+    assert.deepEqual([refused.status, refused.stdout], [2, ""], args.join(" "));
+    assert.match(refused.stderr, message);
   }
 });

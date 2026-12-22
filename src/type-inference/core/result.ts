@@ -1,11 +1,12 @@
 import type { StoredCalendarDuration } from "../../duration.js";
-import type { Expression, FunctionDeclaration, FunctionParameter } from "../../ast.js";
+import type { Expression, FunctionDeclaration, FunctionParameter, Statement } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
 import type { ConversionName } from "../../language-facts.js";
 import type { TypePlan } from "../../plan/model.js";
 import type { StartValueOwner, StartValueUse } from "../../start-value-rules.js";
 import type { ValueKind } from "../../values/value-kinds.js";
 import type { PlaceId, SourceSite, TypeTerm } from "../graph.js";
+import type { LiteralCellSubject } from "./messages/literal-cells.js";
 import {
   firstContext,
   ownContext,
@@ -460,15 +461,34 @@ export interface WrittenTypeError {
 /**
  * A check that owes the runtime nothing (#1072): a known value outside the domain its use
  * takes, which the runtime would reject as it does, or a fact no run can change. An error, or a warning with no runtime
- * check (`warning`); never an obligation. Its rule names what its sentence says.
+ * check (`warning`); never an obligation. Its rule names what its sentence says. An error names the code it is a fault
+ * of (`at`), which its site may stand inside: a word or a pattern is no expression.
  */
-export interface StaticDiagnostic {
-  readonly class: "compile-error" | "warning";
+export type StaticDiagnostic = StaticError | StaticWarning;
+
+interface StaticError {
+  readonly class: "compile-error";
   readonly kind: "static";
   readonly code: CoreCode;
   readonly site: SourceSite;
-  readonly rule: StaticRule;
+  /** `undefined` where the source the analysis read holds no such code: it then counts as code that may run. */
+  readonly at: Expression | Statement | undefined;
+  readonly rule: StaticErrorRule;
 }
+
+interface StaticWarning {
+  readonly class: "warning";
+  readonly kind: "static";
+  readonly code: CoreCode;
+  readonly site: SourceSite;
+  readonly rule: StaticWarningRule;
+}
+
+type StaticWarningRule = Extract<
+  StaticRule,
+  { readonly rule: "literal-cell" | "empty-range" | "unused-fallback" | "empty-prefill" }
+>;
+export type StaticErrorRule = Exclude<StaticRule, StaticWarningRule>;
 
 /** The rule of a `StaticDiagnostic`, with the facts its sentence names. */
 export type StaticRule =
@@ -495,8 +515,8 @@ export type StaticRule =
   | { readonly rule: "element-read"; readonly message: string }
   /** V30 §16 (#2590): a change of a value no variable holds, lost with it: its sentence. */
   | { readonly rule: "changed-copy"; readonly message: string }
-  /** V30 §12 (#5758): a literal's cell whose value may be of another kind than its literal holds there: its sentence. */
-  | { readonly rule: "literal-cell"; readonly message: string }
+  /** V30 §12 (#5758): a literal's cell whose value may be of another kind than its literal holds there (`literalCellMessage`). */
+  | ({ readonly rule: "literal-cell" } & LiteralCellSubject)
   /** A `repeat` count whose known value is no whole number of at least 0 (`loop-rules.ts`). */
   | { readonly rule: "repeat-count"; readonly value: number }
   /** V30 §16: a `removeAt` position whose known value is negative, a position no list has: today's sentence. */
@@ -508,15 +528,16 @@ export type StaticRule =
   | { readonly rule: "length"; readonly code: "TSV010" | "TSV011"; readonly message: string }
   /** A known value a play's option cannot have (`check-result/media-values.ts`): today's checker's sentence. */
   | { readonly rule: "media"; readonly message: string }
+  /** V30 §41: a script query's `from:` pattern that is no package path or glob (`check-result/query-from.ts`). */
+  | { readonly rule: "from-path"; readonly pattern: string; readonly problem: string }
   /**
-   * V30 §41: a script query's `from:` pattern that is no package path or glob (`problem`), names no file of the project,
-   * or names only files of declarations (`check-result/query-from.ts`).
+   * V30 §41: a script query's `from:` pattern that names no file of the project, or only files of declarations: a
+   * list's, or the one a `goto tagged` or `call tagged` picks from (`check-result/query-from.ts`).
    */
   | {
-      readonly rule: "query-from";
+      readonly rule: "from-list" | "from-transfer";
       readonly pattern: string;
-      readonly reason: "malformed" | "no file" | "declarations only";
-      readonly problem: string | null;
+      readonly reason: "no file" | "declarations only";
     }
   /**
    * V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`), or one of a package with
@@ -562,6 +583,11 @@ export type StaticRule =
         readonly index: string | null;
       } | null;
     }
+  /**
+   * V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank text prefill (`emptyLiteralPrefill`), an ordinary
+   * warning: the field opens empty.
+   */
+  | { readonly rule: "empty-prefill"; readonly name: string; readonly empty: "null" | "blank text" }
   /**
    * ADR 0021 rule 6.2, "two loads that declare different types are an error that names both": a load's declared type
    * (`declared`), and the earlier load's (`earlier`, at `at`, of the file `path` where that is another one).

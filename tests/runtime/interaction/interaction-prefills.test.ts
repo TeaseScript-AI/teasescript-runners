@@ -168,29 +168,9 @@ test("a prefill the compiler knows is wrong is a compile error that names the fi
       "The prefill of importText must be text, not a whole number (integer). Write it as text: 'prefill: \"10\"'.",
     ],
     [
-      'let answer = importText(title: "Notes", prefill: " ")\nexit',
-      "TSV039",
-      "The prefill of importText must contain a non-whitespace character. Remove 'prefill:' to start with an empty field.",
-    ],
-    [
       "let answer = askText prefill: value * 2\nexit",
       "TSV039",
       "The prefill of askText must be text. Write it as text with interpolation: 'prefill: \"${...}\"'.",
-    ],
-    [
-      'let answer = askText "Name?", prefill: "  "\nexit',
-      "TSV039",
-      "The prefill of askText must contain a non-whitespace character. Remove 'prefill:' to start with an empty field.",
-    ],
-    [
-      'let answer = askText prefill: ""\nexit',
-      "TSV039",
-      "The prefill of askText must contain a non-whitespace character. Remove 'prefill:' to start with an empty field.",
-    ],
-    [
-      "let answer = askText prefill: null\nexit",
-      "TSV039",
-      "The prefill of askText must be text, not null. Remove 'prefill:' to start with an empty field.",
     ],
     [
       'let answer = askNumber "How many?", prefill: "10"\nexit',

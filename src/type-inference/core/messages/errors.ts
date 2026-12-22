@@ -992,8 +992,9 @@ export function errorSentence(
       // (as today's: a field that takes some kinds names every kind of the value, a text field the first it cannot show)
       if (rule.takes === "text list" && rule.list)
         return `${operandRule(rule, text)}, but its elements are ${plural(kinds)}.`;
+      // (V30 §37, #4299: storing `null` into `alias` is a compile error whose fix is `""`)
       if (rule.takes !== "text")
-        return `${operandRule(rule, text)}, but this is ${described(kinds)}.`;
+        return `${operandRule(rule, text)}, but this is ${described(kinds)}.${rule.field === "alias" && kinds.includes("null") ? ' Use text, or "" for no alias.' : ""}`;
       const kind = known(kinds)[0];
       const value = kind === undefined ? "a value" : VALUE_KINDS[kind].description;
       const field = `the speaker's ${rule.field}`;

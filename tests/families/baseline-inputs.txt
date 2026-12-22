@@ -5,7 +5,6 @@ src/angle.ts
 src/argument-kind-rules.ts
 src/argument-rules.ts
 src/ask-options.ts
-src/ast-validation.ts
 src/ast.ts
 src/authored-presentation.ts
 src/builtin-call-checks.ts
@@ -74,6 +73,7 @@ src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
+src/parser/finite-literals.ts
 src/parser/literals.ts
 src/parser/media.ts
 src/parser/say.ts
@@ -215,6 +215,7 @@ src/type-inference/core/admission/literals/decided-kinds.ts
 src/type-inference/core/admission/literals/elements.ts
 src/type-inference/core/admission/literals/join.ts
 src/type-inference/core/admission/literals/mixed-sentence.ts
+src/type-inference/core/admission/literals/reserve.ts
 src/type-inference/core/admission/literals/stores.ts
 src/type-inference/core/admission/message-text.ts
 src/type-inference/core/admission/model.ts
@@ -235,10 +236,12 @@ src/type-inference/core/backend.ts
 src/type-inference/core/budget.ts
 src/type-inference/core/carriers.ts
 src/type-inference/core/charged-iteration.ts
+src/type-inference/core/check-result/argument-values.ts
 src/type-inference/core/check-result/call-items.ts
 src/type-inference/core/check-result/call-shapes.ts
 src/type-inference/core/check-result/changed-copies.ts
 src/type-inference/core/check-result/check-result.ts
+src/type-inference/core/check-result/choice-buttons.ts
 src/type-inference/core/check-result/chosen-check.ts
 src/type-inference/core/check-result/conversion-operands.ts
 src/type-inference/core/check-result/diagnostic-sites.ts
@@ -254,6 +257,7 @@ src/type-inference/core/check-result/known-arguments.ts
 src/type-inference/core/check-result/known-durations.ts
 src/type-inference/core/check-result/lengths.ts
 src/type-inference/core/check-result/literal-cell-checks.ts
+src/type-inference/core/check-result/literal-cell-forms.ts
 src/type-inference/core/check-result/literal-cell-rule.ts
 src/type-inference/core/check-result/media-values.ts
 src/type-inference/core/check-result/message-text.ts
@@ -263,9 +267,11 @@ src/type-inference/core/check-result/observations.ts
 src/type-inference/core/check-result/operand-errors.ts
 src/type-inference/core/check-result/otherwise.ts
 src/type-inference/core/check-result/own-handles.ts
+src/type-inference/core/check-result/parked-faults.ts
 src/type-inference/core/check-result/per-call-stores.ts
 src/type-inference/core/check-result/query-from.ts
 src/type-inference/core/check-result/reached.ts
+src/type-inference/core/check-result/reserved-cells.ts
 src/type-inference/core/check-result/ruled-out-selections.ts
 src/type-inference/core/check-result/runtime-plan.ts
 src/type-inference/core/check-result/settled-receivers.ts
@@ -298,7 +304,6 @@ src/type-inference/core/consumers/operations/signatures.ts
 src/type-inference/core/consumers/operations/uses.ts
 src/type-inference/core/consumers/reports/diagnostics.ts
 src/type-inference/core/consumers/reports/expected.ts
-src/type-inference/core/consumers/reports/left-out.ts
 src/type-inference/core/consumers/reports/origins.ts
 src/type-inference/core/consumers/reports/proved.ts
 src/type-inference/core/consumers/reports/warnings.ts
@@ -360,6 +365,7 @@ src/type-inference/core/flow-graph/keys.ts
 src/type-inference/core/flow-graph/literals.ts
 src/type-inference/core/flow-graph/live-paths.ts
 src/type-inference/core/flow-graph/liveness.ts
+src/type-inference/core/flow-graph/may-run.ts
 src/type-inference/core/flow-graph/model.ts
 src/type-inference/core/flow-graph/statements.ts
 src/type-inference/core/function-requirements/compose.ts
@@ -388,6 +394,7 @@ src/type-inference/core/messages.ts
 src/type-inference/core/messages/causes.ts
 src/type-inference/core/messages/code-forms.ts
 src/type-inference/core/messages/errors.ts
+src/type-inference/core/messages/literal-cells.ts
 src/type-inference/core/messages/run-checked.ts
 src/type-inference/core/messages/site.ts
 src/type-inference/core/messages/storage.ts
@@ -402,6 +409,7 @@ src/type-inference/core/narrowing/kind-bits.ts
 src/type-inference/core/narrowing/laminar.ts
 src/type-inference/core/narrowing/loop-exit-admission.ts
 src/type-inference/core/narrowing/loop-exits.ts
+src/type-inference/core/narrowing/mentions.ts
 src/type-inference/core/narrowing/narrowings.ts
 src/type-inference/core/narrowing/proof-query.ts
 src/type-inference/core/narrowing/proofs.ts
@@ -468,6 +476,7 @@ src/values/value-predicates.ts
 src/values/value-shapes.ts
 src/way-facts.ts
 src/web-url.ts
+tests/families/base-record.mjs
 tests/families/baseline-build.json
 tests/families/baseline-inputs.mjs
 tests/families/baseline-key.mjs

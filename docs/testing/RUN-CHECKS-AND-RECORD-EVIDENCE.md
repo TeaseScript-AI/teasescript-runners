@@ -115,8 +115,8 @@ trees, each path made of ordinary names (letters, digits, `.`, `_`, `-`, none hi
 Any other path or kind, a path `tests/families/baseline-inputs.txt` lists or a list that differs between base and
 head, a change to the classifier, a pull request into another branch, another event, and any failure take `full`.
 Outside the admitted files the head's tree is then byte-identical to `main`'s tip, which passed this check, and so,
-through any narrower paths before it, to a tree that passed the full check. Both narrower paths skip check-1 and check-2,
-and check-3 runs every step but its shard, and instead of it:
+through any narrower paths before it, to a tree that passed the full check. Both narrower paths skip check-1, and check-2
+runs every step but its shard, and instead of it:
 
 - `short`: the compiled tests that read documents (`tools/check/document-tests.txt`). `tools/check/document-tests.test.mjs`
   requires each test file that names a document to be listed there or exempt; a test that reads one without naming it
@@ -139,6 +139,25 @@ The other tests are not rerun on such a pull request, so an outcome that depends
 observed again there. When an integration run fails a test that one of its changes' own narrower path did not run,
 its log names the test and that change (`player-tests.mjs --skipped`); where that change made it fail, the path's
 boundary missed a reader, to report rather than retry.
+
+### CI on GitHub
+
+A pull request's `full` run is done on GitHub's free runners where that works, and by check-1 and check-2 where not
+(owner, 2026-12-22). The job `github` asks for it and waits (`tools/check/ask-github.mjs`); GitHub gets the files of the
+head and of its merge base with `main` as two commits without our history, messages or names, and runs there what check-1
+and check-2 run (`tools/check/github-job.mjs`): the checks before the tests as one job, the compiled tests as four shards.
+
+- It passed: check-1 and check-2 are skipped, and `ci-wait.py`'s line says that the full path ran on GitHub. That is a
+  full run.
+- A check or a test failed: the job `github` fails with the log, which `ci-failures.mjs` reads as any other. Nothing runs
+  again, and nobody needs GitHub to repair the change.
+- Anything else (no answer, a lost job, a limit, a text in the files that must not become public): the job says why, and
+  check-1 and check-2 run by themselves. Nothing has to be repaired first.
+
+What stays on our runners: the `short` and `player` paths; a run started by hand, from which the shards' weights are
+measured (`measure-test-files.mjs`); and a pull request of its own that changes a test file declaring a regression case,
+as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
+`player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
 
 ## Checks and corpora by component
 
@@ -196,8 +215,15 @@ manifest and plan, its expected source membership and a source-bound certificate
 shard by its lines and refuse differences without replacement; baseline status succeeds only when the seed names its
 build and every recorded area is complete.
 
-**Replay sizes and stores (#5829).** A builder's replay against the store (`compiler-replay.mjs submit --baseline`)
-and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run capped: every area up to size 256 and
+**Replay sizes and stores (#5857).** A builder's `compiler-replay.mjs submit <base> <head>` reads the base's store by
+itself where one holds the sizes asked, so that the base's areas are not run again, and names it in its first line; it
+runs both trees where the base has none, or with `--two-trees`. `--baseline` is refused there, since the queue would
+fill a full store of the base for it, unless `--fill` asks for that (#7764). The set of a builder's `submit` or
+`evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
+them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
+replay against the store
+(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
+capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by
 generator, size and check (#7282: 17 `copies` generators at 256, and `landing-chain-narrow-read-work`'s stops at 64
 and 128; a generator no row names runs whole); the set, the packages and the checks run as before. Their jobs need the

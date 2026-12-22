@@ -21,22 +21,18 @@ import {
   operandRules,
   positionsOf,
   unwrapped,
-  type OperandRule,
 } from "../../src/type-inference/core/slice-syntax/operand-rules.js";
 import { VALUE_KINDS, type ValueKind } from "../../src/values/value-kinds.js";
 import { coreRequest } from "../helpers/type-core-analysis.js";
 import { emittedSession } from "../helpers/type-core/emitted-build.js";
 import { HELD_MODES } from "../helpers/type-core-held-host.js";
-import { SWEEP } from "../helpers/sweep.js";
 import { runGlobals } from "../helpers/type-core-route.js";
 import { DOMAIN } from "../helpers/type-core/row-guard-records.js";
 import {
   CONTEXTS,
-  DECLARED_REFUSALS,
   HOST_VALUES,
   HOSTLESS_VALUES,
   type Sample,
-  samples,
 } from "../helpers/type-core/declared-samples.js";
 import {
   CONVERSION_INPUTS,
@@ -45,31 +41,17 @@ import {
   ROW_TEMPLATES,
   SAMPLED_TEMPLATES,
 } from "../helpers/type-core/row-templates.js";
+import {
+  TABLE_REFUSAL,
+  refusalOf,
+  ruleOf,
+  inContext,
+  SAMPLES,
+  IN_CONTEXTS,
+} from "./declared-positions-samples.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
-
-/*
- * The operand table (#2488's step 1½, its expression positions #2709's 3-0): what the route refuses at an operand, and
- * what a plan's instruction does with a value it does not take.
- */
-
-/** The text of the table's refusal at a row's operand, and where it stands: the operand, or a unit's whole expression. */
-const TABLE_REFUSAL = "an operand its instruction does not take";
-const REFUSALS: Readonly<Partial<Record<SyntaxKind, readonly [string, "operand" | "unit"]>>> = {
-  callExpression: ["an argument that its built-in checks", "operand"],
-  unitExpression: ["this unit expression", "unit"],
-  angleExpression: ["this angle expression", "unit"],
-};
-const refusalOf = (row: SyntaxKind): readonly [string, "operand" | "unit"] =>
-  REFUSALS[row] ?? [TABLE_REFUSAL, "operand"];
-
-const ruleOf = (sample: Sample): OperandRule | undefined =>
-  operandRules(sample.row)?.[sample.operand];
-
-/** A sample's source with its command in `context`: its prelude first. */
-const inContext = (sample: Sample, command: string, context: string): string =>
-  `${sample.prelude}${CONTEXTS[context]!(command)}`;
 
 // EVIDENCE: invariant: the syntax table's keys are exactly the AST kinds (its mapped type).
 const TABLE_ROWS = (Object.keys(DISPOSITIONS) as SyntaxKind[]).filter(
@@ -79,42 +61,6 @@ const TABLE_ROWS = (Object.keys(DISPOSITIONS) as SyntaxKind[]).filter(
 /** A command operand position's templates (`SAMPLED_TEMPLATES`), by its row's name. */
 const templatesOf = (row: string, operand: string): readonly string[] | undefined =>
   Object.entries(SAMPLED_TEMPLATES).find(([key]) => key === row)?.[1]?.[operand];
-
-/**
- * The `askForm` positions whose samples of each origin and context only `TEASESCRIPT_SWEEP=full` runs (#3770): CI runs
- * them at the question, a field's text, the `integer` and `text` starts and `submit:`, and the asks test holds every
- * position's kinds in CI ("each askForm position's admitted kinds and its canonical operand agree").
- */
-const SWEPT_POSITIONS: ReadonlySet<string> = new Set(
-  ["hint", "outro", "description", "optionText", "optionValue"]
-    .concat(["boolean", "number", "date", "time", "datetime"].map((type) => `${type}Value`))
-    .map((operand) => `interactionExpression askForm.${operand}`),
-);
-
-/**
- * The samples judged here: at a position of the table, those a declared refusal names aside (the row guard's), and a
- * value ending in a number before a `wait`'s unit, whose number the unit makes a duration literal (`wait 2 s`,
- * `wait hostValue otherwise 2 s`), not an amount; outside the sweep, a position of `SWEPT_POSITIONS` aside.
- */
-const SAMPLES = samples().filter(
-  (sample) =>
-    ruleOf(sample) !== undefined &&
-    !DECLARED_REFUSALS.some((declared) => declared.refused === sample.prelude + sample.command) &&
-    !(sample.operand === "amount" && /\d$/u.test(sample.value)) &&
-    (SWEEP || !SWEPT_POSITIONS.has(`${sample.row} ${sample.operand}`)),
-);
-
-/**
- * The samples sampled in every context: in each position, a list written in place, a date by a conversion and a dict
- * by a typed ingress, each a value most positions do not take, and the failing producer.
- */
-const IN_CONTEXTS = SAMPLES.filter(
-  (sample) =>
-    (sample.origin === "literal" && sample.kind === "list") ||
-    (sample.origin === "conversion" && sample.kind === "date") ||
-    (sample.origin === "ingress" && sample.kind === "dict") ||
-    sample.origin === "failing",
-);
 
 /** A plan of `source` with the host global declared, in `mode`; it must have one. */
 function planIn(source: string, mode: (typeof HELD_MODES)[number]) {
@@ -168,8 +114,9 @@ test("a `number` read where a whole number is required is a compile error at the
 
 /**
  * Whether a literal its position's table does not take still plans by V30: a conversion's value beside its `default:`,
- * which a failed conversion gives (V30 §13), a `default:` written `null`, which every default may be (V30 §18), and a
- * typed `askForm` field's `null` start, which gives no value (V30 §20). The table's test leaves these out.
+ * which a failed conversion gives (V30 §13), a `default:` written `null`, which every default may be (V30 §18), a
+ * typed `askForm` field's `null` start, which gives no value, and a prefill written `null`, which warns (V30 §20). The
+ * table's test leaves these out.
  */
 const plansByV30 = (sample: Sample): boolean =>
   (sample.row === "callExpression" &&
@@ -181,7 +128,13 @@ const plansByV30 = (sample: Sample): boolean =>
   (sample.kind === "null" &&
     ["integer", "number", "text", "date", "time", "datetime"].some(
       (type) => sample.operand === `askForm.${type}Value`,
-    ));
+    )) ||
+  (sample.kind === "null" &&
+    (sample.row === "importTextExpression"
+      ? sample.operand === "prefill"
+      : ["Text", "Number", "Integer", "Boolean", "Date", "Time", "DateTime"].some(
+          (ask) => sample.operand === `ask${ask}.prefill`,
+        )));
 
 test("a literal its position does not take, where V30 gives it no plan, publishes none, and the table's refusal of it stands at the operand with its text, in every mode", () => {
   let judged = 0;
@@ -365,44 +318,6 @@ test("the table is read in three places, each with its refusal: a unit's amount,
       );
     }
   }
-});
-
-test("where the route refuses a value alone in a context, it refuses the command at the same site with the same text", () => {
-  const refusal = (
-    row: Sample["row"],
-    source: string,
-    mode: (typeof HELD_MODES)[number],
-  ): string | null => {
-    try {
-      mode.run(() =>
-        compileProjectWithBackend(filesOf(row, source), { globals: ["hostValue"] }, CORE_BACKEND),
-      );
-      return null;
-    } catch (error) {
-      if (!(error instanceof CandidateOutsideSlice)) throw error;
-      return `${error.what}: ${source.slice(error.site.start, error.site.end)}`;
-    }
-  };
-  let refused = 0;
-  // (a command's operand: the readers of a unit's amount and of a built-in's argument run first, `judge`)
-  for (const sample of IN_CONTEXTS.filter((each) => refusalOf(each.row)[0] === TABLE_REFUSAL))
-    for (const context of Object.keys(CONTEXTS))
-      for (const mode of HELD_MODES) {
-        const alone = refusal(
-          sample.row,
-          inContext(sample, `let v = ${sample.value}`, context),
-          mode,
-        );
-        if (alone === null) continue;
-        refused += 1;
-        assert.equal(
-          refusal(sample.row, inContext(sample, sample.command, context), mode),
-          alone,
-          `${sample.command} ${context}`,
-        );
-      }
-  // (the date's conversion where the host global is null: its default is only null there)
-  assert.ok(refused > 0);
 });
 
 test("the samples' origins are complete: each conversion the slice admits, and a host value of every kind but those no host gives", () => {

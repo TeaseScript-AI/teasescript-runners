@@ -79,7 +79,7 @@ add a new grammar form.
   parameter lists.
 - `[]` (list syntax and positional access): list literals, list type suffixes such as `string[]`, and indexing.
 - `{}` (structured bodies and records): executable blocks, structured declaration bodies such as
-  `speaker mistressVera { ... }`, and object literals.
+  `global speaker mistressVera { ... }`, and object literals.
 - `${...}`: the reserved string-interpolation form. It is distinct from an ordinary `{}` structured body; normal
   TeaseScript expression parsing applies inside.
 
@@ -1361,11 +1361,13 @@ picks.add("three")    // compile error
   A copy narrows only within a union, `null` included: where the source's type is a union or optional, the copy takes
   the member its value has at the copy. After `let a: integer? = 4` and `let b = a`, `b` is an `integer`. After
   `let u: integer | string = 1` and `let v = u`, `v` is an `integer` and `v = "text"` is a compile error. Where `null`
-  can reach the copy, it is optional. The compiler infers no union. Where the value can be of more than one member, as
-  after `if flag { u = "x" }` or when `u` is filled from outside, the copy decides nothing yet: the first later store
-  into the copy that settles a kind decides it, the copied value is checked against that kind when the script runs, at
-  the copy, and the copy gets a warning that advises writing the union (`let v: integer | string = u`). A copy that is
-  only tested with `is`, shown or passed on decides nothing and gets no warning.
+  can reach the copy, it is optional. A copy that one kind and `null` can both reach is therefore decided: after
+  `let mood = null`, `if flag { mood = "happy" }` and `let seen = mood`, `seen` is a `string?`, and `seen = 3` is a
+  compile error. The compiler infers no union. Where the value can be of more than one member beside `null`, as after
+  `if flag { u = "x" }` or when `u` is filled from outside, the copy decides nothing yet: the first later store into the
+  copy that settles a kind decides it, the copied value is checked against that kind when the script runs, at the copy,
+  and the copy gets a warning that advises writing the union (`let v: integer | string = u`). A copy that is only tested
+  with `is`, shown or passed on decides nothing and gets no warning.
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
   typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,
@@ -1422,15 +1424,20 @@ Rules:
 - It is visible in all files. Its name is unique in the project, also among global functions and speakers, and no other
   name may shadow it: a `let`, parameter, regular function, or host-provided global of the same name anywhere is a
   compile error.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 - Declarations are collected at compile time. Globals and speakers ([§37](#37-dynamic-speaker-terms)) are initialized
   once at session start, before the story runs, whether or not the surrounding block ever runs: `main.tease` first, then
   the other files in path order, each in source order. Reaching the declaration later does nothing.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
   literal, with arguments under the same rules.
   It may not use local values, interactions, other calls, or random numbers, including the element that `.random` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
 - Types follow the `let` rules above, across all files. Values are checkpointed and live for the session; `save` and
   `load` keep a value beyond it.
 
@@ -1476,8 +1483,8 @@ workingSettings.locked = true     // valid: changes an independent copy
   and like `let` it needs a start value. The value may be one known only during play, as in
   `const name = askText "Your name?"`.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 adds, when #7492 builds it: a constant, by `const` or
-  `global const`, that starts from a written `true` or `false` fixes a condition that is its bare name, so the branch
-  it rules out cannot run.
+  `global const`, that starts from a written `true` or `false` is a switch name, so a condition written with literals
+  and switch names alone, such as `if not debug`, fixes the branch it rules out, which cannot run.
 - A constant cannot be assigned, also not with `+=` or `-=`. At any depth of its ordinary value, a property, element,
   or dict entry cannot be assigned or added, and a method that changes a list, set, or dict, such as `add`, `remove`,
   `sort`, or `clear`, is an error. This holds wherever the write stands, also in a function that sees the constant and
@@ -1562,12 +1569,13 @@ calendarDuration
 angle
 ```
 
-The other type names are `null`; `list`, `set`, `dict`, and `object` for any list, set, dict, or object; and the
-program-control types `range`, `speaker`, `timer` (a timer handle), `media` (a media handle), `messageHandle` (a shown
-message, [§37](#updatable-messages)), `script` (a script reference, [§29](#29-script-files-and-paths)), and `regex` (a
-pattern, [§8](#regexes)). [ADR 0029](../decisions/0029-collection-types.md) decision 1, accepted and not yet built (#4762),
-replaces what a bare `list`, `set` or `dict` means: its contents follow from what goes in, as for a variable without a
-type (#5835).
+The other type names are `null` (in a written type only beside another type, as in `string | null`:
+[ADR 0021](../decisions/0021-static-types.md) rule 3.3, accepted and not yet built, #2758); `list`, `set`, `dict`, and
+`object` for any list, set, dict, or object; and the program-control types `range`, `speaker`, `timer` (a timer handle),
+`media` (a media handle), `messageHandle` (a shown message, [§37](#updatable-messages)), `script` (a script reference,
+[§29](#29-script-files-and-paths)), and `regex` (a pattern, [§8](#regexes)).
+[ADR 0029](../decisions/0029-collection-types.md) decision 1, accepted and not yet built (#4762), replaces what a bare
+`list`, `set` or `dict` means: its contents follow from what goes in, as for a variable without a type (#5835).
 
 A type is a type name or one of these forms ([ADR 0021](../decisions/0021-static-types.md)):
 
@@ -1581,6 +1589,14 @@ integer | string     // an integer or text
 integer?[]           // a list of integers or nulls
 integer[]?           // a list of integers, or null
 ```
+
+[ADR 0029](../decisions/0029-collection-types.md) decisions 1 and 2, accepted and not yet built (#4762), replace how a
+collection type is written: `list[integer]`, `set[integer]` and `dict[string, integer]`, where brackets on a dict always
+hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
+
+[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
+names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`. Named
+shapes are accepted in principle; their rules are open.
 
 `[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
 may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
@@ -1759,9 +1775,10 @@ conversion is a compile error. A value of unknown type there gets the warning an
 script runs; the runtime cannot tell a whole `number` from an `integer`, an accepted limit.
 
 A check of a value rather than a type, such as an index within its list, a divisor that is not zero or text that holds
-a number, runs when the script runs; the compiler warns there only where the maker can write something that lets it
-check now, such as a `default:` on a conversion (owner decision, 2026-11-24); a test in the code around the use does
-not count (wish W-058; owner decision, 2026-11-29).
+a number, runs when the script runs, and is a compile error too where the compiler is certain that it fails (owner
+decisions, 2026-11-24 and 2026-11-29; what is not built: #4794). Otherwise the compiler warns only where the maker can
+write something that lets it check now, such as a `default:` on a conversion (owner decision, 2026-11-24); a test in the
+code around the use does not count (wish W-058; owner decision, 2026-11-29).
 
 The compiler gives an exact answer, a compile error or acceptance without a warning, only where it can prove that
 answer. Everywhere else it gives the warning, and the value is checked when the script runs, except a check of a value
@@ -1774,6 +1791,11 @@ where the code is certainly wrong, or disappears where the code is certainly fin
 Some warnings point at code that is valid and checked as written but may not do what its author means, such as a right
 side of `and` or `or` that the player sees or answers ([§5](#5-logical-and-comparison-operators)); no check runs for
 them when the script runs.
+
+A fault that exists only in code that cannot run, or only because of it, is a warning, so that an unfinished side-track
+does not stop the script from compiling (owner decision, 2026-12-20). [ADR 0021](../decisions/0021-static-types.md) rule
+1.11 says which code that is and which errors stay, such as a misspelled name. Built for a fault of a type or of a
+known value that exists only in it; not built: a fault only because of it (#7492).
 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
@@ -2001,10 +2023,11 @@ takes that default object whole. A list keeps the JSON's length and order, and a
 decodes to a list; where the expected type is a set, the call gives its default. The rule holds for a set read by
 `load` ([§25](#25-persistent-storage-and-keys)). The rule holds inside objects, nested collections and optional types,
 where a permitted `null` stays `null`. Where the default has no element or value that can supply a needed repair, the
-whole collection takes its default.
-Under a dict, and where the compiler cannot prove which objects reach the default, JSON missing a property in an
-element gives the whole default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-static-types.md)
-rule 2.6: owner decision on #5087, 2026-12-08; #6033 holds the proof for them).
+whole collection takes its default. [ADR 0021](../decisions/0021-static-types.md) rule 2.6, accepted and not yet built
+(#4632), replaces what a set gets from a JSON array: the array becomes the set, not the default. Under a dict, and where
+the compiler cannot prove which objects reach the default, JSON missing a property in an element gives the whole
+default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-static-types.md) rule 2.6: owner
+decision on #5087, 2026-12-08; #6033 holds the proof for them).
 
 ```text
 let tasks: string[] = fromJson(saved, default: [])      // a string[]; JSON that is not a list of text gives []
@@ -2299,6 +2322,8 @@ Rules:
 - Separate sibling blocks may declare the same local name.
 - Top-level variables and functions belong to their file. A global ([§12](#global-variables)), a global function
   ([§11](#global-functions)), and a speaker ([§37](#37-dynamic-speaker-terms)) are visible in all files.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 
 ```text
 if firstCondition {
@@ -2394,6 +2419,7 @@ another object: `[{ value: "spank", text: "Spanking" }, { text: "Corner" }]` for
 same type. Storing a property never adds it to an object whose literal lacks it. Speakers keep their own rule: a custom
 property is declared in the speaker block or by its first unconditional assignment
 ([§37](#extensible-character-state)).
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces this rule for speakers when #6611 builds it.
 
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
@@ -2417,7 +2443,10 @@ property set to `null` differs from a missing property:
 { name: "door" } == { name: "door", locked: null }                // false
 ```
 
-Custom structured type declarations are not required in the initial language. Advanced developers may extend the engine through TypeScript libraries.
+Custom structured type declarations are not required in the initial language.
+[ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type for an
+object's properties, which a script may write ([§13](#13-explicit-types)). Advanced developers may extend the engine
+through TypeScript libraries.
 
 ## 16. Lists
 
@@ -2757,7 +2786,7 @@ Sets have none of the three: a set has no indexes, and it holds each member once
 ### Reading an element with a default
 
 **Status:** Accepted (Owner decision, 2026-10-12; the `default:`: owner decisions, 2026-10-19; an index that is no
-whole number: owner decision on #1075, 2026-11-02)
+whole number: owner decision, 2026-11-02, comment 8179)
 
 `get(index, default: value)` returns the element at `index`, or `value` when the list has no such position: an `index`
 that is negative or past the end. `items[index]` still raises its runtime error there, so a mistake stays visible where
@@ -3477,8 +3506,8 @@ A question and yes/no buttons:
 - The default yes/no buttons come only when no options are written at all. An empty list, set or dict given as the
   buttons (`askChoice []`, or an empty variable) is an error, as today: a compile error where the compiler sees it,
   otherwise at play time.
-- With the default yes/no buttons, `prefill:` takes `true` or `false`. The buttons read "Yes" and "No"; per-speaker
-  texts are not built: #4818.
+- With the default yes/no buttons, `prefill:` takes `true` or `false`. The buttons read "Yes" and "No". Not built: texts
+  per speaker (#4818), and a button colour per speaker or for all buttons of a call (#4819).
 - `bubble` and `prose` apply to the new question forms (`askChoice prose "Ready?"`), as to every ask.
 - A one-button pause is `showButton`: an `askChoice` with exactly one option that is not a list, set or dict, and is not
   such a text, is a compile error that says to write `askChoice message: …` or use `showButton`. That covers
@@ -3721,11 +3750,10 @@ Rules:
   ([§12](#12-variable-declarations)).
 - A prefill that is `null` or blank text (empty or only whitespace) when the input opens prefills nothing: the field
   starts empty, as without `prefill:`. A prefill can therefore come from a value that may not exist yet, such as
-  `askText "Your name?", prefill: load("name", default: "")` on a first play. A prefill known at compile time to be
-  `null` or blank, such as `prefill: ""` or `prefill: null`, is a compile error; remove `prefill:` to start with an
-  empty field. Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a literal blank `prefill: ""`, and
-  `prefill: null`, is a compile warning instead, and the field starts empty, so that a creator can write the option
-  now and fill it in later.
+  `askText "Your name?", prefill: load("name", default: "")` on a first play. A literal blank `prefill: ""`, and
+  `prefill: null`, is a compile warning, and the field starts empty, so that a creator can write the option now and
+  fill it in later (owner decision, 2026-11-29; #4794). Any other prefill known at compile time to be `null` or blank,
+  such as `prefill: null otherwise null`, is a compile error; remove `prefill:` to start with an empty field.
 - The compiler rejects a prefill that it knows is invalid, and its error names the fix. Any other prefill is checked
   when the input opens; an invalid one is a runtime error, and the input does not open.
 - `askTyping` applies its `allow...` restrictions to the prefilled text as to typed text.
@@ -4494,7 +4522,9 @@ The entries are taken when the loop starts, and each value is a copy: changing i
 entries of the dict inside the loop, changes neither the dict's other entries nor what the loop visits. The key is text
 and the value has the dict's value type, as a copy has it ([§12](#12-variable-declarations)). The two names must differ.
 Another source is an error: a compile error when the compiler can see it, and runtime error `TSR044` otherwise. A list
-has no two-variable `for`.
+has no two-variable `for`. [ADR 0029](../decisions/0029-collection-types.md) decision 8, accepted and not yet built
+(#4762), replaces this: a two-variable `for` also takes a list, giving each position from 0 and its element, and an
+object, giving the name and value of each property that is present, in the object's order.
 
 ```text
 while player.health > 0 {
@@ -4575,6 +4605,8 @@ returns a copy without evaluating the default. Otherwise it evaluates the defaul
 `load` never writes: the default is not stored. Only `save` creates or changes
 a stored value, apart from the Playroom's Debug storage editor, a debugging tool whose edits the next `load` reads like
 any stored value (see `runtime/VALUES-AND-STORAGE.md`, Script storage).
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave`, which saves every change, when
+#7203 builds it.
 
 A `load` of a key written as one string literal without `${...}`, also in parentheses, reads the stored value as the
 declared type of the variable it starts or is assigned to, such as `integer | string` above, or else as the type that
@@ -4654,6 +4686,8 @@ a later `load` in the session sees the saved value at once. When the host persis
 until the host acknowledges the write, and only a successful write changes what later `load` calls see. A failed write
 keeps the previous value, or leaves the key absent, reports developer warning `TSW014`, and the script continues. A
 timer or media block due while a write waits runs after the write settles, at its own due time.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9 replaces this for `save` when #7203 builds it: a change
+counts at once in the script, and stored values and the player's place in the game are kept in one write.
 
 Rules:
 
@@ -4667,7 +4701,11 @@ Rules:
   `text` instead. Because `load` gives its default in place of a saved value, a default whose type is known to hold a
   speaker, camera view, permanent button, or timer, media, or message handle is a compile error (`TSV043`). Nested
   `null` is allowed.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 7 replaces this for a speaker saved directly, or given
+  as a `load` default, and for one inside a list, set or object, when #7203 builds it: `save` keeps who.
 - Saving and loading copy data: later changes to the saved variable or a loaded value do not change storage.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 7 and 8 change this for a saved speaker, directly or
+  inside a list, set or object, and for `loadAndAutosave` when #7203 builds them.
 - A string naming a camera, file, or media reference is stored only as a string; storage itself does not persist the
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
@@ -4683,6 +4721,8 @@ date and time values, `script` references ([§29](#29-script-files-and-paths)), 
 nested `null`. This subset is not a permanent language limit. The
 compiler rejects a default whose type is known and does not fit the declared type. Replacement-value recovery under
 [§34](#34-runtime-warnings-and-recoverable-values) is not yet implemented (#7576).
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 7 adds speakers, also inside a list, set or object, when
+#7203 builds it.
 
 Examples:
 
@@ -5160,7 +5200,10 @@ Behavior:
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
 - A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
   declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
-  and needs no ending; a `goto` into such a file is a compile error. A call
+  and needs no ending; a `goto` into such a file is a compile error.
+  ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
+  A call
   counts as returning, also of a function that always ends the session, so `exit` or `end` still follows it. Branches
   that all end or transfer need nothing after them:
 
@@ -5178,8 +5221,10 @@ if passed {
 Static analysis should warn, but not necessarily fail compilation, when:
 
 - statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
-  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, and what this warning says of a
-  type fault there, when #7492 builds it);
+  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too;
+  a fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
+  keeps a compile error there: written types, declarations, a storage key's type, a default's check, names, syntax, and
+  transfers);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -5761,6 +5806,13 @@ final author syntax. See [`OPEN-DECISIONS.md`](../OPEN-DECISIONS.md).
 
 Dynamic speaker terms are built-in and custom properties attached to a speaker. A character may represent a person, a fictional character, a robot, or another entity that can participate in the tease.
 
+**A speaker works like an object** (owner decision, 2026-12-22): where this section names no exception, the rules of
+[§15](#15-objects) hold. The exceptions are that a speaker is a reference and never a copy, that it has built-in fields,
+that it sends messages, that `save` keeps who it is instead of what its fields hold, and that inside its declaration
+`speaker` reads its own earlier properties. This is the accepted design: where an older rule still applies until a change
+is built, a line there names [ADR 0032](../decisions/0032-speakers-as-objects.md) and the issue. A new exception is the
+owner's decision, and decision 1 there says how it is proposed.
+
 The same property model is used for:
 
 ```text
@@ -5771,18 +5823,20 @@ cashier
 ```
 
 - `player` is the built-in speaker for the person playing the tease. It exists without a declaration, and its name is
-  reserved: `speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
+  reserved: `global speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
   `user`.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends declaring a custom field by assignment when #6611
+  builds it; the player's own are declared with `global speaker player { … }`.
 - `speaker` is the context-sensitive reference for the effective speaker.
 - A declared speaker is referenced through its identifier, such as `mistressVera` or `cashier`.
 - Other speakers remain directly addressable while one speaker is talking.
 
 ### Speaker declaration and `say as`
 
-Declare a speaker with an identifier and a property block:
+Declare a speaker with `global speaker`, an identifier and a property block:
 
 ```text
-speaker mistressVera {
+global speaker mistressVera {
     firstName: "Vera"
     lastName: "Black"
     title: "Mistress"
@@ -5794,6 +5848,10 @@ speaker mistressVera {
 }
 ```
 
+Without its block, `global speaker mistressVera` is a compile error. The older bare form `speaker mistressVera { ... }`
+still declares the same speaker. [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 ends the bare form and
+adds `let speaker` when #7203 builds the rest of it.
+
 Ordinary `say` uses the current default speaker:
 
 ```text
@@ -5801,6 +5859,9 @@ player.copyFrom(playerProfile)
 say "Kneel."
 say "Good morning, ${player.alias}."
 ```
+
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 5 replaces this when #7203 builds it: a `speak as` block
+goes before the default speaker.
 
 Use one explicit speaker for one message:
 
@@ -5813,6 +5874,8 @@ During the second message, `speaker` resolves to `mistressVera`. `say as` does n
 message. An ask inside the message has its own speaker: without its own `as`, as in
 `say as mistressVera "Hi ${askText("Your name?")}"`, it uses the default speaker
 ([ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#ask-questions-and-hints)).
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 5 replaces this last rule when #7203 builds it: a
+`speak as` block goes before the default speaker.
 
 `say as player "..."` is the player's own message. It appears on the player's side, as a clicked button's answer does,
 with no name and no avatar, and with the ordinary reading time. A clicked button and an answer to an ask are messages of
@@ -5831,7 +5894,12 @@ Set the current default speaker with the same `speaker` keyword followed by an e
 speaker mistressVera
 ```
 
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 3 replaces this statement with `speaker = mistressVera`
+when #7203 builds it.
+
 This does not redeclare the speaker, and `speaker player` makes the player the default speaker. The parser distinguishes `speaker identifier { ... }` from `speaker identifier` through the following token. The default speaker is session state: it survives `goto`, `end`, and `call`, remains active until changed again, and is cleared by `exit`.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 2 and 3 replace both forms, `speaker player` included,
+when #7203 builds them.
 
 **Status (Owner decision, 2026-10-13):** a message that names no speaker with `as` while no default speaker is set
 has no speaker, and `speaker` in it has no value. If no file of the package has a `speaker` statement that sets the
@@ -5839,13 +5907,17 @@ default speaker, `speaker` in a message without `as` is compile error `TSV063`. 
 has no speaker is runtime error `TSR071`. Accepted and not yet implemented (owner decision, 2026-11-29; #4794): where the
 compiler can prove that no default speaker is set when such a message runs, as when the package's only `speaker`
 statement comes after it, that is a compile error too, and `TSR071` stays for the rest.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 4 replaces this paragraph when #7203 builds it: there is
+always a speaker.
 
-A speaker is global ([ADR 0022](../decisions/0022-multi-file-scripts.md)): declared anywhere in any file of a package,
-also inside a block or function, it is known in every file. Its name is unique in the package like that of a global
-([§12](#global-variables)). The session sets it up at its start, together with the globals and in their order, so its
-property values follow the initializer rules of globals: literals, earlier globals and speakers, side-effect-free
+A `global speaker` belongs to the whole package ([ADR 0022](../decisions/0022-multi-file-scripts.md)): declared anywhere
+in any file, also inside a block or function, it is known in every file. Its name is unique in the package like that of
+a global ([§12](#global-variables)). The session sets it up at its start, together with the globals and in their order,
+so its property values follow the initializer rules of globals: literals, earlier globals and speakers, side-effect-free
 operators, and `load … , default:`. A property may also read the speaker's own earlier properties through `speaker`. To
 use a value that exists only later, assign the property then, as in `mistressVera.alias = chosenName`.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
+(#7203); a `let speaker` lives as any `let`. Decision 8 adds `loadAndAutosave` to the property values.
 
 ### Names, titles, and presentation
 
@@ -5910,7 +5982,7 @@ The mode words remain usable as ordinary identifiers when the complete `say` val
 Speakers use `presentation: "bubble" | "prose"` for their preferred mode and separate `bubble` and `prose` option objects:
 
 ```text
-speaker vera {
+global speaker vera {
     displayName: "Vera"
     presentation: "bubble"
     color: "white"
@@ -5922,6 +5994,9 @@ speaker vera
 say "Uses Vera's defaults."
 say prose(background: "ivory", color: "#302820") "A letter."
 ```
+
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 3 replaces this example's `speaker vera` statement when
+#7203 builds it.
 
 The compiler retains omitted message options as inheritance, not as frozen effective values. The runtime selects the
 explicit mode, then the speaker's mode, then `bubble`. Each option resolves from the message, then the selected
@@ -6226,12 +6301,19 @@ mistressVera.edgeInstructions = 0
 mistressVera.edgeInstructions = mistressVera.edgeInstructions + 1
 ```
 
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces declaring a property this way when #6611 builds
+it: the speaker's block declares it, the player's own in `global speaker player { … }`.
+
 This allows state to remain attached to the character it describes instead of requiring unrelated global variables.
 
 Built-in dynamic terms, name lists, presentation fields, and custom properties may all be changed by the running script,
 also through a constant that holds the speaker ([§12](#constants)). A term holds text and a name list is a `string[]`,
 also before a copy of the player profile gives them: `player.heShe = 3` and `player.petNames = [1]` are compile errors.
 They do not take a type from their first assignment, as a custom property does (owner decision on #2819, 2026-11-15).
+`gender` holds text in the same way, since every value it gives a meaning to is text, so `player.gender = 3` is a
+compile error: V30's rule for a value certainly wrong for its place, not a decision of its own (#7690).
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends a custom property's first assignment as its
+declaration when #6611 builds it.
 
 A speaker has a built-in field, term, or name list only once a declaration, an assignment, or for `player` a copy of
 the player profile gives it one. Reading one where no way to the read has given it one is a compile error, except
@@ -6239,8 +6321,13 @@ the player profile gives it one. Reading one where no way to the read has given 
 default (`"male"` and `"female"` each give every term one, another value none), and `title`, `shortTitle`,
 `firstName`, or `lastName` counts for `displayName`. A field other than `alias` that only some ways give, such as
 through a copy inside an `if` or a `gender` the compiler cannot know, is checked when the script runs.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 4 adds a built-in speaker for "nobody chosen", whose text
+fields are empty, when #7203 builds it.
 
 Custom-property rules:
+
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces the first four, and the fifth for custom
+properties, when #6611 builds it: only the speaker's block declares one.
 
 - The first unconditional assignment declares the property and infers its type.
 - A custom property may also be declared directly in a `speaker` property block.
@@ -6655,11 +6742,15 @@ is
 otherwise
 ```
 
-The same keyword may have more than one grammar form when the next token makes the form unambiguous. For example, `speaker identifier { ... }` declares a speaker, while `speaker identifier` sets the default speaker, and `global function` declares a global function, while `global identifier = ...` declares a global. A parser distinguishes these forms through normal lookahead; this is not an implementation problem.
+The same keyword may have more than one grammar form when the next token makes the form unambiguous. For example, `global speaker` declares a speaker and `global function` a global function, while `global identifier = ...` declares a global, and `speaker identifier` sets the default speaker, while the older `speaker identifier { ... }` declares a speaker. A parser distinguishes these forms through normal lookahead; this is not an implementation problem.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 2 and 3 replace the two forms that begin with `speaker`
+when #7203 builds them.
 
 Modifier and block words such as `async`, `visible`, `mystery`, `hidden`, `times`, and the media cue words `at`,
 `beforeEnd`, and `finish` are contextual: they have their special meaning only in the positions documented in
 [§22](#22-stage-image-audio-and-video) and [§27](#27-timers) and otherwise remain ordinary identifiers.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 5 adds `speak`, directly before `as`, when #7203 builds
+it.
 
 ### Protected type names
 
@@ -6949,9 +7040,10 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 ```
 
 - **Keys** are text. In a literal, `collar:` is the key `"collar"`, quoted text is any key, and `[expr]:` computes one.
-  Entries are evaluated in source order, each key before its value. A key that is not text, such as a number, is a
-  compile error when the compiler can see it and runtime error `TSR062` otherwise; write a number key as text, as in
-  `toys["${id}"]`.
+  [ADR 0029](../decisions/0029-collection-types.md) decision 4, accepted and not yet built (#4762), replaces this: a
+  text written as a key is quoted, a bare name reads that name's value, and `[a]:` is a list with one element. Entries
+  are evaluated in source order, each key before its value. A key that is not text, such as a number, is a compile error
+  when the compiler can see it and runtime error `TSR062` otherwise; write a number key as text, as in `toys["${id}"]`.
 - **Duplicate keys:** two identical literal keys, as in `dict{ "a": 1, "a": 2 }`, are a compile error. Equal keys from
   variables are not detected, also where the compiler knows their text, and neither are equal keys known only at
   runtime: the later entry replaces the earlier one in its position, so after `let k = "a"`, `dict{ "a": 1, [k]: 2 }`

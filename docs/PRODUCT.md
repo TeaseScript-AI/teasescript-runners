@@ -31,6 +31,9 @@ In product and language documentation:
   **tease id**.
 - **script** means one `.tease` file. The **main script**, `main.tease`, is where a Tease starts.
 - **session** means one play-through, from Start to `exit`, including pauses and Continue.
+- **standalone** means playing without sending the player's data to the server: it stays in the player's browser. It
+  does not mean offline: the Playroom still gets the Tease and its media from the server, an older version included
+  (owner, 2026-12-11).
 - **speaker** means a speaking identity in a script, including the built-in `player`.
 - **personality** is not built or designed yet; see [Ideas for later](#ideas-for-later-persistent-personalities).
 - **tease catalog** means the website listing of published Teases. Use **image catalog** for the image collection.

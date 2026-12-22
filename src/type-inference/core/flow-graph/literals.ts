@@ -18,22 +18,33 @@ export const NON_NULL_LITERALS: ReadonlySet<Expression["kind"]> = new Set([
 
 /**
  * The value a condition always has by its literals (`conditionShape`): a boolean literal, `not` of one, or `and` and
- * `or` that their literal operands decide; `null` when a run decides it.
+ * `or` that their literal operands decide; `null` when a run decides it. With `rule`, ADR 0021 rule 1.11's list decides
+ * the parts the fold leaves open (`may-run.ts`).
  */
 export function literalTruth(
   expression: Expression,
   known: Map<Expression, boolean | null> = new Map(),
+  rule?: TruthRule,
 ): boolean | null {
-  return runCompileTask(literalTruthTask(expression, known));
+  return runCompileTask(literalTruthTask(expression, known, rule));
 }
 
+/** How rule 1.11's list widens {@link literalTruth}: the value of a part the fold leaves open, `truth` its operands'. */
+export type TruthRule = (
+  expression: Expression,
+  truth: (operand: Expression) => CompileTask<boolean | null>,
+) => CompileTask<boolean | null>;
+
 /** The fold of {@link literalTruth}, each expression once: an `and` chain's operands are asked again by each prefix. */
+// DEPTH: each operand, also one `rule` asks through `truth`, runs as a compile task's child (`compileChild`)
 function* literalTruthTask(
   expression: Expression,
   known: Map<Expression, boolean | null>,
+  rule: TruthRule | undefined,
 ): CompileTask<boolean | null> {
   const found = known.get(expression);
   if (found !== undefined) return found;
+  const truth = (operand: Expression) => literalTruthTask(operand, known, rule);
   const shape = conditionShape(expression);
   let value: boolean | null = null;
   switch (shape.kind) {
@@ -41,7 +52,7 @@ function* literalTruthTask(
       value = shape.node.value;
       break;
     case "not": {
-      const operand = yield* compileChild(literalTruthTask(shape.operand, known));
+      const operand = yield* compileChild(truth(shape.operand));
       value = operand === null ? null : !operand;
       break;
     }
@@ -49,8 +60,8 @@ function* literalTruthTask(
     case "or": {
       // `false` decides an `and` and `true` an `or`, whichever operand has it.
       const decides = shape.kind === "or";
-      const left = yield* compileChild(literalTruthTask(shape.left, known));
-      const right = yield* compileChild(literalTruthTask(shape.right, known));
+      const left = yield* compileChild(truth(shape.left));
+      const right = yield* compileChild(truth(shape.right));
       value =
         left === decides || right === decides
           ? decides
@@ -62,6 +73,7 @@ function* literalTruthTask(
     case "null":
     case "type":
     case "other":
+      if (rule !== undefined) value = yield* compileChild(rule(expression, truth));
       break;
   }
   known.set(expression, value);
@@ -90,8 +102,8 @@ export function literalCollectionRounds(iterable: Expression): LiteralRounds {
 }
 
 /**
- * A literal list, set or dict of one element or entry, or a range of one whole number: safe integer bounds, equal when
- * inclusive, one apart when exclusive.
+ * A literal list, set or dict of one element or entry, or a range of one number: equal bounds when inclusive, one apart
+ * when exclusive. Bounds the run refuses, a fraction or past the whole numbers it counts, stop it before a round.
  */
 function isSingleLiteral(iterable: Expression): boolean {
   const node = unwrapParentheses(iterable);
@@ -101,6 +113,5 @@ function isSingleLiteral(iterable: Expression): boolean {
   const start = staticNumber(node.start);
   const end = staticNumber(node.end);
   if (start === undefined || end === undefined) return false;
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return false;
-  return node.inclusive ? end === start : end === start + 1;
+  return end - start === (node.inclusive ? 0 : 1);
 }

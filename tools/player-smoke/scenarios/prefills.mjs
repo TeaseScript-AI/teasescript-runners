@@ -122,6 +122,12 @@ export async function prefillsScenario(cdp, origin) {
     });
   }
   shown["A number first?, refused"] = await value(cdp, `${field}?.value ?? ""`);
+  // A block's question is another interaction: the refusal's notice goes with no press or edit, and its text stays.
+  await block("Over a refusal?", "many");
+  await read("Over a refusal?");
+  assertEqual(await value(cdp, notice), false, "The notice stayed when a block's question came");
+  await answer("D");
+  await waitFor(cdp, `${said("D")} && !${field}?.disabled`, 8_000, "The block did not return");
   await answer("4");
   await read("After a refusal?");
   await sendShown("Still");
@@ -143,6 +149,7 @@ export async function prefillsScenario(cdp, origin) {
         "After a button?": "Kept",
         "A number first?": "",
         "A number first?, refused": "many",
+        "Over a refusal?": "many",
         "After a refusal?": "Still",
       },
       null,

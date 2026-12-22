@@ -167,11 +167,10 @@ export function warningSentence(
       return `'${text}' may ${rule.nested ? "hold" : "be"} ${described(kinds)} here, which toJson(...) cannot write. If it ${rule.nested ? "does" : "is"}, ${STOPS}`;
     case "choice":
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} ${may}`;
-    // (a name or title is checked where a message shows it, V30 §16)
     case "speakerField":
-      return rule.takes === "text"
-        ? `${operandRule(rule, text)}, but '${text}' may be ${described(kinds)} here. If it is, the Tease stops ` +
-            `with an error where a message shows the speaker's ${rule.field}.`
+      // (a name list judged by its elements, `list`)
+      return rule.takes === "text list" && rule.list
+        ? `${operandRule(rule, text)}, but '${text}' may hold an element that is not text (string) here. If it does, ${STOPS}`
         : `${operandRule(rule, text)}, but '${text}' ${may}`;
     case "elements":
       return rule.families.length > 1

@@ -288,11 +288,13 @@ test("every file with seconds exists, costliest first; a type-core test file wit
 
 test("--shard=i/N names shard i of N, and anything else malformed is refused", () => {
   assert.deepEqual(shardOption("--shard=2/3"), { index: 2, count: 3 });
+  assert.deepEqual(shardOption("--shard=2/3:even"), { index: 2, count: 3, even: true });
   assert.equal(shardOption("dist/tests/a.test.js"), null);
   for (const bad of [
     "--shard=0/2",
     "--shard=3/2",
     "--shard=1/0",
+    "--shard=1/2:odd",
     "--shard=x/2",
     "--shard=1",
     "--shard",
@@ -322,7 +324,7 @@ test("the filter's two shards run every compiled test file once between them, on
     mkdirSync(dirname(join(cwd, "dist", "tests", name)), { recursive: true });
     writeFileSync(
       join(cwd, "dist", "tests", name),
-      `import { test } from "node:test";\ntest(${JSON.stringify(`ran ${name}`)}, () => {${name === "b.test.js" ? " throw new Error('fails');" : ""}});\n`,
+      `import { test } from "node:test";\ntest(${JSON.stringify(`ran ${name}`)}, () => {${name === "b.test.js" ? " throw new Error('fails');" : " if (process.env.TEST_FILES_AT_ONCE) throw new Error('reaches a test');"}});\n`,
     );
   }
   // (here on the LXC too, where a shard would go through focused-run: as inside one focused-run started)
@@ -338,6 +340,7 @@ test("the filter's two shards run every compiled test file once between them, on
   const ran = (shard) => {
     // (with TEST_FILE_SECONDS, as CI runs it: each file the shard ran has its seconds there)
     environment.TEST_FILE_SECONDS = join(cwd, `seconds-${shard.replace("/", "of")}.json`);
+    environment.TEST_FILES_AT_ONCE = "2";
     const result = run("--full-output", `--shard=${shard}`);
     // (a failed test's name is printed again in the failures' list)
     const files = [
@@ -346,15 +349,21 @@ test("the filter's two shards run every compiled test file once between them, on
     const failed = files.filter((file) => file === "b.test.js");
     assert.equal(result.status, failed.length, result.stderr);
     const kept = JSON.parse(readFileSync(environment.TEST_FILE_SECONDS, "utf8"));
+    assert.equal(kept.filesAtOnce, 2);
     assert.deepEqual(Object.keys(kept.seconds).sort(), [...files].sort());
     assert.ok(Object.values(kept.seconds).every((seconds) => seconds > 0));
     assert.deepEqual(kept.failed, failed);
     delete environment.TEST_FILE_SECONDS;
+    delete environment.TEST_FILES_AT_ONCE;
     return files;
   };
   const [first, second] = [ran("1/2"), ran("2/2")];
   assert.ok(first.length > 0 && second.length > 0, `${first} | ${second}`);
   assert.deepEqual([...first, ...second].sort(), [...names].sort());
+  // (a shard of more than there are files: empty, which its last line says)
+  const empty = run(`--shard=${names.length * 2}/${names.length * 2}`);
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.match(empty.stdout, /shard \d+\/\d+ is empty: .* NO TEST RAN; give --shard=i\/N .*\n$/u);
   for (const args of [
     ["dist/tests/a.test.js", "--shard=1/2"],
     ["--shard=1/2", "dist/tests/a.test.js"],

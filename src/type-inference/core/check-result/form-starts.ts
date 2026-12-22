@@ -8,7 +8,7 @@ import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
  * An `askForm`'s field decisions after the analysis (`fieldDecision`, the answer's own, V30 §20): by field for an object
  * written in place, one for a dict's entries (a written dict's joined, `joinedDecision`); `unproved`, the first start or
  * descriptor that may be a number of no proved kind with its field's name (or, with none, a dict's `fields:` or any
- * other form's), which the ask's refusal holds (#5696, #5775).
+ * other form's), which the ask's refusal holds (#5775).
  */
 interface FormDecisions {
   readonly shape: "object" | "dict" | "unknown";

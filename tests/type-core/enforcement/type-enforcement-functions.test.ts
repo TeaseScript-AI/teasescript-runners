@@ -237,13 +237,16 @@ test("annotated parameters and results are checked", () => {
   assert.deepEqual(codes('function f(count: integer = "x") {\n    say "${count}"\n}\nexit'), [
     ["TSV041", '"x"'],
   ]);
-  assert.deepEqual(mismatches("function half(n: integer): integer {\n    return n / 2\n}\nexit"), [
+  assert.deepEqual(
+    mismatches('function half(n: integer): integer {\n    return n / 2\n}\nsay "${half(4)}"\nexit'),
     [
-      "TSV041",
-      "'half' returns integer, so it cannot return a number. Round it with floor(...), round(...), or ceil(...).",
-      "n / 2",
+      [
+        "TSV041",
+        "'half' returns integer, so it cannot return a number. Round it with floor(...), round(...), or ceil(...).",
+        "n / 2",
+      ],
     ],
-  ]);
+  );
   assert.deepEqual(
     codes("function f: integer {\n    while true {\n        return 1\n    }\n}\nexit"),
     [],

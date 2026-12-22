@@ -398,15 +398,15 @@ test("text that is not Base64, and a value that is not text, give the default at
     [
       'let invalid = fileFromBase64("not Base64!", default: null)',
       'let broken = fileFromBase64("data:image/png;base64,%%%", default: "none")',
-      'let plain = fileFromBase64("data:image/png,PNG", default: 0)',
+      'let plain = fileFromBase64("data:image/png,PNG", default: "zero")',
       'let unknownValue = fromJson("[1]", default: null)',
-      "let notText = fileFromBase64(unknownValue, default: false)",
+      'let notText = fileFromBase64(unknownValue, default: "not text")',
       "exit",
     ].join("\n"),
   );
   assert.deepEqual(played.requests, []);
   const { invalid, broken, plain, notText } = variables(played);
-  assert.deepEqual([invalid, broken, plain, notText], [null, "none", 0, false]);
+  assert.deepEqual([invalid, broken, plain, notText], [null, "none", "zero", "not text"]);
 });
 
 test("toJson writes stored files as data URLs and fromJson stores them again, in a dict and a list", async () => {

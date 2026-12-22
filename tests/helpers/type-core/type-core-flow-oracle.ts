@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import type { Expression, Identifier } from "../../../src/ast.js";
 import { CORE_RUNTIME_BUILTINS } from "../../../src/compiler.js";
 import { compileStableProject, type LoweringTrace } from "../../../src/compiler/compile-program.js";
 import { staticText } from "../../../src/expression-children.js";
@@ -16,6 +17,7 @@ import {
   type FlowNode,
 } from "../../../src/type-inference/core/flow-graph.js";
 import { analyzeTypes } from "../../../src/type-inference/index.js";
+import { collectGraph } from "../../../src/type-inference/collector.js";
 import { DeadWays, placeKey, type WayFacts } from "../../../src/way-facts.js";
 import { HOST_GLOBALS, type FlowProgram } from "./type-core-flow-programs.js";
 
@@ -39,6 +41,8 @@ interface Lowered {
   readonly ways: DeadWays;
   readonly facts: WayFacts;
   readonly trace: LoweringTrace;
+  /** The collector's switch reads (ADR 0021 rule 1.11), which the graph's `mayRun` takes as the analysis gives them. */
+  readonly switchReads: ReadonlyMap<Identifier, Expression>;
 }
 
 export function filesOf(
@@ -84,7 +88,7 @@ function lower(
     [],
     `${name}: names`,
   );
-  const types = analyzeTypes({
+  const request = {
     files: programs,
     options: {
       ...options,
@@ -96,7 +100,8 @@ function lower(
       speakers: new Map(names.flatMap((result) => [...result.speakers])),
     },
     onFile: () => {},
-  }).checked;
+  };
+  const types = analyzeTypes(request).checked;
   assert.deepEqual(types.diagnostics.flatMap(errors), [], `${name}: types`);
   const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
   const plan = compileStableProject(
@@ -120,6 +125,7 @@ function lower(
     ways: new DeadWays(flow, trace.origins, types.ways),
     facts: types.ways,
     trace,
+    switchReads: collectGraph(request).switchReads,
   };
 }
 
@@ -467,7 +473,7 @@ function leads(graph: FlowGraph, from: FlowNode, to: FlowNode, avoid: FlowNode):
 export function flowDifferences(program: FlowProgram): string[] {
   const files = filesOf(program);
   const lowered = lower(program.name, files);
-  const graph = buildFlowGraph(lowered.programs);
+  const graph = buildFlowGraph(lowered.programs, lowered.switchReads);
   const dom = dominators(graph);
   const found: string[] = [];
   const note = (subject: string, lowering: unknown, graphValue: unknown): void => {
@@ -488,6 +494,13 @@ export function flowDifferences(program: FlowProgram): string[] {
   const successors = planSuccessors(lowered);
   const root = lowered.plan.files[0]!.startInstruction;
   const live = reachable(root, successors);
+  // What rule 1.11 says cannot run, the plan never reaches where each call returns: the graph's own forms aside (a
+  // comparison of literals, a switch), each a program's refinement.
+  const everyReturn = {
+    functions: new Set(lowered.plan.functions.map((definition) => definition.id)),
+    files: new Set(lowered.plan.files.map((_, file) => file)),
+  };
+  const mayRun = reachable(root, successorsGiven(lowered, everyReturn));
   const planDominates = planDominance(root, live, successors);
   const markers = markersOf(program.name, graph, lowered);
   const planReach = new Map<number, Set<number>>();
@@ -525,6 +538,7 @@ export function flowDifferences(program: FlowProgram): string[] {
   for (const a of markers) {
     const liveA = live.has(a.instruction);
     note(`live ${a.text}`, liveA, !a.node.dead);
+    if (!a.node.mayRun) note(`may run ${a.text}`, mayRun.has(a.instruction), false);
     if (!liveA || a.node.dead) continue;
     const fromA = planReach.get(a.instruction) ?? reachable(a.instruction, successors);
     planReach.set(a.instruction, fromA);
@@ -692,24 +706,33 @@ export function flowDifferences(program: FlowProgram): string[] {
   return found;
 }
 
-/** Whether the graph finds each marker of a program live, by its text. */
-export function markerLiveness(program: FlowProgram): ReadonlyMap<string, boolean> {
+/** Each marker of a program by its text: whether the graph finds it live, and whether it may run by rule 1.11. */
+export function markerLiveness(
+  program: FlowProgram,
+): ReadonlyMap<string, { readonly live: boolean; readonly mayRun: boolean }> {
   const parsed = filesOf(program).map((file) => ({
     path: file.path,
     program: parse(file.source).program,
   }));
-  const names = validateProjectSemantics(parsed, {
-    builtins: CORE_RUNTIME_BUILTINS,
-    globals: HOST_GLOBALS,
-  });
-  const graph = buildFlowGraph(
-    parsed.map((file, index) => ({ ...file, picks: names[index]!.picks })),
-  );
-  const live = new Map<string, boolean>();
+  const options = { builtins: CORE_RUNTIME_BUILTINS, globals: HOST_GLOBALS };
+  const names = validateProjectSemantics(parsed, options);
+  const files = parsed.map((file, index) => ({ ...file, picks: names[index]!.picks }));
+  const switchReads = collectGraph({
+    files,
+    options: {
+      ...options,
+      written: {
+        lets: new Set(names.flatMap((result) => [...result.writtenLets])),
+        globals: new Set(names.flatMap((result) => [...result.writtenGlobals])),
+      },
+    },
+  }).switchReads;
+  const graph = buildFlowGraph(files, switchReads);
+  const markers = new Map<string, { readonly live: boolean; readonly mayRun: boolean }>();
   for (const node of graph.nodes) {
     if (node.statement?.kind !== "sayStatement") continue;
     const text = staticText(node.statement.value);
-    if (text !== undefined) live.set(text, !node.dead);
+    if (text !== undefined) markers.set(text, { live: !node.dead, mayRun: node.mayRun });
   }
-  return live;
+  return markers;
 }

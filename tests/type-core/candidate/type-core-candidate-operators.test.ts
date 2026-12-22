@@ -220,7 +220,7 @@ test("an `and` whose left side is no literal may run its right side: its operand
   }
 });
 
-test("a join no run reaches plans: it never runs, and a join it holds that is certainly wrong keeps its compile error (#6048)", () => {
+test("a join no run reaches plans: it never runs, and a join it holds that is certainly wrong is its fault, a warning while it cannot run (#6048, ADR 0021 rule 1.11)", () => {
   const repeat =
     "global function repeatList(items) {\n  let result = []\n  result += items\n  return result\n}\n";
   // (no call reaches the function: V30 §11 checks the body against what it needs, and nothing of it runs)
@@ -239,17 +239,17 @@ test("a join no run reaches plans: it never runs, and a join it holds that is ce
         `${source} [${mode.name}]`,
       );
     }
-  // (ADR 0021 rule 1.4: the shared property `n` is an integer from the earlier element)
+  // (ADR 0021 rule 1.4: the shared property `n` is an integer from the earlier element; rule 1.11: `mixed` cannot run)
   const conflict =
     'function mixed {\n  let c = [{ n: 3 }] + [{ n: "a" }]\n  say "${c.length}"\n}\nsay "start"\nexit\n';
   for (const mode of HELD_MODES) {
     const { plan, diagnostics } = mode.run(() =>
       compileProjectWithBackend([{ path: "main.tease", source: conflict }], OPTIONS, CORE_BACKEND),
     );
-    assert.equal(plan, null, mode.name);
+    assert.notEqual(plan, null, mode.name);
     assert.deepEqual(
       diagnostics.map((d) => [d.code, d.severity]),
-      [["TSV044", "error"]],
+      [["TSV044", "warning"]],
       mode.name,
     );
   }

@@ -137,6 +137,17 @@ test("if, else, and, or, while, and early exits narrow a plain variable", () => 
     assert.deepEqual(errors(`${union}${body}\nexit`), [], body);
 });
 
+test("a sum of a union narrowed to one kind compiles, and without a test is a compile error at the read (V30 §13)", () => {
+  const union = 'let x: integer | string = 10\nif chance(50) {\n    x = "long"\n}\n';
+  compileValidPlan(`${union}if x is integer {\n    say "\${x + 1}"\n}\nexit`);
+  assert.deepEqual(errors(`${union}let y = x + 1\nexit`), [["TSV043", "x"]]);
+  // A list's join holds its elements' union on: its later use is V30's error, never a plan (#3965).
+  assert.notDeepEqual(
+    errors('let xs: (integer | string)[] = [10, "a"]\nlet ys = xs + [1]\nsay ys[1] + 1\nexit'),
+    [],
+  );
+});
+
 test("tests overlap: an else branch keeps what the test cannot exclude", () => {
   assert.deepEqual(
     errors(

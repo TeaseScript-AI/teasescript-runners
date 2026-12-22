@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { compileProjectWithBackend } from "../../../src/compiler.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
+import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import {
   alignedCalls,
   answer,
@@ -411,24 +412,31 @@ const SUBSTRING =
   "'hostValue' may not have method 'substring' here. If it does not, the Tease stops with an error at this line. " +
   "'hostValue' comes from outside the script, so its type is known only when the script runs.";
 
-/** Each template, and at the call the error's sentence and whether the call can run, else the refused place. */
+/**
+ * Each template, and at the call the error's sentence and whether the call can run, `parked` where ADR 0021 rule 1.11's
+ * list says it cannot (its error a warning, and the script plans), else the refused place.
+ */
 const BOUNDARIES: readonly (readonly [
   string,
   string,
   (
-    | { readonly sentence: string | ((call: string, side: Side) => string); readonly runs: boolean }
+    | {
+        readonly sentence: string | ((call: string, side: Side) => string);
+        readonly runs: boolean;
+        readonly parked?: true;
+      }
     | "r = «hostOther»"
   ),
 ])[] = [
   [
     "a returned value",
-    "function read: integer {\n  return C\n}\nexit\n",
+    "function read: integer {\n  return C\n}\nlet r = read()\nexit\n",
     { sentence: RETURNED, runs: true },
   ],
   [
     "a returned value after an unconditional exit",
     "function read: integer {\n  exit\n  return C\n}\nexit\n",
-    { sentence: RETURNED, runs: false },
+    { sentence: RETURNED, runs: false, parked: true },
   ],
   [
     "a positional argument",
@@ -487,16 +495,17 @@ test("a fixed result at a written function boundary is today's error, and a plac
               checks: [check(source, "«let r = hostOther»", "string", "'r'")],
             }
           : {
-              plan: false,
+              plan: where.parked === true,
               items: [
                 {
-                  severity: "error",
+                  severity: where.parked === true ? "warning" : "error",
                   code: "TSV041",
                   ...at,
                   sentence:
-                    typeof where.sentence === "string"
+                    (typeof where.sentence === "string"
                       ? where.sentence
-                      : where.sentence(call, side),
+                      : where.sentence(call, side)) +
+                    (where.parked === true ? ` ${PARKED_SENTENCE}` : ""),
                 },
                 ...(side === "method" && where.runs
                   ? [{ severity: "warning", code: "TSV043", ...at, sentence: SUBSTRING }]
@@ -554,19 +563,20 @@ test("the route's answers for an argument, a receiver without the method, a read
       }),
     ],
     // (a written handle receiver without the method: its kind's sentence, a warning in a function no run calls (ADR 0021
-    // rule 1.8, r4-489); its result's kind decides the default's misfit and the later store's check on the contract's side)
+    // rule 1.8, r4-489); its result's kind decides the default's misfit, a warning there too (rule 1.11), and the later
+    // store's check on the contract's side)
     [
       'function read(h: messageHandle): integer {\n  let xs = [h.toSeconds()]\n  return xs.get(0, default: "wrong")\n}\nexit\n',
       (s) => ({
-        plan: false,
+        plan: true,
         items: [
           item("warning", "TSV043", s, "h.toSeconds()", HANDLE),
           item(
-            "error",
+            "warning",
             "TSV041",
             s,
             '"wrong"',
-            "The default '\"wrong\"' is text (string), but the value it stands in for is a number. Use null or a value of that type instead.",
+            `The default '"wrong"' is text (string), but the value it stands in for is a number. Use null or a value of that type instead. ${PARKED_SENTENCE}`,
           ),
         ],
         checks: [],

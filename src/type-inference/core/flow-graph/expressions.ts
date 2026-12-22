@@ -82,7 +82,8 @@ export function* expressionTask(
     } else {
       const first = builder.nodes.length;
       yield* compileChild(expressionTask(builder, lazy.value, context, null));
-      builder.joinDead(first, out);
+      // (a default its literals rule out is not on rule 1.11's list: it may run)
+      builder.joinDead(first, out, true);
     }
     if (runs !== "always") builder.link(out, accepted);
     return accepted;
@@ -96,24 +97,38 @@ export function* expressionTask(
     if (expression.operator !== "otherwise") builder.logicals.push({ file, expression });
     const left = yield* compileChild(expressionTask(builder, expression.left, context, current));
     let runs: "never" | "always" | "maybe" = "maybe";
+    // (rule 1.11's list: the right side that a left side written with literals and switch names alone rules out, or the
+    // way past it; an `otherwise`'s fallback is not on it)
+    let listedNever = false;
+    let listedAlways = false;
     if (expression.operator === "otherwise") {
       const leftValue = unwrap(expression.left);
       if (leftValue.kind === "nullLiteral") runs = "always";
       else if (NON_NULL_LITERALS.has(leftValue.kind)) runs = "never";
+      listedAlways = runs === "always";
     } else {
       const value = literalTruth(expression.left, builder.truths);
       if (value !== null) runs = value === (expression.operator === "and") ? "always" : "never";
+      const listed = builder.listedTruth(expression.left);
+      listedNever = listed !== null && listed !== (expression.operator === "and");
+      listedAlways = listed !== null && !listedNever;
     }
     const node = remember(builder.own("expression", context, expression.span, { expression }));
     if (runs !== "never") {
+      const first = builder.nodes.length;
       const right = yield* compileChild(expressionTask(builder, expression.right, context, left));
       builder.link(right, node);
+      const entry = builder.nodes[first];
+      if (entry?.predecessors.some((node) => node === left) === true)
+        builder.settle(left, entry, false, listedNever);
     } else {
       const first = builder.nodes.length;
       yield* compileChild(expressionTask(builder, expression.right, context, null));
-      builder.joinDead(first, left);
+      builder.joinDead(first, left, !listedNever);
     }
-    if (runs !== "always") builder.link(left, node);
+    // (the way past the right side, by both decisions; where liveness alone rules it out, a dead edge the list passes)
+    if (runs !== "always") builder.choose(left, node, false, listedAlways);
+    else if (!listedAlways) builder.choose(left, node, true, false);
     return node;
   }
   if (expression.kind === "loadExpression" && expression.defaultValue !== null) {

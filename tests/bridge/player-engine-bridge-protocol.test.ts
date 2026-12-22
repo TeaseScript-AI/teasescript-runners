@@ -899,7 +899,7 @@ test("the browser Worker's host loads no compiler or language-tooling module unt
   // The adapter runs the sessions there, on the playback entry: no compiler comes with it.
   assert.ok(loaded.some((module) => module.endsWith("/dist/player/runtime/runtime-adapter.js")));
   const authoring =
-    /\/dist\/src\/(index|compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types|ast-validation)(\.js$|\/)|\/dist\/src\/(type-inference|editor)\/|\/dist\/player\/runtime\/(compile-project|script-identity)\.js$/;
+    /\/dist\/src\/(index|compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types)(\.js$|\/)|\/dist\/src\/(type-inference|editor)\/|\/dist\/player\/runtime\/(compile-project|script-identity)\.js$/;
   assert.deepEqual(
     loaded.filter((module) => authoring.test(module)),
     [],

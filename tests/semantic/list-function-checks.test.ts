@@ -10,6 +10,7 @@ import { LIST_FUNCTIONS } from "../../src/language-facts.js";
 import { LIST_FUNCTION_CONTRACTS, type ListFunction } from "../../src/list-function-rules.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import type { RuntimeCapabilityCall } from "../../src/runtime/values/builtin-calls.js";
+import { PARKED_SENTENCE } from "../../src/type-inference/core/check-result/parked-faults.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { type PlayOptions, playValid } from "../helpers/runtime/emitted-play.js";
 import { Story } from "../helpers/runtime/story-session.js";
@@ -375,8 +376,9 @@ test("indexOf, lastIndexOf, and count find a value by ==, and a missing value ha
         "let xs = [3, 5, 3]",
         'say "${xs.indexOf(3) == 0} ${xs.lastIndexOf(3) == 2} ${xs.indexOf(9) == null} ${xs.count(3) == 2} ${xs.count(9) == 0}"',
         // Equality is ==, as for contains: nested lists and objects by value, and values of other kinds never.
-        'let nested: (integer[] | object)[] = [[1, 2], { a: [1], b: "x" }, [1, 2]]',
-        'say "${nested.indexOf([1, 2])} ${nested.lastIndexOf([1, 2])} ${nested.indexOf({ b: "x", a: [1] })} ${nested.indexOf([2, 1])} ${nested.count([1, 2])}"',
+        "let nested = [[1, 2], [3], [1, 2]]",
+        'let records = [{ a: [1], b: "y" }, { a: [1], b: "x" }]',
+        'say "${nested.indexOf([1, 2])} ${nested.lastIndexOf([1, 2])} ${records.indexOf({ b: "x", a: [1] })} ${nested.indexOf([2, 1])} ${nested.count([1, 2])}"',
         'say "${[1, 2].indexOf("1")} ${[null, 1].indexOf(null)} ${[1, 2].count("1")} ${dynamic([1, 5]).lastIndexOf(5)}"',
         // A checked position is a whole number.
         'let queue = ["wash", "feed", "walk"]',
@@ -976,14 +978,18 @@ test("a domain of a list function's numbers fails alike when the compiler can se
         const message = domain.problem([value]);
         assert.notEqual(message, undefined, `${name} ${value}`);
         assert.deepEqual(
-          failure(`${DYNAMIC}say ${call("dynamic([1, 2])", `dynamic(${value})`)}\nexit`),
+          failure(`say ${call("dynamic([1, 2])", `dynamic(${value})`)}\nexit`, host()),
           ["TSR039", message],
         );
-        for (const source of [
-          `say ${call("[1, 2]", String(value))}\nexit`,
-          `function f(xs) {\n    return ${call("xs", String(value))}\n}\nexit`,
-        ])
-          assert.deepEqual(diagnostics(source), [["TSV043", message, String(value)]], source);
+        // (an unknown list, in a function no one calls: a warning, ADR 0021 rule 1.11)
+        for (const [source, text] of [
+          [`say ${call("[1, 2]", String(value))}\nexit`, message],
+          [
+            `function f(xs) {\n    return ${call("xs", String(value))}\n}\nexit`,
+            `${message} ${PARKED_SENTENCE}`,
+          ],
+        ] as const)
+          assert.deepEqual(diagnostics(source), [["TSV043", text, String(value)]], source);
       }
   }
 });

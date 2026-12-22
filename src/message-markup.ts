@@ -204,6 +204,10 @@ const URL_BOUNDARY_CHARACTER = /[\p{L}\p{M}\p{N}_]/u;
 // oxlint-disable-next-line no-control-regex -- EVIDENCE: invariant: a bare link stops at a C0 control or DEL, as at a space.
 const URL_STOP_CHARACTER = /[\s\u0000-\u001f\u007f<>"'`*~[\]]/u;
 const NON_WHITESPACE = /\S/u;
+const BLOCK_MARKER = /^(?:(#{1,3})|(>)|(-)|([1-9][0-9]*)\.) /u;
+/** What every inline form and escape holds: a line without a match is its own text, with no spans. */
+const INLINE_FORM = /[\\*~`[]|:\/\//u;
+const NO_SPANS: readonly MessageMarkupSpan[] = Object.freeze([]);
 
 export function parseMessageMarkup(text: string): MessageMarkup {
   return parseMarkup(text, null);
@@ -242,12 +246,8 @@ export function rejectedColorTag(text: string): RejectedColorTag | null {
 function parseMarkup(text: string, rejected: string[] | null): MessageMarkup {
   const mutableBlocks: MutableBlock[] = [];
   for (const sourceLine of splitLines(text)) {
-    const units = tokenizeLine(sourceLine.text);
-    const classification = classifyLine(units);
-    const parsed = flattenSegments(
-      parseInlineSegments(units, classification.contentStart, units.length, true).segments,
-      rejected,
-    );
+    const classification = classifyLine(sourceLine.text);
+    const parsed = parseLineContent(sourceLine.text, classification.contentStart, rejected);
     const line = Object.freeze({
       text: parsed.text,
       spans: parsed.spans,
@@ -493,32 +493,33 @@ function tokenizeLine(text: string): InputUnit[] {
   return units;
 }
 
-function classifyLine(units: readonly InputUnit[]): LineClassification {
-  let hashes = 0;
-  while (hashes < units.length && unitIs(units[hashes], "#")) hashes += 1;
-  const level = headingLevel(hashes);
-  if (level !== null && unitIs(units[hashes], " ")) {
-    return { kind: "heading", level, contentStart: hashes + 1 };
+function classifyLine(text: string): LineClassification {
+  const marker = BLOCK_MARKER.exec(text);
+  if (marker === null) return { kind: "paragraph", contentStart: 0 };
+  const contentStart = marker[0].length;
+  const [, hashes, quote, dash, ordinal] = marker;
+  if (hashes !== undefined) {
+    const level = hashes === "#" ? 1 : hashes === "##" ? 2 : 3;
+    return { kind: "heading", level, contentStart };
   }
-  if (unitIs(units[0], ">") && unitIs(units[1], " ")) {
-    return { kind: "quote", contentStart: 2 };
-  }
-  if (unitIs(units[0], "-") && unitIs(units[1], " ")) {
-    return { kind: "list", ordered: false, ordinal: null, contentStart: 2 };
-  }
-  if (unitIsAsciiNonzeroDigit(units[0])) {
-    let index = 1;
-    while (unitIsAsciiDigit(units[index])) index += 1;
-    if (unitIs(units[index], ".") && unitIs(units[index + 1], " ")) {
-      return {
-        kind: "list",
-        ordered: true,
-        ordinal: unitsText(units, 0, index),
-        contentStart: index + 2,
-      };
-    }
-  }
-  return { kind: "paragraph", contentStart: 0 };
+  if (quote !== undefined) return { kind: "quote", contentStart };
+  if (dash !== undefined) return { kind: "list", ordered: false, ordinal: null, contentStart };
+  return { kind: "list", ordered: true, ordinal: ordinal!, contentStart };
+}
+
+/** The text and spans of a line from `contentStart`, which a block marker, never escaped, puts at the same unit. */
+function parseLineContent(
+  text: string,
+  contentStart: number,
+  rejected: string[] | null,
+): ParsedLineContent {
+  const content = text.slice(contentStart);
+  if (!INLINE_FORM.test(content)) return { text: content, spans: NO_SPANS };
+  const units = tokenizeLine(text);
+  return flattenSegments(
+    parseInlineSegments(units, contentStart, units.length, true, content.includes("://")).segments,
+    rejected,
+  );
 }
 
 function appendBlock(
@@ -572,6 +573,7 @@ function parseInlineSegments(
   start: number,
   end: number,
   linksEnabled: boolean,
+  bareLinksEnabled: boolean,
 ): ParsedSegments {
   const frames: InlineFrame[] = [createFrame("root", "", null, 0)];
   const nextBacktick = nextUnescapedIndexes(units, "`", start, end);
@@ -579,7 +581,7 @@ function parseInlineSegments(
     ? matchLinkLabelClosers(units, start, end, nextBacktick)
     : null;
   const targetClosers = linksEnabled ? matchClosingParentheses(units, start, end) : null;
-  const bareLinkEnds = linksEnabled ? nextBareLinkEnds(units, start, end) : null;
+  const bareLinkEnds = bareLinksEnabled ? nextBareLinkEnds(units, start, end) : null;
 
   for (let index = start; index < end;) {
     const unit = units[index]!;
@@ -615,7 +617,7 @@ function parseInlineSegments(
         const targetClose = targetClosers![labelClose + 1 - start] ?? -1;
         if (targetClose !== -1) {
           const target = validLinkTarget(units.slice(labelClose + 2, targetClose));
-          const label = parseInlineSegments(units, index + 1, labelClose, false);
+          const label = parseInlineSegments(units, index + 1, labelClose, false, false);
           if (target !== null && label.hasNonWhitespace) {
             appendSpan(current, "link", target, label.segments, true);
           } else {
@@ -661,8 +663,8 @@ function parseInlineSegments(
       continue;
     }
 
-    if (linksEnabled) {
-      const bareLink = bareLinkAt(units, index, bareLinkEnds![index - start] ?? end);
+    if (bareLinkEnds !== null) {
+      const bareLink = bareLinkAt(units, index, bareLinkEnds[index - start] ?? end);
       if (bareLink !== null) {
         appendSpan(current, "link", bareLink.target, [bareLink.text], true);
         index = bareLink.end;
@@ -1148,21 +1150,8 @@ function unitIs(unit: InputUnit | undefined, character: string): boolean {
   return unit !== undefined && !unit.escaped && unit.character === character;
 }
 
-function unitIsAsciiDigit(unit: InputUnit | undefined): boolean {
-  return unit !== undefined && !unit.escaped && /^[0-9]$/u.test(unit.character);
-}
-
-function unitIsAsciiNonzeroDigit(unit: InputUnit | undefined): boolean {
-  return unit !== undefined && !unit.escaped && /^[1-9]$/u.test(unit.character);
-}
-
 function isWhitespace(character: string): boolean {
   return /^\s$/u.test(character);
-}
-
-function headingLevel(value: number): 1 | 2 | 3 | null {
-  if (value === 1 || value === 2 || value === 3) return value;
-  return null;
 }
 
 function isWeight(value: string | null): value is MessageMarkupWeightSpan["value"] {

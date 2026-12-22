@@ -9,7 +9,7 @@ import type { SliceIndex } from "./slice-index.js";
 export function ruledOutBranches(
   answers: Answers,
   index: SliceIndex,
-  ways: WayFacts,
+  ways: Omit<WayFacts, "cannotRun">,
 ): Set<FlowNode> {
   const { graph, work } = answers;
   const guards = new Map<string, readonly boolean[]>();
@@ -70,7 +70,7 @@ function reachableExits(
 export function unreachableNoValue(
   answers: Answers,
   index: SliceIndex,
-  ways: WayFacts,
+  ways: Omit<WayFacts, "cannotRun">,
 ): (site: SourceSite) => boolean {
   const program = answers.program();
   const exits = new Map<FunctionRegion, NoValueExits>();

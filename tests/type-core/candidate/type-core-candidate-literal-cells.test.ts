@@ -8,15 +8,18 @@ import test from "node:test";
 
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
+import { parse } from "../../../src/parser.js";
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
+import { mayReserve } from "../../../src/type-inference/core/admission/literals/reserve.js";
 import { WorkLedger } from "../../../src/type-inference/core/budget.js";
-import {
-  ORDERED,
-  ORDERED_METHODS,
-} from "../../../src/type-inference/core/check-result/literal-cell-checks.js";
+import { checkingP } from "../../../src/type-inference/core/program.js";
+import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
+import { ORDERED_METHODS } from "../../../src/type-inference/core/check-result/literal-cell-checks.js";
+import { ORDERED } from "../../../src/type-inference/core/check-result/literal-cell-forms.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { heard, playGenerated } from "../../helpers/generated-play/generated-play.js";
 import { MODES, inMode, publishedRoute } from "../../helpers/type-core-oracles.js";
+import { checksOf } from "../../helpers/type-core/type-core-candidate-setup.js";
 import { DOUBLING } from "../../helpers/type-core/type-core-work.js";
 
 const GLOBALS = ["hostValue", "hostFirst"];
@@ -410,7 +413,10 @@ async function played(
 /** The route's plan of a row, alike in the four modes, or the sentence it refuses the row by. */
 function routed(source: string): { readonly plan: InstructionPlan } | { readonly refused: string } {
   const files = [{ path: "main.tease", source }];
-  const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
+  const publish = () => publishedRoute(files, GLOBALS);
+  const each = MODES.map((mode, at) =>
+    inMode(mode, () => (at === 0 ? checkedP(source, publish) : publish())),
+  );
   assert.ok(
     each.every((one) => one.text === each[0]!.text),
     `${source}: the four modes publish apart`,
@@ -478,6 +484,135 @@ test("V30's order among a region's checks, at a stop, past a lazy operand, in a 
 
 test("a read of a written place owes no cell's check; a literal an author's written parameter takes and a written `list`'s element do", async () => {
   await judged(PROVED_ROWS);
+});
+
+/**
+ * #4551 (V30 §12): a list an element read takes, at once or through an untyped `let`, holding an outside value beside
+ * written numbers alone, checks the outside value once where the list is built, by the kind its peers give. A literal
+ * with any other peer (ruling 140490, #7496), an identity call's (#3856) among them, keeps the base's answer.
+ */
+const RESERVED_ROWS: readonly Row[] = [
+  row(
+    "a selected list beside a written fraction",
+    "let y = [hostValue, 2.5][0] | say y, instant",
+    [
+      [host(2), ["2"]],
+      [host(2.5), ["2.5"]],
+      [host("x"), FAULT()],
+    ],
+    undefined,
+    1,
+  ),
+  row(
+    "a kept list beside a written whole number",
+    "let h = [2, hostValue] | say h[1], instant",
+    [
+      [host(3), ["3"]],
+      [host(2.5), FAULT()],
+      [host("x"), FAULT()],
+    ],
+    undefined,
+    1,
+  ),
+  row(
+    "single-element lists along one path",
+    "let y = [[hostValue], [7], [2.5]][0][0] | say y, instant",
+    [
+      [host(2.5), ["2.5"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+];
+
+test("#4551: a list an element read takes checks its outside value once where it is built, by its peers' kind", async () => {
+  await judged(RESERVED_ROWS);
+});
+
+/** `publish`'s result, where guard P leaves out no literal the checker would reserve (design report 137938). */
+function checkedP<T>(source: string, publish: () => T): T {
+  const { result, leftOut } = checkingP(publish);
+  assert.deepEqual(
+    leftOut.filter((stores) => stores > 0),
+    [],
+    `${source}: guard P leaves out a literal the checker reserves`,
+  );
+  return result;
+}
+
+/** The TSV041 warnings of a source written as lines joined by " | ". */
+function cellWarnings(lines: string) {
+  const source = `${lines.split(" | ").join("\n")}\nexit\n`;
+  return checkedP(source, () =>
+    publishedRoute([{ path: "main.tease", source }], GLOBALS),
+  ).diagnostics.filter((d) => d.code === "TSV041");
+}
+
+test("#4551: a reserved cell's warning names the value, its list's kind and the outside source, with a fix that keeps it checked; any other cell's keeps the general sentence", () => {
+  assert.deepEqual(
+    cellWarnings("let h = hostValue | let y = [h, 2.5][0] | say y, instant").map((d) => d.message),
+    [
+      "'h' may be a value of another type than this list holds here, a number. If it is, the Tease stops with an " +
+        "error at this line. Give it a type first, as in 'let checked: number = h', and use 'checked' here. 'h' " +
+        "gets its value from 'hostValue', which comes from outside the script.",
+    ],
+  );
+  // (a cell no reservation names keeps the general sentence)
+  assert.deepEqual(
+    cellWarnings("say [hostValue, 1], instant").map((d) => d.message),
+    [
+      "This value may be of another type than its collection holds here, so it is checked when the script " +
+        "runs. Write the collection's type, with a union to keep both, or give this value a type.",
+    ],
+  );
+  // (a nested cell is named at the literal that holds it, so its warning names where an alias's value comes from)
+  assert.deepEqual(
+    cellWarnings(
+      "let outside = hostValue | let offers = [[2.5], [outside]] | say offers[1][0], instant",
+    ).map((d) =>
+      d.message.endsWith(
+        "'outside' gets its value from 'hostValue', which comes from outside the script.",
+      ),
+    ),
+    [true],
+  );
+});
+
+test("#4551: a reserved cell's warning stands where its value goes on into an untyped parameter; a warning or a store in code no run reaches takes no place of the same value's warning where it runs", () => {
+  assert.deepEqual(
+    [
+      "function show(x) { say x, instant } | show([2.5, hostValue][1])",
+      "repeat 0 { | say [hostValue, 2.5][1] | } | say [hostValue, 2.5][0]",
+      'if false { let n: integer = hostValue } | let x = [1, hostValue][1] | repeat x { say "done", instant }',
+    ].map((lines) => cellWarnings(lines).map((d) => d.span.start.line)),
+    [[1], [3], [1]],
+  );
+});
+
+test("#4551: a literal an identity call stands in keeps the base's answer: the list's store check and the warning where its selection indexes (#3856)", () => {
+  const source =
+    "function relay(x) { return x }\nlet h = [relay(1), hostValue]\nlet k = h[0]\nsay [0, 1, 2][k], instant\n" +
+    "let spare = relay(2.5)\nexit\n";
+  const { plan, diagnostics } = publishedRoute([{ path: "main.tease", source }], GLOBALS);
+  assert.ok(plan !== null && plan !== "outside", "a plan");
+  assert.deepEqual(
+    {
+      diagnostics: diagnostics.map((d) => `${d.severity} ${d.code}@${d.span.start.line}`),
+      stores: checksOf(plan),
+    },
+    // (as `main` gives it: the list's store check, the cell's warning and the warning where `k` indexes)
+    { diagnostics: ["warning TSV041@1", "warning TSV043@3"], stores: ["31:60 list<integer>"] },
+  );
+});
+
+test("#4551: a source without a host value's read, or without a list an element read takes at once or an untyped `let` starts with, is not scanned for reserved cells", () => {
+  const scanned = (lines: string): boolean => {
+    const { program } = parse(`${lines.split(" | ").join("\n")}\nexit\n`);
+    return mayReserve(new SliceIndex([program]), new Set(GLOBALS));
+  };
+  assert.deepEqual(
+    ["let y = [1, 2][0] | say y, instant", "say [1, hostValue], instant"].map(scanned),
+    [false, false],
+  );
 });
 
 /** A dict of outside data whose `slot` holds `value`, read through a written union (`POOL`). */

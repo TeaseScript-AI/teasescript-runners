@@ -36,7 +36,6 @@ interface Frame extends Use {
 export class Observations {
   readonly #seen = new Map<number, Map<PlaceId, boolean>>();
   readonly #requirement;
-  readonly #changed = new Set<PlaceId>();
   /** Per function, the parameter and index depth every return selects, else null. */
   readonly #returns = new Map<number, { root: PlaceId; depth: number } | null>();
 
@@ -45,7 +44,6 @@ export class Observations {
     this.#requirement = immediateRequirements(program);
     answers.messageWork(program.constraints.length);
     for (const c of program.constraints) {
-      if (c.kind === "assign" || c.kind === "mutate") this.#changed.add(c.binding);
       if (c.kind !== "return") continue;
       const source = c.value === null ? null : this.#projection(c.value);
       const previous = this.#returns.get(c.fn);
@@ -102,7 +100,7 @@ export class Observations {
     const program = this.answers.program();
     const { kind } = program.place(value);
     const binding = kind.kind === "parameter" || kind.kind === "result";
-    if (binding && (kind.written !== null || this.#changed.has(value))) return null;
+    if (binding && (kind.written !== null || program.writes.has(value))) return null;
     const uses: Use[] = [];
     const consumers = program.consumersOf.get(value);
     if (consumers === undefined) return null;

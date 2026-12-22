@@ -10,6 +10,7 @@ import test from "node:test";
 import type { CompilationResult } from "../../../src/compiler.js";
 import { DiagnosticSeverity } from "../../../src/diagnostics.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
+import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { MODES, inMode } from "../../helpers/type-core-oracles.js";
 import { candidate } from "../../helpers/type-core/type-core-candidate-setup.js";
@@ -166,21 +167,26 @@ test("a written type's null without a check on some route is the route rule's er
       });
 });
 
-test("in code no run reaches, the variable's own store of a null before the use on a straight run is the route rule's error", () => {
+test("in code that cannot run, the variable's own store of a null before the use on a straight run is the route rule's fault, a warning (ADR 0021 rule 1.11)", () => {
+  const parked = (source: string) => {
+    const result = candidate(source);
+    return atUse(result, source, "TSV011").some(
+      (d) => d.severity === DiagnosticSeverity.Warning && d.message.endsWith(PARKED_SENTENCE),
+    )
+      ? "parked"
+      : outcome(result, source, "TSV011");
+  };
   for (const [source, expected] of [
-    ["exit\nlet n: integer? = hostValue\nrepeat n {}\n", "error"],
-    ["exit\nlet n: integer? = null\nrepeat n {}\n", "error"],
-    ["function run {\nlet n: integer? = 4\nn = hostValue.count\nrepeat n {}\n}\nexit\n", "error"],
+    ["exit\nlet n: integer? = hostValue\nrepeat n {}\n", "parked"],
+    ["exit\nlet n: integer? = null\nrepeat n {}\n", "parked"],
+    ["function run {\nlet n: integer? = 4\nn = hostValue.count\nrepeat n {}\n}\nexit\n", "parked"],
     // (code no run reaches keeps no test's facts, AD-3, so a checked use there keeps its warning)
     [
       "function run {\nlet n: integer? = hostValue\nif n != null {\nrepeat n {}\n}\n}\nexit\n",
       "warning",
     ],
   ] as const)
-    for (const mode of MODES)
-      inMode(mode, () =>
-        assert.equal(outcome(candidate(source), source, "TSV011"), expected, source),
-      );
+    for (const mode of MODES) inMode(mode, () => assert.equal(parked(source), expected, source));
 });
 
 test("the error names the written type that lets the null in, the check around the statement and a fallback", () => {

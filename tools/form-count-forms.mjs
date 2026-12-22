@@ -1,8 +1,8 @@
 // The syntax forms `tools/form-count.mjs` counts (its header), one entry of `FORMS` per form: a necessary syntactic
 // condition over the parser's tree, a superset of the sites a fault can meet, never the checker's answer there. Each
 // form has its levels, each a narrower condition than the one before, and `hits(program, source, helpers)`, each hit a
-// level and the node whose start is its place (helpers: `{ nodes, isName }`, for a form module of one's own, the
-// header of `form-count.mjs`). The walk is on a stack of its own: a held entry's generated source nests
+// level and the node whose start is its place (helpers: `{ nodes, isName, programs }`, for a form module of one's own,
+// the header of `form-count.mjs`). The walk is on a stack of its own: a held entry's generated source nests
 // deeper than the native stack walks (#7026's shard 6).
 
 /** Each node of `root` (the parser's tree: objects with `kind`) with its parent, `root`'s `null`, parents first. */

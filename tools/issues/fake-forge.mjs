@@ -108,16 +108,29 @@ export function fakeForge({
       }
     }
     // Like Forgejo, the list holds pull requests too, marked by `pull_request`, and a state, open unless given; `q`
-    // stands in for its search as words found together in a title or body, in any case.
-    if (method === "GET" && path === "/issues" && !searchParams.has("labels")) {
-      const words = (searchParams.get("q") ?? "").toLowerCase();
+    // stands in for its search as words found in a title or body, in any case: each one in quotes, else any.
+    if (
+      method === "GET" &&
+      path === "/issues" &&
+      (searchParams.has("q") || !searchParams.has("labels"))
+    ) {
+      const query = (searchParams.get("q") ?? "").toLowerCase();
+      const quoted = [...query.matchAll(/"([^"]+)"/gu)].map(([, word]) => word);
+      const found = (text) =>
+        quoted.length > 0
+          ? quoted.every((word) => text.includes(word))
+          : query.split(" ").some((word) => text.includes(word));
+      const type = searchParams.get("type");
+      const label = searchParams.get("labels");
       const wanted = searchParams.get("state") ?? "open";
       return page(
         numbered()
           .filter(
             (item) =>
               ["all", item.state].includes(wanted) &&
-              `${item.title ?? ""}\n${item.body ?? ""}`.toLowerCase().includes(words),
+              [null, state.pulls.includes(item) ? "pulls" : "issues"].includes(type) &&
+              (label === null || (item.labels ?? []).some(({ name }) => name === label)) &&
+              found(`${item.title ?? ""}\n${item.body ?? ""}`.toLowerCase()),
           )
           .map((item) => (state.pulls.includes(item) ? { ...item, pull_request: {} } : item)),
         searchParams,
@@ -300,7 +313,8 @@ export function fakeForge({
     const statusPath = /^\/commits\/([0-9a-f]{40})\/status$/u.exec(path);
     if (statusPath && method === "GET")
       return reply(200, { statuses: state.statuses[statusPath[1]] ?? [] });
-    // Like Forgejo, the runs list takes `head_sha`, `status` and pages, the tasks list's page holds its total
+    // Like Forgejo, the runs list takes `head_sha`, `run_number`, `status` and pages, the tasks list's page holds its
+    // total
     if (method === "GET" && path === "/actions/runs") {
       const limit = Math.min(Number(searchParams.get("limit") ?? 30), cap);
       const start = (Number(searchParams.get("page") ?? 1) - 1) * limit;
@@ -309,6 +323,8 @@ export function fakeForge({
           .filter(
             (run) =>
               (!searchParams.has("head_sha") || run.commit_sha === searchParams.get("head_sha")) &&
+              (!searchParams.has("run_number") ||
+                String(run.index_in_repo) === searchParams.get("run_number")) &&
               (!searchParams.has("status") || run.status === searchParams.get("status")),
           )
           .toReversed()
@@ -366,10 +382,10 @@ export function output() {
 }
 
 /**
- * A stand-in turn.sh in `folder` that prints the file TURN_FILE, and `hold(holder)`, which writes that line, with
- * `fakeCiWait(folder)` beside it. It keeps each call's words in TURN_FILE.calls but a reading's; `wait NAME MINUTES`
- * makes NAME the holder, or with TURN_RUNS_OUT exits 3 as turn.sh does at its minutes; `release NAME` writes the turn
- * none while NAME holds it. `calls()` gives the calls.
+ * A stand-in turn.sh in `folder` that prints TURN_FILE, `hold(holder)`, which writes it, and `fakeCiWait(folder)`.
+ * `calls()` gives its calls but readings; `wait NAME` takes the turn, NAME's own only once released, or with
+ * TURN_RUNS_OUT exits 3 as at its minutes; `release NAME` frees NAME's, or with TURN_STUCK exits 2 as with main unread.
+ * `env` is a command's under `turn.sh take O2 -- …`, by its push option.
  */
 export function fakeTurn(folder) {
   const turn = join(folder, "turn.sh");
@@ -380,8 +396,10 @@ export function fakeTurn(folder) {
 [ $# -eq 0 ] || echo "$*" >> "$TURN_FILE.calls"
 case "$1" in
   wait) if [ -n "$TURN_RUNS_OUT" ]; then cat "$TURN_FILE"; echo "turn.sh: after $3 min, not free; $2 keeps its place for 15 min (turn.sh wait $2)" >&2; exit 3; fi
+        while grep -qs "^holder=$2 " "$TURN_FILE"; do sleep 0.02; done
         echo "holder=$2 main=m written=1 by=$2" > "$TURN_FILE" ;;
-  release) grep -q "^holder=$2 " "$TURN_FILE" || exit 3
+  release) [ -z "$TURN_STUCK" ] || { echo "turn.sh: cannot read main's sha; nothing written" >&2; exit 2; }
+        grep -q "^holder=$2 " "$TURN_FILE" || exit 3
         echo "holder=none main=m written=2 by=$2" > "$TURN_FILE"; cat "$TURN_FILE" ;;
   join) echo "turn.sh: $2's place is kept until 00:00Z; turn.sh wait $2 takes it" ;;
   leave) ;;
@@ -395,14 +413,21 @@ esac
     existsSync(`${line}.calls`)
       ? readFileSync(`${line}.calls`, "utf8").split("\n").filter(Boolean)
       : [];
-  return { env: { FORGEJO_TURN: turn, TURN_FILE: line }, hold, waits: fakeCiWait(folder), calls };
+  const env = {
+    FORGEJO_TURN: turn,
+    TURN_FILE: line,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "push.pushOption",
+    GIT_CONFIG_VALUE_0: "turn=O2",
+  };
+  return { env, hold, waits: fakeCiWait(folder), calls };
 }
 
 /**
- * A stand-in ci-wait.py in `folder`, called as `SHA MINUTES [--release BY]`: it prints CI_WAIT_SAYS, with
- * CI_WAIT_HOLD first waits that many seconds, where SIGTERM ends it with exit 143 and a line `stopped`, and exits with
- * CI_WAIT_STATUS (0 unless given), at 0, 1 or 3 after `--release BY` writing the turn `none` as its release does, unless
- * CI_WAIT_RELEASES is `no`. Returns `waits()`, the arguments of each run and each `stopped`.
+ * A stand-in ci-wait.py in `folder`, called as `SHA MINUTES`: it prints CI_WAIT_SAYS, with CI_WAIT_HOLD first waits
+ * that many seconds, where SIGTERM ends it with exit 143 and a line `stopped`, or with CI_WAIT_UNTIL until that file is
+ * there (or `folder` gone, as after a failed test), and exits with CI_WAIT_STATUS (0 unless given; of several, the nth
+ * run with the nth, then the last). Returns `waits()`, the arguments of each run and each `stopped`.
  */
 export function fakeCiWait(folder) {
   const calls = join(folder, "waits");
@@ -411,9 +436,10 @@ export function fakeCiWait(folder) {
     `#!/bin/sh\ntrap 'kill $! 2>/dev/null; echo stopped >> '"'${calls}'"'; exit 143' TERM\n` +
       `echo "$*" >> '${calls}'\n[ -z "$CI_WAIT_SAYS" ] || printf '%s\\n' "$CI_WAIT_SAYS"\n` +
       '[ -z "$CI_WAIT_HOLD" ] || { sleep "$CI_WAIT_HOLD" >/dev/null 2>&1 & wait $!; }\n' +
-      `case "$3" in --release) echo "ci-wait.py: $1 ended; turn.sh release $4" ;; *) echo "ci-wait.py: $1 ended" ;; esac\n` +
-      `case "\${CI_WAIT_STATUS:-0}:$3:$CI_WAIT_RELEASES" in [013]:--release:no) ;; [013]:--release:*) ` +
-      `echo "holder=none main=m written=0 by=$4" > "$TURN_FILE" ;; esac\nexit "\${CI_WAIT_STATUS:-0}"\n`,
+      `n=$(grep -c . '${calls}')\n` +
+      `while [ -n "$CI_WAIT_UNTIL" ] && [ ! -e "$CI_WAIT_UNTIL" ] && [ -e '${calls}' ]; do sleep 0.02; done\n` +
+      'echo "ci-wait.py: $1 ended"\n' +
+      `exit "$(echo "\${CI_WAIT_STATUS:-0}" | awk -v n="$n" '{ print $(n < NF ? n : NF) }')"\n`,
   );
   chmodSync(join(folder, "ci-wait.py"), 0o755);
   writeFileSync(calls, "");

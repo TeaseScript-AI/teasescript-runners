@@ -116,8 +116,8 @@ function speakerPropertyFix({ speaker, name, sources, example }: SpeakerProperty
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
   return sources.includes("gender")
-    ? `Give ${whom} a gender, as in 'speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`
-    : `Give it a start value, as in 'speaker ${example} { ${name}: ... }', or assign it before this line.`;
+    ? `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`
+    : `Give '${name}' a start value in ${speaker === null ? "a 'global speaker' block" : `the 'global speaker ${speaker}' block`}, or assign it before this line.`;
 }
 
 /** Names in quotes as alternatives, as in `'a' or 'b'` and `'a', 'b', or 'c'`. */

@@ -73,9 +73,11 @@ const commit = (cwd, message) => {
 /** A context whose node tools are stand-ins answering `answer(script, args)`; git runs for real. */
 function contextOf(env, cwd, answer) {
   const calls = [];
+  const ran = [];
   const out = output();
   return {
     calls,
+    ran,
     out,
     ctx: {
       env,
@@ -88,6 +90,7 @@ function contextOf(env, cwd, answer) {
           return spawnSync(command, args, { env, encoding: "utf8" });
         const script = args[0].split("/").at(-1);
         calls.push([script, ...args.slice(1)]);
+        ran.push(args[0]);
         return { status: 0, stdout: "", stderr: "", ...answer(script, args.slice(1)) };
       },
     },
@@ -143,6 +146,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
     standInFill(join(root, "sx-fill-incomplete"), "incomplete");
     const refused = run({}, { ...env, SX_FILL: join(root, "sx-fill-incomplete") });
     assert.equal(refused.status, 2);
+    assert.match(refused.out.text, new RegExp(`: sx-fill wait ${main} --capped\n$`, "u"));
     assert.deepEqual(
       refused.calls.map(([script]) => script),
       ["integration.mjs"],
@@ -196,6 +200,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         `${prefix}-evidence`,
         "--areas",
         "",
+        "--two-trees",
         "--packages",
         "/p",
       ],
@@ -264,8 +269,16 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
   }
 });
 
-test("landing-submit refuses, before it pushes and with --dry too, a checkout whose tests/families/ is not the batch's, with the commands that make one of the batch's tree, and submits from any commit of that tree (#7079)", () => {
-  const { root, work, env } = fixture();
+test("landing-submit submits from a checkout of the batch it makes where this one's tests/families/ is not the batch's, stops before it pushes where that cannot be installed, and submits from here at any commit of the batch's tree (#7079, #7451)", () => {
+  const { root, work, env: fixtureEnv } = fixture();
+  const env = { ...fixtureEnv, PATH: `${root}:${process.env.PATH}` };
+  const installs = (status) => {
+    writeFileSync(
+      join(root, "install-worktree"),
+      `#!/bin/sh\necho "installs $1"\nexit ${status}\n`,
+    );
+    chmodSync(join(root, "install-worktree"), 0o755);
+  };
   try {
     const main = git(work, "rev-parse", "HEAD");
     writeFileSync(join(work, "tests", "families", "a.mjs"), "batch\n");
@@ -287,23 +300,36 @@ test("landing-submit refuses, before it pushes and with --dry too, a checkout wh
       return { status: landingSubmit({ positional: [list], options }, made.ctx), ...made };
     };
 
-    const refused = run();
-    assert.equal(refused.status, 2);
-    assert.equal(refused.calls.length, 1);
     const there = join(root, `replay-o4-9-${main.slice(0, 10)}`);
-    assert.equal(
-      refused.out.text,
-      `batch ${batch} on main ${main}\n` +
-        "refused: this checkout's tests/families/ is not the batch's (tests/families/a.mjs differs), and the " +
-        "replay's submit reads it here; nothing pushed. Run it from a checkout of the batch's tree, which assemble " +
-        `builds again on main ${main.slice(0, 10)}:\n` +
-        `    git worktree add --detach ${there} ${batch}\n` +
-        `    install-worktree ${there}\n` +
-        `    cd ${there} && CASES_JSON=${join(root, "cases.json")} node tools/compiler-replay.mjs landing-submit ` +
-        `${list} --owner o4-9 --out ${join(root, "landing")} --dry\n`,
+    installs(1);
+    const stopped = run();
+    assert.equal(stopped.status, 1);
+    assert.equal(stopped.calls.length, 1);
+    assert.match(
+      stopped.out.text,
+      new RegExp(
+        `^stopped: install-worktree ${there} failed, nothing pushed:\ninstalls ${there}$`,
+        "mu",
+      ),
     );
+    // (the checkout the stopped run left is taken again)
+    installs(0);
+    const made = run();
+    assert.equal(made.status, 0, made.out.text);
+    assert.ok(made.out.text.includes("(tests/families/a.mjs differs): submitting from"));
+    assert.equal(git(there, "rev-parse", "HEAD"), batch);
+    assert.equal(made.ran[1], join(there, "tools", "compiler-replay.mjs"));
 
     // (another commit of the batch's tree, as a later assemble on the same main builds)
+    // (a checkout that holds another's work is neither submitted from nor changed)
+    writeFileSync(join(there, "tests", "families", "a.mjs"), "someone's\n");
+    const taken = run();
+    assert.equal(taken.status, 2);
+    assert.equal(taken.calls.length, 1);
+    assert.ok(
+      taken.out.text.includes(`refused: ${there} has changed or new files, nothing pushed`),
+    );
+    assert.equal(readFileSync(join(there, "tests", "families", "a.mjs"), "utf8"), "someone's\n");
     git(
       work,
       "checkout",
@@ -314,6 +340,7 @@ test("landing-submit refuses, before it pushes and with --dry too, a checkout wh
     const passed = run();
     assert.equal(passed.status, 0, passed.out.text);
     assert.equal(passed.calls[1][1], "submit");
+    assert.notEqual(passed.ran[1], made.ran[1]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -615,7 +642,14 @@ test("landing-read reads a ledger's place under the id the renames beside the ar
       ([a]) => [place("old.mjs", "a", sourceKey(a)), place(to, "a", sourceKey(a))];
     const unheld = /^in no ledger: copies: k1: 1: h\.mjs /u;
     assert.deepEqual(await read({ g: two, h: one }, "g.mjs", exact("g.mjs")), []);
+    // (another replay's reading before this one stays, in a folder of its prefix, #7451)
+    writeFileSync(join(root, "reading.txt"), "Landing replay earlier: batch b on main m\n");
     assert.match((await read({ g: two, h: one }, "h.mjs", exact("h.mjs"))).join("\n"), unheld);
+    assert.deepEqual(readdirSync(join(root, "earlier")).sort(), [
+      "collect.json",
+      "reading.json",
+      "reading.txt",
+    ]);
     assert.match((await read({ g: two, h: two }, "h.mjs", exact("h.mjs"))).join("\n"), unheld);
     // (the ledger's `grow@4` beside the batch's `grow@8` in one class: held at a smaller size, were the entry read)
     const grow = 'export const shapes = { grow: (n) => "let x = " + n + "\\nexit\\n" };\n';
@@ -753,6 +787,14 @@ test("landing-cleanup, once main holds the landing, deletes the replay branch it
     const landed = commit(work, "landed");
     git(work, "push", "-q", "origin", `${landed}:refs/heads/main`);
 
+    const checkout = join(root, "replay-x-1");
+    git(work, "worktree", "add", "-q", "--detach", checkout, batch);
+    // (one with a commit of its own stays)
+    const worked = join(root, "replay-x-3");
+    git(work, "worktree", "add", "-q", "--detach", worked, main);
+    writeFileSync(join(worked, "own.txt"), "own\n");
+    git(worked, "add", ".");
+    commit(worked, "own");
     git(root, "clone", "-q", remote, "clone");
     const clone = join(root, "clone");
     git(clone, "branch", "one", heads[0]);
@@ -776,9 +818,9 @@ test("landing-cleanup, once main holds the landing, deletes the replay branch it
       owner: "o",
       remote: "origin",
       replays: [
-        { prefix: "x-1", branch: "replay/x-1", batch },
+        { prefix: "x-1", branch: "replay/x-1", batch, checkout },
         { prefix: "x-2", branch: "replay/x-2", batch },
-        { prefix: "x-3", branch: "replay/x-3", batch: main },
+        { prefix: "x-3", branch: "replay/x-3", batch: main, checkout: worked },
       ],
     };
     writeFileSync(join(folder, "landing-replay.json"), JSON.stringify(record));
@@ -814,7 +856,10 @@ test("landing-cleanup, once main holds the landing, deletes the replay branch it
       "left: replay branch replay/x-2: open pull request #5 on it",
       `left: replay branch replay/x-3: its tip ${batch} is not the replayed ${main}`,
     ]);
-    assert.deepEqual(lines.slice(3, 7), [
+    assert.equal(lines[3], `done: checkout ${checkout} removed`);
+    assert.equal(existsSync(checkout), false);
+    assert.equal(lines[4], `left: checkout ${worked} is at other files than the batch ${main}`);
+    assert.deepEqual(lines.slice(5, 9), [
       "done: clone branch one deleted",
       `left: clone branch two: the worktree ${join(root, "tree")} is on it`,
       `left: clone branch three: its tip ${main} is not the landed ${heads[2]}`,

@@ -43,11 +43,13 @@
 //   one can end where a listed line begins: read these lines from `listed #` on, not from a line's start.
 // - `TEASESCRIPT_LISTED_RECORD=PATH`: at the end, PATH holds `{ complete, outcomes }`, per outcome line `{ issue, file,
 //   test, outcome }` with its entry's own file and test (`*` for a whole file's), which a line's text cannot always tell
-//   apart; `complete` is false where a result came without its test file, or a file reported no test of its own
+//   apart; `complete` is false where a result came without its test file, or a file did not run all its tests
 //   (`run-test-files.mjs`). For `main-listing.mjs`. Under `refusals` also `refusals`, per refusal line and `no refusal`
 //   line `{ issue, file, test, refusal, of, stage, sentence, in, form, because, path, start, end, text, line }` with its
 //   entry's own file and test: `refusal` and `of` its I and K, 0 for `no refusal`, whose failing line is `line`; a field
 //   the line has not, null. For TSV: `jq -r '.refusals[] | [.file, .test, .text] | @tsv'` (#6957).
+// - `TEASESCRIPT_LISTED_SHARD=I/N`: the full suite's run runs only the files that can hold a listed test, shard I of N of
+//   them (`listed-files.mjs`, #7457); a run of named files does not read it. For `main-listing.mjs`.
 // The check of `refusals` (#7288): an entry the list holds as refused (no `kind: "differs"`) that fails having met no
 // refusal gets `listed #N refused, met no refusal: FILE › NAME` (`(the whole file)` for a whole file's), and the end
 // `listed check: K entries held as refused met no refusal`, which fails the run; the record's `unrefused` holds them,
@@ -89,17 +91,19 @@ const keyOf = (...parts) => JSON.stringify(parts);
 
 /**
  * The options beside the mode `env` asks for (the header): `{ failures, since, cases, record }`, `false` or `null` where unset;
- * throws for one set without `TEASESCRIPT_LISTED`, `TEASESCRIPT_LISTED_FAILURES` other than `1`, or an empty one.
+ * throws for one, or `_SHARD`, set without `TEASESCRIPT_LISTED`, `TEASESCRIPT_LISTED_FAILURES` other than `1`, or an
+ * empty one but `_SHARD`, whose value the suite's runner checks.
  */
 export function listedOptions(env = process.env) {
   const { TEASESCRIPT_LISTED_FAILURES: failures, TEASESCRIPT_LISTED_SINCE: since } = env;
   const cases = env.TEASESCRIPT_LISTED_CASES;
   const record = env.TEASESCRIPT_LISTED_RECORD;
-  if ([failures, since, cases, record].every((value) => value === undefined))
+  const shard = env.TEASESCRIPT_LISTED_SHARD;
+  if ([failures, since, cases, record, shard].every((value) => value === undefined))
     return { failures: false, since: null, cases: null, record: null };
   if (env.TEASESCRIPT_LISTED === undefined)
     throw new Error(
-      "TEASESCRIPT_LISTED_FAILURES, _SINCE, _CASES and _RECORD go with TEASESCRIPT_LISTED=plain or refusals",
+      "TEASESCRIPT_LISTED_FAILURES, _SINCE, _CASES, _RECORD and _SHARD go with TEASESCRIPT_LISTED=plain or refusals",
     );
   if (failures !== undefined && failures !== "1")
     throw new Error(`TEASESCRIPT_LISTED_FAILURES is 1 or unset, not ${JSON.stringify(failures)}`);
@@ -275,8 +279,8 @@ function casesOf(issue, at, events) {
 /**
  * Follows a run's events, as `on(type, listener)` registers them, and writes each listed test's line, with `refusals`
  * its refusals' lines, and with `options` (`listedOptions`) theirs. `root` is the checkout whose
- * held lists (`HELD_LISTS`) and `dist/tests/` the run reads. Returns `finish(unreported)`, which writes the lines
- * and the files due at the run's end; `unreported`, the count of files that reported no test of their own.
+ * held lists (`HELD_LISTS`) and `dist/tests/` the run reads. Returns `finish(unfinished)`, which writes the lines
+ * and the files due at the run's end; `unfinished`, the count of files that did not run all their tests.
  */
 export function trackListed(
   on,
@@ -476,7 +480,7 @@ export function trackListed(
       }
     }
   });
-  return (unreported = 0) => {
+  return (unfinished = 0) => {
     let lines = "";
     for (const [source, { issue, kind, file }] of wholeFailing)
       if (kind === "refused" && !metIn.has(source)) {
@@ -491,7 +495,7 @@ export function trackListed(
       writeFileSync(
         options.record,
         `${JSON.stringify({
-          complete: !unattributed && unreported === 0,
+          complete: !unattributed && unfinished === 0,
           outcomes: recorded,
           ...(refusals ? { refusals: rows, unrefused } : {}),
         })}\n`,

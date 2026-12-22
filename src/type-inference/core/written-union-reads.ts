@@ -1,7 +1,7 @@
 // The reads of a written union the base's screen refused, or of a type it refused (#3965, report 90610, ruling 91623):
-// one passes at a consuming use (clause 2), a written destination (clause 3), an observing parameter (#2768), or with a
-// `number` at a finishing use (#6140). Other reads stay held (clause 4), #5945's literal cells too. A store the identity
-// view would make a key's declaration keeps "this written type" (clause 5).
+// one passes at a consuming use (clause 2), a written destination (clause 3), an observing parameter (#2768), a call
+// statement, or with a `number` at a finishing use (#6140). Other reads stay held (clause 4), #5945's literal cells
+// too. A store the identity view would make a key's declaration keeps "this written type" (clause 5).
 
 import type {
   AssignmentStatement,
@@ -41,7 +41,7 @@ import { programSyntax } from "./program-syntax.js";
 import { propertyStep } from "./projection-steps.js";
 import { namesOnly, type Outside, runChecked, screenReads } from "./slice-syntax.js";
 import { operandRules, positionsOf, runCheckedPosition } from "./slice-syntax/operand-rules.js";
-import { numberBesideOneFamily, shownNumberUnion } from "./slice-syntax/union-reads.js";
+import { numberBesideFamilies, shownNumberUnion } from "./slice-syntax/union-reads.js";
 
 /** A read of a written union at a consumer outside the closed set (clause 4). */
 const UNION_READ = "this read of a written union";
@@ -52,7 +52,10 @@ const WRITTEN_TYPE = "this written type";
 
 type Refused = Generator<Outside, void, undefined>;
 
-/** The operators whose operands a read may be (clause 2): a comparison, a logical operation, `*` and `-`. */
+/**
+ * The operators whose operands a read may be (clause 2): a comparison, a logical operation, `*` and `-`; `+` where
+ * `summed` takes the read.
+ */
 const CONSUMING_OPERATORS: ReadonlySet<string> = new Set([
   "==",
   "!=",
@@ -82,13 +85,13 @@ interface Carried {
   readonly written: readonly ItemTag[] | null;
   /**
    * Whether the term is `number | string` itself (#6140): its read passes at a text's `${…}` also under `Reads.held`
-   * (r4-502). The screen decides where such a term stands: a `let`'s own type (`numberBesideOneFamily`); it refuses
-   * the form at a parameter, a global and a result, whose reads this would admit too.
+   * (r4-502). The screen decides where such a term stands: a `let`'s own type and a function's result
+   * (`numberBesideFamilies`); it refuses the form at a parameter and a global, whose reads this would admit too.
    */
   readonly shown: boolean;
   /**
-   * Whether the read is a whole read of a `let` whose own type is `numberBesideOneFamily`'s (#6140): it passes where a
-   * use finishes it (`finishedRead`).
+   * Whether the read is a whole read of a `let`, or a call of a function, whose own type or result is
+   * `numberBesideFamilies`'s (#6140): it passes where a use finishes it (`finishedRead`).
    */
   readonly finishing: boolean;
 }
@@ -104,7 +107,8 @@ interface Reads {
   /**
    * Whether one literal key has a union receiver and a load without a written receiver, which reads the key's declared
    * union without a variable the gate judges (ADR 0021 rule 6.2): every finishing `let` but `number | string` then
-   * keeps the base's answer (#6140, #7118).
+   * keeps the base's answer, and every finishing read but a `number | string` one at a text's `${…}` stays held
+   * (#6140, #7118).
    */
   readonly held: boolean;
   readonly statementOf: (expression: Expression) => Statement | undefined;
@@ -123,6 +127,10 @@ interface Reads {
    * result. `null` for no written union, and for a read the gates do not judge.
    */
   readonly carried: (read: Expression) => Carried | null;
+  /** Whether a place is a `finishing` declaration's own (#6140), the whole `let` or result, which the gate judges. */
+  readonly finishes: (place: { readonly id: PlaceId; readonly path: readonly string[] }) => boolean;
+  /** The sites of the operands an operator's compile error names, by `siteKey` (`summed`). */
+  readonly erredOperands: () => ReadonlySet<string>;
 }
 
 export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView): Reads {
@@ -142,19 +150,15 @@ export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView)
   const memo = new WeakMap<TypeTerm, Carried>();
   // (the sites of the declarations whose every read is judged, as their places' sites name them: a type the base refused)
   const judged = new Set<string>();
-  // (of those, the `let`s whose reads may finish at a use, #6140)
+  // (of those, the `let`s and the results whose reads may finish at a use, #6140)
   const finishing = new Set<string>();
   for (const statement of index.statements) {
     const file = index.fileOf(statement);
-    if (
-      statement.kind === "letStatement" &&
-      statement.typeAnnotation !== null &&
-      numberBesideOneFamily(statement.typeAnnotation)
-    )
-      finishing.add(siteKey(file, statement.span.start.offset, statement.span.end.offset));
-    for (const { span, annotation, root } of writtenDeclarations(statement))
-      if (namesOnly(annotation, root))
-        judged.add(siteKey(file, span.start.offset, span.end.offset));
+    for (const { span, annotation, root } of writtenDeclarations(statement)) {
+      const key = siteKey(file, span.start.offset, span.end.offset);
+      if (namesOnly(annotation, root)) judged.add(key);
+      if (root && numberBesideFamilies(annotation)) finishing.add(key);
+    }
   }
   // (each function's result place by its site, the function's name, where a call's written result is read)
   const results = new Map<string, PlaceId>();
@@ -182,8 +186,8 @@ export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView)
       ? { ...carried, finishing: true }
       : carried;
   };
-  let lets: Map<PlaceId, LetStatement> | null = null;
   let contracts: Contracts | null = null;
+  let erredOperands: Set<string> | null = null;
   // (a call of an author function, or a selection of its result, `path` below it: its written result's term there)
   const resultCarried = (call: CallExpression, read: Expression, path: readonly string[]) => {
     const callee = index.authorOf(call);
@@ -201,9 +205,29 @@ export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView)
     held: finishing.size > 0 && inheritsUnion(answers),
     statementOf: (expression) => statementOf.get(expression),
     assignmentOf: (expression) => targets.get(expression),
-    lets: () => (lets ??= declarations(answers, index)),
+    lets: () => declarations(answers, index),
     contracts: () => (contracts ??= new Contracts(answers, index, declarations(answers, index))),
+    erredOperands: () => {
+      if (erredOperands !== null) return erredOperands;
+      erredOperands = new Set();
+      answers.messageWork(answers.diagnostics.length);
+      for (const diagnostic of answers.diagnostics)
+        if (
+          diagnostic.class === "compile-error" &&
+          "rule" in diagnostic &&
+          diagnostic.rule.rule === "operator"
+        )
+          for (const { file, start, end } of diagnostic.rule.operands)
+            erredOperands.add(siteKey(file, start, end));
+      return erredOperands;
+    },
     judges: judged.size > 0 || lifted.size > 0,
+    finishes: ({ id, path }) => {
+      const { site } = answers.program().place(id);
+      if (site === null || path.length > 0) return false;
+      const key = siteKey(site.file, site.start, site.end);
+      return judged.has(key) && finishing.has(key);
+    },
     carried: (read) => {
       const node = flowNodeAt(answers, index, read);
       const answer = node === undefined ? null : answers.at(node);
@@ -384,14 +408,15 @@ export function* unionReads(reads: Reads): Refused {
 
 /**
  * Whether a read of a union holding a `number`, through source parentheses but no identity call, stands at a use that
- * finishes it (#6140, r4-537): a text's `${…}` (of `number | string` also under `Reads.held`, r4-502); and for a
- * `finishing` read where the hold is off, the closed list below, whose uses show, compare or test the value, or make
- * an integer of it (V30 §§12–13), and pass no `number` on.
+ * finishes it (#6140, r4-537): a call statement (`dropped`); a text's `${…}` (of `number | string` also under
+ * `Reads.held`, r4-502); and for a `finishing` read where the hold is off, the closed list below, whose uses show,
+ * compare, test, convert or store the value (V30 §§12–13) and pass no `number` on to a place the gate does not judge.
  */
 function finishedRead(reads: Reads, read: Expression, carried: Carried): boolean {
   const { outer, identity } = outermost(reads, read);
   if (identity) return false;
   const parent = reads.index.parentOf(outer) ?? reads.statementOf(outer);
+  if (dropped(parent, outer)) return true;
   if (carried.shown && parent?.kind === "stringLiteral") return true;
   if (!carried.finishing || reads.held) return false;
   switch (parent?.kind) {
@@ -405,12 +430,40 @@ function finishedRead(reads: Reads, read: Expression, carried: Carried): boolean
     case "switchStatement":
       return parent.subject === outer;
     case "binaryExpression":
-      return parent.operator === "==" || parent.operator === "!=";
+      // (an ordering of a read `summed` would take: narrowed to one kind, or one its operator error names)
+      return (
+        parent.operator === "==" ||
+        parent.operator === "!=" ||
+        (ORDERING.has(parent.operator) && summed(reads, read, outer, carried))
+      );
     case "callExpression":
       return integerConversion(reads, parent, outer);
+    case "letStatement":
+    case "returnStatement":
+      return storedWhole(reads, outer, carried);
+    case "assignmentStatement":
+      return (
+        parent.value === outer && parent.operator === "=" && storedWhole(reads, outer, carried)
+      );
     default:
       return false;
   }
+}
+
+/** The comparisons that order their operands, which give a `boolean` (V30 §5). */
+const ORDERING: ReadonlySet<string> = new Set(["<", "<=", ">", ">="]);
+
+/**
+ * Whether `value` is a store's whole value into a `finishing` declaration's own place that holds each of its kinds, an
+ * equal or wider union (V30 §13), whose reads the gate judges in turn; a place it does not judge, as `number` or
+ * `number?`, would hand the `number` to the plain deciders.
+ */
+function storedWhole(reads: Reads, value: Expression, carried: Carried): boolean {
+  const place = storedPlace(reads, value);
+  if (place === null || !reads.finishes(place) || carried.tags === null) return false;
+  const term = writtenOf(reads.answers.program().place(place.id).kind);
+  const kinds = term === null ? [] : typeKinds(term);
+  return carried.tags.every((tag) => kinds.includes(tag));
 }
 
 /**
@@ -428,6 +481,11 @@ function integerConversion(reads: Reads, call: CallExpression, value: Expression
     return false;
   const fold = knownNumber(reads.answers, reads.index, fallback.argument.value);
   return fold !== undefined && Number.isInteger(fold);
+}
+
+/** Whether a read's parent is a call statement that drops it, so that no use meets the value (#6140). */
+function dropped(parent: Statement | Expression | undefined, outer: Expression): boolean {
+  return parent?.kind === "expressionStatement" && parent.expression === outer;
 }
 
 /**
@@ -472,6 +530,7 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
       consumed(reads, parent, { ...carried, tags: carried.written }) === true
     );
   if (identity) return false;
+  if (dropped(parent, outer)) return true;
   if (parent === undefined) {
     // (an assignment's variable: `=` writes it, `+=` reads it on its checked arithmetic path)
     const assignment = reads.assignmentOf(outer);
@@ -504,7 +563,9 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
     case "objectLiteral":
       return "cell";
     case "binaryExpression":
-      return CONSUMING_OPERATORS.has(parent.operator);
+      return parent.operator === "+"
+        ? summed(reads, read, outer, carried)
+        : CONSUMING_OPERATORS.has(parent.operator);
     case "unaryExpression":
       return parent.operator === "not";
     case "typeTestExpression":
@@ -550,19 +611,48 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
 }
 
 /**
+ * The collection kinds a read may be narrowed to: their `+` may join them (a list's, `operator-table.ts`), and a join
+ * holds the read's elements, written union and all, further on.
+ */
+const CARRYING_SUMS: ReadonlySet<ItemTag> = new Set(["list", "set", "dict"]);
+
+/**
+ * Whether a `+` uses up its operand `read` (#3965, V30 §13 "Union types"), or an ordering a finishing one (#6140): a
+ * read narrowed to one kind that is no collection, as after `is integer` or an assignment, whose sum holds none of the
+ * union; or one at an operand site an operator's compile error names, which publication delivers with no runnable plan.
+ * Any other read stays held.
+ */
+function summed(reads: Reads, read: Expression, operand: Expression, carried: Carried): boolean {
+  const tags = carried.tags;
+  if (tags !== null && tags.length === 1 && !CARRYING_SUMS.has(tags[0]!)) return true;
+  const file = reads.index.fileOf(read);
+  const erred = reads.erredOperands();
+  return [read, operand].some(({ span }) =>
+    erred.has(siteKey(file, span.start.offset, span.end.offset)),
+  );
+}
+
+/**
  * Clause 3: whether `value` is a store's whole value into a written place that checks or keeps its union, the store a
  * `let`, a `global`, an assignment, an argument of an author function, a parameter's default or a `return`. A bare or
  * open written place (`unknown` among its kinds) erases the union's path.
  */
 function received(reads: Reads, value: Expression, carried: Carried): boolean {
+  const place = storedPlace(reads, value);
+  return place !== null && receivedAt(reads, place, carried);
+}
+
+/** The place a store whose whole value is `value` writes, or `null` (`received`). */
+function storedPlace(
+  reads: Reads,
+  value: Expression,
+): { readonly id: PlaceId; readonly path: readonly string[] } | null {
   const { answers, index } = reads;
   const store = index.storeOf(value);
-  if (store === undefined || storedValue(store) !== value) return false;
+  if (store === undefined || storedValue(store) !== value) return null;
   // (a statement or an add the flow graph has no node for writes no place it answers)
-  if (!isTransfer(store) && flowNodeAt(answers, index, store) === undefined) return false;
-  const place = storePlace(answers, index, store);
-  if (place === null) return false;
-  return receivedAt(reads, place, carried);
+  if (!isTransfer(store) && flowNodeAt(answers, index, store) === undefined) return null;
+  return storePlace(answers, index, store);
 }
 
 /** Whether a written place that checks or keeps a union takes the value whole (`received`). */
@@ -656,7 +746,7 @@ export function* keyDeclarations(reads: Reads): Refused {
   if (reads.held)
     for (const local of index.lets) {
       const type = local.typeAnnotation;
-      if (type !== null && numberBesideOneFamily(type) && !shownNumberUnion(type))
+      if (type !== null && numberBesideFamilies(type) && !shownNumberUnion(type))
         yield { file: index.fileOf(local), span: type.span, what: WRITTEN_TYPE };
     }
   const stores: (LetStatement | GlobalStatement | AssignmentStatement)[] = [

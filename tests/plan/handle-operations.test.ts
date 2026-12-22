@@ -223,9 +223,11 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   // and an accepted load report's, over its own state (an import and the calls), whose dispatch of other due work settles
   // a time limit, due media, and a timer's round through its hooks (`chain/creators.ts`), which queue a block
   "chain/driver.ts": { catchUpThrough: 3, settleOtherWork: 1, queueClick: 1 },
-  // the same, a paused round's resume (a host operation), and a press through pressButton, the writer both sessions
-  // call (an import and the call)
-  "chain/session.ts": { catchUpThrough: 4, pressButton: 2 },
+  // the same, a paused round's resume (a host operation), `playOn`'s time passing through `playInside`'s `catchUp`
+  // (declared and built), and a press through pressButton, the writer both sessions call (an import and the call)
+  "chain/session.ts": { catchUpThrough: 5, catchUp: 2, pressButton: 2 },
+  // `playOn`'s time passing, as `observeTime`'s
+  "chain/play-on.ts": { catchUp: 1 },
   // a session of generated code's timer entries: the entry `startTimer` (declared and built), the instruction kind it
   // checks at its place, and imports and calls of today's handle rules, whose hooks queue a block
   "entries/timers.ts": { startTimer: 4, callTimer: 2, assignTimerProperty: 2 },
@@ -303,6 +305,8 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   "chain/driver.ts": 1,
   // reads its length, the view's queued blocks
   "chain/host-operations.ts": 1,
+  // reads its length, for the timed work `playOn` hands its host
+  "chain/play-on.ts": 1,
   // the hook hands it to queueMediaCue, a path into the writer
   "entries/media.ts": 1,
   // reads each queued block's timer, whose settled record stays while it is queued

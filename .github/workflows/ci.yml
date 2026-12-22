@@ -18,14 +18,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The check runs as three jobs side by side (#1638, #1978): each installs and builds, then runs one third of the
-  # compiled tests (`--shard=i/3`, shared out by measured seconds, `tools/test-runner/test-shards.mjs`); check-3 also runs the
+  # The check runs as two jobs side by side, one for each runner (#1638): each installs and builds, then runs half of the
+  # compiled tests (`--shard=i/2`, shared out by measured seconds, `tools/test-runner/test-shards.mjs`); check-2 also runs the
   # checks before the tests (`check:pretest`), once. Together they run what `pnpm run check` runs; `check`, the required
-  # check, passes only where all three passed. `tools/test-runner/measure-test-files.mjs --from-ci` finds the test jobs by their
+  # check, passes only where both passed. `tools/test-runner/measure-test-files.mjs --from-ci` finds the test jobs by their
   # step named "Build and run tests…" and the pre-test checks by "Check source before the tests": keep those names.
   # That is the full path. A pull request into `main` whose changes are all documents, or the Playroom's files with or
   # without documents (`tools/check/ci-path.mjs`, which `classify` runs first), takes the short or the player path:
-  # check-1 and check-2 are skipped, and check-3 runs, instead of its shard, the compiled tests that read documents
+  # check-1 is skipped, and check-2 runs, instead of its shard, the compiled tests that read documents
   # (`tools/check/document-tests.txt`) or the player path's (`tools/check/player-tests.mjs`; docs/testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md, "CI's paths").
   # Classifying is light: the two commits only, without file contents but its own folder.
   classify:
@@ -125,12 +125,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build and run tests, shard 1 of 3
+      - name: Build and run tests, shard 1 of 2
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
           BUILD_SOURCEMAPS: "0"
           TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
-        run: pnpm test --shard=1/3
+        # (`build:tree`, without the Playroom's type check, which emits no files: check-2 runs it, #7284)
+        run: pnpm run build:tree && node ./tools/test-output-filter.mjs --shard=1/2
       # A red integration run's failed tests that one of its changes' own path does not run, each named with that change
       # (`tools/check/player-tests.mjs --skipped`); reported, never failing.
       - name: Failed tests the change's own path skips (reported)
@@ -160,52 +161,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   check-2:
-    needs: classify
-    if: ${{ needs.classify.outputs.path == 'full' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          show-progress: false
-          # the history without file contents, for the base of a red integration run's report (below)
-          fetch-depth: 0
-          filter: blob:none
-      # (pnpm first, at package.json's `packageManager`, so that setup-node finds its store to cache)
-      - name: Set up pnpm
-        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build and run tests, shard 2 of 3
-        env:
-          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
-          BUILD_SOURCEMAPS: "0"
-          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
-        run: pnpm test --shard=2/3
-      # (as in check-1)
-      - name: Failed tests the change's own path skips (reported)
-        if: ${{ failure() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'integration/') }}
-        continue-on-error: true
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
-        run: node tools/check/player-tests.mjs --skipped "$BASE" HEAD "$TEST_FILE_SECONDS"
-      # each test file's seconds, which `tools/test-runner/measure-test-files.mjs --from-ci` makes the shards' weights from
-      - name: Keep each test file's seconds
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: test-file-seconds-${{ github.run_attempt }}-2
-          path: ${{ runner.temp }}/test-file-seconds.json
-          if-no-files-found: error
-          retention-days: 7
-  check-3:
     needs: classify
     if: ${{ needs.classify.outputs.path == 'full' || needs.classify.outputs.path == 'short' || needs.classify.outputs.path == 'player' }}
     runs-on: ubuntu-24.04
@@ -264,13 +219,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: node tools/generated-comparison/version.mjs --base "$(git merge-base "$BASE" HEAD)"
       # (also after a failed check before the tests, as `pnpm run check` does: #2106)
-      - name: Build and run tests, shard 3 of 3
+      - name: Build and run tests, shard 2 of 2
         if: ${{ !cancelled() && needs.classify.outputs.path == 'full' }}
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
           BUILD_SOURCEMAPS: "0"
           TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
-        run: pnpm test --shard=3/3
+        run: pnpm test --shard=2/2
       # (as in check-1, after the shard's tests only)
       - name: Failed tests the change's own path skips (reported)
         if: ${{ failure() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'integration/') && needs.classify.outputs.path == 'full' }}
@@ -315,24 +270,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   check:
-    needs: [classify, check-1, check-2, check-3]
+    needs: [classify, check-1, check-2]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # Exactly the chosen path: on `full` all three test jobs passed; on `short` and `player` check-3 passed and the
-      # other two were skipped. Anything else fails, a failed classifier or an unknown path included.
+      # Exactly the chosen path: on `full` both test jobs passed; on `short` and `player` check-2 passed and check-1 was
+      # skipped. Anything else fails, a failed classifier or an unknown path included.
       - name: Require the chosen path's jobs
         env:
           RESULTS: >-
             ${{ needs.classify.result }} ${{ needs.classify.outputs.path }} ${{ needs.check-1.result }}
-            ${{ needs.check-2.result }} ${{ needs.check-3.result }}
+            ${{ needs.check-2.result }}
         run: |
           case "$RESULTS" in
-            "success full success success success" | "success short skipped skipped success" | \
-              "success player skipped skipped success") ;;
+            "success full success success" | "success short skipped success" | "success player skipped success") ;;
             *)
-              echo "classify, its path, check-1, check-2 and check-3: $RESULTS"
+              echo "classify, its path, check-1 and check-2: $RESULTS"
               exit 1
               ;;
           esac

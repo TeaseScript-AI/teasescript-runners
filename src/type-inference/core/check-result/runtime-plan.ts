@@ -20,7 +20,7 @@ import { typePlan } from "../../../type-plans.js";
 import type { RuntimeCheckSite, CoreRuntimeChecks } from "../../backend.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import { fits } from "../admission/kinds.js";
-import { type Answers, leftOutWarning, outsidePart } from "../answers.js";
+import { type Answers, outsidePart } from "../answers.js";
 import { type ContractResult } from "../contract-descriptors.js";
 import { writtenPart } from "../contract.js";
 import { below as termBelow } from "../consumers/names.js";
@@ -107,7 +107,6 @@ function warningChecks(
   const fallbacks = new Map<BinaryExpression | CallExpression, Selected>();
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.class !== "warning-runtime-check") continue;
-    if (leftOutWarning(diagnostic)) continue;
     if (places.superseded(diagnostic)) continue;
     // (an operator's warning owes no plan content: the runtime checks its operands itself; it may be sited at a whole
     // compound assignment, #2807, so its site is not read as an expression)
@@ -227,6 +226,14 @@ export function runtimeChecks(
     const type = fallbackPlan(
       fallback,
       depths,
+      // (a dict's cells, which the rule's target names `entry`, are an `element` step of the value)
+      (steps) =>
+        answers
+          .valueAt(
+            nodeOf(answers, index, fallback),
+            steps.map(() => "element"),
+          )
+          .items.map((item) => item.tag),
       (steps) => contracts.takesNull(owner, steps),
       (steps) => contracts.direct(owner, steps),
       required,
@@ -450,8 +457,7 @@ export function runtimeChecks(
     let inFunction = false;
     if (written === null) {
       if (receiver === undefined) {
-        inFunction =
-          index.statementOfAdd(add) === undefined || index.functionOfAdd(add) !== undefined;
+        inFunction = index.statementOf(add) === undefined || index.functionOfAdd(add) !== undefined;
       } else {
         const node = answers.graph.expressionAt(index.site(add));
         inFunction = node === undefined || answers.graph.callableOf(node.region)?.kind !== "file";
@@ -810,7 +816,6 @@ export function settledOwed(answers: Answers, index: SliceIndex): void {
   if (!stopped || (budget.exhausted !== null && !budget.settled)) return;
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.class !== "warning-runtime-check") continue;
-    if (leftOutWarning(diagnostic)) continue;
     const { obligation } = diagnostic;
     if (obligation.against.length !== 1 || obligation.against[0] !== "unknown") continue;
     if (diagnostic.rule.rule === "store") continue;
@@ -956,13 +961,14 @@ function fallbackSteps(target: string, name: string | null): string[] | null {
 
 /**
  * A selected fallback's check from the fallback rule's kinds at its depths (ADR 0021 7.2), `null` where none; a
- * collection no literal holds checked whole, as the value it stands in for is there (#1539), else outside the slice.
- * A written source's requirement (`required`, r4-484) gives, at each depth, whether `null` fits, the collection kinds,
- * and the complete type of a collection no literal holds, as the fallback rule decided them.
+ * collection no deeper step assembles checked whole, as the value it stands in for is there (#1539), else outside the
+ * slice. A written source's requirement (`required`, r4-484) gives, at each depth, whether `null` fits, the collection
+ * kinds, and that complete type, as the fallback rule decided them.
  */
 function fallbackPlan(
   fallback: Expression,
   depths: readonly FallbackDepth[],
+  tagsAt: (steps: readonly string[]) => readonly string[],
   takesNull: (steps: readonly string[]) => boolean,
   whole: (steps: readonly string[]) => TypePlan | null,
   required: { readonly at: FallbackRequirement; readonly depth: number } | undefined,
@@ -978,21 +984,6 @@ function fallbackPlan(
     requirements[depth] = at;
   const nullAt = (depth: number, steps: readonly string[]): boolean =>
     requirements[depth]?.takesNull ?? takesNull(steps);
-  // the literal the fallback's value is at each depth, as far as a literal holds it
-  const literals: (Expression | null)[] = [];
-  for (
-    let at: Expression | null = selectedLiteral(fallback), depth = 0;
-    depth <= deepest;
-    depth += 1
-  ) {
-    literals.push(at);
-    at =
-      at !== null &&
-      (at.kind === "listLiteral" || at.kind === "setLiteral") &&
-      at.elements.length > 0
-        ? selectedLiteral(at.elements[0]!)
-        : null;
-  }
   let below: TypePlan | null = null;
   // (whether a receiving union's kinds add to the source's at a depth below the one in hand, carried up once)
   let addsBelow = false;
@@ -1005,8 +996,14 @@ function fallbackPlan(
     const here = depths.filter((entry) => entry.steps.length === depth);
     const kinds = here.flatMap((entry) => entry.against);
     const step = depths.find((entry) => entry.steps.length > depth)?.steps[depth];
-    const literal = literals[depth] ?? null;
     const requirement = requirements[depth];
+    // below the fallback itself an element may be `null` too, as the rule decided for a written source, else unless a
+    // written place it lands in excludes it
+    const steps = depths.find((entry) => entry.steps.length >= depth)?.steps.slice(0, depth) ?? [];
+    // (the kinds the rule requires there, else, where it owes nothing, those the fallback's own values have; a list or a
+    // set where neither names a collection, so that a deeper check is never dropped)
+    const reaching: readonly string[] = kinds.some(isCollection) ? kinds : tagsAt(steps);
+    const named = reaching.some(isCollection);
     // (a written source's collection kinds there, and the receiving type's where its union exception holds, whatever
     // its first element is)
     const written =
@@ -1023,31 +1020,29 @@ function fallbackPlan(
         ? []
         : step === "entry"
           ? [{ kind: "dict", element: below }]
-          : literal?.kind === "listLiteral"
-            ? [{ kind: "list", element: below }]
-            : literal?.kind === "setLiteral"
-              ? [{ kind: "set", element: below }]
-              : (["list", "set"] as const)
-                  .filter((kind) => written === null || written.includes(kind))
-                  .map((kind) => ({ kind, element: below! }));
-    // below the fallback itself an element may be `null` too, as the rule decided for a written source, else unless a
-    // written place it lands in excludes it
-    const steps = depths.find((entry) => entry.steps.length >= depth)?.steps.slice(0, depth) ?? [];
-    if (literal === null && collections.length === 0 && kinds.some(isCollection)) {
+          : (["list", "set", "dict"] as const)
+              .filter(
+                (kind) =>
+                  (named ? reaching.includes(kind) : kind !== "dict") &&
+                  // (a written source's dict is checked by its complete term below)
+                  (written === null || (kind !== "dict" && written.includes(kind))),
+              )
+              .map((kind) => ({ kind, element: below! }));
+    if (collections.length === 0 && kinds.some(isCollection)) {
       const complete =
         requirement === undefined
           ? whole(steps)
           : jointPlan(requirement.part, requirement.receiving, requirement.holds);
-      const held =
+      const members =
         complete === null ? [] : membersOf(complete).filter((member) => isCollection(member.kind));
-      if (held.length === 0)
+      if (members.length === 0)
         throw new OutsideContract(
           fallback,
           "a default whose collection the value it stands in for does not type",
         );
       const scalars = kindsPlan(kinds.filter((kind) => !isCollection(kind)));
       below = unionOf([
-        ...held,
+        ...members,
         ...(scalars === null ? [] : [scalars]),
         ...(depth > 0 && nullAt(depth, steps) ? [{ kind: "null" } as const] : []),
       ]);
@@ -1070,27 +1065,13 @@ function fallbackPlan(
       below = jointPlan(requirement.part, requirement.receiving, requirement.holds);
       continue;
     }
-    // (a collection kind no literal step assembles here, as a dict literal beside an opaque sibling at an element step,
-    // is the written source's complete term at this depth, so its leaves keep their check: design report 66204 clause 4)
-    const complete =
-      requirement === undefined || collections.length > 0 || !kinds.some(isCollection)
-        ? null
-        : jointPlan(requirement.part, requirement.receiving, requirement.holds);
-    const accepted =
-      complete === null
-        ? []
-        : membersOf(complete).filter(
-            (member) => isCollection(member.kind) && kinds.some((kind) => kind === member.kind),
-          );
     const others = kindsPlan([
-      ...(collections.length === 0
-        ? kinds.filter((kind) => !accepted.some((member) => member.kind === kind))
-        : kinds.filter((kind) => kind !== "list" && kind !== "set" && kind !== "dict")),
+      ...kinds.filter((kind) => !isCollection(kind)),
       ...(depth > 0 && (kinds.length > 0 || collections.length > 0) && nullAt(depth, steps)
         ? (["null"] as const)
         : []),
     ]);
-    const parts = [...collections, ...accepted, ...(others === null ? [] : [others])];
+    const parts = [...collections, ...(others === null ? [] : [others])];
     below = parts.length === 0 ? null : unionOf(parts);
   }
   return below;
@@ -1107,24 +1088,6 @@ function receivingAdds(at: FallbackRequirement): boolean {
     (into.kinds.some((tag) => !own.kinds.some((ref) => fits(tag, ref, true))) ||
       (into.optional && !own.optional))
   );
-}
-
-/** The literal a value is, through parentheses and constant indexes of list literals, or `null`. */
-function selectedLiteral(expression: Expression): Expression | null {
-  let at = unwrap(expression);
-  while (at.kind === "indexExpression") {
-    const list = unwrap(at.object);
-    const index = unwrap(at.index);
-    const element =
-      list.kind === "listLiteral" && index.kind === "numberLiteral"
-        ? list.elements[index.value]
-        : undefined;
-    if (element === undefined) return null;
-    at = unwrap(element);
-  }
-  return at.kind === "listLiteral" || at.kind === "setLiteral" || at.kind === "dictLiteral"
-    ? at
-    : null;
 }
 
 /** Start offsets of identifier assignments, grouped by file and target name and sorted within each group. */

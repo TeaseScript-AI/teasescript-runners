@@ -131,6 +131,11 @@ and nothing is modelled on them:
 
 The line and the bar also sit between the conversation and the composer, where nothing belongs.
 
+The redesign (#2063) starts with a clickable concept that the owner tries; the final version is built once, after his
+feedback. Until then what was under way is finished, with rewind and the 500 MB limit, but today's screen gets no more
+heavy production features, and what is added is kept neat, so that the redesign has the least work (owner, 2026-12-07
+and 2026-12-08, 87372 and 84717 on #2063).
+
 The Standard Playroom's Debug panel is the first Debugger slice. Its own **Debug** switch, on whenever the menu is
 turned on, pauses the Debug features without leaving the panel. The Debug log lives while the menu is on; the other
 features run only while both are on, and turning either off stops auto-skip, ends a jump at its next yield, and, where
@@ -222,8 +227,11 @@ on.
 
 ### Debug room
 
-Debugging stays apart from normal play. Each script with storage has a normal room, its own saved data and the session
-the Playroom keeps for it ([Session start](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)), and a debug room
+The Debug room is the Playroom plus extra debug options, on the same code. Where both do the same thing, they have the
+same buttons, words and messages; a difference needs a good reason (owner, 2026-12-07 and 2026-12-11, 97671 on #6097).
+The start page's own names below are older than that (#6338). The data is kept apart: each script with storage has a
+normal room, its own saved data and the session the Playroom keeps for it
+([Session start](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)), and a debug room
 with a session, saved values, and photos of its own, kept in the IndexedDB database `teasescript-debug-rooms`
 (`player/persistence/kept-sessions.ts`). A plain URL opens the normal room; `room=debug`, on a page that offers Debug,
 opens the debug room, made from a copy of the script's own saved values and photos as they are now when there is none
@@ -245,7 +253,10 @@ epoch ([the parent's port](DATA-AND-API.md#the-parents-port), #6097), and offers
   the Playroom last kept, without the hallway between: the moments since that keep are not carried. Where the Playroom
   keeps no session that continues, that cut or the debug room's moved, or another tab took the Tease, nothing is copied
   and the hallway shows (95473 on #6097).
-  Without such a session Debug on only shows the Debug menu there.
+  Without such a session Debug on only shows the Debug menu there. Accepted and not yet built, in place of the above
+  (owner, 2026-12-11, 97699 on #6268): a session that reached `exit` can be copied too, and is kept and cleaned up by
+  the same rules as other sessions; a copy or save that fails shows an error with **Cancel** and **Try again**, never
+  silently the old debug session; and where there is nothing to copy, the Overwrite question is not asked.
 
 In an unhosted Playroom:
 

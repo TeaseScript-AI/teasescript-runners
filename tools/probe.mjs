@@ -69,6 +69,8 @@
 // --time times one source or project as above as generated code, per input of a domain file (--domain), the lowest of
 // --runs runs (3 without it), and prints a table under its conditions; `probe/time.mjs`'s header says what it measures
 // and what it does not, and gives the queue job, the only place it runs.
+// --play compiles and plays the cases of files made for it, answered as a player answers, each in at most 40 s, and says
+// what each gave: the form for many small questions (`probe/play.mjs`' header gives it). It takes its own options.
 // --tree compiles, plays and times with the built tree at its path (its `dist/`, the test helpers' included) in place
 // of this checkout's, so that this probe plays a commit that lacks it, as a prototype or a build begun before the probe
 // changed; a module or export the probe reads that the tree's build lacks is named, with exit 2 (`probe/tree.mjs`).
@@ -84,6 +86,8 @@
 //   pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run
 //   [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]]
 //   [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>
+//   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
+//   pnpm run probe --play --check <cases.txt...>
 //   pnpm run probe --summary <file.jsonl... | ->
 //   pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>
 //   pnpm run probe --compare-route [--by-outcome] [--reasons] --pairs <pairs.json> <file.jsonl> [<head.jsonl>]
@@ -103,6 +107,7 @@
 // it the probe reads), or unreadable source.
 // With --route: 0 once every case is printed, whatever the route gives; 2 usage, missing build, unreadable
 // source, or a case or domain file of another form.
+// With --play: 0 once every case is printed, 1 where --limit ended it, 2 usage, a malformed cases file or missing build.
 // With --summary alone: 0 once printed, whatever the files hold; 2 usage, or a file unreadable or of another form.
 // With --compare-route: 0 when nothing fails, 1 when something does, 2 usage, or a file unreadable or of another form;
 // with --plans-kept, 1 where a plan of the base moved; with --warnings, 0 once printed, whatever the outputs hold.
@@ -124,6 +129,8 @@ import { createContext, Script } from "node:vm";
 const usage =
   "Usage: pnpm run probe [--run [--media-loaded] [--clock <UTC date-time>] [--zone <IANA time zone>] [--player-profile <file.json>]] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
   "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>\n" +
+  "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
+  "  pnpm run probe --play --check <cases.txt...>\n" +
   "  pnpm run probe --summary <file.jsonl... | ->\n" +
   "  pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>\n" +
   "  pnpm run probe --compare-route [--by-outcome] [--reasons] --pairs <pairs.json> <file.jsonl> [<head.jsonl>]\n" +
@@ -179,6 +186,12 @@ const files = [];
 // (the options given, so that --summary alone, --compare-route, --judge, --syntax and --matrix can refuse any other)
 const given = new Set();
 const args = process.argv.slice(2);
+if (args[0] === "--play") {
+  const { playCommand } = await import("./probe/play.mjs");
+  const status = await playCommand(args.slice(1));
+  await printed([]);
+  process.exit(status);
+}
 while (args.length > 0) {
   const arg = args.shift();
   if (arg.startsWith("--")) given.add(arg);
@@ -484,7 +497,7 @@ if (options.route) {
     fail,
   });
 } else if (options.time) {
-  const { domainInputs } = await import("./probe-route.mjs");
+  const { domainInputs } = await import("./probe/cases.mjs");
   const { conditionsOf, probeTime } = await import("./probe/time.mjs");
   const inputs =
     options.domain === undefined ? [{}] : domainInputs(read(options.domain), "--domain", fail);

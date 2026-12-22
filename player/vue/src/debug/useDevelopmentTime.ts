@@ -27,7 +27,9 @@ const JUMP_TASK_MS = 10;
 const GOES_ON: Readonly<
   Record<SectionWork, readonly (SessionOp | `${SessionOp} ${RequestOrigin}`)[]>
 > = {
-  inputAnswer: ["resolveDraw"],
+  inputAnswer: [],
+  permanentPress: [],
+  drawResolve: ["resolveDraw"],
   drawSettle: ["resolveDraw"],
   storageWriteDone: ["completeStorageWrite automatic"],
   service: ["answerCapture automatic", "answerFileStore automatic", "answerLock automatic"],

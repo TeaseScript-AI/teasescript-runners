@@ -12,9 +12,9 @@ owner when it arises.
 The goal is a finished compiler: every V30 rule implemented. To the owner, V30 completely implemented and every
 converted Tease running are the same goal. A rule a Tease uses gets a slight priority, but a workable plan comes first,
 and a rule built that frees no Tease is finished work all the same: it need not be built again. The question for a
-form is whether it is allowed language that ought to work, not whether a converted Tease uses it. A rule may wait where
-building it later is cheaper, never because no Tease uses it; one that proves technically infeasible becomes a talk
-with the owner about the rule (owner, 2026-12-20 and 2026-12-21).
+form is whether it is allowed language that ought to work, not whether a converted Tease uses it. A rule is built now
+where that is cheaper and may wait where building it later is cheaper, never because no Tease uses it; one that proves
+technically infeasible becomes a talk with the owner about the rule (owner, 2026-12-20 and 2026-12-21).
 
 ## Two phases
 
@@ -76,9 +76,10 @@ phases it blocks only on:
   place: then no test pins the base's plan.
 
 What the base already answers at that place (its reading, check, warning or error) is never a blocker of this change:
-the change's claim is what its count shows lifted, and a refused form goes to an issue with its witness. A fault the
-base shows for the same expression at a place the base plans is the base's: it holds the lift only where a converted
-script the lift frees meets it (owner, 2026-12-08, 2026-12-09). Anything else, such as a message's wording, goes as
+the change claims the refusals it shows lifted, with the count over the converted scripts beside them even where it is
+zero, and a form still refused goes to an issue with its witness. A fault the base shows for the same expression at a
+place the base plans is the base's: it holds the lift only where a converted script the lift frees meets it (owner,
+2026-12-08, 2026-12-09). Anything else, such as a message's wording, goes as
 [Realism and outcome](IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) says.
 
 **The exceptions list.** `src/type-inference/core/exceptions.tsv` lists the places found so far where the checker

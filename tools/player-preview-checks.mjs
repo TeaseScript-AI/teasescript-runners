@@ -468,12 +468,10 @@ async function transcriptNativeWheelChecks(page) {
   return "PASS native transcript wheel ownership across text, margins and thumb, malformed input, burst and drag";
 }
 
-// A refused answer shows the composer's notice, which floats directly above the field and does not cover it; it may
-// cover the question's buttons. In the states measured it is painted whole, with nothing of the session's own content
-// over it: it lies in the viewport, no ancestor clips it, and every third of every line of its text looks different
-// with the notice shown than with it hidden. (A focused control's tooltip may lie over it, by the layer order at its
-// z-index in `Composer.vue`; none is open here.) The buttons, the field and the last messages stay where they are while
-// it shows and once it went. A press or touch dismisses it. 390x420 stands for a phone with its keyboard open.
+// A refused answer's notice never covers the field, may cover the question's buttons and is painted whole: in the
+// viewport, unclipped, each third of each text line unlike the page without it (a focused control's tooltip may lie
+// over it, by `Composer.vue`'s layers). Nothing moves while it shows or once it went, and a press or touch dismisses
+// it. 390x420 stands for a phone with its keyboard open.
 async function composerNoticeChecks(page) {
   const baseUrl = page.url().split("?")[0];
   // Read once the entrances and glides have ended.
@@ -494,10 +492,6 @@ async function composerNoticeChecks(page) {
         }),
       );
     });
-  // The notice leaves by itself after 6 s (`useAnswerSubmission.ts`: `setTimeout(clearNotice, 6000)`). A timer of
-  // that delay set while the hook below is armed gets a native no-op timer in its place. Frames and every other timer
-  // run as usual.
-  const expiry = 6000;
   // A notice gone before a press or touch would leave its dismissal untested.
   const present = async (when) => {
     if (!(await page.locator(".composer-notice").isVisible()))
@@ -532,16 +526,9 @@ async function composerNoticeChecks(page) {
     const input = page.locator("[data-runtime-interaction] textarea");
     await input.fill("Not an option");
     before = await layout();
-    await page.evaluate(() => (window.noticeExpiry.armed = true));
     await input.press("Enter");
     // The composer's own feedback; the Playroom notice live regions are separate status regions.
     await page.locator(".composer-notice[role='status']").waitFor();
-    // `showNotice` sets the timer in the same call as the text this wait sees.
-    const withheld = await page.evaluate(() => {
-      window.noticeExpiry.armed = false;
-      return window.noticeExpiry.withheld;
-    });
-    if (withheld !== 1) throw new Error(`Expected one matching timer, observed ${withheld}`);
     if ((await layout()) !== before) throw new Error("The composer's notice moved the layout");
     const covers = await page.evaluate(() => {
       const notice = document.querySelector(".composer-notice").getBoundingClientRect();
@@ -619,16 +606,6 @@ async function composerNoticeChecks(page) {
       throw new Error(`The composer's notice left the layout moved: ${before} → ${after}`);
   };
   await page.setViewportSize({ width: 920, height: 560 });
-  // `tests/player/player-composer-state.test.ts`, "notice clearers", tests the expiry this withholds.
-  await page.addInitScript((delay) => {
-    const native = window.setTimeout;
-    window.noticeExpiry = { armed: false, withheld: 0 };
-    window.setTimeout = function (handler, timeout, ...rest) {
-      if (!window.noticeExpiry.armed || timeout !== delay) return native(handler, timeout, ...rest);
-      window.noticeExpiry.withheld++;
-      return native(() => {}, 2 ** 31 - 1);
-    };
-  }, expiry);
   await page.goto(baseUrl);
   await invalidAnswer();
   await page.locator(".player-stage").hover();

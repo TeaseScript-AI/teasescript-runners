@@ -8,14 +8,8 @@ import baseTest from "node:test";
 
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import {
-  FIXED_GUARDED,
-  FIXED_NULL,
-  FIXED_SOME,
-  FIXED_UNKNOWN,
-} from "../../../src/speaker-terms.js";
+import { SPEAKER_FIELD_DOMAINS } from "../../../src/speaker-terms.js";
 import { coreOutcome } from "../../../src/type-inference/core/backend.js";
-import { withoutRecords } from "../../../src/type-inference/core/consumers.js";
 import { planCheckList } from "../../helpers/plan-checks.js";
 import {
   answer,
@@ -60,12 +54,9 @@ interface Row {
 
 const DIES = ["function die {", "  exit", "}"];
 
-const GENDER_OPEN = "a store into a speaker's gender that is not known text (#2819)";
-const NOT_TAKEN = "a store into a speaker's field that it may not take";
 const UNION_READ = "this read of a written union";
-/** The one field whose domain the runtime checks at its store (ADR 0018): a written place that takes a union's read. */
-const CHECKED_FIELD = "defaultSaySkippable";
-const PRESENTATION = "a store into a speaker's presentation options";
+/** Whether `field` takes listed kinds, which give its place a written type that takes a union's read. */
+const writtenPlace = (field: string): boolean => SPEAKER_FIELD_DOMAINS.get(field)?.kind === "takes";
 const LIST_NAME =
   'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random.';
 const OUTSIDE = "comes from outside the script, so its type is known only when the script runs.";
@@ -113,7 +104,7 @@ function arrivals(
   const own = sources(kinds);
   const spelled = sources(written);
   // (the screen refuses a union of other names at the union itself, a list's element union inside its parentheses, and
-  // takes one of `UNION_NAMES`, whose read the store holds: a speaker's field is no written place, #3965 clause 4)
+  // takes one of `UNION_NAMES`, whose read the store holds where the field is no written place, #3965 clause 4)
   const union = (
     form: Form,
     type: string,
@@ -121,7 +112,7 @@ function arrivals(
     after: string,
   ): WrittenRefusal | null => {
     if (!type.includes("|")) return null;
-    if (named(type, before === "let x: ") && field !== CHECKED_FIELD)
+    if (named(type, before === "let x: ") && !writtenPlace(field))
       return { refused: UNION_READ, at: storedAt(field, VALUE_OF[form]) };
     if (named(type, before === "let x: ")) return null;
     const inner = /^\((.*)\)\[\]$/u.exec(type)?.[1];
@@ -207,25 +198,46 @@ function throughBranches(
 }
 
 /** A field that shows its value as text or is checked where it is set, as its diagnostics word it. */
-const SPOKEN: Readonly<
-  Record<string, { rule: string; stops: string; check: string; fits: string }>
-> = {
+const SPOKEN: Readonly<Record<string, { rule: string; check: string; fits: string }>> = {
   firstName: {
     rule: "The speaker's firstName shows its value as text",
-    stops: "where a message shows the speaker's firstName",
     check: "string",
     fits: "text (string)",
   },
   defaultSaySkippable: {
     rule: "defaultSaySkippable is true or false (boolean)",
-    stops: "at this line",
     check: "boolean",
     fits: "true or false (boolean)",
+  },
+  alias: {
+    rule: "The speaker's alias takes text (string)",
+    check: "string",
+    fits: "text (string)",
+  },
+  heShe: {
+    rule: "The speaker's heShe takes text (string)",
+    check: "string",
+    fits: "text (string)",
+  },
+  gender: {
+    rule: "The speaker's gender takes text (string)",
+    check: "string",
+    fits: "text (string)",
+  },
+  petNames: {
+    rule: "The speaker's petNames is a list of text (string[])",
+    check: "string[]",
+    fits: "a list of text (string[])",
+  },
+  lovingNames: {
+    rule: "The speaker's lovingNames is a list of text (string[])",
+    check: "string[]",
+    fits: "a list of text (string[])",
   },
 };
 /** The warning that `value` may be of `kind`, which the field cannot show or take. */
 const may = (field: string, value: string, kind: string): string =>
-  `${SPOKEN[field]!.rule}, but '${value}' may be ${kind} here. If it is, the Tease stops with an error ${SPOKEN[field]!.stops}.`;
+  `${SPOKEN[field]!.rule}, but '${value}' may be ${kind} here. If it is, the Tease stops with an error at this line.`;
 const changed = (value: string): string =>
   ` '${value}' may be changed by a function or a file the script calls before this line.`;
 /** The place of the value a row stores into `field`. */
@@ -234,7 +246,7 @@ const storedAt = (field: string, value: string): string => `player.${field} = «
 /**
  * One rule for every domain class (F8), whatever each kind's certainty. Every kind outside: the domain's error; under a
  * guard, its warning. Some outside: its "may be" warning, an error (#1073) where a route without a check brings the
- * kind. Every kind inside: admitted. An unknown kind: its warning or refusal; `alias` and `gender` refuse by name.
+ * kind. Every kind inside: admitted. An unknown kind: its warning.
  */
 const DOMAIN_TABLE: readonly {
   readonly field: string;
@@ -251,8 +263,6 @@ const DOMAIN_TABLE: readonly {
     readonly some: string;
     readonly unknown: string;
   };
-  /** The refusal of a field that takes no such value. */
-  readonly refused?: string;
 }[] = [
   {
     field: "firstName",
@@ -309,21 +319,15 @@ const DOMAIN_TABLE: readonly {
     ],
     inside: ["string", '"a"', '"b"'],
     unknown: "(hostValue otherwise 3)",
-    refused: NOT_TAKEN,
-  },
-  {
-    field: "gender",
-    outside: [
-      ["integer | boolean", "3", "true"],
-      ["string", '"c"'],
-    ],
-    some: [
-      ["string | integer", '"a"', "3"],
-      ["boolean", "true"],
-    ],
-    inside: ["string", '"male"', '"female"'],
-    unknown: "(hostValue otherwise 3)",
-    refused: GENDER_OPEN,
+    words: {
+      outside: [
+        "a whole number (integer) or true or false (boolean)",
+        "a whole number (integer) or true or false (boolean)",
+      ],
+      guard: "a whole number (integer)",
+      some: "a whole number (integer)",
+      unknown: "a whole number (integer)",
+    },
   },
 ];
 
@@ -334,12 +338,15 @@ function outsideError(field: string, at: string, kinds: string): Written {
     : ["error", "TSV043", at, `${SPOKEN[field]!.rule}, but this is ${kinds}.`];
 }
 
-/** The "may be" outcome of a value only some of whose kinds the field takes, by its form. */
-function someOutcome(field: string, form: Form, kind: string): Written {
+/**
+ * The "may be" outcome of a value only some of whose kinds the field takes, by its form, in `field`'s words (`SPOKEN`),
+ * stored into `stored`.
+ */
+function someOutcome(field: string, form: Form, kind: string, stored = field): Written {
   const value = VALUE_OF[form];
-  const at = storedAt(field, value);
+  const at = storedAt(stored, value);
   const { check, fits } = SPOKEN[field]!;
-  const example = `'if ${value} is ${check} { player.${field} = ${value} }'`;
+  const example = `'if ${value} is ${check} { player.${stored} = ${value} }'`;
   if (form === "through branches" || form === "through a narrowing")
     return [
       "error",
@@ -363,9 +370,7 @@ function someOutcome(field: string, form: Form, kind: string): Written {
 }
 
 const DOMAIN_ROWS: readonly Row[] = DOMAIN_TABLE.flatMap(
-  ({ field, outside, some, inside, unknown, outsideWritten, words, refused }) => {
-    const refusal = (form: Form): WrittenRefusal | null =>
-      refused === undefined ? null : { refused, at: storedAt(field, VALUE_OF[form]) };
+  ({ field, outside, some, inside, unknown, outsideWritten, words }) => {
     const written = (union: WrittenRefusal | null) => (union === null ? {} : { candidate: union });
     return [
       ...arrivals(field, ...outside, outsideWritten).map(([form, source, union]): Row => {
@@ -375,30 +380,28 @@ const DOMAIN_ROWS: readonly Row[] = DOMAIN_TABLE.flatMap(
           name: `every kind outside ${field}'s domain ${form}`,
           source,
           ...written(union),
-          ...(refusal(form) !== null
-            ? { research: refusal(form)! }
-            : form === "under a guard"
-              ? {
-                  research: [
-                    [
-                      "warning",
-                      "TSV043",
-                      at,
-                      `${may(field, VALUE_OF[form], words!.guard)}${changed(VALUE_OF[form])}`,
-                    ],
+          ...(form === "under a guard"
+            ? {
+                research: [
+                  [
+                    "warning",
+                    "TSV043",
+                    at,
+                    `${may(field, VALUE_OF[form], words!.guard)}${changed(VALUE_OF[form])}`,
                   ],
-                }
-              : {
-                  research: [outsideError(field, at, words!.outside[own ? 0 : 1])],
-                  today: true as const,
-                }),
+                ],
+              }
+            : {
+                research: [outsideError(field, at, words!.outside[own ? 0 : 1])],
+                today: true as const,
+              }),
         };
       }),
       ...arrivals(field, ...some).map(([form, source, union]): Row => ({
         name: `some kinds outside ${field}'s domain ${form}`,
         source,
         ...written(union),
-        research: refusal(form) ?? [someOutcome(field, form, words!.some)],
+        research: [someOutcome(field, form, words!.some)],
       })),
       {
         name: `every kind inside ${field}'s domain through branches`,
@@ -409,27 +412,29 @@ const DOMAIN_ROWS: readonly Row[] = DOMAIN_TABLE.flatMap(
       {
         name: `an unknown kind among known ones in ${field}`,
         source: [`player.${field} = ${unknown}`],
-        research:
-          refused === undefined
-            ? [["warning", "TSV043", storedAt(field, unknown), may(field, unknown, words!.unknown)]]
-            : { refused, at: storedAt(field, unknown) },
+        research: [
+          ["warning", "TSV043", storedAt(field, unknown), may(field, unknown, words!.unknown)],
+        ],
       },
     ];
   },
 );
 
 /**
- * A term's text and a name list's `string[]` (V30 §37), which the runtime checks at the store. Every kind
- * outside (a list's elements' too): the field's error, which today's checker does not give; under a guard, a refusal.
- * Some outside, an unknown kind, or `null`: refused by name. A list judged by its elements (`byElements`) is guarded
- * under the narrowing too. `outsideWords`: how the error names the kinds outside.
+ * Text and a name list's `string[]` (V30 §37, #7690), checked at the store. Every kind outside, `null` alone included:
+ * the error; under a guard, the warning. Some outside, or an unknown kind: the warning, an error (#1073) where a route
+ * without a check brings the kind; an unknown's ends with a text field's fix (`unknownFix`). A list judged by its
+ * elements (`byElements`) is guarded under the narrowing too.
  */
 const FIXED_TABLE: readonly {
   readonly field: string;
   readonly outside: readonly [readonly [string, string, string], readonly [string, string]];
   readonly outsideWords: string;
+  readonly guardWord: string;
   readonly some?: readonly [readonly [string, string, string], readonly [string, string]];
+  readonly someWord?: string;
   readonly inside: readonly [string, string, string];
+  readonly unknownFix?: true;
   readonly byElements?: true;
   /** The written forms, where not all. */
   readonly forms?: readonly Form[];
@@ -441,11 +446,31 @@ const FIXED_TABLE: readonly {
       ["string", '"c"'],
     ],
     outsideWords: "this is a whole number (integer) or true or false (boolean)",
+    guardWord: "a whole number (integer)",
     some: [
       ["string | integer", '"a"', "3"],
       ["boolean", "true"],
     ],
+    someWord: "a whole number (integer)",
     inside: ["string", '"a"', '"b"'],
+    unknownFix: true,
+  },
+  // (`gender` holds text as a term does, #7690)
+  {
+    field: "gender",
+    outside: [
+      ["integer | boolean", "3", "true"],
+      ["string", '"c"'],
+    ],
+    outsideWords: "this is a whole number (integer) or true or false (boolean)",
+    guardWord: "a whole number (integer)",
+    some: [
+      ["string | integer", '"a"', "3"],
+      ["boolean", "true"],
+    ],
+    someWord: "a whole number (integer)",
+    inside: ["string", '"male"', '"female"'],
+    unknownFix: true,
   },
   {
     field: "petNames",
@@ -455,6 +480,7 @@ const FIXED_TABLE: readonly {
       ["string", '"c"'],
     ],
     outsideWords: "this is a whole number (integer) or true or false (boolean)",
+    guardWord: "a whole number (integer)",
     inside: ["string[]", '["a"]', '["b"]'],
   },
   // (a list whose elements the list does not take, judged by its elements)
@@ -465,6 +491,7 @@ const FIXED_TABLE: readonly {
       ["string", '"c"'],
     ],
     outsideWords: "its elements are whole numbers or true or false values",
+    guardWord: "an element that is not text (string)",
     byElements: true,
     forms: ["through branches", "through a written parameter"],
     some: [
@@ -476,11 +503,30 @@ const FIXED_TABLE: readonly {
 ];
 
 const FIXED_ROWS: readonly Row[] = FIXED_TABLE.flatMap(
-  ({ field, outside, outsideWords, some, inside, byElements, forms }) => {
-    const rule =
-      field === "heShe"
-        ? "The speaker's heShe takes text (string)"
-        : `The speaker's ${field} is a list of text (string[])`;
+  ({
+    field,
+    outside,
+    outsideWords,
+    guardWord,
+    some,
+    someWord,
+    inside,
+    unknownFix,
+    byElements,
+    forms,
+  }) => {
+    const { rule } = SPOKEN[field]!;
+    const warned = (value: string, kind: string, after: string): Written => [
+      "warning",
+      "TSV043",
+      storedAt(field, value),
+      `${rule}, but '${value}' may be ${kind} here. If it is, the Tease stops with an error at this line.${after}`,
+    ];
+    const unknown = `(hostValue otherwise ${inside[1]})`;
+    const unknownAfter =
+      unknownFix === true
+        ? ` Keep '${unknown}' in a new variable, as in 'let value = ${unknown}', and check it, as in 'if value is string { player.${field} = value }'. '${unknown}' ${OUTSIDE}`
+        : ` '${unknown}' ${OUTSIDE}`;
     const written = (union: WrittenRefusal | null) => (union === null ? {} : { candidate: union });
     const taken = ([form]: readonly [Form, ...unknown[]]) =>
       forms === undefined || forms.includes(form);
@@ -495,16 +541,26 @@ const FIXED_ROWS: readonly Row[] = FIXED_TABLE.flatMap(
             ...written(union),
             research:
               form === "under a guard" || (byElements === true && form === "through a narrowing")
-                ? { refused: FIXED_GUARDED, at }
+                ? [warned(VALUE_OF[form], guardWord, changed(VALUE_OF[form]))]
                 : [["error", "TSV043", at, `${rule}, but ${outsideWords}.`]],
           };
         }),
+      // (a list judged by its elements: the warning names them, whose check the runtime makes)
       ...(some === undefined ? [] : arrivals(field, ...some).filter(taken)).map(
         ([form, source, union]): Row => ({
           name: `some kinds outside ${field}'s fixed type ${form}`,
           source,
           ...written(union),
-          research: { refused: FIXED_SOME, at: storedAt(field, VALUE_OF[form]) },
+          research: [
+            byElements === true
+              ? [
+                  "warning",
+                  "TSV043",
+                  storedAt(field, VALUE_OF[form]),
+                  `${rule}, but '${VALUE_OF[form]}' may hold an element that is not text (string) here. If it does, the Tease stops with an error at this line.${form === "through branches" ? ` '${VALUE_OF[form]}' is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.` : ""}`,
+                ]
+              : someOutcome(field, form, someWord!),
+          ],
         }),
       ),
       {
@@ -515,16 +571,13 @@ const FIXED_ROWS: readonly Row[] = FIXED_TABLE.flatMap(
       },
       {
         name: `an unknown kind among known ones in ${field}`,
-        source: [`player.${field} = (hostValue otherwise ${inside[1]})`],
-        research: {
-          refused: FIXED_UNKNOWN,
-          at: storedAt(field, `(hostValue otherwise ${inside[1]})`),
-        },
+        source: [`player.${field} = ${unknown}`],
+        research: [warned(unknown, "a value of another type", unknownAfter)],
       },
       {
         name: `null in ${field}`,
         source: [`player.${field} = null`],
-        research: { refused: FIXED_NULL, at: storedAt(field, "null") },
+        research: [["error", "TSV043", storedAt(field, "null"), `${rule}, but this is null.`]],
       },
     ];
   },
@@ -639,7 +692,7 @@ const ROWS: readonly Row[] = [
         "warning",
         "TSV043",
         "hostValue",
-        `The speaker's title shows its value as text, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error where a message shows the speaker's title. 'hostValue' ${OUTSIDE}`,
+        `The speaker's title shows its value as text, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. 'hostValue' ${OUTSIDE}`,
       ],
     ],
     runs: [
@@ -665,14 +718,22 @@ const ROWS: readonly Row[] = [
   {
     name: "a gender from a host value",
     source: ["player.gender = hostValue"],
-    research: { refused: GENDER_OPEN, at: "hostValue" },
+    research: [
+      [
+        "warning",
+        "TSV043",
+        "hostValue",
+        `${may("gender", "hostValue", "a value of another type")} 'hostValue' ${OUTSIDE}`,
+      ],
+    ],
     product: true,
   },
   { name: "a name list", source: ['player.petNames = ["pup"]'], research: [], today: true },
   {
     name: "presentation options",
     source: ['player.bubble = {color: "#336699"}'],
-    research: { refused: PRESENTATION, at: '{color: "#336699"}' },
+    research: [],
+    today: true,
   },
   {
     name: "the skip default as text",
@@ -708,11 +769,17 @@ const ROWS: readonly Row[] = [
   {
     name: "an alias as a number",
     source: ["player.alias = 3"],
-    research: { refused: NOT_TAKEN, at: "3" },
+    research: [
+      [
+        "error",
+        "TSV043",
+        "3",
+        "The speaker's alias takes text (string), but this is a whole number (integer).",
+      ],
+    ],
     product: true,
   },
   { name: "a colour as text", source: ['player.color = "#336699"'], research: [], today: true },
-  // (a refusal is no finding about the value: no route rule makes it an error)
   {
     name: "an alias that may be a number",
     source: [
@@ -722,9 +789,9 @@ const ROWS: readonly Row[] = [
       "}",
       "player.alias = x",
     ],
-    research: { refused: NOT_TAKEN, at: storedAt("alias", "x") },
-    candidate: { refused: UNION_READ, at: storedAt("alias", "x") },
+    research: [someOutcome("alias", "through branches", "a whole number (integer)")],
   },
+  // (a colour the runtime cannot read falls back to the next default: no store owes a check, "Authored colours")
   {
     name: "a colour that may be a number",
     source: [
@@ -734,14 +801,15 @@ const ROWS: readonly Row[] = [
       "}",
       "player.color = x",
     ],
-    research: { refused: NOT_TAKEN, at: storedAt("color", "x") },
+    research: [],
     candidate: { refused: UNION_READ, at: storedAt("color", "x") },
   },
-  // (a refused field is refused whatever it holds, a value of no kind too)
+  // (a store of no value, as from a call that never returns, decides nothing)
   {
     name: "presentation options from a call that never returns",
     source: [...DIES, "player.bubble = die()"],
-    research: { refused: PRESENTATION, at: "die()" },
+    research: [],
+    today: true,
   },
   {
     name: "a name list from a call that never returns",
@@ -883,36 +951,6 @@ test("a store of another kind into a term or a name list names the field's fixed
     );
   }
 });
-
-// (the stop oracle's omission seam, `withoutRecords`: a refusal it leaves out takes no part in the discharge, also where
-// another obligation brings the conversion to the store)
-for (const [name, value] of [
-  ["alone", "3"],
-  ["beside a load's check", 'load "saved", default: 3'],
-  ["beside a fallback", "(hostValue otherwise 3)"],
-] as const)
-  test(`a refusal left out of the records refuses nothing: ${name}`, () => {
-    const files = [{ path: "main.tease", source: `player.alias = ${value}\nsay "done"\nexit\n` }];
-    for (const mode of MODES) {
-      const compiled = inMode(mode, () =>
-        withoutRecords(
-          {
-            diagnostic: (d) =>
-              d.class === "warning-runtime-check" &&
-              d.rule.rule === "speakerField" &&
-              d.rule.refused !== null,
-          },
-          () =>
-            compileProjectWithBackend(
-              files,
-              { globals: ["hostValue"] },
-              { name: "core", analyze: (request) => coreOutcome(request, "past") },
-            ),
-        ),
-      );
-      assert.ok(compiled.plan !== null, `${name} in ${JSON.stringify(mode)}`);
-    }
-  });
 
 test("a row's answers take their real ones and reject each change of one part of any side, and a side left out or added", () => {
   // every written row, and the first constructed row of each name's start (each class of the tables)

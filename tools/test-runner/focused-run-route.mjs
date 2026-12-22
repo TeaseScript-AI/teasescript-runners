@@ -65,17 +65,46 @@ export function checkChangedRoute(env, argv, command = FOCUSED_RUN, cgroup = own
 }
 
 /**
+ * focused-run, for a tool too heavy for the LXC that an agent started there directly; undefined where it runs here: in
+ * focused-run's run, a queue job or CI's, by its `cgroup`, and off the LXC.
+ */
+export function heavyToolRoute(env, command = FOCUSED_RUN, cgroup = ownCgroup()) {
+  if (!existsSync(command) || asks(env.FOCUSED_RUN_INSIDE) || asks(env.SX_JOB)) return undefined;
+  const ci = asks(env.CI) && env.CI !== "false";
+  return ci && under(cgroup, "forgejo-runner-[^/\\n]+\\.service") ? undefined : command;
+}
+
+/** Hands this process's run of `script` over where `heavyToolRoute` says so, and sets its exit status; else false. */
+export async function throughFocusedRun(script) {
+  const command = heavyToolRoute(process.env);
+  if (command === undefined) return false;
+  const argv = process.argv.slice(2);
+  process.exitCode = await handOff(command, script, argv, process.env, process.cwd());
+  return true;
+}
+
+/**
  * Why the browser smoke does not start on this host (where `command`, its focused-run, exists, and no queue job runs):
- * the command that queues it; undefined elsewhere.
+ * the commands that queue it; undefined elsewhere.
  */
 export function smokeRefusal(command = FOCUSED_RUN) {
   if (!existsSync(command)) return undefined;
   return (
     "player-browser-smoke: on this host it runs only as a queue job: sx-job submit --name player-smoke " +
     '--worktree-onto <a pushed commit HEAD descends from> -- bash -c \'cd "$SX_CHECKOUT" && node ' +
-    "tools/player-browser-smoke.mjs', any PLAYER_SMOKE_* set inside the quotes (central-queue/README.md)"
+    "tools/player-browser-smoke.mjs', any PLAYER_SMOKE_* set inside the quotes (central-queue/README.md); the whole " +
+    "smoke of a pushed commit in parts: node tools/player-smoke/queue-smoke.mjs --owner O --campaign C COMMIT"
   );
 }
+
+/**
+ * `line`, a check that focused-run neither runs on the LXC nor queues itself, as an agent there runs it: a queue job
+ * over the worktree on the pushed commit `onto`; elsewhere `line` alone. A queue job's output (SX_JOB) is read there.
+ */
+export const queuedLine = (line, onto, env = process.env, command = FOCUSED_RUN) =>
+  asks(env.SX_JOB) || existsSync(command)
+    ? `sx-job submit --owner <you> --wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line}'`
+    : line;
 
 /**
  * Runs `node script ...argv` in `cwd` through focused-run `command` and resolves to its exit status, 128 + N for an end

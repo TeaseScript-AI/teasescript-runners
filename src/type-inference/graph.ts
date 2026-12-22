@@ -1,3 +1,4 @@
+import type { Expression, Identifier } from "../ast.js";
 import type { ScalarValue } from "../static-types.js";
 import type { ValueKind } from "../values/value-kinds.js";
 
@@ -396,4 +397,6 @@ export interface ConstraintGraph {
   readonly functions: readonly FunctionSignature[];
   readonly handlers: readonly HandlerRegion[];
   readonly constraints: readonly Constraint[];
+  /** Each read of a switch, with the start its declaration writes (ADR 0021 rule 1.11). */
+  readonly switchReads: ReadonlyMap<Identifier, Expression>;
 }

@@ -96,8 +96,10 @@ pnpm run test:player:browser
 Run it for a change to `player/` or to the fixture packages it opens (`tests/fixtures/packages/`): it needs a browser,
 so it is not part of `pnpm run check`. Its READY names each scenario the change's whole run failed, beside those a run
 of its base, made alongside it, fails, so that a failure only the change has stands out while another scenario is
-flaky. After a build, `node tools/player-browser-smoke.mjs` runs the smoke alone. On the
-LXC, where no queue job runs, both refuse, the package script before its build, naming the queue command. The
+flaky. On the agents' queue, `node tools/player-smoke/queue-smoke.mjs --owner O --campaign C COMMIT` is the whole run of a
+pushed commit in six jobs side by side, and its last line says whether every scenario passed; run it as one background
+command. After a build, `node tools/player-browser-smoke.mjs` runs the smoke alone. On the LXC, where no queue job runs,
+both refuse, the package script before its build, naming the queue commands. The
 Playroom build it serves, `dist/player-app`, is written by `build:player` alone, never by `build:typescript` or
 `build:focused`; the smoke refuses it by name where it is missing, lacks a file its page loads, or is older than a file
 of `player/`, `src/`, `playground/` or their TypeScript output (`tools/player-smoke/playroom-build.mjs`). Then run
@@ -146,7 +148,7 @@ Chromium and not the phone, stands in `tools/player-smoke/clips/record.mjs`.
 
 It covers the technical playground's loading, editing and compiling and, on the built Playroom with trusted input, plays the `conversation` package to
 its end without console errors, by generated code: the typed answer,
-buttons, Space that presses a `showButton`, Stage images and audible sounds. Space at a pacing gate only hurries that run along; `pacingSkip` shows, on the ten-minute gates of `pacing-skip`, that Space in the empty composer and a press on a message skip pacing and a press on a control or Space after text does not. The answer is
+buttons, Space that presses a `showButton`, Stage images and audible sounds. Space at a pacing gate only hurries that run along; `pacingSkip` shows, on the ten-minute gates of `pacing-skip`, that Space in the empty composer and a press on a message skip pacing and a press on a control or Space after text does not; `pacingSkipScroll`, that a press held while the conversation scrolls by itself still skips and one held while a conversation key moves it does not, though a key that cannot move it does not stop the skip. The answer is
 one attempt in the package's 12 s patience window: the text and the Send are each admitted only while the question still
 shows. Smart follow runs on the `smart-follow` package; its claim is the interval table in `FOLLOW`
 (`tools/player-smoke/scenarios/smart-follow.mjs`), and `transcriptMoves` keeps the component interleavings and batched

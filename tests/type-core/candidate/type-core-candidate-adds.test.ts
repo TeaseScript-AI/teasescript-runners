@@ -447,24 +447,33 @@ const ROWS: readonly Row[] = [
     refused(ELEMENT),
   ),
   row(
-    "A1 a check inside the argument, an index of a temporary list (#4461)",
+    "A1 a check inside the argument, an index of a temporary list (#4551)",
     "let xs = [] | xs.add([1, hostValue][0]) | say xs.length, instant",
-    refused(NO_STORE),
+    plays(ONE, ["1"], ["TSR058 hostValue"], ["TSR058 hostValue"]),
   ),
   row(
-    "A2 a check inside the argument, addAll (#4461)",
+    "A2 a check inside the argument, addAll (#4551)",
     "let xs = [] | xs.addAll([[1, hostValue][0]]) | say xs.length, instant",
-    refused(NO_STORE),
+    plays(ONE, ["1"], ["TSR058 hostValue"], ["TSR058 hostValue"]),
   ),
   row(
-    "A3 a check inside the argument, below a property (#4461)",
+    "A3 a check inside the argument, below a property (#4551)",
     "let xs = [] | xs.add({n: [1, hostValue][0]}) | say xs[0].n, instant",
-    refused(NO_STORE),
+    plays(ONE, ["1"], ["TSR058 hostValue"], ["TSR058 hostValue"]),
   ),
   row(
-    "A4 a check inside the argument, an outside index (#4461)",
+    "A4 a check inside the argument, an outside index (#4551)",
     "let xs = [] | xs.add([1, hostValue][hostOther]) | say xs.length, instant",
-    refused(NO_STORE),
+    plays(
+      [
+        { hostValue: 2, hostOther: 1 },
+        { hostValue: 2.5, hostOther: 0 },
+        { hostValue: "x", hostOther: 0 },
+      ],
+      ["1"],
+      ["TSR058 hostValue"],
+      ["TSR058 hostValue"],
+    ),
   ),
   row(
     "A5 a check inside the argument, a temporary list's length (#5691)",

@@ -46,7 +46,7 @@ test("a place published with a kind checks the external data stored into it, nam
   // the endpoint matrix, per kind, projection, host data inline or named, and without or with a later store: the place
   // is decided by the known element (or the later store), named data warns where it is read with its check, inline data
   // has its boundary, the declaration's store checks the kind, the literal's cell its own (r4-509), so a bad value fails
-  // at its cell with nothing said, and the fitting one says AFTER and halts
+  // at its cell with nothing said, and the fitting one says AFTER and halts (a reserved cell's store: below)
   const kinds = [
     ["1", 2, ["bad", 2.5]],
     ['"a"', "b", [1]],
@@ -78,12 +78,15 @@ test("a place published with a kind checks the external data stored into it, nam
           assert.equal(admittedOf(source, "out"), `decided ${kind}@${decider}`, source);
           // (named data warns where it is read; with a later decider, C1 warns at the stored value, inline data at
           // its host value, as the cell's check does without one; the data in a literal that is another literal's
-          // only element keeps the base's answer: no element of the outer literal decides that level, r4-509)
+          // only element keeps the base's answer: no element of the outer literal decides that level, r4-509;
+          // a known integer reserves the cell (#4551): it warns at the data, the store unchecked)
           const value = declaration + "let out = ".length;
           const end = source.indexOf("\n", declaration);
           const data = named ? source.indexOf("raw", declaration) : source.indexOf("hostValue");
           const nested = index === 1;
-          const warned = named && later ? value : !nested || named || later ? data : null;
+          const reserved = known === "1" && !nested;
+          const warned =
+            named && later && !reserved ? value : !nested || named || later ? data : null;
           const cell = nested
             ? `${value}:${end}`
             : `${data}:${data + (named ? "raw" : "hostValue").length}`;
@@ -98,7 +101,7 @@ test("a place published with a kind checks the external data stored into it, nam
             compiled,
             {
               diagnostics: warned === null ? [] : [`warning TSV041@${warned}`],
-              checks: [`${declaration}:${end} ${kind}`],
+              checks: reserved ? [] : [`${declaration}:${end} ${kind}`],
             },
             source,
           );
@@ -155,6 +158,8 @@ interface CarrierShape {
    * first (r4-509); none where the literal keeps the base's answer.
    */
   readonly cell?: (h: string, endpoint: Endpoint) => string | null;
+  /** The endpoint whose literal reserves the data's cell (#4551): its check alone covers the store, left unchecked. */
+  readonly reserves?: Endpoint;
 }
 
 /** A shape's class for the rule function (`owed`): its data's row and the carrier's facts. */
@@ -169,6 +174,7 @@ const CARRIER_SHAPES: Readonly<Record<CarrierKind, readonly CarrierShape[]>> = {
       rule: { data: "cell", declares: true },
       // (a literal another literal holds alone keeps the base's answer)
       cell: (h, endpoint) => (endpoint === "scalar" ? h : null),
+      reserves: "scalar",
     },
     {
       data: "a member",
@@ -329,6 +335,7 @@ test("every carrier kind leaves an obligation for the external data it gives a p
       lists = [0, 0],
       read,
       cell,
+      reserves,
     } of CARRIER_SHAPES[kind])
       for (const [endpoint, template, wrap] of [
         ["scalar", scalar, lists[0]],
@@ -403,7 +410,9 @@ test("every carrier kind leaves an obligation for the external data it gives a p
             const statement = holder + /^ */.exec(source.slice(holder))![0].length;
             assert.deepEqual(
               checks,
-              [`${statement}:${end} ${endpoint === "scalar" ? "integer" : "list<integer>"}`],
+              reserves === endpoint
+                ? []
+                : [`${statement}:${end} ${endpoint === "scalar" ? "integer" : "list<integer>"}`],
               name,
             );
             const plan = result.plan!;

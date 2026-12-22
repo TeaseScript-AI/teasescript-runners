@@ -19,7 +19,11 @@ import { type SliceIndex, unwrap } from "./slice-index.js";
 
 /** TSV067's errors, each with today's sentence, and the changes the candidate route refuses (`outsideAnswers`). */
 export interface ChangedCopies {
-  readonly errors: readonly { readonly site: SourceSite; readonly message: string }[];
+  readonly errors: readonly {
+    readonly at: Expression;
+    readonly site: SourceSite;
+    readonly message: string;
+  }[];
   /**
    * In source order: a change lost only if an unknown of the program's own on the way is a plain value, and one of a
    * value that can only be null where the analysis gives no compile error inside the changed value or at a method's call.
@@ -37,7 +41,7 @@ const NULL_ONLY = "a change of a value that can only be null";
  * be a speaker, a handle or external data takes the change, as in today's checker, but an add's own receiver (#4142).
  */
 export function changedCopies(answers: Answers, index: SliceIndex): ChangedCopies {
-  const errors: { readonly site: SourceSite; readonly message: string }[] = [];
+  const errors: ChangedCopies["errors"][number][] = [];
   const refused: { readonly site: SourceSite; readonly what: string }[] = [];
   for (const statement of index.statements) {
     const start = changedStart(statement);
@@ -70,7 +74,7 @@ export function changedCopies(answers: Answers, index: SliceIndex): ChangedCopie
       continue;
     const site = index.site(change.changed);
     if (found === UNPROVED || found === NULL_ONLY) refused.push({ site, what: found });
-    else errors.push({ site, message: found });
+    else errors.push({ at: change.changed, site, message: found });
   }
   return { errors, refused };
 }

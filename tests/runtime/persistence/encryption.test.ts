@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
+import { compileSource } from "../../../src/compiler.js";
 import { freshPlay } from "../../helpers/runtime/emitted-play.js";
 import {
   WALL_CLOCK_MS,
@@ -549,12 +550,12 @@ test("an encrypt call fails at runtime without a way to open, with an argument o
       "exit",
     ],
     [
-      'let amount = fromJson("4", default: null)',
+      'let amount = fromJson(load("amount", default: "4"), default: null)',
       'let a = encryptText("x", password: false, publicKey: false, timeLock: amount)',
       "exit",
     ],
     [
-      'let nothing = fromJson("null", default: 1)',
+      'let nothing = fromJson(load("nothing", default: "null"), default: null)',
       'let a = encryptText("x", password: "p", publicKey: false, timeLock: nothing)',
       "exit",
     ],
@@ -608,6 +609,18 @@ test("an encrypt call fails at runtime without a way to open, with an argument o
       message: "decryptText(...) opens locked text (string), not a whole number (integer).",
     },
   ]);
+  // A result whose type its default gives is checked when it compiles, with the run's code and sentence (V30 §13).
+  assert.deepEqual(
+    compileSource(
+      'let amount = fromJson("4", default: 1)\nlet a = encryptText("x", password: false, publicKey: false, timeLock: amount)\nexit',
+    ).diagnostics.map(({ code, message }) => [code, message]),
+    [
+      [
+        "TSV043",
+        "'timeLock:' of encryptText(...) takes a moment (absoluteDateTime), true, or false, not a whole number (integer).",
+      ],
+    ],
+  );
   // Only a time lock the player chooses needs the clock, to suggest its moment.
   assert.deepEqual(
     failure(

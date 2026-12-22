@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN } from "./check-changed.mjs";
 import { environment, repository, tool } from "./check-changed-test-support.mjs";
@@ -149,6 +149,106 @@ test("check-changed builds and runs the suite test files naming a tools/ path af
   } finally {
     rmSync(directory, { recursive: true, force: true });
     rmSync(calls, { force: true });
+  }
+});
+
+test("--quick runs the tool tests that load a changed module of tools/, over other modules too, as CI does before its build: one importing a built dist/ fails, as does one whose module is deleted (#7706)", (t) => {
+  const { directory } = repository({ passing: true });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  };
+  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+  const quick = () => {
+    const { stdout, stderr } = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: { ...environment, NODE_TEST_CONTEXT: undefined },
+    });
+    return stdout + stderr;
+  };
+  write(".git/info/exclude", "dist/\n");
+  write("dist/built.js", "export const built = 1;\n");
+  // (all on main, so that the change touches the driver alone)
+  git("switch", "-q", "main");
+  write("tools/driver.mjs", "export const driver = 1;\n");
+  write("tools/smoke/through.mjs", 'export * from "../driver.mjs";\n');
+  write("tools/smoke/through.test.mjs", 'import "./through.mjs";\n');
+  // (more passing tests than a failed check prints lines, before the failing file)
+  write(
+    "tools/driver.test.mjs",
+    'import test from "node:test";\nimport "./smoke/other.mjs";\nfor (let i = 0; i < 30; i += 1) test(`t${i}`, () => {});\n',
+  );
+  write("tools/smoke/other.mjs", 'export const at = new URL("../driver.mjs", import.meta.url);\n');
+  write("tools/other.test.mjs", "throw new Error('not selected');\n");
+  // (one that the tool lists as slow, which it only names)
+  write("tools/same-code.test.mjs", 'import "./driver.mjs";\nthrow new Error("not run");\n');
+  git("add", "-A");
+  git("commit", "-q", "-m", "tests");
+  git("switch", "-q", "feature");
+  git("rebase", "-q", "main");
+  write("tools/driver.mjs", "export const driver = 2;\n");
+  const passing = quick();
+  assert.match(passing, /^ok changed tools' tests /mu, passing);
+  assert.match(
+    passing,
+    /^not run test:verification \(all but the changed tools' tests that ran\): pnpm run test:verification$/mu,
+  );
+  assert.match(
+    passing,
+    /^not run changed tools' slow tests: node tools\/test-runner\/node-test\.mjs tools\/same-code\.test\.mjs$/mu,
+  );
+  write("tools/driver.mjs", 'import "../dist/built.js";\n');
+  assert.match(quick(), /^FAIL changed tools' tests\n(?: {2}.*\n)*? {2}.*is in dist\/, and CI/mu);
+  rmSync(join(directory, "tools/driver.mjs"));
+  assert.match(quick(), /^FAIL changed tools' tests\n/mu);
+});
+
+test("both runs name with its command each suite they leave that the change can fail: the held tests and the type core's (#7711, #7662); a families-runner change runs the runner's tests, which --quick names (#7282)", () => {
+  const suite = "pnpm run --silent build:focused && node tools/test-output-filter.mjs";
+  const held =
+    "not run held tests the change frees (an entry left in the held lists for one fails; push the commit first, and " +
+    'start it on the LXC, not in a job): node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
+  const core = `not run the type core's suite: ${suite} dist/tests/type-core dist/tests/type-core-production`;
+  for (const [changed, runner, named] of [
+    ["src/type-inference/core/answers.ts", false, [held, core]],
+    ["src/parser.ts", false, [held]],
+    ["tests/families/run.mjs", true, []],
+    ["tests/families/copies/cases.mjs", false, []],
+  ]) {
+    const { directory } = repository({ passing: true, toolTests: true, changed });
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    try {
+      const files = [
+        ...(runner ? ["dist/tests/families-runner/run.test.js"] : []),
+        "dist/tests/runs-tool.test.js",
+      ];
+      for (const quick of [false, true]) {
+        const at = `${changed}${quick ? ", --quick" : ""}`;
+        const { stdout, stderr } = runSync(
+          process.execPath,
+          [tool, ...(quick ? ["--quick"] : []), "--base", "main"],
+          { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+        );
+        const lines = stdout.split("\n").filter((line) => line.startsWith("not run "));
+        assert.deepEqual(
+          lines.filter((line) => /held|type core's suite/u.test(line)),
+          named,
+          `${at}: ${stdout}${stderr}`,
+        );
+        assert.equal(lines.at(-1), `not run ${REST_NOT_RUN}: ${suite}`, at);
+        if (quick)
+          assert.ok(
+            lines.some((line) => line.endsWith(`${suite} ${files.join(" ")}`)),
+            stdout,
+          );
+        else assert.ok(readFileSync(calls, "utf8").includes(JSON.stringify(files)), stdout);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
   }
 });
 
@@ -587,8 +687,8 @@ test("a selected test file the type core's list leaves out whole is not run, and
   git("commit", "-q", "-m", "list");
   git("switch", "-q", "feature");
   git("merge", "-q", "--no-edit", "main");
-  const quick = () =>
-    runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+  const quick = (...files) =>
+    runSync(process.execPath, [tool, "--quick", "--base", "main", ...files], {
       cwd: directory,
       encoding: "utf8",
       env: environment,
@@ -604,6 +704,12 @@ test("a selected test file the type core's list leaves out whole is not run, and
     assert.doesNotMatch(named, /diagnostic-codes/u);
     // (an entry for one test of a file leaves the file in)
     assert.match(named, /dist\/tests\/runtime\/chain\/trace-inventory\.test\.js/u);
+    // (a held test's own change can free it)
+    writeFileSync(join(directory, "tests/runtime/chain/trace-inventory.test.ts"), "// edited\n");
+    assert.match(
+      quick("tests/runtime/chain/trace-inventory.test.ts").stdout,
+      /^not run held tests the change frees /mu,
+    );
     writeFileSync(
       list,
       entries('  { file: "tests/semantic/diagnostic-codes.test.ts", test: "*" },'),

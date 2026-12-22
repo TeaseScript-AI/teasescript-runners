@@ -60,8 +60,13 @@ export interface FlowNode {
   readonly span: SourceSpan | null;
   /** The heads of the loops around it in its function, file or block, outermost first. */
   readonly loops: readonly FlowNode[];
-  /** No way over live edges leads to it from the session's start. */
+  /**
+   * No way over live edges leads to it from the session's start: the checker's own reach, which also ends at a call no
+   * callee returns from and leaves out a default every call supplies. Whether code may run is `mayRun`.
+   */
   readonly dead: boolean;
+  /** Whether it may run by ADR 0021 rule 1.11's list (`decideMayRun`, `flow-graph/may-run.ts`). */
+  readonly mayRun: boolean;
   /** The expression of an `expression` node. */
   readonly expression?: Expression;
   /** The statement of a `statement` node. */

@@ -626,6 +626,8 @@ export class RandomControl {
   refusal: RandomDecisionRefusal | null = null;
   /** The chosen outcomes the state counted before this operation, which its receipts add to. */
   forcedBefore = 0;
+  /** How many of its receipts the state's count holds already. */
+  counted = 0;
   #unit: Unit | null = null;
   #replay: Replay | null;
 

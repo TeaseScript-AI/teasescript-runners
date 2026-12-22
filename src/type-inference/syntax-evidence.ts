@@ -14,16 +14,16 @@ import type {
 
 /**
  * What the source says about an ask beyond its operands' types. `placeOf` gives the value place of a node the walk
- * visited, and throws for any other: call this after the ask's operands are walked. `toggleDicts` is the ask's file's
- * `toggleDictAsks`.
+ * visited, and throws for any other: call this after the ask's operands are walked. `toggleDict` is whether
+ * `toggleDictAsks` takes the ask.
  */
 export function interactionEvidence(
   expression: InteractionExpression,
   placeOf: (node: Expression) => PlaceId,
-  toggleDicts: ReadonlySet<InteractionExpression>,
+  toggleDict: boolean,
 ): SyntaxEvidence | undefined {
   if (expression.interactionKind === "form")
-    return toggleDicts.has(expression)
+    return toggleDict
       ? { kind: "toggleDict", cancellable: formCancellable(expression) }
       : formEvidence(expression, placeOf);
   if (expression.interactionKind !== "choice") return undefined;

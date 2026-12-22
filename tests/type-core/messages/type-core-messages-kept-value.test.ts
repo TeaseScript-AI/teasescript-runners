@@ -1,5 +1,6 @@
 // A value kept in a variable: an askChoice of more than one type (#1352) and the kept value's free name (#1274).
 
+import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { compileProject, compileSourceWithBackend } from "../../../src/compiler.js";
@@ -458,8 +459,9 @@ test("a kept value's name is surveyed once, charged to the analysis and no deman
   const measured = [16, 32, 64, 128, 256].map((k) => {
     const source = `let value = 1\nlet xs = [7, null]\n${"say xs[0] + 1\n".repeat(k)}exit\n`;
     const request = coreRequest([{ path: "main.tease", source }])!;
-    const answers = analyseCore(request);
+    const answers = withWorkRecords(() => analyseCore(request));
     const before = answers.budget;
+    assert.ok(before.demands !== null);
     // (the records as the analysis left them, copied: the budget's lists are the answers' own, #1730)
     const [demands, decisions] = [
       structuredClone(before.demands),

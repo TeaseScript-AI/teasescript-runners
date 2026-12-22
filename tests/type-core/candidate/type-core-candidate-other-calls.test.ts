@@ -108,12 +108,12 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
     { refused: ARGUMENT, at: 'hostValue otherwise "a"' },
   ],
   ["a number as a hash's text", "let h = hashText(5)", { refused: ARGUMENT, at: "5" }],
-  // (a percentage that is text, or a known one outside 0 through 100, which V30 §16 calls a compile error)
+  // (a percentage that is text, which V30 §16 calls a compile error, and a known one outside 0 through 100, V30's error)
   ["text as a percentage", 'let p = percentile([1, 2], "50")', { refused: ARGUMENT, at: '"50"' }],
   [
     "a known percentage outside its range",
     "let p = percentile([1, 2], 150)",
-    { refused: ARGUMENT, at: "150" },
+    { errors: [["TSV043", "150"]] },
   ],
   [
     "a hash of two texts",

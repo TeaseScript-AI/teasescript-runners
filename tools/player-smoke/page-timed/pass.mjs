@@ -5,13 +5,15 @@
 //     [--preference KEY=VALUE]...
 //
 // On the phone, as `phone-run.mjs`'s COMMAND (it sets PIXEL_SERIAL and PHONE_OUT), on power or on battery: the battery
-// read before the play goes into `pass.json`. TREE's playground server (`serve.mjs`), on a new port (a fresh origin)
-// reached through `adb reverse`, adds the page script; Chrome opens `/player/?package=page-timed` by an Android VIEW
-// intent, and every touch is real (`adb shell input tap`). A first tap at a blank point of the start page, which the page reports in client pixels,
-// maps client to screen pixels (up to three tries, 4 s apart). Then Start and each offered button in turn (option
+// read before the play goes into `pass.json`. TREE is a built checkout with its `node_modules`, as `sx-job lay COMMIT
+// DIR` makes one. Its playground server (`serve.mjs`), on a new port (a fresh origin) reached through `adb reverse`,
+// adds the page script; Chrome opens `/player/?package=page-timed` by an Android VIEW intent, and every touch is real
+// (`adb shell input tap`). A first tap at a blank point of the start page, which the page reports in client pixels, maps
+// client to screen pixels (up to three tries, 4 s apart). Then Start and each offered button in turn (option
 // `taps % count`), at least 2.3 s apart, until the session ends. Only after the play are the reverse removed, and the tab
 // closed and its origin's data cleared through DevTools, each attempted and, where it fails, named in `pass.log` and
-// `pass.json`'s `cleanup`; during the play no debugger is attached. With `--dry`, the queue's headless Chromium plays
+// `pass.json`'s `cleanup`; a pass that is stopped does none of the three (`phone-run.mjs` then removes the reverse).
+// During the play no debugger is attached. With `--dry`, the queue's headless Chromium plays
 // instead, its touches dispatched over a DevTools session at the client points, no calibration and no adb (`SX_OUT`
 // for PHONE_OUT): to check a change before a phone run; its figures are not the phone's.
 // `--frames`: the page script's frame loop (`page-script.mjs`), for each turn's missed callback slots (`slots.mjs`);
@@ -41,7 +43,7 @@ import { parseArgs } from "node:util";
 import { charging, readBattery } from "../phone-battery.mjs";
 import { STEPS, passOutcome } from "./figures.mjs";
 import { pageScript, preferenceScript } from "./page-script.mjs";
-import { playedPackage, startPageTimedServer } from "./serve.mjs";
+import { playedPackage, startPageTimedServer, treeServer } from "./serve.mjs";
 import { spoiled, workerReading, workerRecord } from "./worker.mjs";
 
 const CALIBRATION = [90, 1170];
@@ -210,19 +212,21 @@ function phoneDevice(serial, log, traceFile) {
           );
         }
         if (engine !== null) {
+          let cleaning = null;
           try {
-            const { page, context, close } = await engine.page();
-            for (const other of context.pages())
-              if (other !== page && other.url().startsWith(origin)) await other.close();
-            await close();
+            cleaning = await engine.page();
+            for (const other of cleaning.context.pages())
+              if (other !== cleaning.page && other.url().startsWith(origin)) await other.close();
           } catch (error) {
             failures.push(`the play's tab not closed: ${firstLine(error)}`);
           }
+          // Before the cleaning tab closes: once Chrome's last tab has closed, it may open none to clear through (#6948).
           try {
             await engine.clearOrigins([origin]);
           } catch (error) {
             failures.push(`its origin's data not cleared: ${firstLine(error)}`);
           }
+          await cleaning?.close();
           await engine.close();
         }
         if (failures.length > 0) throw new Error(failures.join("; "));
@@ -354,6 +358,7 @@ async function main() {
   try {
     played = playedPackage(values.package);
     preferences = preferenceScript(values.preference);
+    await treeServer(positionals[0]);
   } catch (error) {
     process.stderr.write(`${error.message}\n${usage}`);
     return 2;

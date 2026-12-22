@@ -10,7 +10,6 @@ import { CONVERSIONS, isConversion } from "../../conversions.js";
 import { dictProperty } from "../../dict-operations.js";
 import type { ConversionName } from "../../language-facts.js";
 import { isHandleKind, propertyTypeOn } from "../../handle-members.js";
-import { MAX_INTERACTION_OPTION_ENTRIES } from "../../interaction-limits.js";
 import { expressionChildren, expressionParts, unwrap } from "../../expression-children.js";
 import { listProperty } from "../../list-methods.js";
 import { BUILT_IN_SPEAKER_PROPERTIES, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
@@ -31,7 +30,13 @@ import {
   type LiftedAdds,
   temporaryAddRefusals,
 } from "./check-result/insertions.js";
-import { elementReadProofs, expressionTypes, knownNumber } from "./check-result/check-result.js";
+import {
+  elementReadProofs,
+  expressionTypes,
+  knownNumber,
+  knownText,
+  writtenValues,
+} from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
 import { nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
@@ -51,6 +56,7 @@ import {
   type CheckedForm,
   operandRules,
   type OperandRule,
+  lineSelectors,
   openFormOf,
   type OpenForm,
   positionsOf,
@@ -87,66 +93,48 @@ type Refused = Generator<Outside, void, undefined>;
 
 /**
  * The kinds a built-in field of a speaker declaration takes (V30 §37), and the runtime function that refuses another
- * (`check`): an unknown is taken only of an external origin with a cited function, which for most fields runs only when
- * a message shows the speaker, not at the session's start (#4597, so `toJson` of a speaker is refused, #4553). A field
- * with no entry, or a value that may be of a kind outside `takes`, is outside the slice.
+ * (`check`): the setter, which checks each value where it is set (`SPEAKER_FIELD_TAKES`). An unknown is taken only of an
+ * external origin with a check; any other value outside `takes` is outside the slice. A colour takes `any` value, since
+ * one the runtime cannot read falls back.
  */
 interface FieldKinds {
-  readonly takes: readonly ItemTag[];
+  readonly takes: readonly ItemTag[] | "any";
   readonly check: OperandCheck | null;
 }
+const SETTER_CHECK: OperandCheck = {
+  file: "src/runtime/expression-rules/speakers.ts",
+  function: "checkSpeakerProperty",
+};
 const SPEAKER_TEXT_FIELD: FieldKinds = {
   takes: ["string", "integer", "number", "boolean", "null"],
-  check: { file: "src/runtime/values/speaker-text.ts", function: "speakerText" },
-};
-const PRESENTATION_CHECK: OperandCheck = {
-  file: "src/runtime/message-presentation.ts",
-  function: "resolveMessagePresentation",
+  check: SETTER_CHECK,
 };
 /**
- * A field whose declaration takes the kinds a store through the speaker's name takes (`SPEAKER_FIELD_DOMAINS`). The
- * other rows differ from a store's: a name or title, `bubble` and `prose` by design, `gender` by a question still open
- * (#2819).
+ * A field whose declaration takes what a store through the speaker's name takes (`SPEAKER_FIELD_DOMAINS`). The other
+ * rows, a name or title, differ from a store's by design.
  */
-function stored(field: string, check: OperandCheck | null): FieldKinds {
+function stored(field: string): FieldKinds {
   const domain = SPEAKER_FIELD_DOMAINS.get(field);
+  if (domain?.kind === "falls back") return { takes: "any", check: null };
+  if (domain?.kind === "fixed" && !domain.list) return { takes: ["string"], check: SETTER_CHECK };
   if (domain?.kind !== "takes") throw new Error(`${field} takes no listed kinds as a store.`);
-  return { takes: domain.kinds, check };
+  return { takes: domain.kinds, check: SETTER_CHECK };
 }
 export const SPEAKER_FIELD_KINDS: ReadonlyMap<string, FieldKinds> = new Map([
-  ["displayName", SPEAKER_TEXT_FIELD],
-  ["title", SPEAKER_TEXT_FIELD],
-  ["shortTitle", SPEAKER_TEXT_FIELD],
-  ["firstName", SPEAKER_TEXT_FIELD],
-  ["lastName", SPEAKER_TEXT_FIELD],
-  [
+  ...["displayName", "title", "shortTitle", "firstName", "lastName"].map(
+    (field): [string, FieldKinds] => [field, SPEAKER_TEXT_FIELD],
+  ),
+  ...[
     "defaultSaySkippable",
-    stored("defaultSaySkippable", {
-      file: "src/runtime/expression-rules/speakers.ts",
-      function: "checkSpeakerProperty",
-    }),
-  ],
-  ["presentation", stored("presentation", PRESENTATION_CHECK)],
-  ["bubble", { takes: ["object", "null"], check: PRESENTATION_CHECK }],
-  ["prose", { takes: ["object", "null"], check: PRESENTATION_CHECK }],
-  ["font", stored("font", PRESENTATION_CHECK)],
-  [
+    "presentation",
+    "bubble",
+    "prose",
+    "font",
     "avatar",
-    stored("avatar", {
-      file: "src/runtime/values/speaker-text.ts",
-      function: "optionalSpeakerString",
-    }),
-  ],
-  // (the runtime drops a colour it cannot read, and nothing reads `gender` as a kind: no check to cite)
-  ["color", stored("color", null)],
-  [
+    "color",
     "alias",
-    stored("alias", {
-      file: "src/runtime/expression-rules/speakers.ts",
-      function: "checkSpeakerProperty",
-    }),
-  ],
-  ["gender", { takes: ["string", "null"], check: null }],
+    "gender",
+  ].map((field): [string, FieldKinds] => [field, stored(field)]),
 ]);
 
 /**
@@ -272,8 +260,7 @@ export function* outsideAnswers(
     index.spanAt(site);
   for (const { site, what } of answers.fallbackRefusals)
     yield { file: site.file, span: at(site), what };
-  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`: one through a receiver in
-  // parentheses, which the row walks and the analysis unwraps, keeps the operand's refusal)
+  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`)
   const taken = (site: SourceSite): boolean => {
     const store = index.storeAt(site);
     return store?.kind === "assignmentStatement" && speakerStore(store, speakers) === "field";
@@ -527,12 +514,14 @@ export function* outsideAnswers(
         }
         const field = SPEAKER_FIELD_KINDS.get(property.name.name);
         const items = answers.at(nodeOf(answers, index, property.value))?.items ?? [];
-        // (an unknown is admitted only of an external origin, beside the runtime check the row cites; any other, a stop's
-        // among them, D4 a′, is not shown to fit, and its check is the runtime's, which no plan carries)
+        // (a colour's row takes every value; elsewhere an unknown is admitted only of an external origin, beside the
+        // runtime check the row cites; any other, a stop's among them, D4 a′, is not shown to fit, and its check is the
+        // runtime's, which no plan carries)
         const admitted = (item: Item): boolean =>
           item.tag === "empty" ||
           (field !== undefined &&
-            (field.takes.includes(item.tag) ||
+            (field.takes === "any" ||
+              field.takes.includes(item.tag) ||
               (item.tag === "unknown" &&
                 field.check !== null &&
                 item.reasons === REASON.external)));
@@ -562,6 +551,9 @@ export function* outsideAnswers(
     // (an argument of a function the script declares is a store into its parameter, whose check is the stores' rule:
     // no built-in reads it)
     if (call.arguments.some((argument) => index.calleeOf(argument) !== undefined)) continue;
+    // (a line's kinds are those of the properties its `y:` and `x:` name, known only by their texts, #5767)
+    if (lineSelectors(call).some((selector) => knownText(answers, index, selector) === undefined))
+      yield { file: index.fileOf(call), span: call.span, what: "this call expression" };
     for (const argument of unadmittedOperands(answers, index, call)) {
       const conversion = runCheckedConversion(call, argument.position);
       const outside = {
@@ -673,7 +665,7 @@ export function* outsideAnswers(
       yield refused;
       if (!isRunChecked(refused)) break;
     }
-    // (a number start whose field kind the run cannot take without the plan's, V30 §20, #5696; the fields of a form
+    // (a number start whose field kind the run cannot take without the plan's, V30 §20, #5775; the fields of a form
     // written neither in place nor as a dict, which the decisions do not list, #5775)
     if (node.kind === "interactionExpression" && node.interactionKind === "form") {
       const decided = formDecisions(answers, index, node);
@@ -695,17 +687,6 @@ export function* outsideAnswers(
         file: index.fileOf(unshown),
         span: unshown.span,
         what: "an operand its instruction does not take",
-      };
-    // (refusals that stand in for compile errors V30 asks for: #2720)
-    if (
-      node.options.every((option) => collectionLiteralOf(option.expression)?.elements.length === 0)
-    )
-      yield { file: index.fileOf(node), span: node.span, what: "a choice without buttons" };
-    if (choiceButtons(answers, index, node) > MAX_INTERACTION_OPTION_ENTRIES)
-      yield {
-        file: index.fileOf(node),
-        span: node.span,
-        what: "a choice of more buttons than it shows",
       };
   }
   // (the join refusal applies only when a run can reach the join: #6048)
@@ -912,49 +893,6 @@ function joinedObjects(
 }
 
 /**
- * The kinds an operand may hold: the core's, with a read of a place whose type is written or decided holding that type's
- * kinds in place of its unknown.
- */
-function operandKinds(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-): readonly ItemTag[] {
-  const answer = answers.at(nodeOf(answers, index, operand));
-  const read = answer?.place ?? null;
-  const admitted = read === null ? null : answers.place(read.id, read.path).admitted;
-  return (answer?.items ?? []).flatMap((item): readonly ItemTag[] =>
-    item.tag === "unknown" && admitted !== null && admitted.by !== "undecided"
-      ? admitted.kinds
-      : [item.tag],
-  );
-}
-
-/**
- * The count of a choice's buttons the source shows: one for each element of a list or set written in place (a set with
- * repeated members counts more than the buttons it gives), and one for each other option of a known kind beside `null`
- * that is no collection (a computed collection's elements, an unknown option and a `null` one are not counted).
- */
-function choiceButtons(answers: Answers, index: SliceIndex, ask: InteractionExpression): number {
-  let buttons = 0;
-  for (const option of ask.options) {
-    const written = collectionLiteralOf(option.expression);
-    if (written !== null) buttons += written.elements.length;
-    else {
-      const kinds = operandKinds(answers, index, option.expression).filter(
-        (kind) => kind !== "null" && kind !== "empty",
-      );
-      if (
-        kinds.length > 0 &&
-        kinds.every((kind) => kind !== "unknown" && kind !== "list" && kind !== "set")
-      )
-        buttons += 1;
-    }
-  }
-  return buttons;
-}
-
-/**
  * The first option or element of a choice that is a computed choice object, or a computed list or set of them, whose
  * `text` holds only known kinds the button cannot show (`shows`), none of them `null`; one written in place is a
  * position of the table (`askChoice.text`).
@@ -1014,7 +952,12 @@ function* unadmittedOperands(
 ): Generator<{ readonly operand: Expression; readonly position: string }, void> {
   const rules = operandRules(node.kind);
   if (rules === undefined) return;
-  const errors = operandErrors(answers, index, () => expressionTypes(answers, index));
+  const errors = operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+  );
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;

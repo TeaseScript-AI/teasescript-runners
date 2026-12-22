@@ -22,6 +22,30 @@ export const packageDigest = (files, options) =>
 /** A refusal's sentence: the route's words, each quoted name replaced by `(name)`. */
 export const sentence = (what) => what.replace(/'[^']*'/g, "(name)");
 
+/** A text with each run of white space one space, as `warningSentence` compares a message with the sources. */
+export const oneSpaced = (text) => text.replaceAll(/\s+/gu, " ");
+
+/**
+ * A warning's first sentence, each quoted part `(name)`, each number `N`. A quoted part is source text (`sources`, each
+ * `oneSpaced`) and may hold quotes: an odd one stays unpaired in the message, and words between two stand between quotes
+ * in a source too. There, or where a file is named, no words are shown; judged before the cut at a period, which such a
+ * text may hold.
+ */
+export function warningSentence(message, sources) {
+  const masked = oneSpaced(message).replaceAll(/(?<=^|[ (])'[^']*'(?=$|[ .,:;)])/gu, "\0");
+  const [first] = masked.split(". ");
+  const hidden =
+    /\.tease|(?<![a-z])'|'(?![a-z])/iu.test(masked) ||
+    /["`]/u.test(first) ||
+    masked
+      .split("\0")
+      .slice(1, -1)
+      .some((words) => sources.some((source) => source.includes(`'${words}'`)));
+  return hidden
+    ? "(its words hold package text)"
+    : first.replace(/\.$/u, "").replaceAll(/\d+/gu, "N").replaceAll("\0", "(name)");
+}
+
 /** A value as JSON with each object's keys sorted, so that two records alike but for key order are one text. */
 const canonical = (value) =>
   JSON.stringify(value, (_, each) =>
@@ -118,14 +142,13 @@ const isUnits = (value) => Number.isInteger(value) && value >= 0;
 const ratioOf = ({ base, head }) => Math.max(base, head) / Math.min(base, head);
 
 /** A pair's work where both sides answered: counted unmeasured where a side has none, listed past the factor. */
-function workApart(work, name, mode, base, head) {
+function workApart(work, hash, mode, base, head) {
   if (!isUnits(base) || !isUnits(head)) {
     work.unmeasured += 1;
     return;
   }
   work.measured += 1;
-  if (ratioOf({ base, head }) > work.factor)
-    work.beyond.push({ package: hashOf(name), mode, base, head });
+  if (ratioOf({ base, head }) > work.factor) work.beyond.push({ package: hash, mode, base, head });
 }
 
 /** The diagnostics apart at each site, where both sides answered. */
@@ -177,9 +200,10 @@ function checksApart(counts, base, head) {
 /**
  * Every pair of the owed packages (`manifest`, each name to its digest) and `owed` modes: its transition from the
  * base's state to the head's, for an answer apart, what moved, and where both answered, whether the work moved past
- * `factor`.
+ * `factor`, each package there by its `hash` of its name; and `unreached`, the pairs of answers neither of which reached
+ * the analysis, there only where there are any: a transition of its own, neither alike nor apart, its work not compared.
  */
-export function compareModes(base, head, manifest, owed, factor) {
+export function compareModes(base, head, manifest, owed, factor, hash = hashOf) {
   const counts = {
     packages: manifest.size,
     modes: owed.length,
@@ -212,9 +236,14 @@ export function compareModes(base, head, manifest, owed, factor) {
         continue;
       }
       const alike = canonical(was.answer) === canonical(is.answer);
+      if (was.answer.reached === false && is.answer.reached === false) {
+        counts.unreached = (counts.unreached ?? 0) + 1;
+        add(counts.transitions, `${transition}, analysed on neither side`);
+        continue;
+      }
       workApart(
         counts.work,
-        name,
+        hash(name),
         mode,
         sides[0].get(name).work?.[mode],
         sides[1].get(name).work?.[mode],

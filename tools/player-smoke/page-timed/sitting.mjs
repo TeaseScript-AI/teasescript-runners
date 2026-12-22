@@ -4,7 +4,8 @@
 //     node tools/player-smoke/page-timed/sitting.mjs run [--browser-trace] [--package DIR] [--timer]
 //       [--preference LABEL:KEY=VALUE]... LABEL=TREE...
 //     as `phone-run.mjs`' COMMAND, from a checkout holding these tools: closes every Chrome tab over DevTools, then plays
-//     each built TREE in turn into OUT/<n>-<LABEL> with `pass.mjs --frames` (no debugger attached) or `--browser-trace`
+//     each TREE (a built checkout with its `node_modules`, as `sx-job lay COMMIT DIR` makes one; checked before the
+//     first play) in turn into OUT/<n>-<LABEL> with `pass.mjs --frames` (no debugger attached) or `--browser-trace`
 //     (tracing attached), the battery read before and after each into its `battery.txt`, 10 s apart; then counts the
 //     tabs left into OUT/tabs.json. `sitting.log` says what ran. Name `main` first and last to see the sitting's drift.
 //     `--package DIR`, `--timer` and each play's `--preference KEY=VALUE` (`LABEL:KEY=VALUE`, every play of that label)
@@ -25,6 +26,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { treeServer } from "./serve.mjs";
 import { plays, table, withPreferences } from "./sitting-table.mjs";
 
 const DEVTOOLS = "http://127.0.0.1:9222";
@@ -124,6 +126,7 @@ async function main(argv) {
     let list;
     try {
       list = withPreferences(plays(rest), parsed.values.preference);
+      for (const { tree } of list) await treeServer(tree);
     } catch (error) {
       process.stderr.write(`${error.message}\n${usage}`);
       return 2;

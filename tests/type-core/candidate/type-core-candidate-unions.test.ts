@@ -254,12 +254,14 @@ const WAYS_OUT: readonly Position[] = [
     code: `let n: integer = R ${operator} 2`,
     takes: ["integer"],
   })),
-  ...["+", "%"].map((operator) => ({
-    parent: `${operator}'s operand`,
-    code: `let n: integer = R ${operator} 2`,
+  // (a `+` takes a read whose operator error stands, V30's, else holds it: its sum may carry the union on, #3965)
+  {
+    parent: "+'s operand",
+    code: "let n: integer = R + 2",
     takes: ["integer"],
-    refusal: HELD,
-  })),
+    refusal: { sentence: HELD.sentence },
+  },
+  { parent: "%'s operand", code: "let n: integer = R % 2", takes: ["integer"], refusal: HELD },
   { parent: "/'s operand", code: "let n: number = R / 2", takes: ["integer"], refusal: HELD },
   ...["-", "+"].map((operator) => ({
     parent: `unary ${operator}`,
@@ -470,13 +472,11 @@ const refusalOf = (source: string): string => {
   return "refused" in candidate ? candidate.refused : candidate.plan ? "plan" : "no plan";
 };
 
-test("a union holding a number keeps the base's refusal: its written type but a let's own number beside one other family, and a root union's read where the base refused it (ruling 92040 point 7, #6140)", () => {
+test("a union holding a number keeps the base's refusal: its written type but a let's or a result's own number beside other families, and a root union's read where the base refused it (ruling 92040 point 7, #6140)", () => {
   for (const source of [
     "let r: integer | number = hostValue",
-    "let r: number | string | boolean = hostValue",
     "let r: (number | string)[] = hostValue",
     'function f(v: number | string) {\n  say "${v}"\n}',
-    "function f: number | string {\n  return 1\n}",
   ])
     assert.equal(refusalOf(`${source}\nexit\n`), "this written type", source);
   // (a root union the base takes, whose collection holds a number)
@@ -490,13 +490,16 @@ test("a union holding a number keeps the base's refusal: its written type but a 
   );
 });
 
-/** A `let` written `number` beside one other family (#6140, r4-537), read by `uses`. */
+/** A `let` written `number` beside other families (#6140, r4-537), read by `uses`. */
 const besideNumber = (type: string, ...uses: string[]): string =>
   [`let u: ${type} = hostValue`, ...uses, "exit", ""].join("\n");
+/** A function whose result is written `number` beside other families (#6140), its value the host's, read by `uses`. */
+const resultBesideNumber = (type: string, ...uses: string[]): string =>
+  [`function setting: ${type} {`, "  return hostValue", "}", ...uses, "exit", ""].join("\n");
 /** A saved setting that may be text or a number, or missing (#7118). */
 const SETTING = "string | number | null";
 
-test("a let's number beside exactly one of string, boolean or list, with null or without, passes the screen, and every other spelling keeps the base's written type (#6140, r4-537)", () => {
+test("a let's or a result's number beside one or more of string, boolean and list, with null or without, passes the screen, and every other spelling keeps the base's written type (#6140, r4-537)", () => {
   for (const type of [
     "number | string",
     "string | number | null",
@@ -505,6 +508,8 @@ test("a let's number beside exactly one of string, boolean or list, with null or
     "number | list",
     "list | null | number",
     "(number | string)",
+    "number | string | boolean",
+    "list | null | boolean | string | number",
   ])
     assert.equal(refusalOf(besideNumber(type, "say u")), "plan", type);
   for (const type of [
@@ -513,8 +518,13 @@ test("a let's number beside exactly one of string, boolean or list, with null or
     "string | number?",
     "number | object",
     "number | duration",
+    "number | string | duration",
   ])
     assert.equal(refusalOf(besideNumber(type, "say u")), "this written type", type);
+  // (a result's own type, the screen's one predicate at its second site)
+  const result = (type: string): string => refusalOf(resultBesideNumber(type, "say setting()"));
+  assert.equal(result("list | null | boolean | string | number"), "plan");
+  assert.equal(result("number | string | duration"), "this written type");
 });
 
 test("each use that finishes such a read shows, compares, tests or converts the value V30 says, and a read one step outside keeps the refusal (#6140, r4-537)", () => {
@@ -569,6 +579,130 @@ test("each use that finishes such a read shows, compares, tests or converts the 
     assert.equal(refusalOf(besideNumber(type, use)), "this read of a written union", use);
 });
 
+test("a call of such a result finishes where a let's read does, a call statement drops its value, and a call one step outside keeps the refusal (#6140)", () => {
+  const uses = [
+    "setting()",
+    'say "after"',
+    "say setting()",
+    'say "L ${setting()}"',
+    'if setting() == 4 { say "four" }',
+    'if setting() is integer { say "whole" }',
+    'switch setting() {\n  case 4 { say "case four" }\n  default { say "case other" }\n}',
+    "let k: integer = toInteger(setting(), default: -1)\nsay k",
+  ];
+  const source = resultBesideNumber(SETTING, ...uses);
+  const { plan } = compileProjectWithBackend(
+    [{ path: "main.tease", source }],
+    { globals: ["hostValue"] },
+    CORE_BACKEND,
+  );
+  assert.ok(plan);
+  assert.deepEqual(
+    [4, 2.5, "high", null].map((hostValue) =>
+      runGlobals(plan, { hostValue }).said.map((said) => said.text),
+    ),
+    [
+      ["after", "4", "L 4", "four", "whole", "case four", "4"],
+      ["after", "2.5", "L 2.5", "case other", "2"],
+      ["after", "high", "L high", "case other", "-1"],
+      ["after", "null", "L null", "case other", "-1"],
+    ],
+  );
+  // (the returned value is checked against the written result, also where the call drops it, V30 §§12, 17)
+  const misfit = runGlobals(plan, { hostValue: true });
+  assert.match(misfit.failure ?? "", /^TSR058@/u);
+  assert.deepEqual(misfit.said, []);
+  for (const use of [
+    "let copy = setting()\nsay copy",
+    'repeat setting() * 1 { say "r" }',
+    "function same(x) {\n  return x\n}\nsame(setting())",
+  ])
+    assert.equal(refusalOf(resultBesideNumber(SETTING, use)), "this read of a written union", use);
+});
+
+test("an ordering of such a read tested to a number compares it, and an untested one is V30's error that names the test, never a plan (#6140)", () => {
+  const source = besideNumber(
+    SETTING,
+    'if u is number {\n  if u > 3 {\n    say "high"\n  } else {\n    say "low"\n  }\n}',
+    'if u is number and 3 <= u {\n  say "at least three"\n}',
+    'if u is not number {\n  exit\n}\nif u < 3 {\n  say "below three"\n}',
+  );
+  const { plan } = compileProjectWithBackend(
+    [{ path: "main.tease", source }],
+    { globals: ["hostValue"] },
+    CORE_BACKEND,
+  );
+  assert.ok(plan);
+  assert.deepEqual(
+    [4, 2.5, "high", null].map((hostValue) =>
+      runGlobals(plan, { hostValue }).said.map((said) => said.text),
+    ),
+    [["high", "at least three"], ["low", "below three"], [], []],
+  );
+  const untested = candidateAnswer(
+    'let u: number | string = load("level", default: 0)\nif u > 3 {\n  say "high"\n}\nexit\n',
+  );
+  assert.ok(!("refused" in untested) && !untested.plan);
+  assert.deepEqual(
+    untested.items.flatMap((item) => (item.severity === "error" ? [item.code] : [])),
+    ["TSV043"],
+  );
+  assert.match(
+    untested.items.find((item) => item.severity === "error")?.sentence ?? "",
+    /Check that 'u' is a number first/u,
+  );
+  // (outside data, which the core checks only when the script runs)
+  assert.notEqual(
+    refusalOf(besideNumber("number | string", 'if u > 3 {\n  say "high"\n}')),
+    "plan",
+  );
+});
+
+test("such a read stored whole into a let's or a result's equal or wider union plans, and a place without one of its members, or that place's own read at another use, is never a plan (#6140)", () => {
+  const source = resultBesideNumber(
+    SETTING,
+    "function wider: boolean | string | number | null {\n  return setting()\n}",
+    "let same: number | null | string = setting()",
+    "say same",
+    "let kept: string | number | null = null",
+    "kept = setting()",
+    'say "kept ${kept}"',
+    "say wider()",
+  );
+  const { plan } = compileProjectWithBackend(
+    [{ path: "main.tease", source }],
+    { globals: ["hostValue"] },
+    CORE_BACKEND,
+  );
+  assert.ok(plan);
+  assert.deepEqual(
+    [4, 2.5, "high", null].map((hostValue) =>
+      runGlobals(plan, { hostValue }).said.map((said) => said.text),
+    ),
+    [
+      ["4", "kept 4", "4"],
+      ["2.5", "kept 2.5", "2.5"],
+      ["high", "kept high", "high"],
+      ["null", "kept null", "null"],
+    ],
+  );
+  assert.equal(
+    refusalOf(besideNumber(SETTING, "let w: null | string | number = u", "say w")),
+    "plan",
+  );
+  // (V30 §13: a place without a member is the error that names the test, though the value comes from outside; a
+  // whole-number use of the place too; and V30 §12: a `number` never reaches an integer, also through a `number` place)
+  for (const use of [
+    "let n: number = setting()\nsay n",
+    "let n: number? = setting()\nsay n",
+    "let w: number | boolean | null = setting()\nsay w",
+    'let w: number | string | null = setting()\nrepeat w {\n  say "r"\n}',
+  ])
+    assert.notEqual(refusalOf(resultBesideNumber(SETTING, use)), "plan", use);
+  const whole = "u = 4.0\nlet n: number = u\nlet k: integer = n\nsay k";
+  assert.notEqual(refusalOf(besideNumber(SETTING, whole)), "plan");
+});
+
 test("where one literal key has a union receiver and a load without a written receiver, such a let keeps its written type but the base's number | string, which keeps its text's ${…} (#6140, #7118)", () => {
   const twice = (type: string, use: string): string =>
     [
@@ -594,6 +728,14 @@ test("where one literal key has a union receiver and a load without a written re
     ),
     "this written type",
   );
+  // (a result's finishing read stays held there; a call statement still drops its value)
+  const held =
+    'let mood: integer | string = load("mood", default: 0)\nlet again = load("mood", default: 0)\nsay again\n';
+  assert.equal(
+    refusalOf(held + resultBesideNumber(SETTING, "say setting()")),
+    "this read of a written union",
+  );
+  assert.equal(refusalOf(held + resultBesideNumber(SETTING, "setting()")), "plan");
 });
 
 test("where every load of a key has a written receiver, such a let finishes its reads: a setting read twice and a reload after a save plan, as does a plain key loaded twice beside it (#7118)", () => {
@@ -698,11 +840,13 @@ test("a read the base's screen admits keeps the base's answer, and a narrowed or
   ]);
 });
 
-test("a selection of a function's written union result is the result's read: held where no written place takes it (design report 90610 clause 1)", () => {
+test("a selection of a function's written union result is the result's read: held where no written place takes it, and a call statement drops the result (design report 90610 clause 1, #6140)", () => {
   const make = 'function make: (integer | string)[] {\n  return [1, "second"]\n}\n';
   assert.equal(refusalOf(`${make}let copy = make()[1]\nexit\n`), "this read of a written union");
   assert.equal(refusalOf(`${make}let cell = [1, make()[1]]\nexit\n`), CELL_READ);
   assert.equal(refusalOf(`${make}say "\${make()[1]}"\nexit\n`), "plan");
+  // (a call statement drops the result: no use meets it, #6140)
+  assert.equal(refusalOf(`${make}make()\nexit\n`), "plan");
 });
 
 test("an identity call's argument is no written place: a read through it is held, its twin plans (design report 90610 clause 3)", () => {

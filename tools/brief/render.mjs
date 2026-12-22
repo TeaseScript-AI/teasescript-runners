@@ -1,6 +1,6 @@
 // The text an agent is started with, from its fields only (`brief.mjs`; fields and limits in
-// `docs/agents/start-fields.json`). The brief gate (`gate.mjs`) admits a start only with this text, unchanged, as the
-// copy of this tool in the gate's tree renders it.
+// `docs/agents/start-fields.json`). A coordinator starts an agent with this text, unchanged
+// (docs/DEVELOPMENT-WORKFLOW.md#briefs).
 //
 //   node tools/brief/render.mjs FIELDS.json
 //
@@ -9,7 +9,7 @@
 //   "queueOwner" }. Which address settles what: `SETTLES` in `brief.mjs`, as `--help` prints it. The evidence folder
 //   may begin `~/`; the text names it by its absolute path.
 // It prints the text, or each refusal with its reason (exit 1); exit 2 for usage, no token or a forge that does not
-// answer. Without the token it renders nothing: the gate refuses a brief whose item or address does not resolve.
+// answer. Without the token it renders nothing: a brief names only an item and addresses that resolve.
 
 import { readFileSync } from "node:fs";
 
@@ -27,8 +27,8 @@ const HELP =
   "Prints the brief, or each refusal with its reason (exit 1); exit 2 for usage, no token or a forge that does not " +
   "answer.\n";
 const NO_TOKEN =
-  "the token is needed to resolve the item and the settled entries' addresses on the forge, which the gate requires " +
-  "to resolve";
+  "the token is needed to resolve the item and the settled entries' addresses on the forge: a brief names only those " +
+  "that resolve";
 
 export async function run({ argv, env, stdout, stderr, fetch, readText }) {
   const out = redactingOutput(stdout, env);

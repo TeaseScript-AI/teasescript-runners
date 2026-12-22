@@ -1,7 +1,6 @@
-import type { InteractionExpression, Program } from "../../../ast.js";
+import type { InteractionExpression } from "../../../ast.js";
 import type { PreparedFormShape, TypePlan } from "../../../plan/model.js";
 import type { Answers, FieldAnswerKind } from "../answers.js";
-import { toggleDictAsks } from "../../form-dicts.js";
 import { formDecisions } from "./form-starts.js";
 import type { SliceIndex } from "./slice-index.js";
 
@@ -13,13 +12,11 @@ import type { SliceIndex } from "./slice-index.js";
 export function formShapes(
   answers: Answers,
   index: SliceIndex,
-  programs: readonly Program[],
 ): ReadonlyMap<InteractionExpression, PreparedFormShape> {
   const shapes = new Map<InteractionExpression, PreparedFormShape>();
-  const toggleDicts = new Set(programs.flatMap((program) => [...toggleDictAsks(program)]));
   for (const ask of index.asks) {
     if (ask.interactionKind !== "form") continue;
-    if (toggleDicts.has(ask)) {
+    if (answers.asksToggleDict(index.site(ask))) {
       shapes.set(ask, { kind: "dict", numericKind: null, answer: { kind: "boolean" } });
       continue;
     }

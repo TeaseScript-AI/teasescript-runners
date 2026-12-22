@@ -548,7 +548,7 @@ test("a host step no row plays yet throws, so the row that first plays one place
 
 /**
  * Every part an event's line shows, by kind and path, with how it shows it: as JSON (`line`) or as it is (`word`): the
- * held leaf paths of the plan's Appendix A (`/home/agent/work/evidence/i3778/rounds/plan-r4.md`), less the event kind,
+ * held leaf paths of the plan's Appendix A (`~/work/evidence/i3778/rounds/plan-r4.md`), less the event kind,
  * which leads each line, and a fault's message, which a row's part checks. A permanent button's, a medium's, a form's
  * values and shown options, and a request's control (`ui`) are new since.
  */

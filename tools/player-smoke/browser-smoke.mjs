@@ -73,6 +73,7 @@ import {
   hostedRewindScenario,
   hostedTabsScenario,
   hostedUnansweredReadsScenario,
+  themeModeKeptScenario,
 } from "./scenarios/hosted.mjs";
 import { releaseKeepsSessionScenario } from "./scenarios/releases.mjs";
 import { prefillsScenario } from "./scenarios/prefills.mjs";
@@ -87,6 +88,8 @@ import {
   softKeyboardBlurScenario,
   softKeyboardComposerGrowthScenario,
   softKeyboardFormAnswerScenario,
+  softKeyboardMagnifiedScenario,
+  softKeyboardMagnifiedNoticesScenario,
   softKeyboardNarrowedScenario,
   softKeyboardPasswordToTextScenario,
   softKeyboardPickerScenario,
@@ -95,9 +98,11 @@ import {
   softKeyboardTextToPasswordScenario,
 } from "./scenarios/soft-keyboard.mjs";
 import { composerStatesScenario, instantAnswersScenario } from "./scenarios/answers.mjs";
+import { freshPressScenario } from "./scenarios/fresh-press.mjs";
 import { readExtra } from "./extra.mjs";
 import { leftOutText, listedEntries, runListed } from "./core-refusals.mjs";
 import { playScenarios, ScenariosFailed, stopAtFirstOption } from "./scenario-run.mjs";
+import { NEEDS, PART_RECORD, partOption, splitNames } from "./smoke-parts.mjs";
 import { scriptRefusal } from "./script-refusal.mjs";
 import { recordPage, writeStop } from "./stop-record.mjs";
 import { settleArtifacts } from "../failure-artifacts.mjs";
@@ -137,6 +142,7 @@ import {
   pacingSkipCameraScenario,
   pacingSkipTapScenario,
   pacingSkipTwoGatesScenario,
+  pacingSkipScrollScenario,
 } from "./scenarios/pacing.mjs";
 import { destructiveTextScenario } from "./scenarios/destructive-text.mjs";
 import {
@@ -156,6 +162,7 @@ import {
   packageCameraScenario,
   photoColourScenario,
   photoFadeBackgroundScenario,
+  photoFormatsScenario,
   photoVignetteScenario,
   viewfinderScenario,
 } from "./scenarios/media.mjs";
@@ -176,6 +183,8 @@ await main();
 async function main() {
   const extra = await readExtra(process.env, FIXTURE_PACKAGES);
   const stopAtFirst = stopAtFirstOption(process.env.PLAYER_SMOKE_STOP_AT_FIRST);
+  const part = partOption(process.env.PLAYER_SMOKE_PART);
+  const tree = part === null ? null : await checkedOut();
   const chromium = await findChromium();
   if (chromium === null) {
     console.log("player-browser-smoke: SKIP Chromium executable not available");
@@ -219,6 +228,9 @@ async function main() {
   const ran = [];
   // Each scenario that failed with its error, unless the run stopped at it.
   const failed = [];
+  const leftOut = [];
+  // The names of the scenarios the run was asked for, before a part of them was taken.
+  let all = [];
   try {
     const target = await waitForBrowser(debugPort, browser, chromiumWatched);
     // Each scenario's closure reads this binding when it runs, so a fresh page after a failure reaches the next one.
@@ -243,7 +255,9 @@ async function main() {
         ["pacingSkip", () => pacingSkipScenario(cdp, origin)],
         ["pacingSkipTap", () => pacingSkipTapScenario(cdp, origin)],
         ["pacingSkipTwoGates", () => pacingSkipTwoGatesScenario(cdp, origin)],
+        ["pacingSkipScroll", () => pacingSkipScrollScenario(cdp, origin)],
         ["pacingSkipCamera", () => pacingSkipCameraScenario(cdp, origin)],
+        ["freshPress", () => freshPressScenario(cdp, origin)],
         ["smartFollow", () => smartFollowScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(origin)],
         ["defaultFocus", () => defaultFocusScenario(origin)],
@@ -271,6 +285,7 @@ async function main() {
         ["hostedFrameLoss", () => hostedFrameLossScenario(cdp, debugPort)],
         ["hostedFrameReload", () => hostedFrameReloadScenario(cdp, debugPort)],
         ["hostedUnansweredReads", () => hostedUnansweredReadsScenario(cdp)],
+        ["themeModeKept", () => themeModeKeptScenario(cdp, origin)],
         [
           "savedDataExport",
           async () => {
@@ -415,6 +430,7 @@ async function main() {
         ["debugRandomWithdrawn", () => debugRandomWithdrawnScenario(cdp, origin)],
         ["debugHistoryStorage", () => debugHistoryStorageScenario(cdp, origin)],
         ["photoColour", () => photoColourScenario(cdp, origin, profile)],
+        ["photoFormats", () => photoFormatsScenario(cdp, origin)],
         ["destructiveText", () => destructiveTextScenario(cdp, origin, profile)],
         ["photoVignette", () => photoVignetteScenario(cdp, origin)],
         ["photoFadeBackground", () => photoFadeBackgroundScenario(cdp, origin)],
@@ -452,6 +468,8 @@ async function main() {
         ["softKeyboardFormAnswer", () => softKeyboardFormAnswerScenario(cdp, origin)],
         ["softKeyboardTallQuestion", () => softKeyboardTallQuestionScenario(cdp, origin)],
         ["softKeyboardNarrowed", () => softKeyboardNarrowedScenario(cdp, origin)],
+        ["softKeyboardMagnified", () => softKeyboardMagnifiedScenario(cdp, origin)],
+        ["softKeyboardMagnifiedNotices", () => softKeyboardMagnifiedNoticesScenario(cdp, origin)],
         ["softKeyboardComposerGrowth", () => softKeyboardComposerGrowthScenario(cdp, origin)],
         ["softKeyboardPrefilled", () => softKeyboardPrefilledScenario(cdp, origin)],
         ["formLayout", () => formLayoutScenario(cdp, origin)],
@@ -507,13 +525,15 @@ async function main() {
         throw new Error(
           `PLAYER_SMOKE_ONLY names no scenario: ${unknown.join(", ")}. Known: ${scenarios.map(([name]) => name).join(", ")}`,
         );
-      // savedDataImport imports savedDataExport's file.
       const selected = new Set(
-        named.flatMap((name) => (name === "savedDataImport" ? ["savedDataExport", name] : [name])),
+        named.flatMap((name) => (NEEDS.has(name) ? [NEEDS.get(name), name] : [name])),
       );
-      const leftOut = [];
+      all = scenarios
+        .map(([name]) => name)
+        .filter((name) => selected.size === 0 || selected.has(name));
+      const chosen = new Set(part === null ? all : splitNames(all, part.parts)[part.part - 1]);
       await playScenarios(
-        scenarios.filter(([name]) => selected.size === 0 || selected.has(name)),
+        scenarios.filter(([name]) => chosen.has(name)),
         {
           stopAtFirst,
           ran,
@@ -543,7 +563,11 @@ async function main() {
           `player-browser-smoke: FAIL no selected scenario played${leftOutText(leftOut)}`,
         );
         process.exitCode = 1;
-      } else
+      } else if (part !== null)
+        console.log(
+          `player-browser-smoke: PASS part ${part.part}/${part.parts}: ${ran.length - leftOutNames.size} of its ${ran.length} scenarios, of ${all.length} in all${leftOutText(leftOut)}`,
+        );
+      else
         console.log(
           (leftOutNames.size > 0
             ? `player-browser-smoke: PASS ${ran.length - leftOutNames.size} of ${ran.length} ${selected.size > 0 ? "selected scenarios" : `scenarios${extraNames}`}`
@@ -584,8 +608,25 @@ async function main() {
     console.error(
       `player-browser-smoke: the cleanup after the stop failed too: ${cleanupError.stack ?? cleanupError}`,
     );
+  if (part !== null && process.env.SX_OUT)
+    await writeFile(
+      join(process.env.SX_OUT, PART_RECORD),
+      JSON.stringify({
+        tree,
+        all,
+        ran: ran.map(({ name }) => name),
+        failed: failed.map(({ scenario }) => scenario),
+        leftOut: [...new Set(leftOut.map(({ scenario }) => scenario))],
+      }),
+    );
   if (scenarioFailed) throw scenarioError;
   if (cleanupError !== undefined) throw cleanupError;
+}
+
+/** The commit this checkout stands at, or null where a file differs from it: what a part played, whatever the queue says. */
+async function checkedOut() {
+  const git = async (...args) => (await promisify(execFile)("git", args)).stdout.trim();
+  return (await git("status", "--porcelain")) === "" ? git("rev-parse", "HEAD") : null;
 }
 
 /**

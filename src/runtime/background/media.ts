@@ -799,6 +799,46 @@ export function recordMediaProgress(
   return true;
 }
 
+/**
+ * Records that `media`, while it runs, played on at its normal speed without a stall from its last sample until `atMs`,
+ * or to its end: for a host without playback, where nothing can stall and no Playroom reports what was heard.
+ */
+export function recordUndisturbedProgress(media: MediaCore, atMs: number): void {
+  if (media.state !== "running" || !media.loaded) return;
+  const progressMs = undisturbedProgressMs(media, atMs);
+  const terminalMs = mediaTerminalProgressMs(media) ?? Infinity;
+  recordMediaProgress(media, media.segment, Math.min(progressMs, terminalMs), atMs);
+}
+
+function undisturbedProgressMs(media: MediaCore, atMs: number): number {
+  const last = media.points.at(-1)!;
+  return last.progressMs + (atMs - last.atMs);
+}
+
+/**
+ * The first whole millisecond of `fromMs` through `untilMs` at which `media`, played on like that, has reached its end;
+ * `null` where none has, while it does not run and when it repeats for ever.
+ */
+export function undisturbedEndMs(media: MediaCore, fromMs: number, untilMs: number): number | null {
+  const terminalMs = media.state === "running" ? mediaTerminalProgressMs(media) : null;
+  if (terminalMs === null || terminalMs > untilMs) return null;
+  const ended = (atMs: number): boolean => undisturbedProgressMs(media, atMs) >= terminalMs;
+  if (!ended(untilMs)) return null;
+  let low = Math.ceil(fromMs);
+  let high = untilMs;
+  const last = media.points.at(-1)!;
+  const sumMs = Math.ceil(last.atMs + (terminalMs - last.progressMs));
+  const guess = Math.min(high, Math.max(low, sumMs));
+  // The sum rounds either way, so the progress that would be recorded decides, on both sides of it.
+  if (ended(guess) && (guess === low || !ended(guess - 1))) return guess;
+  while (low < high) {
+    const middle = low + Math.floor((high - low) / 2);
+    if (ended(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
 /** Keeps only the last sample at or before `atMs` and the later ones; earlier samples are no longer needed. */
 export function pruneMediaPoints(media: MediaCore, atMs: number): void {
   let keepFrom = 0;

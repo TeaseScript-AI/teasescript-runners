@@ -2,17 +2,22 @@
 //   node tools/test-runner/main-listing.mjs list COMMIT
 //   node tools/test-runner/main-listing.mjs compare (--commit COMMIT | --patch FILE --onto COMMIT) [--main COMMIT]
 // A listing is the outcomes, refusal rows and the check's `unrefused` that `TEASESCRIPT_LISTED=refusals node
-// tools/test-output-filter.mjs --shard=I/8` records (`TEASESCRIPT_LISTED_RECORD`, `listed-outcomes.mjs`; #7288) over
-// the eight shards, as eight queue jobs (owner `listings`,
-// campaign `listing-<commit's 12 characters>`, `-p<the patch's hash>` for a patch), with the held lists they ran
-// (`HELD_LISTS`, the Playroom's where the tree has it), each entry with its kind. It is kept
-// in `~/work/listings/<commit>.json` (`<commit>-patch-<hash>.json`) from the first request that sees every shard
-// pass, and read from there after (one kept without refusal rows is made again); until then each request takes a
-// shard's job that passed or has not ended, under a
-// lock, and submits only the rest, so one request waits on another's jobs. A shard passes when its job did (an
-// unexpected file that ended without its results fails it, exit 83) and its record is complete; a failed one is named
-// and submitted again by the next request.
-// One wait over every job of a request, 50 minutes at most; its NOT ENDED exits 3: run the command again.
+// tools/test-output-filter.mjs` records (`TEASESCRIPT_LISTED_RECORD`, `listed-outcomes.mjs`; #7288), with the held
+// lists it ran (`HELD_LISTS`, the Playroom's where the tree has it), each entry with its kind. It runs only the test
+// files that can hold a listed test (`listed-files.mjs`, #7457), as the listed tree itself tells them, in `SHARDS`
+// queue jobs (owner `listings`, campaign `listing-<commit's 12 characters>`, `-p<the patch's hash>` for a patch).
+// Where they give an entry no outcome, so that a file they leave out may hold it, or the tree is from before
+// that choice, the whole suite runs instead: every kept listing has each entry's outcome, or shows that the suite has
+// none. It is kept in `~/work/listings/listed-files/<commit>.json` (`<commit>-patch-<hash>.json`; one directly in
+// `~/work/listings/` is an earlier tool's and is not read) from the first request that sees every shard pass, and read
+// from there after; until then each request takes a shard's job that passed or has not ended, under a lock, and submits
+// only the rest, so one request waits on another's jobs. A shard passes when its job did (an unexpected file that ended
+// without its results fails it, exit 83) and its record is complete; a failed one is named and submitted again by the
+// next request. So where a shard timed out (60 minutes, exit 124), run the command again: it repeats that shard alone.
+// A shard of `listed` takes 5 to 11 minutes, and took 23 on a loaded worker, 20 of them in one test file, which no
+// further sharding shortens (2026-12-22).
+// One wait over every job of a request, and one more where the whole suite runs, 50 minutes at most each; its NOT ENDED
+// exits 3: run the command again.
 // `list` prints the listing's path. `compare` makes or reads both listings (main: `--main`, else `--onto`, else the merge
 // base of the commit with `origin/main`), prints each one's entries by kind, and per entry: `added` and `removed` (in
 // one list only), `moved` (its issue or kind changed), `freed` (fails at main, passes at head), `other outcomes
@@ -29,9 +34,12 @@ import { fileURLToPath } from "node:url";
 import { HELD_LISTS, listedEntries } from "./test-shards.mjs";
 
 const OWNER = "listings";
-const SHARDS = 8;
 const WAIT_MINUTES = 50;
 const ENDED = ["done", "failed", "cancelled"];
+/** A shard's exit status in a tree that cannot choose its files. */
+const NO_CHOICE = 78;
+/** The shards of a listing's run by its form: `listed`, the files that can hold a listed test, or `whole`, the suite. */
+const SHARDS = { listed: 2, whole: 8 };
 const JOB = /^[0-9a-z]{6,40}$/u;
 const USAGE =
   "usage: node tools/test-runner/main-listing.mjs list COMMIT\n" +
@@ -51,14 +59,26 @@ const said = (ran) =>
   `${ran.stdout ?? ""}${ran.stderr ?? ""}`.trim().split("\n").slice(-3).join(" / ") ||
   ran.error?.message ||
   "no output";
-const store = () => join(homedir(), "work/listings");
-const shardName = (index) => `shard-${index}-of-${SHARDS}`;
-const shardCommand = (index) => [
-  "bash",
-  "-c",
-  // (the filter exits 1 for the listed tests that fail; so the queue still fails a job that loses a test file, 83)
-  `cd "$SX_CHECKOUT" && cp ${HELD_LISTS[0]} "$SX_OUT/list.ts" && { [ ! -e ${HELD_LISTS[1]} ] || cp ${HELD_LISTS[1]} "$SX_OUT/player-list.ts"; } && { TEASESCRIPT_LISTED=refusals TEASESCRIPT_LISTED_RECORD="$SX_OUT/record.json" node tools/test-output-filter.mjs --shard=${index}/${SHARDS} < /dev/null > "$SX_OUT/listed.txt" || [ $? = 1 ]; }`,
-];
+const store = () => join(homedir(), "work/listings/listed-files");
+const shardName = (form, index) =>
+  `${form === "listed" ? "listed" : "shard"}-${index}-of-${SHARDS[form]}`;
+const shardCommand = (form, index) => {
+  const shard = `${index}/${SHARDS[form]}`;
+  const [check, variable, argument] =
+    form === "listed"
+      ? [
+          `{ [ -e tools/test-runner/listed-files.mjs ] || exit ${NO_CHOICE}; } && `,
+          `TEASESCRIPT_LISTED_SHARD=${shard} `,
+          "",
+        ]
+      : ["", "", ` --shard=${shard}`];
+  return [
+    "bash",
+    "-c",
+    // (the filter exits 1 for the listed tests that fail; so the queue still fails a job that loses a test file, 83)
+    `cd "$SX_CHECKOUT" && ${check}cp ${HELD_LISTS[0]} "$SX_OUT/list.ts" && { [ ! -e ${HELD_LISTS[1]} ] || cp ${HELD_LISTS[1]} "$SX_OUT/player-list.ts"; } && { ${variable}TEASESCRIPT_LISTED=refusals TEASESCRIPT_LISTED_RECORD="$SX_OUT/record.json" node tools/test-output-filter.mjs${argument} < /dev/null > "$SX_OUT/listed.txt" || [ $? = 1 ]; }`,
+  ];
+};
 
 /** The full name of a commit given by name, as the checkout's Git resolves it. */
 function commitOf(name) {
@@ -88,9 +108,10 @@ function subjectOf(commit, patch) {
 
 /**
  * A shard job's results: its record's outcomes, refusal rows and check (`unrefused`, null from a tree without the
- * check) and its held lists' texts, or why it did not pass.
+ * check) and its held lists' texts, `noChoice` from a tree that cannot choose its files, or why it did not pass.
  */
 function shardOf(subject, job) {
+  if (job?.state === "failed" && job.exit === NO_CHOICE) return { noChoice: true };
   if (job?.state !== "done" || job.exit !== 0)
     return { why: `${job?.state ?? "not found"}${job?.exit == null ? "" : `, exit ${job.exit}`}` };
   const out = join(homedir(), "jobs/results", OWNER, subject.campaign, job.id, "out");
@@ -129,16 +150,16 @@ function jobsOf(selection) {
   return stop(`sx-job status gave no job list: ${said(listed)}`);
 }
 
-/** Under the listing's lock: per shard, its job that passed, else one not ended, else a new one; their ids. */
-function claim(subject) {
+/** Under the listing's lock: per shard of `form`, its job that passed, else one not ended, else a new one; their ids. */
+function claim(subject, form) {
   const earlier = jobsOf(["--campaign", subject.campaign, "--owner", OWNER]);
   const ids = [];
-  for (let index = 1; index <= SHARDS; index += 1) {
-    const command = shardCommand(index);
+  for (let index = 1; index <= SHARDS[form]; index += 1) {
+    const command = shardCommand(form, index);
     const same = earlier.filter(
       (job) =>
         job.campaign === subject.campaign &&
-        job.name === shardName(index) &&
+        job.name === shardName(form, index) &&
         job.checkouts?.[""] === subject.commit &&
         JSON.stringify(job.command) === JSON.stringify(command),
     );
@@ -156,12 +177,12 @@ function claim(subject) {
       "--campaign",
       subject.campaign,
       "--name",
-      shardName(index),
+      shardName(form, index),
       "--checkout",
       subject.commit,
       ...(subject.patch === undefined ? [] : ["--patch", subject.patch]),
       "--timeout",
-      "30m",
+      "60m",
       "--",
       ...command,
     ]);
@@ -173,18 +194,27 @@ function claim(subject) {
   return ids;
 }
 
-/** The listings of `subjects`, each read from the store or made: one wait over every job they need. */
+const pathOf = (subject) => join(store(), `${subject.key}.json`);
+
+/** The listings of `subjects`, each read from the store or made. */
 function listings(subjects) {
   mkdirSync(store(), { recursive: true });
-  const pathOf = (subject) => join(store(), `${subject.key}.json`);
-  const made = subjects.map((subject) => {
-    const kept = existsSync(pathOf(subject))
-      ? JSON.parse(readFileSync(pathOf(subject), "utf8"))
-      : undefined;
-    return Array.isArray(kept?.refusals) ? kept : undefined;
-  });
-  const claims = subjects.map((subject, at) => {
-    if (made[at] !== undefined) return [];
+  for (const form of ["listed", "whole"]) {
+    const due = subjects.filter((subject) => !existsSync(pathOf(subject)));
+    if (due.length > 0) make(due, form);
+  }
+  return subjects.map((subject) => ({
+    path: pathOf(subject),
+    listing: JSON.parse(readFileSync(pathOf(subject), "utf8")),
+  }));
+}
+
+/**
+ * Runs `form` for `subjects`, with one wait over every job they need, and keeps each one's listing, but where `listed`
+ * leaves an entry without an outcome or cannot choose its files, which it says.
+ */
+function make(subjects, form) {
+  const claims = subjects.map((subject) => {
     const claimed = spawnSync(
       "flock",
       [
@@ -195,6 +225,7 @@ function listings(subjects) {
         SELF,
         "claim",
         JSON.stringify(subject),
+        form,
       ],
       { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     );
@@ -206,21 +237,15 @@ function listings(subjects) {
     return ids;
   });
   const ids = claims.flat();
-  if (ids.length > 0) {
-    const waited = queue(
-      ["wait", ...ids, "--max", `${WAIT_MINUTES}m`],
-      (WAIT_MINUTES + 6) * 60_000,
+  const waited = queue(["wait", ...ids, "--max", `${WAIT_MINUTES}m`], (WAIT_MINUTES + 6) * 60_000);
+  if (waited.status === 3)
+    stop(
+      `the listing's jobs have not ended; run the same command again to wait on them: ${said(waited)}`,
+      3,
     );
-    if (waited.status === 3)
-      stop(
-        `the listing's jobs have not ended; run the same command again to wait on them: ${said(waited)}`,
-        3,
-      );
-  }
-  const jobs = ids.length > 0 ? jobsOf(ids) : [];
+  const jobs = jobsOf(ids);
   const failed = [];
   subjects.forEach((subject, at) => {
-    if (made[at] !== undefined) return;
     const shards = claims[at].map((id) =>
       shardOf(
         subject,
@@ -234,6 +259,12 @@ function listings(subjects) {
         );
     });
     if (shards.some(({ why }) => why !== undefined)) return;
+    const wholeInstead = (reason) =>
+      process.stderr.write(`main-listing: ${subject.label}: ${reason}, so the whole suite runs\n`);
+    if (shards.some(({ noChoice }) => noChoice)) {
+      wholeInstead("its tree is from before the choice of files (#7457)");
+      return;
+    }
     const listing = {
       commit: subject.commit,
       key: subject.key,
@@ -248,16 +279,21 @@ function listings(subjects) {
         ? null
         : shards.flatMap(({ unrefused }) => unrefused),
     };
+    const missing = [...outcomesOf(listing).values()].filter(({ met }) => met.length === 0);
+    if (form === "listed" && missing.length > 0) {
+      wholeInstead(
+        `the files that can hold a listed test gave ${missing.length} entries no outcome (the first, ${missing[0].file} › ${missing[0].test})`,
+      );
+      return;
+    }
     const temporary = `${pathOf(subject)}.${process.pid}`;
     writeFileSync(temporary, `${JSON.stringify(listing, null, 1)}\n`);
     renameSync(temporary, pathOf(subject));
-    made[at] = listing;
   });
   if (failed.length > 0)
     stop(
       `${failed.join("\n")}\na later request waits on a shard's job not ended and submits a failed one again`,
     );
-  return subjects.map((subject, at) => ({ path: pathOf(subject), listing: made[at] }));
 }
 
 /**
@@ -340,7 +376,7 @@ function compared(main, head) {
 const SELF = fileURLToPath(import.meta.url);
 const [command, ...rest] = process.argv.slice(2);
 if (command === "claim") {
-  process.stdout.write(`${JSON.stringify(claim(JSON.parse(rest[0])))}\n`);
+  process.stdout.write(`${JSON.stringify(claim(JSON.parse(rest[0]), rest[1]))}\n`);
 } else if (command === "list" && rest.length === 1) {
   const [{ path }] = listings([subjectOf(commitOf(rest[0]))]);
   process.stdout.write(`${path}\n`);

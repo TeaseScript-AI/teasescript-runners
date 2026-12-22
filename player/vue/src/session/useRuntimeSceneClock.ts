@@ -12,11 +12,15 @@ import { tryOnScopeDispose, useEventListener } from "@vueuse/core";
 import type { MediaProgressReport, TimeObservationOutcome } from "../../../../src/index.js";
 import type { ClockTicket } from "../../../runtime/clock-ticket.js";
 import { BridgeRequestError } from "../../../engine-bridge/client.js";
+import { carriesObservation } from "../../../engine-bridge/observed-ops.js";
+import type { SessionOp } from "../../../engine-bridge/op-catalogue.js";
 import {
+  type AnsweringSection,
   bridgeOf,
   endsQuietly,
   refusalCode,
   type SessionSection,
+  type SessionRequestOptions,
 } from "../../../runtime/player-bridge.js";
 import {
   nextPlayerRuntimeCatchUpStepMs,
@@ -119,11 +123,16 @@ const CLOCK_WORK: Readonly<Record<ClockWork, "settle" | "observe" | "none">> = O
 
 /**
  * A kind of section work (`section`), and what the session observes at the section's turn, before the work's body:
- * `observeInput` or `observeTime` with the clock's now and media samples, or `none`.
+ * `observeInput` or `observeTime` with the clock's now and media samples, or `none`; `carried`, the same now and
+ * samples read at the turn and sent in the body's op itself (`CARRIES_OBSERVATION`), one message (#6970).
  */
 const SECTION_WORK = Object.freeze({
-  // `runInput`, `pressPermanentButton`, `resolveRandomDraw`.
-  inputAnswer: "observeInput",
+  // `runInput`.
+  inputAnswer: "carried",
+  // `pressPermanentButton`.
+  permanentPress: "observeInput",
+  // `resolveRandomDraw` asked for, which a waiting draw's paused clock mostly leaves unobserved.
+  drawResolve: "observeInput",
   // `draftInput`: a draft has no observation.
   inputDraft: "none",
   storageEdit: "none",
@@ -409,7 +418,8 @@ export function useRuntimeSceneClock(
   /**
    * Runs `body` in a section of `current` opened for `work`, with what `SECTION_WORK` says to observe at its turn: `null`
    * once `owned` fails or the session was refused as stopped or lost; paused, the section's session, as for a `none`
-   * row. The body runs whatever the observation and decides what `null` means. Throws for a kind the table lacks.
+   * row; for a `carried` row, the section's session before the observation its first op carries (`carrying`). The body
+   * runs whatever the observation and decides what `null` means. Throws for a kind the table lacks.
    */
   function section<T>(
     work: SectionWork,
@@ -420,9 +430,66 @@ export function useRuntimeSceneClock(
     if (!Object.hasOwn(SECTION_WORK, work))
       throw new Error(`No section work is named ${String(work)}.`);
     const needs = SECTION_WORK[work];
-    return bridgeOf(current).section(current, mintClockTicket(), async (opened) =>
-      body(opened, needs === "none" ? opened.session : await observeIn(opened, needs, owned)),
-    );
+    return bridgeOf(current).section(current, mintClockTicket(), async (opened) => {
+      if (needs !== "carried")
+        return body(
+          opened,
+          needs === "none" ? opened.session : await observeIn(opened, needs, owned),
+        );
+      const carried = carrying(opened, owned);
+      try {
+        return await body(carried.section, carried.observed);
+      } finally {
+        // No op carried the observation, so nothing publishes the catch-up's end: the wake plans again.
+        if (carried.unsent()) scheduleWakeUp(session.value);
+      }
+    });
+  }
+
+  /**
+   * A `carried` section at its turn: the section, whose first op carries the clock's now and media samples read at the
+   * turn (`observe`); its session before that observation, or `null` once `owned` fails; and whether a catch-up was
+   * dropped with no op sent. Paused, nothing is observed. A first op outside `CARRIES_OBSERVATION` throws unsent.
+   */
+  function carrying(
+    opened: SessionSection,
+    owned: () => boolean,
+  ): {
+    readonly section: SessionSection;
+    readonly observed: PlayerSession | null;
+    readonly unsent: () => boolean;
+  } {
+    const unsent = () => false;
+    if (!owned()) return { section: opened, observed: null, unsent };
+    if (paused.value) return { section: opened, observed: opened.session, unsent };
+    cancel();
+    const observe = { atMs: sceneTimeMs(opened.session), media: mediaReports() };
+    let first = true;
+    // EVIDENCE: invariant: forwards each call as its caller paired op and arguments; input sections send answers too.
+    const answering = opened as AnsweringSection;
+    const send = (op: SessionOp, args: unknown, options: SessionRequestOptions = {}) => {
+      const carries = first;
+      if (carries && !carriesObservation(op))
+        throw new Error(`A carried section's first op carries no observation: ${op}.`);
+      first = false;
+      // EVIDENCE: invariant: `op` and `args` are the pair its caller made; a carrying op admits `observe` (`CarryingOp`).
+      return answering.send<SessionOp>(
+        op as never,
+        (carries ? { ...(args as object), observe } : args) as never,
+        options,
+      );
+    };
+    return {
+      // EVIDENCE: invariant: `send` takes every call `SessionSection` pairs, forwarded as it is.
+      section: {
+        send,
+        get session() {
+          return opened.session;
+        },
+      } as SessionSection,
+      observed: opened.session,
+      unsent: () => first,
+    };
   }
 
   /** `section`'s observation, `op`, in `opened` at its turn. */

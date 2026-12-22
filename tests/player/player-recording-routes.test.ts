@@ -337,6 +337,8 @@ const ACTIVATION_WAITS: Readonly<Record<string, string>> = {
   // The clock's section (#1983): its observation, then the caller's body, which re-admits first (checked below).
   "useRuntimeSceneClock.ts: useRuntimeSceneClock > section > bridgeOf(current).section:callback: await observeIn":
     "the section's observation, before the caller's body: the activation work's body re-admits as it begins (`resolveDraw`, checked below)",
+  "useRuntimeSceneClock.ts: useRuntimeSceneClock > section > bridgeOf(current).section:callback: await body":
+    "a carried section's body, the answer's (`runInput`), which no activation's work runs; after it the clock only plans its wake",
   "useRuntimeSceneClock.ts: useRuntimeSceneClock > observeIn: await opened.send":
     "the section's observation, which shows only its own session's publication (`owned`); the body that acts for an activation re-admits first (`resolveDraw`)",
   "draw.ts: resolveDrawFor > page.section:callback: await section.send": READMITS,

@@ -327,7 +327,7 @@ export function useRandomControl({
         // An automatic resolution observes no time: a waiting draw takes none.
         ownedSection(
           session.value,
-          automatic ? "drawSettle" : "inputAnswer",
+          automatic ? "drawSettle" : "drawResolve",
           async (section, owned, current) => {
             if (!activationRun.admits(origin) || (automatic && controlled())) return null;
             return body({

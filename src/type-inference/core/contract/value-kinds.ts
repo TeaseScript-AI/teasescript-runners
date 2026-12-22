@@ -15,7 +15,7 @@ import {
   interactionCategory,
   kindElement,
 } from "../method-categories.js";
-import { projectionKind, type ValueConstraint } from "../program.js";
+import { projectionKind, type ProjectionKind, type ValueConstraint } from "../program.js";
 import type { ResolvedStep } from "../projection-steps.js";
 import { inline, type Demand, type Work } from "../solver.js";
 import {
@@ -422,6 +422,8 @@ function* valueAt(
           return kind satisfies never;
       }
       const selects = kind === "selection";
+      if (kind === "property" || !asksItself(kind, ref.at(0)))
+        return yield* chainAt(contract, value, ref, flow);
       const read = flow?.child() ?? null;
       // (the owner's answer one step down, read once: the place's own answer a carried proof completes and, where
       // none does, this read's; a read's chain asks each link once, #4006. Unattached where a proof answers)
@@ -434,13 +436,8 @@ function* valueAt(
         );
         return owned;
       };
-      // (a property's proof is its owner's one step down, asked there; a rest below an element names no path a test
-      // proves, `ProofTransport.carry`: neither is asked here, so a chain of reads asks only its outermost, #4006)
-      const asks = kind !== "property" && !(ref.length > 0 && ref.at(0) === "element");
       // #1668: a type test's proof, the value side's narrowed read: its includer records `opaque`
-      const proved = asks
-        ? yield* selectedProof(contract, value, () => ref.steps(), ownerAt)
-        : null;
+      const proved = yield* selectedProof(contract, value, () => ref.steps(), ownerAt);
       if (proved !== null) {
         flow?.opaque("exact");
         return proved;
@@ -509,6 +506,82 @@ function* valueAt(
     );
   } finally {
     contract.pass.solver.leaveRead();
+  }
+}
+
+/**
+ * Whether a projection's read at a path from the step `first` on asks more than its owner one step down: a type test's
+ * proof (`selectedProof`), then an indexed cell (`Values.indexedCell`). A property's proof is its owner's, asked there,
+ * and a rest below an element names no path a test proves (`ProofTransport.carry`) and no cell (#4006).
+ */
+function asksItself(kind: ProjectionKind, first: string): boolean {
+  return kind !== "property" && first !== "element";
+}
+
+/**
+ * A projection's kinds at a path where its read is its owner's one step down (not `asksItself`), as `valueAt` nests such
+ * reads link by link: the links walked once while each owner reads so too, the last owner read once at the whole path,
+ * then each selection's owner's own selection beside it, innermost first. Each owner passed is a read level, charged and
+ * held as its own `valueAt` would.
+ */
+function* chainAt(
+  contract: Contract,
+  value: PlaceId,
+  ref: PathRef,
+  flow: FlowSink | null,
+): Work<readonly Item[]> {
+  const { program, solver } = contract.pass;
+  const links: {
+    readonly owner: PlaceId;
+    readonly selects: boolean;
+    readonly read: FlowSink | null;
+  }[] = [];
+  const keys: string[] = [];
+  let entered = 0;
+  try {
+    let items: readonly Item[] | null = null;
+    for (let place = value; ;) {
+      const { owner, step } = program.projOf.get(place)!;
+      const read = flow?.child() ?? null;
+      links.push({ owner, selects: projectionKind(step) === "selection", read });
+      keys.push(step.key);
+      const below = valueRoute(program, owner) === "projection" ? program.projOf.get(owner)! : null;
+      if (below === null) break;
+      const kind = projectionKind(below.step);
+      if (kind !== "selection" && kind !== "element" && kind !== "property") break;
+      if (asksItself(kind, step.key)) break;
+      if (!solver.enterRead()) {
+        read?.opaque("stopped");
+        items = STOPPED;
+        break;
+      }
+      entered += 1;
+      program.work.charge("invSteps");
+      place = owner;
+    }
+    if (items === null) {
+      const last = links.at(-1)!;
+      items = yield* contract.contractOfValueAt(last.owner, ref.after(keys.reverse()), last.read);
+    }
+    for (let index = links.length - 1; index >= 0; index -= 1) {
+      if (index < entered) {
+        solver.leaveRead();
+        entered -= 1;
+      }
+      const { owner, selects, read } = links[index]!;
+      const above = index === 0 ? flow : links[index - 1]!.read;
+      if (!selects) {
+        if (read !== null) above!.attach(read);
+        continue;
+      }
+      // #1668: the owner read whole for its selection alone, with no flow
+      const owners = withoutEmpty(yield* contract.contractOfValue(owner));
+      if (read !== null && keepsElements(owners)) above!.attach(read, "selected");
+      items = withOwnSelection(items, owners, contract.pass);
+    }
+    return items;
+  } finally {
+    for (; entered > 0; entered -= 1) solver.leaveRead();
   }
 }
 

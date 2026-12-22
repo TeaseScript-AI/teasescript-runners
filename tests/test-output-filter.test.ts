@@ -143,6 +143,19 @@ test("full-output mode preserves passing test lines", () => {
   assert.match(result.stdout, /✔ visible passing test/);
 });
 
+test("--help or -h prints the usage and runs no test, a named file's neither", () => {
+  for (const help of ["--help", "-h"]) {
+    const result = runFixtures(
+      { "ran.test.mjs": 'throw new Error("ran");\n' },
+      true,
+      (directory) => [help, resolve(directory, "ran.test.mjs")],
+    );
+    assert.deepEqual([result.status, result.stderr], [0, ""], help);
+    assert.match(result.stdout, /^Usage: node tools\/test-output-filter\.mjs /m, help);
+    assert.doesNotMatch(result.stdout, /ran|ℹ/, help);
+  }
+});
+
 test("TEST_FULL_OUTPUT=1 gives full output, and the tests it runs do not inherit it", () => {
   // (a test that runs the filter itself, as this file does, would otherwise get full output where it expects compact)
   const result = runFixtures(
@@ -329,6 +342,27 @@ test("compact output ends with each named file's counts, after Node's own output
     );
     // and so does one that passes
     assert.deepEqual(unmatched.leftover, []);
+  }
+  // a shard past the number of files holds none: the line says so, as an exit of 0 there may be an automatic split's
+  for (const [shards, line] of [
+    [
+      // (Node reads the last one given)
+      ["1/4", "4/4"],
+      "shard 4/4 is empty: it holds none of the 3 test files, and NO TEST RAN; give --test-shard=i/N with N at most 3",
+    ],
+    [["4/4", "1/4"], null],
+  ] as const) {
+    const sharded = runFixtures(
+      { ...fixtures, "suites.test.mjs": "", "silent.test.mjs": "" },
+      false,
+      (directory) => [
+        ...shards.map((shard) => `--test-shard=${shard}`),
+        ...Object.keys(fixtures).map((name) => resolve(directory, name)),
+      ],
+    );
+    assert.equal(sharded.status, line === null ? 1 : 0, sharded.stdout);
+    if (line === null) assert.doesNotMatch(sharded.stdout, /NO TEST RAN/);
+    else assert.ok(sharded.stdout.endsWith(`\nℹ test-output-filter: ${line}\n`), sharded.stdout);
   }
   // full output names every test, and adds no counts
   const full = runFixtures(fixtures, true);
@@ -811,7 +845,7 @@ test("the full suite runs every file once, each in its own process, with the cos
   }
 });
 
-test("the full suite fails on a file that reported no test of its own, and names it (#2154)", () => {
+test("the full suite fails on a file whose process ended before its tests were done, and names it (#2154)", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "test-output-filter-"));
   // (with the seconds file CI keeps, which names each failed file for a red integration run's report)
   const seconds = resolve(directory, "seconds.json");
@@ -838,11 +872,11 @@ test("the full suite fails on a file that reported no test of its own, and names
       encoding: "utf8",
       env: environment,
     });
-  const named = "run-test-files: dist/tests/exit.test.js reported no test of its own";
+  const early = "did not run all its tests";
   try {
     const alone = run();
     assert.equal(alone.status, 0, alone.stderr);
-    assert.ok(!alone.stderr.includes("reported no test of its own"), alone.stderr);
+    assert.ok(!alone.stderr.includes(early), alone.stderr);
     // (its process ends before its test reports: `node:test` passes it as its file entry alone)
     writeFileSync(
       resolve(directory, "dist/tests/exit.test.js"),
@@ -850,9 +884,22 @@ test("the full suite fails on a file that reported no test of its own, and names
     );
     const beside = run();
     assert.equal(beside.status, 1, beside.stderr);
-    assert.ok(beside.stderr.includes(named), beside.stderr);
-    assert.equal(beside.stderr.split("reported no test of its own").length, 2, beside.stderr);
+    assert.ok(beside.stderr.includes(`dist/tests/exit.test.js ${early}`), beside.stderr);
+    assert.equal(beside.stderr.split(early).length, 2, beside.stderr);
     assert.deepEqual(JSON.parse(readFileSync(seconds, "utf8")).failed, ["exit.test.js"]);
+    // (its first test is reported before its process ends in the second: the third never runs)
+    writeFileSync(
+      resolve(directory, "dist/tests/exit.test.js"),
+      `const test = require("node:test");
+       const wait = () => new Promise((done) => setTimeout(done, 200));
+       test("reported", wait);
+       test("ends", () => wait().then(() => process.exit(0)));
+       test("never run", () => { throw new Error("deliberate failure"); });`,
+    );
+    const halfway = run();
+    assert.equal(halfway.status, 1, halfway.stderr);
+    assert.match(halfway.stdout, /^✔ reported \(/mu);
+    assert.ok(halfway.stderr.includes(`dist/tests/exit.test.js ${early}`), halfway.stderr);
     // (a file whose own process reports nothing is named though another file imports it and reports its test)
     writeFileSync(
       resolve(directory, "dist/tests/imported.test.js"),
@@ -860,12 +907,7 @@ test("the full suite fails on a file that reported no test of its own, and names
     );
     const imported = run();
     assert.equal(imported.status, 1, imported.stderr);
-    assert.ok(
-      imported.stderr.includes(
-        "run-test-files: dist/tests/imported.test.js reported no test of its own",
-      ),
-      imported.stderr,
-    );
+    assert.ok(imported.stderr.includes(`dist/tests/imported.test.js ${early}`), imported.stderr);
     assert.match(beside.stdout, /^✔ a \(/mu);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -1479,8 +1521,8 @@ if (command === "submit") {
     mkdirSync(out, { recursive: true });
     const checkout = JSON.parse(process.env.FAKE_CHECKOUTS)[job.checkouts[""]];
     const ran = spawnSync(job.command[0], job.command.slice(1), { env: { ...process.env, SX_CHECKOUT: checkout, SX_OUT: out, SX_JOB: job.id } });
-    const lost = ${String(/^✖ \S+\.test\.js \([0-9.]+ms\)\n {2}'test failed'$/mu)}.test(readFileSync(join(out, "listed.txt"), "utf8"));
-    job.exit = ran.status === 0 && lost ? 83 : ran.status;
+    const lost = () => ${String(/^✖ \S+\.test\.js \([0-9.]+ms\)\n {2}'test failed'$/mu)}.test(readFileSync(join(out, "listed.txt"), "utf8"));
+    job.exit = ran.status === 0 && lost() ? 83 : ran.status;
     job.state = job.exit === 0 ? "done" : "failed";
   }
   process.exitCode = jobs.some((job) => args.includes(job.id) && job.exit !== 0) ? 1 : 0;
@@ -1489,7 +1531,7 @@ appendFileSync(join(process.env.FAKE_QUEUE, "calls"), [command, option("--campai
 writeFileSync(state, JSON.stringify(jobs));
 `;
 
-test("main-listing makes a commit's listing once from eight queue jobs, a later request waiting on them, keeps it, and compares a head's with main's; a shard whose file ended without its results fails it (#6812)", () => {
+test("main-listing makes a commit's listing once from queue jobs that run only the files that can hold a listed test, or the whole suite where an entry gets no outcome from them (#7457), a later request waiting on them, keeps it, and compares a head's with main's; a shard whose file ended without its results fails it (#6812)", () => {
   const main = listedTree();
   const head = listedTree();
   const queue = mkdtempSync(resolve(tmpdir(), "main-listing-"));
@@ -1498,6 +1540,7 @@ test("main-listing makes a commit's listing once from eight queue jobs, a later 
   const lostCommit = "c".repeat(40);
   const refusedCommit = "d".repeat(40);
   const exitsCommit = "e".repeat(40);
+  const olderCommit = "f".repeat(40);
   try {
     for (const tree of [main, head])
       symlinkSync(resolve("tools"), resolve(tree.directory, "tools"));
@@ -1519,11 +1562,16 @@ test("main-listing makes a commit's listing once from eight queue jobs, a later 
     // (titles one tab or `: ` apart, one entry each; at main only the tab's fails, as its title's start's message
     // could also read)
     const titles = ["parse", "parse\tinvalid input", "parse: invalid input"];
+    const playFile = "tests/helpers/expected-play/expected-play.ts";
     for (const tree of [main, head]) {
       const treeList = resolve(tree.directory, "tests/helpers/core-refusals.ts");
       const added = titles.map(
         (title, at) =>
           `  { file: "tests/listed/titles.test.ts", test: ${JSON.stringify(title)}, issue: ${9101 + at} },`,
+      );
+      // (registered by the helper `plays.test.js` imports)
+      added.push(
+        `  { file: "${playFile}", test: ${JSON.stringify(tree.play.name)}, issue: ${tree.play.issue} },`,
       );
       writeFileSync(
         treeList,
@@ -1539,6 +1587,15 @@ test("main-listing makes a commit's listing once from eight queue jobs, a later 
           .join("\n")}\n`,
       );
     }
+    // (it can hold no listed test, so main's listing does not run it, which would fail its shard)
+    const unlisted = resolve(main.directory, "dist/tests/listed/unlisted.test.js");
+    writeFileSync(unlisted, `throw new Error("an unlisted load failure");\n`);
+    // (an earlier tool's listing, never read)
+    mkdirSync(resolve(queue, "work/listings"), { recursive: true });
+    writeFileSync(
+      resolve(queue, "work/listings", `${mainCommit}.json`),
+      JSON.stringify({ entries: [], outcomes: [], refusals: [], unrefused: [] }),
+    );
     const fake = resolve(queue, "sx-job.mjs");
     writeFileSync(fake, `#!${process.execPath}\n${FAKE_QUEUE}`);
     chmodSync(fake, 0o755);
@@ -1556,6 +1613,7 @@ test("main-listing makes a commit's listing once from eight queue jobs, a later 
             [lostCommit]: main.directory,
             [refusedCommit]: head.directory,
             [exitsCommit]: main.directory,
+            [olderCommit]: main.directory,
           }),
           ...variables,
         },
@@ -1571,10 +1629,15 @@ test("main-listing makes a commit's listing once from eight queue jobs, a later 
     const comparison = run(["compare", "--commit", headCommit, "--main", mainCommit]);
     // (the head holds entries as refused that fail with no refusal, the check's, #7288)
     assert.equal(comparison.status, 1, comparison.stderr);
-    // (the head's eight jobs, waited on again, and main's)
+    // (the head's two jobs, waited on again, main's, and the head's whole suite, as one of its entries has no test)
+    assert.match(
+      comparison.stderr,
+      /^main-listing: b{12}: the files that can hold a listed test gave 1 entries no outcome \(the first, tests\/listed\/forms\.test\.ts › fails: a body's failure\), so the whole suite runs$/mu,
+    );
     assert.deepEqual(submitted(), [
+      ...Array(2).fill(`listing-${headCommit.slice(0, 12)}`),
+      ...Array(2).fill(`listing-${mainCommit.slice(0, 12)}`),
       ...Array(8).fill(`listing-${headCommit.slice(0, 12)}`),
-      ...Array(8).fill(`listing-${mainCommit.slice(0, 12)}`),
     ]);
     const { issue, file, name } = main.entry;
     const unmet = [
@@ -1614,7 +1677,9 @@ ${unmet.map((line) => `  ${line}`).join("\n")}
     );
     const asked = calls().length;
     const kept = run(["list", mainCommit]);
-    assert.equal(kept.stdout, `${resolve(queue, "work/listings", `${mainCommit}.json`)}\n`);
+    const listingOf = (commit: string) =>
+      resolve(queue, "work/listings/listed-files", `${commit}.json`);
+    assert.equal(kept.stdout, `${listingOf(mainCommit)}\n`);
     assert.equal(calls().length, asked);
     // (a patch: on main's commit, its own campaign; its jobs are not run)
     const patch = resolve(queue, "change.patch");
@@ -1624,8 +1689,8 @@ ${unmet.map((line) => `  ${line}`).join("\n")}
     assert.deepEqual(
       calls()
         .filter((call) => call.startsWith("submit "))
-        .slice(16),
-      Array(8).fill(
+        .slice(12),
+      Array(2).fill(
         `submit listing-${mainCommit.slice(0, 12)}-p${createHash("sha256").update("a change\n").digest("hex").slice(0, 8)} ${patch}`,
       ),
     );
@@ -1633,27 +1698,46 @@ ${unmet.map((line) => `  ${line}`).join("\n")}
     writeFileSync(list, readFileSync(list, "utf8").replace(/\n\];/u, "\n  { file: 1 },\n];"));
     const refused = run(["list", refusedCommit]);
     assert.match(refused.stderr, /: shard 1 \(job \d+\) did not pass: its run wrote no record$/mu);
+    const importing = `import "../helpers/expected-play/expected-play.js";\n`;
     writeFileSync(
       resolve(main.directory, "dist/tests/listed/lost.test.js"),
-      `throw new Error("an unlisted load failure");\n`,
+      `${importing}throw new Error("a load failure");\n`,
     );
     const lost = run(["list", lostCommit]);
     assert.equal(lost.status, 1, lost.stderr);
     assert.match(lost.stderr, /: shard \d \(job \d+\) did not pass: failed, exit 83$/mu);
-    assert.ok(!existsSync(resolve(queue, "work/listings", `${lostCommit}.json`)));
+    assert.ok(!existsSync(listingOf(lostCommit)));
     // (a file whose process ends before its test reports: the run is incomplete, and only that shard runs again)
     rmSync(resolve(main.directory, "dist/tests/listed/lost.test.js"));
+    const exiting = resolve(main.directory, "dist/tests/listed/exits.test.js");
     writeFileSync(
-      resolve(main.directory, "dist/tests/listed/exits.test.js"),
-      `import test from "node:test";\ntest("never reported", () => process.exit(0));\n`,
+      exiting,
+      `${importing}import test from "node:test";\ntest("never reported", () => process.exit(0));\n`,
     );
     const exits = run(["list", exitsCommit]);
     assert.equal(exits.status, 1, exits.stderr);
     assert.match(exits.stderr, /: shard \d \(job \d+\) did not pass: its run was incomplete/u);
-    assert.ok(!existsSync(resolve(queue, "work/listings", `${exitsCommit}.json`)));
+    assert.ok(!existsSync(listingOf(exitsCommit)));
     const before = submitted().length;
     assert.equal(run(["list", exitsCommit], { FAKE_WAIT: "open" }).status, 3);
     assert.deepEqual(submitted().slice(before), [`listing-${exitsCommit.slice(0, 12)}`]);
+    // (a tree from before the choice of files: the whole suite)
+    rmSync(exiting);
+    rmSync(unlisted);
+    rmSync(resolve(main.directory, "tools"));
+    mkdirSync(resolve(main.directory, "tools"));
+    symlinkSync(
+      resolve("tools/test-output-filter.mjs"),
+      resolve(main.directory, "tools/test-output-filter.mjs"),
+    );
+    const older = run(["list", olderCommit]);
+    assert.equal(older.status, 0, older.stderr);
+    assert.match(
+      older.stderr,
+      /: its tree is from before the choice of files \(#7457\), so the whole suite runs$/mu,
+    );
+    assert.equal(submitted().length, before + 1 + 2 + 8);
+    assert.ok(existsSync(listingOf(olderCommit)));
   } finally {
     for (const directory of [main.directory, head.directory, queue])
       rmSync(directory, { recursive: true, force: true });
@@ -1697,7 +1781,7 @@ test("TEASESCRIPT_LISTED with another value, with CI set, another isolation or a
       [
         { TEASESCRIPT_LISTED_FAILURES: "1" },
         [[], tree.files],
-        "TEASESCRIPT_LISTED_FAILURES, _SINCE, _CASES and _RECORD go with TEASESCRIPT_LISTED",
+        "TEASESCRIPT_LISTED_FAILURES, _SINCE, _CASES, _RECORD and _SHARD go with TEASESCRIPT_LISTED",
       ],
       [
         plain,

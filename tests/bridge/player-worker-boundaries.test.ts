@@ -273,10 +273,10 @@ RERUN.rows(
     await start(host, PICKED);
     const input = await runtimeInput();
     const option = choiceOptions(host)[0]!;
-    // The answer's observation is posted; its reply, and every later one, wait at the port while the replacement
-    // begins, which clears the shown session. Released, the old answer's section resumes: only the checks that its
-    // session is still the shown one (the section's `owned` and `publishOwned`) keep it from posting its op and showing.
-    transport.hold("observeInput");
+    // The answer's op, carrying its observation, is posted; its reply, and every later one, wait at the port while the
+    // replacement begins, which clears the shown session. Released, only the check that its session is still the shown
+    // one (`publishOwned`) keeps the old answer's publication from showing.
+    transport.hold("selectChoice");
     const answering = answer(host, input.intents.choice(option.id, "button"));
     await transport.held();
     host.prepare(replacement);
@@ -287,9 +287,6 @@ RERUN.rows(
     await until(() => said(host).includes("replacement"), "the replacement shows", "step");
     for (let index = 0; index < 10; index += 1) await turn();
     assert.deepEqual(said(host), ["replacement"], "nothing of the old session shows");
-    // An input op is posted only while its session owns the UI (`inputSection`).
-    const ops = transport.posts.map((post) => post.op);
-    assert.equal(ops.indexOf("selectChoice"), -1, ops.join(", "));
     assert.equal(host.hostError.value, null);
     return end();
   },
@@ -731,10 +728,10 @@ RERUN.rows(
     // and the assertion after the dispatch fails at once (#2494).
     await start(host, TICKING);
     const input = await runtimeInput();
-    // The answer's section holds the session's queue while its observation's reply waits at the port. Five seconds later
-    // the page is shown again: the late observation's catch-up, sampled from the revision before the answer, queues behind
-    // it.
-    transport.hold("observeInput");
+    // The answer's section holds the session's queue while the reply to its op, which carries its observation, waits at
+    // the port. Five seconds later the page is shown again: the late observation's catch-up, sampled from the revision
+    // before the answer, queues behind it.
+    transport.hold("activateButton");
     const answering = answer(host, input.intents.choice(null, "button"));
     await transport.held();
     const heldAt = transport.posts.length;

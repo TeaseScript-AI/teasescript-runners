@@ -366,7 +366,8 @@ export const DECLARED_REFUSALS: readonly {
       text: "an operand its instruction does not take",
     })),
   // (a built-in speaker field's value of a kind it does not take, or unknown where no runtime check is cited; a
-  // `defaultSaySkippable` of any known kind but a truth value is today's compile error, so it has no entry here)
+  // `defaultSaySkippable` of any known kind but a truth value is today's compile error, and a `color` takes every
+  // value, which falls back, so neither has an entry here)
   ...(
     [
       ["displayName", "/a/", '"Vera"'],
@@ -379,12 +380,10 @@ export const DECLARED_REFUSALS: readonly {
       ["prose", '"x"', '{align: "left"}'],
       ["font", "5", '"Georgia"'],
       ["avatar", "5", '"a.jpg"'],
-      ["color", "[1]", '"#336699"'],
-      ["color", "hostValue", '"#336699"'],
       ["alias", "5", '"pet"'],
       ["alias", "null", '"pet"'],
       ["gender", "5", '"female"'],
-      ["gender", "hostValue", '"female"'],
+      ["gender", "null", '"female"'],
     ] as const
   ).map(([field, refused, admitted]) => ({
     row: "speakerDeclaration" as const,

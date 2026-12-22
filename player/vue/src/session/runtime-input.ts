@@ -1,4 +1,5 @@
 import type { DebugAnswerInput } from "../../../debug/debug-export-file.js";
+import type { CarryingOp } from "../../../engine-bridge/observed-ops.js";
 import type { OpArgs, OpResult, SessionOp } from "../../../engine-bridge/op-catalogue.js";
 import type { PlayerSession } from "../../../runtime/runtime-view.js";
 import type { RequestOrigin } from "../../../runtime/player-bridge.js";
@@ -23,8 +24,9 @@ export function markLinkTried(session: PlayerSession, actionId: number, settled:
 
 /*
  * The player's input over the engine's bridge: the op each control answers with (`intents`), and an answer's chain in
- * one section of the shown session (`runInput`), under the clock's `inputAnswer` row, which skips the observation while
- * the clock is paused. Once the op is posted, the host may run it even if the session then loses the UI.
+ * one section of the shown session (`runInput`), under the clock's `inputAnswer` row, whose observation the op itself
+ * carries and the host makes first, skipped while the clock is paused. Once the op is posted, the host may run it even
+ * if the session then loses the UI.
  */
 
 /** The catalogue's non-null input-op outcomes; `null` means the op answered nothing. */
@@ -51,30 +53,34 @@ export interface InputSection {
 /** The clock's section rows (`SectionWork`) that input sections run under. */
 export type InputWork = Extract<
   SectionWork,
-  "inputAnswer" | "inputDraft" | "storageEdit" | "storageWriteDone"
+  "inputAnswer" | "permanentPress" | "inputDraft" | "storageEdit" | "storageWriteDone"
 >;
 
 /**
  * Runs `body` in an input section of the shown session that the clock opens for `work`, with the clock's observation
  * for that row: the session at its now, `null` once it no longer owns the UI (replaced, stopped, unmounted), or the
- * section's session for a row that observes nothing. `null` without a session, or once a Playroom error stopped it.
+ * section's session for a row that observes nothing or whose op carries the observation (`inputAnswer`). `null`
+ * without a session, or once a Playroom error stopped it.
  */
 export type InputSectionHost = <T>(
   work: InputWork,
   body: (section: InputSection, observed: PlayerSession | null) => Promise<T>,
 ) => Promise<T | null>;
 
-/** An op a control answers with: a session op that takes the presented action's `actionId`. */
+/**
+ * An op a control answers with: a session op that takes the presented action's `actionId` and carries the observation
+ * of its section's turn.
+ */
 export type InputOp = {
-  [O in SessionOp]: OpArgs<O> extends { readonly actionId: number } ? O : never;
-}[SessionOp];
+  [O in CarryingOp]: OpArgs<O> extends { readonly actionId: number } ? O : never;
+}[CarryingOp];
 
-/** An input op's arguments but the `actionId` the send inserts (`runInput`). */
-export type InputArgs<O extends InputOp> = Omit<OpArgs<O>, "actionId">;
+/** An input op's arguments but the `actionId` and the observation the send inserts (`runInput`). */
+export type InputArgs<O extends InputOp> = Omit<OpArgs<O>, "actionId" | "observe">;
 
 /**
- * What a control answers on the observed session: its op and arguments but `actionId`, each op with its own; or `null`
- * when it answers nothing there.
+ * What a control answers on the section's session, before the observation its op carries: its op and arguments but
+ * `actionId`, each op with its own; or `null` when it answers nothing there.
  */
 export type InputAnswer<O extends InputOp = InputOp> = O extends unknown
   ? {
@@ -83,20 +89,20 @@ export type InputAnswer<O extends InputOp = InputOp> = O extends unknown
       /** Whether the player's act sends it, or the Playroom's own work, such as a tab opened at once. */
       readonly origin: RequestOrigin;
       /**
-       * The main side's work between the checks and the op, such as opening a URL's tab: synchronous, after the
-       * observation, only while the session owns the UI. `false` sends nothing.
+       * The main side's work between the checks and the op, such as opening a URL's tab: synchronous, before the
+       * observation the op carries, only while the session owns the UI. `false` sends nothing.
        */
       readonly effect?: () => boolean;
       /** Settles what the answer took along, with the op's outcome, or `null` when it was not posted or was refused. */
       readonly settle?: (outcome: InputOutcome | null) => void;
     }
   : never;
-export type InputIntent = (observed: PlayerSession) => InputAnswer | null;
+export type InputIntent = (current: PlayerSession) => InputAnswer | null;
 
 export type InputResult =
   /** The session no longer owns the UI, or the host refused the op as stopped: nothing to show, no feedback. */
   | { readonly kind: "retired" }
-  /** Another action is presented than the one the player acted on. */
+  /** Another action is presented than the one the player acted on, before the observation the op would carry. */
   | { readonly kind: "unavailable" }
   /** The control answers nothing there: a text that matches no button, a blocked tab. */
   | { readonly kind: "unanswered" }
@@ -120,8 +126,8 @@ export type AnswerCall<O extends InputOp> = O extends unknown
   : never;
 
 /**
- * The op `op` from `origin`, with `args` read when the intent runs, after the observation; `input` added when given.
- * The call (`AnswerCall`) requires `args` and `input` where the op's arguments do.
+ * The op `op` from `origin`, with `args` read when the intent runs; `input` added when given. The call (`AnswerCall`)
+ * requires `args` and `input` where the op's arguments do.
  */
 const answer = <O extends InputOp>(
   origin: RequestOrigin,
@@ -222,10 +228,10 @@ export function importDraftInput(
 }
 
 /**
- * An answer's chain in one section (`useAnswerSubmission`): observe, check ownership and that `presented`, the action
- * the player acted on, is still `target`'s, then the intent, its effect, and the op with that action's ID. `admit` is
- * asked before the effect and the op: an answer it refuses runs neither and is retired; one it admits may have been run
- * by the host from then on.
+ * An answer's chain in one section (`useAnswerSubmission`): ownership, `presented` still `target`'s, the intent, its
+ * effect, then the op with that action's ID and the section's observation, which the host makes first (`staleAction`
+ * or nothing where it ended the action). `admit` is asked before the effect and the op: an answer it refuses runs
+ * neither and is retired; one it admits may have been run by the host from then on.
  */
 export async function runInput(
   section: InputSectionHost,
@@ -234,10 +240,10 @@ export async function runInput(
   intent: InputIntent,
   admit?: () => boolean,
 ): Promise<InputResult> {
-  const result = await section("inputAnswer", async (input, observed) => {
-    if (observed === null || !input.owned()) return { kind: "retired" } as const;
-    if (target(observed) !== presented) return { kind: "unavailable" } as const;
-    const chosen = presented === undefined ? null : intent(observed);
+  const result = await section("inputAnswer", async (input, current) => {
+    if (current === null || !input.owned()) return { kind: "retired" } as const;
+    if (target(current) !== presented) return { kind: "unavailable" } as const;
+    const chosen = presented === undefined ? null : intent(current);
     if (chosen === null) return { kind: "unanswered" } as const;
     if (!input.owned() || (admit !== undefined && !admit())) {
       chosen.settle?.(null);

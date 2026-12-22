@@ -1433,7 +1433,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     pressing.value = new Map([...pressing.value, [buttonId, token]]);
     try {
       if (!(await prepareInput())) return;
-      await inputSection("inputAnswer", async (section, observed) => {
+      await inputSection("permanentPress", async (section, observed) => {
         if (observed === null || generation.value !== shownGeneration) return;
         // Its publication shows as the op's reply applies (`publishOwned`), whatever the press's outcome.
         await section.send("pressPermanentButton", { buttonId }, "player");

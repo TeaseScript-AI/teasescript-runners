@@ -99,7 +99,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
     "pppppppppepepepepepepepepppppppp",
     "pppppppppepepepepepepepepppppppp",
   ].join(""),
-  stores: "pppeeeppppppppppppeeepppeeepppeppppppppeeepppepppppppeeppeppp",
+  stores: "pppeeeppppppppppppeeepppeeepppeppppppppeeepppepppppppepppeppp",
   repairs: [
     // the peers, by operator, the right order then the left, each peer kind as `PEERS` lists them
     "pppeepppppppeepppp",

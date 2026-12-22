@@ -41,20 +41,21 @@ function unionScalar(name: string): boolean {
  * The names a written union of several types may hold where the screen takes one beside #4795's root union
  * (`annotationOutside`'s `unions`, #3965): `UNION_SCALARS`; at a `let` and a type test `object` too (`LET_UNION_NAMES`).
  * A program-control type (V30 §13) is held, and so is `number`, as the base holds it (ruling 92040 point 7), but in
- * `numberBesideOneFamily`'s forms at a `let` (#6140).
+ * `numberBesideFamilies`'s forms at a `let` and a result (#6140).
  */
 export const UNION_NAMES: ReadonlySet<string> = UNION_SCALARS;
 export const LET_UNION_NAMES: ReadonlySet<string> = new Set([...UNION_NAMES, "object"]);
 
-/** The families a `let`'s union may hold beside `number` where its reads end at a use that finishes them (#6140). */
+/** The families a `let`'s or a result's union may hold beside `number` where its reads end at a finishing use (#6140). */
 const BESIDE_NUMBER: ReadonlySet<string> = new Set(["string", "boolean", "list"]);
 
 /**
- * The written types #6140 takes at a `let`'s own type: `number` beside exactly one of `BESIDE_NUMBER`, with `null` or
- * without, bare names in any order, whose reads the read gate admits at the uses that finish them
- * (`written-union-reads.ts`, r4-537); every other written type with `number` keeps the base's answer.
+ * The written types #6140 takes at a `let`'s own type and a function's result: `number` beside one or more of
+ * `BESIDE_NUMBER`, with `null` or without, bare names in any order, each once, whose reads the read gate admits at the
+ * uses that finish them (`written-union-reads.ts`, r4-537); every other written type with `number` keeps the base's
+ * answer.
  */
-export function numberBesideOneFamily(annotation: TypeAnnotation): boolean {
+export function numberBesideFamilies(annotation: TypeAnnotation): boolean {
   if (annotation.kind !== "unionType") return false;
   const names = new Set<string>();
   for (const member of annotation.members) {
@@ -62,11 +63,13 @@ export function numberBesideOneFamily(annotation: TypeAnnotation): boolean {
     names.add(member.name);
   }
   const beside = [...names].filter((name) => name !== "number" && name !== "null");
-  return names.has("number") && beside.length === 1 && BESIDE_NUMBER.has(beside[0]!);
+  return (
+    names.has("number") && beside.length > 0 && beside.every((name) => BESIDE_NUMBER.has(name))
+  );
 }
 
 /**
- * `number | string`, in either order: of `numberBesideOneFamily`'s forms the one the base took, whose reads at a text's
+ * `number | string`, in either order: of `numberBesideFamilies`'s forms the one the base took, whose reads at a text's
  * `${…}` keep the base's answer under the read gate's hold (r4-502).
  */
 export function shownNumberUnion(annotation: TypeAnnotation): boolean {

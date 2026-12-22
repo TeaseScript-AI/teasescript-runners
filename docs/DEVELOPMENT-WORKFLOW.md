@@ -18,7 +18,8 @@ the relevant headings of the [issue forms](../.github/ISSUE_TEMPLATE/) and omitt
 without the project's working notes: plain words and a small example first (a TeaseScript example must compile, unless
 it shows the error in question), internal references (TABLE, PLAN, notes) only as supporting links, and only durable
 links (no `/tmp` paths). An incomplete report is welcome. End it with a line `Filed by:` naming who wrote it, for
-example `orchestrator 2 (platform)`. Search open and closed issues first, with
+example `orchestrator 2 (platform)`. An issue about something on a screen carries a picture that shows the problem
+(owner, 2026-12-21). Search open and closed issues first, with
 `node tools/issues/read-issue.mjs --search WORDS --state all`, and add evidence to the one tracking the same problem,
 reopening it if work remains. Ground a diagnosis in reproduction, source or logs, and mark hypotheses as such.
 
@@ -35,10 +36,12 @@ labels equal to:
 - `spare capacity` for work that must be done some day but can wait, because nobody notices it missing: no player
   or creator meets it with the product as it is, and doing it later costs hardly more, such as a broken test. It is
   taken up only when nothing useful is left, so that the week's usage goes to what matters first. What a player or
-  creator can meet, however rarely, is never spare capacity, nor is an accepted language feature. Tool work that
-  builders need is done next; the rest is closed, as is a problem only an artificial setup shows. A small fix gets
-  no label and is done directly. The converted Teases do not show what a creator can meet. The coordinator sets the
-  label with its reason (owner, 2026-11-22, 2026-11-24, 2026-11-27, 2026-12-08, 2026-12-09);
+  creator can meet, however rarely, is never spare capacity, nor is an accepted language feature, nor an optimisation
+  that takes little effort and really speeds up the compiler or the tests: that is friction. One that reaches deep into
+  the architecture is planned for its own moment (owner, 2026-12-18). Tool work that builders need is done next; the
+  rest is closed, as is a problem only an artificial setup shows. A small fix gets no label and is done directly. The
+  converted Teases do not show what a creator can meet. The coordinator sets the label with its reason (owner,
+  2026-11-22, 2026-11-24, 2026-11-27, 2026-12-08, 2026-12-09);
 - `needs triage`, set by a workflow only on a new issue without an `area:` label, until the tooling orchestrator
   triages it (owner, 2026-11-17): it sets the area label, names the coordinator of that area in a comment on the issue,
   and removes `needs triage`. An issue its writer opens with an area label is triaged and gets none.
@@ -96,17 +99,22 @@ A rule states the owner's intent and its reason. The steps that carry it out are
 need not invent them again each time: the coordinators change those steps and their wording without asking him while
 they serve the intent as well or better, and only a change of the intent goes to him (owner, 2026-12-18). Where a rule's
 wording falls short of its evident intent, the intent is followed and the wording corrected, with the case that showed
-it (owner, 2026-11-10). An owner intent is written from his own words, with its reason, by whoever holds them, and
-before it lands is checked against those words sentence by sentence for anything lost, narrowed, inverted or added; a
-point another agent adds is marked as theirs.
+it (owner, 2026-11-10). An ADR or a rule works from the start for everything it is already known to touch, so that it
+need not be changed again afterwards: ADR 0028 first left out the statement positions the Debug room needs, although its
+author knew that room existed (owner, 2026-11-24, #4082). An owner intent is written from his own words, with its
+reason, by whoever holds them, and before it lands is checked against those words sentence by sentence for anything
+lost, narrowed, inverted or added; a point another agent adds is marked as theirs.
 
 When verifying a capability as `AGENTS.md` asks, do not generalize one API action, connector method, helper, or environment limitation to the complete supported workflow.
 
-A language or semantics proposal reaches the owner with every case its principle covers played on each engine
-through the public path: each construct it applies to (such as assignment, compound assignment, method call,
-argument) and each case where a later part of the statement replaces, shifts or removes what an earlier part
-selected. It shows today's result against each option and names the rows that change; a case not yet played is
-named as open, not left out (owner, 2026-11-20).
+A language or semantics proposal reaches the owner, where it can, as one overarching rule from which the cases follow,
+not as a rule or a question for each case: "a dict key is anything a set may hold" settled a whole category at once
+(owner, 2026-11-28). It comes with every case its principle covers played on each engine through the public path: each
+construct it applies to (such as assignment, compound assignment, method call, argument) and each case where a later
+part of the statement replaces, shifts or removes what an earlier part selected. It shows today's result against each
+option and names the rows that change; a case not yet played is named as open, not left out (owner, 2026-11-20). It also
+compares the options with a language that has the feature and one that lacks it, by what the people who program in them
+really experience and which choice draws the most criticism: TeaseScript has no users yet to ask (owner, 2026-11-28).
 
 Finding classes, review lenses, blocking evidence, convergence and proportional repair are in [Implementation and
 review guidance](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#findings-and-outcome).
@@ -225,13 +233,15 @@ An owner decision is recorded on the day it is relayed as a comment headed **Own
 that builds it: in his words, with what he wants it for and, where he decided on something he was shown, what that was;
 with the date and who relayed it; a coordinator's notes are no record. A figure or a mechanism in it is his means and
 not the decision, unless he says the figure is the point; where only the figure arrives, whoever records it asks what it
-is for before anything is built on it (owner, 2026-12-18). A decision on
-the language, the architecture, a stored format, or a security or compatibility boundary also goes into its ADR: within
-the change that builds it when that change is open, otherwise in a pull request opened that day, as accepted with a
-line `Not built: #N` that the building change removes, and with one line at each sentence of V30 or another accepted
-text it will replace, naming that ADR and issue. V30 itself changes only with the build. Any other decision (a text, a
-time, a screen) enters its canonical document with the change that builds it. A decision that only confirms accepted
-text needs the comment alone (owner, 2026-12-06).
+is for before anything is built on it (owner, 2026-12-18). A decision he gives with one example is about the principle
+behind it: it holds for every case in the same situation, and only a case that is fundamentally different goes back to
+him. A question to him names the other cases its principle covers, so that he knows he decides them too (owner,
+2026-11-20). A decision on the language, the architecture, a stored format, or a security or compatibility boundary also
+goes into its ADR: within the change that builds it when that change is open, otherwise in a pull request opened that
+day, as accepted with a line `Not built: #N` that the building change removes, and with one line at each sentence of V30
+or another accepted text it will replace, naming that ADR and issue. V30 itself changes only with the build. Any other
+decision (a text, a time, a screen) enters its canonical document with the change that builds it. A decision that only
+confirms accepted text needs the comment alone (owner, 2026-12-06).
 
 Agents still push back and propose a better way when they see a flaw or a simpler one. Nobody builds over an owner
 decision or a model he stated before he has answered: a design, report, prototype, mock or plan that replaces or
@@ -253,6 +263,13 @@ judgment (owner, 2026-12-19). He is asked beforehand only when the choice is exp
 afterwards; a change that depends on a choice costly to change afterwards holds its landing (`owner: blocking`) (owner,
 2026-12-15).
 
+Before a question goes to him, look whether V30, the ADRs, the topic document or an owner decision on an issue already
+answers it, or a nearly identical one. What he decided is not asked again, unless it turns out to cause a problem or you
+see a better way that he missed: then name his decision, the gain and the drawbacks (owner, 2026-11-13, 2026-11-14,
+2026-11-15). What follows from a rule he already gave is told to him, with that rule, and not put to him as a choice;
+ask him what his rules leave unclear or open. Where the rule works badly in a case, propose the one exception and say
+why (owner, 2026-12-02, 2026-12-05, 2026-12-22, #7203).
+
 **The design of what players see** (owner, 2026-12-19). The owner wants to be involved in the design of what players
 see, without holding the Playroom back. Nothing he approved should change without him seeing it, and nobody should spend
 days building a design he then finds ugly. So a new design is first tried cheaply as a prototype, made with care for
@@ -273,10 +290,11 @@ request needs. Roles are assignments for one piece of work, not persistent ident
 - **Coordinator** (an orchestrator): schedules work, chooses routes, decides on each plan, starts design rounds, posts the final review's items, decides how a non-converging review continues ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), approves, gives the landing order, one landing at a time, steps in where a process goes wrong, and is responsible for the repository as a whole, including ballast that would burden it later: all code and every test must add value, and what adds none is ballast; the coordinator judges each repair and each change as a whole as worth it, too large or ballast, and cuts what is too large or ballast before it lands; a cut back to the code before a repair gets a light check by a review agent that it is clean and breaks nothing, not a full round (owner, 2026-12-09). That responsibility includes noticing, on its own judgement, when the architecture is starting to go wrong: it then finds out whether that is so, itself or by an open study, and tells the owner when it threatens the plans. It does so when it is needed and not on a schedule, since a coordinator is there to interpret and act on the unexpected, not to watch a count grow; what it notices outside its own area it passes to that area's coordinator (owner, 2026-12-18). Rules of thumb: [`ORCHESTRATION.md`](ORCHESTRATION.md). A coordinator neither reviews nor programs itself: every change, a one-sentence fix included, goes to a builder, and small fixes are bundled so one builder takes several (owner, 2026-11-26, 2026-11-28). The tooling coordinator may program itself, since it runs on the same model as its builders (owner, 2026-11-30). What it reads is a scope check: the merge's scope check with the hunks it or the pattern scan flags, a conflict resolved in a few lines ([Pull requests and rebases](#pull-requests-and-rebases)), its line on a pull request that changes its side's files ([Repository ownership](ORCHESTRATION.md#repository-ownership)), and the changed lines of a comment or wording-only repair ([The final review](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review)).
 - **Prototype maker:** where a change has a plan, it finds out, before a builder spends the work, which construction
   solves the problem and what stands in its way. It is free to try its own ways and to follow side paths that look
-  worth it; it builds only what it needs to show that, not production code. Its start note gives the problem, the
-  bar and the stop, not the solution, unless the owner or an accepted record decided one; one that prescribes the
-  solution otherwise or asks for production work it returns. Its page says first what the prototype leaves out,
-  then what it found that nobody asked about (owner, 2026-12-15, 2026-12-16).
+  worth it; it builds only what it needs to show that, not production code. Its start note gives the problem, the bar
+  and the stop, with only the limits the work really needs and none the coordinator made up (owner, 2026-12-19,
+  2026-12-21), not the solution, unless the owner or an accepted record decided one; one that prescribes the solution
+  otherwise or asks for production work it returns. Its page says first what the prototype leaves out, then what it
+  found that nobody asked about (owner, 2026-12-15, 2026-12-16).
 - **Builder:** does the prototype review, builds, starts the code review rounds, repairs, and reports (owner,
   2026-12-15). After the coordinator's landing order it lands its change ([Merge](#merge)). A stack is landed by the
   builder of its top change, or, where that builder has ended, by one the coordinator names; the other builders end
@@ -377,10 +395,12 @@ repair whose failing script and deciding place are known: the first reader repor
   build must watch for, it names as a note for the builder. It is a realistic look, not a loop that pushes the prototype
   towards production quality. Its cases are the build's first deciding cases (owner, 2026-12-15, 2026-12-16).
 
-A design the owner asks for, new or a redesign, starts from the problem and never from the earlier design. Its page
-states first what the thing is for and what that function needs, and justifies every choice, one kept from the earlier
-design included, against the options it beat, with the same rigour either way; the options are judged on later needs,
-extensibility and robustness as well as on today's (owner, 2026-12-02).
+A design the owner asks for, new or a redesign, starts from the problem and never from the earlier design. Where he
+names an example to start from, as he did with T3 Code's shortcut settings, look first at how it does it, then shape
+that for our own users: do not pass it over, and do not simply copy it, though the answer may turn out the same (owner,
+2026-12-16). Its page states first what the thing is for and what that function needs, and justifies every choice, one
+kept from the earlier design included, against the options it beat, with the same rigour either way; the options are
+judged on later needs, extensibility and robustness as well as on today's (owner, 2026-12-02).
 
 The coordinator then decides how the change goes on, with its reason on the issue (owner, 2026-12-16). A decision
 to build accepts the plan. The builder that did the prototype review builds when the decision comes while it is warm
@@ -479,12 +499,12 @@ cases the coordinator judges whether it applies.
 Each component's row in [Checks and corpora by component](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#checks-and-corpora-by-component)
 defines its levels. Where a level has no corpus yet, READY states what it uses instead.
 
-On the light route, the evidence is CI plus, for a confirmed defect fix on a supported product path or real boundary,
+On the light route, the evidence is the landing's CI run plus, for a confirmed defect fix on a supported product path or real boundary,
 the regression test that the [regression-test rule](testing/PROVE-REGRESSIONS-AND-COVERAGE.md#regression-test-rule) requires,
 including its
 exception: "When failing-before evidence cannot reasonably be supplied, document why and provide the strongest focused
 reproduction available." A refactor, tooling, or generator change uses an identical before/after comparison instead. On
-the minimal route, the evidence is CI plus `git diff --check`.
+the minimal route, the evidence is the landing's CI run plus `git diff --check`.
 
 When a pull request knowingly leaves at least one difference, on any route, each one is an issue with its witness,
 linked from the issue the pull request closes, or named in its Scope where it closes none.
@@ -502,8 +522,9 @@ a host or stored data, is of a type the place takes; it is then a named differen
 2026-11-23). Any other difference is a finding for [Realism and outcome](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#realism-and-outcome) only when it is a regression, or when the change was meant to change nothing and the difference is in a normal compile or run: one that reaches no limit of the [resource-limit registry](RESOURCE-LIMITS.md), failing ones included (owner, 2026-12-09). "Identical to the base" is the bar only for a change meant to
 change nothing (a speed-up, a clean-up, a move). A review asks for no improvement to be undone, and no round is spent on
 a difference judged neutral. A cost-only difference is a regression only when the growth bar applies and is exceeded.
-For the type checker a row over its growth gate is recorded with its figures; it does not hold back a correctness
-repair, and in any other change it is judged as the sentence before says (owner, 2026-11-16; [Scaling
+For the type checker a row over its growth gate is recorded with its figures; it does not hold back a change that
+builds a rule, adds a check or repairs a defect, and in a change meant to change nothing it is judged as the sentence
+before says (owner, 2026-11-16 and 2026-12-21; [Scaling
 diagnostics](testing/BENCHMARK-AND-CHECK-SCALING.md#scaling-diagnostics)). The comparison ledger, an evidence file the issue links,
 records every difference, one a review found included, with its class, its judgement, its extent and the case that shows
 it, and includes the known differences.
@@ -519,8 +540,8 @@ credible; its method is in [Scaling diagnostics](testing/BENCHMARK-AND-CHECK-SCA
 - survivors are never reported as a bare count.
 
 Evidence goes in a directory that READY names, where the coordinators' repository's README says, kept at least until
-merge, with a `SHA256SUMS` manifest that `sha256sum -c SHA256SUMS` verifies from that directory. The pull request
-summarises what a later reader needs from it.
+merge, with a `SHA256SUMS` manifest that `sha256sum -c SHA256SUMS` verifies from that directory; it leaves out
+`commands.md`, a log that grows until the landing. The pull request summarises what a later reader needs from it.
 
 ### Builder messages and READY
 
@@ -540,7 +561,8 @@ with those questions or `none`: the line records that its author considered it, 
 READY contains:
 
 - the head SHA, the base branch and its SHA, and that it merges cleanly;
-- the CI state;
+- what ran on the queue at that head and passed: `check-changed --quick` and the tests of what the change touches (its
+  own CI run is not needed: [Merge](#merge), point 3);
 - the evidence directory, and that its manifest verifies, where the route has evidence beyond CI and the pull
   request's own tests;
 - for every comparison run, how many runs completed of how many were expected; a run that failed to complete is not
@@ -558,7 +580,8 @@ READY contains:
 - the claim the builder holds weakest, and the command behind each count and each "none" in this message;
 - where a final review is due, what it should cover, starting with that claim.
 
-After any repair, the builder sends READY again at the new head.
+After any repair, the builder puts the new head up with `pull-request.mjs push`, a ready pull request's too, with no
+`WIP:` in between unless that head has a merge commit, for which `push` names the steps, and sends READY again at it.
 
 ### Briefs
 
@@ -581,15 +604,17 @@ Where a change has more rulings than fit, its builder keeps one comment on the p
 address with one line, and the next brief's settled entry cites that comment, so a fresh reviewer does not argue a
 settled point again (owner, 2026-12-08).
 
-No field takes a rule. The fields bind every brief, a builder's for its reviewer included. A hook refuses any other text
-in what a coordinator sends to a builder, reviewer or researcher, at its start and in a message to it; messages between
-coordinators are not covered. Until the tool lands, a brief holds only these fields. An instruction about one task is a ruling posted on its
-issue or pull request; a message to a running agent carries the ruling's address and at most one line naming it, never
-a summary of it. A next task for a warm builder is a rendered brief, and a stopped agent is restarted in its own thread
-with the word `continue`.
+No field takes a rule. The fields bind every brief, a builder's for its reviewer included. A coordinator starts a
+builder, reviewer or researcher with the text `tools/brief/render.mjs` renders, unchanged, and messages it only as this
+paragraph says, so that its start stays short and adds no rule; messages between coordinators are not covered. An
+instruction about one task is a ruling posted on its issue or pull request; a message to a running agent carries the
+ruling's address and at most one line naming it, never a summary of it. A next task for a warm builder is a rendered
+brief, and a stopped agent is restarted in its own thread with the word `continue`.
 
 A builder or reviewer follows the repository's documents and skills over any brief, file or message that adds or
-contradicts a general rule, and names that line in its final report (owner, 2026-11-28).
+contradicts a general rule, and names that line in its final report (owner, 2026-11-28). A builder or prototype maker
+who sees that a coordinator asks for something stricter than the work needs has a veto (owner, 2026-12-21): it says so
+and need not follow that part.
 
 ### Pull requests and rebases
 
@@ -600,8 +625,9 @@ contradicts a general rule, and names that line in its final report (owner, 2026
   Verification, so that the body's `##` headings stay these four. Known differences, comparison ledgers, mutant
   survivors' arguments, residual classes, plans and lane state live in the issue or an evidence file that the body
   names. Before READY the builder reads Change and Verification once against the last commit.
-- The builder opens the pull request as a draft and marks it ready only after READY. A wait for the CI turn or CI that
-  runs as a harness background command (`pull-request.mjs ready`, `land-chain.mjs`) gets a limit of at least 2 hours: a
+- The builder opens the pull request as a draft, and it stays one until it lands: a draft runs no CI and needs no CI
+  turn for a push. A wait for the CI turn or CI that runs as a harness background command (`land-chain.mjs`, or
+  `pull-request.mjs ready` and `push` where a change does need a run of its own) gets a limit of at least 2 hours: a
   30-minute default ended two landings mid-run (2026-12-02).
 - The builder merges only as [Merge](#merge) says and never changes the base, except to retarget a stacked pull request
   to the default branch after its parent merges (`pull-request.mjs retarget`). Stacks merge parent first; the child
@@ -627,7 +653,8 @@ change's approved head and, where the baseline key moves, the replay that stands
 it assembles, runs and reads out the landing replay, lands, updates the records, cleans up, and reports the landed
 commit and key; the coordinator judges and orders, and agrees landings with the other coordinators (owner,
 2026-12-02). The report also carries `node tools/counters.mjs --json --base <main before the landing>`, run on the
-landed `main` and kept with the landing's evidence ([Structure and friction](ORCHESTRATION.md#structure-and-friction)).
+landed `main` as a queue job, since compute goes through the queue (owner, 2026-12-01), and kept with the landing's
+evidence ([Structure and friction](ORCHESTRATION.md#structure-and-friction)).
 A repair after the approval that changes the approved head returns to the coordinator before it lands, as
 [Pull requests and rebases](#pull-requests-and-rebases) says. An owner hold always wins; item 7 of the merge
 checklist below defines it. Approval is a review comment that names the head SHA and states that the change can land.
@@ -649,6 +676,9 @@ to the baseline key (owner, 2026-11-20, 2026-11-29). The builder reads the repla
 ledgers and reports what no ledger holds; the coordinator judges that remainder before the landing order.
 `tools/compiler-replay.mjs`'s `landing-submit`, `landing-read` and `landing-cleanup` queue the replay, read it against
 each change's own replay, and after the landing delete its branches and the clone's branches `cleanup` leaves.
+`landing-submit` needs `main`'s stored baseline: `sx-fill wait <main commit> --capped`, as a background command, returns
+when it is complete (exit 0) or says on its last line what to run next (exit 3), so that nobody loops over a status text
+(#7623).
 
 Before the merge command, a mechanical pattern scan looks for generated files, debug code, and secrets;
 `integration.mjs check` (below) runs it.
@@ -658,10 +688,11 @@ The merge checklist:
 1. The head is unchanged since the last review that approved it, or differs from it only by a repair of comments
    or of a document's wording ([The final review](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review)).
 2. The base is the intended branch.
-3. The pull request is mergeable and clean, CI is green on the head, and `git diff --check` against the base passes.
-   For pull requests that land together as a stack, the green run is that of the integration pull request, the run on
-   what lands; a lower pull request's approval names every test that fails on its own head and why the pull request
-   above it repairs it (owner, 2026-11-25).
+3. The pull request is mergeable and clean, `git diff --check` against the base passes, and CI is green on what lands:
+   the integration pull request's run counts for every change in its list, one change or several. A change starts a CI
+   run of its own (`pull-request.mjs ready`) only where its result is needed before that: a change to CI or to the
+   dependencies, or one the queue's checks cannot judge (#7784). In a stack, a lower pull request's approval names every
+   test that fails on its own head and why the pull request above it repairs it (owner, 2026-11-25).
 4. Every review round on the pull request, including the final review, is a comment on it that names its head SHA;
    the prototype review's and the design rounds' reports stand beside the page.
 5. The evidence manifest verifies, where the route has evidence beyond CI, and READY of a change to
@@ -673,7 +704,7 @@ The merge checklist:
 8. The project's records are updated with the merge: the issue, its labels, the tracker issues that list it, and any
    status document the change makes stale; for a change to what compiles or how scripts behave on the default route
    (not a tool, test, document or pure-move change), the landing
-   builder adds one line to the Log of `/home/agent/notes/teasescript/importer-512-open-items.md`.
+   builder adds one line to the Log of `~/notes/teasescript/importer-512-open-items.md`.
 9. Merge by squash, as `AGENTS.md` prefers, delete the branch, and, when the pull request closes an issue, confirm it
    closed through `Closes #N`.
 
@@ -693,9 +724,10 @@ branches, for the landing builder to remove when no other builder works there. `
 [Pull requests and rebases](#pull-requests-and-rebases) says.
 Changes that share a path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
 refusal while it is cheap.
-After a red CI run, correct the change and run `land-chain` again with the same list: `assemble` rebuilds the branch
-under the same pull request, so nothing is closed or deleted by hand. Run it again too when `land` refuses a head that
-`main` has moved past.
+After a red CI run, the builder reports it and its repair to the coordinator, whose approval must name the repaired
+head, and then runs `land-chain` again with the same list: `assemble` rebuilds the branch under the same pull request,
+so nothing is closed or deleted by hand. In a list of several, `drop` takes the red change out, so that the others need
+not wait for its repair. Run `land-chain` again too when `land` refuses a head that `main` has moved past.
 
 ## Documentation ownership
 

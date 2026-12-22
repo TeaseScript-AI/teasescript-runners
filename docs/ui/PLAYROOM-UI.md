@@ -154,6 +154,15 @@ components instead of designing a new one. A design the owner asks for may weigh
 
 Owner decisions, 2026-11-18.
 
+An approved screen changes only when that is the task. A change made for something else that alters an approved screen
+is a fault: its reviewer sends it back, and it does not go to the owner as a picture. For a change that can alter a
+screen, the reviewer compares before and after with the approved screen once on the pull request and sends back anything
+that changed unintentionally; the owner then gets only the screens that really changed, before and after side by side on
+one page, never the unchanged ones. A small touch that is easy to undo still lands and is shown to him afterwards. This
+keeps his attention for the changes he wants while the comparison catches the rest cheaply; it is his intent, not a rule
+to satisfy to the letter (owner, 2026-12-21: screens he built by hand with effort were overturned by rules meant for
+other screens, and he has no time to look at every picture).
+
 A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which places them as the
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking
 them only where they do not fit the row's own width (#6203). Its exceptions: the Import text dialog's four buttons, two
@@ -176,6 +185,11 @@ One line a screen: its branch on the forge, its head and the owner's approval, a
   [123766 on #6860](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/6860#issuecomment-123766),
   read through [127305 on #7278](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7278#issuecomment-127305),
   which names what he looked at and makes its 30 frames a second an example, not a limit.
+- **Top bar** (#5285, not built): variant C, `proto/playroom-screens` at `96605288b04f3070437c4b6d3acdf1935514d47b`; the
+  owner's choice,
+  [65376 on #5137](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5137#issuecomment-65376). Its
+  timer pill is the later one on the Random draw dialog's branch above, the `/timer` page
+  ([129594 on #5137](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5137#issuecomment-129594)).
 
 ## Open decisions
 

@@ -1,4 +1,5 @@
 import { normalizeOpaqueColor } from "./color.js";
+import { MAX_INTERACTION_OPTION_ENTRIES } from "./interaction-limits.js";
 
 /**
  * Rules of `askChoice` options and button backgrounds, each with one message: compile error `TSV029` where the compiler
@@ -28,6 +29,8 @@ export const CHOICE_ELEMENT_RULE =
 
 export const EMPTY_CHOICE_MESSAGE =
   "A choice needs at least one button, but its option lists are empty.";
+
+export const TOO_MANY_CHOICES_MESSAGE = `A choice can show at most ${MAX_INTERACTION_OPTION_ENTRIES} buttons.`;
 
 export const CHOICE_TEXT_MESSAGE = "A choice object needs a 'text' property to label its button.";
 

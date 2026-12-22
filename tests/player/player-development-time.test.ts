@@ -371,7 +371,6 @@ interface SubmissionHost {
   publish(session: PlayerRuntimeSession): void;
   unansweredMessage(): string;
   submitLock(): void;
-  nextFrame(): Promise<void>;
 }
 // The page's answer submission, in a scope the test ends, offering each link the session asks to open at once as the
 // link shows, as `RuntimeInteraction.vue` does; the browser blocks every tab. Gives how many tabs it tried to open.
@@ -420,8 +419,6 @@ before(async () => {
         publish: (session) => player.update(session),
         unansweredMessage: () => "",
         submitLock: () => {},
-        // A painted frame of a 60 Hz page.
-        nextFrame: () => new Promise((resolve) => setTimeout(resolve, 16)),
       });
       watch(
         () => {
@@ -936,11 +933,11 @@ test("a jump ends at a link the Playroom opens by itself until its attempt ran, 
       [[], true, true],
     );
   }
-  // A link the Playroom tried, which shows again after a block, never ends a jump, also where the block came between
-  // the attempt's acceptance and its run, which drops it (#6622); one it never tried does. It tries each link once.
+  // A link the Playroom tried, which shows again after a block, never ends a jump; one it never tried does. It tries
+  // each link once, in the task the link shows in, so a block 10 ms on comes after its tab (#6970).
   for (const [tried, blockMs, tabs] of [
     [true, 1_000, 1],
-    [true, 10, 0],
+    [true, 10, 1],
     [false, 1_000, 0],
   ] as const) {
     const { player, time } = await mount(

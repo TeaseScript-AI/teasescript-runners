@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
-import { addNames, citedNames } from "./check-comment-declarations.mjs";
+import { addNames, checkCommentDeclarations, citedNames } from "./check-comment-declarations.mjs";
 import { scriptsOf } from "./comments.mjs";
 
 /** The names `code` declares or reads, as the check collects them. */
@@ -28,6 +31,7 @@ const NAMINGS = {
   "destructured property read": "const { target: renamed } = process.env;",
   "string literal": 'const kind = "target";',
   "template literal": "const line = `say ${x} target`;",
+  "doc comment's type": '/** @type {"target"} */\nconst kind = "other";',
 };
 // How a comment cites a name: each shape, with the names it must resolve.
 const SHAPES = {
@@ -44,6 +48,22 @@ test("every kind of naming names its name, and every shape of a citation cites i
   assert.ok(!namesOf("const other = 1;").has("target"), "unrelated");
   for (const [shape, [cited, parts]] of Object.entries(SHAPES))
     assert.deepEqual(citedNames(cited), parts, shape);
+});
+
+test("a cited name counts as declared where any file declares it, a file read after the citing one too", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "comment-declarations-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src", "a.ts"), "// Calls `laterName` and `nowhereName`.\nexport {};\n");
+  writeFileSync(join(root, "src", "b.ts"), "export function laterName() {}\n");
+  assert.deepEqual(checkCommentDeclarations(root), [
+    {
+      fileName: "src/a.ts",
+      line: 1,
+      column: 1,
+      message: "`nowhereName` names nothing the repository declares or reads",
+    },
+  ]);
 });
 
 test("code, file names, issues and SHAs in backticks cite no name", () => {

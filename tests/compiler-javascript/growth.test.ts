@@ -8,11 +8,10 @@ import { writeJson } from "../../src/compiler/javascript/json.js";
 import type { ExpressionPlan, InstructionPlan } from "../../src/plan/model.js";
 import { planNames } from "../../src/plan/names.js";
 import { regionSlots } from "../../src/plan/slot-order.js";
-import { loadPlay, playTrace } from "../helpers/expected-play/trace.js";
-import { speaker, type Stores } from "../helpers/expected-play/expected-state.js";
-import { closing, Compared, type Expected, says, wrongTrace } from "./played.js";
+import { closing, Compared, says } from "./played.js";
 import { recordProgram } from "./recording-runtime.js";
 import { skipping } from "../helpers/core-refusals.js";
+import { type GeneratedModule, wrongPlay, compiledPlan, STEPS } from "./growth-helpers.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -21,42 +20,6 @@ const test = skipping(baseTest, import.meta.url);
 // compile in one test.
 
 const DEPTH = 30_000;
-
-/** What the stage generates for a plan: its module and its table. */
-type GeneratedModule = ReturnType<typeof generateJavaScript>;
-
-/**
- * Where the play of `plan`, main.tease's `source`, does not give `lines` and leave `stores` on generated code, a message
- * saying so; else `null`. `fresh` and `host` as the play's; `program`, the module a measurement already generated for
- * `plan`.
- */
-async function wrongPlay(
-  plan: InstructionPlan,
-  source: string,
-  lines: readonly Expected[],
-  stores: Stores = {},
-  fresh: Parameters<typeof playTrace>[0]["fresh"] = { seed: 7 },
-  host?: Parameters<typeof playTrace>[0]["host"],
-  program: GeneratedModule = generateJavaScript(plan),
-): Promise<string | null> {
-  const trace = playTrace({
-    build: await loadPlay(plan, program),
-    fresh,
-    operations: [{ kind: "run" }],
-    ...(host === undefined ? {} : { host }),
-  });
-  return wrongTrace(trace, { "main.tease": source }, lines, { way: "plain", ...stores });
-}
-
-/** The plan of main.tease's `source`, with the host values `h`, `g` and `r`, which compiles without an error. */
-function compiledPlan(source: string): InstructionPlan {
-  const result = compileProject([{ path: "main.tease", source }], { globals: ["h", "g", "r"] });
-  assert.deepEqual(
-    result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
-    [],
-  );
-  return result.plan!;
-}
 
 function nested(
   leaf: ExpressionPlan,
@@ -141,40 +104,6 @@ test("the labels of a deep property chain are found in work linear in its depth"
   assert.ok(reads < 10 * DEPTH, `${reads} reads for ${DEPTH} properties`);
 });
 
-/** `operand` and then `operator` and `operand` `count` times. */
-function chain50k(operator: string, operand: string, count = 50_000): string {
-  return `${`${operand} ${operator} `.repeat(count)}${operand}`;
-}
-
-test("a condition of 50,000 operators generates in an if and in a while, and its module runs", async () => {
-  // A left-nested `and` chain over a literal: one flat block of statements that grows with the chain. Its 50,000
-  // operators give more lines than one `push` takes as spread arguments, which overflowed the stack.
-  const condition = chain50k("and", "true");
-  for (const source of [
-    `if ${condition} {\n  exit\n}\nexit`,
-    `while ${condition} {\n  break\n}\nexit`,
-  ]) {
-    const { calls } = await recordProgram(generateJavaScript(compiledPlan(source)));
-    assert.deepEqual(
-      calls.map((call) => call.entry),
-      ["exit"],
-      source.slice(0, 20),
-    );
-  }
-});
-
-test("a timer's label of 50,000 operators generates, its statements more than one push takes as spread arguments", () => {
-  const plan = compiledPlan(`timer 1 s "\${${chain50k("and", "true")}}"\nexit`);
-  assert.match(generateJavaScript(plan).module, /rt\.timerLabel\(/u);
-});
-
-test("a repeat's count of 50,000 operators generates, and its module runs its one round", async () => {
-  // A left-nested `otherwise` chain over a literal, generated as one flat block; its value is its first `1` (V30 §18),
-  // the count of one round (V30 §23).
-  const source = `repeat ${chain50k("otherwise", "1")} {\n  say "r", instant\n}\nexit`;
-  assert.equal(await wrongPlay(compiledPlan(source), source, [...says("r"), closing()]), null);
-});
-
 /** The plan of `unit` repeated `width` times, then `exit`, from source. */
 function wide(unit: string, width: number): InstructionPlan {
   const result = compileProject([{ path: "main.tease", source: `${unit.repeat(width)}exit` }]);
@@ -204,12 +133,14 @@ function doubling(
 }
 
 test("a wide region's module grows linearly with its width, its native frame locals bounded by FRAME_LOCALS", () => {
+  const modules: string[] = [];
   for (const width of [5_000, 10_000]) {
     const { module } = generateJavaScript(wide("repeat 1 {\n}\n", width));
     const declaration = module.split("\n").find((line) => line.trim().startsWith("let [r0,"))!;
     assert.equal(declaration.split(",").length, FRAME_LOCALS, `${width}`);
+    modules.push(module);
   }
-  const { ratio } = doubling((width) => wide("repeat 1 {\n}\n", width), 5_000);
+  const ratio = modules[1]!.length / modules[0]!.length;
   assert.ok(ratio < LINEAR, `twice the width gives ${ratio.toFixed(3)} times the module`);
 });
 
@@ -253,16 +184,6 @@ test("sibling loops of more slots than one native frame holds run to their exit"
     await wrongPlay(plan, `${"for k, v in dict{} {\n}\n".repeat(36_000)}exit`, [closing()]),
     null,
   );
-});
-
-test("sibling statements of more expression slots than one native frame holds run to their exit", async () => {
-  // 80,000 assignments each holding two expression slots: declared in each instruction's block, they were 160,000
-  // locals of the region's function, and generated code overflowed Node 26's stack on entering it.
-  // Declared once, they are two.
-  const source = `let x = 1\n${"x = x + x - x\n".repeat(80_000)}exit`;
-  const plan = compileProject([{ path: "main.tease", source }]).plan!;
-  // Each assignment leaves `x` 1 (V30 §18).
-  assert.equal(await wrongPlay(plan, source, [closing()], { variables: { x: 1 } }), null);
 });
 
 test("the slot-write check works linearly where sums hold slots across short circuits left early", async () => {
@@ -471,53 +392,6 @@ test("a call's arguments, nested calls and nested defaults grow the module no fa
     compared.add(name);
   }
   assert.equal(compared.wrong(), null);
-});
-
-test("a store of a sum of 5,000 operators into a speaker's property generates and runs to its say", async () => {
-  // The join check walks the value, which overflowed the stack where it recursed.
-  const source = `speaker dom {}\ndom.title = ${"1 + ".repeat(5_000)}1\nsay dom.title, instant\nexit`;
-  const plan = compileProject([{ path: "main.tease", source }]).plan!;
-  assert.equal(
-    await wrongPlay(plan, source, [...says("5001"), closing()], {
-      globals: { dom: speaker("dom") },
-      speakers: { dom: { title: 5001 } },
-    }),
-    null,
-  );
-});
-
-/** A store's path as deep as the nesting above: its listed tests run to their refusal in every check (#5766). */
-const STEPS = 20;
-
-test("a store through 20 mixed steps, or 20 property steps, generates and makes one call per step", async () => {
-  // The path is collected by a loop, where a recursing walk overflowed the stack. Each property step's constant labels
-  // its whole prefix, so an all-property path's pool grows with its square.
-  for (const mixed of [true, false]) {
-    const depth = STEPS;
-    const path = mixed ? ".a[0]".repeat(depth / 2) : ".a".repeat(depth);
-    const plan = compiledPlan(`global x = h\nx${path}.a = 2\nexit`);
-    const { calls } = await recordProgram(generateJavaScript(plan));
-    const prepared = calls.map((call) => call.entry).filter((entry) => entry.startsWith("prepare"));
-    const steps = mixed
-      ? ["prepareProperty", "prepareReceiver", "prepareIndex"]
-      : ["prepareProperty"];
-    assert.deepEqual(prepared, [
-      "prepareGlobal",
-      ...Array.from({ length: mixed ? depth / 2 : depth }, () => steps).flat(),
-    ]);
-  }
-});
-
-test("a store whose root, key and value are chains of 50,000 operators or more generates", () => {
-  // Each operand's statements are appended one by one: spread into one `push`, they overflowed the stack. A speaker's
-  // property keeps the computed root a store, where a list's copy would not. An `otherwise` gives half the statements
-  // an `and` does, which a root or a key cannot be.
-  const plan = compiledPlan(
-    `speaker dom { items: [{ a: 1 }] }\n(${chain50k("otherwise", "r", 100_000)} otherwise dom).items[${chain50k("otherwise", "h", 100_000)}].a = ${chain50k("and", "g")}\nexit`,
-  );
-  const { module } = generateJavaScript(plan);
-  assert.ok(module.includes("rt.prepareValue("));
-  assert.ok(module.includes("rt.storeProperty("));
 });
 
 test("a changing method's receiver of 20 steps generates one call per step, in order", () => {

@@ -21,10 +21,13 @@ import {
   redactingOutput,
   withoutToken,
 } from "./forge.mjs";
+import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
-import { QUICK_MINUTES } from "./landing-steps.mjs";
 import {
   BUDGET_MINUTES,
+  CHECK_MINUTES,
+  CHECK_RESERVE,
+  ciWait,
   ciWaitRefusal,
   ciWaitScript,
   commandStart,
@@ -32,9 +35,14 @@ import {
   minutesLeft,
   NEW_COMMAND,
   quote,
+  releaseAfterCheck,
+  releaseTurn,
+  runsInTurnOf,
+  turnHolder,
+  turnName,
   turnRefusal,
   turnScript,
-  waitForCheck,
+  waitMinutes,
 } from "./turn.mjs";
 
 // The one way an agent opens a pull request, always as a draft, and makes it ready, reruns its check, or pushes to a
@@ -47,9 +55,9 @@ const RUN = "node tools/issues/pull-request.mjs";
 // minutes, so that it never goes cold); how often it reads the pull request; how long reads may fail in a row
 const LANDED_MINUTES = 55;
 const LANDED_POLL_MS = 30_000;
+// A read though the forge told of nothing: it sends each delivery once, and one can be lost.
+const LANDED_LOOK_MS = 10 * 60_000;
 const LANDED_UNREAD_MS = 5 * 60_000;
-// The check's wait (ci-wait.py's default bound), which comes off the command's 55 minutes after the turn's.
-const CHECK_MINUTES = 30;
 const USAGE = `usage:
   ${RUN} open --head BRANCH --title TITLE --body-file FILE|- [--base BRANCH]
   ${RUN} ready '#N' --by NAME
@@ -66,34 +74,47 @@ open      open a pull request from the pushed BRANCH into --base (main unless gi
           (tools/check/rounds-line.mjs; its files from git as for ready), so that no round starts above it unseen,
           and "note: " when a body into main has no "Rounds: N" line, which ready would refuse
 ready     take a draft out of draft (new commits go up with push, draft or ready): close it, remove the draft
-          prefix, and reopen it, which starts its check: only while NAME holds the CI turn
+          prefix, and reopen it, which starts its check. A change that lands through a list needs none of its own
+          (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3). It does so only while NAME holds the CI turn
           (turn.sh, FORGEJO_TURN, default /opt/apps/forgejo/turn.sh), read again before the first write and before
-          the reopen. Not holding it, it runs the quick check on the head (below) first, so that a head the check
+          the reopen. It waits for and holds the turn as NAME#N, so that NAME's waits for two pull requests each keep a
+          place in the line, and only the command that took NAME#N counts as holding it (#7466). A turn held as NAME
+          alone is a command's own only where turn.sh runs it (turn.sh take|wait NAME -- …); any other queues behind
+          it, so release one that a coordinator's set gave NAME first (turn.sh release NAME).
+          Not holding it, it runs the quick check on the head (below) first, so that a head the check
           refuses keeps no place, which first in line would hold a freed turn, and then queues for the turn
-          (turn.sh wait NAME MINUTES, which takes over the place an earlier run's wait kept) for the
+          (turn.sh wait NAME#N MINUTES, which takes over the place an earlier run's wait kept) for the
           minutes the command it runs in has left of its 55 (from its session leader's start, so that a loop
-          around it in one command gets no further wait, #6932) beside the check's ${CHECK_MINUTES}, and goes on holding it; with
+          around it in one command gets no further wait, #6932) beside the ${CHECK_RESERVE} kept for the check, and goes on holding it; with
           none left, or without the turn by then, it exits 3: run it again in a new command, within 15 minutes to
           keep the place.
           The quick check: node tools/check-changed.mjs --quick --base <the base's commit> in this checkout, which
-          must be at the head with no change of its own, within the minutes left beside the check's ${CHECK_MINUTES} and a
-          minute for the turn, at most ${QUICK_MINUTES}; a head that fails it takes no turn (exit 1; 2 where it cannot run,
-          3 where it did not end in time or no minute is left for it). A head with a merge commit after its merge
-          base, as an approved head merged with main, which focused-run cannot send as a patch, runs it as a queue
-          job of NAME's on the forge's commit (sx-job submit --checkout HEAD, SX_JOB, then sx-job wait, #6971).
+          must be at the head with no change of its own, within the minutes left beside the check's ${CHECK_RESERVE} and two
+          for the turn, so at most ${BUDGET_MINUTES - CHECK_RESERVE - 2}: it waits on for its own queue job until then, naming it and its place
+          (#7677); a head that fails it takes no turn (exit 1; 2 where it cannot run,
+          3 where it did not end in time or no minute is left for it). It runs as a queue job of NAME's (sx-job
+          submit, SX_JOB) on the merge base with the head as its patch, or, for a head with a merge commit after its
+          merge base, as an approved head merged with main, on the forge's commit (#6971). The job's id is recorded
+          before the wait, and ending the wait, by a signal or a tool's limit too, leaves the job queued (#7677). A
+          change whose checks check-changed runs here at once (documents alone) queues none; one whose job the queue
+          refuses goes through check-changed's own route, where a signal stops its job.
           A pass is recorded in the checkout's git folder (pull-request-quick-checks) and not run again for that
           commit's tree and its merge base with the base, the check's own: a head of the same files on the same
           parent, a new message or a landing on its base branch meanwhile, takes it. A check not ended in time stays
           on the queue: the exit names its job, the job's state and place,
           and is recorded (pull-request-quick-jobs), and a rerun for that tree and base waits for that job, raising
           it to now (sx-job wait, never --passive), instead of queuing another; a job cancelled, or ended other than
-          passed or failed, is queued anew. Holding the turn already, it runs the check unless recorded, releasing
-          the turn when the head fails it. Then
-          it waits for the check on the head the forge gave, with ci-wait.py SHA MINUTES --release NAME (beside the
-          turn script; MINUTES ${CHECK_MINUTES}, or fewer where the command has fewer left), which releases the turn when the
-          check ends, when no check starts within its bound, or still running at its bound (exit 3: its run goes on,
-          and ci-wait.py SHA in a new command waits for its end), and prints the result in one line, which names
-          CI's path where check-1 and check-2 were skipped (short or player); run it as a
+          passed or failed, is queued anew, as is one whose failure a run has reported. Holding the turn already, it
+          runs the check unless recorded, for at most the
+          ${BUDGET_MINUTES - CHECK_MINUTES} minutes the command has beside the check's ${CHECK_MINUTES}, releasing the turn when the head fails it or the check does
+          not end in them. Then
+          it waits for the check on the head the forge gave, with ci-wait.py SHA MINUTES (beside the
+          turn script; MINUTES ${CHECK_MINUTES}, or what the command has left but a minute for the release, if less), and
+          releases the turn when the check ends, when no check starts within its bound, or still running at its bound
+          (exit 3: its run goes on,
+          and ci-wait.py SHA in a new command waits for its end). It prints the result in one
+          line, which names
+          CI's path where a test job was skipped (short or player); run it as a
           background command and wait for it. Before its first write and before the reopen, and in the close's
           answer, it reads the pull request again: a head or base other than the ones checked releases the turn
           and exits 3 (run it again, which checks them; a push does so for the head it pushes). On
@@ -112,10 +133,14 @@ rerun     close and reopen a ready one, which runs its check again, as ready doe
 retarget  change its base to BRANCH, a branch on the forge, as a stacked pull request's after its parent lands, at
           any time: the forge starts no check for a new base. The next push runs it against BRANCH; with no push due,
           rerun runs it, or ready for a draft
-push      push this checkout's HEAD to its branch with forge-git (FORGE_GIT, default /opt/apps/forgejo/forge-git), as
+push      push this checkout's HEAD to its branch, and for a ready pull request wait: for the CI turn and then for its
+          check, up to ${BUDGET_MINUTES} minutes in all, so run it as a background command with a limit of 2 hours, never in the
+          foreground (#7713). It pushes with forge-git (FORGE_GIT, default /opt/apps/forgejo/forge-git), as
           origin: a push to a ready pull request starts its check, so it pushes only while NAME holds the CI turn,
-          read after the pull request, with the push option turn=NAME, without which the forge refuses it, and then
-          waits for the check on HEAD as ready does; not holding it, it checks HEAD and queues as ready does. A draft
+          read after the pull request, with the push option turn=<the name that holds it>, without which the forge
+          refuses it, and then waits for the check on HEAD as ready does; not holding it, it checks HEAD and queues as
+          ready does. While a ready, rerun or push of NAME's still waits for the pull request's check, push says so
+          and queues behind it: it pushes once that check has ended and the turn is its own (#7713). A draft
           or a closed one takes a push at any time, without a wait. --force-with-lease replaces only
           the head the forge gives, as after a rebase. A merge head not yet on the forge is refused for a ready one,
           as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready
@@ -125,7 +150,8 @@ edit      replace its title, keeping a draft a draft, or making a ready one a dr
 comments  list its comments and reviews, oldest first, each with its number, author and first line, then, when there
           is any, a last line naming how to read one whole: node tools/issues/read-issue.mjs '#N' --id ID, ID a
           comment's number or the C of a review's "at #issuecomment-C"
-landed    wait until it is merged or closed, reading it every 30 s, for at most --minutes (by default and at most
+landed    wait until it is merged or closed, asleep until the forge tells of it (where nothing does, reading it every
+          30 s), for at most --minutes (by default and at most
           ${LANDED_MINUTES}); then print one line and exit 0 landed (merged itself, or closed with integration.mjs's
           "Landed in #M as <commit>"), 1 closed without landing, at the second answer in a row that finds it so
           (ready and rerun close and reopen it), or 4 when its reads failed for 5 minutes in a row (an answer ends
@@ -147,7 +173,7 @@ alone:
   EOF
 Comment on or close a pull request with tools/issues/write-issue.mjs; reopen a closed one with ready.
 NAME is the caller's own, never none: a builder's is its queue owner name (sx-job --owner); a coordinator's (O2, O4,
-tooling) is for that coordinator's own landings, and turn.sh refuses a second waiter of one name.
+tooling) is for that coordinator's own landings. turn.sh refuses a second waiter of one NAME#N.
 
 The forge is FORGEJO_SERVER_URL and FORGEJO_REPOSITORY (by default the temporary Forgejo's repository). Prints one
 line per write or item; on a refusal every reason and exit status 2; on a forge error what was written before it and
@@ -214,15 +240,20 @@ export function mergesAfter(git, sha, base) {
 }
 
 const JOB = /^[0-9a-z]{6,40}$/u;
+// (in place of a job's id in pull-request-quick-jobs: its red verdict was given)
+const TOLD = "-";
 // (focused-run's last line for a queue job it leaves queued at its bound)
 const LEFT_QUEUED = /^focused-run: queue job ([0-9a-z]{6,40}) not ended /mu;
+// (its line every 3 minutes while it waits for the job)
+const STILL_WAITS = /^focused-run: waited \d+ s; (waiting for queue job [^;\n]*)/gmu;
 
 /** Runs SX_JOB (default sx-job) with `args`, stopped by `signal`: `{ status, out, said }`, said both streams. */
-const queue = (env, args, signal) =>
+const queue = (env, args, signal, cwd) =>
   new Promise((settle) => {
     let said = "";
     let out = "";
     const child = spawn(env.SX_JOB || "sx-job", args, {
+      cwd,
       env,
       stdio: ["ignore", "pipe", "pipe"],
       signal,
@@ -236,11 +267,11 @@ const queue = (env, args, signal) =>
     child.on("close", (status) => settle({ status, out, said }));
   });
 
-/** Queue job `job`'s `{ state, exit, worker, position }`, or undefined where the queue gives none. */
+/** Queue job `job`'s `{ state, exit, worker, position, result_dir }`, or undefined where the queue gives none. */
 function jobOf(env, job) {
   const ran = spawnSync(
     env.SX_JOB || "sx-job",
-    ["status", job, "--json", "--fields", "state,exit,worker,position"],
+    ["status", job, "--json", "--fields", "state,exit,worker,position,result_dir"],
     { env, encoding: "utf8" },
   );
   try {
@@ -261,41 +292,82 @@ function standing(env, job) {
 }
 
 /**
- * The quick check of `sha` against `base` as a queue job of `owner`'s on the forge's commit, waited for `minutes`, for a
- * merge head, which focused-run cannot send as a patch (#6971): `{ status, said, job }` as `quickCheckOf`'s, a pass
- * recorded in `record`; 2 where the queue refuses it, as for a head not on the forge.
+ * Queues the quick check of `sha` as a job of `owner`'s: on its merge base `from` with `sha`, a commit of `cwd`'s, as
+ * the patch, or, where `merges`, which no patch carries, on the forge's `sha` against `base` (#6971). `{ said, job }`,
+ * or status 2 where the queue refuses it, as for a merge head not on the forge.
  */
-async function queuedCheck({ sha, base, owner, env, minutes, signal, record, key }) {
-  const command = `cd "$SX_CHECKOUT" && node tools/check-changed.mjs --quick --base ${base}`;
+async function queuedCheck({ sha, base, from, merges, owner, cwd, env, signal }) {
+  const command = `cd "$SX_CHECKOUT" && node tools/check-changed.mjs --quick --base ${merges ? base : from}`;
   const name = `quick-check-${sha.slice(0, 10)}`;
+  const tree = merges
+    ? ["--checkout", sha]
+    : [
+        "--checkout",
+        from,
+        "--patch-from-commit",
+        sha,
+        "--no-build",
+        "check-changed --quick reads no dist/",
+      ];
   const submitted = await queue(
     env,
-    ["submit", "--owner", owner, "--name", name, "--checkout", sha, "--", "bash", "-c", command],
+    ["submit", "--owner", owner, "--name", name, ...tree, "--", "bash", "-c", command],
     signal,
+    cwd,
   );
   // (the id is the last line of its standard output; its estimate on standard error may come after it)
   const job = submitted.out?.trim().split("\n").at(-1) ?? "";
   if (submitted.status !== 0 || !JOB.test(job))
     return {
       status: 2,
-      said: `${submitted.said}a merge head's quick check runs on the queue from the forge's ${sha.slice(0, 10)}, which sx-job submit refused (above)\n`,
+      said:
+        submitted.said +
+        (merges
+          ? `a merge head's quick check runs on the queue from the forge's ${sha.slice(0, 10)}, which sx-job submit refused (above)\n`
+          : "sx-job submit refused the quick check's job (above)\n"),
     };
-  const waited = await queue(env, ["wait", job, "--max", `${minutes}m`], signal);
-  if (waited.status === 0) appendFileSync(record, `${key}\n`);
-  return {
-    status: [0, 1, 3].includes(waited.status) ? waited.status : 2,
-    said: `${submitted.said}${waited.said}`,
-    job,
+  return { said: submitted.said, job };
+}
+
+/** What the command of ended queue job `found` (`jobOf`) printed, without the runner's own lines. */
+function outputOf(found) {
+  const read = (file) => {
+    try {
+      return readFileSync(resolve(found.result_dir, file), "utf8");
+    } catch {
+      return "";
+    }
   };
+  return `${read("stdout")}${read("stderr").replace(/^sx-job-run: .*\n?/gmu, "")}`;
+}
+
+/** Whether `top`'s check-changed runs the quick checks of its HEAD against `base` here at once: documents alone. */
+function checkedHere(top, env, base) {
+  const asks =
+    'const { documentsOnlyQuick } = await import("./tools/check-changed.mjs");\n' +
+    `process.exitCode = (await documentsOnlyQuick(["--quick", "--base", "${base}"])) ? 0 : 1;`;
+  const args = ["--input-type=module", "-e", asks];
+  return spawnSync(process.execPath, args, { cwd: top, env, stdio: "ignore" }).status === 0;
 }
 
 /**
- * The quick check of commit `sha` against `base` before a turn (USAGE, ready): `{ status, said }`, check-changed's exit
- * status (0 passed, 1 failed, 2 cannot run, 3 not ended in `minutes`, with `standing`, where its queue job stands) and
- * what to print. A pass is recorded in the checkout's git folder and given again for `sha`'s tree and `base` without a
- * run, and a job left queued is waited for again. `signal` stops the check.
+ * The quick check of commit `sha` against `base` (USAGE, ready): `{ status, said }`, check-changed's exit status (3: not
+ * ended in `minutes`, with `standing`, its queue job's place) and what to print. A pass, recorded in the git folder for
+ * `sha`'s tree and `base`, is given again without a run, and a job left queued is waited for again, named by `say(line)`.
+ * `signal` stops the check; `now()` is the clock its minutes run on, setup included.
  */
-export async function quickCheckOf({ sha, base, owner, cwd, env, minutes, signal }) {
+export async function quickCheckOf({
+  sha,
+  base,
+  owner,
+  cwd,
+  env,
+  minutes,
+  signal,
+  say = () => {},
+  now = Date.now,
+}) {
+  const end = now() + minutes * 60_000;
   const git = (...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
   const gitPath = (name) => resolve(cwd, git("rev-parse", "--git-path", name).stdout.trim());
   const lines = (path) => (existsSync(path) ? readFileSync(path, "utf8").split("\n") : []);
@@ -323,23 +395,35 @@ export async function quickCheckOf({ sha, base, owner, cwd, env, minutes, signal
   const pending = lines(jobs)
     .findLast((line) => line.startsWith(`${key} `))
     ?.slice(key.length + 1);
-  const found = pending === undefined ? undefined : jobOf(env, pending);
-  // (a job stopped after its start keeps its worker's exit, so a cancelled one counts as none)
-  const ended = found !== undefined && ["done", "failed"].includes(found.state);
-  if (
-    found !== undefined &&
-    found.state !== "cancelled" &&
-    (!ended || [0, 1].includes(found.exit))
-  ) {
-    const waited = await queue(env, ["wait", pending, "--max", `${minutes}m`], signal);
+  // Waits for `job` for the whole minutes left, naming it first; `said`: what was printed before. (A job that ended
+  // without check-changed's own verdict, as one stopped or not set up, says nothing of the head: 2.)
+  const waitFor = async (job, said) => {
+    const left = Math.floor((end - now()) / 60_000);
+    if (left < 1) return { status: 3, said, standing: standing(env, job) };
+    say(`waits for its quick check, ${standing(env, job)}, at most ${left} min`);
+    const waited = await queue(env, ["wait", job, "--max", `${left}m`], signal);
     if (waited.status === 0) appendFileSync(record, `${key}\n`);
-    const status = [0, 1, 3].includes(waited.status) ? waited.status : 2;
+    const after = waited.status === 1 ? jobOf(env, job) : undefined;
+    const judged =
+      after === undefined ||
+      (after.state !== "cancelled" && [1, null].includes(after.exit ?? null));
+    const status = [0, 1, 3].includes(waited.status) && judged ? waited.status : 2;
+    // (a red verdict is told once: the next run for this tree queues a new job, for a check that failed by chance)
+    if (status === 1) appendFileSync(jobs, `${key} ${TOLD}\n`);
     return {
       status,
-      said: `the quick check queued before for this tree and base, queue job ${pending}:\n${waited.said}`,
-      ...(status === 3 ? { standing: standing(env, pending) } : {}),
+      said: `${said}${after === undefined ? "" : outputOf(after)}${waited.said}`,
+      ...(status === 3 || signal?.aborted ? { standing: standing(env, job) } : {}),
     };
-  }
+  };
+  const found = JOB.test(pending ?? "") ? jobOf(env, pending) : undefined;
+  // (a job stopped after its start keeps its worker's exit, so a cancelled one counts as none)
+  const ended = found !== undefined && ["done", "failed"].includes(found.state);
+  if (found !== undefined && found.state !== "cancelled" && (!ended || [0, 1].includes(found.exit)))
+    return waitFor(
+      pending,
+      `the quick check queued before for this tree and base, queue job ${pending}:\n`,
+    );
   const head = git("rev-parse", "HEAD").stdout.trim();
   if (head !== sha)
     return {
@@ -357,14 +441,19 @@ export async function quickCheckOf({ sha, base, owner, cwd, env, minutes, signal
       status: 2,
       said: `the base's commit ${base.slice(0, 10)} cannot be fetched from origin`,
     };
-  const left = (result) => {
-    if (result.status !== 3 || result.job === undefined) return result;
-    appendFileSync(jobs, `${key} ${result.job}\n`);
-    return { ...result, standing: standing(env, result.job) };
-  };
-  if (mergesAfter(git, sha, base) > 0)
-    return left(await queuedCheck({ sha, base, owner, env, minutes, signal, record, key }));
+  // (recorded before it is waited for, so that a rerun after a stopped wait finds it too)
+  const recorded = (job) => appendFileSync(jobs, `${key} ${job}\n`);
   const top = git("rev-parse", "--show-toplevel").stdout.trim();
+  const merges = mergesAfter(git, sha, base) > 0;
+  if (merges || !checkedHere(top, env, base)) {
+    const submitted = await queuedCheck({ sha, base, from, merges, owner, cwd: top, env, signal });
+    if (submitted.job !== undefined) {
+      recorded(submitted.job);
+      return waitFor(submitted.job, submitted.said);
+    }
+    if (merges || signal?.aborted) return submitted;
+    say(`${firstLine(submitted.said)}: its quick check goes through check-changed's own route`);
+  }
   const ran = await new Promise((settle) => {
     let said = "";
     // (without git's per-command configuration: turn.sh gives its command push.pushOption turn=NAME that way, and
@@ -379,7 +468,10 @@ export async function quickCheckOf({ sha, base, owner, cwd, env, minutes, signal
       signal,
     });
     child.stdout.setEncoding("utf8").on("data", (text) => (said += text));
-    child.stderr.setEncoding("utf8").on("data", (text) => (said += text));
+    child.stderr.setEncoding("utf8").on("data", (text) => {
+      said += text;
+      for (const [, waits] of text.matchAll(STILL_WAITS)) say(`its quick check: ${waits}`);
+    });
     child.on("error", (error) => settle({ status: 2, said: `${said}${error.message}\n` }));
     child.on("close", (status) => {
       if (status === 0) appendFileSync(record, `${key}\n`);
@@ -390,7 +482,10 @@ export async function quickCheckOf({ sha, base, owner, cwd, env, minutes, signal
       });
     });
   });
-  return left(ran);
+  if (ran.status !== 3 || ran.job === undefined) return ran;
+  recorded(ran.job);
+  // (focused-run leaves its job at 0.9 of its minutes: the rest is waited for here, #7677)
+  return waitFor(ran.job, ran.said);
 }
 
 /**
@@ -506,12 +601,15 @@ export async function run({
     rerun: `rerun '#${number}' --by ${values.by}`,
     push: `push '#${number}' --by ${values.by}${values["force-with-lease"] ? " --force-with-lease" : ""}`,
   }[command];
-  const turnRefusalNow = () => turnRefusal(env, number, values.by, then);
-  // (whether NAME holds the turn as it starts: ready and rerun read it here, push for a ready pull request below)
+  // (the name this command holds the turn under: NAME alone where turn.sh runs it so, turnName's once it took it)
+  let turnAs = values.by;
+  const turnRefusalNow = () => turnRefusal(env, number, values.by, turnAs, then);
+  // (whether this command holds the turn as it starts: ready and rerun read it here, push for a ready one below)
+  const holdsNow = () => turnRefusalNow() === undefined && runsInTurnOf(env, values.by);
   let holding = false;
   if (command === "ready" || command === "rerun") {
     try {
-      holding = turnRefusalNow() === undefined;
+      holding = holdsNow();
     } catch (error) {
       stderr.write(`${error.message}\n`);
       return 2;
@@ -545,9 +643,9 @@ export async function run({
     if (lost !== undefined) stderr.write(`#${number} ${when}\n${lost}`);
     return lost !== undefined;
   };
-  // (a red check's next step, and a check still running's; CI's minutes are what the command has left, at most 30)
+  // (a red check's next step, and a check still running's; CI's minutes: `waitMinutes`)
   const waitWithHint = async (head) => {
-    const minutes = Math.min(CHECK_MINUTES, Math.floor(minutesLeft(since, now())));
+    const minutes = waitMinutes(CHECK_MINUTES, minutesLeft(since, now()));
     const goesOn =
       `its run goes on: wait for its end in a new command with ` +
       `${quote(ciWaitScript(env))} ${head}`;
@@ -558,15 +656,16 @@ export async function run({
       );
       return 3;
     }
-    const status = await waitForCheck(env, head, minutes, values.by, stdout, stderr, () =>
-      stdout.write(`what failed: node tools/issues/ci-failures.mjs '#${number}'\n`),
-    );
+    const ended = await ciWait(env, [head, String(minutes)], stdout, stderr);
+    const status = releaseAfterCheck(env, turnAs, ended, stderr);
+    if (ended.status === 1)
+      stdout.write(`what failed: node tools/issues/ci-failures.mjs '#${number}'\n`);
     if (status === 3)
       stdout.write(`#${number}: its check on ${head.slice(0, 10)} is not done; ${goesOn}\n`);
     return status;
   };
   function release() {
-    spawnSync(turnScript(env), ["release", values.by], { encoding: "utf8", env });
+    releaseTurn(env, turnAs);
   }
   /**
    * Whether the pull request's head or base differs from `seen`'s, the ones its quick check passed (`fresh`: the
@@ -600,13 +699,15 @@ export async function run({
         env,
         minutes,
         signal: stop.signal,
+        say: (line) => stdout.write(`#${number}: ${line}\n`),
       });
     } finally {
       for (const [name, handler] of handlers) signals.off(name, handler);
     }
     if (stop.signal.aborted) {
       stderr.write(
-        `#${number} unchanged: stopped by ${stop.signal.reason} during the quick check\n`,
+        `#${number} unchanged: stopped by ${stop.signal.reason} during the quick check` +
+          `${result.standing === undefined ? "" : `; ${result.standing}, goes on: this command again takes it up`}\n`,
       );
       return stop.signal.reason === "SIGINT" ? 130 : 143;
     }
@@ -633,20 +734,20 @@ export async function run({
   };
   /**
    * Before the first write that needs the turn, for commit `sha` against `base`: undefined to go on holding the turn;
-   * else the exit status (USAGE, ready). The quick check gets what the command's minutes leave beside the check's.
+   * else the exit status (USAGE, ready). The quick check gets what the command's minutes leave beside the check's: all
+   * CHECK_MINUTES of them while the turn is held, so that no one waits longer behind it than they must.
    */
   const gate = async (sha, base) => {
-    const quickMinutes = (spare) =>
-      Math.min(QUICK_MINUTES, Math.floor(minutesLeft(since, now()) - CHECK_MINUTES - spare));
+    const quickMinutes = (kept) => Math.floor(minutesLeft(since, now()) - kept);
     if (holding) {
-      const minutes = quickMinutes(0);
+      const minutes = quickMinutes(CHECK_MINUTES);
       if (minutes >= 1) {
         const status = await checked(sha, base, minutes);
         if (status !== 0) {
           release();
           return status;
         }
-        if (minutesLeft(since, now()) >= CHECK_MINUTES) return undefined;
+        if (minutesLeft(since, now()) >= CHECK_RESERVE) return undefined;
       }
       release();
       stderr.write(
@@ -656,31 +757,33 @@ export async function run({
       return 3;
     }
     // (a minute each for the quick check and the turn, and one for the steps between)
-    if (quickMinutes(2) < 1) {
+    const quick = quickMinutes(CHECK_RESERVE + 2);
+    if (quick < 1) {
       stderr.write(
-        `#${number} unchanged: no minute of the command's ${BUDGET_MINUTES} left for the quick check and the turn beside its check's ${CHECK_MINUTES}: ${NEW_COMMAND}\n`,
+        `#${number} unchanged: no minute of the command's ${BUDGET_MINUTES} left for the quick check and the turn beside its check's ${CHECK_RESERVE}: ${NEW_COMMAND}\n`,
       );
       return 3;
     }
     // (the check first: a place kept first in line would hold a freed turn while a head it refuses is checked, Q-421)
-    const status = await checked(sha, base, quickMinutes(2));
+    const status = await checked(sha, base, quick);
     if (status !== 0) return status;
     const free = minutesLeft(since, now());
-    const minutes = Math.floor(free - CHECK_MINUTES - 1);
+    const minutes = Math.floor(free - CHECK_RESERVE - 1);
     if (minutes < 1) {
       stderr.write(
         `#${number} unchanged: no minute left for the turn after the command's ${Math.ceil(BUDGET_MINUTES - free)} ` +
-          `and its check's ${CHECK_MINUTES} of ${BUDGET_MINUTES}: ${NEW_COMMAND}\n`,
+          `and its check's ${CHECK_RESERVE} of ${BUDGET_MINUTES}: ${NEW_COMMAND}\n`,
       );
       return 3;
     }
+    const place = turnName(values.by, number);
     stdout.write(
-      `#${number}: ${values.by} waits for the CI turn, at most ${minutes} min, then goes on holding it\n`,
+      `#${number}: ${place} waits for the CI turn, at most ${minutes} min, then goes on holding it\n`,
     );
     const waited = await new Promise((settle) => {
       let said = "";
       // (no command after it: the turn is this process's, which turn.sh gives back once it ends)
-      const child = spawn(turnScript(env), ["wait", values.by, String(minutes)], {
+      const child = spawn(turnScript(env), ["wait", place, String(minutes)], {
         cwd,
         env,
         stdio: ["ignore", "pipe", "pipe"],
@@ -695,7 +798,7 @@ export async function run({
       const end = (status) => {
         for (const [name, handler] of handlers) signals.off(name, handler);
         // (turn.sh's end at its minutes, which keeps the place)
-        if (status === 3 && said.includes(`${values.by} keeps its place`))
+        if (status === 3 && said.includes(`${place} keeps its place`))
           stderr.write(
             `#${number} unchanged: no turn in ${minutes} min: ${NEW_COMMAND}, within 15 minutes to keep the place\n`,
           );
@@ -709,8 +812,10 @@ export async function run({
     });
     if (waited !== 0) return waited;
     holding = true;
+    turnAs = place;
     return undefined;
   };
+  let events;
   try {
     if (command === "landed") {
       const bound = now() + minutes * 60_000;
@@ -757,6 +862,7 @@ export async function run({
       };
       let unreadSince = null;
       let unreadError = "";
+      events = pullEvents(env, number);
       for (;;) {
         const started = now();
         let found;
@@ -788,7 +894,10 @@ export async function run({
         if (now() < bound) {
           const unreadLeft =
             unreadSince === null ? Infinity : unreadSince + LANDED_UNREAD_MS - now();
-          await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
+          // (a closed answer and a failed read are read again soon, whatever the forge tells)
+          if (events?.listens() && last === "open" && unreadSince === null)
+            await events.told(Math.max(0, Math.min(LANDED_LOOK_MS, bound - now())));
+          else await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
         }
         // (no read at the bound itself, which would be cut off before the forge could answer)
         if (now() >= bound) {
@@ -962,12 +1071,21 @@ export async function run({
           );
           return 2;
         }
+        const place = turnName(values.by, number);
+        let behind;
         try {
-          holding = turnRefusalNow() === undefined;
+          holding = holdsNow();
+          behind = turnHolder(env) === place;
         } catch (error) {
           stderr.write(`#${number} unchanged: ${error.message}\n`);
           return 2;
         }
+        stdout.write(
+          `#${number} is ready, so this push waits: for ` +
+            `${behind ? `the check on ${pull.head.sha.slice(0, 10)}, which your own running command waits for (${place} holds the CI turn)` : "the CI turn"}` +
+            `, then for the check on ${head.slice(0, 10)}, at most ${Math.floor(minutesLeft(since, now()))} min in ` +
+            "all; run it in the background\n",
+        );
         const gated = await gate(head, baseOf(pull));
         if (gated !== undefined) return gated;
         if (await moved(pull, "unchanged")) return 3;
@@ -978,7 +1096,7 @@ export async function run({
         : [];
       const pushed = spawnSync(
         env.FORGE_GIT || "/opt/apps/forgejo/forge-git",
-        ["push", "-o", `turn=${values.by}`, ...lease, "origin", `${head}:refs/heads/${branch}`],
+        ["push", "-o", `turn=${turnAs}`, ...lease, "origin", `${head}:refs/heads/${branch}`],
         { cwd, encoding: "utf8", env },
       );
       stderr.write(`${pushed.stdout ?? ""}${pushed.stderr ?? ""}`);
@@ -1046,7 +1164,7 @@ export async function run({
         stdout.write(`#${number} closed\n`);
         if (await moved(pull, "is closed", closed)) return 3;
       }
-      stopped = `#${number} is closed: run ${command} again while ${values.by} holds the turn\n`;
+      stopped = `#${number} is closed: run ${command} again\n`;
       if (title !== pull.title) {
         await request("PATCH", `/pulls/${number}`, { title });
         stdout.write(`#${number} title: ${title}\n`);
@@ -1098,6 +1216,8 @@ export async function run({
   } catch (error) {
     stderr.write(`${error instanceof ForgeError ? error.message : error.stack}\n${stopped}`);
     return command === "touching" ? 2 : 1;
+  } finally {
+    events?.close();
   }
 }
 

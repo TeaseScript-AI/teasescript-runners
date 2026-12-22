@@ -18,7 +18,8 @@ The transcript:
 - keeps the maintained ultrawide readability cap pending visual retuning;
 - places one viewport of empty scroll space before the messages, so even a single message can be scrolled; at the latest
   position, messages and active controls sit above the composer and new messages grow the conversation upward;
-- owns vertical scrolling and contains overscroll;
+- owns vertical scrolling and contains overscroll, except while a pinch magnifies the page, when a scroll past its end
+  moves the page;
 - uses the maintained soft top fade beneath the stage instead of a hard cut only while the transcript is actually
   scrolled away from its top; at the top of history, the first visible content remains fully opaque;
 - may hide the visible scrollbar on narrow layouts while retaining scroll behavior;
@@ -34,6 +35,12 @@ The transcript:
   capacity keeps those between from the start, and the window renders those near the view. Each placement adds up the
   heights of the messages between a held one and the view: work in proportion to that distance, not to the history.
 
+How far one scroll by wheel or key goes is no requirement: mice and systems already differ, and nobody scrolls for 200
+pixels, but to find a message. Scrolling must work well and feel smooth; ending some pixels off, as when two keys are
+pressed in quick succession, is no defect (owner, 2026-11-21, 2026-11-28, 2026-12-16). Within the conversation region
+one wheel notch does move the same wherever the pointer is
+([Scrolling ownership](LAYOUT-INPUT-AND-THEMES.md#global-geometry-and-overflow)).
+
 ### Smart follow and return to latest
 
 Smart follow is active while the user is following the newest content. New transcript entries and composer growth keep
@@ -48,7 +55,8 @@ is no update: while the user follows, the transcript keeps its end. The scrollba
 not for the transcript's own moves (owner, 2026-12-16, #6920).
 What decides is how far the transcript actually travelled, whatever the input: a wheel, key, touch or drag that moves it
 nothing, such as a trackpad brushed sideways, leaves the user following. Since a wheel's travel, or the browser's scroll
-to what keyboard focus reaches, shows only a frame after it, the transcript's own move waits up to two frames for it, and
+to what keyboard focus reaches, shows a frame or more after it, the transcript's own move waits up to two frames for it,
+up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
 meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
 messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view.
@@ -68,6 +76,12 @@ side margin instead of claiming a new vertical row. It may overlap an avatar mar
 uses restrained backdrop blur where supported. Its exact threshold remains a tuning detail.
 
 ### Entering content
+
+The conversation moves smoothly, without a jump, so that a player can keep following the same message with their eyes to
+its new place (owner, 2026-12-16, 2026-12-19). A Tease is an interactive story, so a pressed answer or a sent message
+appearing in the conversation is one of the motions a player sees most, and it must not become disturbing: crossing the
+whole screen is too much, on a phone as on a desktop. It need not come out of the pressed button; a plain bubble that
+rises from below, as in an ordinary chat, may prove best (owner, 2026-12-20, #7425).
 
 During live play, what newly appears in the transcript enters from below: a script message, a player-authored message,
 and the choice, button, or form controls of a new interaction fade in while rising slightly. While smart follow is

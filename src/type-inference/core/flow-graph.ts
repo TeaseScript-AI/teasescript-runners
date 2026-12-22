@@ -3,12 +3,14 @@ import type {
   Block,
   CallExpression,
   Expression,
+  Identifier,
   Program,
   Statement,
 } from "../../ast.js";
 import { compileChild, runCompileTask, type CompileTask } from "../../compile-continuation.js";
 import { sessionDeclarations } from "../../project-globals.js";
 import { createSourceSpan, type SourceSpan } from "../../source.js";
+import { unwrapParentheses } from "../../static-number.js";
 import { blockReach, recursion } from "./flow-graph/callables.js";
 import { resolveCalls, resolveTransfers } from "./flow-graph/calls.js";
 import { expressionTask } from "./flow-graph/expressions.js";
@@ -19,6 +21,7 @@ import {
   decideReturns,
   joinUnentered,
 } from "./flow-graph/liveness.js";
+import { admittedSource, decideMayRun, listedTruth, type SourceOf } from "./flow-graph/may-run.js";
 import type {
   Callable,
   CallSite,
@@ -77,8 +80,12 @@ export {
  * The graph of a project's files, in project order: `main.tease` first, where the session starts, each with the name
  * pass's picks for its glob targets.
  */
-export function buildFlowGraph(files: readonly FlowGraphFile[]): FlowGraph {
-  return new FlowGraphBuilder(files).build();
+export function buildFlowGraph(
+  files: readonly FlowGraphFile[],
+  switchReads: ReadonlyMap<Identifier, Expression> = new Map(),
+  sourceOf: SourceOf = (node) => node,
+): FlowGraph {
+  return new FlowGraphBuilder(files, switchReads, sourceOf).build();
 }
 
 /** A node while the graph is built: its edge lists grow and its liveness is decided at the end. */
@@ -87,6 +94,7 @@ export interface BuildNode extends FlowNode {
   readonly successors: BuildNode[];
   readonly predecessors: BuildNode[];
   dead: boolean;
+  mayRun: boolean;
   enclosing?: BuildNode;
 }
 
@@ -144,6 +152,14 @@ export class FlowGraphBuilder {
   public readonly jumps: Jump[] = [];
   readonly #edges = new Set<number>();
   public readonly deadEdges = new Set<number>();
+  /** The dead edges that rule 1.11's list keeps (see `decideMayRun`). */
+  public readonly passedEdges = new Set<number>();
+  /** The live edges that a condition rule 1.11 decides leaves out (see `decideMayRun`). */
+  public readonly parkedEdges = new Set<number>();
+  /** Each condition's value by rule 1.11's list, as `listedTruth` folds it. */
+  readonly #listedTruths = new Map<Expression, boolean | null>();
+  /** Whether the source writes each part asked with literals and switch names alone (`admittedSource`). */
+  readonly #admitted = new Map<Expression, boolean>();
   public readonly expressionNodes = new Map<string, BuildNode>();
   public readonly expressionSyntax = new Map<string, Expression>();
   public readonly statementNodes = new Map<string, BuildNode>();
@@ -183,7 +199,13 @@ export class FlowGraphBuilder {
   public readonly program: { readonly entry: BuildNode; readonly end: BuildNode };
   public readonly startup: StartupRegion;
 
-  public constructor(public readonly files: readonly FlowGraphFile[]) {
+  public constructor(
+    public readonly files: readonly FlowGraphFile[],
+    /** Each read of a switch with its declaration's start (`ConstraintGraph.switchReads`). */
+    private readonly switchReads: ReadonlyMap<Identifier, Expression> = new Map(),
+    /** The source's node of each node of the analysis's view (`IdentityView.sourceOf`). */
+    private readonly sourceOf: SourceOf = (node) => node,
+  ) {
     this.program = {
       entry: this.node("program-entry", -1, -1, null, []),
       end: this.node("program-end", -1, -1, null, []),
@@ -234,6 +256,7 @@ export class FlowGraphBuilder {
     decideReturns(this);
     joinUnentered(this);
     decideLiveness(this);
+    decideMayRun(this);
     const callables = this.regions.filter(
       (region): region is Callable => region.kind === "file" || region.kind === "function",
     );
@@ -261,6 +284,8 @@ export class FlowGraphBuilder {
       defaults: builder.#defaults,
       valueDefaults: builder.#valueDefaults,
       orphans: builder.#orphans,
+      listedTruths: builder.#listedTruths,
+      admitted: builder.#admitted,
       snapshots,
     }));
     return {
@@ -375,6 +400,7 @@ export class FlowGraphBuilder {
       successors: [],
       predecessors: [],
       dead: false,
+      mayRun: false,
       ...extra,
     };
     this.nodes.push(node);
@@ -410,15 +436,61 @@ export class FlowGraphBuilder {
 
   /**
    * Joins the code built from node `first` on that nothing leads to, such as the statements after a `return`, to `from`
-   * with dead edges, so that it has dominators.
+   * with dead edges, so that it has dominators; with `mayRun`, code rule 1.11's list lets run (see `passedEdges`).
    */
-  public joinDead(first: number, from: FlowNode | null): void {
+  public joinDead(first: number, from: FlowNode | null, mayRun = false): void {
     if (from === null) return;
     // Each node is looked at by the innermost join after it is made, never again by the joins around it.
     while (this.#orphans.length > 0 && this.#orphans.at(-1)! >= first) {
       const node = this.nodes[this.#orphans.pop()!]!;
-      if (node.predecessors.length === 0) this.link(from, node, true);
+      if (node.predecessors.length === 0) {
+        this.link(from, node, true);
+        if (mayRun) this.passedEdges.add(edgeKey(from, node));
+      }
     }
+  }
+
+  /** The value rule 1.11's list gives a condition (`listedTruth`), or `null`. */
+  public listedTruth(condition: Expression): boolean | null {
+    return listedTruth(
+      condition,
+      (expression) => this.admitted(expression),
+      this.#listedTruths,
+      (name) => this.#switchValue(name),
+    );
+  }
+
+  /** Whether the source writes `expression` with literals and switch names alone (`admittedSource`). */
+  public admitted(expression: Expression): boolean {
+    return admittedSource(
+      expression,
+      this.sourceOf,
+      this.#admitted,
+      (name) => this.#switchValue(name) !== null,
+    );
+  }
+
+  /** A switch's written start where `name` reads one (`switchReads`) and the source writes it `true` or `false`. */
+  #switchValue(name: Identifier): boolean | null {
+    const start = this.switchReads.get(name);
+    if (start === undefined) return null;
+    const value = unwrapParentheses(start);
+    return value.kind === "booleanLiteral" && this.admitted(start) ? value.value : null;
+  }
+
+  /**
+   * Rule 1.11's word on an edge liveness has decided: passed where only liveness drops it, parked where only the list
+   * does (see `decideMayRun`).
+   */
+  public settle(from: FlowNode | null, to: FlowNode | null, dead: boolean, listed: boolean): void {
+    if (from === null || to === null || dead === listed) return;
+    (dead ? this.passedEdges : this.parkedEdges).add(edgeKey(from, to));
+  }
+
+  /** An edge of a choice with both its decisions: liveness's (`dead`) and rule 1.11's list's (`listed`, see `settle`). */
+  public choose(from: FlowNode | null, to: FlowNode | null, dead: boolean, listed: boolean): void {
+    this.link(from, to, dead);
+    this.settle(from, to, dead, listed);
   }
 
   /**

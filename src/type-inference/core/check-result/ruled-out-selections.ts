@@ -81,7 +81,7 @@ export function emptyListWays(
 export function ruledOutSelections(
   answers: Answers,
   index: SliceIndex,
-  ways: WayFacts,
+  ways: Omit<WayFacts, "cannotRun">,
   reads: readonly PropertyAccessExpression[],
 ): Set<PropertyAccessExpression> {
   const { graph, work } = answers;

@@ -25,8 +25,9 @@ import type { Answers } from "../answers.js";
 import { keep, textUnits } from "../budget.js";
 import { typeKinds } from "../contract/terms.js";
 import { literalCollectionRounds, literalRounds } from "../flow-graph.js";
+import { isIdentity } from "../identity-view.js";
 import { type FallbackUses } from "./otherwise.js";
-import type { SliceIndex } from "./slice-index.js";
+import { statementPlace, type SliceIndex } from "./slice-index.js";
 import {
   bucketsOfTag,
   listingOf,
@@ -59,7 +60,7 @@ export function publishedWays(
   known: (expression: Expression) => KnownValue | undefined,
   fallbacks: FallbackUses,
   added?: AddedWays,
-): WayFacts {
+): Omit<WayFacts, "cannotRun"> {
   const work = answers.work;
   /** `expression` without its parentheses, each charged as it is read through. */
   const unwrapped = (expression: Expression): Expression => {
@@ -371,6 +372,33 @@ export function publishedWays(
     }
   }
   return { paths, operands };
+}
+
+/**
+ * The statements that cannot run (`WayFacts.cannotRun`), by place, so the view's result needs no translation; each by
+ * where it stands (`statementPlace`), as `unreachable` finds what never runs. A function's declaration runs nothing where
+ * it stands. An identity function's body is left out: the view reads each call of it as the argument, so the graph
+ * never enters the body, called or not.
+ */
+export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<string> {
+  const program = answers.program();
+  const identities = new Set(
+    answers.identity.request.files.flatMap(({ program: file }) =>
+      file.statements.flatMap((statement) =>
+        statement.kind === "functionDeclaration" && isIdentity(statement)
+          ? statement.body.statements
+          : [],
+      ),
+    ),
+  );
+  const found = new Set<string>();
+  for (const statement of index.statements) {
+    if (statement.kind === "functionDeclaration" || identities.has(statement)) continue;
+    const place = statementPlace(answers, index, statement);
+    if (place === null || !program.mayRun(place))
+      found.add(placeKey(index.fileOf(statement), statement.span));
+  }
+  return found;
 }
 
 function isLazy(expression: Expression): expression is BinaryExpression {

@@ -427,8 +427,8 @@ test("a call in a place slot stays a call: no error its copy does not give but T
  */
 const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "collector.ts": [
-    13,
-    "places: parentheses' own place (`#expression`), stored into only as a store's receiver (P1, `#assignment`) or a changing method's (P2, `#call`); `#mutate` (P1, P2); `#speakerName` and the speaker receivers it names (P1, P2's `copyFrom`, else a speaker's read); `label` (P2's receiver, named); the rest values",
+    14,
+    "places: parentheses' own place (`#expression`), stored into only as a store's receiver (P1, `#assignment`) or a changing method's (P2, `#call`); `#mutate` (P1, P2); `#speakerName` and the speaker receivers it names (P1, P2's `copyFrom`, else a speaker's read); `label` (P2's receiver, named); the rest values, a switch's start value (ADR 0021 rule 1.11) among them",
   ],
   "core/admission/classes.ts": [1, "an index's value"],
   "core/admission/governed.ts": [
@@ -439,6 +439,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     5,
     "values: a copy operand's form, a record literal cell's value and a selected cell's record, read for landing discovery (`operandForm`, `placeOf`, `edgesIn`)",
   ],
+  "core/admission/literals/reserve.ts": [
+    11,
+    "values: a selected literal's parent and object, a `let`'s start value, a cell's place, a copy's start value, the cells along one path (`reserveCells`, #4551), an initializer that names a host global (`reserveRequest`); an identity call's own parentheses, its place left unknown and its cell never reserved (`substituted`)",
+  ],
   "core/admission/message-text.ts": [
     1,
     "a value: a text store's receiver and stored value, read at their own nodes as the route's screen reads them",
@@ -446,6 +450,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "core/backend.ts": [
     2,
     "values: a read's projection links through their parentheses, charged before its answer (`answerAt`)",
+  ],
+  "core/check-result/argument-values.ts": [
+    1,
+    "values: an argument, down to the list or set written there (`elementsOf`)",
   ],
   "core/check-result/call-items.ts": [
     5,
@@ -479,18 +487,26 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     7,
     "places: an add's receiver as a name or a part of one (`insertionRefusals`); values: a list's start literal (`startOf`), an argument's parentheses its walk descends (`argumentWalk`), an argument that is one load (`wholeLoad`); the count's reasons: a receiver's start and an add's receiver (`receiverClass`, `otherClass`)",
   ],
+  "core/check-result/known-arguments.ts": [
+    1,
+    "values: a known argument past its parentheses, where another check reads it (`knownArgumentErrors`)",
+  ],
   "core/check-result/lengths.ts": [1, "values: a wait's or a timer's range of units"],
   "core/check-result/literal-cell-checks.ts": [
-    35,
+    34,
     "values: a cell and the literal it is in, a peer, a region's form, a selection of a cell, a store's value, a method's callee and receiver, a compared batch's outermost literal",
   ],
+  "core/check-result/literal-cell-forms.ts": [
+    1,
+    "a value form: a grouping among the forms whose evaluation runs a cell's check (`ORDERED`)",
+  ],
   "core/check-result/literal-cell-rule.ts": [
-    11,
-    "values: a literal's parent through parentheses, a statement's value, a call's callee, a store's value, a read's object, a member's receiver, a choice option, a cell screened and a cell walked",
+    12,
+    "values: a literal's parent through parentheses, a statement's value, a call's callee, a store's value, a read's object, a member's receiver, a choice option, a cell screened and a cell walked, a warning's literal",
   ],
   "core/check-result/media-values.ts": [1, "values: a play's `repeat:` written `true`"],
   "core/check-result/operand-errors.ts": [
-    6,
+    5,
     "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands",
   ],
   "core/check-result/otherwise.ts": [4, "values: a fallback's read and its literals"],
@@ -498,13 +514,17 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a `let`'s or a global's play (`ownHandleRefused`)",
   ],
+  "core/check-result/reserved-cells.ts": [
+    2,
+    "values: a reserved cell's value, by its site and as the rule's key (`reservedCells`, #4551)",
+  ],
   "core/check-result/ruled-out-selections.ts": [
     2,
     "values: a comparison's operand read for the `.length` of a list known empty; `unwrapped` itself, each parenthesis charged",
   ],
   "core/check-result/runtime-plan.ts": [
-    11,
-    "values: a load's key, a selected literal, a stored argument's or default's whole value, a loop's iterable, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
+    7,
+    "values: a load's key, a stored argument's or default's whole value, a loop's iterable, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
   ],
   "core/check-result/single-call-join.ts": [
     7,
@@ -548,6 +568,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     8,
     "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count",
   ],
+  "core/flow-graph/may-run.ts": [
+    1,
+    "a kind: a part the source writes with literals alone, its parentheses included (`admittedSource`)",
+  ],
   "core/flow-graph/statements.ts": [
     8,
     "values: a condition, a count (a `repeat`'s and a play's), a range, an index, a subject's value",
@@ -588,7 +612,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a store's value, whether it is a text with an interpolation (`storesInterpolation`)",
   ],
-  "core/narrowing/route-entries.ts": [7, "values: a read's root, literals, a transfer's script"],
+  "core/narrowing/route-entries.ts": [4, "values: a read's root, a transfer's script"],
   "core/narrowing/route-holding.ts": [3, "places: a store's target chain (P1); a callee's value"],
   "core/narrowing/route-tests.ts": [
     4,
@@ -612,13 +636,13 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read or division (`checkedForm`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
   ],
   "core/slice-syntax.ts": [
-    7,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askBooleans`' lists written in place (`booleansLengthRefusal`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
+    6,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
   ],
   // (a choice's labelled and plain list elements are unwrapped in one helper, `elementOperands`)
   "core/slice-syntax/operand-rules.ts": [
-    18,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`), `askForm`'s fields, descriptors and options written in place (`fieldsOperands`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a written list's texts (`writtenTexts`), an image filter's list written in place (`imageFilter`), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
+    17,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteralPrefill`), `askForm`'s fields, descriptors and options written in place (`fieldsOperands`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
   ],
   "core/slice-syntax/positions.ts": [
     1,

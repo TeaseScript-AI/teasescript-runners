@@ -51,6 +51,7 @@ import { useFormUpdates } from "./useFormUpdates";
 import { useImportDraft } from "./useImportDraft";
 import { focusMark } from "./scheduledFocus";
 import { answerSpace } from "./answerSpace";
+import { useFreshPress } from "./useFreshPress";
 import type { ImageCapture } from "../stage/useImageCapture";
 
 /** How the host stores an image file the player chose for `askImage`. */
@@ -204,6 +205,13 @@ const preselected = computed((): string | null | undefined => {
 /** When the presented interaction appeared: a key pressed earlier, or held down, does not answer it. */
 const presentedAt = ref(0);
 let pacedAt = 0;
+// The interaction's controls in the conversation, a form's included, stand in this fieldset: a pointer presses one only
+// from a fresh press. Dialogs stand apart.
+const answerControls = ref<HTMLFieldSetElement | null>(null);
+useFreshPress(
+  () => answerControls.value,
+  () => presentedAt.value,
+);
 function activatePreselected() {
   const target = preselected.value;
   if (target === undefined) return;
@@ -477,11 +485,23 @@ watch(
   },
 );
 // The player's next press dismisses the notice, which takes no room: a press on a control it covers reaches the control.
+// A finger's press is its tap, told by the tap's click: a finger that lands may scroll or pinch the page (#7930).
+let fingerLanded = false;
 useEventListener(
   document,
   "pointerdown",
-  () => {
-    if (feedback.value) clearFeedback();
+  (event: PointerEvent) => {
+    fingerLanded = event.pointerType === "touch";
+    if (feedback.value && !fingerLanded) clearFeedback();
+  },
+  { capture: true },
+);
+useEventListener(
+  document,
+  "click",
+  (event: PointerEvent) => {
+    // Not a key's click, which names pointer -1; WebKit names its mouse in a tap's.
+    if (feedback.value && fingerLanded && event.pointerId !== -1) clearFeedback();
   },
   { capture: true },
 );
@@ -580,6 +600,16 @@ watch(
     }
   },
   { immediate: true },
+);
+// The focus leaves an answered interaction's controls before they are removed: Chrome works out the page's styles and
+// layout inside the removal of a focused element, and then again for the frame (#7130).
+watch(
+  () => consumed.value !== null && consumed.value === actionId.value,
+  (answered) => {
+    const active = document.activeElement;
+    if (answered && active instanceof HTMLElement && answerControls.value?.contains(active))
+      active.blur();
+  },
 );
 // The button shown again takes the focus owed, unless another control or a dialog took the focus meanwhile. The mark
 // does not protect a move into the composer while the button is hidden: the button then takes the focus from it.
@@ -738,9 +768,14 @@ useEventListener(document, "pointermove", (event: PointerEvent) => {
   )
     pacingGesture = null;
 });
-// Scrolling while the button is held is reading, not a skip.
-for (const type of ["pointercancel", "wheel", "scroll"] as const)
+// The player's scrolling while the button is held is reading, not a skip: a pan cancels the pointer, a wheel or a
+// conversation key moves the view (`playerMoved`). The conversation's own scrolling, as it follows a message, is not
+// the player's (#7641).
+for (const type of ["pointercancel", "wheel"] as const)
   useEventListener(document, type, () => (pacingGesture = null), { capture: true, passive: true });
+function playerMoved() {
+  pacingGesture = null;
+}
 useEventListener(document, "pointerup", (event: PointerEvent) => {
   const gesture = pacingGesture;
   pacingGesture = null;
@@ -952,11 +987,17 @@ function escape() {
           :held="held"
           @space="conversationSpace"
           @returned="returnedToLatest"
+          @moved="playerMoved"
         >
           <template #foreground>
             <!-- An answered interaction's controls go at once; a refusal shows them again. -->
             <!-- While held they show unavailable: the fieldset disables every control in it. -->
-            <fieldset v-if="consumed !== actionId" :disabled="held" class="contents">
+            <fieldset
+              v-if="consumed !== actionId"
+              ref="answerControls"
+              :disabled="held"
+              class="contents"
+            >
               <FormControls
                 v-if="form && foreground?.kind === 'form'"
                 :key="actionId ?? 0"

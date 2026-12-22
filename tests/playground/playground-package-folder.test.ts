@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { closeAfter, get, listening, writableCopy } from "./http-fixture.js";
+import { PackageFolder } from "../../playground/package-folder.js";
 import { createPlaygroundServer } from "../../playground/server.js";
 import {
   compileWorkspaceProject,
@@ -44,6 +45,7 @@ test("the development package folder offers its images with their XMP keywords, 
   await copyFile(join(fixtures, "keywords.jpg.xmp"), join(root, "rooms/bath.png.xmp"));
   await copyFile(join(fixtures, "no-xmp.gif"), join(root, "plain.gif"));
   await copyFile(join(fixtures, "compressed-xmp.png"), join(root, "packed.png"));
+  await writeFile(join(root, "rooms/attic.avif"), "an AVIF image");
   await copyFile(join(fixtures, "keywords.jpg"), join(root, ".cache/hidden.jpg"));
   await copyFile(join(fixtures, "keywords.jpg"), join(root, "star*.jpg"));
   await writeFile(join(root, "notes.txt"), "not an image");
@@ -58,6 +60,12 @@ test("the development package folder offers its images with their XMP keywords, 
   assert.deepEqual(body.images, [
     { path: "packed.png", keywords: [], tagsProblem: packed },
     { path: "plain.gif", keywords: [] },
+    {
+      path: "rooms/attic.avif",
+      keywords: [],
+      tagsProblem:
+        "The file is not a JPEG, PNG, WebP, GIF, or TIFF image. Save its tags in a sidecar file instead.",
+    },
     { path: "rooms/bath.png", keywords },
     { path: "rooms/bedroom.jpg", keywords },
   ]);
@@ -73,6 +81,10 @@ test("the development package folder offers its images with their XMP keywords, 
   assert.equal(image.status, 200);
   assert.equal(image.contentType, "image/jpeg");
   assert.deepEqual(image.body, await readFile(join(fixtures, "keywords.jpg")));
+  assert.equal(
+    (await get(server, "/dev-package/files/rooms/attic.avif")).contentType,
+    "image/avif",
+  );
   assert.equal((await get(server, "/dev-package/files/rooms/bath.png.xmp")).status, 404);
   assert.equal((await get(server, "/dev-package/files/notes.txt")).status, 404);
   assert.equal((await get(server, "/dev-package/files/%2E%2E/escape.jpg")).status, 400);
@@ -86,6 +98,7 @@ test("the development package folder offers its images with their XMP keywords, 
     compiled.diagnostics.map((diagnostic) => [diagnostic.path, diagnostic.code]),
     [
       ["packed.png", "TST007"],
+      ["rooms/attic.avif", "TST007"],
       ["rooms/bath.png", "TST003"],
       ["rooms/bedroom.jpg", "TST003"],
     ],
@@ -267,6 +280,17 @@ test("a root of packages offers each direct subfolder as a package, with only it
       message: "Unknown variable 'candle'.",
     },
   ]);
+});
+
+test("a package's files are listed in their own order, however long each takes to read", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-packages-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "a.tease"), "// long\n".repeat(1_000_000));
+  await writeFile(join(root, "b.tease"), "exit\n");
+  assert.deepEqual(
+    (await new PackageFolder(root).scan()).sources.map(({ path }) => path),
+    ["a.tease", "b.tease"],
+  );
 });
 
 test("a package lists every .tease file it can read, and compiling it reports the others", async (context) => {

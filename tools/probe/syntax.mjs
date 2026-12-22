@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { caseList } from "../probe-route.mjs";
+import { caseList } from "./cases.mjs";
 
 /**
  * The lines `probe.mjs --syntax` prints for the case file `text`, and whether a case has a syntax error; `fail(message)`

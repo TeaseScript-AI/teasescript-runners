@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -28,7 +36,8 @@ async function pullRequest(
   {
     forge,
     env = {},
-    cwd,
+    // (no repository unless a case gives one, so that a wait's mark goes in no git folder)
+    cwd = tmpdir(),
     files,
     quick = PASSED,
     ago = 0,
@@ -178,7 +187,7 @@ test("ready writes only while the caller holds the CI turn at each write, refuse
     assert.equal(ready.status, 0, ready.stderr);
     // (its last line names the wait a builder registers before it ends the turn)
     assert.deepEqual(ready.stdout.trimEnd().split("\n").slice(-2), [
-      `ci-wait.py: ${"9".repeat(40)} ended; turn.sh release O2`,
+      `ci-wait.py: ${"9".repeat(40)} ended`,
       "#9: after READY, wait with node tools/issues/pull-request.mjs landed '#9' as a background command " +
         "registered to wake you (T3: t3_background_wait); a turn ended without it is not woken",
     ]);
@@ -190,7 +199,7 @@ test("ready writes only while the caller holds the CI turn at each write, refuse
       stacked.stderr,
       /#12 is stacked on #13 .*after #13 lands.*node tools\/issues\/pull-request\.mjs retarget '#12' --base main.*then ready.*with #13 in .*node tools\/issues\/land-chain\.mjs/u,
     );
-    assert.deepEqual(waits(), [`${"9".repeat(40)} 30 --release O2`]);
+    assert.deepEqual(waits(), [`${"9".repeat(40)} 30`]);
     assert.deepEqual(forge.state.writes, [
       { method: "PATCH", path: "/pulls/9", body: { state: "closed" } },
       { method: "PATCH", path: "/pulls/9", body: { title: "Say a" } },
@@ -234,12 +243,12 @@ test("rerun closes and reopens a ready pull request while the caller holds the C
       moved.stderr,
       /^#9 is closed: its head or base moved after the quick check \(9{40} against none, now e{40} /u,
     );
-    assert.deepEqual(ready.checked, [["e".repeat(40), 15]]);
+    assert.deepEqual(ready.checked, [["e".repeat(40), 25]]);
     assert.deepEqual(forge.state.writes, [
       { method: "PATCH", path: "/pulls/9", body: { state: "closed" } },
       { method: "PATCH", path: "/pulls/9", body: { state: "open" } },
     ]);
-    assert.deepEqual(waits(), [`${"e".repeat(40)} 30 --release O2`]);
+    assert.deepEqual(waits(), [`${"e".repeat(40)} 30`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -290,7 +299,7 @@ test("a landing that moves the base branch's tip meanwhile does not stop a rerun
   }
 });
 
-test("not holding the turn, ready runs the quick check on the head first, within the minutes its command leaves beside the check's 30, and queues for the turn in them, then goes on holding it; a failing head takes no turn and no place, holding it or not, a check left queued is named, and too few minutes say to run it again in a new command (#6932, #7270)", async () => {
+test("not holding the turn, ready runs the quick check on the head first, within the minutes its command leaves beside the 26 kept for the check, and queues for the turn in them, then goes on holding it; a failing head takes no turn and no place, holding it or not, a check left queued is named, and too few minutes say to run it again in a new command (#6932, #7270, #7677)", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {
     const { env, hold, calls, waits } = fakeTurn(folder);
@@ -309,15 +318,15 @@ test("not holding the turn, ready runs the quick check on the head first, within
       });
       return { ...ran, writes: forge.state.writes.length };
     };
-    // a command 15 minutes old: 8 minutes for the quick check, 9 for the turn; a check still running at its bound
+    // a command 15 minutes old: 12 minutes for the quick check, 13 for the turn; a check still running at its bound
     // goes on
     hold("O4");
     const queued = await ready({ ago: 15 * 60_000, env: { CI_WAIT_STATUS: "3" } });
     assert.equal(queued.status, 3, queued.stderr);
-    assert.deepEqual(queued.checked, [["9".repeat(40), 8]]);
+    assert.deepEqual(queued.checked, [["9".repeat(40), 12]]);
     assert.match(
       queued.stdout,
-      /^#9: O2 waits for the CI turn, at most 9 min, then goes on holding it\n#9 closed\n/mu,
+      /^#9: O2#9 waits for the CI turn, at most 13 min, then goes on holding it\n#9 closed\n/mu,
     );
     assert.match(
       queued.stdout,
@@ -325,7 +334,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
     );
     assert.deepEqual(
       [calls(), waits(), queued.writes],
-      [["wait O2 9"], [`${"9".repeat(40)} 30 --release O2`], 3],
+      [["wait O2#9 13", "release O2#9"], [`${"9".repeat(40)} 30`], 3],
     );
     // a head that fails the check takes no turn, nor a place (Q-421)
     hold("O4");
@@ -336,7 +345,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
       failed.stderr,
       /^FAIL comments\n.*\n#9 unchanged: 9{10} fails the quick check \(above\): no turn for it\n$/u,
     );
-    assert.deepEqual(calls(), ["wait O2 9"]);
+    assert.equal(calls().length, 2);
     const notEnded = await ready({
       quick: {
         status: 3,
@@ -346,22 +355,26 @@ test("not holding the turn, ready runs the quick check on the head first, within
     });
     assert.match(
       notEnded.stderr,
-      /has no quick check ended in 15 min \(above\): no turn for it; queue job 12182000000abc, pending, 3 of 12 waiting: run it again in a new command, which waits for that job\n$/u,
+      /has no quick check ended in 27 min \(above\): no turn for it; queue job 12182000000abc, pending, 3 of 12 waiting: run it again in a new command, which waits for that job\n$/u,
     );
-    // a command 23 minutes old, as a loop's second run, has no minute for the quick check and the turn beside the
-    // check's 30; a wait that runs out keeps the place
-    const late = await ready({ ago: 23 * 60_000 });
+    // a command 27 minutes old, as a loop's second run, has no minute for the quick check and the turn beside the
+    // check's 26; a wait that runs out keeps the place
+    const late = await ready({ ago: 27 * 60_000 });
     assert.equal(late.status, 3);
     assert.match(
       late.stderr,
-      /: no minute of the command's 55 left for the quick check and the turn beside its check's 30: run it again in a new command\n$/u,
+      /: no minute of the command's 55 left for the quick check and the turn beside its check's 26: run it again in a new command\n$/u,
     );
-    assert.deepEqual([late.checked, calls().length], [[], 1]);
+    assert.deepEqual([late.checked, calls().length], [[], 2]);
+    // (a turn O2 holds for another pull request is not this one's: it waits for its own place, #7466)
+    hold("O2#10");
     const ranOut = await ready({ env: { TURN_RUNS_OUT: "1" } });
     assert.equal(ranOut.status, 3);
+    assert.deepEqual(calls().slice(2), ["wait O2#9 28"]);
+    assert.match(readFileSync(env.TURN_FILE, "utf8"), /^holder=O2#10 /u);
     assert.match(
       ranOut.stderr,
-      /no turn in 24 min: run it again in a new command, within 15 minutes to keep the place\n$/u,
+      /no turn in 28 min: run it again in a new command, within 15 minutes to keep the place\n$/u,
     );
     // holding it: a failing head releases the turn, and a command with no minute for the quick check beside the
     // check's 30 releases it unused
@@ -391,15 +404,15 @@ test("not holding the turn, ready runs the quick check on the head first, within
       /^#9 unchanged: its head or base moved after the quick check \(9{40} against none, now b{40} against none\); the turn released: run it again in a new command, which checks them\n$/u,
     );
     assert.match(readFileSync(env.TURN_FILE, "utf8"), /^holder=none /u);
-    // holding it, CI's wait gets what the command has left, at most 30 (each forge request a minute, or 11, here); with
-    // none left the turn is released and the run goes on unwatched
+    // holding it, CI's wait gets what the command has left but a minute to release the turn in, at most 30 (each forge
+    // request a minute, or 11, here); with none left the turn is released and the run goes on unwatched
     hold("O2");
     const slow = await ready({ ago: 20 * 60_000, perRequest: 60_000 });
     hold("O2");
     const spent = await ready({ perRequest: 11 * 60_000 });
     assert.deepEqual(
       [slow.status, spent.status, waits().slice(1)],
-      [0, 3, [`${"9".repeat(40)} 29 --release O2`]],
+      [0, 3, [`${"9".repeat(40)} 28`]],
     );
     assert.match(
       spent.stderr,
@@ -415,7 +428,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
   }
 });
 
-test("the quick check runs check-changed --quick against the base in a checkout at the head with no change of its own, within its minutes, gives a recorded pass again for that tree without a run (#6932), and waits for a job it left queued for that tree instead of queuing another (#7270)", async () => {
+test("the quick check runs check-changed --quick against the base in a checkout at the head with no change of its own, a change with a code file as a queue job of its caller's, gives a recorded pass again for that tree without a run (#6932), and waits for a job left queued for that tree, also by a wait that was stopped, instead of queuing another (#7270, #7677)", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {
     const gitEnv = gitIsolated(process.env);
@@ -424,24 +437,30 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     const work = join(folder, "work");
     git(folder, "init", "-q", "-b", "main", work);
     git(work, "remote", "add", "origin", ".");
-    // (a stand-in check-changed: it counts its runs with the git configuration they were given, says with LEAVE that
-    // focused-run left its job queued, and exits CHECK_STATUS)
+    // (a stand-in check-changed: it runs its checks here with DOCUMENTS alone; it counts its runs with the git
+    // configuration they were given, says with LEAVE that focused-run left its job queued, and exits CHECK_STATUS)
     mkdirSync(join(work, "tools"));
     writeFileSync(
       join(work, "tools/check-changed.mjs"),
-      'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.CHECK_RUNS, `${process.argv.slice(2).join(" ")} within ${process.env.FOCUSED_RUN_WITHIN} config ${process.env.GIT_CONFIG_COUNT ?? "none"}\\n`);\n' +
+      'import { appendFileSync } from "node:fs";\nexport const documentsOnlyQuick = async (argv) =>\n  process.env.DOCUMENTS && argv.join(" ").startsWith("--quick --base ") ? {} : null;\n' +
+        "if (import.meta.main) {\n" +
+        'appendFileSync(process.env.CHECK_RUNS, `${process.argv.slice(2).join(" ")} within ${process.env.FOCUSED_RUN_WITHIN} config ${process.env.GIT_CONFIG_COUNT ?? "none"}\\n`);\n' +
         'if (process.env.LEAVE) console.error("focused-run: queue job 12182000000abc not ended at 540 s, 0.9 of the 600 s tool timeout");\n' +
-        'console.log("check-changed --quick: done");\nprocess.exitCode = Number(process.env.CHECK_STATUS ?? 0);\n',
+        'console.log("check-changed --quick: done");\nprocess.exitCode = Number(process.env.CHECK_STATUS ?? 0);\n}\n',
     );
-    // (a stand-in sx-job: it keeps its calls but status; its job is JOB_STATE with JOB_EXIT, 3 of 12 waiting, and its
-    // wait exits WAIT_STATUS)
+    // (a stand-in sx-job: it keeps its calls but status; its job is JOB_STATE with JOB_EXIT, 3 of 12 waiting, and
+    // printed "FAIL comments"; its submit exits SUBMIT_STATUS, its wait WAIT_STATUS, with WAIT_HOLD only once stopped)
     const calls = join(folder, "calls");
     const queue = join(folder, "sx-job");
+    writeFileSync(join(folder, "stdout"), "FAIL comments\n");
+    writeFileSync(join(folder, "stderr"), "sx-job-run: running the command\n");
     writeFileSync(
       queue,
       "#!/bin/sh\n" +
-        'case "$1" in status) printf \'[{"state": "%s", "exit": %s, "worker": null, "position": [3, 12]}]\\n\' "${JOB_STATE:-pending}" "${JOB_EXIT:-null}" ;;\n' +
-        `*) printf '%s\\n' "$*" >> '${calls}'; echo "sx-job wait: $2"; exit "\${WAIT_STATUS:-0}" ;; esac\n`,
+        `case "$1" in status) printf '[{"state": "%s", "exit": %s, "worker": null, "position": [3, 12], "result_dir": "${folder}"}]\\n' "\${JOB_STATE:-pending}" "\${JOB_EXIT:-null}"; exit ;; esac\n` +
+        `printf '%s\\n' "$*" >> '${calls}'\n` +
+        'case "$1" in submit) echo 12182000000abc; exit "${SUBMIT_STATUS:-0}" ;; esac\n' +
+        '[ -z "$WAIT_HOLD" ] || exec sleep 60\necho "sx-job wait: $2"; exit "${WAIT_STATUS:-0}"\n',
     );
     chmodSync(queue, 0o755);
     git(work, "add", ".");
@@ -450,10 +469,13 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     git(work, "commit", "-q", "--allow-empty", "-m", "head");
     const head = git(work, "rev-parse", "HEAD");
     const runs = join(folder, "runs");
-    const check = (sha, status = 0, against = base, variables = {}) =>
+    const said = [];
+    let clock = 0;
+    const check = (sha, status = 0, against = base, variables = {}, signal = undefined) =>
       quickCheckOf({
         sha,
         base: against,
+        owner: "O2",
         cwd: work,
         env: {
           ...gitEnv,
@@ -463,6 +485,10 @@ test("the quick check runs check-changed --quick against the base in a checkout 
           ...variables,
         },
         minutes: 15,
+        signal,
+        // (its minutes start 30 s before the wait for a job: whole ones are left)
+        now: () => (clock += 30_000),
+        say: (line) => said.push(line),
       });
     // another commit than HEAD, or changes HEAD lacks, cannot be checked here
     const other = await check(base);
@@ -475,25 +501,34 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     // a failure is not recorded; a pass is, and is given again without a run for that tree, a new message keeping it,
     // and that base alone; no run gets the git configuration of its command (turn.sh's push option, which focused-run
     // refuses)
-    const failed = await check(head, 1);
-    const passed = await check(head);
-    const retargeted = await check(head, 1, head);
+    const failed = await check(head, 1, base, { DOCUMENTS: "1" });
+    const passed = await check(head, 0, base, { DOCUMENTS: "1" });
+    const retargeted = await check(head, 1, head, { DOCUMENTS: "1" });
     git(work, "commit", "-q", "--amend", "--allow-empty", "-m", "head, reworded");
     const reworded = await check(git(work, "rev-parse", "HEAD"), 1);
     assert.deepEqual([failed.status, passed.status, retargeted.status], [1, 0, 1]);
     assert.match(reworded.said, /^passed on [0-9a-f]{10}'s tree against [0-9a-f]{10} before /u);
-    // a check focused-run left queued is named and recorded; a rerun for that tree waits for that job, raising it,
-    // until it passes; a cancelled one is queued anew, though stopped with its worker's exit
+    // a code change's job not ended in time is named and recorded; a rerun for that tree waits for that job, raising
+    // it, until it passes; a wait stopped by a signal stops no job; a cancelled one is queued anew, though stopped with
+    // its worker's exit
     writeFileSync(join(work, "a.txt"), "a\n");
     git(work, "add", "a.txt");
     git(work, "commit", "-q", "-m", "a");
     const changed = git(work, "rev-parse", "HEAD");
-    const left = await check(changed, 3, base, { LEAVE: "1" });
+    const left = await check(changed, 1, base, { WAIT_STATUS: "3" });
     const waiting = await check(changed, 1, base, { WAIT_STATUS: "3" });
+    const stop = new AbortController();
+    const waits = () => readFileSync(calls, "utf8").match(/^wait /gmu).length;
+    const stopping = check(changed, 1, base, { WAIT_HOLD: "1" }, stop.signal);
+    while (waits() < 3) await new Promise((resolve) => setTimeout(resolve, 10));
+    stop.abort("SIGTERM");
+    const stopped = await stopping;
+    const red = await check(changed, 1, base, { WAIT_STATUS: "1", JOB_EXIT: "1" });
+    assert.match(red.said, /:\nFAIL comments\nsx-job wait: 12182000000abc\n$/u);
     const cancelled = await check(changed, 3, base, {
       JOB_STATE: "cancelled",
       JOB_EXIT: "1",
-      LEAVE: "1",
+      WAIT_STATUS: "1",
     });
     const ended = await check(changed, 1);
     const recorded = await check(changed, 1, base, { WAIT_STATUS: "1" });
@@ -506,10 +541,13 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     writeFileSync(join(work, "y.txt"), "y\n");
     git(work, "add", "y.txt");
     git(work, "commit", "-q", "-m", "y");
-    const onParent = await check(git(work, "rev-parse", "HEAD"), 0, parent);
+    const child = git(work, "rev-parse", "HEAD");
+    // (the queue refuses its job: check-changed's own route, whose job focused-run leaves queued, is waited for too)
+    const onParent = await check(child, 3, parent, { SUBMIT_STATUS: "1", LEAVE: "1" });
     git(work, "reset", "-q", "--soft", changed);
     git(work, "commit", "-q", "-m", "x and y");
-    const replaced = await check(git(work, "rev-parse", "HEAD"), 1, parent);
+    const both = git(work, "rev-parse", "HEAD");
+    const replaced = await check(both, 1, parent, { WAIT_STATUS: "1" });
     // that tree with no history in common with the base, as after a shallow fetch, is refused as the check refuses it
     // (checkout --orphan keeps the index, which switch --orphan empties)
     git(work, "checkout", "-q", "--orphan", "lone");
@@ -521,6 +559,8 @@ test("the quick check runs check-changed --quick against the base in a checkout 
         reworded.status,
         left.status,
         waiting.status,
+        stopped.status,
+        red.status,
         cancelled.status,
         ended.status,
         recorded.status,
@@ -528,23 +568,39 @@ test("the quick check runs check-changed --quick against the base in a checkout 
         replaced.status,
         lone.status,
       ],
-      [0, 3, 3, 3, 0, 0, 0, 1, 2],
+      [0, 3, 3, 2, 1, 2, 0, 0, 0, 1, 2],
     );
-    for (const { standing } of [left, waiting])
+    for (const { standing } of [left, waiting, stopped])
       assert.equal(standing, "queue job 12182000000abc, pending, 3 of 12 waiting");
     assert.deepEqual(readFileSync(runs, "utf8").trimEnd().split("\n"), [
       `--quick --base ${base} within 900 config none`,
       `--quick --base ${base} within 900 config none`,
       `--quick --base ${head} within 900 config none`,
-      `--quick --base ${base} within 900 config none`,
-      `--quick --base ${base} within 900 config none`,
-      `--quick --base ${parent} within 900 config none`,
       `--quick --base ${parent} within 900 config none`,
     ]);
+    const submit = (sha, from) =>
+      `submit --owner O2 --name quick-check-${sha.slice(0, 10)} --checkout ${from} --patch-from-commit ${sha} ` +
+      "--no-build check-changed --quick reads no dist/ -- bash -c " +
+      `cd "$SX_CHECKOUT" && node tools/check-changed.mjs --quick --base ${from}`;
+    const wait = "wait 12182000000abc --max 14m";
     assert.deepEqual(readFileSync(calls, "utf8").trimEnd().split("\n"), [
-      "wait 12182000000abc --max 15m",
-      "wait 12182000000abc --max 15m",
+      submit(changed, base),
+      wait,
+      wait,
+      wait,
+      wait,
+      submit(changed, base),
+      wait,
+      wait,
+      submit(child, parent),
+      wait,
+      submit(both, changed),
+      wait,
     ]);
+    assert.equal(
+      said[0],
+      "waits for its quick check, queue job 12182000000abc, pending, 3 of 12 waiting, at most 14 min",
+    );
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -576,12 +632,12 @@ test("a merge head's quick check runs as a queue job of NAME's on the forge's co
     git("merge", "-q", "--no-edit", "main");
     const merged = git("rev-parse", "HEAD");
     // (a stand-in sx-job: it keeps its arguments, a line a call, and exits SUBMIT_STATUS or WAIT_STATUS; its submit's
-    // estimate comes on standard error after the id, as sx-job's may)
+    // estimate comes on standard error after the id, as sx-job's may; its status has a job stopped by hand)
     const calls = join(folder, "calls");
     const queue = join(folder, "sx-job");
     writeFileSync(
       queue,
-      `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n` +
+      `#!/bin/sh\n[ "$1" != status ] || { echo '[{"state": "failed", "exit": 1}]'; exit; }\nprintf '%s\\n' "$*" >> '${calls}'\n` +
         'case "$1" in submit) echo 12161700000aaa; sleep 0.1; echo "sx-job submit: about 3 min" >&2; exit "${SUBMIT_STATUS:-0}" ;;\n' +
         '*) echo "sx-job wait: ended"; exit "${WAIT_STATUS:-0}" ;; esac\n',
     );
@@ -594,6 +650,7 @@ test("a merge head's quick check runs as a queue job of NAME's on the forge's co
         cwd: join(folder, "work"),
         env: { ...gitEnv, SX_JOB: queue, ...variables },
         minutes: 15,
+        now: () => 0,
       });
     const refused = await check({ SUBMIT_STATUS: "1" });
     const failed = await check({ WAIT_STATUS: "1" });
@@ -636,18 +693,18 @@ test("a merge head's quick check runs as a queue job of NAME's on the forge's co
   }
 });
 
-test("a wait exits with ci-wait.py's status where the turn is read as released, else 1 saying the turn is still held, and one that cannot run refuses before any write", async () => {
+test("a wait exits with ci-wait.py's status where it released the turn, else 1 saying the turn is still held, and one that cannot run refuses before any write", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {
-    const { env, hold } = fakeTurn(folder);
+    const { env, hold, waits } = fakeTurn(folder);
     hold("O2");
     const forge = fakeForge({
       pulls: [{ number: 9, title: "Say a", body: "Rounds: 1", head: { sha: "9".repeat(40) } }],
     });
-    const rerun = (status, releases = "yes") =>
+    const rerun = (status, variables = {}) =>
       pullRequest(["rerun", "#9", "--by", "O2"], {
         forge,
-        env: { ...env, CI_WAIT_STATUS: String(status), CI_WAIT_RELEASES: releases },
+        env: { ...env, CI_WAIT_STATUS: String(status), ...variables },
       });
     const running = await rerun(3);
     assert.equal(running.status, 3, running.stderr);
@@ -660,14 +717,26 @@ test("a wait exits with ci-wait.py's status where the turn is read as released, 
     hold("O2");
     const failed = await rerun(4);
     hold("O2");
-    const kept = await rerun(0, "no");
+    const kept = await rerun(0, { TURN_STUCK: "1" });
     assert.deepEqual([failed.status, kept.status], [1, 1]);
     assert.match(failed.stderr, /^ci-wait\.py exited 4: the turn stays O2's; .* release O2\n$/u);
     assert.match(
       kept.stderr,
-      /^ci-wait\.py ended \(0\) without releasing the turn: the turn stays O2's/u,
+      /^ci-wait\.py ended \(0\) and turn\.sh did not release the turn \(turn\.sh: cannot read main's sha; nothing written\): the turn stays O2's/u,
     );
     assert.doesNotMatch(failed.stdout + kept.stdout, /what failed/u);
+    // (cancelled, exit 5, by a newer head)
+    hold("O4");
+    const before = waits().length;
+    const cancelled = await rerun(5);
+    assert.equal(cancelled.status, 1);
+    assert.match(
+      cancelled.stderr,
+      /^ci-wait\.py exited 5: the turn stays O2#9's; .* release 'O2#9'\n$/u,
+    );
+    assert.equal(waits().length, before + 1);
+    assert.match(readFileSync(env.TURN_FILE, "utf8"), /^holder=O2#9 /u);
+    hold("O4");
     chmodSync(join(folder, "ci-wait.py"), 0o644);
     const writes = forge.state.writes.length;
     const refused = await rerun(0);
@@ -817,7 +886,15 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
     writeFileSync(forgeGit, `#!/bin/sh\necho "$*" >> '${pushes}'\n`);
     chmodSync(forgeGit, 0o755);
     writeFileSync(pushes, "");
-    const head = (ref) => ({ ref, sha: "a".repeat(40) });
+    // (the forge's head moves with each push to the branch)
+    const head = (ref) => ({
+      ref,
+      get sha() {
+        return readFileSync(pushes, "utf8").includes(`:refs/heads/${ref}\n`)
+          ? pushed
+          : "a".repeat(40);
+      },
+    });
     const forge = fakeForge({
       pulls: [
         { number: 9, title: "Say a", head: head("tools/a") },
@@ -836,7 +913,17 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
     hold("O4");
     // (not holding the turn: it checks HEAD, queues for the turn and goes on holding it)
     const notHeld = await push(9, "--force-with-lease");
-    assert.deepEqual([notHeld.checked, calls()], [[[pushed, 15]], ["wait O2 24"]]);
+    assert.deepEqual(
+      [notHeld.checked, calls()],
+      [[[pushed, 27]], ["wait O2#9 28", "release O2#9"]],
+    );
+    // (it says that it waits, and for how long at most, before it does)
+    assert.ok(
+      notHeld.stdout.startsWith(
+        `#9 is ready, so this push waits: for the CI turn, then for the check on ${pushed.slice(0, 10)}, at most 55 min in all; run it in the background\n`,
+      ),
+      notHeld.stdout,
+    );
     // a retarget while it checks and queues: HEAD passed against another base, so it pushes nothing
     hold("O4");
     const retargeted = await pushWith(
@@ -852,7 +939,7 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
     assert.equal(retargeted.status, 3);
     assert.match(
       retargeted.stderr,
-      /#9 unchanged: its head or base moved after the quick check \(a{40} against none, now a{40} against f{40}; base main, now next\)/u,
+      /#9 unchanged: its head or base moved after the quick check \([0-9a-f]{40} against none, now [0-9a-f]{40} against f{40}; base main, now next\)/u,
     );
     hold("O4");
     const draft = await push(10);
@@ -864,12 +951,92 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
       [0, 0, 2, 0],
     );
     assert.deepEqual(readFileSync(pushes, "utf8").trimEnd().split("\n"), [
-      `push -o turn=O2 --force-with-lease=refs/heads/tools/a:${"a".repeat(40)} origin ${pushed}:refs/heads/tools/a`,
+      `push -o turn=O2#9 --force-with-lease=refs/heads/tools/a:${"a".repeat(40)} origin ${pushed}:refs/heads/tools/a`,
       `push -o turn=O2 origin ${pushed}:refs/heads/tools/b`,
-      `push -o turn=O2 --force-with-lease=refs/heads/tools/a:${"a".repeat(40)} origin ${pushed}:refs/heads/tools/a`,
+      `push -o turn=O2 --force-with-lease=refs/heads/tools/a:${pushed} origin ${pushed}:refs/heads/tools/a`,
     ]);
-    assert.deepEqual(waits(), [`${pushed} 30 --release O2`, `${pushed} 30 --release O2`]);
+    assert.deepEqual(waits(), [`${pushed} 30`, `${pushed} 30`]);
+    assert.doesNotMatch(draft.stdout, /waits/u);
     assert.deepEqual(forge.state.writes, []);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a push beside the caller's own running wait says which check it stands behind, goes up only once that wait has released the turn, and then waits for its own check; a head that fails the quick check leaves that wait its turn (#7713)", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
+  try {
+    const { env, hold, waits, calls } = fakeTurn(folder);
+    const gitEnv = gitIsolated(process.env);
+    const work = join(folder, "work");
+    execFileSync("git", ["init", "-q", work], { env: gitEnv });
+    execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "x"], { cwd: work, env: gitEnv });
+    const next = execFileSync("git", ["rev-parse", "HEAD"], { cwd: work, encoding: "utf8" }).trim();
+    const pushes = join(folder, "pushes");
+    const forgeGit = join(folder, "forge-git");
+    writeFileSync(forgeGit, `#!/bin/sh\necho "$*" >> '${pushes}'\n`);
+    chmodSync(forgeGit, 0o755);
+    const old = "a".repeat(40);
+    // (the forge's head moves with the push)
+    const head = {
+      ref: "tools/a",
+      get sha() {
+        return existsSync(pushes) ? next : old;
+      },
+    };
+    const forge = fakeForge({ pulls: [{ number: 9, title: "Say a", body: "Rounds: 1", head }] });
+    const ended = join(folder, "ended");
+    const run = (command, options = {}) =>
+      pullRequest([command, "#9", "--by", "O2"], {
+        forge,
+        cwd: work,
+        ...options,
+        env: { ...env, FORGE_GIT: forgeGit, CI_WAIT_UNTIL: ended },
+      });
+    const until = async (done) => {
+      for (let tries = 0; !done(); tries += 1) {
+        assert.ok(tries < 1000, `not reached; turn.sh calls: ${calls().join(", ")}`);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    const holder = () => /^holder=(\S+) /u.exec(readFileSync(env.TURN_FILE, "utf8"))[1];
+    // (a turn another command holds as NAME alone, this one not run by turn.sh, is neither used nor given back)
+    for (const key of Object.keys(env)) if (key.startsWith("GIT_CONFIG_")) delete env[key];
+    hold("O2");
+    const beside = await run("push", { quick: { status: 1, said: "FAIL comments\n" } });
+    assert.deepEqual([beside.status, calls(), holder()], [1, [], "O2"]);
+    hold("O4");
+    const wait = run("rerun");
+    await until(() => waits().length === 1);
+    const failing = await run("push", { quick: { status: 1, said: "FAIL comments\n" } });
+    assert.equal(failing.status, 1, failing.stderr);
+    assert.deepEqual([calls(), holder()], [["wait O2#9 28"], "O2#9"]);
+    const push = run("push");
+    await until(() => calls().length === 2);
+    assert.deepEqual(
+      [existsSync(pushes), calls().at(-1), holder()],
+      [false, "wait O2#9 28", "O2#9"],
+    );
+    writeFileSync(ended, "");
+    assert.equal((await wait).status, 0);
+    const { status, stdout, stderr } = await push;
+    assert.equal(status, 0, stderr);
+    assert.ok(
+      stdout.startsWith(
+        `#9 is ready, so this push waits: for the check on aaaaaaaaaa, which your own running command waits for (O2#9 ` +
+          `holds the CI turn), then for the check on ${next.slice(0, 10)}, at most 55 min in all; run it in the background\n`,
+      ),
+      stdout,
+    );
+    assert.equal(
+      readFileSync(pushes, "utf8"),
+      `push -o turn=O2#9 origin ${next}:refs/heads/tools/a\n`,
+    );
+    assert.deepEqual(waits(), [`${old} 30`, `${next} 30`]);
+    assert.deepEqual([calls().slice(2), holder()], [["release O2#9", "release O2#9"], "none"]);
+    hold("O2");
+    assert.equal((await run("push")).status, 0);
+    assert.deepEqual(calls().slice(4), ["wait O2#9 28", "release O2#9"]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

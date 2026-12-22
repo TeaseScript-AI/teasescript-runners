@@ -1,8 +1,4 @@
-import {
-  FIXED_GUARDED,
-  SPEAKER_FIELD_DOMAINS,
-  speakerFieldVerdict,
-} from "../../../../speaker-terms.js";
+import { SPEAKER_FIELD_DOMAINS, speakerFieldVerdict } from "../../../../speaker-terms.js";
 import type { Constraint, SourceSite } from "../../../graph.js";
 import { copiesPlayerProfile } from "../../../../project-globals.js";
 import { requiredKind } from "../../admission.js";
@@ -168,12 +164,10 @@ export function speakers(walk: Consumers): void {
 }
 
 /**
- * A store through a speaker's name into a built-in field (V30 §37, #2819). A speaker takes every property, so the store
- * owes no member check; its value is judged by the field's domain (`speakerFieldVerdict`). A name or title shows its
- * value as text (V30 §16): one it cannot show is an error, an unknown one a warning that the runtime checks where it
- * shows the name; `defaultSaySkippable`'s likewise, the runtime checking it where it is set (ADR 0018). A term takes
- * text and a name list a list of text, judged by its elements (V30 §37). A store that no route publishes owes a check at
- * the store, which the slice refuses there (`Contracts.stored`).
+ * A store through a speaker's name into a built-in field (V30 §37, #2819): no member check, since a speaker takes every
+ * property; its value judged by the field's domain (`speakerFieldVerdict`), an unknown one warned and checked by the
+ * runtime where the field is set. A store no route publishes owes a check at the store, which the slice refuses there
+ * (`Contracts.stored`).
  */
 function speakerField(walk: Consumers, c: Extract<Constraint, { kind: "speakerStore" }>): void {
   const { program } = walk.pass;
@@ -223,40 +217,34 @@ function speakerField(walk: Consumers, c: Extract<Constraint, { kind: "speakerSt
     refused,
   });
   // (ADR 0021 rule 1.7, as a store against its place's type, `admittedStores`: a value none of whose kinds the field
-  // takes errs, whether each kind is definite or possible; never under a guard, where a fixed field, which the runtime
-  // does not check, refuses the store)
+  // takes errs, whether each kind is definite or possible; never under a guard, where the runtime's check stands)
   const guarded = [...items, ...elements].some((item) => item.guarded === true);
   if (verdict === "outside" && !guarded) {
     if (elements.length > 0) error(walk, "operator", c.site, rule(true, true), elementKinds);
     else error(walk, "operator", c.site, rule(!list && kinds[0] === "list", true), kinds);
     return;
   }
-  if (verdict === "outside" && domain.kind === "fixed") {
-    refusedStore(walk, c.site, label, items[0], rule(false, false, FIXED_GUARDED));
-    return;
-  }
   const offending = items.find((item) => !fits(item)) ?? items[0];
   const fitting = items.filter(fits);
-  if (typeof verdict === "object") {
-    refusedStore(walk, c.site, label, offending, rule(false, false, verdict.refused));
-    return;
-  }
-  // (the runtime's own check: `speakerText` where a name is shown, the setter where it checks the field)
+  // (the runtime's own check, which the setter makes where it sets the field; a `null` the script itself can store
+  // is ADR 0021 rule 1.9's compile error where its route is proved, read through any parentheses, as an operand's is)
+  const nullItem = offending!.tag === "null";
   warning(
     walk,
     "operator",
     c.site,
     offending!,
     obligation(
-      "operand",
+      nullItem ? "null-check" : "operand",
       c.site,
       program.textAt(c.site),
       against.map((kind) => requiredKind(kind)),
-      text
-        ? `check the speaker's ${c.property} where it is shown`
-        : `check the speaker's ${c.property} where it is set`,
+      `check the speaker's ${c.property} where it is set`,
     ),
-    rule(false),
+    // (a name list whose value is a list is judged by its elements, which its warning names)
+    rule(elements.length > 0),
     fitting,
+    null,
+    nullItem ? c.value : undefined,
   );
 }

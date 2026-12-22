@@ -20,7 +20,7 @@ import { isHandleKind, kindsWithProperty } from "../../../handle-members.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
 import { type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
-import { type Answers, type ValueAnswer, type AdmittedType, leftOutWarning } from "../answers.js";
+import { type Answers, type ValueAnswer, type AdmittedType } from "../answers.js";
 import { joinSteps } from "../budget.js";
 import { onStack } from "../explicit-stack.js";
 import {
@@ -170,7 +170,6 @@ export class Contracts {
       for (const diagnostic of diagnosticSites(this.answers).at(at))
         if (
           diagnostic.class === "warning-runtime-check" &&
-          !leftOutWarning(diagnostic) &&
           diagnostic.rule.rule === "speakerField" &&
           diagnostic.rule.refused !== null
         )

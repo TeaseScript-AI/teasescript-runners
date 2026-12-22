@@ -129,7 +129,6 @@ import {
 import {
   narrowedItems,
   pathKey,
-  selectionLinks,
   type Narrowing,
   type NarrowingForm,
   type StablePath,
@@ -188,6 +187,23 @@ interface NarrowedRead {
   readonly root: PlaceId;
   readonly key: Key;
   readonly node: FlowNode | null;
+}
+
+/** A link of a read's chain of projections (`Values.#chainLinks`). */
+interface ChainLink {
+  readonly owner: PlaceId;
+  /** The node its owner is read at. */
+  readonly node: FlowNode | null;
+  readonly key: string;
+  readonly selects: boolean;
+}
+
+/**
+ * Whether a projection passes a path below it to its owner one step down (`stepsAfter`), as `Values.#valueAt` reads
+ * it: every step but a loop's visit, a length and a dict's list, which answer by themselves.
+ */
+function passesPath(step: ResolvedStep): boolean {
+  return step.op !== "iteration" && step.op !== "length" && dictListOf(step) === undefined;
 }
 
 /**
@@ -1302,15 +1318,16 @@ export class Values {
     // (a key in its identity: a wrapper family's text read as its cursor)
     const recorded = (key: Key, at: FlowNode | null): ReadRoute =>
       this.#routes.get(joinParts(contract.canonicalKey(key), at?.id ?? "-", 0)) ?? "exact";
-    let path = rest;
+    const above: string[] = [];
     let at = node;
     for (let projection = program.projOf.get(value); projection !== undefined;) {
       if (projection.step.op === "iteration") return "exact";
-      path = joinSteps([projection.step.key], path);
+      above.push(projection.step.key);
       at = projection.node ?? at;
       value = projection.owner;
       projection = program.projOf.get(value);
     }
+    const path = above.length === 0 ? rest : joinSteps(above.reverse(), rest);
     if (program.speakerPlaces.has(value) || program.isHost(value)) return "contract";
     const binding = program.occurrenceOf.get(value);
     if (binding !== undefined)
@@ -1746,60 +1763,55 @@ export class Values {
       const projection = program.projOf.get(value);
       if (projection !== undefined) {
         const at = projection.node ?? node;
+        if (passesPath(projection.step)) {
+          // a field or a part of V30 §35 from its owner's kinds (`#members`), once per value and node, as a selection:
+          // a chain of k field reads reads each link once
+          if (rest.length === 0 && projection.step.op === "declared") {
+            const site = program.ownPlaces[value]?.site ?? null;
+            return yield {
+              key: joinParts("vdm", value, projection.node === null ? (node?.id ?? "-") : ""),
+              kind: "value",
+              file: site?.file ?? -1,
+              offset: site?.start ?? -1,
+              make: () => this.#members(projection.owner, at, [projection.step.stored], 0, 0),
+            };
+          }
+          // a selection reads its owner twice, at its step and whole, so its whole value once per value and node,
+          // whatever asks: a chain of k `.first` reads each link once whole, never each link 2^k times
+          if (rest.length === 0 && projection.step.op === "selection") {
+            const site = program.ownPlaces[value]?.site ?? null;
+            return yield {
+              key: joinParts("vpj", value, projection.node === null ? (node?.id ?? "-") : ""),
+              kind: "value",
+              file: site?.file ?? -1,
+              offset: site?.start ?? -1,
+              make: () => this.#chainRead(value, node, []),
+            };
+          }
+          return yield* this.#chainRead(value, node, rest);
+        }
         if (projection.step.op === "iteration")
           return yield* this.#iteration(projection.owner, at, rest);
         if (projection.step.op === "length")
           return yield* this.#length(projection.owner, at, projection.step.stored, rest);
-        // a field or a part of V30 §35 from its owner's kinds (`#members`), once per value and node, as a selection: a
-        // chain of k field reads reads each link once
-        if (rest.length === 0 && projection.step.op === "declared") {
-          const site = program.ownPlaces[value]?.site ?? null;
-          return yield {
-            key: joinParts("vdm", value, projection.node === null ? (node?.id ?? "-") : ""),
-            kind: "value",
-            file: site?.file ?? -1,
-            offset: site?.start ?? -1,
-            make: () => this.#members(projection.owner, at, [projection.step.stored], 0, 0),
-          };
-        }
         // a `keys` or `values` step from its owner's kinds (`#members`; an object's property as any): a dict's is a
         // list whatever its value, its elements the dict's own at its node, so an entry store reaches them as `d[key]`;
         // the whole list once per value and node, as a field
-        if (dictListOf(projection.step) !== undefined) {
-          if (rest.length > 0)
-            return yield* this.#members(
-              projection.owner,
-              at,
-              stepsJoin([projection.step.stored], rest),
-              0,
-              0,
-            );
-          const site = program.ownPlaces[value]?.site ?? null;
-          return yield {
-            key: joinParts("vdl", value, projection.node === null ? (node?.id ?? "-") : ""),
-            kind: "value",
-            file: site?.file ?? -1,
-            offset: site?.start ?? -1,
-            make: () => this.#members(projection.owner, at, [projection.step.stored], 0, 0),
-          };
-        }
-        if (projection.step.op !== "selection")
-          return yield* this.valueItems(
+        if (rest.length > 0)
+          return yield* this.#members(
             projection.owner,
             at,
-            stepsAfter([projection.step.key], rest),
+            stepsJoin([projection.step.stored], rest),
+            0,
+            0,
           );
-        // a selection reads its owner twice, at its step and whole, so its whole value once per value and node,
-        // whatever asks: a chain of k `.first` reads each link once whole, never each link 2^k times
-        if (rest.length > 0)
-          return yield* this.#selection(projection.owner, projection.step, at, rest);
         const site = program.ownPlaces[value]?.site ?? null;
         return yield {
-          key: joinParts("vpj", value, projection.node === null ? (node?.id ?? "-") : ""),
+          key: joinParts("vdl", value, projection.node === null ? (node?.id ?? "-") : ""),
           kind: "value",
           file: site?.file ?? -1,
           offset: site?.start ?? -1,
-          make: () => this.#selection(projection.owner, projection.step, at, []),
+          make: () => this.#members(projection.owner, at, [projection.step.stored], 0, 0),
         };
       }
       const site = this.pass.invocations.site(value);
@@ -1833,38 +1845,110 @@ export class Values {
     }
   }
 
-  /** An element selection's value at a path (`#valueAt`): its owner's at the step, with the owner's own selection. */
-  *#selection(
-    owner: PlaceId,
-    step: ResolvedStep,
+  /**
+   * A projection's value at a path its link passes to its owner (`passesPath`), as reads nested link by link give it:
+   * the chain walked once (`#chainLinks`), its last owner read once at the whole path, each selection's owner's own
+   * selection beside it (`#ownSelections`). Each link passed is a read level, held until its link is folded.
+   */
+  *#chainRead(value: PlaceId, node: FlowNode | null, rest: Steps): Work<readonly Item[]> {
+    const { solver } = this.pass;
+    const { links, positioned } = this.#chainLinks(value, node, rest);
+    const held = { levels: 0 };
+    try {
+      let reached = links.length;
+      for (let index = 1; index < links.length; index += 1) {
+        if (!solver.enterRead()) {
+          reached = index;
+          break;
+        }
+        held.levels += 1;
+      }
+      let items: readonly Item[] = STOPPED;
+      if (reached === links.length) {
+        const last = links.at(-1)!;
+        const keys: string[] = [];
+        for (let index = links.length - 1; index >= 0; index -= 1) keys.push(links[index]!.key);
+        const path = stepsAfter(keys, rest);
+        items = positioned
+          ? yield* this.#positioned(last.owner, last.node, isSteps(path) ? path : path.steps())
+          : yield* this.valueItems(last.owner, last.node, path);
+      }
+      return yield* this.#ownSelections(items, links.slice(0, reached), held);
+    } finally {
+      for (; held.levels > 0; held.levels -= 1) solver.leaveRead();
+    }
+  }
+
+  /**
+   * A read's chain of projections, outermost first, each owner's node its link's own, else the one above's. With a path
+   * (`#chainRead`) it ends at the first owner `#valueAt` would not pass on, or `valueItems` reads at a position; without
+   * one (`#narrowedChain`), at the root, a step charged per link: a read's walk takes a step per step of the path its
+   * last owner is read at, and charges none.
+   */
+  #chainLinks(
+    value: PlaceId,
     node: FlowNode | null,
-    rest: Steps,
+    rest: Steps | null,
+  ): { readonly links: readonly ChainLink[]; readonly positioned: boolean } {
+    const { program } = this.pass;
+    const links: ChainLink[] = [];
+    let property = rest !== null && !someStep(rest, (step) => !propertyOnly(step));
+    let at = node;
+    if (rest === null) program.work.charge("eventSteps");
+    for (let projection = program.projOf.get(value); projection !== undefined;) {
+      if (rest === null) program.work.charge("eventSteps");
+      const { owner, step } = projection;
+      at = projection.node ?? at;
+      links.push({ owner, node: at, key: step.key, selects: step.op === "selection" });
+      projection = program.projOf.get(owner);
+      if (rest === null || projection === undefined) continue;
+      if (program.speakerPlaces.has(owner) || program.occurrenceOf.has(owner)) break;
+      if (!passesPath(projection.step)) break;
+      property &&= propertyOnly(step.key);
+      if (property && positions() && this.#rooted(owner, step.key))
+        return { links, positioned: true };
+    }
+    return { links, positioned: false };
+  }
+
+  /**
+   * Items read at a chain's innermost link, with each selection's owner's own selection beside them, innermost first,
+   * each owner read whole at its link's node (its own demand where it is a selection). `held` counts the read levels of
+   * the links below the first still held: each is left before the link above it is folded.
+   */
+  *#ownSelections(
+    inner: readonly Item[],
+    links: readonly ChainLink[],
+    held: { levels: number },
   ): Work<readonly Item[]> {
-    const elements = yield* this.valueItems(owner, node, stepsAfter([step.key], rest));
-    const owners = withoutEmpty(yield* this.valueItems(owner, node, []));
-    return withOwnSelection(elements, owners, this.pass);
+    let items = inner;
+    for (let index = links.length - 1; index >= 0; index -= 1) {
+      if (index < held.levels) {
+        this.pass.solver.leaveRead();
+        held.levels -= 1;
+      }
+      const link = links[index]!;
+      if (!link.selects) continue;
+      const owners = withoutEmpty(yield* this.valueItems(link.owner, link.node, []));
+      items = withOwnSelection(items, owners, this.pass);
+    }
+    return items;
   }
 
   /**
    * A narrowed read's value (#1073): its narrowing's read of the whole path, rebuilt as the ordinary route nests its
-   * links: at each selection, innermost first, the selected owner's own selection beside it, read at that link's node,
-   * so where the narrowing holds and where it fails each owner that may be an object keeps its own selection. The links
-   * are one charged walk of the chain (`selectionLinks`); each owner's read is its own demand.
+   * links (`#ownSelections`), so where the narrowing holds and where it fails each owner that may be an object keeps its
+   * own selection.
    */
   *#narrowedChain(
     value: PlaceId,
     node: FlowNode | null,
     narrowed: NarrowedRead,
   ): Work<readonly Item[]> {
-    const selections = selectionLinks(this.pass.program, value, node);
+    const { links } = this.#chainLinks(value, node, null);
     // (a loop's narrowing may answer from its key's contract, `#narrowingMade`, which no key read marked)
-    let items = this.#parameterMarked(narrowed.key, yield* this.#narrowedRead(narrowed, node));
-    for (let index = selections.length - 1; index >= 0; index -= 1) {
-      const selected = selections[index]!;
-      const owners = withoutEmpty(yield* this.valueItems(selected.owner, selected.node, []));
-      items = withOwnSelection(items, owners, this.pass);
-    }
-    return items;
+    const items = this.#parameterMarked(narrowed.key, yield* this.#narrowedRead(narrowed, node));
+    return yield* this.#ownSelections(items, links, { levels: 0 });
   }
 
   /**

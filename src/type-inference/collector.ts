@@ -106,6 +106,12 @@ type Entry =
       readonly body: object | null;
       /** The initializer a read may count as the variable's value. */
       readonly keeps: SourceSite | null;
+      /**
+       * A switch's start (ADR 0021 rule 1.11): the `true` or `false` the analysis's view reads where a `let` or a
+       * `global` without `default:` is declared and that nothing writes again; the flow graph asks the source whether it
+       * is written there.
+       */
+      readonly switch?: Expression;
     }
   | { readonly kind: "speaker"; readonly name: string }
   | { readonly kind: "function"; readonly id: FunctionId };
@@ -160,8 +166,8 @@ const BUILTINS: ReadonlySet<string> = new Set([
 class Collector {
   readonly #files: readonly { readonly path: string; readonly program: Program }[];
   readonly #programs: readonly Program[];
-  /** Each file's `askForm`s whose `fields:` is a dict of toggles (`toggleDictAsks`). */
-  readonly #toggleDicts: readonly ReadonlySet<InteractionExpression>[];
+  /** The `askForm`s whose `fields:` is a dict of toggles, by file, worked out at the file's first `askForm`. */
+  readonly #toggleDicts = new Map<number, ReadonlySet<InteractionExpression>>();
   readonly #places: Place[] = [];
   readonly #functions: FunctionSignature[] = [];
   readonly #handlerRegions: HandlerRegion[] = [];
@@ -173,6 +179,8 @@ class Collector {
   readonly #speakers: ReadonlyMap<Identifier, string>;
   readonly #builtins: ReadonlySet<string>;
   readonly #handlers: Handler[] = [];
+  /** Each read of a switch (`Entry.switch`) with its start, in any code that sees it. */
+  readonly #switchReads = new Map<Identifier, Expression>();
   /**
    * The speaker fields (V30 §37): each built-in field's place by `speaker.name`, the stores through a speaker's name into
    * one, the speaker names that are a property's or a copy's receiver, and the speakers used as values (`null` for a
@@ -208,7 +216,6 @@ class Collector {
   public constructor(request: TypeAnalysisRequest) {
     this.#files = request.files;
     this.#programs = request.files.map((file) => file.program);
-    this.#toggleDicts = this.#programs.map(toggleDictAsks);
     this.#written = request.options.written ?? null;
     this.#speakers = request.options.speakers ?? new Map();
     this.#builtins = new Set([...BUILTINS, ...(request.options.builtins ?? [])]);
@@ -308,6 +315,7 @@ class Collector {
       functions: this.#functions,
       handlers: this.#handlerRegions,
       constraints: this.#constraints,
+      switchReads: this.#switchReads,
     };
   }
 
@@ -321,7 +329,7 @@ class Collector {
       if (place === undefined) {
         const domain = SPEAKER_FIELD_DOMAINS.get(name)!;
         const written: TypeTerm | null =
-          domain.kind === "takes" && domain.checked
+          domain.kind === "takes"
             ? domain.kinds.length === 1
               ? { kind: "atom", name: domain.kinds[0]! }
               : {
@@ -536,11 +544,14 @@ class Collector {
     const keeps =
       this.#written !== null &&
       !(global ? this.#written.globals.has(name) : this.#written.lets.has(statement));
+    // (a `global` with `default:` is written by its own assignment, so `keeps` leaves it out: no switch)
+    const isSwitch = keeps && unwrap(written).kind === "booleanLiteral";
     scope.declare(name, {
       kind: "binding",
       place,
       body: global ? null : this.#body,
       keeps: keeps ? this.#site(written) : null,
+      ...(isSwitch ? { switch: written } : {}),
     });
   }
 
@@ -1251,6 +1262,7 @@ class Collector {
     const place = this.#value(expression);
     const entry = scope.resolve(expression.name);
     if (entry?.kind === "binding") {
+      if (entry.switch !== undefined) this.#switchReads.set(expression, entry.switch);
       this.#add({
         ...this.#origin(expression, "read"),
         kind: "read",
@@ -1517,9 +1529,16 @@ class Collector {
       interactionEvidence(
         expression,
         (node) => this.#placeOf(node),
-        this.#toggleDicts[this.#file]!,
+        expression.interactionKind === "form" && this.#asksToggleDict(expression),
       ),
     );
+  }
+
+  #asksToggleDict(ask: InteractionExpression): boolean {
+    let asks = this.#toggleDicts.get(this.#file);
+    if (asks === undefined)
+      this.#toggleDicts.set(this.#file, (asks = toggleDictAsks(this.#programs[this.#file]!)));
+    return asks.has(ask);
   }
 }
 
@@ -1548,7 +1567,7 @@ function label(expression: Expression): string {
 /**
  * The term a written annotation names. A compile task: an annotation nests as deep as it is written.
  */
-function typeTerm(annotation: TypeAnnotation): TypeTerm {
+export function typeTerm(annotation: TypeAnnotation): TypeTerm {
   return runCompileTask(typeTermTask(annotation));
 }
 

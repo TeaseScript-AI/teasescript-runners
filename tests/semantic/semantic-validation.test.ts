@@ -452,7 +452,7 @@ function diagnostics(
 const decidingFiles = (store: string, decide: string): ProjectSourceFile[] => [
   {
     path: "main.tease",
-    source: "global g = null\nglobal gs = []\nglobal box = { t: null }\nput(8)\nexit",
+    source: "global g = null\nglobal gs = []\nglobal box = { t: null }\nput(8)\ndecide()\nexit",
   },
   { path: "a.tease", source: `global function put(x) {\n  ${store}\n}` },
   { path: "b.tease", source: `global function decide {\n  ${decide}\n}` },

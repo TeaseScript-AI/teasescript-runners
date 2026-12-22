@@ -171,6 +171,8 @@ test("each step that queues the set or its plan hands each job given --data the 
           env: {
             ...process.env,
             CASES_JSON: cases,
+            // (the base's store as sx-fill finds it: --baseline is refused without one)
+            SX_FILL: what === "submit --baseline" ? "true" : "false",
             HOME: scratch,
             PATH: `${bin}:${process.env.PATH}`,
           },

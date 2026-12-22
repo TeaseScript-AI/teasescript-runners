@@ -3,6 +3,7 @@ import {
   delay,
   evaluate,
   focusSeen,
+  key,
   navigate,
   physicalClick,
   pressAt,
@@ -10,6 +11,7 @@ import {
   pressPoint,
   pressSpace,
   setViewport,
+  settled,
   touchTap,
   typeInto,
   value,
@@ -28,9 +30,9 @@ const CONTROLS =
 
 /**
  * The next trusted pointerdown and pointerup the document sees, for the message `text`, against this fixture's checks of
- * a skip gesture: at the pointerdown the gate shows, on that message, on no control; while held no scroll, wheel, cancel
- * or move over 4 px; at the pointerup, of that pointer, the down target still connected, no text selected, the gate
- * shown. `missed` names what failed; at the capture-phase pointerup it records whether `next` already shows.
+ * a skip gesture: at the pointerdown the gate shows, on that message, on no control; while held no wheel, cancel or move
+ * over 4 px; at the pointerup, of that pointer, the down target still connected, no text selected, the gate shown.
+ * `missed` names what failed; at the capture-phase pointerup it records whether `next` already shows.
  */
 const PRESS = (text, next) => `(() => {
   const press = { missed: ['no pointerdown'] };
@@ -47,7 +49,6 @@ const PRESS = (text, next) => `(() => {
     pointermove: (event) => { if (from && Math.hypot(event.clientX - from.clientX, event.clientY - from.clientY) > 4) press.missed.push('a move'); },
     pointercancel: () => { if (from) press.missed.push('a cancel'); },
     wheel: () => { if (from) press.missed.push('a wheel'); },
-    scroll: () => { if (from) press.missed.push('a scroll'); },
     pointerup: (event) => {
       if (!from || !event.isTrusted) return;
       press.nextAlreadyShown = ${gated(next)};
@@ -204,12 +205,17 @@ const HOLD_TAPS = (control) => `{
     if (how === 'drop') return resolve(null);
     let still = 0, last = '';
     const missed = (why) => resolve({ missed: why });
+    const asked = performance.now();
     const look = (frames) => {
       const control = [...document.querySelectorAll('[data-foreground-controls] button')]
         .find((button) => button.textContent.trim() === ${JSON.stringify(control)});
-      const r = control?.getBoundingClientRect();
-      const now = r ? [r.left, r.top, r.width, r.height].join() : '';
-      still = now !== '' && now === last ? still + 1 : 0;
+      if (!control) {
+        if (performance.now() - asked >= 8000) return resolve({ absent: ${JSON.stringify(control)} + ' did not come in 8 s' });
+        return requestAnimationFrame(() => look(frames));
+      }
+      const r = control.getBoundingClientRect();
+      const now = [r.left, r.top, r.width, r.height].join();
+      still = now === last ? still + 1 : 0;
       last = now;
       const under = ([, , x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
       if (!(still >= 2 && order.every((index) => under(presses[index])))) {
@@ -244,22 +250,45 @@ const HOLD_TAPS = (control) => `{
 // The guard's cleanup after a release (`pacingClickCleanupMs`, `RuntimeInteraction.vue`): a later click is owed no stop.
 const CLEANUP_MS = 2_500;
 
-/** A late click its case cannot judge (`__lateTaps`' `missed`): the case plays once more from a new session. */
-class MissedReplay extends Error {}
+/** A late click its case cannot judge (`__lateTaps`' `missed`): no observation, so it plays again (`untilJudged`). */
+export class MissedReplay extends Error {}
 
-/** Plays `cell` again from its new session after a `MissedReplay`; a second one fails as "Missed twice". */
-const againOnMiss = (cell) =>
-  cell().catch(async (error) => {
-    if (!(error instanceof MissedReplay)) throw error;
-    console.error(`${error.message}; playing the case again from a new session`);
-    await cell().catch((again) => {
-      throw again instanceof MissedReplay ? new Error(`Missed twice: ${again.message}`) : again;
-    });
-  });
+/**
+ * A case's plays at most while each misses (#7553). Misses come in runs under load: on the loaded desktop worker 123 of
+ * 179 replays missed again. There five plays left 6 and 12 of 60 runs not judged, where two plays would have failed 25
+ * and 27 cases; with four copies alone nothing missed.
+ */
+const PLAYS = 5;
 
-/** `__lateTaps(how, order)`'s answer, or `MissedReplay` for its `missed`. */
+/**
+ * Plays `cell`, each time from its new session, until one play judges, at most `plays` times. A `MissedReplay` is no
+ * observation and plays again; any other failure fails at once. Where none judged it fails as "Not judged", naming each
+ * play's miss.
+ */
+export async function untilJudged(cell, plays = PLAYS) {
+  const misses = [];
+  while (misses.length < plays) {
+    try {
+      return await cell();
+    } catch (error) {
+      if (!(error instanceof MissedReplay)) throw error;
+      misses.push(`play ${misses.length + 1}: ${error.message}`);
+      if (misses.length < plays)
+        console.error(`${error.message}; playing the case again from a new session`);
+    }
+  }
+  throw new Error(
+    `Not judged: none of ${plays} plays could observe the late click. ${misses.join("; ")}`,
+  );
+}
+
+/**
+ * `__lateTaps(how, order)`'s answer, or `MissedReplay` for its `missed` (the control not steady in 120 frames after it
+ * came, or the release past the guard's cleanup). A control that did not come in 8 s (`absent`) fails: no skip, no miss.
+ */
 async function lateTaps(cdp, how, order, what) {
   const late = await evaluate(cdp, `return window.__lateTaps('${how}', ${JSON.stringify(order)})`);
+  if (late?.absent) throw new Error(`${what}: ${late.absent} after the skip`);
   if (late?.missed) throw new MissedReplay(`${what}: a missed observation: ${late.missed}`);
   return late;
 }
@@ -292,7 +321,7 @@ const shown = (control) =>
 /**
  * The held presses' late events, in `order`, reach `control` under each press's point; each click is stopped and
  * `control` waits, unpressed (`pressed` false). With no steady hit, or the oldest release past the guard's cleanup,
- * nothing is sent and `MissedReplay` thrown.
+ * nothing is sent and `MissedReplay` thrown; where `control` never came, the case fails.
  */
 async function lateClicksStopped(cdp, { control, pressed, order = [0], what }) {
   const late = await lateTaps(cdp, "late", order, what);
@@ -315,10 +344,10 @@ const beginStopped = (what) => ({ control: "Begin", pressed: begun, what });
  * A tap that skips a reading time presses nothing else (#3089). Its click, arriving with its pointer once Begin stands
  * under the point as on the phone, leaves Begin waiting, also where another finger's press, which skips nothing, went
  * down on the message before it; a tap on Begin then presses it. Enter on the focused Begin presses it, and so does a
- * click that names no pointer. Each case with a late click plays again once after a missed replay (`againOnMiss`).
+ * click that names no pointer. Each case with a late click plays again after a missed replay (`untilJudged`).
  */
 export async function pacingSkipTapScenario(cdp, origin) {
-  await againOnMiss(async () => {
+  await untilJudged(async () => {
     await heldSkip(cdp, origin);
     await lateClicksStopped(cdp, beginStopped("The skip tap"));
     await touchTap(cdp, FOREGROUND);
@@ -326,7 +355,7 @@ export async function pacingSkipTapScenario(cdp, origin) {
   });
 
   // A second finger down on the message, once Begin stands, before the first tap's late events.
-  await againOnMiss(async () => {
+  await untilJudged(async () => {
     await heldSkip(cdp, origin);
     await evaluate(cdp, "return new Promise((resolve) => setTimeout(resolve, 400))");
     const other = await pressPoint(cdp, message("Welcome"), "Welcome");
@@ -339,7 +368,7 @@ export async function pacingSkipTapScenario(cdp, origin) {
     }
   });
 
-  await againOnMiss(async () => {
+  await untilJudged(async () => {
     await heldSkip(cdp, origin);
     const [[pointerless]] = await lateTaps(cdp, "pointerless", [0], "The pointerless click");
     if (pointerless !== "Begin")
@@ -367,17 +396,27 @@ const touch = (cdp, type, point) =>
 
 /**
  * From a new session of `skip-tap-two-gates` at the Pixel's css size, its compat events held: a point near the foot of
- * the first message, where Proceed stands once both gates are skipped.
+ * the first message, where Proceed stands once both gates are skipped. The message enters below the view, which then
+ * follows it, so its point is read once it stands in view and still (#7553).
  */
 async function twoGates(cdp, origin) {
   await setViewport(cdp, 392, 745);
   await navigate(cdp, `${origin}/player/?package=skip-tap-two-gates`);
   await touchTap(cdp, "[data-session-start]");
   await waitFor(cdp, gated("First message"), 15_000, "No first message with its gate");
-  const point = await evaluate(
+  const first = message("First message");
+  await waitFor(
     cdp,
-    `const r = ${message("First message")}.getBoundingClientRect();
-    return { x: Math.round(r.x + r.width / 2), y: Math.floor(r.bottom) - 9 };`,
+    `(${first}?.getBoundingClientRect().bottom ?? Infinity) <= innerHeight`,
+    8_000,
+    "The first message did not come into view",
+  );
+  const point = await settled(
+    cdp,
+    first,
+    "the first message",
+    `return { x: Math.round(box.x + box.width / 2), y: Math.floor(box.bottom) - 9 };`,
+    { scroll: false },
   );
   await value(cdp, HOLD_TAPS("Proceed"));
   return point;
@@ -388,14 +427,14 @@ const secondGate = gated("Another message");
  * Each skip press keeps its own guard (#3089, the design round 104488): two skip taps' late clicks, in either order,
  * both stopped at Proceed, which a fresh tap then presses. A mouse skip whose click is lost leaves its next press, held
  * past the first's cleanup time, guarded, and another finger's cancelled press leaves the mouse's late click stopped.
- * Each case plays again once after a missed replay (`againOnMiss`).
+ * Each case plays again after a missed replay (`untilJudged`).
  */
 export async function pacingSkipTwoGatesScenario(cdp, origin) {
   for (const order of [
     [0, 1],
     [1, 0],
   ]) {
-    await againOnMiss(async () => {
+    await untilJudged(async () => {
       const point = await twoGates(cdp, origin);
       await touch(cdp, "touchStart", point);
       await touch(cdp, "touchEnd");
@@ -416,7 +455,7 @@ export async function pacingSkipTwoGatesScenario(cdp, origin) {
     });
   }
 
-  await againOnMiss(async () => {
+  await untilJudged(async () => {
     const point = await twoGates(cdp, origin);
     await pressAt(cdp, point);
     await waitFor(cdp, secondGate, 8_000, "No second gate after the mouse skip");
@@ -435,7 +474,7 @@ export async function pacingSkipTwoGatesScenario(cdp, origin) {
     );
   });
 
-  await againOnMiss(async () => {
+  await untilJudged(async () => {
     const point = await twoGates(cdp, origin);
     await pressAt(cdp, point);
     await waitFor(cdp, secondGate, 8_000, "No second gate after the mouse skip");
@@ -491,4 +530,59 @@ export async function pacingSkipCameraScenario(cdp, origin) {
     "The mirror button's first click after a skip press whose click was lost did not flip the picture",
   );
   await cdp.call("Browser.resetPermissions");
+}
+
+const SCROLLER = "document.querySelector('.transcript-scroll')";
+
+/**
+ * From a new session of `pacing-skip-scroll`, a mouse press held on its gated message while `move` moves the view, then
+ * released where it went down: whether "Skipped." shows within 3 s. Fails where `move` left the view where it was, or
+ * with `still` where it moved the view.
+ */
+async function heldWhileMoved(cdp, origin, move, still = false) {
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, `${origin}/player/?package=pacing-skip-scroll`);
+  await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+  await physicalClick(cdp, "[data-session-activation] button");
+  await waitFor(
+    cdp,
+    gated("A held press skips me."),
+    15_000,
+    "No gate on the held press's message",
+  );
+  const point = await pressPoint(cdp, message("A held press skips me."), "the gated message");
+  const button = (type) =>
+    cdp.call("Input.dispatchMouseEvent", {
+      type,
+      x: point.x,
+      y: point.y,
+      button: "left",
+      clickCount: 1,
+    });
+  const before = await value(cdp, `${SCROLLER}.scrollTop`);
+  await button("mousePressed");
+  await move();
+  await delay(300);
+  if (((await value(cdp, `${SCROLLER}.scrollTop`)) === before) !== still)
+    throw new Error(`The view ${still ? "moved" : "did not move"} while the press was held`);
+  await button("mouseReleased");
+  for (let waited = 0; waited < 3_000; waited += 100) {
+    if (await value(cdp, `!!${message("Skipped.")}`)) return true;
+    await delay(100);
+  }
+  return false;
+}
+
+/**
+ * A press held on a gated message skips it at its release while the conversation scrolls by itself, as it does to
+ * follow a message that entered, and does not where the player moves the view with a conversation key (#7641); a key
+ * that cannot move the view, End at the conversation's end, leaves it a skip.
+ */
+export async function pacingSkipScrollScenario(cdp, origin) {
+  if (!(await heldWhileMoved(cdp, origin, () => evaluate(cdp, `${SCROLLER}.scrollTop -= 40`))))
+    throw new Error("A press held while the conversation scrolled by itself did not skip");
+  if (await heldWhileMoved(cdp, origin, () => key(cdp, "PageUp")))
+    throw new Error("A press held while a key moved the conversation skipped");
+  if (!(await heldWhileMoved(cdp, origin, () => key(cdp, "End"), true)))
+    throw new Error("A press held while End left the conversation at its end did not skip");
 }

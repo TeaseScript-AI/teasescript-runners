@@ -31,7 +31,8 @@ export interface DiagnosticCodeInfo {
   readonly owners: readonly [DiagnosticOwner, ...DiagnosticOwner[]];
   /**
    * The severities that the code is reported with: one, or both for a rule that is an error where the compiler proves
-   * the problem and a warning where the script checks it when it runs.
+   * the problem and a warning where the script checks it when it runs, or where V30 makes a case a warning (TSV039's
+   * literal `null` or blank prefill).
    */
   readonly severities: readonly [DiagnosticSeverity, ...DiagnosticSeverity[]];
   /** A short title, as the code's row in its document shows it. */
@@ -266,7 +267,7 @@ export const DIAGNOSTIC_CODES = {
     },
   },
   TSV038: entry(["type checker"], "error", "Invalid storage key", DOCS.values),
-  TSV039: entry(["type checker"], "error", "Invalid prefill", DOCS.values),
+  TSV039: entry(["type checker"], ["error", "warning"], "Invalid prefill", DOCS.values),
   TSV040: entry(["type checker"], "error", "List where text is shown", DOCS.values),
   TSV041: {
     ...entry(["type checker", "runtime"], ["error", "warning"], "Type mismatch", DOCS.values),

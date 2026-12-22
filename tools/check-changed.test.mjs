@@ -140,6 +140,10 @@ test("--quick --commit checks that commit, not HEAD, in a temporary worktree and
     const result = quick("--commit", "feature", "--base", "main");
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
     assert.match(result.stdout, /^ok em dashes /mu);
+    assert.match(
+      result.stdout,
+      /^run the commands below in a checkout of [\da-f]{40}, not in this one\nnot run /mu,
+    );
     assert.equal(worktrees(), 1, "only the repository's own worktree is left");
     assert.deepEqual(leftovers(), before);
     for (const args of [
@@ -222,7 +226,7 @@ test("a signal during --merged stops the checks and removes the worktree; more d
         const last = output.trimEnd().split("\n").at(-1);
         assert.match(
           last,
-          /^check-changed: ran: [^;]*; failed: [^;]*; not run: (?:[^;]+, )?oxlint, (?:[^;]+, )?the compiled test suite \(CI runs it\)$/u,
+          /^check-changed: ran: [^;]*; failed: [^;]*; not run: (?:[^;]+, )?oxlint, (?:[^;]+, )?the compiled test suite \(CI runs it only at the landing\)$/u,
           `${more ? "more signals" : "one signal"}: ${output}`,
         );
         assert.equal(output.split(last).length, 2, output);
@@ -444,7 +448,7 @@ test("its last line names what ran, what failed, and what it did not run: the ch
         "check-changed: ran: diff --check, merge commits, format, oxlint, comments, imports list, knip, doc links, imports, readme paths, baseline inputs, player readers, pin suites, pin-suite rules, tsc, test:lint; " +
           `failed: ${fails ? "pin suites" : "none"}; ` +
           "not run: test:families, typecheck:player, lint:design, test:verification, format:check, " +
-          "test:lint:design, the compiled test suite (CI runs it)",
+          "test:lint:design, the compiled test suite (CI runs it only at the landing)",
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -498,7 +502,7 @@ test(
     const last =
       "check-changed: ran: diff --check, merge commits, format, oxlint, comments, imports list, knip, doc links, imports, readme paths, baseline inputs, player readers, pin suites, pin-suite rules, tsc, test:lint; " +
       "failed: pin suites; not run: test:families, typecheck:player, lint:design, test:verification, " +
-      "format:check, test:lint:design, the compiled test suite (CI runs it)";
+      "format:check, test:lint:design, the compiled test suite (CI runs it only at the landing)";
     const at = result.stdout + result.stderr;
     assert.deepEqual([result.code, result.signal], [1, null], at);
     assert.ok(result.stdout.endsWith(`\n${last}\n`), at);
@@ -652,9 +656,14 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     ]);
     assert.match(
       notRun[3],
-      /^not run comment forecasts' cross-file rules \(.+\): node tools\/oxlint\/run\.mjs --checks comment-forecasts$/u,
+      /^not run comment forecasts' cross-file rules \(.+\): (?:sx-job submit .* --worktree-onto [0-9a-f]{40} -- bash -c 'cd "\$SX_CHECKOUT" && )?node tools\/oxlint\/run\.mjs --checks comment-forecasts'?$/u,
     );
-    assert.equal(notRun.length, 4, passing.stdout);
+    assert.equal(
+      notRun[4],
+      "not run the compiled test suite (CI runs it only at the landing): pnpm run --silent build:focused && " +
+        "node tools/test-output-filter.mjs",
+    );
+    assert.equal(notRun.length, 5, passing.stdout);
     assert.ok(
       details.some((line) => line.startsWith("ok tools readme ")),
       passing.stdout,
@@ -668,7 +677,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.match(
       lines.at(-1),
       new RegExp(
-        `^check-changed --quick: ${count("ok")} ok, ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\), failed: none; not run: test:lint, test:verification, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it\\) \\(`,
+        `^check-changed --quick: ${count("ok")} ok, ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\), failed: none; not run: test:lint, test:verification, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
         "u",
       ),
     );

@@ -104,6 +104,11 @@ checker, lowering, plan, runtime and editor cannot drift apart.
   ([completion policy](../CODE-EDITOR.md#accepted-first-standard-library-poc-tooling)).
 - When a second fix for the same kind of case is needed in one area, look for the shared cause before
   patching again (see [Review convergence](#review-convergence)).
+- When a new kind of something (a statement form, a timer variant, a check kind) has to be handled in several places,
+  those places read it from one list, and the code is built so that a place that forgets the new kind fails the
+  TypeScript type check, as the merge safeguard in `src/type-inference/core/check-result/invocation-checks.ts` does. A
+  builder who adds a kind then hears from the compiler where it is still missing, before a review has to find it (owner,
+  2026-12-19).
 
 ### Rules over an open set
 
@@ -442,9 +447,9 @@ The four rules below hold for the code review; the test review, the UI design re
   2026-11-28). A test review is not a review round: it has no score column and no place in the `Rounds: N` line.
   Purpose: the owner sees how a change's scores develop per round and how the models differ, each judging as it does; a
   score decides nothing. The worker monitor's Counters tab reads the body's last `Rounds: N` line (`Rounds: 0` for a
-  change merged without review), and CI refuses a pull request into `main` without one. A pull request whose title
-  begins `WIP:` carries its rounds' comments without a CI run (CI fails it at once); remove the prefix, then close and
-  reopen it to run the check.
+  change merged without review), and the landing refuses a listed change without one, as CI does a ready pull request
+  into `main`. A pull request whose title begins `WIP:` carries its rounds' comments without a CI run (CI fails it at
+  once) and lands as it is.
 
 **The pull request body.** A review judges the code; of the body it checks only what it says about the code. A finding
 about the body alone (a sentence, a figure's form or citation, a ledger that belongs in an evidence file) the builder

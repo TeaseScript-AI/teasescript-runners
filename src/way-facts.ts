@@ -17,6 +17,12 @@ export interface WayFacts {
   readonly paths: ReadonlyMap<Statement, readonly boolean[]>;
   /** For `and`, `or`, and `otherwise`, by place: whether the right side may run, and whether it may be skipped. */
   readonly operands: ReadonlyMap<string, readonly boolean[]>;
+  /**
+   * The statements of a statement list that cannot run by ADR 0021 rule 1.11's list (`CoreProgram.mayRun`), by place
+   * (`placeKey`), which the warning for code that never runs (TSV065) reports also where the plan's ways reach them:
+   * the list decides a condition beyond its literals and types (a comparison of literals, a switch).
+   */
+  readonly cannotRun: ReadonlySet<string>;
 }
 
 /** The key of a place in the source: its file and the offsets of its span. */
@@ -115,5 +121,10 @@ export class DeadWays {
   /** Whether the right side of the `and`, `or`, or `otherwise` at `span` of file `file` never runs. */
   public skipsRight(file: number, span: SourceSpan | PlanSourceLocation): boolean {
     return this.facts.operands.get(placeKey(file, span))?.[0] === false;
+  }
+
+  /** Whether rule 1.11's list says the statement at `span` of file `file` cannot run (`WayFacts.cannotRun`). */
+  public cannotRun(file: number, span: SourceSpan): boolean {
+    return this.facts.cannotRun.has(placeKey(file, span));
   }
 }

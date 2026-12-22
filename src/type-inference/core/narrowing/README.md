@@ -34,7 +34,7 @@ written (`syntaxNodes`, `src/parser/syntax-nodes.ts`), before reach or outcome, 
 comparison's and `switch` subject's root. No production reader asks it yet.
 
 Entry points: `GuardIndex.narrowing` and `GuardIndex.narrowings` (`../indexes/guards.ts`) make the index and the pass's
-queries; `../values.ts` reads `narrowedItems` and `selectionLinks`. The proof query (`provedAllowed`,
+queries; `../values.ts` reads `narrowedItems`. The proof query (`provedAllowed`,
 `proof-query.ts`) reads `NarrowingProofs` and `selectionStoreKeys`, and the binding a read's chain takes its narrowing by
 (`Values.stableBinding`). `provedFits` (`../consumers/reports/proved.ts`) asks it, and after the analysis a
 conversion's operand (`Answers.provedAllowed`, `../check-result/conversion-operands.ts`). Where no part of a read's
