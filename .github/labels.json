@@ -1,0 +1,102 @@
+[
+  {
+    "name": "area:compiler",
+    "color": "5319e7",
+    "description": "Checking and compiling existing source: parser, type checker, diagnostics, plan"
+  },
+  {
+    "name": "area:editor",
+    "color": "fbca04",
+    "description": "The Writer's Den: writing Tease source and language help while editing"
+  },
+  {
+    "name": "area:language",
+    "color": "b60205",
+    "description": "What TeaseScript means: syntax, specification (V30), language ADRs, new constructs"
+  },
+  {
+    "name": "area:playroom",
+    "color": "1d76db",
+    "description": "The Playroom: what a player sees and controls while playing a Tease"
+  },
+  {
+    "name": "area:runtime",
+    "color": "0e8a16",
+    "description": "The engine that runs a compiled Tease, and its resumable state and checkpoints"
+  },
+  {
+    "name": "area:tooling",
+    "color": "bfd4f2",
+    "description": "Developing and delivering the project: CI, Node, build, test and measurement tools"
+  },
+  {
+    "name": "area:website",
+    "color": "c2e0c6",
+    "description": "The main site and shared services: accounts, catalog, publishing, data API, tease ids"
+  },
+  {
+    "name": "bug",
+    "color": "d73a4a",
+    "description": "Something works differently than it should; set by the Bug form."
+  },
+  {
+    "name": "decision",
+    "color": "d876e3",
+    "description": "A question the owner must decide; set by the Decision form."
+  },
+  {
+    "name": "feature",
+    "color": "a2eeef",
+    "description": "Something new the product should do; set by the Feature form."
+  },
+  {
+    "name": "friction",
+    "color": "c5def5",
+    "description": "A filed friction line; first line of the body: Friction class: <class> (docs/FRICTION.md)"
+  },
+  {
+    "name": "in progress",
+    "color": "0e8a16",
+    "description": "An agent is working on it."
+  },
+  {
+    "name": "needs triage",
+    "color": "c5c5c5",
+    "description": "New; no coordinator has taken it yet."
+  },
+  {
+    "name": "owner: blocking",
+    "color": "b60205",
+    "description": "An undecided question waits for the owner; work waits on it."
+  },
+  {
+    "name": "owner: input",
+    "color": "fbca04",
+    "description": "An undecided question waits for the owner; no work waits on it."
+  },
+  {
+    "name": "owner: parked",
+    "color": "d4c5f9",
+    "description": "Beside owner: blocking or owner: input: the owner has parked the question (not now)."
+  },
+  {
+    "name": "spare capacity",
+    "color": "8250df",
+    "description": "Must be done, can wait: ready, no owner input, at most negligibly more expensive later."
+  },
+  {
+    "name": "task",
+    "color": "0052cc",
+    "description": "Planned work that is neither a bug fix nor a new feature; set by the Task form."
+  },
+  {
+    "name": "type-checker:phase-1",
+    "color": "0e8a16",
+    "description": "On the issue whose change makes a form that V30 calls valid compile, with its checks and V30's warning."
+  },
+  {
+    "name": "type-checker:phase-2",
+    "color": "1d76db",
+    "description": "On its follow-up, which moves that check into the checker."
+  }
+]

@@ -1,0 +1,6 @@
+function outer(xs) {
+  let first = inner(xs, 0)
+  return inner(xs, first)
+}
+let r = outer([5, 1])
+exit

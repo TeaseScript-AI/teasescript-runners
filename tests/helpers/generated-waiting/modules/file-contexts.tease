@@ -1,0 +1,13 @@
+function digest(file: string, note: string = toJson([file])) {
+  let hash = hashFile(file)
+  say note, instant
+  return hash
+}
+let photo = fileFromBase64("iVBORw0KGgoAAAANSUhEUg==", default: "")
+repeat 2 {
+  let data = fileToBase64(photo)
+  let d = digest(photo)
+  say data, instant
+  say d, instant
+}
+exit

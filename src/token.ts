@@ -1,0 +1,110 @@
+import { createSourceSpan, type SourceSpan } from "./source.js";
+
+export const TokenKind = {
+  Identifier: "identifier",
+  NumberLiteral: "numberLiteral",
+  StringStart: "stringStart",
+  StringText: "stringText",
+  InterpolationStart: "interpolationStart",
+  InterpolationEnd: "interpolationEnd",
+  StringEnd: "stringEnd",
+  RegexLiteral: "regexLiteral",
+
+  KeywordSpeaker: "keywordSpeaker",
+  KeywordSay: "keywordSay",
+  KeywordWait: "keywordWait",
+  KeywordAs: "keywordAs",
+  KeywordExit: "keywordExit",
+  KeywordLet: "keywordLet",
+  KeywordIf: "keywordIf",
+  KeywordElse: "keywordElse",
+  KeywordTrue: "keywordTrue",
+  KeywordFalse: "keywordFalse",
+  KeywordNull: "keywordNull",
+  KeywordNot: "keywordNot",
+  KeywordAnd: "keywordAnd",
+  KeywordOr: "keywordOr",
+  KeywordSet: "keywordSet",
+  KeywordRepeat: "keywordRepeat",
+  KeywordFor: "keywordFor",
+  KeywordIn: "keywordIn",
+  KeywordWhile: "keywordWhile",
+  KeywordBreak: "keywordBreak",
+  KeywordContinue: "keywordContinue",
+  KeywordFunction: "keywordFunction",
+  KeywordReturn: "keywordReturn",
+  KeywordIs: "keywordIs",
+  KeywordOtherwise: "keywordOtherwise",
+
+  LeftBrace: "leftBrace",
+  RightBrace: "rightBrace",
+  LeftBracket: "leftBracket",
+  RightBracket: "rightBracket",
+  LeftParenthesis: "leftParenthesis",
+  RightParenthesis: "rightParenthesis",
+  Colon: "colon",
+  Comma: "comma",
+  Dot: "dot",
+  RangeExclusive: "rangeExclusive",
+  RangeInclusive: "rangeInclusive",
+  Question: "question",
+  Pipe: "pipe",
+  Ampersand: "ampersand",
+  Plus: "plus",
+  Minus: "minus",
+  PlusEqual: "plusEqual",
+  MinusEqual: "minusEqual",
+  Star: "star",
+  Slash: "slash",
+  Percent: "percent",
+  Equal: "equal",
+  EqualEqual: "equalEqual",
+  Bang: "bang",
+  BangEqual: "bangEqual",
+  Less: "less",
+  LessEqual: "lessEqual",
+  Greater: "greater",
+  GreaterEqual: "greaterEqual",
+  Newline: "newline",
+  EndOfFile: "endOfFile",
+} as const;
+
+export type TokenKind = (typeof TokenKind)[keyof typeof TokenKind];
+
+/**
+ * A regex literal's value is its pattern, the text between its slashes, and its flags follow the closing slash. A
+ * literal without a closing slash, which the lexer reports, has a lexeme of only `/` and its pattern.
+ */
+type TokenWithValueKind =
+  | typeof TokenKind.Identifier
+  | typeof TokenKind.NumberLiteral
+  | typeof TokenKind.StringText
+  | typeof TokenKind.RegexLiteral;
+
+type TokenWithoutValueKind = Exclude<TokenKind, TokenWithValueKind>;
+
+interface TokenBase {
+  readonly lexeme: string;
+  readonly span: SourceSpan;
+}
+
+interface TokenWithValue extends TokenBase {
+  readonly kind: TokenWithValueKind;
+  readonly value: string;
+}
+
+interface TokenWithoutValue extends TokenBase {
+  readonly kind: TokenWithoutValueKind;
+}
+
+export type Token = TokenWithValue | TokenWithoutValue;
+
+export function createToken(token: Token): Token {
+  const span = createSourceSpan(token.span.start, token.span.end);
+
+  if ("value" in token) {
+    return Object.freeze({ kind: token.kind, lexeme: token.lexeme, value: token.value, span });
+  }
+
+  return Object.freeze({ kind: token.kind, lexeme: token.lexeme, span });
+}

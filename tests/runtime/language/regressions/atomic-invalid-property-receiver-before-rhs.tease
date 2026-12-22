@@ -1,0 +1,4 @@
+let receiver = identity(1)
+let rhs = [90]
+receiver.count = rhs.removeFirst() + randomInteger(1..4)
+exit

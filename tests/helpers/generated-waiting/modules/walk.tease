@@ -1,0 +1,8 @@
+function walk(items) {
+  for item in items {
+    wait 1 s
+  }
+}
+walk(["a", "b"])
+wait 1 s
+exit

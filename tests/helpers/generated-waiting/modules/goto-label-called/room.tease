@@ -1,0 +1,7 @@
+label again
+visits = visits + 1
+wait 1 s
+if visits < 2 {
+  goto again
+}
+end

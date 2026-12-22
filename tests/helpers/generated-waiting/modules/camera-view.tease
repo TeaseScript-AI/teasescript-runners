@@ -1,0 +1,9 @@
+let v = showCamera
+wait 1 s
+say v, instant
+v.placement = "stage"
+say v.placement, instant
+hideCamera
+v.placement = "window"
+say v, instant
+exit

@@ -1,0 +1,11 @@
+let a = playAudio async repeat "a.mp3"
+let b = playAudio async repeat "b.mp3"
+let short = playAudio async "short.mp3"
+let film = playVideo async repeat "film.mp4"
+b.pause()
+wait 20 s
+stopAudio
+say "${a.state} ${b.state} ${short.state} ${film.state}"
+showImage "room.png"
+say "${film.state}"
+exit

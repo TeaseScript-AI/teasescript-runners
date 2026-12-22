@@ -1,0 +1,14 @@
+function make {
+    timer(duration: 150 ms, async: true, persist: true) {
+        timer async 800 ms
+    }
+    timer(duration: 300 ms, async: true, persist: true) {
+        goto back
+    }
+}
+let x = timer async 0 ms
+make()
+end
+label back
+wait 1000 ms
+exit

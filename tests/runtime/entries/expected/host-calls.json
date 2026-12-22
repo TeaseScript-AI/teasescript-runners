@@ -1,0 +1,169 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/host-calls.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":{"kind":"list","items":[1,"two"]}}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a host function is called with one frozen record of the arguments, as today's": [
+{"source": "say hostThing(hostValue, scale: 2), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1,"two"]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[[{\"kind\":\"list\",\"items\":[1,\"two\"]}],{\"scale\":2}]","spans":[],"ending":""}]}],"visibleText":"[[{\"kind\":\"list\",\"items\":[1,\"two\"]}],{\"scale\":2}]"},"text":"[[{\"kind\":\"list\",\"items\":[1,\"two\"]}],{\"scale\":2}]","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":43,"line":0,"column":43}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":44,"line":1,"column":0},"end":{"offset":48,"line":1,"column":4}}}
+], "changed": {
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"what a host function returns that a script cannot hold fails as today's": [
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $ is not a JSON-safe runtime value. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $ is not a JSON-safe runtime value. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $.items[0] contains a cyclic runtime value. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $.items[0] contains a cyclic runtime value. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR031","message":"The built-in function 'hostThing' returned a value that a script cannot hold: A value contains itself. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR031","message":"The built-in function 'hostThing' returned a value that a script cannot hold: A value contains itself. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $ contains a malformed speaker reference. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR013","message":"The built-in function 'hostThing' returned a value that a script cannot hold: $ contains a malformed speaker reference. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR013","message":"The built-in function 'hostThing' returned a value that contains a speaker. Only the engine creates speakers, so a built-in cannot return one. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR013","message":"The built-in function 'hostThing' returned a value that contains a speaker. Only the engine creates speakers, so a built-in cannot return one. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []}
+],
+"a host function's own failure is TSR012 with its message, as today's": [
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR012","message":"The built-in function 'hostThing' failed: the device is offline. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR012","message":"The built-in function 'hostThing' failed: the device is offline. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR012","message":"The built-in function 'hostThing' failed: plain. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR012","message":"The built-in function 'hostThing' failed: plain. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR012","message":"The built-in function 'hostThing' failed: The range is empty. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR012","message":"The built-in function 'hostThing' failed: The range is empty. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []}
+],
+"an argument a later one changes reaches the function as it was evaluated, as today's": [
+{"source": "say hostThing(hostValue, hostValue.add(2)), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[{\"kind\":\"list\",\"items\":[1]},null]","spans":[],"ending":""}]}],"visibleText":"[{\"kind\":\"list\",\"items\":[1]},null]"},"text":"[{\"kind\":\"list\",\"items\":[1]},null]","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":56,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1,2]}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"the host's functions are read once when the session starts, as today's session reads them": [
+{"source": "say hostThing(hostValue), instant\nsay hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":33,"line":0,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":34,"line":1,"column":0},"end":{"offset":67,"line":1,"column":33}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":68,"line":2,"column":0},"end":{"offset":72,"line":2,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a host function the host does not give is TSR011 at its name, as today's": [
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR011","message":"'hostThing' is not a function the Playroom provides, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR011","message":"'hostThing' is not a function the Playroom provides, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+}}
+], "variables": []},
+{"source": "say hostThing(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":4,"hostThing":7}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR011","message":"'hostThing' is 7, not a function, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":4},{"name":"hostThing","value":7}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR011","message":"'hostThing' is 7, not a function, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+}}
+], "variables": []}
+],
+"a top-level variable read or set before its let fails as today's": [
+{"source": "function show {\n  say later, instant\n}\nshow()\nlet later = 1\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"show","callSiteSpan":{"start":{"offset":39,"line":3,"column":0},"end":{"offset":45,"line":3,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'later' has no value yet: its 'let later' has not run. Give later a value before it is used.","path":"main.tease","span":{"start":{"offset":22,"line":1,"column":6},"end":{"offset":27,"line":1,"column":11}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'later' has no value yet: its 'let later' has not run. Give later a value before it is used.","path":"main.tease","span":{"start":{"offset":22,"line":1,"column":6},"end":{"offset":27,"line":1,"column":11}}}
+}}
+], "variables": []},
+{"source": "function show {\n  later = 2\n}\nshow()\nlet later = 1\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"show","callSiteSpan":{"start":{"offset":30,"line":3,"column":0},"end":{"offset":36,"line":3,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'later' has no value yet: its 'let later' has not run. Give later a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":23,"line":1,"column":7}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'later' has no value yet: its 'let later' has not run. Give later a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":23,"line":1,"column":7}}}
+}}
+], "variables": []}
+]
+}
+}

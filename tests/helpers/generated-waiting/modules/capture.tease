@@ -1,0 +1,10 @@
+global b: string? = null
+showCamera
+let a = takePhoto()
+say a, instant
+showCamera stage
+b = takePhoto(tags: ["bedroom", "punishment: 4"])
+takePhoto()
+hideCamera
+hideCamera
+exit

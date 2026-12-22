@@ -1,0 +1,11 @@
+speaker dom {
+  names: ["a", "b", "c"]
+  pace: 1 s
+}
+speaker dom
+say dom.names.removeLast(), dom.pace
+say toJson(dom, files: false), instant
+wait 1 s
+dom.pace = dom.pace * -1
+say dom.names.removeLast(), dom.pace
+exit

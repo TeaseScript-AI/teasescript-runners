@@ -1,0 +1,2 @@
+# The accepted record's entries and index lines are only appended, so Git joins two branches' additions (#5350).
+docs/specifications/type-inference-accepted-record/*.md merge=union

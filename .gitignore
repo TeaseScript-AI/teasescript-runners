@@ -1,0 +1,14 @@
+node_modules
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.playwright-cli/
+__pycache__/
+*.py[cod]
+.playground-tls/
+# the waiting-list check's probe configuration (tools/oxlint/check-waiting-overrides.mjs), removed after each run
+/.oxlintrc.probe-*.json

@@ -1,0 +1,7 @@
+let t = timer async 1 s {
+    wait 500 ms
+    say "tick", instant
+}
+save 1 as "seen"
+say "saved", instant
+exit

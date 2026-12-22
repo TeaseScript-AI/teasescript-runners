@@ -1,0 +1,14 @@
+let m = playAudio async "a.mp3" {
+    at 1 s {
+        timer async 500 ms {
+            say "timer ${m.position}", instant
+        }
+        wait 5 s
+        say "cue ${m.state}", instant
+    }
+}
+let tick = playAudio async repeat "tick.mp3" {
+    say "tick", instant
+}
+wait 10 s
+exit

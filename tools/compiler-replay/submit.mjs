@@ -1,0 +1,864 @@
+// `submit` queues the set (`tests/families/plans.mjs corpus`, 16 shards, two trees) as `<prefix>-set` and every area
+// (`tests/families/run.mjs`) as `<prefix>-areas`: the areas are the folders of `tests/families` that hold a generator
+// and the fixture folder `tools/corpus/fixture`, as `baselines.mjs` takes them, each passed by its folder; copies at
+// `--memory 6144` on both trees. `--baseline` runs the areas against the base's stored runs (`--needs-baseline`,
+// `~/work/baselines/<base's baseline name, baselineNameOf>/<area>`, at the baseline's heap); the set always runs two
+// trees. With `--baseline` it also stores the head's runs in `$SX_OUT/head-store` (`run.mjs --baseline --store`), as
+// the replay runs them (capped or full, below; `--store` marks a landing's or the daily replay), for `sx-fill adopt`
+// (the queue's side) to take as a baseline at a landing: first one job
+// (`<prefix>-head-seed`) seeds the head's baseline (`baselines.mjs seed`: its MANIFEST naming the build, every area's
+// PLAN), and each area job adopts that seed (`--in-result seed=<its id>`, `import`, `compiled`) before it stores its
+// shard, as `baseline.sh compute` does, so that every job's MANIFEST and PLANs are the seed's. Each area runs by the
+// base baseline's PLAN where its folder is on this machine (else `shardsOf`'s count), its count of shards (refused
+// where the seed plans another) and its shards as the PLAN shares them (`planBins`), never by recorded seconds; it prints each PLAN shard's seconds
+// by the recorded costs and refuses one past the job's limit. Otherwise an area is shared out by its sources' recorded
+// seconds (#2272, `tests/families/split.mjs`): from the `--work` records under `--costs` (a campaign's results folder)
+// or else the base's baseline fill (`~/jobs/results/baseline/fill-<the base's baseline name, 9 digits>`) and, for each
+// area it times none of, an areas campaign's at the sizes asked (`campaign-records.mjs`: the landing replay whose
+// head store became the base's baseline, else the newest; #5429), each folder printed with its areas, a costs file
+// is made and kept by its sha256 in `~/work/replay-costs/`; each area it holds runs `countOf`'s count of shards for
+// `--target` seconds a shard (900 unless given) with `--split` by that file (`--in costs.json`). First the plan job
+// (`<prefix>-plan`, `planSubmission`) writes the replay's plan, which every shard reads and runs only as its slot
+// (`--plan`, #3304); then every shard is queued in one `sx-job submit-batch`, the areas' shards longest first by
+// `countOf`'s estimate, and each of the areas' shards asks one `--mem` (`FIRST_RUN_MEM`'s). The costs
+// are an estimate, never coverage: every record the decoder reads (`frames.mjs`) counts, each read once, and one it
+// refuses or that cannot be read (cut short, a fill still running) is named and not counted. An area's count of shards,
+// their order and the limit's check are all estimated over this checkout's places of the area (`assignedOf`; the head's
+// own are shared out in its job): a measured source at what the costs file gives it (its seconds, or below `split.mjs`'
+// `KEPT_MS` its area's short mean) and every other at the area's `rest` mean, the count of those printed; an area whose
+// generators need this tree's build (the fixture's) where there is none, over the costs file's places of it; an area no
+// record measures, or where none is found, runs 16 shards by index, as it prints. A shard whose estimate exceeds
+// each job's time limit (`LIMIT`) is refused (2) before anything is queued. The prefix defaults to `replay-<head>`;
+// `--priority` sets every job's level (`sx-job submit --priority`); without it, `--store` queues them at `landing`, the
+// queue's level for the landing replay, one owner's at a time (its `README.md`). It prints each area's count of
+// shards, the count of jobs before it queues them (`--dry` too) and each job's id. Each area and set job ends with the
+// facts step (`factsStep`), which leaves the job its comparison's exit status, 0 where that is 1 for what differs alone
+// (`resultEnding`); a head tree without the step leaves its sources without facts.
+// A `--baseline` replay runs capped (#5829: `run.mjs --capped`, up to 256, no case of `copies`' heap shards, whose
+// jobs are not queued, and none of the runs `tests/families/daily-runs.json` names, #7282), its head stored as a capped
+// store and its jobs needing the base's store of either kind
+// (`--needs-baseline … --capped`), unless it is given `--full-sizes`, or `--store` without `--capped`: the daily full
+// run, which needs the full store and stores one.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  costsHash,
+  costsOf,
+  countOf,
+  msOf,
+  parseCosts,
+  workRecordsIn,
+} from "../../tests/families/split.mjs";
+import { decodeBytes } from "../../tests/families/frames.mjs";
+import {
+  APART,
+  apartOf,
+  areaShards,
+  cappedRun,
+  planBins,
+  shardsOf,
+} from "../../tests/families/baselines.mjs";
+import { SIZE_CAP, generatorsOf, placeOf, placesOf } from "../../tests/families/sources.mjs";
+import { campaignRecords } from "./campaign-records.mjs";
+import {
+  FIRST_RUN_MEM,
+  ROOT,
+  SHARDS,
+  Usage,
+  usage,
+  areasOf,
+  git,
+  gitIn,
+  familiesTree,
+  baselineNameOf,
+  casesExport,
+  casesFile,
+  inTemporaryFolder,
+  queue,
+  quoted,
+} from "./common.mjs";
+
+/** The seconds an area's shard is sized for where its sources' seconds are recorded (#2272). */
+const TARGET = 900;
+/** Each job's time limit, as the queue takes it and in seconds. */
+const LIMIT = { text: "5h", seconds: 5 * 3600 };
+/** The seconds of each job's limit `facts.mjs` leaves to the rest of the job (#2729). */
+const FACTS_MARGIN = 900;
+
+/**
+ * The facts step a comparison job ends with (`facts.mjs`, #2729), `--within` the seconds the job's limit leaves after
+ * its comparison (bash's `SECONDS`) less `FACTS_MARGIN`, its status `$f`; then `ending` and the comparison's exit status
+ * `$rc`. The limit is the one the queue runs the command under (`SX_TIMEOUT`, which `sx-job timeout` may have
+ * shortened before the job started), else `LIMIT`.
+ */
+const factsStep = (facts, kind, record, base, options, ending) =>
+  `w=$((\${SX_TIMEOUT:-${LIMIT.seconds}} - ${FACTS_MARGIN} - SECONDS)); ` +
+  `${facts} ${kind} "${record}" --head "$SX_TREE_head" ${base}${options}` +
+  ` --within "$w" --out "$SX_OUT/facts.jsonl" > "$SX_OUT/facts.log" 2>&1 < /dev/null; f=$?; ${ending}exit $rc`;
+
+/**
+ * `factsStep`'s budget, and the one jobs submitted before it wrote (at most the seconds their comparison took): it sets
+ * only how long the step may run, so a job's script read without it (`rerun-shard`) is the same shard either way.
+ */
+export const FACTS_BUDGET =
+  /w=\$\(\([^()]*\)\);(?: \[ "\$w" -gt "\$SECONDS" \] && w=\$SECONDS;)? /gu;
+
+const SUMMARY_HOLDS = [
+  'const fs = require("fs"); const [file, key, may, facts] = process.argv.slice(1);',
+  'const lines = (at) => fs.readFileSync(at, "utf8").split("\\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));',
+  'const failed = (v) => v !== null && typeof v === "object" && (Object.hasOwn(v, "failed") || v.result === "failed" || Object.values(v).some(failed));',
+  'const counts = (v, at) => typeof v === "number" ? [[at, v]] : v !== null && typeof v === "object" ? Object.entries(v).flatMap(([k, w]) => counts(w, at === "" ? k : at + "." + k)) : [];',
+  "const summary = lines(file).at(-1);",
+  'const apart = summary[key] !== undefined && counts(summary, "").every(([at, n]) => n === 0 || may.split(",").includes(at));',
+  "process.exit(apart && !(facts !== undefined && fs.existsSync(facts) && lines(facts).some(failed)) ? 0 : 1);",
+].join(" ");
+
+/**
+ * Each runner's summary fields that may be non-zero where its 1 says only what differs: its difference counts, its totals
+ * and settings, and counts its exit does not read (`run.mjs`, `plans.mjs`, `packages.mjs`' summaries). Every other number,
+ * one a runner adds later included, must be 0.
+ */
+export const MAY_COUNT = {
+  area:
+    "differences,generators,sources,runs,modes,units,timeout,memory,heapLimit,nodeOptions.heapLimit,unparsed," +
+    "unansweredAlike,nearCap.base,nearCap.head,retried",
+  set: "differing,workOnly,unitsMoved,unitsUp,publication,questions,sources,resumed,runs,units,timeout,seconds",
+  packages: "differing,sources,timeout,memory",
+};
+
+/**
+ * Sets a comparison job's `$rc` 1 to 0 where its runner left its summary (`log`'s last JSON line, holding `key`, as
+ * `results.mjs` reads it) with every number not in `MAY_COUNT` 0, and its facts step `$f` neither ended by a signal nor
+ * recorded a failure in `facts` (a child killed or past its limits): the 1 says only what differs. Any other 1 stays.
+ */
+export const resultEnding = (log, key, facts = "") =>
+  `if [ $rc -eq 1 ] && [ "\${f:-0}" -lt 128 ] && ` +
+  `node -e '${SUMMARY_HOLDS}' "${log}" ${key} ${MAY_COUNT[key]}${facts && ` "${facts}"`} 2> /dev/null; then rc=0; fi; `;
+
+const countFor = (name, split, stored) =>
+  (stored === undefined ? split?.areas[name]?.count : undefined) ?? stored?.shards[name] ?? SHARDS;
+
+/** The count of an area's shards queued: a capped replay's leaves its apart ones out, the last (`stored.kept`). */
+const keptFor = (name, split, stored) => stored?.kept?.[name] ?? countFor(name, split, stored);
+
+/**
+ * Where the checkout `root`'s `tests/families/` is not the head's, tracked, untracked and ignored files alike, its first
+ * file that differs, as "<file> differs" (or "is not in it", "is missing here"); else undefined.
+ */
+export function familiesDiffer(head, root = ROOT) {
+  const folder = path.join("tests", "families");
+  const [first] = gitIn(root, "diff", "--name-status", head, familiesTree(head, root), "--", folder)
+    .split("\n")
+    .filter(Boolean);
+  if (first === undefined) return undefined;
+  const [status, file] = first.split("\t");
+  return `${file} ${{ A: "is not in it", D: "is missing here" }[status] ?? "differs"}`;
+}
+
+/**
+ * Refuses (a `Usage`) where this checkout's `tests/families/` is not the head's (`familiesDiffer`): a stored replay's
+ * submission and its reruns read the areas' generators here, its plan and seed jobs at the head (#5829).
+ */
+export function familiesAtHead(head) {
+  const differs = familiesDiffer(head);
+  if (differs !== undefined)
+    throw new Usage(
+      `a stored replay reads this checkout's tests/families/, which is not ${head}'s (${differs}): run from a ` +
+        `checkout whose tests/families/ is the head's`,
+    );
+}
+
+/**
+ * The count of the first shards of the area `name` (its `folder`, of `count` shards) a capped replay runs, its apart ones
+ * left out (`apartOf`, over every size), read in this checkout, which must be the head's (`familiesAtHead`).
+ */
+export async function keptOf(name, folder, count, head) {
+  familiesAtHead(head);
+  return count - apartOf(name, await generatorsOf(path.join(ROOT, folder)), count).length;
+}
+
+/** `submit`'s plan job (`<prefix>-plan`, `tests/families/plan.mjs`): each area by `countFor`'s count. */
+export function planSubmission(
+  base,
+  head,
+  {
+    owner,
+    prefix,
+    baseline,
+    baseSrc,
+    split,
+    stored,
+    cases,
+    full,
+    capped = false,
+    areas: named = areasOf(ROOT),
+  },
+) {
+  const areas = named.map(({ name }) => {
+    const sized = stored === undefined && split?.areas[name] !== undefined;
+    return ` --area ${name}=${countFor(name, split, stored)}${sized ? ':"$SX_IN/costs.json"' : ""}`;
+  });
+  return [
+    "--name",
+    "plan",
+    "--owner",
+    owner,
+    "--campaign",
+    `${prefix}-plan`,
+    "--commit",
+    `base=${base}`,
+    "--commit",
+    `head=${head}`,
+    ...(cases === undefined ? [] : ["--data", cases]),
+    ...(split?.file === undefined || stored !== undefined
+      ? []
+      : ["--in", `costs.json=${split.file}`]),
+    "--timeout",
+    "1h",
+    "--",
+    "bash",
+    "-c",
+    `${cases === undefined ? "" : casesExport(cases)}node "$SX_TREE_head/tests/families/plan.mjs" ` +
+      `"$SX_TREE_base" "$SX_TREE_head" --out "$SX_OUT/plan.json"${baseline ? ` --baseline ${baseSrc}` : ""}` +
+      `${cases === undefined ? "" : ` --set ${SHARDS}`}${full ? " --full-sizes" : ""}${capped ? " --capped" : ""}${areas.join("")}` +
+      ' > "$SX_OUT/plan.log" 2>&1 < /dev/null',
+  ];
+}
+
+/**
+ * The queue submissions `submit` makes, one a campaign's area or set, each the arguments after `sx-job submit` with
+ * `--shards`. `split` (`splitOf`), where given, is the costs file and each area's `countOf` it holds: those areas run
+ * that count of shards by the file. Every shard of the areas' campaign asks one `--mem`, so that the queue, which places
+ * one owner's alike jobs in their submission order, never passes over the longest for asking more.
+ */
+export function submissions(
+  base,
+  head,
+  {
+    owner,
+    prefix,
+    baseline,
+    baseSrc,
+    split,
+    stored,
+    cases,
+    plan,
+    full,
+    capped = false,
+    areas: named = areasOf(ROOT),
+  },
+) {
+  if (plan === undefined) throw new Usage("submissions: no plan job named (`plan`)");
+  const planned = ["--in-result", `plan=${plan}`];
+  const planOption = ' --plan "$SX_IN/plan/out/plan.json"';
+  // (the set only with `cases`: an area's rerun builds no set)
+  const set = () => [
+    "--name",
+    "set-{i}of{n}",
+    "--owner",
+    owner,
+    "--campaign",
+    `${prefix}-set`,
+    "--shards",
+    String(SHARDS),
+    "--commit",
+    `base=${base}`,
+    "--commit",
+    `head=${head}`,
+    "--data",
+    cases,
+    ...planned,
+    "--mem",
+    FIRST_RUN_MEM.set,
+    "--timeout",
+    LIMIT.text,
+    "--",
+    "bash",
+    "-c",
+    `${casesExport(cases)}node "$SX_TREE_head/tests/families/plans.mjs" ` +
+      `"$SX_TREE_base" "$SX_TREE_head" corpus --shard {i}/{n}${planOption} --out "$SX_OUT/plans.jsonl" > "$SX_OUT/plans.log" ` +
+      '2>"$SX_OUT/plans.err" < /dev/null; rc=$?; tail -1 "$SX_OUT/plans.log"; ' +
+      factsStep(
+        'node "$SX_TREE_head/tools/compiler-replay.mjs" facts',
+        "set",
+        "$SX_OUT/plans.jsonl",
+        '--base "$SX_TREE_base"',
+        "",
+        resultEnding("$SX_OUT/plans.log", "set", "$SX_OUT/facts.jsonl"),
+      ),
+  ];
+  const areas = named.map(({ name, folder }) => {
+    const copies = name === "copies" && !baseline;
+    // (a capped replay queues no apart shard: its jobs are the first `keptFor`, each named and run of the whole count,
+    // which an area with apart shards writes out)
+    const count = countFor(name, split, stored);
+    const kept = keptFor(name, split, stored);
+    const of = capped && APART.has(name) ? String(count) : "{n}";
+    // (with `--baseline`, the base baseline's PLAN shards, `stored.shards`, which a store publishes whole, into the
+    // head seed `stored.seed` (`seedSubmission`) adopted first)
+    const sized = stored === undefined && split?.areas[name] !== undefined;
+    const seeded =
+      stored === undefined
+        ? ""
+        : 'node tests/families/baselines.mjs import "$SX_OUT/head-store" "$SX_IN/seed/out" > "$SX_OUT/head-seed.log" 2>&1 && ' +
+          'node tests/families/baselines.mjs compiled "$SX_TREE_head" "$SX_OUT/head-store" >> "$SX_OUT/head-seed.log" 2>&1 && ';
+    const trees = baseline
+      ? `"$SX_TREE_head" --baseline "$HOME/work/baselines/${baseSrc}/${name}"${stored === undefined ? "" : ' --store "$SX_OUT/head-store"'}`
+      : `"$SX_TREE_base" "$SX_TREE_head"`;
+    return [
+      "--name",
+      `${name}-{i}of${of}`,
+      "--owner",
+      owner,
+      "--campaign",
+      `${prefix}-areas`,
+      "--shards",
+      String(kept),
+      ...(baseline
+        ? ["--needs-baseline", base, ...(capped ? ["--capped"] : [])]
+        : ["--commit", `base=${base}`]),
+      ...(stored === undefined ? [] : ["--in-result", `seed=${stored.seed}`]),
+      ...planned,
+      ...(sized ? ["--in", `costs.json=${split.file}`] : []),
+      "--commit",
+      `head=${head}`,
+      "--mem",
+      baseline ? FIRST_RUN_MEM.storedArea : FIRST_RUN_MEM.area,
+      "--timeout",
+      LIMIT.text,
+      "--",
+      "bash",
+      "-c",
+      `cd "$SX_TREE_head" && ${seeded}node tests/families/run.mjs "$SX_TREE_head/${folder}" ${trees} --shard {i}/${of}` +
+        `${sized ? ' --split "$SX_IN/costs.json"' : ""}` +
+        `${copies ? " --memory 6144" : ""}${full ? " --full-sizes" : ""}${capped ? " --capped" : ""}${planOption}` +
+        ` --work "$SX_OUT/${name}.work.jsonl" --out "$SX_OUT/${name}.differences.jsonl"` +
+        ` > "$SX_OUT/${name}.log" 2>"$SX_OUT/${name}.err" < /dev/null; rc=$?; tail -1 "$SX_OUT/${name}.log"; ` +
+        factsStep(
+          "node tools/compiler-replay.mjs facts",
+          "area",
+          `$SX_OUT/${name}.work.jsonl`,
+          baseline ? `--base-commit ${base}` : '--base "$SX_TREE_base"',
+          copies ? " --memory 6144" : "",
+          resultEnding(`$SX_OUT/${name}.log`, "area", "$SX_OUT/facts.jsonl"),
+        ),
+    ];
+  });
+  return cases === undefined ? areas : [set(), ...areas];
+}
+
+/**
+ * `submit --baseline`'s first job: the head's baseline seeded (`baselines.mjs seed`) in its `$SX_OUT`, its MANIFEST naming
+ * the head's build and every area's PLAN, which each area job adopts (`submissions`' `stored.seed`); a capped one
+ * (`--capped`) for a capped replay.
+ */
+export function seedSubmission(head, { owner, prefix, capped = false }) {
+  return [
+    "--name",
+    "head-seed",
+    "--owner",
+    owner,
+    "--campaign",
+    `${prefix}-head-seed`,
+    "--commit",
+    `head=${head}`,
+    "--timeout",
+    LIMIT.text,
+    "--",
+    "bash",
+    "-c",
+    `cd "$SX_TREE_head" && node tests/families/baselines.mjs seed "$SX_TREE_head" "$SX_OUT"${capped ? " --capped" : ""}`,
+  ];
+}
+
+/** Shard `i` of a submission with `--shards` (`submissions`): its own submission, `{i}` and `{n}` written in. */
+export function shardOf(args, i) {
+  const n = args[args.indexOf("--shards") + 1];
+  return args
+    .filter((_, k) => args[k] !== "--shards" && args[k - 1] !== "--shards")
+    .map((a) => a.replaceAll("{i}", String(i)).replaceAll("{n}", n));
+}
+
+/**
+ * `submit`'s batch: every shard of `all` (`submissions`) as its own submission, the areas' shards that `split` sizes
+ * longest first by `countOf`'s estimate, then the others in `all`'s order. The estimate comes from the costs file, not
+ * the shards the head fills, so a tie can order two shards the other way; the equality verdict never depends on order.
+ */
+export function batchOf(all, split) {
+  const shards = all.flatMap((args) => {
+    const area = args[args.indexOf("--name") + 1].replace(/-\{i\}of\{n\}$/u, "");
+    const n = Number(args[args.indexOf("--shards") + 1]);
+    const isArea = args[args.indexOf("--campaign") + 1].endsWith("-areas");
+    const seconds = isArea ? split?.areas[area]?.seconds : undefined;
+    return Array.from({ length: n }, (_, i) => ({ args: shardOf(args, i), at: seconds?.[i] ?? 0 }));
+  });
+  return shards.sort((a, b) => b.at - a.at).map(({ args }) => args);
+}
+
+/**
+ * An area's generators (`generatorsOf`) from its folder `folder` of this checkout; `null` where they import this tree's
+ * build (`dist/`, the fixture's reader) and there is none, so that `submit` needs none.
+ */
+async function listedGenerators(folder, maxSize) {
+  try {
+    return await generatorsOf(path.join(ROOT, folder), undefined, maxSize);
+  } catch (error) {
+    if (
+      error?.code === "ERR_MODULE_NOT_FOUND" &&
+      String(error.url).startsWith(pathToFileURL(path.join(ROOT, "dist")).href + "/")
+    )
+      return null;
+    throw error;
+  }
+}
+
+/**
+ * Each area of this checkout (`areasOf`) named in `names`, by its name: its places in their order, as its runner has
+ * them, or `null` where they are not listed (`listedGenerators`).
+ */
+async function placesIn(names, maxSize) {
+  const places = new Map();
+  for (const { name, folder } of areasOf(ROOT).filter((area) => names.includes(area.name))) {
+    const generators = await listedGenerators(folder, maxSize);
+    places.set(
+      name,
+      generators?.flatMap(({ name: generator, sources }) =>
+        sources.map((source) => placeOf(generator, source)),
+      ) ?? null,
+    );
+  }
+  return places;
+}
+
+/**
+ * An area's costs (`parseCosts`') over the places `places` a runner shares out, as `binsOf` counts them: its recorded
+ * sources among them, each other place (a repeat once) at the area's `rest` mean.
+ */
+const assignedOf = (area, places) => {
+  const order = [...new Set(places)];
+  const kept = order.filter((place) => area.sources[place] !== undefined);
+  return {
+    sources: Object.fromEntries(kept.map((place) => [place, area.sources[place]])),
+    rest: { count: order.length - kept.length, ms: area.rest.ms },
+  };
+};
+
+/**
+ * `submit`'s split of the areas: the costs file of the records under `--costs`, else the base's fill's and, for an area
+ * it times none of, a campaign's (`campaignRecords`), kept in `~/work/replay-costs/`, its areas (`costs`), the folders
+ * read (`from`), the places measured (`measured`) and the records not read (`unread`); or `{ fellBack }`, where none
+ * is found. Each record file is read once, by `read`.
+ */
+export function splitOf(base, { costs, full = false, admit }, read = (file) => readFileSync(file)) {
+  let folder = costs;
+  let name = null;
+  if (folder === undefined) {
+    name = baselineNameOf(base);
+    if (name === null) return { fellBack: `this clone has no src/ tree of ${base}` };
+    const fill = `fill-${name.slice(0, 9)}`;
+    folder = path.join(homedir(), "jobs", "results", "baseline", fill);
+  }
+  const files = workRecordsIn(folder);
+  if (files.length === 0 && costs !== undefined)
+    throw new Usage(`--costs ${costs} holds no job's work record`);
+  // (each record read once and whole, #2880: one that does not read so is named, never measured in part)
+  const records = [];
+  const unread = [];
+  const readAll = (from, list) => {
+    for (const file of list) {
+      let bytes;
+      try {
+        bytes = read(file);
+      } catch {
+        unread.push(`${path.relative(from, file)} (missing)`);
+        continue;
+      }
+      const record = decodeBytes(bytes, "work", file);
+      // (`admit`: the samples a replay that runs only some sources reads, by area and place, #5829)
+      if (record.fault === undefined)
+        records.push(
+          admit === undefined
+            ? record
+            : {
+                ...record,
+                rows: record.rows.filter((row) =>
+                  admit(areaNameOf(record), JSON.stringify([row.generator, row.source, row.key])),
+                ),
+              },
+        );
+      else unread.push(`${path.relative(from, file)} (${record.fault})`);
+    }
+  };
+  readAll(folder, files);
+  const timed = new Set(
+    records.filter(({ rows }) => rows.some((row) => msOf(row) !== null)).map(areaNameOf),
+  );
+  const from = [];
+  if (timed.size > 0) from.push({ folder, areas: [...timed].sort() });
+  if (costs === undefined) {
+    const results = path.join(homedir(), "jobs", "results");
+    const wanted = areasOf(ROOT)
+      .map((area) => area.name)
+      .filter((area) => !timed.has(area));
+    const found = campaignRecords(results, wanted, { name, full });
+    // (by folder and landing: a reused prefix's folder may give one area from the landing's plan and another not)
+    const byFolder = new Map();
+    for (const [area, { folder: campaign, files: list, landing }] of found) {
+      const of = byFolder.get(`${campaign}\t${landing}`) ?? {
+        folder: campaign,
+        areas: [],
+        landing,
+      };
+      byFolder.set(`${campaign}\t${landing}`, of);
+      of.areas.push(area);
+      readAll(campaign, list);
+    }
+    from.push(
+      ...[...byFolder.values()]
+        .sort((a, b) =>
+          a.folder === b.folder
+            ? Number(b.landing) - Number(a.landing)
+            : a.folder < b.folder
+              ? -1
+              : 1,
+        )
+        .map((of) => ({ ...of, areas: of.areas.sort() })),
+    );
+  }
+  if (records.length + unread.length === 0)
+    return {
+      fellBack: `no work record in ${folder}${costs === undefined ? `, nor an areas campaign that ran an area whole${full ? " at full sizes" : ""}` : ""}`,
+    };
+  const text = costsOf(records);
+  const file = path.join(homedir(), "work", "replay-costs", `${costsHash(text)}.json`);
+  if (!existsSync(file)) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+  const measured = new Map();
+  for (const record of records) {
+    const places = measured.get(areaNameOf(record)) ?? new Set();
+    measured.set(areaNameOf(record), places);
+    for (const row of record.rows)
+      if (msOf(row) !== null) places.add(JSON.stringify([row.generator, row.source, row.key]));
+  }
+  return { file, from, unread, measured, costs: parseCosts(text).areas };
+}
+
+/** A decoded work record's area, by its folder's name. */
+const areaNameOf = ({ header }) => path.basename(header.area);
+
+/** `splitOf`'s costs file, each folder it read and the areas it timed there, and each record it could not read. */
+function writeRecorded({ file, from, unread }) {
+  process.stdout.write(`costs: ${file}\n`);
+  for (const { folder, areas, landing } of from)
+    process.stdout.write(
+      `recorded: ${folder}${landing ? " (the landing replay that stored the base's baseline)" : ""}: ${areas.join(", ")}\n`,
+    );
+  for (const record of unread) process.stdout.write(`not measured: ${record}\n`);
+}
+
+/**
+ * Each area of `costs` that `places` holds: `countOf` over its places there (`assignedOf`), or over the costs' own where
+ * they are not listed here (`null`), on `trees` trees.
+ */
+const sizedOf = (costs, places, target, trees) =>
+  Object.fromEntries(
+    [...places].map(([name, held]) => [
+      name,
+      countOf(held === null ? costs[name] : assignedOf(costs[name], held), target, trees),
+    ]),
+  );
+
+/**
+ * What an area's line says of its places (`places`) that no record measures (`measured`): nothing where none is so,
+ * and that they are not listed where they are not (`null`).
+ */
+const unmeasured = (places, measured = new Set()) => {
+  if (places === null)
+    return "; its sources not listed without this tree's build: by its records' places";
+  const order = [...new Set(places)];
+  const left = order.filter((place) => !measured.has(place)).length;
+  return left === 0
+    ? ""
+    : `; ${left} of its ${order.length} sources unmeasured, each at the area's rest mean`;
+};
+
+/**
+ * The area folders of commit `head`: `tests/families/<area>` holding a generator at `<area>/<file>.mjs` or
+ * `<area>/<group>/<file>.mjs`, and `tools/corpus/fixture`. A tracked link there, which `areasOf` would follow or skip, is
+ * refused.
+ */
+export function areasAt(root, head) {
+  const listed = spawnSync(
+    "git",
+    ["-C", root, "ls-tree", "-r", "-z", head, "--", "tests/families", "tools/corpus/fixture"],
+    { encoding: "utf8" },
+  );
+  if (listed.status !== 0) throw new Usage(`git ls-tree ${head}: ${listed.stderr.trim()}`);
+  const entries = listed.stdout
+    .split("\0")
+    .filter((entry) => entry !== "")
+    .map((entry) => /^(\d+) \S+ \S+\t(.*)$/su.exec(entry));
+  const link = entries.find(([, mode]) => mode === "120000");
+  if (link !== undefined)
+    throw new Usage(`${head} tracks ${link[2]} as a link: its areas are not read`);
+  return new Set(
+    entries.flatMap(([, , file]) => {
+      const parts = file.split("/");
+      if (!file.endsWith(".mjs") || (parts.length !== 4 && parts.length !== 5)) return [];
+      return [parts.slice(0, 3).join("/")];
+    }),
+  );
+}
+
+export function areasApart(root, head) {
+  const there = areasAt(root, head);
+  const here = areasOf(root).map(({ folder }) => folder);
+  const apart = [
+    ...here
+      .filter((folder) => !there.has(folder))
+      .map((folder) => `${folder} is no area of ${head}`),
+    ...[...there]
+      .filter((folder) => !here.includes(folder))
+      .map((folder) => `${folder} is no area of this checkout`),
+  ];
+  return apart.length === 0 ? undefined : apart.join(", ");
+}
+
+export async function submit({ positional: [given, head], options }) {
+  if (head === undefined || options.owner === undefined) throw usage("submit");
+  // (a stored base's facts step names its commit, as `rerun-shard`'s submission does: a full SHA)
+  const base = options.baseline ? git("rev-parse", "--verify", `${given}^{commit}`) : given;
+  if (options.store && !options.baseline)
+    throw usage("submit", "--store stores a replay against a baseline: give --baseline");
+  if (options.capped && (!options.baseline || options["full-sizes"]))
+    throw usage(
+      "submit",
+      "--capped runs against a baseline up to its cap: give --baseline, not --full-sizes",
+    );
+  // (a replay against a baseline stores its head, as landing replays need for `sx-fill adopt`: capped unless it asks
+  // for every size, `--full-sizes`, or is the daily full run, `--store` without `--capped`, #5829)
+  const stored = options.baseline === true;
+  const capped =
+    stored && !options["full-sizes"] && (options.store !== true || options.capped === true);
+  const full = (stored && !capped) || options["full-sizes"] === true;
+  const prefix = options.campaign ?? `replay-${head.slice(0, 9)}`;
+  const baseSrc = options.baseline ? baselineNameOf(base) : null;
+  const cases = casesFile();
+  const apart = areasApart(ROOT, head);
+  if (apart !== undefined)
+    throw new Usage(`submit queues this checkout's areas, which must be the head's: ${apart}`);
+  if (stored) {
+    await submitStored(base, head, { options, prefix, baseSrc, cases, capped });
+    return;
+  }
+  const target = Number(options.target ?? TARGET);
+  if (!(target > 0))
+    throw usage("submit", `--target ${options.target} is no positive count of seconds`);
+  const split = splitOf(base, { costs: options.costs, full });
+  // (the places of the areas the costs hold, by which they are sized: an area run by index loads none)
+  const places = await placesIn(Object.keys(split.costs ?? {}), full ? null : SIZE_CAP);
+  split.areas = sizedOf(split.costs ?? {}, places, target, 2);
+  if (split.fellBack !== undefined)
+    process.stdout.write(
+      `no recorded seconds (${split.fellBack}): ${SHARDS} shards an area by index\n`,
+    );
+  else writeRecorded(split);
+  const over = [];
+  for (const { name } of areasOf(ROOT)) {
+    const sized = split.areas[name];
+    if (sized === undefined) {
+      process.stdout.write(`${name}: ${SHARDS} shards by index (no recorded seconds)\n`);
+      continue;
+    }
+    const largest = Math.max(...sized.seconds);
+    if (largest > LIMIT.seconds) over.push(`${name} (about ${Math.round(largest)} s)`);
+    process.stdout.write(
+      `${name}: ${sized.count} shards by recorded seconds, the largest about ${Math.round(largest)} s` +
+        `${unmeasured(places.get(name), split.measured.get(name))}\n`,
+    );
+  }
+  // (a shard that cannot end within its limit is never queued: it would hold a worker until the limit stops it)
+  if (over.length > 0)
+    throw new Usage(
+      `a shard of ${over.join(", ")} exceeds each job's limit of ${LIMIT.text} (${LIMIT.seconds} s) by recorded seconds: nothing queued`,
+    );
+  const sized = split.fellBack === undefined ? split : undefined;
+  const settings = {
+    owner: options.owner,
+    prefix,
+    baseline: false,
+    baseSrc,
+    split: sized,
+    cases,
+    full,
+  };
+  const plan = queuePlan(base, head, settings, options);
+  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix);
+}
+
+function queuePlan(base, head, settings, options) {
+  const args = [...levelOf(options), ...planSubmission(base, head, settings)];
+  if (options.dry) {
+    process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+    return "<plan id>";
+  }
+  const [plan] = queue(["submit", ...args]);
+  if (plan === undefined)
+    throw new Usage("sx-job submit printed no id for the plan: nothing else queued");
+  process.stdout.write(`plan: ${plan}\n`);
+  return plan;
+}
+
+/** `sx-job submit`'s level: `--priority`'s, else `landing` for `--store`, else none given (the campaign's). */
+function levelOf(options) {
+  const level = options.priority ?? (options.store === true ? "landing" : undefined);
+  return level === undefined ? [] : ["--priority", level];
+}
+
+/** The submissions' shards, in one batch (`--dry`: printed), each at `levelOf`'s level. */
+function queueAll(all, sized, options, prefix) {
+  // (one batch, one process: the queue keeps its lines' order among one owner's jobs)
+  const level = levelOf(options);
+  const shards = batchOf(all, sized).map((args) => [...level, ...args]);
+  process.stdout.write(`jobs: ${shards.length} in one batch\n`);
+  if (options.dry)
+    for (const args of shards) process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+  else
+    // (`sx-job submit-batch` reads the file whole before it returns)
+    inTemporaryFolder((folder) => {
+      const file = path.join(folder, "batch.txt");
+      writeFileSync(file, shards.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
+      for (const id of queue(["submit-batch", file])) process.stdout.write(`${id}\n`);
+    });
+  process.stdout.write(`campaigns: ${prefix}-plan, ${prefix}-set, ${prefix}-areas\n`);
+}
+
+/**
+ * The count of shards of the base baseline's PLAN of an area where its folder on this machine records it
+ * (`~/work/baselines/<base>`, read as every reader reads one, `areaShards`), else the count a baseline first plans it in
+ * (`shardsOf`); a store that does not read is refused.
+ */
+function planShards(baseSrc, name) {
+  const read = areaShards(path.join(homedir(), "work", "baselines", baseSrc), name);
+  if (read.refused !== undefined) throw new Usage(`the base baseline: ${read.refused}`);
+  return read.shards ?? shardsOf(name);
+}
+
+/**
+ * `submit --baseline`: each area by `planShards`' count, a source to its shard as the store's PLAN shares them
+ * (`planBins`), so that each job's head side is one PLAN shard a store publishes whole. Each shard's seconds on one tree are estimated from
+ * the recorded costs (`splitOf`'s; an area whose sources need a build here, its total recorded seconds) and printed; a
+ * shard past each job's limit is refused, nothing queued.
+ */
+async function submitStored(base, head, { options, prefix, baseSrc, cases, capped }) {
+  familiesAtHead(head);
+  // (a capped replay's places, each area's up to the cap, in no apart shard and with a run it does not leave to the
+  // daily comparison: its costs time those alone, #5829, #7282)
+  const admitted = new Map();
+  if (capped)
+    for (const { name, folder } of areasOf(ROOT)) {
+      const generators = await listedGenerators(folder, null);
+      if (generators === null) continue;
+      admitted.set(name, new Set(placesOf(cappedRun(name, generators, SIZE_CAP).generators)));
+    }
+  // (an area whose places need a build here to list gives no costs: none of its samples is known to be the head's)
+  const admit = (area, place) => admitted.get(area)?.has(place) === true;
+  const recorded = splitOf(base, {
+    costs: options.costs,
+    full: true,
+    ...(capped ? { admit } : {}),
+  });
+  const costs = recorded.fellBack === undefined ? { areas: recorded.costs } : null;
+  if (costs === null) process.stdout.write(`no recorded seconds (${recorded.fellBack})\n`);
+  else writeRecorded(recorded);
+  const shards = {};
+  const kept = {};
+  const over = [];
+  const unlike = [];
+  for (const { name, folder } of areasOf(ROOT)) {
+    const count = planShards(baseSrc, name);
+    shards[name] = count;
+    // (a capped replay runs none of an area's apart shards, its last)
+    if (capped && APART.has(name)) kept[name] = await keptOf(name, folder, count, head);
+    // (the head seed plans an area as a new baseline does, `shardsOf`: a store of another count is refused)
+    if (count !== shardsOf(name)) unlike.push(`${name} (${count}, the seed ${shardsOf(name)})`);
+    const area = costs?.areas[name];
+    if (area === undefined) {
+      process.stdout.write(`${name}: ${count} PLAN shards (no recorded seconds)\n`);
+      continue;
+    }
+    const generators = await listedGenerators(folder, null);
+    const held = generators === null ? null : [];
+    const seconds = Array(count).fill(0);
+    if (generators === null) {
+      // (its sources not listed here, so no shard's own estimate: the whole area's bounds each)
+      const all =
+        (Object.values(area.sources).reduce((a, b) => a + b, 0) + area.rest.count * area.rest.ms) /
+        1000;
+      if (all > LIMIT.seconds) over.push(`${name} (about ${Math.round(all)} s in all)`);
+      process.stdout.write(
+        `${name}: ${count} PLAN shards, about ${Math.round(all)} s in all${unmeasured(null)}\n`,
+      );
+      continue;
+    }
+    const bins = planBins(name, generators, count);
+    for (const { name: generator, sources } of generators)
+      for (const source of sources) {
+        const place = placeOf(generator, source);
+        if (!bins.has(place) || (capped && !admit(name, place))) continue;
+        held.push(place);
+        seconds[bins.get(place)] += (area.sources[place] ?? area.rest.ms) / 1000;
+      }
+    const late = seconds.flatMap((each, shard) =>
+      each > LIMIT.seconds ? [`${shard}/${count} (about ${Math.round(each)} s)`] : [],
+    );
+    if (late.length > 0) over.push(`${name} ${late.join(", ")}`);
+    process.stdout.write(
+      `${name}: ${count} PLAN shards, about ${seconds.map((each) => Math.round(each)).join(", ")} s` +
+        `${unmeasured(held, recorded.measured.get(name))}\n`,
+    );
+  }
+  if (over.length > 0)
+    throw new Usage(
+      `a PLAN shard of ${over.join("; ")} would pass each job's limit of ${LIMIT.text} (${LIMIT.seconds} s) by recorded seconds: nothing queued`,
+    );
+  if (unlike.length > 0)
+    throw new Usage(
+      `the base baseline plans ${unlike.join(", ")} in another count of shards than the head seed: nothing queued`,
+    );
+  if (capped)
+    process.stdout.write(
+      `capped at ${SIZE_CAP}: ${Object.entries(kept)
+        .map(([name, count]) => `${name} runs shards 0-${count - 1} of ${shards[name]}`)
+        .join(", ")}\n`,
+    );
+  const seeding = [
+    ...levelOf(options),
+    ...seedSubmission(head, { owner: options.owner, prefix, capped }),
+  ];
+  let seed = "<head-seed id>";
+  if (options.dry) process.stdout.write(`${JSON.stringify(["submit", ...seeding])}\n`);
+  else {
+    [seed] = queue(["submit", ...seeding]);
+    if (seed === undefined)
+      throw new Usage("sx-job submit printed no id for the head seed: nothing else queued");
+    process.stdout.write(`head seed: ${seed}\n`);
+  }
+  const settings = {
+    owner: options.owner,
+    prefix,
+    baseline: true,
+    baseSrc,
+    stored: { seed, shards, kept },
+    cases,
+    full: !capped,
+    capped,
+  };
+  const plan = queuePlan(base, head, settings, options);
+  queueAll(submissions(base, head, { ...settings, plan }), undefined, options, prefix);
+}

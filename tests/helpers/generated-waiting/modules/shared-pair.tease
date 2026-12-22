@@ -1,0 +1,12 @@
+function f {
+    for k in [1] {
+        let p = k
+        let q = 2
+        timer async 1 s {
+            say "${p} ${q}", instant
+        }
+        wait 2 s
+    }
+}
+f()
+exit

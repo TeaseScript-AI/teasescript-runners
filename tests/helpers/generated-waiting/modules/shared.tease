@@ -1,0 +1,9 @@
+let seen = "none"
+function mark(word) {
+  wait 1 s
+  seen = word
+}
+mark("tick")
+say seen, instant
+wait 1 s
+exit

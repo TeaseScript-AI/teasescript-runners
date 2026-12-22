@@ -1,0 +1,5 @@
+let music = playAudio async "music.mp3"
+say "${music.state}"
+let late = (music.duration otherwise 0 s) - 20 s
+playAudio(file: "bad.mp3", async: true, startAt: late)
+exit

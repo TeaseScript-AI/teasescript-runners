@@ -1,0 +1,6 @@
+wait 1 s
+say findImages(where: "punishment" > hostThing(1), all: hostThing(2)), instant
+say "${findImages(any: ["bedroom"]).random} ${hostThing(3)}", instant
+wait 1 s
+showImage tagged "punishment" > hostThing(4)
+exit

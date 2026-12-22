@@ -1,0 +1,11 @@
+playAudio async repeat "music.mp3"
+timer async 10 s
+showPermanentButton "Leave" {
+    goto "next.tease"
+}
+showPermanentButton "Exit" {
+    exit
+}
+playAudio "tone.mp3"
+say "root continued", instant
+exit

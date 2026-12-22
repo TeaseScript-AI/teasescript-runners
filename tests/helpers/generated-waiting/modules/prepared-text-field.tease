@@ -1,0 +1,11 @@
+function pace {
+  return 2 s
+}
+function field {
+  wait 1 ms
+  return hostThing(1)
+}
+let xs = ["a", "b"]
+say xs, pace()
+let answer = askText field()
+exit

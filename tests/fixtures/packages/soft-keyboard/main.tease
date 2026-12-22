@@ -1,0 +1,43 @@
+// The browser smoke's soft keyboard (`tools/player-smoke/scenarios/soft-keyboard.mjs`, #2597, #6591): each case answers
+// while the keyboard is up, or down where its cell says so.
+let which = askChoice "Text to password", "Password to text", "Picker", "Form", "Player voice", "Tall question", "Wide question", "Long answer", "Prefilled"
+if which == "Text to password" {
+    let first = askText "First?"
+    let secret = askPassword "Secret?"
+} else if which == "Password to text" {
+    let secret = askPassword "Secret?"
+    let after = askText "After?"
+} else if which == "Picker" {
+    let first = askText "First?"
+    let day = askDate "Day?"
+    let last = askText "Last?"
+} else if which == "Form" {
+    let plan = askForm "Plan?", fields: { tea: false, coffee: true, cake: false, bread: true, soup: true, lunch: true, fries: false, milk: true, snack: true }, submit: "Confirm", cancel: "Decline"
+    let reason = askText "Reason?"
+} else if which == "Player voice" {
+    let where = askText "Where?"
+    say as player "From the station\nto the market\nacross the bridge\nto the castle\nand all the way\nback home.", instant
+    wait 60 s
+} else if which == "Tall question" {
+    let side = askChoice "Left", "Right"
+    say "A question taller than the room the keyboard leaves above the composer.", instant
+    let word = askText "Your word?"
+    let secret = askPassword "Secret?"
+} else if which == "Wide question" {
+    let side = askChoice "Left", "Right"
+    say "Tell me where the path leads once the clouds clear. Look past the tower and follow the river to the bridge. You can cross the river there or turn back and visit the village for supplies.", instant
+    let word = askText "Your word?"
+    let secret = askPassword "Secret?"
+} else if which == "Long answer" {
+    let side = askChoice "Left", "Right"
+    say "The path goes on past the hill and along the river.", instant
+    let word = askText "Your word?"
+    let secret = askPassword "Secret?"
+} else if which == "Prefilled" {
+    let side = askChoice "Left", "Right"
+    let first = askText "First?"
+    say "The path goes on past the hill and along the river.", instant
+    let word = askText "Your word?", prefill: "Walk past the post office, turn left at the bridge, follow the river as far as the park and take the path by the lake."
+}
+showButton "Done"
+exit

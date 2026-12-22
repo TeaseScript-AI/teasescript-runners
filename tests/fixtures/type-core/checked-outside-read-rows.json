@@ -1,0 +1,1488 @@
+{
+ "source": "#5272's look (comment 69280) and design round 1 (comment 69294): their predictions, written before any run",
+ "rows": [
+  {
+   "name": "checked-inherited",
+   "origin": "look",
+   "source": "function seed: string { return \"seed\" }\nlet p = seed()\np = replacement\nif p is integer {\nlet box = {value: p}\nlet n: string = box.value\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "after"
+     ]
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "direct-literal",
+   "origin": "look",
+   "source": "let p = \"seed\"\np = replacement\nif p is integer { say \"integer escaped\" }\nsay p\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "ok"
+     ]
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "direct-member-literal",
+   "origin": "look",
+   "source": "let p = { value: \"seed\" }\np.value = replacement\nif p.value is integer { say \"integer escaped\" }\nsay p.value\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "ok"
+     ]
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ancestor-host-negative-arm",
+   "origin": "look",
+   "source": "let p = { value: \"seed\" }\np = replacement\nif p.value is string {\nsay p.value.length\n} else { say \"outside string\" }\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "value",
+         "value": "ok"
+        }
+       ]
+      }
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "wrong field",
+     "globals": {
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "value",
+         "value": 8
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "numeric-read-before-widening",
+   "origin": "look",
+   "source": "let p = 1\np = replacement\nif p is number {\nlet n: integer = p\nsay n\n}\nif flag { p = 1.5 }\nexit\n",
+   "globals": [
+    "flag",
+    "replacement"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2,
+      "flag": false
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75,
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "numeric-narrowing-control",
+   "origin": "look",
+   "source": "let p = 1\np = replacement\nif p is integer {\nlet n: integer = p\nsay n\n}\nif flag { p = 1.5 }\nsay \"after\"\nexit\n",
+   "globals": [
+    "flag",
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2,
+      "flag": false
+     },
+     "end": [
+      "2",
+      "after"
+     ]
+    },
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75,
+      "flag": true
+     },
+     "end": [
+      "after"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "numeric-copied-written-before-widening",
+   "origin": "look",
+   "source": "let seed: integer = 4\nlet p = seed\np = replacement\nif p is number {\nlet n: integer = p\nsay n\n}\nif flag { p = 1.5 }\nexit\n",
+   "globals": [
+    "flag",
+    "replacement"
+   ],
+   "errorAt": 5,
+   "inputs": [
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2,
+      "flag": false
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75,
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nullable-checked",
+   "origin": "look",
+   "source": "let p = \"seed\"\np = replacement\nif flag { p = null }\nif p is string {\nlet n: string = p\nsay n\n} else { say \"null\" }\nexit\n",
+   "globals": [
+    "flag",
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "replacement": "ok",
+      "flag": false
+     },
+     "end": [
+      "ok"
+     ]
+    },
+    {
+     "label": "explicit null",
+     "globals": {
+      "replacement": "ok",
+      "flag": true
+     },
+     "end": [
+      "null"
+     ]
+    },
+    {
+     "label": "external null",
+     "globals": {
+      "replacement": null,
+      "flag": false
+     },
+     "end": [
+      "null"
+     ]
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8,
+      "flag": false
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nullable-needs-check",
+   "origin": "look",
+   "source": "let p = \"seed\"\np = replacement\nif flag { p = null }\nif noise is integer { say \"noise\" }\nsay p.length\nexit\n",
+   "globals": [
+    "flag",
+    "noise",
+    "replacement"
+   ],
+   "errorAt": 5,
+   "inputs": [
+    {
+     "label": "explicit null",
+     "globals": {
+      "replacement": "ok",
+      "flag": true,
+      "noise": "quiet"
+     },
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
+    },
+    {
+     "label": "external null",
+     "globals": {
+      "replacement": null,
+      "flag": false,
+      "noise": "quiet"
+     },
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "cycle-with-later-decider",
+   "origin": "look",
+   "source": "let p = replacement\np = p\np = \"seed\"\nif p is integer {\nlet n: string = p\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "after"
+     ]
+    },
+    {
+     "label": "bad early store",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "cycle-through-field-with-decider",
+   "origin": "look",
+   "source": "let p = { value: replacement }\np.value = p.value\np.value = \"seed\"\nif p.value is integer {\nlet n: string = p.value\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "after"
+     ]
+    },
+    {
+     "label": "bad early store",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "old-row-literal",
+   "origin": "look",
+   "source": "let seed = {a: w, b: v}\nif seed.b is string {\nlet p = seed\nif seed.a is string { p = seed }\nlet n = \"x\"\nn = p.a\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "v",
+    "w"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "both fit",
+     "globals": {
+      "w": "kept",
+      "v": "b"
+     },
+     "end": [
+      "kept",
+      "after"
+     ]
+    },
+    {
+     "label": "earlier a bad",
+     "globals": {
+      "w": 7,
+      "v": "b"
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    },
+    {
+     "label": "earlier a null",
+     "globals": {
+      "w": null,
+      "v": "b"
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    },
+    {
+     "label": "outer test false",
+     "globals": {
+      "w": 7,
+      "v": 9
+     },
+     "end": [
+      "after"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "old-row-outside",
+   "origin": "look",
+   "source": "let seed = w\nif seed.b is string {\nlet p = seed\nif seed.a is string { p = seed }\nlet n = \"x\"\nn = p.a\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "w"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "both fit",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": "kept"
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      }
+     },
+     "end": [
+      "kept",
+      "after"
+     ]
+    },
+    {
+     "label": "earlier a bad",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": 7
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    },
+    {
+     "label": "earlier a null",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": null
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "old-row-ancestor-reassigned",
+   "origin": "look",
+   "source": "let seed = w\nif seed.b is string {\nlet p = seed\nif seed.a is string { p = seed }\np = replacement\nlet n = \"x\"\nn = p.a\nsay n\n}\nsay \"after\"\nexit\n",
+   "globals": [
+    "replacement",
+    "w"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "both fit",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": "kept"
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      },
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": "new"
+        },
+        {
+         "name": "b",
+         "value": "field"
+        }
+       ]
+      }
+     },
+     "end": [
+      "new",
+      "after"
+     ]
+    },
+    {
+     "label": "later a bad",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": "kept"
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      },
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": 7
+        },
+        {
+         "name": "b",
+         "value": "field"
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
+    },
+    {
+     "label": "later a null",
+     "globals": {
+      "w": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": "kept"
+        },
+        {
+         "name": "b",
+         "value": "b"
+        }
+       ]
+      },
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "a",
+         "value": null
+        },
+        {
+         "name": "b",
+         "value": "field"
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       5
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "numeric-minimal",
+   "origin": "look",
+   "source": "let p = 1\np = replacement\nif p is number {\nlet n: integer = p\nsay n\n}\np = 1.5\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    },
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2
+     },
+     "end": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "numeric-member-before-widening",
+   "origin": "look",
+   "source": "let box = {value: 1}\nbox.value = replacement\nif box.value is number {\nlet n: integer = box.value\nsay n\n}\nbox.value = 1.5\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    },
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2
+     },
+     "end": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "numeric-list-before-widening",
+   "origin": "look",
+   "source": "let box = [1]\nbox[0] = replacement\nif box[0] is number {\nlet n: integer = box[0]\nsay n\n}\nbox[0] = 1.5\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": 1.75
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    },
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": 2
+     },
+     "end": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nonnull-literal-member",
+   "origin": "look",
+   "source": "let p = \"seed\"\np = replacement\nsay p.length\nif p is integer { say \"integer\" }\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "null",
+     "globals": {
+      "replacement": null
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nonnull-inherited-member",
+   "origin": "look",
+   "source": "function seed: string { return \"seed\" }\nlet p = seed()\np = replacement\nsay p.length\nif p is integer { say \"integer\" }\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "fitting",
+     "globals": {
+      "replacement": "ok"
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "null",
+     "globals": {
+      "replacement": null
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8
+     },
+     "end": {
+      "failedAt": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nullable-guard-else",
+   "origin": "look",
+   "source": "let p = \"seed\"\np = replacement\nif flag { p = null }\nif p == null { say \"null\" } else {\nlet n: string = p\nsay n\n}\nif p is integer { say \"integer\" }\nexit\n",
+   "globals": [
+    "flag",
+    "replacement"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "replacement": "ok",
+      "flag": false
+     },
+     "end": [
+      "ok"
+     ]
+    },
+    {
+     "label": "own null",
+     "globals": {
+      "replacement": "ok",
+      "flag": true
+     },
+     "end": [
+      "null"
+     ]
+    },
+    {
+     "label": "external null",
+     "globals": {
+      "replacement": null,
+      "flag": false
+     },
+     "end": [
+      "null"
+     ]
+    },
+    {
+     "label": "wrong kind",
+     "globals": {
+      "replacement": 8,
+      "flag": false
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ancestor-literal-number-under-guard",
+   "origin": "look",
+   "source": "let p = { value: 1 }\np = replacement\nif p.value is number {\nlet n: integer = p.value\nsay n\n}\np.value = 1.5\nexit\n",
+   "globals": [
+    "replacement"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "fraction",
+     "globals": {
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "value",
+         "value": 1.75
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    },
+    {
+     "label": "whole",
+     "globals": {
+      "replacement": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "value",
+         "value": 2
+        }
+       ]
+      }
+     },
+     "end": [
+      "2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tested-whole-after-widening",
+   "origin": "design-round-1",
+   "source": "let p = 1\np = outside\nif p is integer {\nlet n: integer = p\nsay n\n} else { say \"fraction\" }\np = 1.5\nexit\n",
+   "globals": [
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "whole",
+     "globals": {
+      "outside": 4
+     },
+     "end": [
+      "4"
+     ]
+    },
+    {
+     "label": "fraction",
+     "globals": {
+      "outside": 1.75
+     },
+     "end": [
+      "fraction"
+     ]
+    },
+    {
+     "label": "text",
+     "globals": {
+      "outside": "bad"
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": null
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "outside-before-decider",
+   "origin": "design-round-1",
+   "source": "let p = outside\nif p is integer { say \"wrong\" } else { say p.length }\np = \"decider\"\nexit\n",
+   "globals": [
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "outside": "ok"
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "bad",
+     "globals": {
+      "outside": 7
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": null
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "literal-nonnull-alias",
+   "origin": "design-round-1",
+   "source": "let p = \"seed\"\np = outside\nlet q = p\nif p is integer { say \"wrong\" }\nsay q.length\nexit\n",
+   "globals": [
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "outside": "ok"
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "bad",
+     "globals": {
+      "outside": 7
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": null
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dict-later-number-corrected",
+   "origin": "design-round-1",
+   "source": "let bag = dict{\"k\": 1}\nbag[\"k\"] = outside\nif bag[\"k\"] is number {\nlet n: integer = bag[\"k\"]\nsay n\n}\nif flag { bag[\"k\"] = 1.5 }\nexit\n",
+   "globals": [
+    "flag",
+    "outside"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "fraction",
+     "globals": {
+      "outside": 1.75,
+      "flag": false
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "two-ingresses-and-widening",
+   "origin": "design-round-1",
+   "source": "let p = 1\nif flag { p = outside } else { p = other }\nif p is number {\nlet n: integer = p\nsay n\n}\np = 1.5\nexit\n",
+   "globals": [
+    "flag",
+    "other",
+    "outside"
+   ],
+   "errorAt": 4,
+   "inputs": [
+    {
+     "label": "left",
+     "globals": {
+      "flag": true,
+      "outside": 1.75,
+      "other": 2
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    },
+    {
+     "label": "right",
+     "globals": {
+      "flag": false,
+      "outside": 2,
+      "other": 1.75
+     },
+     "end": {
+      "failedAt": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no-independent-decider",
+   "origin": "design-round-1",
+   "source": "let p = outside\nlet q = p\np = q\nif p is integer {\nlet integerValue: integer = p\nsay integerValue\n} else { say \"other\" }\nexit\n",
+   "globals": [
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "integer",
+     "globals": {
+      "outside": 3
+     },
+     "end": [
+      "3"
+     ]
+    },
+    {
+     "label": "text",
+     "globals": {
+      "outside": "ok"
+     },
+     "end": [
+      "other"
+     ]
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": null
+     },
+     "end": [
+      "other"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "literal-null-else-if-replay",
+   "origin": "design-round-1",
+   "source": "let p = \"seed\"\nif flag { p = outside } else { p = null }\nif p is integer { say \"wrong\" } else {\nif p != null { say p.length } else { say \"null\" }\n}\nexit\n",
+   "globals": [
+    "flag",
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "outside": "ok",
+      "flag": true
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "checked-null",
+     "globals": {
+      "outside": null,
+      "flag": true
+     },
+     "end": [
+      "null"
+     ]
+    },
+    {
+     "label": "bad",
+     "globals": {
+      "outside": 7,
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "own-null",
+     "globals": {
+      "outside": 7,
+      "flag": false
+     },
+     "end": [
+      "null"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "whole-record-branch-then-property-replay",
+   "origin": "design-round-1",
+   "source": "let r = {label: \"seed\", other: 0}\nif flag { r = outside } else { r.label = \"stay\" }\nif r.label is integer { say \"wrong\" }\nsay r.label.length\nexit\n",
+   "globals": [
+    "flag",
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": "ok"
+        },
+        {
+         "name": "other",
+         "value": 0
+        }
+       ]
+      },
+      "flag": true
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "missing",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "other",
+         "value": 0
+        }
+       ]
+      },
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       2,
+       3
+      ]
+     }
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": null
+        },
+        {
+         "name": "other",
+         "value": 0
+        }
+       ]
+      },
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "bad",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": 7
+        },
+        {
+         "name": "other",
+         "value": 0
+        }
+       ]
+      },
+      "flag": true
+     },
+     "end": {
+      "failedAt": [
+       2
+      ]
+     }
+    },
+    {
+     "label": "other-arm",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": []
+      },
+      "flag": false
+     },
+     "end": [
+      "4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "whole-record-before-decider-replay",
+   "origin": "design-round-1",
+   "source": "let r = outside\nif r.label is integer { say \"wrong\" }\nsay r.label.length\nr = {label: \"decider\"}\nexit\n",
+   "globals": [
+    "outside"
+   ],
+   "errorAt": null,
+   "inputs": [
+    {
+     "label": "text",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": "ok"
+        }
+       ]
+      }
+     },
+     "end": [
+      "2"
+     ]
+    },
+    {
+     "label": "bad",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": 3
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    },
+    {
+     "label": "null",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": [
+        {
+         "name": "label",
+         "value": null
+        }
+       ]
+      }
+     },
+     "end": {
+      "failedAt": [
+       1
+      ]
+     }
+    },
+    {
+     "label": "missing",
+     "globals": {
+      "outside": {
+       "kind": "object",
+       "properties": []
+      }
+     },
+     "end": {
+      "failedAt": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "apart": [
+  {
+   "name": "ancestor-host-replacement",
+   "reason": "its prediction leaves open whether the plan checks at the consumer"
+  },
+  {
+   "name": "nullable-proven-nonnull-else",
+   "reason": "the route refuses `is null`'s written type `null`, outside its slice at base too"
+  },
+  {
+   "name": "same-root-tested-copy",
+   "reason": "its prediction leaves open whether the self-store proves or stays raw"
+  },
+  {
+   "name": "dict-later-number",
+   "reason": "a dict literal V30 \u00a740 does not admit; its corrected twin is a row"
+  },
+  {
+   "name": "literal-null-else-if",
+   "reason": "superseded by its replay with V30 \u00a718's `!= null`"
+  },
+  {
+   "name": "whole-record-branch-then-property",
+   "reason": "host objects not in the runtime's encoding; its replay is a row"
+  },
+  {
+   "name": "whole-record-before-decider",
+   "reason": "host objects not in the runtime's encoding; its replay is a row"
+  },
+  {
+   "name": "inherited-number-through-outside",
+   "reason": "a whole-number place's read, cut to #5445 (ruling 69689)"
+  },
+  {
+   "name": "cycle-through-second-place",
+   "reason": "the two-binding cycle `no-independent-decider` holds (test review 70950)"
+  },
+  {
+   "name": "tagged-tested-scalar",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-tested-list-element",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-a5-ingress-and-copy",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-own-number",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-own-null",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-own-null-guarded",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  },
+  {
+   "name": "tagged-list-value",
+   "reason": "#5248's tagged copy domain, not this change's claim"
+  }
+ ]
+}

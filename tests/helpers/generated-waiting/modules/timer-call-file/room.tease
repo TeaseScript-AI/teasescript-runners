@@ -1,0 +1,4 @@
+let keep = timer(duration: 10 s, async: true, persist: true)
+let lost = timer async 5 s
+wait 1 s
+end

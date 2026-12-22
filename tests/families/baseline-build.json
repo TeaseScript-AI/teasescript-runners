@@ -1,0 +1,16 @@
+{
+  "name": "teasescript-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.13.0"
+  },
+  "scripts": {
+    "build:tree": "pnpm run build:typescript && node tools/check/run-parallel.mjs build:player build:player-test-modules",
+    "build:typescript": "node ./tools/build-typescript.mjs",
+    "build:player": "vite build --config player/vue/vite.config.ts",
+    "build:player-test-modules": "vite build --config player/vue/vite.test-modules.config.ts"
+  },
+  "packageManager": "pnpm@12.11.2"
+}

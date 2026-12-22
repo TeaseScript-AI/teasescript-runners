@@ -1,0 +1,619 @@
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { test } from "node:test";
+import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN } from "./check-changed.mjs";
+import { environment, repository, tool } from "./check-changed-test-support.mjs";
+import { runSync, spawnTool, waitFor } from "./runner-test-support.mjs";
+import {
+  CORE_INVENTORY_TESTS,
+  coreInventoryTestFiles,
+} from "./test-runner/core-inventory-tests.mjs";
+import { toolTestFiles } from "./test-runner/tool-tests.mjs";
+
+test("a string or template part naming a tools/ path selects a test file; a module name, a comment or another folder does not (#3902, #3923)", () => {
+  const forms = [
+    ['const tool = new URL("../../../tools/refusal-count.mjs", import.meta.url);', true],
+    ['if (relative.startsWith("tools/runtime-oracle/")) continue;', true],
+    ["const run = `tools/x.mjs`;", true],
+    ["const run = `tools/${name}.mjs`;", true],
+    ["const run = `${root}/tools/${name}`;", true],
+    ["const run = `${root}/x/${name}/tools/`;", true],
+    ['const tool = "../t\\u006fols/x.mjs";', true],
+    ['type Path = "tools/x.mjs";', true],
+    ['import { a } from "../tools/a.mjs";', false],
+    ['export { a } from "../tools/a.mjs";', false],
+    ['import fs = require("../tools/a.mjs");', false],
+    ['type T = typeof import("../tools/a.mjs");', false],
+    ['const m = await import("../tools/a.mjs");', false],
+    ["const m = await import(`../tools/${name}.mjs`);", false],
+    ['const m = await import(("../tools/a.mjs") as string);', false],
+    ["// tools/a.mjs\n/* tools/b.mjs */", false],
+    ['const other = "devtools/a.mjs";', false],
+  ];
+  const root = mkdtempSync(join(tmpdir(), "tool-tests-"));
+  try {
+    mkdirSync(join(root, "tests"));
+    forms.forEach(([source], i) =>
+      writeFileSync(join(root, "tests", `form-${i}.test.ts`), `${source}\n`),
+    );
+    assert.deepEqual(
+      toolTestFiles(root),
+      forms.flatMap(([, names], i) => (names ? [`dist/tests/form-${i}.test.js`] : [])).sort(),
+    );
+    // (Node's runner reads a named test file as a glob)
+    writeFileSync(join(root, "tests", "[demo].test.ts"), 'const tool = "tools/x.mjs";\n');
+    assert.throws(() => toolTestFiles(root), /would read tests\/\[demo\]\.test\.ts as a glob/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("check-changed builds and runs the suite test files naming a tools/ path after its other checks, for every change but documentation, and without the build in a queue job's tree as the queue built it (#3902, #3923)", () => {
+  for (const [changed, runs] of [
+    ["src/changed.ts", true],
+    ["docs/changed.md", false],
+  ]) {
+    const { directory } = repository({ passing: true, toolTests: true, changed });
+    // (the import check, the build and the test filter record their runs in this one file, in their order)
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    try {
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, TOOL_TESTS_CALLS: calls, IMPORTS_CALLS: calls },
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const last = result.stdout.trimEnd().split("\n").at(-1);
+      const lines = readFileSync(calls, "utf8").trimEnd().split("\n");
+      if (runs) {
+        assert.equal(lines.length, 4, lines.join("\n"));
+        assert.deepEqual(lines.slice(2), ["build", '["dist/tests/runs-tool.test.js"]']);
+        assert.match(result.stdout, /^PASS {2}tool tests\b/mu, changed);
+        assert.match(last, /, tool tests; failed: none; not run: /u);
+        assert.ok(last.endsWith(REST_NOT_RUN), last);
+      } else {
+        assert.equal(lines.length, 2, lines.join("\n"));
+        assert.ok(last.endsWith(NEVER_RUN), last);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
+  }
+  // (in a queue job's tree the queue built, still that commit with nothing changed and nothing in dist/ written since
+  // the command started, dist/ is the build, which the queue refuses to repeat: no build; another commit, an output
+  // written since or an untracked file there builds)
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  try {
+    const head = runSync("git", ["rev-parse", "HEAD"], {
+      cwd: directory,
+      encoding: "utf8",
+    }).stdout.trim();
+    const main = runSync("git", ["rev-parse", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+    }).stdout.trim();
+    // (an ignored dist/ the queue wrote before the command started)
+    writeFileSync(join(directory, ".git/info/exclude"), "dist/\n");
+    const output = join(directory, "dist/tests/runs-tool.test.js");
+    mkdirSync(join(directory, "dist/tests"), { recursive: true });
+    writeFileSync(output, "\n");
+    const started = Date.now() / 1000;
+    const builtBefore = () => {
+      for (const path of ["dist", "dist/tests", "dist/tests/runs-tool.test.js"])
+        utimesSync(join(directory, path), started - 60, started - 60);
+    };
+    builtBefore();
+    for (const [built, change, builds] of [
+      [head, null, false],
+      [main, null, true],
+      [head, "output", true],
+      [head, "untracked", true],
+    ]) {
+      // (each case alone: the output written before stays as the queue built it)
+      if (change === "output") writeFileSync(output, "// edited\n");
+      else builtBefore();
+      if (change === "untracked")
+        writeFileSync(join(directory, "src/untracked.ts"), "export const u = 1;\n");
+      rmSync(calls, { force: true });
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: {
+          ...environment,
+          TOOL_TESTS_CALLS: calls,
+          IMPORTS_CALLS: calls,
+          SX_BUILT_HEADS: `/elsewhere=${head}:${realpathSync(directory)}=${built}`,
+          SX_BUILT_AT: String(started),
+        },
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.deepEqual(readFileSync(calls, "utf8").trimEnd().split("\n").slice(2), [
+        ...(builds ? ["build"] : []),
+        '["dist/tests/runs-tool.test.js"]',
+      ]);
+      assert.match(result.stdout, /^PASS {2}tool tests\b/mu);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
+  }
+});
+
+test("a failed fast check prints its verdict and output while the type check still runs, and keeps the build and the compiled tests from starting", async (t) => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  try {
+    // (a trailing space: `git diff --check` fails)
+    writeFileSync(join(directory, "src/changed.ts"), "export const changed = 1; \n");
+    const { child, done, output } = spawnTool(t, process.execPath, [tool, "--base", "main"], {
+      cwd: directory,
+      env: { ...environment, TOOL_TESTS_CALLS: calls, HOLD_TSC: "1" },
+    });
+    await waitFor(
+      "the failure's output",
+      () => output().includes("\n--- diff --check ---\nsrc/changed.ts:1: trailing whitespace."),
+      child,
+    );
+    writeFileSync(join(directory, "release-tsc"), "");
+    const { code, stdout } = await done;
+    assert.equal(code, 1, output());
+    // (tsc, released, ran to its end)
+    assert.match(stdout, /^PASS {2}tsc /mu);
+    // (neither the build nor the test filter ran)
+    assert.ok(!existsSync(calls));
+    assert.match(
+      stdout.trimEnd().split("\n").at(-1),
+      /; failed: diff --check; not run: .*, tool tests \(not started, nor the build: diff --check failed\), /u,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
+  }
+});
+
+test("check-changed also runs the checked tree's listed core inventory tests, and the listed source-reader tests that read a changed file, each file once beside the tool tests, for a change to the type core but its documentation, plain and merged, and --quick names them with the command that runs them; a listed file missing fails the selection (#3926, #3967)", () => {
+  // (the repository's own list names files that exist)
+  assert.doesNotThrow(() => coreInventoryTestFiles());
+  const [first, moved] = Object.keys(CORE_INVENTORY_TESTS);
+  const renamed = moved.replace(/\.test\.ts$/u, "-renamed.test.ts");
+  for (const [changed, merged] of [
+    ["src/type-inference/core/changed.ts", false],
+    ["src/type-inference/core/changed.ts", true],
+    ["src/type-inference/core/changed.md", false],
+  ]) {
+    const { directory } = repository({
+      passing: true,
+      toolTests: true,
+      coreInventories: true,
+      sourceReaders: true,
+      changed,
+    });
+    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+    if (merged) {
+      // (the base renames a listed test and its entry: the merge's list is read, not this tool's)
+      const list = join(directory, "tools/test-runner/core-inventory-tests.mjs");
+      git("switch", "-q", "main");
+      git("mv", `tests/${moved}`, `tests/${renamed}`);
+      writeFileSync(list, readFileSync(list, "utf8").replace(moved, renamed));
+      git("commit", "-q", "-am", "rename");
+      git("switch", "-q", "feature");
+    }
+    const inventories = Object.keys(CORE_INVENTORY_TESTS).map(
+      (name) =>
+        `dist/tests/${(merged && name === moved ? renamed : name).replace(/\.ts$/u, ".js")}`,
+    );
+    // (the main-realm walk and the pass rows read what any change may touch, the route, diagnostic-codes and
+    // trace-inventory tests all of `src/`, the exceptions list's test all of `src/type-inference/`; two of them are
+    // core inventories too)
+    const readers = [
+      "dist/tests/player/player-main-realm.test.js",
+      "dist/tests/type-core/candidate/type-core-pass-rows.test.js",
+      "dist/tests/type-core/candidate/type-core-candidate-route.test.js",
+      "dist/tests/semantic/diagnostic-codes.test.js",
+      "dist/tests/runtime/chain/trace-inventory.test.js",
+      "dist/tests/type-core/type-core-exceptions-list.test.js",
+    ];
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    try {
+      // (`--quick` first: it names the same files with the command that runs them, and builds and runs none)
+      if (!merged) {
+        const quick = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+          cwd: directory,
+          encoding: "utf8",
+          env: { ...environment, TOOL_TESTS_CALLS: calls },
+        });
+        assert.equal(quick.status, 0, quick.stdout + quick.stderr);
+        assert.ok(!existsSync(calls), quick.stdout);
+        const files = [...new Set(["dist/tests/runs-tool.test.js", ...inventories, ...readers])];
+        const named = quick.stdout.split("\n").filter((line) => line.startsWith("not run tool"));
+        const last = quick.stdout.trimEnd().split("\n").at(-1);
+        if (changed.endsWith(".ts")) {
+          assert.deepEqual(named, [
+            `not run tool tests, core inventory tests and source-reader tests (${files.length} files): ` +
+              `pnpm run --silent build:focused && node tools/test-output-filter.mjs ${files.sort().join(" ")}`,
+          ]);
+          assert.match(
+            last,
+            new RegExp(` ${CORE_REST_NOT_RUN.replace(/[()]/gu, "\\$&")} \\(`, "u"),
+          );
+        } else {
+          assert.deepEqual(named, []);
+          assert.match(last, new RegExp(` ${NEVER_RUN.replace(/[()]/gu, "\\$&")} \\(`, "u"));
+        }
+      }
+      const result = runSync(
+        process.execPath,
+        [tool, ...(merged ? ["--merged"] : []), "--base", "main"],
+        {
+          cwd: directory,
+          encoding: "utf8",
+          env: { ...environment, TOOL_TESTS_CALLS: calls, IMPORTS_CALLS: calls },
+        },
+      );
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const last = result.stdout.trimEnd().split("\n").at(-1);
+      if (changed.endsWith(".ts")) {
+        const lines = readFileSync(calls, "utf8").trimEnd().split("\n");
+        assert.deepEqual(lines.slice(2), [
+          "build",
+          JSON.stringify(
+            [...new Set(["dist/tests/runs-tool.test.js", ...inventories, ...readers])].sort(),
+          ),
+        ]);
+        assert.match(
+          last,
+          /, tool tests, core inventory tests and source-reader tests; failed: none; not run: /u,
+        );
+        assert.ok(last.endsWith(CORE_REST_NOT_RUN), last);
+      } else {
+        // (nothing built: documentation selects no compiled test)
+        assert.doesNotMatch(readFileSync(calls, "utf8"), /^build$/mu);
+        assert.ok(last.endsWith(NEVER_RUN), last);
+        rmSync(join(directory, "tests", first));
+        assert.throws(
+          () => coreInventoryTestFiles(directory),
+          (error) => error.message.includes(first),
+        );
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
+  }
+});
+
+test("check-changed also runs the frozen subset and the instrument's test for a change to the type core, and --quick names them; another src/ change selects neither, and a subset name without its file cannot be selected (#5570)", () => {
+  const subset = [
+    "dist/tests/type-core/retained-instrument.test.js",
+    "dist/tests/type-core/x/type-core-a.test.js",
+  ];
+  for (const [changed, selects] of [
+    ["src/type-inference/core/changed.ts", true],
+    ["src/changed.ts", false],
+  ]) {
+    const { directory } = repository({
+      passing: true,
+      toolTests: true,
+      frozenSubset: true,
+      changed,
+    });
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    const files = ["dist/tests/runs-tool.test.js", ...(selects ? subset : [])].sort();
+    try {
+      const quick = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, TOOL_TESTS_CALLS: calls },
+      });
+      assert.equal(quick.status, 0, quick.stdout + quick.stderr);
+      assert.deepEqual(
+        quick.stdout.split("\n").filter((line) => line.startsWith("not run tool")),
+        [
+          `not run tool tests${selects ? " and the frozen subset" : ""} (${files.length} files): ` +
+            `pnpm run --silent build:focused && node tools/test-output-filter.mjs ${files.join(" ")}`,
+        ],
+        changed,
+      );
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, TOOL_TESTS_CALLS: calls, IMPORTS_CALLS: calls },
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const lines = readFileSync(calls, "utf8").trimEnd().split("\n");
+      assert.deepEqual(lines.slice(2), ["build", JSON.stringify(files)], changed);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
+  }
+  const { directory } = repository({
+    passing: true,
+    toolTests: true,
+    frozenSubset: true,
+    changed: "src/type-inference/core/changed.ts",
+  });
+  try {
+    rmSync(join(directory, "tests/type-core/x/type-core-a.test.ts"));
+    const quick = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+    assert.equal(quick.status, 2, quick.stdout + quick.stderr);
+    assert.match(
+      quick.stdout + quick.stderr,
+      /the frozen subset cannot be selected: tests\/helpers\/retained-subset\.ts names no single test file under tests\/type-core\/ for type-core-a\.test: no file/u,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--quick runs type-core-kept on its compiled file for a change that selects it where that file is newer than its source, which imports no module of its own, and names it with the other compiled tests otherwise (#5320)", () => {
+  const kept = "dist/tests/type-core/type-core-kept.test.js";
+  const source = "tests/type-core/type-core-kept.test.ts";
+  for (const changed of ["src/type-inference/core/changed.ts", "src/changed.ts"]) {
+    const { directory } = repository({
+      passing: true,
+      toolTests: true,
+      coreInventories: true,
+      changed,
+    });
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    try {
+      // (an ignored dist/, written before or after the test's source)
+      writeFileSync(join(directory, ".git/info/exclude"), "dist/\n");
+      mkdirSync(join(directory, "dist/tests/type-core"), { recursive: true });
+      writeFileSync(join(directory, kept), "\n");
+      const cases = changed.startsWith("src/type-inference/core/")
+        ? [
+            ["current", true],
+            ["stale", false],
+            ['import { a } from "./a.js";\n', false],
+            ['import "../helpers/helper.js";\n', false],
+            ['await import("./x.js");\n', false],
+            // (round 2's forms: a comment in a dynamic or a side-effect import, a re-export, a computed name)
+            ['await import /* load */ ("./x.js");\n', false],
+            ['import /* shared "node:assert" */ "./x.js";\n', false],
+            ['export { value } from "./x.js";\n', false],
+            ["await import(name);\n", false],
+            // (round 3's: a namespace re-export, and a quote in a regular expression before an import)
+            ['export * as values from "./x.js";\n', false],
+            ['const pattern = /"/; void pattern; await import("./x.js");\n', false],
+            ['const pattern = /"/; void pattern; import "./x.js";\n', false],
+            [
+              'import { a } from "node:fs"; const pattern = /"/; await import("node:path");\n',
+              true,
+            ],
+          ]
+        : [["current", false]];
+      for (const [state, runs] of cases) {
+        // (a source of its own that imports a module of its own: a static, a side-effect or a dynamic import)
+        if (!["current", "stale"].includes(state)) writeFileSync(join(directory, source), state);
+        const now = Date.now() / 1000;
+        utimesSync(join(directory, source), now - 60, now - 60);
+        utimesSync(
+          join(directory, kept),
+          now - (state === "stale" ? 120 : 0),
+          now - (state === "stale" ? 120 : 0),
+        );
+        rmSync(calls, { force: true });
+        const result = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+          cwd: directory,
+          encoding: "utf8",
+          env: { ...environment, TOOL_TESTS_CALLS: calls },
+        });
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        const named =
+          result.stdout.split("\n").find((line) => line.startsWith("not run tool")) ?? "";
+        if (runs) {
+          assert.deepEqual(readFileSync(calls, "utf8").trimEnd().split("\n"), [
+            JSON.stringify([kept]),
+          ]);
+          assert.match(result.stdout, /^ok type-core-kept /mu);
+          assert.ok(!named.includes(kept), named);
+          continue;
+        }
+        assert.ok(!existsSync(calls), state);
+        const selects = changed.startsWith("src/type-inference/core/");
+        assert.match(
+          result.stdout,
+          selects
+            ? /^skipped type-core-kept \(its compiled file may not be its source's/mu
+            : /^skipped type-core-kept \(no change selects it\)$/mu,
+          state,
+        );
+        assert.equal(named.includes(kept), selects, state);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
+  }
+});
+
+test("both runs run the core refusal issues' test for a change to the list, its issues or the test, the full run where test:verification does not, and --quick skips it for another change (#6428)", () => {
+  const TEST = "tools/test-runner/core-refusal-issues.test.mjs";
+  // (changed path, whether --quick runs it, whether the full run runs it as its own step; the fixture has no
+  // test:verification script)
+  for (const [changed, quickRuns, fullRuns] of [
+    ["tests/helpers/core-refusals.ts", true, true],
+    ["tests/helpers/core-refusal-issues.tsv", true, false],
+    [TEST, true, false],
+    ["tests/helpers/changed.ts", false, false],
+  ]) {
+    const { directory } = repository({ passing: true, changed });
+    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+    // (a failing stand-in for the test: on main as well, so that only `changed` selects it, or as the change itself)
+    const standIn = () => {
+      mkdirSync(join(directory, "tools/test-runner"), { recursive: true });
+      writeFileSync(
+        join(directory, TEST),
+        'console.log("issue 9999 has no row");\nprocess.exitCode = 1;\n',
+      );
+    };
+    if (changed !== TEST) {
+      git("switch", "-q", "main");
+      standIn();
+      git("add", ".");
+      git("commit", "-q", "-m", "issues test");
+      git("switch", "-q", "feature");
+      git("merge", "-q", "--no-edit", "main");
+    }
+    if (changed === TEST) standIn();
+    // (the changed list as one the tool tests' selection reads)
+    if (changed.endsWith("core-refusals.ts"))
+      writeFileSync(join(directory, changed), "const LISTED = [\n];\n");
+    git("add", ".");
+    git("commit", "-q", "--allow-empty", "-m", "the change as the test needs it");
+    try {
+      const quick = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      const full = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      if (quickRuns) {
+        assert.equal(quick.status, 1, quick.stdout + quick.stderr);
+        assert.match(
+          quick.stdout,
+          /^FAIL core refusal issues\n(?: {2}.*\n)*? {2}issue 9999 has no row/mu,
+        );
+      } else {
+        assert.match(
+          quick.stdout,
+          /^skipped core refusal issues \(no change to the core refusal list or its issues\)$/mu,
+        );
+      }
+      if (fullRuns) {
+        assert.equal(full.status, 1, full.stdout + full.stderr);
+        assert.match(full.stdout, /^FAIL {2}core refusal issues /mu);
+      } else assert.doesNotMatch(full.stdout, /core refusal issues/u, changed);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test("both runs run the test lists' test for a change to a module under tests/ but the fixtures, and --quick skips it for another change", () => {
+  for (const [changed, runs] of [
+    ["tests/helpers/changed.ts", true],
+    ["tests/fixtures/changed.ts", false],
+  ]) {
+    const { directory } = repository({ passing: true, changed });
+    // (a failing stand-in for the test, on main as well, so that only `changed` selects it)
+    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+    git("switch", "-q", "main");
+    mkdirSync(join(directory, "tools/test-runner"), { recursive: true });
+    writeFileSync(
+      join(directory, "tools/test-runner/test-uses.test.mjs"),
+      'console.log("tests/x.test.ts is unlisted");\nprocess.exitCode = 1;\n',
+    );
+    git("add", ".");
+    git("commit", "-q", "-m", "lists test");
+    git("switch", "-q", "feature");
+    git("merge", "-q", "--no-edit", "main");
+    try {
+      const quick = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      const full = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      if (runs) {
+        assert.equal(quick.status, 1, quick.stdout + quick.stderr);
+        assert.match(
+          quick.stdout,
+          /^FAIL test lists\n(?: {2}.*\n)*? {2}.*tests\/x\.test\.ts is unlisted/mu,
+        );
+        assert.equal(full.status, 1, full.stdout + full.stderr);
+        assert.match(full.stdout, /^FAIL {2}test lists /mu);
+      } else {
+        assert.equal(quick.status, 0, quick.stdout + quick.stderr);
+        assert.match(
+          quick.stdout,
+          /^skipped test lists \(no module under tests\/ or of the test lists changed\)$/mu,
+        );
+        assert.doesNotMatch(full.stdout, /test lists/u);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a selected test file the type core's list leaves out whole is not run, and one line says how many; a list it cannot read cannot be selected (#5692)", () => {
+  const { directory } = repository({
+    passing: true,
+    toolTests: true,
+    sourceReaders: true,
+    changed: "src/type-inference/core/changed.ts",
+  });
+  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+  const list = join(directory, "tests/helpers/core-refusals.ts");
+  const entries = (...lines) => `const LISTED = [\n${lines.join("\n")}\n];\n`;
+  git("switch", "-q", "main");
+  mkdirSync(join(directory, "tests/helpers"), { recursive: true });
+  writeFileSync(
+    list,
+    entries(
+      '  { file: "tests/semantic/diagnostic-codes.test.ts", test: "*", issue: 5691 },',
+      '  { file: "tests/runtime/chain/trace-inventory.test.ts", test: "a row", issue: 5691 },',
+    ),
+  );
+  git("add", ".");
+  git("commit", "-q", "-m", "list");
+  git("switch", "-q", "feature");
+  git("merge", "-q", "--no-edit", "main");
+  const quick = () =>
+    runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+  try {
+    const result = quick();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(
+      result.stdout,
+      /^left out 1 selected test files whose script the type core refuses \(tests\/helpers\/core-refusals\.ts, tests\/helpers\/player-refusals\.ts, #5692\)$/mu,
+    );
+    const named = result.stdout.split("\n").find((line) => line.startsWith("not run tool"));
+    assert.doesNotMatch(named, /diagnostic-codes/u);
+    // (an entry for one test of a file leaves the file in)
+    assert.match(named, /dist\/tests\/runtime\/chain\/trace-inventory\.test\.js/u);
+    writeFileSync(
+      list,
+      entries('  { file: "tests/semantic/diagnostic-codes.test.ts", test: "*" },'),
+    );
+    git("commit", "-q", "-am", "malformed");
+    const refused = quick();
+    assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+    // (the tool tests' selection reads the list first, through the suite's files)
+    assert.match(refused.stderr, /cannot be selected: .*core-refusals\.ts:2: a malformed entry/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

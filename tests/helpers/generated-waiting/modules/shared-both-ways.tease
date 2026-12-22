@@ -1,0 +1,13 @@
+function make {
+    let n = 1
+    timer(duration: 4 s, async: true, repeat: true) {
+        n += 1
+        say "block ${n}"
+    }
+    wait 5 s
+    say "creator ${n}", instant
+    n = 100
+}
+make()
+wait 2 s
+exit

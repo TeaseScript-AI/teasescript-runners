@@ -1,0 +1,5 @@
+say "first"
+say "second", 2 s
+say "now", instant
+wait 1 s
+exit

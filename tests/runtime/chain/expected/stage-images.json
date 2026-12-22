@@ -1,0 +1,305 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/stage-images.test.js, after a build","commit":"54a4a3f4cfe36e16f74ae5a1af0190ccd89d4be4","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"showImage of a value shows text, clears the Stage with a warning for null, and fails for another value": [
+{"source": "fixture:stage-image-value", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":2,"owningInstruction":2,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":32,"line":2,"column":0},"end":{"offset":40,"line":2,"column":8}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":2,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},
+"nextActionId": 3,
+"stageImage": "images/other.jpg",
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":32,"line":2,"column":0},"end":{"offset":40,"line":2,"column":8}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":5,"span":{"start":{"offset":41,"line":3,"column":0},"end":{"offset":45,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture:stage-image-value", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW011","message":"showImage received null, so the Stage shows no image.","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":31,"line":1,"column":22}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"delay","actionId":2,"owningInstruction":2,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},"span":{"start":{"offset":32,"line":2,"column":0},"end":{"offset":40,"line":2,"column":8}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":2,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":2,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":32,"line":2,"column":0},"end":{"offset":40,"line":2,"column":8}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":2,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":6,"span":{"start":{"offset":41,"line":3,"column":0},"end":{"offset":45,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 7,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture:stage-image-value", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR050","message":"showImage needs a file reference in text (string) or null, but this is 3.","path":"main.tease","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":31,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR050","message":"showImage needs a file reference in text (string) or null, but this is 3.","path":"main.tease","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":31,"line":1,"column":22}}}
+}}
+], "variables": []}
+],
+"a tag query's bound, tag list and pick fail after a stop, and a say whose text drew from its matches before a later part failed leaves the generator as its row states": [
+{"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":157,"line":2,"column":69}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":7,"span":{"start":{"offset":212,"line":5,"column":0},"end":{"offset":216,"line":5,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":470389255},
+"nextEventSequence": 8,
+"stageImage": "images/bedroom-soft.jpg",
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR080","message":"A tag's number is compared with a number, but this is text (string).","path":"main.tease","span":{"start":{"offset":46,"line":1,"column":37},"end":{"offset":58,"line":1,"column":49}}}
+], "changed": {
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR080","message":"A tag's number is compared with a number, but this is text (string).","path":"main.tease","span":{"start":{"offset":46,"line":1,"column":37},"end":{"offset":58,"line":1,"column":49}}}
+}}
+], "variables": []},
+{"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR081","message":"'all:' takes a list or set of tag names, but this is a whole number (integer).","path":"main.tease","span":{"start":{"offset":65,"line":1,"column":56},"end":{"offset":77,"line":1,"column":68}}}
+], "changed": {
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR081","message":"'all:' takes a list or set of tag names, but this is a whole number (integer).","path":"main.tease","span":{"start":{"offset":65,"line":1,"column":56},"end":{"offset":77,"line":1,"column":68}}}
+}}
+], "variables": []},
+{"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
+{"kind":"runtimeFailure","sequence":4,"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":134,"line":2,"column":46},"end":{"offset":146,"line":2,"column":58}}}
+], "changed": {
+"nextEventSequence": 5,
+"status": "failed",
+"failure": {"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":134,"line":2,"column":46},"end":{"offset":146,"line":2,"column":58}}}
+}}
+], "variables": []},
+{"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":157,"line":2,"column":69}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":7,"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":177,"line":4,"column":10},"end":{"offset":211,"line":4,"column":44}}}
+], "changed": {
+"nextEventSequence": 8,
+"status": "failed",
+"failure": {"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":177,"line":4,"column":10},"end":{"offset":211,"line":4,"column":44}}}
+}}
+], "variables": []}
+]
+}
+}

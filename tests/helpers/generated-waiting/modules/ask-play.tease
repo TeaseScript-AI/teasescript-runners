@@ -1,0 +1,16 @@
+say "Welcome"
+showButton "Begin"
+let waited = showButton "Go"
+showPopup "A notice"
+let held = showPopup "Hold on"
+openUrl("https://example.com/")
+let name = askText("Name?")
+let count = askNumber("How many?")
+let side = askChoice "left", "right"
+let day = askDate("When?")
+let hour = askTime("What time?")
+let moment = askDateTime("When exactly?")
+let secret = askPassword("Secret?")
+say name, instant
+say side, instant
+exit

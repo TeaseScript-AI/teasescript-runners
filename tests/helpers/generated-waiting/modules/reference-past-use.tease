@@ -1,0 +1,11 @@
+let box = { items: ["a", "b"] }
+function f {
+  return "-"
+}
+function g {
+  wait 1 s
+  return "!"
+}
+let s = box.items.join(f()) + g()
+say s, instant
+exit

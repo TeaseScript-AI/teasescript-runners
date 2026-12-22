@@ -1,0 +1,259 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/speakers.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"declared speakers show in says by name, by default and as the player, with their presentation": [
+{"source": "speaker dom {}\nspeaker dom\nsay prose \"a\", instant\nsay prose \"b\", instant\nsay \"c\", instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW001","message":"Speaker 'dom' uses its identifier as the display name.","span":{"start":{"offset":27,"line":2,"column":0},"end":{"offset":49,"line":2,"column":22}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":{"identifier":"dom","displayName":"dom","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":27,"line":2,"column":0},"end":{"offset":49,"line":2,"column":22}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":{"identifier":"dom","displayName":"dom","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b","spans":[],"ending":""}]}],"visibleText":"b"},"text":"b","span":{"start":{"offset":50,"line":3,"column":0},"end":{"offset":72,"line":3,"column":22}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":{"identifier":"dom","displayName":"dom","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"c","spans":[],"ending":""}]}],"visibleText":"c"},"text":"c","span":{"start":{"offset":73,"line":4,"column":0},"end":{"offset":89,"line":4,"column":16}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":90,"line":5,"column":0},"end":{"offset":94,"line":5,"column":4}}}
+], "changed": {
+"globals": [{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[]}],
+"warnedSpeakerIds": [1],
+"nextEventSequence": 6,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "speaker ann {\n  title: \"Mistress\"\n  color: \"red\"\n  presentation: \"prose\"\n  bubble: { background: \"blue\" }\n}\nspeaker bob {\n  firstName: \"Bob\"\n  lastName: \"Brown\"\n  font: \"serif\"\n}\nspeaker ann\nsay as bob \"x\", instant\nsay \"y\", instant\nsay bubble \"z\", instant\nsay as bob prose(color: \"white\") \"w\", instant\nsay as player \"me\", instant\nsay as player prose \"me again\", instant\nspeaker bob\nsay prose \"v\", instant\nspeaker player\nsay \"mine\", instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":"serif","color":null,"background":null},"sequence":1,"speaker":{"identifier":"bob","displayName":"Bob Brown","color":null,"font":"serif","avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"x","spans":[],"ending":""}]}],"visibleText":"x"},"text":"x","span":{"start":{"offset":191,"line":12,"column":0},"end":{"offset":214,"line":12,"column":23}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":null,"color":"oklch(0.627955363921431 0.257683303805361 29.2338802796279)","background":null},"sequence":2,"speaker":{"identifier":"ann","displayName":"Mistress","color":"oklch(0.627955363921431 0.257683303805361 29.2338802796279)","font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"y","spans":[],"ending":""}]}],"visibleText":"y"},"text":"y","span":{"start":{"offset":215,"line":13,"column":0},"end":{"offset":231,"line":13,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":"oklch(0.627955363921431 0.257683303805361 29.2338802796279)","background":"oklch(0.452013718174424 0.313214388634485 264.05202261637)"},"sequence":3,"speaker":{"identifier":"ann","displayName":"Mistress","color":"oklch(0.627955363921431 0.257683303805361 29.2338802796279)","font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"z","spans":[],"ending":""}]}],"visibleText":"z"},"text":"z","span":{"start":{"offset":232,"line":14,"column":0},"end":{"offset":255,"line":14,"column":23}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":"serif","color":"oklch(1 0 0)","background":null},"sequence":4,"speaker":{"identifier":"bob","displayName":"Bob Brown","color":null,"font":"serif","avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"w","spans":[],"ending":""}]}],"visibleText":"w"},"text":"w","span":{"start":{"offset":256,"line":15,"column":0},"end":{"offset":301,"line":15,"column":45}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":{"identifier":"player","displayName":"","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"me","spans":[],"ending":""}]}],"visibleText":"me"},"text":"me","span":{"start":{"offset":302,"line":16,"column":0},"end":{"offset":329,"line":16,"column":27}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":{"identifier":"player","displayName":"","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"me again","spans":[],"ending":""}]}],"visibleText":"me again"},"text":"me again","span":{"start":{"offset":330,"line":17,"column":0},"end":{"offset":369,"line":17,"column":39}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":"serif","color":null,"background":null},"sequence":7,"speaker":{"identifier":"bob","displayName":"Bob Brown","color":null,"font":"serif","avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"v","spans":[],"ending":""}]}],"visibleText":"v"},"text":"v","span":{"start":{"offset":382,"line":19,"column":0},"end":{"offset":404,"line":19,"column":22}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":{"identifier":"player","displayName":"","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"mine","spans":[],"ending":""}]}],"visibleText":"mine"},"text":"mine","span":{"start":{"offset":420,"line":21,"column":0},"end":{"offset":439,"line":21,"column":19}}},
+{"kind":"exit","sequence":9,"span":{"start":{"offset":440,"line":22,"column":0},"end":{"offset":444,"line":22,"column":4}}}
+], "changed": {
+"globals": [{"name":"player","value":{"kind":"speakerReference","speakerId":1,"identifier":"player"}},{"name":"ann","value":{"kind":"speakerReference","speakerId":2,"identifier":"ann"}},{"name":"bob","value":{"kind":"speakerReference","speakerId":3,"identifier":"bob"}}],
+"speakers": [{"id":1,"identifier":"player","properties":[]},{"id":2,"identifier":"ann","properties":[{"name":"title","value":"Mistress"},{"name":"color","value":"red"},{"name":"presentation","value":"prose"},{"name":"bubble","value":{"kind":"object","properties":[{"name":"background","value":"blue"}]}}]},{"id":3,"identifier":"bob","properties":[{"name":"firstName","value":"Bob"},{"name":"lastName","value":"Brown"},{"name":"font","value":"serif"}]}],
+"nextEventSequence": 10,
+"nextSpeakerId": 4,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a say's speaker fails where today's does, and a prepared speaker's warning outlives its say's failure": [
+{"source": "speaker dom {}\nspeaker dom\nsay prose(font: hostValue) \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":7}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW001","message":"Speaker 'dom' uses its identifier as the display name.","span":{"start":{"offset":27,"line":2,"column":0},"end":{"offset":66,"line":2,"column":39}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR050","message":"A message's font must be text (string), but this is 7.","path":"main.tease","span":{"start":{"offset":27,"line":2,"column":0},"end":{"offset":66,"line":2,"column":39}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":7},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[]}],
+"defaultSpeaker": 1,
+"warnedSpeakerIds": [1],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"A message's font must be text (string), but this is 7.","path":"main.tease","span":{"start":{"offset":27,"line":2,"column":0},"end":{"offset":66,"line":2,"column":39}}}
+}}
+], "variables": []},
+{"source": "speaker dom {}\nsay as dom prose hostValue.first, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW001","message":"Speaker 'dom' uses its identifier as the display name.","span":{"start":{"offset":15,"line":1,"column":0},"end":{"offset":56,"line":1,"column":41}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":32,"line":1,"column":17},"end":{"offset":47,"line":1,"column":32}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[]}],
+"warnedSpeakerIds": [1],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":32,"line":1,"column":17},"end":{"offset":47,"line":1,"column":32}}}
+}}
+], "variables": []},
+{"source": "speaker dom {}\nsay as dom hostValue.first, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":26,"line":1,"column":11},"end":{"offset":41,"line":1,"column":26}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[]}],
+"nextEventSequence": 2,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":26,"line":1,"column":11},"end":{"offset":41,"line":1,"column":26}}}
+}}
+], "variables": []},
+{"source": "speaker dom {\n  displayName: hostValue\n}\nsay as dom \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":""}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR022","message":"Speaker 'dom' has an empty displayName. Give it a name, or leave displayName out to show 'dom'.","path":"main.tease","span":{"start":{"offset":41,"line":3,"column":0},"end":{"offset":64,"line":3,"column":23}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":""},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"displayName","value":""}]}],
+"nextEventSequence": 2,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR022","message":"Speaker 'dom' has an empty displayName. Give it a name, or leave displayName out to show 'dom'.","path":"main.tease","span":{"start":{"offset":41,"line":3,"column":0},"end":{"offset":64,"line":3,"column":23}}}
+}}
+], "variables": []},
+{"source": "speaker dom {\n  displayName: hostValue\n}\nsay as dom \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":7}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":{"identifier":"dom","displayName":"7","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":41,"line":3,"column":0},"end":{"offset":64,"line":3,"column":23}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":65,"line":4,"column":0},"end":{"offset":69,"line":4,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":7},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"displayName","value":7}]}],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a speaker's declaration fails at its property and leaves no part of itself": [
+{"source": "speaker ann {\n  title: \"A\"\n}\nspeaker dom {\n  firstName: \"D\"\n  title: hostValue.first\n}\nsay as ann \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":69,"line":5,"column":9},"end":{"offset":84,"line":5,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}},{"name":"ann","value":{"kind":"speakerReference","speakerId":1,"identifier":"ann"}}],
+"speakers": [{"id":1,"identifier":"ann","properties":[{"name":"title","value":"A"}]}],
+"nextEventSequence": 2,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":69,"line":5,"column":9},"end":{"offset":84,"line":5,"column":24}}}
+}}
+], "variables": []},
+{"source": "speaker ann {\n  title: \"A\"\n}\nspeaker dom {\n  firstName: \"D\"\n  title: hostValue.first\n}\nsay as ann \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["T"]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":{"identifier":"ann","displayName":"A","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":87,"line":7,"column":0},"end":{"offset":110,"line":7,"column":23}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":111,"line":8,"column":0},"end":{"offset":115,"line":8,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":["T"]}},{"name":"ann","value":{"kind":"speakerReference","speakerId":1,"identifier":"ann"}},{"name":"dom","value":{"kind":"speakerReference","speakerId":2,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"ann","properties":[{"name":"title","value":"A"}]},{"id":2,"identifier":"dom","properties":[{"name":"firstName","value":"D"},{"name":"title","value":"T"}]}],
+"nextEventSequence": 3,
+"nextSpeakerId": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "speaker dom {\n  defaultSaySkippable: hostValue\n}\nsay as dom \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Speaker property 'defaultSaySkippable' must be true or false (boolean), but this is 1.","path":"main.tease","span":{"start":{"offset":16,"line":1,"column":2},"end":{"offset":46,"line":1,"column":32}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Speaker property 'defaultSaySkippable' must be true or false (boolean), but this is 1.","path":"main.tease","span":{"start":{"offset":16,"line":1,"column":2},"end":{"offset":46,"line":1,"column":32}}}
+}}
+], "variables": []},
+{"source": "speaker dom {\n  defaultSaySkippable: hostValue\n}\nsay as dom \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":false}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW001","message":"Speaker 'dom' uses its identifier as the display name.","span":{"start":{"offset":49,"line":3,"column":0},"end":{"offset":72,"line":3,"column":23}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":{"identifier":"dom","displayName":"dom","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":49,"line":3,"column":0},"end":{"offset":72,"line":3,"column":23}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":73,"line":4,"column":0},"end":{"offset":77,"line":4,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":false},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"defaultSaySkippable","value":false}]}],
+"warnedSpeakerIds": [1],
+"nextEventSequence": 4,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a speaker declared in a second file fails at its property in that file, as today's": [
+{"source": "main.tease: say as dom \"a\", instant / cast.tease: speaker dom { title: hostValue.first }", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"cast.tease","span":{"start":{"offset":23,"line":1,"column":9},"end":{"offset":38,"line":1,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR018","message":"Cannot read 'hostValue.first': 'hostValue' is empty. Check 'hostValue.length' first.","path":"cast.tease","span":{"start":{"offset":23,"line":1,"column":9},"end":{"offset":38,"line":1,"column":24}}}
+}}
+], "variables": []},
+{"source": "main.tease: say as dom \"a\", instant / cast.tease: speaker dom { title: hostValue.first }", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["T"]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":{"identifier":"dom","displayName":"T","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":23,"line":0,"column":23}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":28,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":["T"]}},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"title","value":"T"}]}],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a global's start value reads a speaker declared before it, and toJson reads a speaker's properties": [
+{"source": "speaker dom {\n  title: \"T\"\n}\nglobal holder = { who: dom }\nsay toJson(holder, files: false), instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"{\"who\":{\"title\":\"T\"}}","spans":[],"ending":""}]}],"visibleText":"{\"who\":{\"title\":\"T\"}}"},"text":"{\"who\":{\"title\":\"T\"}}","span":{"start":{"offset":58,"line":4,"column":0},"end":{"offset":99,"line":4,"column":41}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":100,"line":5,"column":0},"end":{"offset":104,"line":5,"column":4}}}
+], "changed": {
+"globals": [{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}},{"name":"holder","value":{"kind":"object","properties":[{"name":"who","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}]}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"title","value":"T"}]}],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a speaker's properties are read and stored one property deep, through its name and a variable, as today's": [
+{"source": "speaker dom {\n  title: \"Mistress\"\n  gender: \"female\"\n}\nsay dom.title, instant\nsay dom.heShe, instant\nsay dom.displayName, instant\ndom.title = \"Lady\"\ndom.firstName = \"Ann\"\ndom.gender = \"male\"\nsay dom.heShe, instant\nsay dom.shortTitle, instant\nsay as dom \"x\", instant\nglobal holder = dom\nholder.displayName = \"D\"\nsay as dom \"y\", instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Mistress","spans":[],"ending":""}]}],"visibleText":"Mistress"},"text":"Mistress","span":{"start":{"offset":55,"line":4,"column":0},"end":{"offset":77,"line":4,"column":22}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"she","spans":[],"ending":""}]}],"visibleText":"she"},"text":"she","span":{"start":{"offset":78,"line":5,"column":0},"end":{"offset":100,"line":5,"column":22}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Mistress","spans":[],"ending":""}]}],"visibleText":"Mistress"},"text":"Mistress","span":{"start":{"offset":101,"line":6,"column":0},"end":{"offset":129,"line":6,"column":28}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"he","spans":[],"ending":""}]}],"visibleText":"he"},"text":"he","span":{"start":{"offset":191,"line":10,"column":0},"end":{"offset":213,"line":10,"column":22}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Lady","spans":[],"ending":""}]}],"visibleText":"Lady"},"text":"Lady","span":{"start":{"offset":214,"line":11,"column":0},"end":{"offset":241,"line":11,"column":27}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":{"identifier":"dom","displayName":"Lady Ann","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"x","spans":[],"ending":""}]}],"visibleText":"x"},"text":"x","span":{"start":{"offset":242,"line":12,"column":0},"end":{"offset":265,"line":12,"column":23}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":{"identifier":"dom","displayName":"D","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"y","spans":[],"ending":""}]}],"visibleText":"y"},"text":"y","span":{"start":{"offset":311,"line":15,"column":0},"end":{"offset":334,"line":15,"column":23}}},
+{"kind":"exit","sequence":8,"span":{"start":{"offset":335,"line":16,"column":0},"end":{"offset":339,"line":16,"column":4}}}
+], "changed": {
+"globals": [{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}},{"name":"holder","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"title","value":"Lady"},{"name":"gender","value":"male"},{"name":"firstName","value":"Ann"},{"name":"displayName","value":"D"}]}],
+"nextEventSequence": 9,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "speaker dom {\n  title: \"T\"\n}\ndom.names = hostValue\nsay dom.names, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["a","b"]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"a\", \"b\"]","spans":[],"ending":""}]}],"visibleText":"[\"a\", \"b\"]"},"text":"[\"a\", \"b\"]","span":{"start":{"offset":51,"line":4,"column":0},"end":{"offset":73,"line":4,"column":22}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":74,"line":5,"column":0},"end":{"offset":78,"line":5,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":["a","b"]}},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"title","value":"T"},{"name":"names","value":{"kind":"list","items":["a","b"]}}]}],
+"nextEventSequence": 3,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a speaker's property store fails where today's does": [
+{"source": "speaker dom {\n  title: \"T\"\n}\ndom.defaultSaySkippable = hostValue\nsay as dom \"a\", instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Speaker property 'defaultSaySkippable' must be true or false (boolean), but this is 1.","path":"main.tease","span":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":52,"line":3,"column":23}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":1},{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"title","value":"T"}]}],
+"nextEventSequence": 2,
+"nextSpeakerId": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Speaker property 'defaultSaySkippable' must be true or false (boolean), but this is 1.","path":"main.tease","span":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":52,"line":3,"column":23}}}
+}}
+], "variables": []}
+],
+"the contextual speaker is the say's, the declaration's, or a prepared say's, as today's": [
+{"source": "speaker dom {\n  firstName: \"Ann\"\n  displayName: dom.firstName\n  lastName: speaker.firstName\n}\nsay as dom speaker.lastName, instant\nsay as dom prose speaker.displayName, instant\nspeaker dom\nsay speaker.firstName, instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":{"identifier":"dom","displayName":"Ann","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Ann","spans":[],"ending":""}]}],"visibleText":"Ann"},"text":"Ann","span":{"start":{"offset":94,"line":5,"column":0},"end":{"offset":130,"line":5,"column":36}}},
+{"kind":"say","presentation":{"kind":"prose","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":{"identifier":"dom","displayName":"Ann","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Ann","spans":[],"ending":""}]}],"visibleText":"Ann"},"text":"Ann","span":{"start":{"offset":131,"line":6,"column":0},"end":{"offset":176,"line":6,"column":45}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":{"identifier":"dom","displayName":"Ann","color":null,"font":null,"avatar":null},"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Ann","spans":[],"ending":""}]}],"visibleText":"Ann"},"text":"Ann","span":{"start":{"offset":189,"line":8,"column":0},"end":{"offset":219,"line":8,"column":30}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":220,"line":9,"column":0},"end":{"offset":224,"line":9,"column":4}}}
+], "changed": {
+"globals": [{"name":"dom","value":{"kind":"speakerReference","speakerId":1,"identifier":"dom"}}],
+"speakers": [{"id":1,"identifier":"dom","properties":[{"name":"firstName","value":"Ann"},{"name":"displayName","value":"Ann"},{"name":"lastName","value":"Ann"}]}],
+"nextEventSequence": 5,
+"nextSpeakerId": 2,
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

@@ -1,0 +1,3 @@
+let back = script("main.tease")
+wait 1 s
+goto (back)

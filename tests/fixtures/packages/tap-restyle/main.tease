@@ -1,0 +1,13 @@
+// The browser smoke's restyle of a tap (`tools/player-smoke/scenarios/restyle.mjs`, #1801): a guide's messages, then a
+// choice the smoke touches.
+speaker guide {
+    title: "Guide"
+}
+speaker guide
+say "One.", instant
+say "Two.", instant
+say "Three.", instant
+let side = askChoice "Left", "Right"
+say "Picked.", instant
+showButton "Done"
+exit

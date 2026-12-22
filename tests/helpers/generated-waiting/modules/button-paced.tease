@@ -1,0 +1,8 @@
+showPermanentButton "Same" {
+  say "first"
+}
+showPermanentButton "Same" {
+  say "second", instant
+}
+wait 1 s
+exit

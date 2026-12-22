@@ -1,0 +1,11 @@
+---
+title: "Opening draw"
+---
+// Debug's random draws (docs/DEBUGGER.md "Random draws"), for the browser smoke's opening-draw scenario: a draw before
+// the first interaction, which the Start itself runs, and script storage, which gives it a debug room.
+say "Welcome", instant
+let opening = chance(50)
+say "opening ${opening}", instant
+save 1 as "opening.visits"
+let finish = askChoice end: "End"
+exit

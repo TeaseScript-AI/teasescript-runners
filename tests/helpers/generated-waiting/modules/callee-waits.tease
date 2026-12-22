@@ -1,0 +1,9 @@
+function pause(word) {
+  wait 1 s
+  say word
+  return word + "."
+}
+let x = pause("tick")
+say x, instant
+wait 1 s
+exit

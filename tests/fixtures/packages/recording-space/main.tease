@@ -1,0 +1,16 @@
+---
+title: "Recording space"
+---
+// The browser smoke's recording-space cases (tools/player-smoke/scenarios/debug-recording-storage.mjs): the smoke
+// writes `payload` as about 200 KB of random text, which each kept session and recorded reply carries.
+let payload = ""
+let step = 0
+repeat 40 {
+    let next = askChoice "Step ${step}"
+    step += 1
+}
+if payload != "" {
+    say "Payload kept.", instant
+}
+let done = askChoice "Done"
+exit

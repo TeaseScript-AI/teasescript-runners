@@ -1,0 +1,19 @@
+showPermanentButton "Stop audio" {
+    stopAudio
+    wait 1 s
+}
+showPermanentButton "Show image" {
+    showImage "room.png"
+    wait 1 s
+}
+playAudio async repeat "music.mp3"
+playVideo async repeat "loop.mp4"
+wait 1 s
+playAudio async "voice.mp3"
+wait 1 s
+playAudio "tone.mp3"
+playVideo async "clip.mp4"
+wait 1 s
+playVideo "film.mp4"
+say "root continued", instant
+exit

@@ -1,0 +1,1026 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import {
+  PLAYER_BROWSER_SMOKE,
+  PROJECTS,
+  UNKNOWN_TO_COSTLY,
+  checksOf,
+  projectsFor,
+  removeTemporaryWorktree,
+  unknownToCostly,
+} from "./check-changed.mjs";
+import { BOUND_SECONDS, bounded, runSync, slowReader, waitFor } from "./runner-test-support.mjs";
+import {
+  cli,
+  environment,
+  leftovers,
+  repository,
+  runTmp,
+  tool,
+} from "./check-changed-test-support.mjs";
+import { pretestSteps } from "./check/run-check.mjs";
+
+// A representative changed path for each project, and the projects it alone claims; every path but a document also
+// needs `oxlint-rules`, whose `test:lint` runs for every such change (#2431).
+const REPRESENTATIVES = {
+  typescript: ["src/compiler.ts", ["typescript"]],
+  "player-vue": ["player/vue/src/shell/PlayerApp.vue", ["player-vue"]],
+  "oxlint-rules": ["tools/oxlint/run.mjs", ["oxlint-rules"]],
+  tools: ["tools/test-runner/test-shards.mjs", ["tools"]],
+  "check runners": ["tools/check/run-check.mjs", ["tools"]],
+  "move tools": ["tools/moves/split-write.mjs", ["tools"]],
+  "repository checks": ["tools/repository-checks/regression-cases.mjs", ["tools"]],
+  families: [
+    "tests/families/copies/copy-admission/named-and-nested-composite-admission.mjs",
+    ["families"],
+  ],
+  fixtures: ["tests/fixtures/type-core/cells.jsonl", ["typescript"]],
+  documentation: ["docs/TESTING.md", []],
+  // (other documents: only the projects that claim them, #6862)
+  "brief's start fields": ["docs/agents/start-fields.json", ["tools"]],
+  "brand image": ["docs/brand/favicon.svg", []],
+  "code in the documentation folder": ["docs/probe.mjs", Object.keys(PROJECTS)],
+  // root configuration files, each needing the projects whose checks read it
+  "root tsconfig": ["tsconfig.json", ["typescript", "oxlint-rules", "design-lint"]],
+  "Playroom tsconfig": ["player/vue/tsconfig.json", ["player-vue", "design-lint"]],
+  "knip config": ["knip.ts", ["tools"]],
+  formatting: [".prettierrc.json", ["formatting"]],
+  "Prettier ignore file": [".prettierignore", ["formatting"]],
+  "design-lint": ["eslint.design.config.mjs", ["design-lint"]],
+  // (which test:lint reads: turning a rule off there fails its rule tests, #2434)
+  "oxlint config": [".oxlintrc.json", []],
+  // (which test:lint runs its rule tests through, #2402)
+  "test:lint's output filter": ["tools/test-output-filter.mjs", ["tools"]],
+  unknown: [".github/workflows/ci.yml", Object.keys(PROJECTS)],
+  "package manifest": ["package.json", Object.keys(PROJECTS)],
+};
+const DOCUMENT_KINDS = new Set(["documentation", "brief's start fields", "brand image"]);
+
+test("each changed path needs its project's checks and, but for a document, test:lint's; an unknown path every project's", () => {
+  // Every project has a representative, so a new project cannot go unchecked here.
+  for (const name of Object.keys(PROJECTS))
+    assert.ok(name in REPRESENTATIVES, `${name} has a representative`);
+  const kinds = Object.entries(REPRESENTATIVES).map(([kind, [path, claimed]]) => [
+    kind,
+    [path, DOCUMENT_KINDS.has(kind) ? claimed : [...new Set([...claimed, "oxlint-rules"])]],
+  ]);
+  for (const [kind, [path, expected]] of kinds)
+    assert.deepEqual([...projectsFor([path])].sort(), [...expected].sort(), kind);
+  // Each pair of kinds needs the union of what each needs alone.
+  for (const [first, [firstPath, firstExpected]] of kinds)
+    for (const [second, [secondPath, secondExpected]] of kinds)
+      assert.deepEqual(
+        [...projectsFor([firstPath, secondPath])].sort(),
+        [...new Set([...firstExpected, ...secondExpected])].sort(),
+        `${first} with ${second}`,
+      );
+  assert.deepEqual([...projectsFor([])], []);
+  // `player/` outside `player/vue/` belongs to the TypeScript project, and `player/vue/` only to the Playroom's.
+  assert.deepEqual(
+    [...projectsFor(["player/runtime/runtime-adapter.ts"])],
+    ["typescript", "oxlint-rules"],
+  );
+  assert.deepEqual(
+    [...projectsFor(["player/vue/src/session/usePlayerSession.ts"])],
+    ["player-vue", "oxlint-rules"],
+  );
+  // documentation alone needs nothing, and beside a path that needs test:lint changes nothing
+  assert.deepEqual([...projectsFor(["docs/TESTING.md", "README.md"])], []);
+  // A check that several projects name runs once: `lint:design` is the Playroom's and the design lint's.
+  const everyCheck = checksOf(projectsFor([".github/workflows/ci.yml"]));
+  assert.deepEqual(everyCheck, [
+    ...new Set(Object.values(PROJECTS).flatMap(({ checks }) => checks)),
+  ]);
+  assert.equal(everyCheck.filter((check) => check === "lint:design").length, 1);
+});
+
+test("--merged checks the merge in a temporary worktree and removes it", () => {
+  const { directory, worktrees } = repository();
+  const before = leftovers();
+  try {
+    const result = runSync(process.execPath, [tool, "--merged", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+    assert.match(result.stdout, /the merge of HEAD \(\w+\) into main/u, result.stderr);
+    assert.match(result.stdout, /1 changed files/u);
+    assert.equal(worktrees(), 1, "only the repository's own worktree is left");
+    assert.deepEqual(leftovers(), before);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--quick --commit checks that commit, not HEAD, in a temporary worktree and removes it", () => {
+  const { directory, worktrees } = repository({ passing: true, changed: "b.txt" });
+  const before = leftovers();
+  const quick = (...args) =>
+    runSync(process.execPath, [tool, "--quick", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+  try {
+    runSync("git", ["-C", directory, "switch", "-q", "main"]);
+    const result = quick("--commit", "feature", "--base", "main");
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+    assert.match(result.stdout, /^ok em dashes /mu);
+    assert.equal(worktrees(), 1, "only the repository's own worktree is left");
+    assert.deepEqual(leftovers(), before);
+    for (const args of [
+      ["--commit", "feature"],
+      ["--fix", "--commit", "feature", "--base", "main"],
+    ])
+      assert.match(quick(...args).stderr, /usage: .* --quick --commit <commit> --base <ref>/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--merged names a conflict, exits 2 and leaves no worktree", () => {
+  const { directory, worktrees } = repository({ conflict: true });
+  try {
+    const result = runSync(process.execPath, [tool, "--merged", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /does not merge into main .*a\.mjs/u);
+    assert.doesNotMatch(result.stdout, /PASS|FAIL/u);
+    assert.equal(worktrees(), 1);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("a signal during --merged stops the checks and removes the worktree; more during that cleanup change nothing (#2106)", async (t) => {
+  // (a git whose worktree removal marks its start and waits for the test's release, so the signals land during it)
+  const slowGit = mkdtempSync(join(tmpdir(), "check-changed-slow-git-"));
+  const git = runSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(
+    join(slowGit, "git"),
+    `#!/bin/sh\ncase "$*" in *"worktree remove"*) : > "${slowGit}/removing"; i=0; ` +
+      `while [ ! -e "${slowGit}/release" ]; do i=$((i + 1)); [ "$i" -gt ${BOUND_SECONDS * 50} ] && exit 1; ` +
+      `sleep 0.02; done;; esac\nexec ${git} "$@"\n`,
+  );
+  chmodSync(join(slowGit, "git"), 0o755);
+  try {
+    for (const more of [false, true]) {
+      const { directory, worktrees } = repository({ slowOxlint: true });
+      rmSync(join(slowGit, "removing"), { force: true });
+      rmSync(join(slowGit, "release"), { force: true });
+      rmSync(join(slowGit, "oxlint-ready"), { force: true });
+      try {
+        const child = spawn(process.execPath, [tool, "--merged", "--base", "main"], {
+          cwd: directory,
+          env: {
+            ...environment,
+            PATH: `${slowGit}:${environment.PATH}`,
+            OXLINT_READY: join(slowGit, "oxlint-ready"),
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        t.after(() => {
+          if (child.exitCode === null) child.kill("SIGKILL");
+        });
+        let output = "";
+        child.stdout.on("data", (chunk) => (output += chunk));
+        const closed = new Promise((done) => child.on("close", done));
+        // (once oxlint runs, the worktree exists and the checks have started)
+        await waitFor("oxlint to start", () => existsSync(join(slowGit, "oxlint-ready")), child);
+        child.kill("SIGTERM");
+        await waitFor(
+          "the worktree's removal to start",
+          () => existsSync(join(slowGit, "removing")),
+          child,
+        );
+        // (three more while the removal waits: a process that stopped handling them would die of one)
+        if (more)
+          for (let index = 0; index < 3; index += 1) {
+            child.kill("SIGTERM");
+            await new Promise((wait) => setTimeout(wait, 20));
+          }
+        writeFileSync(join(slowGit, "release"), "");
+        assert.equal(await bounded(closed, "check-changed to end"), 143, output);
+        // (its last line still says what ran: oxlint, which waits, was stopped, so it did not run: #2106)
+        const last = output.trimEnd().split("\n").at(-1);
+        assert.match(
+          last,
+          /^check-changed: ran: [^;]*; failed: [^;]*; not run: (?:[^;]+, )?oxlint, (?:[^;]+, )?the compiled test suite \(CI runs it\)$/u,
+          `${more ? "more signals" : "one signal"}: ${output}`,
+        );
+        assert.equal(output.split(last).length, 2, output);
+        assert.doesNotMatch(last.split("; not run:")[0], /oxlint/u);
+        assert.equal(worktrees(), 1);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    rmSync(slowGit, { recursive: true, force: true });
+  }
+});
+
+test("only a registered temporary worktree of check-changed is ever removed", () => {
+  const { directory } = repository();
+  const elsewhere = mkdtempSync(join(tmpdir(), "not-check-changed-"));
+  const unregistered = mkdtempSync(join(tmpdir(), "check-changed-merged-"));
+  try {
+    for (const path of [elsewhere, unregistered, `${unregistered}/../${basename(elsewhere)}`]) {
+      assert.match(removeTemporaryWorktree(path, directory), /is not a/u, path);
+      assert.ok(existsSync(path), `${path} was left`);
+    }
+  } finally {
+    for (const path of [directory, elsewhere, unregistered])
+      rmSync(path, { recursive: true, force: true });
+  }
+});
+
+test("a change to the type core, plain and merged, a deletion and a move out of it too, or to a .ts file under tests/ prints the pin-suite mapper's list, and another change does not run it", () => {
+  for (const merged of [false, true])
+    for (const [core, changed] of [
+      ["added", null],
+      ["deleted", null],
+      ["renamed", null],
+      ...(merged ? [] : [[false, "tests/helpers/held.ts"]]),
+      [false, null],
+    ]) {
+      const { directory } = repository({ core, changed });
+      try {
+        const result = runSync(
+          process.execPath,
+          [tool, ...(merged ? ["--merged"] : []), "--base", "main"],
+          { cwd: directory, encoding: "utf8", env: environment },
+        );
+        const base = runSync("git", ["merge-base", "HEAD", "main"], {
+          cwd: directory,
+          encoding: "utf8",
+        }).stdout.trim();
+        const at = `${merged ? "merged" : "plain"}, ${core || changed || "no core change"}`;
+        if (core || changed) {
+          assert.match(
+            result.stdout,
+            /^PASS {2}pin suites +\d+\.\ds$/mu,
+            `${at}: ${result.stderr}`,
+          );
+          assert.match(
+            result.stdout,
+            new RegExp(`--- pin suites ---\\nlisted for --base ${base}\\n`, "u"),
+            at,
+          );
+        } else assert.doesNotMatch(result.stdout, /pin suites/u, at);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+});
+
+test("a deleted path and both sides of a move select their projects as a changed one does, plain and merged; documentation still none (#2431)", () => {
+  const changes = {
+    "a deleted tool": [
+      ["rm", "-q", "tools/test-runner/test-file-counts.mjs"],
+      "oxlint-rules, tools",
+    ],
+    "a deleted source": [["rm", "-q", "src/a.ts"], "typescript, oxlint-rules"],
+    "a move out of the Playroom": [
+      ["mv", "player/vue/b.ts", "src/b.ts"],
+      "typescript, player-vue, oxlint-rules",
+    ],
+    "deleted documentation": [["rm", "-q", "docs/c.md"], "none"],
+    // (named as they are: Git's other output quotes them, `"docs/\303\251.md"`, which is no documentation path)
+    "deleted documentation with a non-ASCII name": [["rm", "-q", "docs/é.md"], "none"],
+    "deleted documentation with a quote in its name": [["rm", "-q", 'docs/a"quote.md'], "none"],
+  };
+  for (const merged of [false, true])
+    for (const [name, [change, projects]] of Object.entries(changes)) {
+      const { directory } = repository({ passing: true });
+      const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+      try {
+        const [source, destination] = change.slice(change[0] === "mv" ? 1 : 2);
+        mkdirSync(dirname(join(directory, source)), { recursive: true });
+        writeFileSync(join(directory, source), "export {};\n");
+        if (destination !== undefined)
+          mkdirSync(dirname(join(directory, destination)), { recursive: true });
+        git("add", ".");
+        git("commit", "-q", "-m", "the path the change deletes or moves");
+        git("branch", "-q", "base");
+        git(...change);
+        git("commit", "-q", "-m", name);
+        const result = runSync(
+          process.execPath,
+          [tool, ...(merged ? ["--merged"] : []), "--base", "base"],
+          { cwd: directory, encoding: "utf8", env: environment },
+        );
+        assert.match(
+          result.stdout,
+          new RegExp(
+            `^check-changed: ${change[0] === "mv" ? 2 : 1} changed files since base \\([0-9a-f]{9}\\); projects: ${projects}$`,
+            "mu",
+          ),
+          `${merged ? "merged" : "plain"}, ${name}: ${result.stdout}${result.stderr}`,
+        );
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+});
+
+test("an untracked path is read as it is named: a quoted or non-ASCII name selects as its path does (#2431)", () => {
+  const cases = { 'docs/a"quote é.md': "none", 'tools/a"quote é.mjs': "oxlint-rules, tools" };
+  for (const [path, projects] of Object.entries(cases)) {
+    const { directory } = repository({ passing: true });
+    try {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), "export {};\n");
+      const result = runSync(process.execPath, [tool, "--base", "HEAD"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      assert.match(
+        result.stdout,
+        new RegExp(
+          `^check-changed: 1 changed files since HEAD \\([0-9a-f]{9}\\); projects: ${projects}$`,
+          "mu",
+        ),
+        `${path}: ${result.stdout}${result.stderr}`,
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a changed type-core test file that costly-test-files does not list prints one line, and fails nothing (#2088)", () => {
+  assert.equal(
+    UNKNOWN_TO_COSTLY,
+    "unknown to costly-test-files: run in full; the entry lands from CI at merge",
+  );
+  // (only a type-core test file the table lacks is unknown: the table lists every one, and another file only at 10 s
+  // or more)
+  assert.deepEqual(
+    unknownToCostly([
+      "tests/type-core-unlisted.test.ts",
+      "tests/type-core/written/type-core-written-decider.test.ts",
+      "tests/unlisted-other.test.ts",
+      "tests/helpers/type-core-unlisted.ts",
+      "src/type-inference/core/type-core-unlisted.test.ts",
+    ]),
+    ["tests/type-core-unlisted.test.ts"],
+  );
+  for (const file of [
+    "tests/type-core-unlisted.test.ts",
+    "tests/type-core/written/type-core-written-decider.test.ts",
+  ]) {
+    const { directory } = repository({ passing: true });
+    try {
+      mkdirSync(dirname(join(directory, file)), { recursive: true });
+      writeFileSync(join(directory, file), "\n");
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const lines = result.stdout.split("\n").filter((line) => line.includes(UNKNOWN_TO_COSTLY));
+      assert.deepEqual(
+        lines,
+        file.includes("unlisted") ? [`${file}: ${UNKNOWN_TO_COSTLY}`] : [],
+        result.stdout + result.stderr,
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test("its last line names what ran, what failed, and what it did not run: the checks no changed path needs and the compiled suite (#2106); the import check runs once plain and once with the merge base", () => {
+  for (const fails of [false, true]) {
+    const { directory } = repository({
+      core: "added",
+      passing: true,
+      mapper: fails ? 'console.error("no merge-base"); process.exitCode = 2;\n' : "",
+    });
+    const calls = join(directory, "..", `${basename(directory)}-imports-calls`);
+    try {
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, IMPORTS_CALLS: calls },
+      });
+      assert.equal(result.status, fails ? 1 : 0, result.stdout + result.stderr);
+      const base = runSync("git", ["merge-base", "HEAD", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+      }).stdout.trim();
+      assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n").sort(), [
+        JSON.stringify(["--base", base]),
+        JSON.stringify([]),
+      ]);
+      assert.deepEqual(
+        result.stdout.match(/^FAIL {2}\S.*$/gmu)?.map((line) => line.split(/ {2,}/u)[1]) ?? [],
+        fails ? ["pin suites"] : [],
+      );
+      // (its stdout and stderr arrive in either order)
+      if (fails) assert.match(result.stdout, /--- pin suites ---\n[^]*no merge-base\n/u);
+      assert.equal(
+        result.stdout.trimEnd().split("\n").at(-1),
+        "check-changed: ran: diff --check, merge commits, format, oxlint, comments, imports list, knip, doc links, imports, readme paths, baseline inputs, player readers, pin suites, pin-suite rules, tsc, test:lint; " +
+          `failed: ${fails ? "pin suites" : "none"}; ` +
+          "not run: test:families, typecheck:player, lint:design, test:verification, format:check, " +
+          "test:lint:design, the compiled test suite (CI runs it)",
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(calls, { force: true });
+    }
+  }
+});
+
+test("a change under player/ or tests/fixtures/packages/ adds the browser smoke to what its last line did not run, and its verdict stays (#2484)", () => {
+  const lastLine = (changed) => {
+    const { directory } = repository({ passing: true, changed });
+    try {
+      const result = runSync(process.execPath, [tool, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      return result.stdout.trimEnd().split("\n").at(-1);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+  const elsewhere = lastLine("src/compiler.ts");
+  assert.ok(!elsewhere.includes("browser smoke"), elsewhere);
+  for (const changed of ["player/runtime-adapter.ts", "tests/fixtures/packages/garden/main.tease"])
+    assert.ok(lastLine(changed).endsWith(`, ${PLAYER_BROWSER_SMOKE}`), changed);
+});
+
+test(
+  "a signal while the last line waits for a slow reader changes neither the verdict nor the last line, which comes once (#2106)",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const { directory } = repository({
+      core: "added",
+      passing: true,
+      mapper: "process.exitCode = 1;\n",
+    });
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    // (the FIFO's and the preload's own files are no change)
+    writeFileSync(
+      join(directory, ".git", "info", "exclude"),
+      "stdout.fifo\nmark-last-line.mjs\nlast-line\n",
+    );
+    const result = await slowReader(t, {
+      cwd: directory,
+      args: [tool, "--base", "main"],
+      env: environment,
+      signalsBefore: false,
+    });
+    const last =
+      "check-changed: ran: diff --check, merge commits, format, oxlint, comments, imports list, knip, doc links, imports, readme paths, baseline inputs, player readers, pin suites, pin-suite rules, tsc, test:lint; " +
+      "failed: pin suites; not run: test:families, typecheck:player, lint:design, test:verification, " +
+      "format:check, test:lint:design, the compiled test suite (CI runs it)";
+    const at = result.stdout + result.stderr;
+    assert.deepEqual([result.code, result.signal], [1, null], at);
+    assert.ok(result.stdout.endsWith(`\n${last}\n`), at);
+    assert.equal(result.stdout.split(last).length, 2, at);
+  },
+);
+
+test("--quick's baseline-inputs line says the list is current and which changed files it names, or none", () => {
+  const { directory } = repository({ passing: true, changed: "tools/b.mjs" });
+  try {
+    mkdirSync(join(directory, "tests", "families"), { recursive: true });
+    const list = join(directory, "tests", "families", "baseline-inputs.txt");
+    const line = () =>
+      runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      })
+        .stdout.split("\n")
+        .find((one) => one.startsWith("ok baseline inputs "));
+    writeFileSync(
+      list,
+      "# generated by tests/families/baseline-inputs.mjs\nsrc/x.ts\ntools/b.mjs\n",
+    );
+    assert.match(
+      line() ?? "",
+      /^ok baseline inputs \d+\.\ds: the list is current; the change touches 1 of its files: tools\/b\.mjs$/u,
+    );
+    writeFileSync(list, "# generated by tests/families/baseline-inputs.mjs\nsrc/x.ts\n");
+    assert.match(line() ?? "", /: the list is current; the change touches none of its files$/u);
+    // (an input the change deletes is gone from the regenerated list but in the base's, which the landing reads)
+    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+    git("switch", "-q", "main");
+    writeFileSync(join(directory, "tools", "gone.mjs"), "\n");
+    writeFileSync(
+      list,
+      "# generated by tests/families/baseline-inputs.mjs\nsrc/x.ts\ntools/gone.mjs\n",
+    );
+    git("add", "-A");
+    git("commit", "-q", "-m", "an input");
+    git("switch", "-q", "feature");
+    git("rebase", "-q", "main");
+    git("rm", "-q", "tools/gone.mjs");
+    git("commit", "-q", "-m", "its deletion");
+    writeFileSync(list, "# generated by tests/families/baseline-inputs.mjs\nsrc/x.ts\n");
+    assert.match(line() ?? "", /; the change touches 1 of its files: tools\/gone\.mjs$/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--quick starts its checks in order, no more at once than the shared step gate allows; a cap it cannot read is a run that cannot run, before any check or --fix (#7280)", () => {
+  // (the fixtures' environment leaves out the marker of a queue job that runs these tests)
+  const seen = runSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const { environment } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, "check-changed-test-support.mjs")).href)}); process.stdout.write(String(environment.SX_MEM_BOUND));`,
+    ],
+    { encoding: "utf8", env: { ...process.env, SX_MEM_BOUND: join(runTmp, "job-marker") } },
+  );
+  assert.equal(seen.stdout, "undefined", seen.stderr);
+  const { directory } = repository({ passing: true, changed: "tools/b.mjs" });
+  try {
+    // (doc links waits up to a second for readme paths, the check after it, to start beside it, and names the queue's
+    // memory marker where it sees one)
+    const record = 'import { appendFileSync, existsSync, writeFileSync } from "node:fs";\n';
+    writeFileSync(
+      join(directory, "tools/repository-checks/doc-links.mjs"),
+      `${record}appendFileSync(process.env.EVENTS, "doc-links-start\\n");\n` +
+        'if (process.env.SX_MEM_BOUND) appendFileSync(process.env.EVENTS, "doc-links sees SX_MEM_BOUND\\n");\n' +
+        "const until = performance.now() + 1000;\n" +
+        "while (!existsSync(process.env.EVENTS + '.readme') && performance.now() < until)\n" +
+        "  await new Promise((resolve) => setTimeout(resolve, 10));\n" +
+        'appendFileSync(process.env.EVENTS, "doc-links-end\\n");\n',
+    );
+    writeFileSync(
+      join(directory, "tools/repository-checks/readme-paths.mjs"),
+      `${record}writeFileSync(process.env.EVENTS + '.readme', "");\n` +
+        'appendFileSync(process.env.EVENTS, "readme-paths-start\\n");\n',
+    );
+    const events = join(mkdtempSync(join(runTmp, "gate-")), "events");
+    const run = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...environment,
+        VERIFY_SERIAL: "0",
+        VERIFY_AT_ONCE: "1",
+        EVENTS: events,
+        SX_MEM_BOUND: `${events}.marker`,
+      },
+    });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.deepEqual(readFileSync(events, "utf8").trim().split("\n"), [
+      "doc-links-start",
+      "doc-links-end",
+      "readme-paths-start",
+    ]);
+    rmSync(events);
+    for (const args of [["--quick", "--fix"], []]) {
+      const refused = runSync(process.execPath, [tool, ...args, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...environment, VERIFY_SERIAL: "0", VERIFY_AT_ONCE: "0", EVENTS: events },
+      });
+      assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+      assert.match(refused.stderr, /check-changed: VERIFY_AT_ONCE is not a positive whole number/u);
+      // (the last line of a run that started no check)
+      assert.match(
+        refused.stdout.trimEnd().split("\n").at(-1),
+        args.length > 0
+          ? /^check-changed --quick: not finished: 0 ok, 0 skipped, failed: none \([\d.]+ s\)$/u
+          : /^check-changed: ran: none; failed: none; not run: every check$/u,
+      );
+      assert.equal(existsSync(events), false);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--quick prints a line per check, skipped ones with why, and a summary; a failure in an uncommitted file or a --text file prints its own diagnostic and exits 1, one that cannot run 2; named files narrow the change; knip runs for any change but documentation; the project checks under a minute, the baseline inputs, workflows and pin-suite checks run as the full run selects them, and each check CI runs before the tests has its line, one that names it with its command included", () => {
+  const { directory } = repository({
+    passing: true,
+    changed: "tools/b.mjs",
+    // (a stand-in knip that finds `orphan.mjs`, once the test writes it)
+    knip: 'if (require("node:fs").existsSync("orphan.mjs")) {\n  console.log("Unused files (1)\\norphan.mjs");\n  process.exitCode = 1;\n}\n',
+  });
+  const body = join(directory, "..", `${basename(directory)}-body.md`);
+  const quick = (...args) =>
+    runSync(process.execPath, [tool, "--quick", "--base", "main", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+  try {
+    const passing = quick();
+    assert.equal(passing.status, 0, passing.stdout + passing.stderr);
+    const lines = passing.stdout.trimEnd().split("\n");
+    // (a line per check, then one per check it leaves to the full run, with its command)
+    const notRun = lines.filter((line) => line.startsWith("not run "));
+    const details = lines.slice(0, -1 - notRun.length);
+    const count = (kind) => details.filter((line) => line.startsWith(`${kind} `)).length;
+    assert.equal(count("ok") + count("skipped"), details.length, passing.stdout);
+    assert.deepEqual(notRun.slice(0, 3), [
+      "not run test:lint: pnpm run test:lint",
+      "not run test:verification: pnpm run test:verification",
+      "not run test:build:typescript: pnpm run test:build:typescript",
+    ]);
+    assert.match(
+      notRun[3],
+      /^not run comment forecasts' cross-file rules \(.+\): node tools\/oxlint\/run\.mjs --checks comment-forecasts$/u,
+    );
+    assert.equal(notRun.length, 4, passing.stdout);
+    assert.ok(
+      details.some((line) => line.startsWith("ok tools readme ")),
+      passing.stdout,
+    );
+    assert.ok(
+      details.some((line) => line.startsWith("ok baseline inputs ")),
+      passing.stdout,
+    );
+    assert.ok(lines.includes("skipped design lint (no Playroom source changed)"), passing.stdout);
+    assert.ok(lines.includes("skipped tsc (no changed path needs it)"), passing.stdout);
+    assert.match(
+      lines.at(-1),
+      new RegExp(
+        `^check-changed --quick: ${count("ok")} ok, ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\), failed: none; not run: test:lint, test:verification, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it\\) \\(`,
+        "u",
+      ),
+    );
+    // Each step of `check:pretest` has its `--quick` line, which runs it where a change needs it or names it with its
+    // command (a project check this change selects, and the build's own check, which only CI runs).
+    const quickLines = {
+      "format:check": "format",
+      lint: "oxlint",
+      "lint:design": "design lint",
+      "test:lint:design": "test:lint:design",
+      "test:lint": "test:lint",
+      knip: "knip",
+      "check:doc-links": "doc links",
+      "check:em-dashes": "em dashes",
+      "check:history-lines": "history lines",
+      "check:imports": "imports",
+      "check:baseline-inputs": "baseline inputs",
+      "check:player-readers": "player readers",
+      "check:workflows": "workflows",
+      "test:build:typescript": "test:build:typescript",
+      "test:verification": "test:verification",
+      "test:families": "test:families",
+      "check:readme-paths": "readme paths",
+      "check:entries-readme": "entries readme",
+      "check:player-texts": "player texts",
+      "check:tools-readme": "tools readme",
+    };
+    const root = new URL("../", import.meta.url);
+    const steps = pretestSteps(
+      JSON.parse(readFileSync(new URL("package.json", root), "utf8")),
+      (file) => readFileSync(new URL(file, root), "utf8"),
+    );
+    assert.deepEqual(Object.keys(quickLines).sort(), [...steps].sort());
+    for (const name of Object.values(quickLines))
+      assert.match(
+        passing.stdout,
+        new RegExp(`^(?:ok ${name} [\\d.]+s|skipped ${name} \\(|not run ${name}: )`, "mu"),
+        name,
+      );
+
+    // (an untracked file of the uncommitted edit batch, and a pull request's body outside the repository)
+    writeFileSync(join(directory, "tools/c.mjs"), "// a \u2014 c \nexport const c = 1;\n");
+    writeFileSync(body, "A body \u2014 with a dash.\n");
+    const failing = quick("--text", body);
+    assert.equal(failing.status, 1, failing.stdout + failing.stderr);
+    assert.match(
+      failing.stdout,
+      /^FAIL diff --check\n {2}tools\/c\.mjs:1: trailing whitespace\./mu,
+    );
+    assert.match(
+      failing.stdout,
+      /^FAIL em dashes\n {2}tools\/c\.mjs:1: No em dashes\.[^\n]*\n {2}[^\n]*-body\.md:1: No em dashes\./mu,
+    );
+    // Named files narrow the change; any entry under `src/values/` runs the import check, whose rule B4 refuses one of
+    // another kind (#3400).
+    mkdirSync(join(directory, "src/values"), { recursive: true });
+    writeFileSync(join(directory, "src/values/review-probe.json"), "{}\n");
+    const narrowed = quick("src/values/review-probe.json");
+    assert.equal(narrowed.status, 0, narrowed.stdout + narrowed.stderr);
+    assert.match(narrowed.stdout, /^ok imports /mu);
+    // A change to Prettier's configuration alone formats every file; a check that cannot run exits 2, one whose script
+    // is missing without starting.
+    writeFileSync(join(directory, ".prettierrc.json"), "{}\n");
+    writeFileSync(
+      join(directory, "tools/repository-checks/readme-paths.mjs"),
+      "process.exitCode = 2;\n",
+    );
+    rmSync(join(directory, "tools/repository-checks/doc-links.mjs"));
+    const unable = quick(".prettierrc.json");
+    assert.equal(unable.status, 2, unable.stdout + unable.stderr);
+    assert.match(unable.stdout, /^ok format /mu);
+    assert.match(
+      unable.stdout,
+      /^skipped imports \(no code file or entry of src\/values\/ changed\)$/mu,
+    );
+    assert.match(unable.stdout, /^FAIL readme paths \(could not run: exit 2\)$/mu);
+    assert.match(
+      unable.stdout,
+      /^FAIL doc links \(could not run: no tools\/repository-checks\/doc-links\.mjs\)$/mu,
+    );
+
+    // A change to the type core runs the type core's own lint checks that read it, and a linted file's the comment
+    // declarations and waiting lists, and prints their findings; the type check and the pin-suite mapper, whose list it
+    // prints; one to the families their project check, run as the full run runs it; and one to a workflow, the
+    // workflows check.
+    writeFileSync(join(directory, "tools/repository-checks/readme-paths.mjs"), "\n");
+    writeFileSync(join(directory, "tools/repository-checks/doc-links.mjs"), "\n");
+    writeFileSync(
+      join(directory, "tools/oxlint/run.mjs"),
+      'if (process.argv[2] !== "--files") {\n  console.error(process.argv.slice(3).sort().join(" "));\n  process.exitCode = 1;\n}\n',
+    );
+    mkdirSync(join(directory, "src/type-inference/core"), { recursive: true });
+    writeFileSync(join(directory, "src/type-inference/core/answers.ts"), "export const a = 1;\n");
+    writeFileSync(join(directory, "orphan.mjs"), "export const o = 1;\n");
+    mkdirSync(join(directory, "tests/families"), { recursive: true });
+    writeFileSync(join(directory, "tests/families/probe.mjs"), "export const p = 1;\n");
+    mkdirSync(join(directory, ".github/workflows"), { recursive: true });
+    writeFileSync(
+      join(directory, ".github/workflows/ci.yml"),
+      "jobs:\n  job:\n    steps:\n      - uses: actions/checkout@v6\n",
+    );
+    const core = quick(
+      "src/type-inference/core/answers.ts",
+      "tests/families/probe.mjs",
+      ".github/workflows/ci.yml",
+    );
+    assert.equal(core.status, 1, core.stdout + core.stderr);
+    assert.match(
+      core.stdout,
+      /^FAIL type core\n {2}charged-iteration obligation-inventory recursion retained-state site-keys$/mu,
+    );
+    assert.match(
+      core.stdout,
+      /^FAIL own lint checks\n {2}comment-declarations waiting-overrides$/mu,
+    );
+    assert.match(core.stdout, /^ok tsc /mu);
+    assert.match(core.stdout, /^ok test:families /mu);
+    assert.match(core.stdout, /^ok pin suites [\d.]+s\nlisted for --base [\da-f]{40}$/mu);
+    assert.match(core.stdout, /^FAIL workflows\n {2}.*actions\/checkout@v6/mu);
+    // Knip reads the whole tree, beyond the named files; a change to documentation alone skips it.
+    assert.match(core.stdout, /^FAIL knip\n {2}Unused files \(1\)\n {2}orphan\.mjs$/mu);
+    writeFileSync(join(directory, "notes.md"), "Notes.\n");
+    const documentation = quick("notes.md");
+    assert.equal(documentation.status, 0, documentation.stdout + documentation.stderr);
+    assert.match(documentation.stdout, /^skipped knip \(only documentation changed\)$/mu);
+    assert.match(
+      documentation.stdout,
+      /^skipped baseline inputs \(only documentation changed\)$/mu,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(body, { force: true });
+  }
+});
+
+test("--quick checks shared Playroom text sources and refuses deletion of the registered tool", (t) => {
+  const { directory } = repository({ passing: true });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const run = (command, ...args) =>
+    runSync(command, args, { cwd: directory, encoding: "utf8", env: environment });
+  const write = (file, content) => {
+    const path = join(directory, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  };
+  write(
+    "tools/player-texts.mjs",
+    `import ${JSON.stringify(new URL("./player-texts.mjs", import.meta.url).href)};\n`,
+  );
+  write(
+    "player/text-slots.json",
+    JSON.stringify({
+      attributes: ["title"],
+      props: [],
+      tagAttributes: {},
+      exclude: [],
+      debug: [],
+      calls: {},
+    }),
+  );
+  const component = "player/vue/src/Room.vue";
+  const shared = "src/caption.ts";
+  write(
+    component,
+    '<script setup lang="ts">import { caption } from "../../../src/caption.js";</script>\n' +
+      '<template><p :title="caption">Ready</p></template>',
+  );
+  write(shared, 'export const caption = "Known";\n');
+  for (const args of [
+    ["add", "."],
+    ["commit", "-qm", "text check baseline"],
+  ]) {
+    const result = run("git", ...args);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  write(shared, "export const caption = unknownCaption();\n");
+
+  const failed = run(process.execPath, tool, "--quick", "--base", "HEAD", shared);
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  assert.match(failed.stdout, /^FAIL player texts$/mu);
+  assert.match(
+    failed.stdout,
+    /player\/vue\/src\/Room.vue:2 p @title: caption has unrecognised text source unknownCaption\(\)/u,
+  );
+  const full = run(process.execPath, tool, "--base", "HEAD");
+  assert.equal(full.status, 1, full.stdout + full.stderr);
+  assert.match(full.stdout, /^FAIL\s+player texts\s+[\d.]+s$/mu);
+  assert.match(full.stdout, /unrecognised text source unknownCaption\(\)/u);
+
+  write(shared, 'export const caption = "Known again";\n');
+  const passed = run(process.execPath, tool, "--quick", "--base", "HEAD", shared);
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, /^ok player texts /mu);
+  const moved = run("git", "mv", shared, "tools/caption.ts");
+  assert.equal(moved.status, 0, moved.stderr);
+  const renamed = run(process.execPath, tool, "--quick", "--base", "HEAD");
+  assert.equal(renamed.status, 1, renamed.stdout + renamed.stderr);
+  assert.match(
+    renamed.stdout,
+    /cannot resolve Playroom text input \.\.\/\.\.\/\.\.\/src\/caption.js/u,
+  );
+  const restored = run("git", "mv", "tools/caption.ts", shared);
+  assert.equal(restored.status, 0, restored.stderr);
+  write("notes.md", "A documentation-only change.");
+  const docs = run(process.execPath, tool, "--quick", "--base", "HEAD", "notes.md");
+  assert.equal(docs.status, 0, docs.stdout + docs.stderr);
+  assert.match(docs.stdout, /^skipped player texts \(no Playroom text input changed\)$/mu);
+  const removed = run("git", "rm", "tools/player-texts.mjs");
+  assert.equal(removed.status, 0, removed.stderr);
+  const deleted = run(
+    process.execPath,
+    tool,
+    "--quick",
+    "--base",
+    "HEAD",
+    "tools/player-texts.mjs",
+  );
+  assert.equal(deleted.status, 2, deleted.stdout + deleted.stderr);
+  assert.match(
+    deleted.stdout,
+    /^FAIL player texts \(could not run: no tools\/player-texts.mjs\)$/mu,
+  );
+});
+
+test("--quick on a head with no change skips each check and exits 0", () => {
+  const { directory } = repository({ passing: true });
+  try {
+    const run = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: environment,
+    });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.ok(run.stdout.includes("skipped diff --check (no file changed)\n"), run.stdout);
+    assert.match(run.stdout, /^check-changed --quick: .*failed: none/mu);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("--quick keeps a change of documents alone off the queue and runs only the document checks it selected, a file saved since too; a code file, a document another quick check reads, --commit, a missing --text or a document check that cannot start goes to focused-run (#6862)", (t) => {
+  const { directory } = repository({ passing: true });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  // (the route's decision, or with LATE, its run, after a code file is saved)
+  const script = join(runTmp, "documents-only-quick.mjs");
+  writeFileSync(
+    script,
+    `import { writeFileSync } from "node:fs";\n` +
+      `import { documentsOnlyQuick, runChecks } from ${JSON.stringify(pathToFileURL(cli).href)};\n` +
+      "const approved = await documentsOnlyQuick(process.argv.slice(2));\n" +
+      "if (!process.env.LATE) process.stdout.write(String(approved !== null));\n" +
+      'else {\n  writeFileSync("tools/late.mjs", "export const late = 1;\\n");\n  await runChecks(approved);\n}\n',
+  );
+  const quick = (env, ...files) =>
+    runSync(process.execPath, [script, "--quick", "--base", "main", ...files], {
+      cwd: directory,
+      encoding: "utf8",
+      env: { ...environment, ...env },
+    });
+  const write = (...paths) => {
+    for (const path of paths) {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), "text\n");
+    }
+  };
+  const documents = ["notes.md", "docs/agents/start-fields.json", "docs/brand/mark.svg"];
+  write(...documents);
+  const run = quick({ LATE: "1" });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.deepEqual(
+    [...run.stdout.matchAll(/^ok (.+?) [\d.]+s$/gmu)].map(([, name]) => name),
+    ["diff --check", "em dashes", "doc links", "readme paths"],
+  );
+  // (the brief's start fields need its tests, which the full run runs)
+  assert.match(run.stdout, /^not run test:verification: pnpm run test:verification$/mu);
+  write("docs/RESOURCE-LIMITS.md");
+  // (the type core's recursion check reads the limits' page; `--commit` checks a commit in a worktree of its own)
+  for (const [files, here] of [
+    [documents, "true"],
+    [["docs/RESOURCE-LIMITS.md"], "false"],
+    [["notes.md", "tools/late.mjs"], "false"],
+    [["--commit", "HEAD", ...documents], "false"],
+    [["--text", join(directory, "absent.md"), ...documents], "false"],
+  ]) {
+    const routed = quick({}, ...files);
+    assert.equal(routed.status, 0, routed.stderr);
+    assert.equal(routed.stdout, here, files.join(" "));
+  }
+  // (a document check that cannot start, here moved away while the named file narrows the move out: focused-run's)
+  const docLinks = join(directory, "tools/repository-checks/doc-links.mjs");
+  renameSync(docLinks, `${docLinks}.moved`);
+  const moved = quick({}, "notes.md");
+  assert.equal(moved.status, 0, moved.stderr);
+  assert.equal(moved.stdout, "false");
+});
+
+test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {
+  for (const [changed, runs, full] of [
+    ["tests/helpers/type-core/families/output-bound.ts", true, true],
+    ["tools/repository-checks/pin-suites.test.mjs", true, false],
+    // (a module the mapper finds the suite's test files through)
+    ["tools/test-runner/test-shards.mjs", true, true],
+    ["docs/a.md", false, false],
+  ]) {
+    const { directory } = repository({ passing: true, changed });
+    // (a failing stand-in for the rules, on main as well, so that only `changed` selects them)
+    const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+    git("switch", "-q", "main");
+    writeFileSync(
+      join(directory, "tools/repository-checks/pin-suites.test.mjs"),
+      'console.log("an object spread in a family");\nprocess.exitCode = 1;\n',
+    );
+    git("add", ".");
+    git("commit", "-q", "-m", "rules");
+    git("switch", "-q", "feature");
+    git("merge", "-q", "--no-edit", "main");
+    if (changed.endsWith(".mjs")) {
+      writeFileSync(
+        join(directory, changed),
+        'console.log("an object spread in a family");\nprocess.exitCode = 1;\n// changed\n',
+      );
+      git("commit", "-qam", "change the rules");
+    }
+    const check = (...args) =>
+      runSync(process.execPath, [tool, ...args, "--base", "main"], {
+        cwd: directory,
+        encoding: "utf8",
+        env: environment,
+      });
+    try {
+      const quick = check("--quick");
+      if (runs) {
+        assert.equal(quick.status, 1, `${changed}: ${quick.stdout}${quick.stderr}`);
+        assert.match(
+          quick.stdout,
+          /^FAIL pin-suite rules\n {2}an object spread in a family$/mu,
+          changed,
+        );
+        if (full) {
+          const result = check();
+          assert.equal(result.status, 1, `${changed}: ${result.stdout}${result.stderr}`);
+          assert.match(result.stdout, /^--- pin-suite rules ---\nan object spread in a family$/mu);
+        }
+      } else {
+        assert.equal(quick.status, 0, `${changed}: ${quick.stdout}${quick.stderr}`);
+        assert.match(
+          quick.stdout,
+          /^skipped pin-suite rules \(no file the pin-suite rules read changed\)$/mu,
+        );
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});

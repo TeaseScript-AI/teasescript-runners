@@ -1,0 +1,170 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/library.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"exit ends the session as today's does, and returns the one exit object": [
+{"source": "exit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":4,"line":0,"column":4}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"an exit at another span differs (clause 3: a place names its span)": [
+{"source": "let x = 1\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":10,"line":1,"column":0},"end":{"offset":14,"line":1,"column":4}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a global is read and checked as today: a value of its type, another, and one the host did not supply": [
+{"source": "let y: integer = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":27,"line":1,"column":0},"end":{"offset":31,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "let y: integer = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'y' holds a whole number (integer), so it cannot take text (string) \"three\".","path":"main.tease","span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":26,"line":0,"column":26}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR058","message":"'y' holds a whole number (integer), so it cannot take text (string) \"three\".","path":"main.tease","span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":26,"line":0,"column":26}}}
+}}
+], "variables": []},
+{"source": "let y: integer = hostValue\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR006","message":"The plan uses the name 'hostValue' but does not declare it. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":26,"line":0,"column":26}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR006","message":"The plan uses the name 'hostValue' but does not declare it. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":26,"line":0,"column":26}}}
+}}
+], "variables": []}
+],
+"a let of a name the host's globals hold fails as today, before its value, at the first or a later one": [
+{"source": "let x = hostValue\nexit", "fresh": {"seed":7,"globals":{"x":0,"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":17,"line":0,"column":17}}}
+], "changed": {
+"globals": [{"name":"x","value":0},{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":17,"line":0,"column":17}}}
+}}
+], "variables": []},
+{"source": "let a = 1\nlet x = hostValue\nexit", "fresh": {"seed":7,"globals":{"x":0,"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":10,"line":1,"column":0},"end":{"offset":27,"line":1,"column":17}}}
+], "changed": {
+"globals": [{"name":"x","value":0},{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":10,"line":1,"column":0},"end":{"offset":27,"line":1,"column":17}}}
+}}
+], "variables": []},
+{"source": "let x: integer = hostValue\nexit", "fresh": {"seed":7,"globals":{"x":0,"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":26,"line":0,"column":26}}}
+], "changed": {
+"globals": [{"name":"x","value":0},{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":26,"line":0,"column":26}}}
+}}
+], "variables": []},
+{"source": "let x = hostValue\nexit", "fresh": {"seed":7,"globals":{"x":0}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":17,"line":0,"column":17}}}
+], "changed": {
+"globals": [{"name":"x","value":0}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR001","message":"The plan declares variable 'x' twice in the same scope. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":17,"line":0,"column":17}}}
+}}
+], "variables": []},
+{"source": "let a = 1\nlet x = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":28,"line":2,"column":0},"end":{"offset":32,"line":2,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a condition that is no boolean fails as today, its label and fix in the message": [
+{"source": "if hostValue {\n  exit\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is 3. Compare it instead, such as 'hostValue > 0'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is 3. Compare it instead, such as 'hostValue > 0'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+}}
+], "variables": []},
+{"source": "if hostValue {\n  exit\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"yes"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is text (string) \"yes\". Compare it instead, such as 'hostValue != \"\"'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"yes"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is text (string) \"yes\". Compare it instead, such as 'hostValue != \"\"'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+}}
+], "variables": []},
+{"source": "if hostValue {\n  exit\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is null. Compare it instead, such as 'hostValue == true'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":null}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is null. Compare it instead, such as 'hostValue == true'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+}}
+], "variables": []},
+{"source": "if hostValue {\n  exit\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is a list. Check its length instead, such as 'hostValue.length > 0'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR026","message":"A condition must be true or false (boolean), but 'hostValue' is a list. Check its length instead, such as 'hostValue.length > 0'.","path":"main.tease","span":{"start":{"offset":3,"line":0,"column":3},"end":{"offset":12,"line":0,"column":12}}}
+}}
+], "variables": []}
+],
+"an and's operand that is no boolean fails as today, by the operator's rule": [
+{"source": "let z = hostValue and true\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR026","message":"'and' needs true or false (boolean) values, but 'hostValue' is 3. Compare it instead, such as 'hostValue > 0'.","path":"main.tease","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":17,"line":0,"column":17}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR026","message":"'and' needs true or false (boolean) values, but 'hostValue' is 3. Compare it instead, such as 'hostValue > 0'.","path":"main.tease","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":17,"line":0,"column":17}}}
+}}
+], "variables": []}
+],
+"an exit-only program the stage's generator writes matches today's": [
+{"source": "exit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":4,"line":0,"column":4}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

@@ -1,0 +1,301 @@
+// The one evidence command for a type-checker change meant to keep behaviour (#2796): `evidence` queues it, and
+// `evidence-report` (`evidence-inputs.mjs` reads it, `evidence-report.mjs`'s header the report and its exit status) reads
+// it as one report.
+//
+//   node tools/compiler-replay.mjs evidence <base> <head> --owner <o> [--campaign <prefix>] [--areas set|""]
+//     [--packages <folder>]... [--package-shards 16] [--timeout 3600] [--memory 6500] [--tests <dist/….js,…>] [--dry]
+//   node tools/compiler-replay.mjs evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>]
+//     [--json <file>]
+//
+// `<base>` and `<head>` are any commits origin serves (another branch's head too, for a stacked change), resolved to
+// their SHAs. `evidence` queues the plan job (`<prefix>-plan`), the set (`<prefix>-set`, as `submit` queues it) and its
+// owed job (`<prefix>-owed`, `plans.mjs --owed`), the three left out by `--areas ""` (without `--packages`, the checks
+// job alone runs); with each `--packages` folder,
+// every package below it through the research route (`tests/families/packages.mjs`, `<prefix>-packages`, the folders as
+// `--data`, each package bounded by `--timeout` seconds and `--memory` MB); and one checkout of the head
+// (`<prefix>-checks`) that records the checkout it runs in and the base it runs against, then runs `check-changed` and
+// `pin-suites --run` against the base, then the `--tests` files, each a compiled test file `dist/….js` (a `.ts` path or
+// any other is refused, a `.ts` one naming its `dist/` file); a failing step skips none after it. It writes what it
+// queued to `~/work/replay-evidence/<prefix>.json`, which the report reads: the trees, the packages' owed list
+// (`packagesOwed`) and each package's input digest (`inputOf`), the corpus, and every job by the id the queue gave it.
+// A prefix names one submission: one that has a manifest is refused (2), so that no later run is ever read as this
+// one's; the manifest is claimed before anything is queued and dropped if the queue refuses the plan job or the batch.
+// It covers no area: an area asked is refused, and a comparison's areas are read with `collect`.
+// It runs no mutants and no stop-position search: neither `--stops` nor `--demands`.
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { filesOf, inputOf, packagesOf } from "../../tests/families/packages.mjs";
+import {
+  FIRST_RUN_MEM,
+  ROOT,
+  SHARDS,
+  Usage,
+  usage,
+  casesExport,
+  casesFile,
+  git,
+  inTemporaryFolder,
+  queue,
+  quoted,
+} from "./common.mjs";
+import { manifestPath } from "./evidence-inputs.mjs";
+import { areasAt, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
+
+const DEFAULTS = { packageShards: 16, timeout: 3600, memory: 6500 };
+const PLAN_ID = "<plan id>";
+/** The packages' folders, with how many packages a whole owed list holds of how many it lists (`listed`), or "none". */
+const packagesText = (folders, listed) =>
+  folders.length === 0
+    ? "none"
+    : `${folders.join(", ")}${listed === undefined || listed === null ? "" : ` (owed ${listed.owed} of ${listed.listed} listed)`}`;
+/** The held modes a package owes (`HELD_MODES`' names); the set's come from the head's tree, in its owed list. */
+const HELD_NAMES = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
+/**
+ * The packages' owed list, as an owed job writes one (`owed.mjs`): the packages below `folders` as `packagesOf` lists
+ * them, their count as each folder's directories counted apart, the held modes each owes, and each shard's packages by
+ * the selection the runner makes (`index % N`).
+ */
+export function packagesOwed(folders, shards) {
+  const all = packagesOf(folders);
+  const id = (p) => JSON.stringify([p.root, p.name]);
+  const listed = folders.reduce(
+    (sum, folder) =>
+      sum +
+      readdirSync(folder).filter((name) => statSync(path.join(folder, name)).isDirectory()).length,
+    0,
+  );
+  return [
+    { owed: { part: "packages", listed, modes: HELD_NAMES, sources: all.map(id) } },
+    ...Array.from({ length: shards }, (_, at) => ({
+      shard: {
+        at: `${at}/${shards}`,
+        sources: all.filter((_, index) => index % shards === at).map(id),
+      },
+    })),
+    { end: { shards, sources: all.length } },
+  ];
+}
+
+/**
+ * A job of the campaign `<prefix>-<campaign>`: its name, owner, trees or checkout and inputs, bounds (`mem` only where
+ * `FIRST_RUN_MEM` gives one) and command.
+ */
+const job = (name, campaign, { owner, prefix, trees, mem, timeout }, command) => [
+  "--name",
+  name,
+  "--owner",
+  owner,
+  "--campaign",
+  `${prefix}-${campaign}`,
+  ...trees,
+  ...(mem === undefined ? [] : ["--mem", mem]),
+  "--timeout",
+  timeout,
+  "--",
+  "bash",
+  "-c",
+  command,
+];
+
+/** `evidence`: queue the run and record what it queued. */
+export function evidence({ positional: [base, head], options }) {
+  if (head === undefined || options.owner === undefined) throw usage("evidence");
+  const asked = (options.areas ?? "set").split(",").filter(Boolean);
+  const areas = asked.filter((name) => name !== "set");
+  if (areas.length > 0)
+    throw usage(
+      "evidence",
+      `--areas ${areas.join(",")}: the evidence command reads the set and the packages; read the areas with collect`,
+    );
+  const folders = [options.packages ?? []].flat().map((folder) => path.resolve(folder));
+  for (const folder of folders)
+    if (!existsSync(folder)) throw usage("evidence", `--packages ${folder}: no such folder`);
+  const packageShards = Number(options["package-shards"] ?? DEFAULTS.packageShards);
+  const timeout = Number(options.timeout ?? DEFAULTS.timeout);
+  const memory = Number(options.memory ?? DEFAULTS.memory);
+  if (![packageShards, timeout, memory].every((n) => Number.isInteger(n) && n > 0))
+    throw usage("evidence", "--package-shards, --timeout and --memory take positive whole numbers");
+  const commit = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
+  const [baseSha, headSha] = [commit(base), commit(head)];
+  const prefix = options.campaign ?? `evidence-${headSha.slice(0, 9)}`;
+  // (a prefix is one submission: its manifest is never rewritten, so no later run is read as this one's)
+  if (existsSync(manifestPath(prefix)))
+    throw new Usage(
+      `${prefix} names a run already (${manifestPath(prefix)}): give this one another --campaign`,
+    );
+  const tests = (options.tests ?? "").split(",").filter(Boolean);
+  for (const file of tests) {
+    const normal = path.posix.normalize(file);
+    if (normal === file && /^dist\/.+\.js$/u.test(file)) continue;
+    const source = normal.replace(/^dist\//u, "");
+    const hint =
+      source.endsWith(".ts") && !source.startsWith("../")
+        ? `, here dist/${source.slice(0, -3)}.js`
+        : "";
+    throw usage("evidence", `--tests ${file}: give a compiled test file, dist/….js${hint}`);
+  }
+  const at = { owner: options.owner, prefix };
+  const trees = ["--commit", `base=${baseSha}`, "--commit", `head=${headSha}`];
+  const jobs = [];
+  const cases = asked.includes("set") ? casesFile() : null;
+  const plan =
+    cases === null
+      ? null
+      : planSubmission(baseSha, headSha, {
+          ...at,
+          cases,
+          areas: [...areasAt(ROOT, headSha)].map((folder) => ({ name: path.basename(folder) })),
+        });
+  if (cases !== null) {
+    const [set] = submissions(baseSha, headSha, { ...at, baseline: false, cases, plan: PLAN_ID });
+    for (let i = 0; i < SHARDS; i += 1) jobs.push(shardOf(set, i));
+    jobs.push(
+      job(
+        "owed-set",
+        "owed",
+        { ...at, trees: [...trees, "--data", cases], timeout: "1h" },
+        `${casesExport(cases)}node "$SX_TREE_head/tests/families/plans.mjs" ` +
+          `"$SX_TREE_base" "$SX_TREE_head" corpus --shard 0/${SHARDS} --owed > "$SX_OUT/owed.jsonl" ` +
+          '2>"$SX_OUT/owed.err" < /dev/null',
+      ),
+    );
+  }
+  for (let i = 0; i < (folders.length > 0 ? packageShards : 0); i += 1)
+    jobs.push(
+      job(
+        `packages-${i}of${packageShards}`,
+        "packages",
+        {
+          ...at,
+          trees: [...trees, ...folders.flatMap((folder) => ["--data", folder])],
+          mem: FIRST_RUN_MEM.packages,
+          timeout: "12h",
+        },
+        `node "$SX_TREE_head/tests/families/packages.mjs" "$SX_TREE_base" "$SX_TREE_head" ` +
+          `${folders.map((folder) => `--root ${quoted(folder)}`).join(" ")} --shard ${i}/${packageShards} ` +
+          `--timeout ${timeout} --memory ${memory} --out "$SX_OUT/packages.jsonl" > "$SX_OUT/packages.log" ` +
+          `2>"$SX_OUT/packages.err" < /dev/null; rc=$?; tail -1 "$SX_OUT/packages.log"; ` +
+          `${resultEnding("$SX_OUT/packages.log", "packages")}exit $rc`,
+      ),
+    );
+  const steps = [
+    ["check-changed", `node tools/check-changed.mjs --base ${baseSha}`],
+    ["pin-suites", `node tools/repository-checks/pin-suites.mjs --base ${baseSha} --run`],
+    ...(tests.length === 0
+      ? []
+      : [["tests", `node tools/test-output-filter.mjs ${tests.map(quoted).join(" ")}`]]),
+  ];
+  jobs.push(
+    job(
+      "checks",
+      "checks",
+      {
+        ...at,
+        // (check-changed builds the head's TypeScript for its tool and core inventory tests, a build the queue refuses
+        // in a tree it built without a reason)
+        trees: [
+          "--checkout",
+          headSha,
+          "--rebuild",
+          "check-changed builds TypeScript for its tests",
+        ],
+        mem: FIRST_RUN_MEM.checks,
+        timeout: "3h",
+      },
+      // (its first line the checkout it runs in and the base it runs against, as it finds them: the report binds them)
+      `cd "$SX_CHECKOUT" || exit 90; ` +
+        `printf '{"observed":{"head":"%s","base":"%s"}}\\n' "$(git rev-parse HEAD)" ` +
+        `"$(git rev-parse --verify ${baseSha}^{commit})" > "$SX_OUT/checks.jsonl"; first=0; ` +
+        // (every step runs whatever an earlier one gave, so that one failure hides no other; the job exits with the
+        // first non-zero status)
+        steps
+          .map(
+            ([name, command]) =>
+              `${command} > "$SX_OUT/${name}.log" 2>&1 < /dev/null; rc=$?; ` +
+              `echo '{"step":"${name}","status":'$rc'}' >> "$SX_OUT/checks.jsonl"; [ $first -ne 0 ] || first=$rc`,
+          )
+          .join("; ") +
+        "; exit $first",
+    ),
+  );
+  const manifest = {
+    prefix,
+    base: baseSha,
+    head: headSha,
+    set: asked.includes("set"),
+    packages: folders,
+    owed: folders.length === 0 ? null : packagesOwed(folders, packageShards),
+    packageShards,
+    bound: { timeout, memory },
+    tests,
+    jobs: [],
+    inputs: {
+      corpus: cases,
+      packages: Object.fromEntries(
+        packagesOf(folders).map((pkg) => [
+          JSON.stringify([pkg.root, pkg.name]),
+          inputOf(filesOf(pkg.folder)),
+        ]),
+      ),
+    },
+  };
+  process.stdout.write(
+    `set: ${manifest.set ? "yes" : "no"}; areas: none (read them with collect)\n`,
+  );
+  const listed = manifest.owed?.[0].owed;
+  process.stdout.write(
+    `packages: ${packagesText(folders, listed && { owed: listed.sources.length, listed: listed.listed })}\n`,
+  );
+  process.stdout.write(`jobs: ${jobs.length}${plan === null ? "" : ", after the plan job"}\n`);
+  if (options.dry) {
+    for (const args of plan === null ? jobs : [plan, ...jobs])
+      process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+    return 0;
+  }
+  // (the prefix claimed before anything is queued, then its jobs recorded by their ids, as the queue gave them)
+  const file = manifestPath(prefix);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(manifest, null, 1)}\n`, { flag: "wx" });
+  let ids;
+  let planId;
+  try {
+    if (plan !== null) {
+      [planId] = queue(["submit", ...plan]);
+      if (planId === undefined) throw new Usage("sx-job submit printed no id for the plan job");
+    }
+    const named = jobs.map((args) =>
+      args.map((a, at) =>
+        args[at - 1] === "--in-result" && a === `plan=${PLAN_ID}` ? `plan=${planId}` : a,
+      ),
+    );
+    ids = inTemporaryFolder((folder) => {
+      const batch = path.join(folder, "batch.txt");
+      writeFileSync(batch, named.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
+      return queue(["submit-batch", batch]);
+    });
+  } catch (error) {
+    rmSync(file, { force: true });
+    throw error;
+  }
+  // (a batch the queue answered with another count of ids leaves the claim without jobs: its report says so)
+  if (ids.length !== jobs.length || new Set(ids).size !== ids.length)
+    throw new Usage(
+      `sx-job submit-batch gave ${ids.length} ids for ${jobs.length} jobs: ${file} records none`,
+    );
+  const valueOf = (args, option) => args[args.indexOf(option) + 1];
+  manifest.jobs = [
+    ...(planId === undefined ? [] : [{ id: planId, name: "plan", part: "plan" }]),
+    ...jobs.map((args, i) => ({
+      id: ids[i],
+      name: valueOf(args, "--name"),
+      part: valueOf(args, "--campaign").slice(prefix.length + 1),
+    })),
+  ];
+  writeFileSync(file, `${JSON.stringify(manifest, null, 1)}\n`);
+  for (const id of [...(planId === undefined ? [] : [planId]), ...ids])
+    process.stdout.write(`${id}\n`);
+  process.stdout.write(
+    `campaigns: ${prefix}-{plan,set,packages,owed,checks}; report: evidence-report ${prefix}\n`,
+  );
+  return 0;
+}

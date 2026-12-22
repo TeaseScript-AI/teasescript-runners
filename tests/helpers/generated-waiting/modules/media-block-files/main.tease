@@ -1,0 +1,6 @@
+showPermanentButton "Run", persist: true {
+    say "block entered", instant
+    wait 1 s
+    say "block returned", instant
+}
+goto "next.tease"

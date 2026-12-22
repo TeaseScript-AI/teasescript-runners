@@ -1,0 +1,7 @@
+// The browser smoke's skip beside the camera (`tools/player-smoke/scenarios/pacing.mjs`, #3089): a press on the gated
+// message skips it while the camera shows on the Stage.
+let view = showCamera
+view.placement = "stage"
+say skippable "First message", 10 min
+showButton "Proceed"
+exit

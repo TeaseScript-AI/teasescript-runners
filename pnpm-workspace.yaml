@@ -1,0 +1,11 @@
+nodeLinker: isolated
+publicHoistPattern: []
+enableGlobalVirtualStore: true
+verifyDepsBeforeRun: error
+allowBuilds:
+  vue-demi@0.14.10: true
+packageExtensions:
+  dependency-cruiser@18.7.2:
+    peerDependencies:
+      "@vue/compiler-sfc": 3.5.41
+      typescript: "*"
