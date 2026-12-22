@@ -254,12 +254,7 @@ export async function hostedPlayroomScenario(cdp) {
     assertEqual(await frames(cdp), 0, "A held Enter opened the room again from the hallway");
     await enterKey(cdp, "keyDown");
     await enterKey(cdp, "keyUp");
-    await waitFor(
-      cdp,
-      `!!document.querySelector('iframe[data-room="ready"]')`,
-      15_000,
-      "A fresh Enter on the hallway's Continue did not open the room",
-    );
+    await roomReady(cdp, "A fresh Enter on the hallway's Continue did not open the room");
     frame = await playroomFrame(cdp);
     await waitInFrame(cdp, frame, `!!${choice("One point")}`);
 
@@ -413,12 +408,7 @@ export async function hostedPlayroomScenario(cdp) {
     );
     await wakeHallway(cdp);
     await evaluate(cdp, `document.querySelector('[data-restart-confirm-restart]').click()`);
-    await waitFor(
-      cdp,
-      `!!document.querySelector('iframe[data-room="ready"]')`,
-      15_000,
-      "Restart after a wake opened no room",
-    );
+    await roomReady(cdp, "Restart after a wake opened no room");
     frame = await playroomFrame(cdp);
     await waitInFrame(cdp, frame, `document.body.textContent.includes('This is visit 2.')`);
   });
@@ -595,12 +585,7 @@ export async function hostedRewindScenario(cdp) {
       `document.querySelector('[data-player-setting="debug-menu"]').click()`,
     );
     // Debug on goes on in the Debug room, whose Debug menu is on (95296 on #6151).
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Debug on did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Debug on did not go on in the Debug room", "debug");
     const frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -721,12 +706,7 @@ export async function hostedDebugRoomScenario(cdp) {
       frame,
       `document.querySelector('[data-player-setting="debug-menu"]').click()`,
     );
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Debug on did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Debug on did not go on in the Debug room", "debug");
     frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -808,12 +788,7 @@ export async function hostedDebugRoomScenario(cdp) {
       "Debug on did not ask again",
     );
     await evaluate(cdp, `document.querySelector('[data-overwrite-confirm-overwrite]').click()`);
-    await waitFor(
-      cdp,
-      `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-      15_000,
-      "Overwrite did not go on in the Debug room",
-    );
+    await roomReady(cdp, "Overwrite did not go on in the Debug room", "debug");
     frame = await playroomFrame(cdp);
     await waitInFrame(
       cdp,
@@ -946,12 +921,7 @@ export async function hostedDebugRoomScenario(cdp) {
         "A frame that could not reach its parent does not show that the Tease could not open",
       );
       await evaluate(cdp, "document.querySelector('.tab-message-action button').click()");
-      await waitFor(
-        cdp,
-        `document.querySelector('iframe[data-room="ready"]')?.src.includes('room=debug') === true`,
-        15_000,
-        "Try again did not open the Debug room",
-      );
+      await roomReady(cdp, "Try again did not open the Debug room", "debug");
       assertEqual(
         JSON.stringify(opened),
         "[]",
@@ -1205,6 +1175,20 @@ async function withHostedServer(run, launch) {
 // is its frame's first view and takes `FIRST_VIEW_MS`, as the first wait after a page's load does (#5803).
 const unshown = new WeakMap();
 
+/**
+ * Waits until a room's frame is ready, of any room or of the Debug room (`room` "debug"). Opening a room loads the
+ * Playroom in a new frame, so it takes a load's limit; the parent page itself waits longer still (#7810).
+ */
+function roomReady(cdp, failure, room = null) {
+  const READY = `document.querySelector('iframe[data-room="ready"]')`;
+  return waitFor(
+    cdp,
+    room === null ? `!!${READY}` : `${READY}?.src.includes('room=${room}') === true`,
+    FIRST_VIEW_MS,
+    failure,
+  );
+}
+
 /** An execution context in the Playroom frame of the page, once it has one: a world of its own over the frame's DOM. */
 async function playroomFrame(cdp) {
   let frameId = null;
@@ -1336,12 +1320,7 @@ const frames = (cdp) => evaluate(cdp, "return document.querySelectorAll('iframe'
 async function enter(cdp, entry, failure = `The hallway did not offer ${entry}`, room = "normal") {
   await waitFor(cdp, `!!document.querySelector('${HALLWAY(entry, room)}')`, 15_000, failure);
   await physicalClick(cdp, HALLWAY(entry, room));
-  await waitFor(
-    cdp,
-    `!!document.querySelector('iframe[data-room="ready"]')`,
-    15_000,
-    `${failure}: its room did not open`,
-  );
+  await roomReady(cdp, `${failure}: its room did not open`);
   return playroomFrame(cdp);
 }
 

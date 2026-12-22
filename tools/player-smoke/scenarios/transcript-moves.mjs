@@ -420,15 +420,18 @@ async function selectionBoundMissed(cdp) {
 }
 
 /**
- * What `keyLimits` missed: a Page Down during a move past the top goes one page from the top, and a Page Down past
- * the end goes one page from where it started once the end has grown beyond that, with 2 px of tolerance.
+ * What `keyLimits` missed: a Page Down during a move past the top goes one page from the top, within 2 px; and one past
+ * the end, which grows as it moves, goes down at least half a page, and the next Page Up goes up again. How far exactly
+ * is no requirement (owner, #3632): the move may have reached the end before it grew, which the view then follows.
  */
 async function keyLimitsMissed(cdp) {
   const result = await evaluate(cdp, "return window.fixture.keyLimits();");
   const misses = [];
   if (!(Math.abs(result.clamped - result.step) <= 2)) misses.push("one page from the top");
-  if (!(Math.abs(result.grown - (result.from + result.step)) <= 2 && result.grown < result.end - 2))
-    misses.push("one page from where the Page Down started, short of the grown end");
+  if (!(result.end > Math.max(result.oldEnd, result.from + result.step + 2)))
+    misses.push("an end that grew beyond one page from where the Page Down started");
+  if (!(result.grown - result.from >= result.step / 2 && result.back < result.grown))
+    misses.push("a Page Down towards the growing end, then a Page Up back");
   return misses.length > 0 ? `${misses.join("; ")}: ${JSON.stringify(result)}` : null;
 }
 
