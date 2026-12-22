@@ -1361,11 +1361,13 @@ picks.add("three")    // compile error
   A copy narrows only within a union, `null` included: where the source's type is a union or optional, the copy takes
   the member its value has at the copy. After `let a: integer? = 4` and `let b = a`, `b` is an `integer`. After
   `let u: integer | string = 1` and `let v = u`, `v` is an `integer` and `v = "text"` is a compile error. Where `null`
-  can reach the copy, it is optional. The compiler infers no union. Where the value can be of more than one member, as
-  after `if flag { u = "x" }` or when `u` is filled from outside, the copy decides nothing yet: the first later store
-  into the copy that settles a kind decides it, the copied value is checked against that kind when the script runs, at
-  the copy, and the copy gets a warning that advises writing the union (`let v: integer | string = u`). A copy that is
-  only tested with `is`, shown or passed on decides nothing and gets no warning.
+  can reach the copy, it is optional. A copy that one kind and `null` can both reach is therefore decided: after
+  `let mood = null`, `if flag { mood = "happy" }` and `let seen = mood`, `seen` is a `string?`, and `seen = 3` is a
+  compile error. The compiler infers no union. Where the value can be of more than one member beside `null`, as after
+  `if flag { u = "x" }` or when `u` is filled from outside, the copy decides nothing yet: the first later store into the
+  copy that settles a kind decides it, the copied value is checked against that kind when the script runs, at the copy,
+  and the copy gets a warning that advises writing the union (`let v: integer | string = u`). A copy that is only tested
+  with `is`, shown or passed on decides nothing and gets no warning.
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
   typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,

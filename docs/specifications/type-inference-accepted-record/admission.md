@@ -315,18 +315,20 @@ value), #4681 (a mixed emptiness), #4683 (two declared routes joined), #4309 (se
 **Rule.** A copy's decision holds three facts apart: its source's domain at the projected source, the members its value
 has at this occurrence, and the check data reaching the copy owes. The copy takes the domain's kinds and then widens by
 its own later stores, to `number` and to optional, while a store of another kind is an error; of a union or an optional
-it takes the member its value has at the copy, and where that can be more than one, the first later store that settles
-a kind decides it, with a warning and a check at the copy; a store of a kind no member of the copied union takes is an
-error there. A removal's holder follows its selection twin ([r4-468](contract.md#r4-468)). Data from outside that
-reaches the copy is checked by the copy's decided type after its proved stores; a copy that decides no kind keeps the
-check its source's type gives. A default or a fallback over a copy is judged as over the same value written without a
-type. This changes [r4-375](#r4-375)'s and [r4-377](#r4-377)'s retained type, in part.
+it takes the member its value has at the copy. Where one kind and `null` can both reach the copy, that kind decides it,
+optional; where more than one member beside `null` can, the first later store that settles a kind decides it, with a
+warning and a check at the copy; a store of a kind no member of the copied union takes is an error there. A removal's
+holder follows its selection twin ([r4-468](contract.md#r4-468)). Data from outside that reaches the copy is checked by
+the copy's decided type after its proved stores; a copy that decides no kind keeps the check its source's type gives. A
+default or a fallback over a copy is judged as over the same value written without a type. This changes
+[r4-375](#r4-375)'s and [r4-377](#r4-377)'s retained type, in part.
 
 **Reason.** The owner's copy rule (V30 §12, ADR 0021 rule 1.3); the first design round showed that one fact for the
 strictness and the checks lost checks.
 
 **Source.** #4262's design rounds (comments 49170 and 49226) and the coordinator's rulings 49231, 49267, 49410, 50259,
-50297, 50575 and 50642, 2026-11-29.
+50297, 50575 and 50642, 2026-11-29; that one kind beside `null` decides the copy is the compiler coordinator's reading
+of V30 §12, no owner decision (#7013, comment 151007, 2026-12-22).
 
 **Bounded by.** Carriers that supply the projected domain and the members at the copy. Kept as before: the refusals of
 a value passed through a parameter without a type (`untypedFunctionPlace`, `transferDerived`) and of an unsupported
@@ -597,12 +599,12 @@ whole path, every union arm that holds the step, and none where an arm leaves th
 keeps, whose only use is a `say`'s or a `save`'s value or an expression statement, an index read of it, a property read
 of it but a dict's `values`, a call of a method that only reads it and gives a truth value, a whole number, text or
 one element, an `==` or `!=` operand, a type test or a text's `${…}`. In the last two the type is the literal's own
-decision, where a copy of a written union that may hold more than one of its members decides nothing, a whole number
-widening to a number where such a copy may hold one; a path nothing else decides is open; and a literal holding a
-value the analysis gives no type but outside data and an untyped parameter's value (`remove`'s documented `null`, a
-written open collection's element, a value deferred to its call sites or past the analysis's budget, through any copy,
-selection or call) keeps the base's answer. A literal below a list's, set's or dict's element whose path is open keeps
-the base's answer; below records' fields alone
+decision, where a copy of a written union that may hold more than one of its members beside `null` decides nothing, a
+whole number widening to a number where such a copy may hold one; a path nothing else decides is open; and a literal
+holding a value the analysis gives no type but outside data and an untyped parameter's value (`remove`'s documented
+`null`, a written open collection's element, a value deferred to its call sites or past the analysis's budget, through
+any copy, selection or call) keeps the base's answer. A literal below a list's, set's or dict's element whose path is
+open keeps the base's answer; below records' fields alone
 it takes its own decision. A cell whose value, type tests applied, is not of that type at every level gets the check
 and a `TSV041`, none where a `TSV041` stands inside it, a `TSV041` or an error at an expression holding it, an error
 inside its literal, or, for a whole read of a variable or host name, a store's `TSV041` at a whole read of it anywhere
