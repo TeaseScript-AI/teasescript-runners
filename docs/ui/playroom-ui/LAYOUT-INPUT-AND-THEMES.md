@@ -80,7 +80,8 @@ docked strip becomes an overlay drawer while focus is elsewhere, it may close so
 active Playroom region. A future persistent user preference may refine this session-local policy separately.
 
 The Playroom must size against the currently usable visual viewport when a software keyboard or similar browser UI reduces
-available space.
+available space. A pinch magnifies the Playroom as it stands, as a photo is magnified, and never lays it out again; a
+browser's own zoom does lay it out again (owner, 3 December 2026, 65833 on #5137).
 
 ## Global geometry and overflow
 
