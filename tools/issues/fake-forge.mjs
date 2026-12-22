@@ -108,16 +108,29 @@ export function fakeForge({
       }
     }
     // Like Forgejo, the list holds pull requests too, marked by `pull_request`, and a state, open unless given; `q`
-    // stands in for its search as words found together in a title or body, in any case.
-    if (method === "GET" && path === "/issues" && !searchParams.has("labels")) {
-      const words = (searchParams.get("q") ?? "").toLowerCase();
+    // stands in for its search as words found in a title or body, in any case: each one in quotes, else any.
+    if (
+      method === "GET" &&
+      path === "/issues" &&
+      (searchParams.has("q") || !searchParams.has("labels"))
+    ) {
+      const query = (searchParams.get("q") ?? "").toLowerCase();
+      const quoted = [...query.matchAll(/"([^"]+)"/gu)].map(([, word]) => word);
+      const found = (text) =>
+        quoted.length > 0
+          ? quoted.every((word) => text.includes(word))
+          : query.split(" ").some((word) => text.includes(word));
+      const type = searchParams.get("type");
+      const label = searchParams.get("labels");
       const wanted = searchParams.get("state") ?? "open";
       return page(
         numbered()
           .filter(
             (item) =>
               ["all", item.state].includes(wanted) &&
-              `${item.title ?? ""}\n${item.body ?? ""}`.toLowerCase().includes(words),
+              [null, state.pulls.includes(item) ? "pulls" : "issues"].includes(type) &&
+              (label === null || (item.labels ?? []).some(({ name }) => name === label)) &&
+              found(`${item.title ?? ""}\n${item.body ?? ""}`.toLowerCase()),
           )
           .map((item) => (state.pulls.includes(item) ? { ...item, pull_request: {} } : item)),
         searchParams,

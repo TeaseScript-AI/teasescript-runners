@@ -40,9 +40,10 @@
 // (`--needs-baseline … --capped`), unless it is given `--full-sizes`, or `--store` without `--capped`: the daily full
 // run, which needs the full store and stores one. Without `--baseline`, `submit` is that replay where the base has a
 // store that holds the sizes asked (`storeOf`; #7764), and is refused where `--baseline` is: a `rerun-shard` of it takes
-// `--baseline`. It runs both trees where no such store is confirmed, or with `--two-trees`. Its first line, on stderr
-// and not with `--dry`, says which of the two it took and why (`firstLine`). `--baseline` itself is refused there, a
-// dry run aside, as its area jobs would make the queue fill a full store; `--fill` with it queues them all the same.
+// `--baseline`. It runs both trees where no such store is confirmed, or with `--two-trees`. Its first line, on stderr,
+// says which of the two it took and why (`firstLine`). `--baseline` itself is refused there, a dry run aside, as its
+// area jobs would make the queue fill a full store; `--fill` with it queues them all the same. `--dry` prints the
+// areas' counts of shards, then each campaign's count of jobs, one command, and the file with every one (`printDry`).
 // The set's shards read their base from an earlier run's record where one fits (`base-records.mjs`, #7779), which a line
 // says too; none does with `--two-trees` or `--store`, whose verdict a landing rests on. A base that is no commit of
 // `main` and whose list of baseline inputs is stale (`staleList`) reads neither a store nor a record.
@@ -85,6 +86,7 @@ import {
   baselineNameOf,
   casesExport,
   casesFile,
+  printDry,
   queue,
 } from "./common.mjs";
 
@@ -652,21 +654,21 @@ function storeOf(base, every) {
 }
 
 /**
- * `submit`'s first line: which replay it queues and why, by the base's store (`storeOf`); none for an option's own.
- * Where no store is confirmed, a replay with `--baseline` (`baseline`) is refused unless `fill`.
+ * `submit`'s first line: which replay it queues and why, by the base's store (`storeOf`). Where no store is confirmed,
+ * a replay with `--baseline` (`baseline`) is refused unless `fill`; a `dry` one's line says so.
  */
-function firstLine({ kind, why }, baseSrc, every, { baseline, fill }) {
+function firstLine({ kind, why }, baseSrc, every, { baseline, fill, dry }) {
   if (why !== undefined) {
     const none = `no ${every ? "full store" : "store"} of the base is confirmed (${why})`;
     if (!baseline) return `running both trees for the areas: ${none}\n`;
     const shards = areasOf(ROOT).reduce((count, { name }) => count + shardsOf(name), 0);
     const cost = `the area jobs wait for a full fill, ${shards} shards of the base, which the queue starts unless one runs`;
     if (fill) return `${none}: ${cost}\n`;
-    throw new Usage(
-      `${none}: with --baseline ${cost}. Nothing queued: give --two-trees instead, or --fill beside --baseline`,
-    );
+    const refusal = `${none}: with --baseline ${cost}. Nothing queued: give --two-trees instead, or --fill beside --baseline`;
+    if (dry) return `refused without --dry: ${refusal}\n`;
+    throw new Usage(refusal);
   }
-  if (kind === undefined || baseline) return "";
+  if (kind === undefined) return "running both trees: --two-trees\n";
   const left = every
     ? "nothing to the daily run"
     : "copies' heap shards and the runs tests/families/daily-runs.json names to the daily run, and, as --two-trees " +
@@ -734,9 +736,8 @@ export async function submit({ positional: [given, head], options }) {
           head: git("rev-parse", `${head}^{commit}`),
           cases,
         });
-  const line = options.dry
-    ? ""
-    : stale !== undefined
+  const line =
+    stale !== undefined
       ? `running both trees: ${stale}\n`
       : firstLine(store, baseSrc, full, options) +
         (records === undefined ? "" : recordsLine("set", SHARDS, records));
@@ -788,14 +789,17 @@ export async function submit({ positional: [given, head], options }) {
     cases,
     full,
   };
-  const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix, records);
+  const dry = [];
+  const plan = queuePlan(base, head, settings, options, dry);
+  const jobs = submissions(base, head, { ...settings, plan });
+  queueAll(jobs, sized, options, prefix, { records, dry });
 }
 
-function queuePlan(base, head, settings, options) {
+/** Queues the plan's job and returns its id; with `--dry`, adds its arguments to `dry`. */
+function queuePlan(base, head, settings, options, dry) {
   const args = [...levelOf(options), ...planSubmission(base, head, settings)];
   if (options.dry) {
-    process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+    dry.push(args);
     return "<plan id>";
   }
   const [plan] = queue(["submit", ...args]);
@@ -811,14 +815,16 @@ function levelOf(options) {
   return level === undefined ? [] : ["--priority", level];
 }
 
-/** The submissions' shards, in one batch (`--dry`: printed), each at `levelOf`'s level, the set's with their `records`. */
-function queueAll(all, sized, options, prefix, records) {
+/**
+ * The submissions' shards, in one batch, each at `levelOf`'s level, the set's with their `records`; with `--dry`,
+ * printed after the jobs of `dry`.
+ */
+function queueAll(all, sized, options, prefix, { records, dry }) {
   // (one batch, one process: the queue keeps its lines' order among one owner's jobs)
   const level = levelOf(options);
   const shards = batchOf(all, sized).map((args) => [...level, ...withRecord(args, records)]);
   process.stdout.write(`jobs: ${shards.length} in one batch\n`);
-  if (options.dry)
-    for (const args of shards) process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+  if (options.dry) printDry([...dry, ...shards]);
   else
     for (const id of queueBatch(shards, (text) => process.stderr.write(text)))
       process.stdout.write(`${id}\n`);
@@ -938,7 +944,8 @@ async function submitStored(
     ...seedSubmission(head, { owner: options.owner, prefix, capped }),
   ];
   let seed = "<head-seed id>";
-  if (options.dry) process.stdout.write(`${JSON.stringify(["submit", ...seeding])}\n`);
+  const dry = [];
+  if (options.dry) dry.push(seeding);
   else {
     [seed] = queue(["submit", ...seeding]);
     if (seed === undefined)
@@ -955,6 +962,7 @@ async function submitStored(
     full: !capped,
     capped,
   };
-  const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix, records);
+  const plan = queuePlan(base, head, settings, options, dry);
+  const jobs = submissions(base, head, { ...settings, plan });
+  queueAll(jobs, sized, options, prefix, { records, dry });
 }

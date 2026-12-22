@@ -11,13 +11,15 @@ import {
   repositoryUrl,
   withoutToken,
 } from "./forge.mjs";
+import { AREA_PREFIX, readLabelList } from "./label-list.mjs";
 
 // An issue's or pull request's body, comments and reviews, whole, as an agent reads the rulings in them, and the issues
 // and pull requests that words find; it writes nothing.
-const SEARCH_PAGES = 2;
+const SEARCH_PAGES = 3;
+const SHOWN = 50;
 const USAGE = `usage:
   node tools/issues/read-issue.mjs '#N'|URL [--id ID|URL]... | [--last K]
-  node tools/issues/read-issue.mjs --search WORDS [--state open|closed|all]
+  node tools/issues/read-issue.mjs --search WORDS [--state open|closed|all] [--area NAME]
   node tools/issues/read-issue.mjs --milestones
 
 #N        the issue or pull request, as "#N" (quoted, or the shell reads a comment) or "N"
@@ -26,9 +28,13 @@ URL       its address, …/issues/N or …/pulls/N in the forge's repository; wi
 --id      print only the comment ID, or the review whose address ends "#issuecomment-ID", or the one at URL, which
           gives the item where '#N' is left out and is refused on any other item; repeatable
 --last    print only the last K comments and reviews
---search  print the issues and pull requests the forge's search finds for WORDS, in its order, one line each:
-          "#N issue, STATE: TITLE" (or "pull request"); at most ${SEARCH_PAGES * PAGE}, then a line saying how many more
+--search  print the issues the forge's search finds for any of WORDS, in a title, a body or a comment, and the pull
+          requests it finds for all of them, one line each: "#N issue, STATE: TITLE" (or "pull request"). WORDS as the
+          whole title come first, then titles that hold them all, then titles and bodies that hold them all together,
+          then the most of them; in each of these issues first, the newest first. At most ${SHOWN}, then a line saying how
+          many more
 --state   the state --search finds: open (the default, as the forge's), closed or all
+--area    only what has the label area:NAME
 --milestones  print the open milestones, one line each: "TITLE: N open, M closed"
 
 Prints "#N issue, STATE: TITLE" (or "pull request"), then "labels: NAMES; milestone: TITLE" ("none" for either), then
@@ -40,9 +46,10 @@ A review is chosen and cited by C, not ID: --id C, or a brief's settled entry na
 …/pulls/N#issuecomment-C. With --id or --last, the ones chosen alone, without the labels line and the body.
 
 Sends GET /issues/N, then GET /issues/N/comments, which Forgejo answers whole in one reply (the endpoint takes no
-page), and for a pull request GET /pulls/N/reviews, one page of ${PAGE} at a time; --search sends GET /issues?q=WORDS,
-one page of ${PAGE} at a time, at most ${SEARCH_PAGES}; --milestones GET /milestones?state=open, every page. The forge
-is FORGEJO_SERVER_URL and FORGEJO_REPOSITORY (by
+page), and for a pull request GET /pulls/N/reviews, one page of ${PAGE} at a time; --search sends GET /issues?q=… in the
+order of relevance: the issues with all the words, at most ${SEARCH_PAGES} pages of ${PAGE}, while one still holds a title with them
+all, and one page each of the issues with any and the pull requests with all; --milestones GET
+/milestones?state=open, every page. The forge is FORGEJO_SERVER_URL and FORGEJO_REPOSITORY (by
 default the temporary Forgejo's repository). Exit status: 0 printed; 2 a refused argument, an --id the item has no
 comment or review of, a failed request, or a reply that is malformed or holds fewer comments than its X-Total-Count.
 `;
@@ -52,6 +59,7 @@ const OPTIONS = {
   last: { type: "string", multiple: true, default: [] },
   search: { type: "string", multiple: true, default: [] },
   state: { type: "string", multiple: true, default: [] },
+  area: { type: "string", multiple: true, default: [] },
   milestones: { type: "boolean", default: false },
   help: { type: "boolean", default: false },
 };
@@ -141,30 +149,53 @@ function readingOf(values, positionals) {
   if ((values.id.length > 0 || ids.length > 0) && last !== undefined)
     refusals.push("--id and --last exclude each other");
   if (values.state.length > 0) refusals.push("--state goes with --search");
+  if (values.area.length > 0) refusals.push("--area goes with --search");
   return { refusals, number: item, ids, last, addresses };
 }
 
-/** What a search names: `{ refusals, words, state }`. */
+/** `text` in lower case, each run of spaces one. */
+const folded = (text) => text.toLowerCase().replace(/\s+/gu, " ").trim();
+
+/** What a search names: `{ refusals, title, words, state, area }`, `title` its words as a whole title would be. */
 function searchOf(values, positionals) {
   const refusals = [];
-  const words = values.search[0].trim();
+  const title = folded(values.search[0]);
+  // (without the quotes, brackets and dashes around each, which the forge reads as its operators)
+  const words = title
+    .split(/["\\\s]+/u)
+    .map((word) => word.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu, ""))
+    .filter((word, at, all) => word !== "" && all.indexOf(word) === at);
   if (values.search.length > 1) refusals.push("give --search once, its words in one argument");
-  if (words === "") refusals.push("--search takes words; got none");
+  if (words.length === 0) refusals.push("--search takes words; got none");
   if (positionals.length > 0 || values.id.length > 0 || values.last.length > 0)
     refusals.push("--search takes no item, --id or --last");
   const state = values.state[0] ?? "open";
   if (values.state.length > 1) refusals.push("give --state once");
+  if (values.area.length > 1) refusals.push("give --area once");
+  const area = values.area[0]?.replace(AREA_PREFIX, "");
+  if (area !== undefined) {
+    // (the forge leaves out a label it does not know, and finds everything)
+    const areas = readLabelList()
+      .filter(({ name }) => name.startsWith(AREA_PREFIX))
+      .map(({ name }) => name.slice(AREA_PREFIX.length));
+    if (!areas.includes(area)) refusals.push(`--area takes ${areas.join(", ")}; got "${area}"`);
+  }
   if (!STATES.includes(state)) refusals.push(`--state takes ${STATES.join(", ")}; got "${state}"`);
-  return { refusals, words, state };
+  return { refusals, title, words, state, area };
 }
 
-/** The headings of what the forge's search finds for `words` in `state`, from at most SEARCH_PAGES pages. */
-async function search(forge, fetch, { words, state }) {
-  const found = [];
-  let total = null;
-  let ended = false;
-  for (let page = 1; page <= SEARCH_PAGES && !ended; page++) {
-    const path = `/issues?state=${state}&q=${encodeURIComponent(words)}&limit=${PAGE}&page=${page}`;
+/** Whether `text`, in lower case, has a word that begins with `word`. */
+const holds = (text, word) => {
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1))
+    if (!/[\p{L}\p{N}_]$/u.test(text.slice(Math.max(0, at - 2), at))) return true;
+  return false;
+};
+
+/** The headings of what the forge finds for a search, in the order the usage gives. */
+async function search(forge, fetch, { title, words, state, area }) {
+  const labels = area === undefined ? "" : `&labels=${encodeURIComponent(AREA_PREFIX + area)}`;
+  const get = async (query, type, page = 1) => {
+    const path = `/issues?state=${state}&type=${type}${labels}&q=${encodeURIComponent(query)}&sort=relevance&limit=${PAGE}&page=${page}`;
     const reply = await forgeRequest(forge, fetch, "GET", path);
     if (!Array.isArray(reply.data))
       throw new ForgeError(`GET ${path}: the forge did not answer with a list`);
@@ -173,16 +204,38 @@ async function search(forge, fetch, { words, state }) {
       throw new ForgeError(
         `GET ${path}: item ${malformed + 1} is malformed: ${withoutToken(forge, JSON.stringify(reply.data[malformed])).slice(0, 100)}`,
       );
-    found.push(...reply.data);
-    total = reply.total;
-    ended =
-      reply.data.length === 0 || reply.more === false || (total !== null && found.length >= total);
+    return reply;
+  };
+  const inTitle = (item) => words.every((word) => holds(item.title.toLowerCase(), word));
+  // (the forge finds any of the words, but all of those in quotes, which leaves out the bodies that repeat one: of 62
+  // searches none missed a title with them all, #7584)
+  const all = words.map((word) => `"${word}"`).join(" ");
+  const pulls = await get(all, "pulls");
+  const any = await get(words.join(" "), "issues");
+  const found = [...any.data, ...pulls.data];
+  for (let page = 1, read = 0; page <= SEARCH_PAGES; page++) {
+    const { data, total, more } = await get(all, "issues", page);
+    found.push(...data);
+    read += data.length;
+    if (more === false || read === total || !data.some(inTitle)) break;
   }
-  const lines = found.map((item) => heading(item.number, item));
+  const placeOf = (item) => {
+    if (folded(item.title) === title) return 0;
+    if (inTitle(item)) return 1;
+    const text = `${item.title}\n${item.body ?? ""}`.toLowerCase();
+    return 2 + words.filter((word) => !holds(text, word)).length;
+  };
+  const ranked = [...new Map(found.map((item) => [item.number, item])).values()]
+    .map((item) => ({ item, place: placeOf(item), pull: item.pull_request ? 1 : 0 }))
+    .toSorted((a, b) => a.place - b.place || a.pull - b.pull || b.item.number - a.item.number);
+  const lines = ranked.slice(0, SHOWN).map(({ item }) => heading(item.number, item));
   if (lines.length === 0) lines.push("nothing found\n");
-  if (total !== null && total > found.length)
-    lines.push(`… ${total - found.length} more; narrow the words\n`);
-  else if (total === null && !ended) lines.push("… perhaps more: the forge gave no count\n");
+  const [issues, others] = [any, pulls].map(
+    ({ data, total, more }) => total ?? (more === false ? data.length : NaN),
+  );
+  const left = Math.max(ranked.length, issues + others) - Math.min(ranked.length, SHOWN);
+  if (Number.isNaN(left)) lines.push("… perhaps more: the forge gave no count\n");
+  else if (left > 0) lines.push(`… ${left} more; narrow the words\n`);
   return lines.join("");
 }
 

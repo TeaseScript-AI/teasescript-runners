@@ -38,6 +38,7 @@ import {
   casesExport,
   casesFile,
   git,
+  printDry,
   queue,
   quoted,
 } from "./common.mjs";
@@ -260,15 +261,14 @@ export function evidence({ positional: [base, head], options }) {
           : [["packages", packageShards, { roots: folders, timeout, memory }]]),
       ];
   const stale = parts.length === 0 ? undefined : staleList(baseSha);
-  if (stale !== undefined && !options.dry) process.stderr.write(`running both trees: ${stale}\n`);
+  if (stale !== undefined) process.stderr.write(`running both trees: ${stale}\n`);
   for (const [part, shards, input] of stale === undefined ? parts : []) {
     const found = baseRecords(part, shards, { base: baseSha, head: headSha, ...input });
-    if (!options.dry) process.stderr.write(recordsLine(part, shards, found));
+    process.stderr.write(recordsLine(part, shards, found));
     for (const [at, args] of jobs.entries()) jobs[at] = withRecord(args, found);
   }
   if (options.dry) {
-    for (const args of plan === null ? jobs : [plan, ...jobs])
-      process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+    printDry(plan === null ? jobs : [plan, ...jobs]);
     return 0;
   }
   // (the prefix claimed before anything is queued, then its jobs recorded by their ids, as the queue gave them)

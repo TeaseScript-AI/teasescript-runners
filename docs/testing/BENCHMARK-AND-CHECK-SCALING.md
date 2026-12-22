@@ -30,8 +30,10 @@ bytes) rather than treating file size alone as the scale model.
 
 Prefer deterministic structural measurements before wall-clock timing: emitted instructions, temporaries/frames,
 traversal or validation visits, serialized plan/checkpoint bytes, and observed depth are examples. Use timing and peak
-memory/RSS when CPU or memory cost is the actual question. Exercise the relevant public or trusted pipeline when a
-native failure is the concern so a helper-specific or host-library failure is not mistaken for engine behavior.
+memory/RSS when CPU or memory cost is the actual question; for a whole compile's on two trees,
+`tools/time-compile.mjs` gives both, and whether the trees differ by more than a loaded machine's noise. Exercise the
+relevant public or trusted pipeline when a native failure is the concern so a helper-specific or host-library failure
+is not mistaken for engine behavior.
 
 These probes are diagnostic evidence, not capacity contracts. The largest passing fixture, first observed JavaScript
 `RangeError` or other native failure, host timing, and peak memory do not become supported TeaseScript maxima. Test an

@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -111,6 +112,15 @@ process.env.REPLAY_MAIN = "HEAD";
 // (nor any earlier run's results, which a replay looks for under the home: a test that wants some names its own)
 process.env.HOME = "/nonexistent";
 export const tool = fileURLToPath(new URL("../compiler-replay.mjs", import.meta.url));
+
+/** The jobs of a dry run's output, each its `["submit", ...arguments]`, from the file it names, which it removes. */
+export function dryJobs(stdout) {
+  const file = /^each job's arguments, one a line: (.+)$/mu.exec(stdout)?.[1];
+  if (file === undefined) throw new Error(`no file of a dry run's jobs in: ${stdout}`);
+  const jobs = readFileSync(file, "utf8").trim().split("\n");
+  rmSync(dirname(file), { recursive: true });
+  return jobs.map((line) => JSON.parse(line));
+}
 /** A cases file for `CASES_JSON`, which only a queued job would read. */
 export const CASES_FILE = "/w/cases.json";
 

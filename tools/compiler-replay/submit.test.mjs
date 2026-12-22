@@ -28,6 +28,7 @@ import { FIRST_RUN_MEM, areasOf, baselineNameOf } from "./common.mjs";
 import { areasApart, batchOf, splitOf, submissions } from "./submit.mjs";
 import {
   CASES_FILE,
+  dryJobs,
   headCommit,
   headStore,
   ROOT,
@@ -304,11 +305,10 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
       `reading the base's ${kind} store (${src}) instead of running the base's areas again; --two-trees runs both trees. It leaves ${left}\n${unread}`;
     const daily =
       "copies' heap shards and the runs tests/families/daily-runs.json names to the daily run, and, as --two-trees does, sizes above 256";
-    // (the options that name a replay: no line of the areas, but where --baseline has no store and --fill asks for one)
-    const [quiet, stored] = queued("full", "--baseline");
+    const [given, stored] = queued("full", "--baseline");
     const [filling, storedFull] = queued("capped", "--baseline", "--full-sizes", "--fill");
     const [asked, both] = queued("full", "--two-trees");
-    assert.deepEqual([quiet, asked], [unread, ""]);
+    assert.deepEqual([given, asked], [reading("full", daily), "running both trees: --two-trees\n"]);
     // (a baseline's shards, `shardsOf`: 64 of copies, 16 of each other area)
     const cost = `the area jobs wait for a full fill, ${64 + 16 * (areasOf(ROOT).length - 1)} shards of the base, which the queue starts unless one runs`;
     assert.equal(
@@ -339,8 +339,24 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
     );
     assert.ok(!JSON.stringify(bothFull).includes("--needs-baseline"));
     const dry = submit("capped", commit, "--dry");
-    assert.deepEqual([dry.status, dry.stderr], [0, ""]);
-    assert.match(dry.stdout, /--needs-baseline/u);
+    assert.deepEqual([dry.status, dry.stderr], [0, reading("capped", daily)]);
+    // (a summary: each campaign's count, one command and the file with all of them, #7451)
+    const planned = dryJobs(dry.stdout);
+    const inCampaign = (name) => planned.filter((args) => args.includes(name)).length;
+    const prefix = `replay-${commit.slice(0, 9)}`;
+    assert.equal(inCampaign(`${prefix}-set`), 16);
+    assert.match(
+      dry.stdout,
+      new RegExp(
+        `^dry, nothing queued: ${prefix}-head-seed 1, ${prefix}-plan 1, ${prefix}-set 16, ${prefix}-areas ${inCampaign(`${prefix}-areas`)}\\nthe last of them: sx-job submit '--name' `,
+        "mu",
+      ),
+    );
+    assert.ok(dry.stdout.length < 6000, `${dry.stdout.length} characters`);
+    const unready = submit("none", commit, "--baseline", "--dry");
+    assert.equal(unready.status, 0, unready.stderr);
+    assert.match(unready.stderr, /^refused without --dry: no store of the base is confirmed /u);
+    dryJobs(unready.stdout);
     // (refused: a head whose tests/families/ is not this checkout's; both options; --baseline without a store of the
     // sizes asked; an unpacked copy of the store that plans rings in one shard, as headStore writes it)
     const git = (...args) =>
@@ -401,10 +417,7 @@ test("submit --store, the landing replay, queues every job at the queue's level 
         { encoding: "utf8", env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home } },
       );
       assert.equal(run.status, 0, run.stderr);
-      const queued = run.stdout
-        .split("\n")
-        .filter((line) => line.startsWith('["submit"'))
-        .map((line) => JSON.parse(line));
+      const queued = dryJobs(run.stdout);
       const campaigns = queued.map((args) => args[args.indexOf("--campaign") + 1]);
       assert.deepEqual(campaigns.slice(0, 2), ["l-head-seed", "l-plan"], run.stdout);
       assert.ok(
@@ -850,12 +863,8 @@ test("submit orders the batch by the shards the recorded costs fill, not by an a
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /^copies: 2 shards by recorded seconds, the largest about 1600 s; /mu);
     const jobs = 16 + 2 + 2 + 16 * (areasOf(ROOT).length - 2);
-    assert.match(run.stdout, new RegExp(`^jobs: ${jobs} in one batch\\n\\[`, "mu"));
-    const names = run.stdout
-      .split("\n")
-      .filter((line) => line.startsWith("["))
-      .map((line) => JSON.parse(line))
-      .map((args) => args[args.indexOf("--name") + 1]);
+    assert.match(run.stdout, new RegExp(`^jobs: ${jobs} in one batch$`, "mu"));
+    const names = dryJobs(run.stdout).map((args) => args[args.indexOf("--name") + 1]);
     assert.deepEqual(names.slice(0, 5), [
       "plan",
       "copies-0of2",
@@ -886,7 +895,7 @@ test("submit sizes an area its base's fill times none of by an areas campaign th
       [tool, "submit", headCommit(), headCommit(), "--owner", "o", "--dry", ...more],
       {
         encoding: "utf8",
-        env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home },
+        env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home, TMPDIR: home },
         maxBuffer: 1 << 26,
       },
     );
@@ -1102,15 +1111,15 @@ test("a replay against the store runs capped, a builder's as a landing's, needin
           "--dry",
           ...given,
         ],
-        { encoding: "utf8", env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home } },
+        {
+          encoding: "utf8",
+          env: { ...process.env, CASES_JSON: CASES_FILE, HOME: home, TMPDIR: home },
+        },
       );
     const queued = (...given) => {
       const run = submitted(commit, ...given);
       assert.equal(run.status, 0, run.stderr);
-      return run.stdout
-        .split("\n")
-        .filter((line) => line.startsWith('["submit"'))
-        .map((line) => JSON.parse(line));
+      return dryJobs(run.stdout);
     };
     const script = (all, campaign) => all.find((args) => args.includes(campaign)).at(-1);
     // (a builder's and a landing's: every area job needs either kind, so a main with only a capped store fills none)
@@ -1263,17 +1272,12 @@ test("a replay against the store runs capped, a builder's as a landing's, needin
       /^(\w+): \d+ PLAN shards, about ([\d, ]+) s\b/gmu,
     ))
       printed[name] = list.split(", ").map(Number);
-    const order = capped.stdout
-      .split("\n")
-      .filter((line) => line.startsWith('["submit"'))
-      .map((line) => JSON.parse(line))
+    const cappedJobs = dryJobs(capped.stdout);
+    const order = cappedJobs
       .map((args) => /^(\w+)-(\d+)of\d+$/u.exec(args[args.indexOf("--name") + 1]) ?? [])
       .flatMap(([, name, shard]) => (printed[name] ? [printed[name][Number(shard)]] : []));
     assert.ok(new Set(order).size > 1, capped.stdout);
-    const firstArea = capped.stdout
-      .split("\n")
-      .filter((line) => line.startsWith('["submit"') && line.includes('"c-areas"'))
-      .map((line) => JSON.parse(line))[0];
+    const firstArea = cappedJobs.find((args) => args.includes("c-areas"));
     assert.equal(firstArea[firstArea.indexOf("--name") + 1], `copies-${last}of64`);
     assert.deepEqual(
       order,

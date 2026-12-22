@@ -3,7 +3,7 @@
 // pull request before and after its parent lands). Run it in the change's Git repository:
 //
 //   node tools/same-code.mjs BASE [HEAD]   (HEAD by default; commits only, not the worktree)
-//   node tools/same-code.mjs --pair A_BASE A_HEAD --pair B_BASE B_HEAD
+//   node tools/same-code.mjs --pair A_BASE A_HEAD [--pair] B_BASE B_HEAD
 //   node tools/same-code.mjs --trees A B [PATH...]
 //   node tools/same-code.mjs --baseline REPLAYED LANDED
 //
@@ -14,7 +14,8 @@
 // token, its syntax or such a comment differs; otherwise `not compared (<why>)`: another file added or deleted, a modified `.tsx`,
 // `.vue` or `.json` file, a symlink, a file that is not UTF-8, does not parse or holds text that is no token, spacing or
 // comment, or a TypeScript file whose types alone changed, which other files' JavaScript can read (a const enum's
-// values, whether an import is a value). TypeScript is this tool's checkout's. The last line gives the counts. With
+// values, whether an import is a value). TypeScript is this tool's checkout's. The last line gives the counts and the
+// commits compared, a ref's beside its name (`origin/main (341cdcb95f)`), which can move between two runs. With
 // `--pair`, each delta runs from its pair's merge base, and each file either delta changes is judged by these rules from
 // A's change applied to B's base (Git's three-way file merge where B's base differs from A's there) to B_HEAD; a file of
 // any kind whose two sides are equal is `same`. Where A's change does not apply, a regular file in all four commits is
@@ -58,8 +59,9 @@
 // it (a line break, a no-break space or a byte order mark before a comment between them). No file that `--baseline`
 // reads on main holds one (#5899).
 //
-// Exit status: 0 when every changed file is `same`, 1 when one differs, 2 when none differs but a file was not
-// compared, 3 when it cannot run (no BASE or pair, a commit Git cannot read, no TypeScript, output it cannot write).
+// Exit status: 0 when every changed file is `same`, and for `--help`; 1 when one differs; 2 when none differs but a file
+// was not compared; 3 when it cannot run (no BASE or pair, a commit Git cannot read, no TypeScript, output it cannot
+// write).
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, writeSync } from "node:fs";
@@ -105,9 +107,10 @@ let ts;
 const git = (...args) =>
   execFileSync("git", args, { maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 const USAGE =
-  "usage: node tools/same-code.mjs BASE [HEAD], or --pair A_BASE A_HEAD --pair B_BASE B_HEAD, " +
+  "usage: node tools/same-code.mjs BASE [HEAD], or --pair A_BASE A_HEAD B_BASE B_HEAD to compare two deltas, " +
   "or --trees A B [PATH...] to compare exactly two trees, as a landed head against the head that was replayed, " +
-  "or --baseline REPLAYED LANDED to compare what the baseline key of each holds";
+  "or --baseline REPLAYED LANDED to compare what the baseline key of each holds. Exit 0: every changed file is the " +
+  "same; 1: one differs; 2: none differs, but a file was not compared; 3: it could not run";
 
 /** A path as Git gave its bytes, or other `bytes`, quoted with `\xHH` escapes when not UTF-8 or where `unsafe` matches. */
 function shown(bytes, unsafe = /[\p{Cc}\p{Cf}"\\]/u) {
@@ -420,20 +423,22 @@ function verdicts(files, judge, span) {
 }
 
 function single(base, head) {
-  const from = git("merge-base", base, head).toString().trim();
+  const [old, now] = [commitOf(base), commitOf(head)];
+  const { from, text } = mergeBase(old, now, base);
   return verdicts(
-    [...changes(from, head).values()],
+    [...changes(from, now).values()],
     ({ path, before, after }) => outcome(before, after, path.toString("latin1")),
-    `from ${from.slice(0, 10)} to ${head}`,
+    `from ${text} to ${named(head, now)}`,
   );
 }
 
 function pairs(aBase, aHead, bBase, bHead) {
-  const [aFrom, bFrom] = [
-    git("merge-base", aBase, aHead).toString().trim(),
-    git("merge-base", bBase, bHead).toString().trim(),
+  const [aNow, bNow] = [commitOf(aHead), commitOf(bHead)];
+  const [{ from: aFrom, text: aText }, { from: bFrom, text: bText }] = [
+    mergeBase(commitOf(aBase), aNow, aBase),
+    mergeBase(commitOf(bBase), bNow, bBase),
   ];
-  const [a, b, bases] = [changes(aFrom, aHead), changes(bFrom, bHead), changes(aFrom, bFrom)];
+  const [a, b, bases] = [changes(aFrom, aNow), changes(bFrom, bNow), changes(aFrom, bFrom)];
   const files = [...new Set([...a.keys(), ...b.keys()])].map((key) => {
     const { path } = a.get(key) ?? b.get(key);
     // (a side neither delta changes is its base's; the bases' diff gives one base from the other)
@@ -457,7 +462,7 @@ function pairs(aBase, aHead, bBase, bHead) {
         deltas(aBefore, aAfter, bBefore, bAfter) ?? "not compared (does not apply to B's base)"
       );
     },
-    `in A from ${aFrom.slice(0, 10)} to ${aHead} or B from ${bFrom.slice(0, 10)} to ${bHead}`,
+    `in A from ${aText} to ${named(aHead, aNow)} or B from ${bText} to ${named(bHead, bNow)}`,
   );
 }
 
@@ -473,6 +478,23 @@ function commitOf(operand) {
   const id = git("rev-parse", "--verify", "--end-of-options", operand).toString().trim();
   if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(id)) throw new Error(`${operand} is not one commit`);
   return git("rev-parse", "--verify", `${id}^{commit}`).toString().trim();
+}
+
+/** `operand` as the last line gives it: a commit's ID as it is, any other name with `commit`, the one compared. */
+const named = (operand, commit) =>
+  commit.startsWith(operand) ? operand : `${operand} (${commit.slice(0, 10)})`;
+
+/**
+ * The merge base of the commits `base` and `head`, `from`, and as the last line gives it, `text`: with `base`'s name,
+ * `operand`, where it is another commit.
+ */
+function mergeBase(base, head, operand) {
+  const from = git("merge-base", base, head).toString().trim();
+  const short = from.slice(0, 10);
+  return {
+    from,
+    text: base === from ? short : `${short}, the merge base with ${named(operand, base)},`,
+  };
 }
 
 function trees(a, b, paths) {
@@ -492,7 +514,7 @@ function trees(a, b, paths) {
           : after.mode === ABSENT
             ? "deleted"
             : outcome(before, after, path.toString("latin1")),
-    `from the tree of ${a} to that of ${b}`,
+    `from the tree of ${named(a, from)} to that of ${named(b, to)}`,
   );
 }
 
@@ -558,7 +580,8 @@ function inventory(commit) {
 
 /** Each line of `--baseline` (USAGE): the files `sx-fill key` hashes, from REPLAYED's (`a`) to LANDED's (`b`). */
 function baseline(a, b) {
-  const [old, now] = [inventory(commitOf(a)), inventory(commitOf(b))];
+  const [replayed, landed] = [commitOf(a), commitOf(b)];
+  const [old, now] = [inventory(replayed), inventory(landed)];
   const missing = { mode: ABSENT };
   const lines = new Map();
   const say = (path, result) => lines.set(path, lines.get(path) ?? result);
@@ -610,7 +633,11 @@ function baseline(a, b) {
   for (const [path, [before, after]] of compared) say(path, outcome(before, after, path));
   const files = [...lines].map(([path, result]) => ({ path: Buffer.from(path, "latin1"), result }));
   files.sort((x, y) => Buffer.compare(x.path, y.path));
-  return verdicts(files, ({ result }) => result, `in the baseline keys of ${a} and ${b}`);
+  return verdicts(
+    files,
+    ({ result }) => result,
+    `in the baseline keys of ${named(a, replayed)} and ${named(b, landed)}`,
+  );
 }
 
 function main(argv) {
@@ -624,10 +651,12 @@ function main(argv) {
     if (!a || !b || a.startsWith("--") || b.startsWith("--") || rest.length) throw new Error(USAGE);
     return write(baseline(a, b));
   }
-  const paired = argv.length === 6 && argv[0] === "--pair" && argv[3] === "--pair";
+  // (the second `--pair` may be left out: the four commits say the same)
+  const pair = argv[3] === "--pair" ? argv.toSpliced(3, 1) : argv;
+  const paired = pair.length === 5 && pair[0] === "--pair";
   const [base, head = "HEAD", ...rest] = argv;
   if (!paired && (!base || base.startsWith("--") || rest.length)) throw new Error(USAGE);
-  return write(paired ? pairs(argv[1], argv[2], argv[4], argv[5]) : single(base, head));
+  return write(paired ? pairs(...pair.slice(1)) : single(base, head));
 }
 
 function write({ lines, status }) {
@@ -637,8 +666,12 @@ function write({ lines, status }) {
 }
 
 try {
-  ts = (await import("typescript")).default;
-  process.exitCode = main(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (["--help", "-h"].includes(argv[0])) process.stdout.write(`${USAGE}\n`);
+  else {
+    ts = (await import("typescript")).default;
+    process.exitCode = main(argv);
+  }
 } catch (error) {
   console.error(`same-code: ${error.message}`);
   process.exitCode = 3;

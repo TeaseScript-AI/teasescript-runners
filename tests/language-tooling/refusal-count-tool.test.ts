@@ -75,8 +75,8 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.match(summary.stdout, /^a count at the analysis stage is a lower bound/m);
   const last = JSON.parse(summary.stdout.trim().split("\n").at(-1)!);
   // (each row's deadline, the default's, which the summary names)
-  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 120 s 9$/m);
-  assert.deepEqual(last.deadlines, { "120 s": 9 });
+  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 600 s 9$/m);
+  assert.deepEqual(last.deadlines, { "600 s": 9 });
   // four traces are the route's own, four forced past the screen; the deep one ends at the limit, not completed
   assert.deepEqual(
     [last.packages, last.planned, last.clean, last.before, last.traceSources, last.traces.limit],
@@ -177,7 +177,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.ok(compared.includes("packages whose refusals differ: 4"));
   assert.ok(
     compared.includes(
-      "packages per deadline (a package child's CPU time): base 120 s 9; head 120 s 7, not recorded 1",
+      "packages per deadline (a package child's CPU time): base 600 s 9; head 600 s 7, not recorded 1",
     ),
   );
   assert.ok(
@@ -755,7 +755,7 @@ test("--modes: each mode's answer on the route, and each pair's transition count
         work: { factor: 2, measured: 0, unmeasured: 1, beyond: [] },
       },
       lines: [
-        `packages per deadline (a package child's CPU time): base 120 s 1; head ${DEADLINE} s 1`,
+        `packages per deadline (a package child's CPU time): base 600 s 1; head ${DEADLINE} s 1`,
       ],
     },
   ];

@@ -179,6 +179,25 @@ export function queue(args) {
 export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
+/**
+ * A dry run's jobs, each the arguments `sx-job submit` would get: the count of each campaign, one command whole, and a
+ * file that holds every one, a JSON array a line beginning `["submit"`.
+ */
+export function printDry(jobs) {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "compiler-replay-dry-")), "jobs.jsonl");
+  writeFileSync(file, jobs.map((args) => `${JSON.stringify(["submit", ...args])}\n`).join(""));
+  const counts = new Map();
+  for (const args of jobs) {
+    const campaign = args[args.indexOf("--campaign") + 1];
+    counts.set(campaign, (counts.get(campaign) ?? 0) + 1);
+  }
+  process.stdout.write(
+    `dry, nothing queued: ${[...counts].map(([name, count]) => `${name} ${count}`).join(", ")}\n` +
+      `the last of them: sx-job submit ${jobs.at(-1).map(quoted).join(" ")}\n` +
+      `each job's arguments, one a line: ${file}\n`,
+  );
+}
+
 /** Git in the checkout `root`, its output trimmed; a `Usage` where it fails. */
 export const gitIn = (root, ...args) => {
   const run = spawnSync("git", args, { cwd: root, encoding: "utf8" });

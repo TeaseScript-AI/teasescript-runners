@@ -10,6 +10,7 @@ import { runnerId } from "../../tests/families/base-record.mjs";
 import { baselineNameOf } from "./common.mjs";
 import {
   ROOT,
+  dryJobs,
   framed,
   headCommit,
   jobId,
@@ -138,7 +139,7 @@ test("submit and evidence give each set and packages shard the newest fitting re
       taken.stderr,
     );
     const both = run("submit", "--two-trees");
-    assert.deepEqual([chosen(both.lines), both.stderr], [[], ""]);
+    assert.deepEqual([chosen(both.lines), both.stderr], [[], "running both trees: --two-trees\n"]);
     // (against the base's store too, but never the landing's, `--store`)
     assert.deepEqual(chosen(run("submit", "--baseline", "--fill").lines), [own, newest]);
     assert.deepEqual(
@@ -146,8 +147,9 @@ test("submit and evidence give each set and packages shard the newest fitting re
       [],
     );
     const dry = run("submit", "--dry");
-    assert.equal(dry.stderr, "");
-    assert.ok(dry.stdout.includes(`"--in-result","record=${jobId("b", 1)}"`));
+    assert.equal(dry.stderr, taken.stderr);
+    const planned = dryJobs(dry.stdout).find((args) => args.includes("set-1of16"));
+    assert.ok(planned.includes(`record=${jobId("b", 1)}`), planned.join(" "));
 
     const asked = ["--packages", folder, "--package-shards", "4"];
     const evidence = run("evidence", "--campaign", "e", ...asked);
@@ -229,7 +231,7 @@ test("a base that is no commit of main reads a store or a record only where its 
     assert.ok(both[1].startsWith(`running both trees: ${why}`), both[1]);
     assert.equal(refused[0], 2);
     assert.ok(refused[1].includes(why) && refused[1].includes("Nothing queued"), refused[1]);
-    assert.deepEqual(asked, [0, ""]);
+    assert.deepEqual(asked, [0, "running both trees: --two-trees\n"]);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
