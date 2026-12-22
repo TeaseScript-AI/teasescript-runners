@@ -1,0 +1,6 @@
+speaker dom {}
+wait 1 s
+dom.title = "A"
+wait 1 s
+dom.title = "B"
+exit

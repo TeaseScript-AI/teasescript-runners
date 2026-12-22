@@ -1,0 +1,7 @@
+// The browser smoke's pacing skips (`tools/player-smoke/scenarios/pacing.mjs`): each gate lasts longer than any run, so
+// only a skip shows the next message.
+say skippable "A Space skips me.", 10 min
+say skippable "A press skips me.", 10 min
+say skippable "Neither a control nor a Space after text skips me.", 10 min
+say "The end.", instant
+exit

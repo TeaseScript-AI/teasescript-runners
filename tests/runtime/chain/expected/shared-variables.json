@@ -1,0 +1,1121 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/shared-variables.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a block and its creator see each other's writes of a shared local, also after the creator returned and across a reading time in the block, also restored and forked at every stop": [
+{"source": "fixture:shared-both-ways", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"make","callSiteSpan":{"start":{"offset":189,"line":10,"column":0},"end":{"offset":195,"line":10,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":4000,"roundDurationMs":4000,"deadlineMs":4000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":0,"overrunReported":false}},"span":{"start":{"offset":34,"line":2,"column":4},"end":{"offset":129,"line":5,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":10,"createdAtMs":0,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":134,"line":6,"column":4},"end":{"offset":142,"line":6,"column":12}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":10,"createdAtMs":0,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":4000,"roundDurationMs":4000,"deadlineMs":4000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":0,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":5000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":4000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 4000,
+"observedSessionTimeMs": 5000,
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":4000,"roundDurationMs":4000,"deadlineMs":8000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":1,"overrunReported":false}}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":4000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"delay","actionId":2,"owningInstruction":10,"createdAtMs":0,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"atMs":4000}, "calls": [{"kind":"function","functionId":1,"functionName":"make","callSiteSpan":{"start":{"offset":189,"line":10,"column":0},"end":{"offset":195,"line":10,"column":6}},"returnInstruction":1,"interruption":null},{"kind":"function","functionId":2,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":82,"line":2,"column":52},"end":{"offset":129,"line":5,"column":5}},"returnInstruction":10,"interruption":"timer"}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"block 2","spans":[],"ending":""}]}],"visibleText":"block 2"},"text":"block 2","span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"chatPacingGate","actionId":3,"owningInstruction":17,"createdAtMs":4000,"deadlineMs":6100,"skippable":true,"requestEventSequence":4},"span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 5000,
+"foregroundAction": {"kind":"chatPacingGate","actionId":3,"owningInstruction":17,"createdAtMs":4000,"deadlineMs":6100,"skippable":true,"requestEventSequence":4},
+"nextActionId": 4,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":6100,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":6100}, "interrupt": {"action":{"kind":"delay","actionId":2,"owningInstruction":10,"createdAtMs":0,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"atMs":4000}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":3,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":6100,"completedAtMs":6100},"span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 6100,
+"observedSessionTimeMs": 6100,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":6100,"completedAtMs":6100},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"make","callSiteSpan":{"start":{"offset":189,"line":10,"column":0},"end":{"offset":195,"line":10,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+], "changed": {
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":10,"createdAtMs":2100,"deadlineMs":7100,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":7100,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":7100}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":10,"requestEventSequence":2,"completionEventSequence":6,"deadlineMs":7100,"completedAtMs":7100},"span":{"start":{"offset":134,"line":6,"column":4},"end":{"offset":142,"line":6,"column":12}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 7100,
+"observedSessionTimeMs": 7100,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":10,"requestEventSequence":2,"completionEventSequence":6,"deadlineMs":7100,"completedAtMs":7100},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"creator 2","spans":[],"ending":""}]}],"visibleText":"creator 2"},"text":"creator 2","span":{"start":{"offset":147,"line":7,"column":4},"end":{"offset":174,"line":7,"column":31}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"delay","actionId":4,"owningInstruction":3,"createdAtMs":7100,"deadlineMs":9100,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},"span":{"start":{"offset":196,"line":11,"column":0},"end":{"offset":204,"line":11,"column":8}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":3,"createdAtMs":7100,"deadlineMs":9100,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},
+"nextActionId": 5,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":9100,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":8000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 8000,
+"observedSessionTimeMs": 9100,
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":4000,"roundDurationMs":4000,"deadlineMs":12000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":2,"overrunReported":false}}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":8000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"delay","actionId":4,"owningInstruction":3,"createdAtMs":7100,"deadlineMs":9100,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},"atMs":8000}, "calls": [{"kind":"function","functionId":2,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":82,"line":2,"column":52},"end":{"offset":129,"line":5,"column":5}},"returnInstruction":3,"interruption":"timer"}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"block 101","spans":[],"ending":""}]}],"visibleText":"block 101"},"text":"block 101","span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}},
+{"kind":"actionRequested","sequence":10,"action":{"kind":"chatPacingGate","actionId":5,"owningInstruction":17,"createdAtMs":8000,"deadlineMs":10100,"skippable":true,"requestEventSequence":10},"span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}}
+], "changed": {
+"nextEventSequence": 11,
+"currentSessionTimeMs": 9100,
+"foregroundAction": {"kind":"chatPacingGate","actionId":5,"owningInstruction":17,"createdAtMs":8000,"deadlineMs":10100,"skippable":true,"requestEventSequence":10},
+"nextActionId": 6,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":10100,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":10100}, "interrupt": {"action":{"kind":"delay","actionId":4,"owningInstruction":3,"createdAtMs":7100,"deadlineMs":9100,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},"atMs":8000}, "events": [
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":5,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":10,"completionEventSequence":11,"deadlineMs":10100,"completedAtMs":10100},"span":{"start":{"offset":107,"line":4,"column":8},"end":{"offset":123,"line":4,"column":24}}}
+], "changed": {
+"nextEventSequence": 12,
+"currentSessionTimeMs": 10100,
+"observedSessionTimeMs": 10100,
+"foregroundAction": null,
+"lastSettlement": {"actionId":5,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":10,"completionEventSequence":11,"deadlineMs":10100,"completedAtMs":10100},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+], "changed": {
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":3,"createdAtMs":9200,"deadlineMs":11200,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":11200,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":11200}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":8,"completionEventSequence":12,"deadlineMs":11200,"completedAtMs":11200},"span":{"start":{"offset":196,"line":11,"column":0},"end":{"offset":204,"line":11,"column":8}}}
+], "changed": {
+"nextEventSequence": 13,
+"currentSessionTimeMs": 11200,
+"observedSessionTimeMs": 11200,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":8,"completionEventSequence":12,"deadlineMs":11200,"completedAtMs":11200},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":13,"span":{"start":{"offset":205,"line":12,"column":0},"end":{"offset":209,"line":12,"column":4}}}
+], "changed": {
+"nextEventSequence": 14,
+"backgroundActions": [],
+"status": "halted"
+}}
+], "variables": []}
+],
+"a block that asks parks its creator's ask, and a store through a reference rooted in a shared record goes where its name leads when the answer comes, also restored and forked at every stop": [
+{"source": "fixture:shared-ask", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":14,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"p","callSiteSpan":{"start":{"offset":254,"line":11,"column":0},"end":{"offset":257,"line":11,"column":3}},"returnInstruction":1,"interruption":null},{"kind":"function","functionId":2,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":81,"line":3,"column":20},"end":{"offset":171,"line":7,"column":5}},"returnInstruction":14,"interruption":"timer"}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":65,"line":3,"column":4},"end":{"offset":171,"line":7,"column":5}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"First?","spans":[],"ending":""}]}],"visibleText":"First?"},"text":"First?","span":{"start":{"offset":184,"line":8,"column":12},"end":{"offset":201,"line":8,"column":29}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":14,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"span":{"start":{"offset":184,"line":8,"column":12},"end":{"offset":201,"line":8,"column":29}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":9,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":65,"line":3,"column":4},"end":{"offset":171,"line":7,"column":5}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Block?","spans":[],"ending":""}]}],"visibleText":"Block?"},"text":"Block?","span":{"start":{"offset":125,"line":5,"column":21},"end":{"offset":142,"line":5,"column":38}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"text","actionId":3,"owningInstruction":27,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":125,"line":5,"column":21},"end":{"offset":142,"line":5,"column":38}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 1000,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":3,"owningInstruction":27,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":6},
+"nextActionId": 4,
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":27,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":{"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":14,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"atMs":1000}, "events": [
+{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":125,"line":5,"column":21},"end":{"offset":142,"line":5,"column":38}}},
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":27,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":125,"line":5,"column":21},"end":{"offset":142,"line":5,"column":38}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":27,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":27,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"p","callSiteSpan":{"start":{"offset":254,"line":11,"column":0},"end":{"offset":257,"line":11,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+], "changed": {
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":14,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},
+"interactionResultHandoff": null,
+"settledTimers": [],
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":14,"requestEventSequence":3,"transcriptEventSequence":9,"completionEventSequence":10,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":9,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":184,"line":8,"column":12},"end":{"offset":201,"line":8,"column":29}}},
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":14,"requestEventSequence":3,"transcriptEventSequence":9,"completionEventSequence":10,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":184,"line":8,"column":12},"end":{"offset":201,"line":8,"column":29}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":14,"requestEventSequence":3,"transcriptEventSequence":9,"completionEventSequence":10,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":14,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":11,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test 1 test","spans":[],"ending":""}]}],"visibleText":"test 1 test"},"text":"test 1 test","span":{"start":{"offset":206,"line":9,"column":4},"end":{"offset":251,"line":9,"column":49}}},
+{"kind":"exit","sequence":12,"span":{"start":{"offset":258,"line":12,"column":0},"end":{"offset":262,"line":12,"column":4}}}
+], "changed": {
+"nextEventSequence": 13,
+"interactionResultHandoff": null,
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000
+}}
+], "variables": []}
+],
+"a store through a reference rooted in a shared record fails where a block took its index away, the reference held in the failed frame, also restored and forked at every stop": [
+{"source": "fixture:shared-fault", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"p","callSiteSpan":{"start":{"offset":120,"line":7,"column":0},"end":{"offset":123,"line":7,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":41,"line":2,"column":4},"end":{"offset":86,"line":4,"column":5}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Second?","spans":[],"ending":""}]}],"visibleText":"Second?"},"text":"Second?","span":{"start":{"offset":99,"line":5,"column":12},"end":{"offset":117,"line":5,"column":30}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":13,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"span":{"start":{"offset":99,"line":5,"column":12},"end":{"offset":117,"line":5,"column":30}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":8,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":41,"line":2,"column":4},"end":{"offset":86,"line":4,"column":5}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 1000,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":2,"owningInstruction":13,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":13,"requestEventSequence":3,"transcriptEventSequence":5,"completionEventSequence":6,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":5,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":99,"line":5,"column":12},"end":{"offset":117,"line":5,"column":30}}},
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":13,"requestEventSequence":3,"transcriptEventSequence":5,"completionEventSequence":6,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":99,"line":5,"column":12},"end":{"offset":117,"line":5,"column":30}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":13,"requestEventSequence":3,"transcriptEventSequence":5,"completionEventSequence":6,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":13,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":7,"code":"TSR025","message":"Cannot assign to 'ys[1]': 'ys' has 1 element, so its only index is 0. Check the index against 'ys.length' first.","path":"main.tease","span":{"start":{"offset":94,"line":5,"column":7},"end":{"offset":95,"line":5,"column":8}}}
+], "changed": {
+"nextEventSequence": 8,
+"interactionResultHandoff": null,
+"status": "failed",
+"failure": {"code":"TSR025","message":"Cannot assign to 'ys[1]': 'ys' has 1 element, so its only index is 0. Check the index against 'ys.length' first.","path":"main.tease","span":{"start":{"offset":94,"line":5,"column":7},"end":{"offset":95,"line":5,"column":8}}}
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 2000
+}}
+], "variables": []}
+],
+"a save at a block's stop numbers a lower frame's records first, also one the block's captures name before another, also restored and forked at every stop": [
+{"source": "fixture:shared-order", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":0,"deadlineMs":6000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":278,"line":15,"column":0},"end":{"offset":281,"line":15,"column":3}},"returnInstruction":1,"interruption":null},{"kind":"function","functionId":2,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":88,"line":4,"column":24},"end":{"offset":154,"line":7,"column":9}},"returnInstruction":12,"interruption":"timer"}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":10,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":72,"line":4,"column":8},"end":{"offset":154,"line":7,"column":9}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":4000,"deadlineMs":4000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":163,"line":8,"column":8},"end":{"offset":252,"line":11,"column":9}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":0,"deadlineMs":6000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":261,"line":12,"column":8},"end":{"offset":269,"line":12,"column":16}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":10,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":72,"line":4,"column":8},"end":{"offset":154,"line":7,"column":9}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":4,"owningInstruction":17,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":102,"line":5,"column":12},"end":{"offset":110,"line":5,"column":20}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 1000,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":17,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"backgroundActions": [{"kind":"timer","actionId":2,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":4000,"deadlineMs":4000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 5,
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"nextTimerId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":0,"deadlineMs":6000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":17,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":102,"line":5,"column":12},"end":{"offset":110,"line":5,"column":20}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":17,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":278,"line":15,"column":0},"end":{"offset":281,"line":15,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b 1","spans":[],"ending":""}]}],"visibleText":"b 1"},"text":"b 1","span":{"start":{"offset":123,"line":6,"column":12},"end":{"offset":144,"line":6,"column":33}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":1000,"deadlineMs":7000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},
+"settledTimers": [],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":3000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 3000,
+"observedSessionTimeMs": 3000
+}},
+{"operation": {"kind":"observeTime","nowMs":4000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":4000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":11,"requestEventSequence":2,"completionEventSequence":8,"completedAtMs":4000},"span":{"start":{"offset":163,"line":8,"column":8},"end":{"offset":252,"line":11,"column":9}}}
+], "changed": {
+"nextEventSequence": 9,
+"currentSessionTimeMs": 4000,
+"observedSessionTimeMs": 4000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":4000}],
+"pendingTimerHandlers": [{"timerId":2,"handlerFunctionId":3,"dueAtMs":4000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":1000,"deadlineMs":7000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":4000}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":278,"line":15,"column":0},"end":{"offset":281,"line":15,"column":3}},"returnInstruction":1,"interruption":null},{"kind":"function","functionId":3,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":179,"line":8,"column":24},"end":{"offset":252,"line":11,"column":9}},"returnInstruction":12,"interruption":"timer"}], "events": [
+{"kind":"actionRequested","sequence":9,"action":{"kind":"delay","actionId":5,"owningInstruction":22,"createdAtMs":4000,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":9},"span":{"start":{"offset":193,"line":9,"column":12},"end":{"offset":201,"line":9,"column":20}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": {"kind":"delay","actionId":5,"owningInstruction":22,"createdAtMs":4000,"deadlineMs":5000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":9},
+"nextActionId": 6,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":5000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":5000}, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":1000,"deadlineMs":7000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":4000}, "events": [
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":5,"actionKind":"delay","settlementKind":"completed","owningInstruction":22,"requestEventSequence":9,"completionEventSequence":10,"deadlineMs":5000,"completedAtMs":5000},"span":{"start":{"offset":193,"line":9,"column":12},"end":{"offset":201,"line":9,"column":20}}}
+], "changed": {
+"nextEventSequence": 11,
+"currentSessionTimeMs": 5000,
+"observedSessionTimeMs": 5000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":5,"actionKind":"delay","settlementKind":"completed","owningInstruction":22,"requestEventSequence":9,"completionEventSequence":10,"deadlineMs":5000,"completedAtMs":5000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":278,"line":15,"column":0},"end":{"offset":281,"line":15,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":11,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b 1 a 1","spans":[],"ending":""}]}],"visibleText":"b 1 a 1"},"text":"b 1 a 1","span":{"start":{"offset":214,"line":10,"column":12},"end":{"offset":242,"line":10,"column":40}}}
+], "changed": {
+"nextEventSequence": 12,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":12,"createdAtMs":2000,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},
+"settledTimers": [],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":6000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":6000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 6000,
+"observedSessionTimeMs": 6000
+}},
+{"operation": {"kind":"observeTime","nowMs":7000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":7000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 7000,
+"observedSessionTimeMs": 7000
+}},
+{"operation": {"kind":"observeTime","nowMs":8000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":8000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":12,"requestEventSequence":3,"completionEventSequence":12,"deadlineMs":8000,"completedAtMs":8000},"span":{"start":{"offset":261,"line":12,"column":8},"end":{"offset":269,"line":12,"column":16}}}
+], "changed": {
+"nextEventSequence": 13,
+"currentSessionTimeMs": 8000,
+"observedSessionTimeMs": 8000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":12,"requestEventSequence":3,"completionEventSequence":12,"deadlineMs":8000,"completedAtMs":8000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"exit","sequence":13,"span":{"start":{"offset":282,"line":16,"column":0},"end":{"offset":286,"line":16,"column":4}}}
+], "changed": {
+"nextEventSequence": 14,
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":9000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":9000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 9000,
+"observedSessionTimeMs": 9000
+}}
+], "variables": []}
+],
+"a block shares two variables of one round, which hold one record, also restored and forked at every stop": [
+{"source": "fixture:shared-pair", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":166,"line":10,"column":0},"end":{"offset":169,"line":10,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":10,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":76,"line":4,"column":8},"end":{"offset":140,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":11,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":149,"line":7,"column":8},"end":{"offset":157,"line":7,"column":16}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":11,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":10,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":10,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":1000},"span":{"start":{"offset":76,"line":4,"column":8},"end":{"offset":140,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 4,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 2000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1 2","spans":[],"ending":""}]}],"visibleText":"1 2"},"text":"1 2","span":{"start":{"offset":106,"line":5,"column":12},"end":{"offset":130,"line":5,"column":36}}},
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":2,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":149,"line":7,"column":8},"end":{"offset":157,"line":7,"column":16}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":170,"line":11,"column":0},"end":{"offset":174,"line":11,"column":4}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":2,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},
+"settledTimers": [],
+"pendingTimerHandlers": [],
+"status": "halted"
+}}
+], "variables": []}
+],
+"blocks of two returned creators run one after the other, the first waiting while the other's timer stays active, also restored and forked at every stop": [
+{"source": "fixture:shared-closed", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":0,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "calls": [{"kind":"function","functionId":4,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":138,"line":8,"column":20},"end":{"offset":192,"line":11,"column":5}},"returnInstruction":6,"interruption":"timer"}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":12,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":33,"line":2,"column":4},"end":{"offset":86,"line":4,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":122,"line":8,"column":4},"end":{"offset":192,"line":11,"column":5}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":0,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":207,"line":15,"column":0},"end":{"offset":215,"line":15,"column":8}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":17,"requestEventSequence":2,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":122,"line":8,"column":4},"end":{"offset":192,"line":11,"column":5}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":4,"owningInstruction":25,"createdAtMs":1000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":148,"line":9,"column":8},"end":{"offset":156,"line":9,"column":16}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 1000,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":25,"createdAtMs":1000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":12,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 5,
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"nextTimerId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":0,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "events": [
+], "changed": {
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000
+}},
+{"operation": {"kind":"observeTime","nowMs":3000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3000}, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":0,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":12,"requestEventSequence":1,"completionEventSequence":6,"completedAtMs":3000},"span":{"start":{"offset":33,"line":2,"column":4},"end":{"offset":86,"line":4,"column":5}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 3000,
+"observedSessionTimeMs": 3000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000},{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":3000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":3,"dueAtMs":3000,"count":1}]
+}},
+{"operation": {"kind":"observeTime","nowMs":4000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":4000}, "interrupt": {"action":{"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":0,"deadlineMs":8000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"atMs":1000}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":25,"requestEventSequence":5,"completionEventSequence":7,"deadlineMs":4000,"completedAtMs":4000},"span":{"start":{"offset":148,"line":9,"column":8},"end":{"offset":156,"line":9,"column":16}}}
+], "changed": {
+"nextEventSequence": 8,
+"currentSessionTimeMs": 4000,
+"observedSessionTimeMs": 4000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":25,"requestEventSequence":5,"completionEventSequence":7,"deadlineMs":4000,"completedAtMs":4000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"y 2","spans":[],"ending":""}]}],"visibleText":"y 2"},"text":"y 2","span":{"start":{"offset":165,"line":10,"column":8},"end":{"offset":186,"line":10,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"x 1","spans":[],"ending":""}]}],"visibleText":"x 1"},"text":"x 1","span":{"start":{"offset":59,"line":3,"column":8},"end":{"offset":80,"line":3,"column":29}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":6,"createdAtMs":3000,"deadlineMs":11000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},
+"settledTimers": [],
+"pendingTimerHandlers": [],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":5000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":5000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 5000,
+"observedSessionTimeMs": 5000
+}},
+{"operation": {"kind":"observeTime","nowMs":6000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":6000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 6000,
+"observedSessionTimeMs": 6000
+}},
+{"operation": {"kind":"observeTime","nowMs":7000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":7000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 7000,
+"observedSessionTimeMs": 7000
+}},
+{"operation": {"kind":"observeTime","nowMs":8000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":8000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 8000,
+"observedSessionTimeMs": 8000
+}},
+{"operation": {"kind":"observeTime","nowMs":9000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":9000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 9000,
+"observedSessionTimeMs": 9000
+}},
+{"operation": {"kind":"observeTime","nowMs":10000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":10000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 10000,
+"observedSessionTimeMs": 10000
+}},
+{"operation": {"kind":"observeTime","nowMs":11000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":11000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":6,"requestEventSequence":3,"completionEventSequence":10,"deadlineMs":11000,"completedAtMs":11000},"span":{"start":{"offset":207,"line":15,"column":0},"end":{"offset":215,"line":15,"column":8}}}
+], "changed": {
+"nextEventSequence": 11,
+"currentSessionTimeMs": 11000,
+"observedSessionTimeMs": 11000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":6,"requestEventSequence":3,"completionEventSequence":10,"deadlineMs":11000,"completedAtMs":11000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":11,"span":{"start":{"offset":216,"line":16,"column":0},"end":{"offset":220,"line":16,"column":4}}}
+], "changed": {
+"nextEventSequence": 12,
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":12000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":12000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 12000,
+"observedSessionTimeMs": 12000
+}}
+], "variables": []}
+],
+"a block shares its creator's parameters, a supplied one and a defaulted one, each call with a record of its own, also restored and forked at every stop": [
+{"source": "fixture:shared-parameters", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"g","callSiteSpan":{"start":{"offset":141,"line":8,"column":0},"end":{"offset":145,"line":8,"column":4}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":27,"line":1,"column":4},"end":{"offset":95,"line":4,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":16,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":100,"line":5,"column":4},"end":{"offset":108,"line":5,"column":12}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":16,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":15,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":1000},"span":{"start":{"offset":27,"line":1,"column":4},"end":{"offset":95,"line":4,"column":5}}}
+], "changed": {
+"nextEventSequence": 4,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 2000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"g","callSiteSpan":{"start":{"offset":146,"line":9,"column":0},"end":{"offset":153,"line":9,"column":7}},"returnInstruction":4,"interruption":null}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"n 6","spans":[],"ending":""}]}],"visibleText":"n 6"},"text":"n 6","span":{"start":{"offset":68,"line":3,"column":8},"end":{"offset":89,"line":3,"column":29}}},
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":16,"requestEventSequence":2,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":100,"line":5,"column":4},"end":{"offset":108,"line":5,"column":12}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"after 6","spans":[],"ending":""}]}],"visibleText":"after 6"},"text":"after 6","span":{"start":{"offset":113,"line":6,"column":4},"end":{"offset":138,"line":6,"column":29}}},
+{"kind":"actionRequested","sequence":7,"action":{"kind":"timer","actionId":3,"owningInstruction":15,"createdAtMs":2000,"requestEventSequence":7,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":2000,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":27,"line":1,"column":4},"end":{"offset":95,"line":4,"column":5}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"delay","actionId":4,"owningInstruction":16,"createdAtMs":2000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},"span":{"start":{"offset":100,"line":5,"column":4},"end":{"offset":108,"line":5,"column":12}}}
+], "changed": {
+"nextEventSequence": 9,
+"currentSessionTimeMs": 2000,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":16,"createdAtMs":2000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},
+"backgroundActions": [{"kind":"timer","actionId":3,"owningInstruction":15,"createdAtMs":2000,"requestEventSequence":7,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":2000,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 5,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":16,"requestEventSequence":2,"completionEventSequence":5,"deadlineMs":2000,"completedAtMs":2000},
+"settledTimers": [],
+"nextTimerId": 3,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":4000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":3,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":15,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":3000},"span":{"start":{"offset":27,"line":1,"column":4},"end":{"offset":95,"line":4,"column":5}}}
+], "changed": {
+"nextEventSequence": 10,
+"currentSessionTimeMs": 3000,
+"observedSessionTimeMs": 4000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":2,"handlerFunctionId":2,"dueAtMs":3000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":10,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"n 9","spans":[],"ending":""}]}],"visibleText":"n 9"},"text":"n 9","span":{"start":{"offset":68,"line":3,"column":8},"end":{"offset":89,"line":3,"column":29}}},
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":16,"requestEventSequence":8,"completionEventSequence":11,"deadlineMs":4000,"completedAtMs":4000},"span":{"start":{"offset":100,"line":5,"column":4},"end":{"offset":108,"line":5,"column":12}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":12,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"after 9","spans":[],"ending":""}]}],"visibleText":"after 9"},"text":"after 9","span":{"start":{"offset":113,"line":6,"column":4},"end":{"offset":138,"line":6,"column":29}}},
+{"kind":"exit","sequence":13,"span":{"start":{"offset":154,"line":10,"column":0},"end":{"offset":158,"line":10,"column":4}}}
+], "changed": {
+"nextEventSequence": 14,
+"currentSessionTimeMs": 4000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":16,"requestEventSequence":8,"completionEventSequence":11,"deadlineMs":4000,"completedAtMs":4000},
+"settledTimers": [],
+"pendingTimerHandlers": [],
+"status": "halted"
+}}
+], "variables": []}
+],
+"a block's block shares a local of the block's creator and one of the block's own, which outlives the block, also restored and forked at every stop": [
+{"source": "fixture:shared-nested", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"h","callSiteSpan":{"start":{"offset":221,"line":11,"column":0},"end":{"offset":224,"line":11,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":1000,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":0,"overrunReported":false}},"span":{"start":{"offset":31,"line":2,"column":4},"end":{"offset":201,"line":8,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":9,"createdAtMs":0,"deadlineMs":2800,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":206,"line":9,"column":4},"end":{"offset":218,"line":9,"column":16}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":9,"createdAtMs":0,"deadlineMs":2800,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":1000,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":0,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2800,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 2800,
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":true,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":1000,"roundDurationMs":1000,"deadlineMs":2000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":1,"overrunReported":false}}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"timer","actionId":3,"owningInstruction":15,"createdAtMs":1000,"requestEventSequence":3,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":500,"deadlineMs":1500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":1000,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":195,"line":7,"column":9}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":3,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":15,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":1500},"span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":195,"line":7,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"inner 1 0","spans":[],"ending":""}]}],"visibleText":"inner 1 0"},"text":"inner 1 0","span":{"start":{"offset":155,"line":6,"column":12},"end":{"offset":185,"line":6,"column":42}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"timer","actionId":4,"owningInstruction":15,"createdAtMs":2000,"requestEventSequence":6,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":500,"deadlineMs":2500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":2000,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":195,"line":7,"column":9}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":4,"actionKind":"timer","settlementKind":"finished","timerId":3,"owningInstruction":15,"requestEventSequence":6,"completionEventSequence":7,"completedAtMs":2500},"span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":195,"line":7,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"inner 2 1","spans":[],"ending":""}]}],"visibleText":"inner 2 1"},"text":"inner 2 1","span":{"start":{"offset":155,"line":6,"column":12},"end":{"offset":185,"line":6,"column":42}}},
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":9,"requestEventSequence":2,"completionEventSequence":9,"deadlineMs":2800,"completedAtMs":2800},"span":{"start":{"offset":206,"line":9,"column":4},"end":{"offset":218,"line":9,"column":16}}},
+{"kind":"exit","sequence":10,"span":{"start":{"offset":225,"line":12,"column":0},"end":{"offset":229,"line":12,"column":4}}}
+], "changed": {
+"nextEventSequence": 11,
+"currentSessionTimeMs": 2800,
+"foregroundAction": null,
+"backgroundActions": [],
+"nextActionId": 5,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":9,"requestEventSequence":2,"completionEventSequence":9,"deadlineMs":2800,"completedAtMs":2800},
+"nextTimerId": 4,
+"pendingTimerHandlers": [],
+"status": "halted"
+}}
+], "variables": []}
+],
+"blocks of one creator share one record, and each loop round's blocks the record of that round, also restored and forked at every stop": [
+{"source": "fixture:shared-identity", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":500,"line":26,"column":0},"end":{"offset":503,"line":26,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":36,"line":2,"column":4},"end":{"offset":114,"line":5,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":2000,"deadlineMs":2000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":119,"line":6,"column":4},"end":{"offset":198,"line":9,"column":5}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"timer","actionId":3,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":229,"line":11,"column":8},"end":{"offset":290,"line":13,"column":9}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"timer","actionId":4,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":229,"line":11,"column":8},"end":{"offset":290,"line":13,"column":9}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"timer","actionId":5,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":5,"timer":{"timerId":5,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":370,"line":19,"column":8},"end":{"offset":442,"line":21,"column":9}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"timer","actionId":6,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":6,"timer":{"timerId":6,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":370,"line":19,"column":8},"end":{"offset":442,"line":21,"column":9}}},
+{"kind":"actionRequested","sequence":7,"action":{"kind":"delay","actionId":7,"owningInstruction":19,"createdAtMs":0,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":7},"span":{"start":{"offset":453,"line":23,"column":4},"end":{"offset":461,"line":23,"column":12}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"delay","actionId":7,"owningInstruction":19,"createdAtMs":0,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":7},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":2000,"deadlineMs":2000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":3,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":4,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":5,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":5,"timer":{"timerId":5,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":6,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":6,"timer":{"timerId":6,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 8,
+"nextTimerId": 7,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":4000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":8,"requestEventSequence":1,"completionEventSequence":8,"completedAtMs":1000},"span":{"start":{"offset":36,"line":2,"column":4},"end":{"offset":114,"line":5,"column":5}}}
+], "changed": {
+"nextEventSequence": 9,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 4000,
+"backgroundActions": [{"kind":"timer","actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":2000,"deadlineMs":2000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":3,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":4,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":5,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":5,"timer":{"timerId":5,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":6,"owningInstruction":17,"createdAtMs":0,"requestEventSequence":6,"timer":{"timerId":6,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":3500,"deadlineMs":3500,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a 1","spans":[],"ending":""}]}],"visibleText":"a 1"},"text":"a 1","span":{"start":{"offset":82,"line":4,"column":8},"end":{"offset":108,"line":4,"column":34}}},
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":2,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":9,"requestEventSequence":2,"completionEventSequence":10,"completedAtMs":2000},"span":{"start":{"offset":119,"line":6,"column":4},"end":{"offset":198,"line":9,"column":5}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":11,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b 11","spans":[],"ending":""}]}],"visibleText":"b 11"},"text":"b 11","span":{"start":{"offset":166,"line":8,"column":8},"end":{"offset":192,"line":8,"column":34}}},
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":3,"actionKind":"timer","settlementKind":"finished","timerId":3,"owningInstruction":11,"requestEventSequence":3,"completionEventSequence":12,"completedAtMs":3000},"span":{"start":{"offset":229,"line":11,"column":8},"end":{"offset":290,"line":13,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":13,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"k 1","spans":[],"ending":""}]}],"visibleText":"k 1"},"text":"k 1","span":{"start":{"offset":259,"line":12,"column":12},"end":{"offset":280,"line":12,"column":33}}},
+{"kind":"actionCompleted","sequence":14,"settlement":{"actionId":4,"actionKind":"timer","settlementKind":"finished","timerId":4,"owningInstruction":11,"requestEventSequence":4,"completionEventSequence":14,"completedAtMs":3000},"span":{"start":{"offset":229,"line":11,"column":8},"end":{"offset":290,"line":13,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":15,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"k 2","spans":[],"ending":""}]}],"visibleText":"k 2"},"text":"k 2","span":{"start":{"offset":259,"line":12,"column":12},"end":{"offset":280,"line":12,"column":33}}},
+{"kind":"actionCompleted","sequence":16,"settlement":{"actionId":5,"actionKind":"timer","settlementKind":"finished","timerId":5,"owningInstruction":17,"requestEventSequence":5,"completionEventSequence":16,"completedAtMs":3500},"span":{"start":{"offset":370,"line":19,"column":8},"end":{"offset":442,"line":21,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":17,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"m 1 c 2","spans":[],"ending":""}]}],"visibleText":"m 1 c 2"},"text":"m 1 c 2","span":{"start":{"offset":404,"line":20,"column":12},"end":{"offset":432,"line":20,"column":40}}},
+{"kind":"actionCompleted","sequence":18,"settlement":{"actionId":6,"actionKind":"timer","settlementKind":"finished","timerId":6,"owningInstruction":17,"requestEventSequence":6,"completionEventSequence":18,"completedAtMs":3500},"span":{"start":{"offset":370,"line":19,"column":8},"end":{"offset":442,"line":21,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":19,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"m 2 c 2","spans":[],"ending":""}]}],"visibleText":"m 2 c 2"},"text":"m 2 c 2","span":{"start":{"offset":404,"line":20,"column":12},"end":{"offset":432,"line":20,"column":40}}},
+{"kind":"actionCompleted","sequence":20,"settlement":{"actionId":7,"actionKind":"delay","settlementKind":"completed","owningInstruction":19,"requestEventSequence":7,"completionEventSequence":20,"deadlineMs":4000,"completedAtMs":4000},"span":{"start":{"offset":453,"line":23,"column":4},"end":{"offset":461,"line":23,"column":12}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":21,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"f 11 2","spans":[],"ending":""}]}],"visibleText":"f 11 2"},"text":"f 11 2","span":{"start":{"offset":466,"line":24,"column":4},"end":{"offset":497,"line":24,"column":35}}},
+{"kind":"exit","sequence":22,"span":{"start":{"offset":504,"line":27,"column":0},"end":{"offset":508,"line":27,"column":4}}}
+], "changed": {
+"nextEventSequence": 23,
+"currentSessionTimeMs": 4000,
+"foregroundAction": null,
+"backgroundActions": [],
+"lastSettlement": {"actionId":7,"actionKind":"delay","settlementKind":"completed","owningInstruction":19,"requestEventSequence":7,"completionEventSequence":20,"deadlineMs":4000,"completedAtMs":4000},
+"settledTimers": [],
+"pendingTimerHandlers": [],
+"status": "halted"
+}}
+], "variables": []}
+],
+"a join whose right side asks while a block changes its shared left, in place or by a new list, joins the left as it was read, also restored and forked at every stop": [
+{"source": "fixture:shared-append", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":488,"line":23,"column":0},"end":{"offset":491,"line":23,"column":3}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":11,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":109,"line":5,"column":4},"end":{"offset":156,"line":7,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":12,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":161,"line":8,"column":4},"end":{"offset":208,"line":10,"column":5}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"timer","actionId":3,"owningInstruction":13,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":5000,"deadlineMs":5000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":213,"line":11,"column":4},"end":{"offset":254,"line":13,"column":5}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"timer","actionId":4,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":7000,"deadlineMs":7000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":259,"line":14,"column":4},"end":{"offset":300,"line":16,"column":5}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"W?","spans":[],"ending":""}]}],"visibleText":"W?"},"text":"W?","span":{"start":{"offset":314,"line":17,"column":13},"end":{"offset":327,"line":17,"column":26}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"text","actionId":5,"owningInstruction":17,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":314,"line":17,"column":13},"end":{"offset":327,"line":17,"column":26}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":11,"requestEventSequence":1,"completionEventSequence":7,"completedAtMs":1000},"span":{"start":{"offset":109,"line":5,"column":4},"end":{"offset":156,"line":7,"column":5}}}
+], "changed": {
+"nextEventSequence": 8,
+"currentSessionTimeMs": 1000,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":5,"owningInstruction":17,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":6},
+"backgroundActions": [{"kind":"timer","actionId":2,"owningInstruction":12,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":3,"owningInstruction":13,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":4,"range":null,"repeatDurationMs":null,"roundDurationMs":5000,"deadlineMs":5000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":4,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":5,"range":null,"repeatDurationMs":null,"roundDurationMs":7000,"deadlineMs":7000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 6,
+"nextTimerId": 5,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":5,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":5,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":17,"requestEventSequence":6,"transcriptEventSequence":8,"completionEventSequence":9,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":8,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":314,"line":17,"column":13},"end":{"offset":327,"line":17,"column":26}}},
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":5,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":17,"requestEventSequence":6,"transcriptEventSequence":8,"completionEventSequence":9,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":314,"line":17,"column":13},"end":{"offset":327,"line":17,"column":26}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": null,
+"lastSettlement": {"actionId":5,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":17,"requestEventSequence":6,"transcriptEventSequence":8,"completionEventSequence":9,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":5,"owningInstruction":17,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":10,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"X?","spans":[],"ending":""}]}],"visibleText":"X?"},"text":"X?","span":{"start":{"offset":339,"line":18,"column":10},"end":{"offset":352,"line":18,"column":23}}},
+{"kind":"actionRequested","sequence":11,"action":{"kind":"interaction","interactionKind":"text","actionId":6,"owningInstruction":25,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":11},"span":{"start":{"offset":339,"line":18,"column":10},"end":{"offset":352,"line":18,"column":23}}}
+], "changed": {
+"nextEventSequence": 12,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":6,"owningInstruction":25,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":11},
+"nextActionId": 7,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":6,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":6,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":25,"requestEventSequence":11,"transcriptEventSequence":12,"completionEventSequence":13,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":12,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":339,"line":18,"column":10},"end":{"offset":352,"line":18,"column":23}}},
+{"kind":"actionCompleted","sequence":13,"settlement":{"actionId":6,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":25,"requestEventSequence":11,"transcriptEventSequence":12,"completionEventSequence":13,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":339,"line":18,"column":10},"end":{"offset":352,"line":18,"column":23}}}
+], "changed": {
+"nextEventSequence": 14,
+"foregroundAction": null,
+"lastSettlement": {"actionId":6,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":25,"requestEventSequence":11,"transcriptEventSequence":12,"completionEventSequence":13,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":6,"owningInstruction":25,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":14,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Y?","spans":[],"ending":""}]}],"visibleText":"Y?"},"text":"Y?","span":{"start":{"offset":367,"line":19,"column":13},"end":{"offset":380,"line":19,"column":26}}},
+{"kind":"actionRequested","sequence":15,"action":{"kind":"interaction","interactionKind":"text","actionId":7,"owningInstruction":33,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":15},"span":{"start":{"offset":367,"line":19,"column":13},"end":{"offset":380,"line":19,"column":26}}}
+], "changed": {
+"nextEventSequence": 16,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":7,"owningInstruction":33,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":15},
+"nextActionId": 8,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":7,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":7,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":33,"requestEventSequence":15,"transcriptEventSequence":16,"completionEventSequence":17,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":16,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":367,"line":19,"column":13},"end":{"offset":380,"line":19,"column":26}}},
+{"kind":"actionCompleted","sequence":17,"settlement":{"actionId":7,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":33,"requestEventSequence":15,"transcriptEventSequence":16,"completionEventSequence":17,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":367,"line":19,"column":13},"end":{"offset":380,"line":19,"column":26}}}
+], "changed": {
+"nextEventSequence": 18,
+"foregroundAction": null,
+"lastSettlement": {"actionId":7,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":33,"requestEventSequence":15,"transcriptEventSequence":16,"completionEventSequence":17,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":7,"owningInstruction":33,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":18,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Z?","spans":[],"ending":""}]}],"visibleText":"Z?"},"text":"Z?","span":{"start":{"offset":392,"line":20,"column":10},"end":{"offset":405,"line":20,"column":23}}},
+{"kind":"actionRequested","sequence":19,"action":{"kind":"interaction","interactionKind":"text","actionId":8,"owningInstruction":41,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":19},"span":{"start":{"offset":392,"line":20,"column":10},"end":{"offset":405,"line":20,"column":23}}}
+], "changed": {
+"nextEventSequence": 20,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":8,"owningInstruction":41,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":19},
+"nextActionId": 9,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":8,"actionKind":"interaction","interactionKind":"text","payload":{"kind":"submittedText","submittedText":"test"}}}, "outcome": {"kind":"completed","settlement":{"actionId":8,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":41,"requestEventSequence":19,"transcriptEventSequence":20,"completionEventSequence":21,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":20,"target":"standardChat","requestingSpeakerId":null,"text":"test","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":392,"line":20,"column":10},"end":{"offset":405,"line":20,"column":23}}},
+{"kind":"actionCompleted","sequence":21,"settlement":{"actionId":8,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":41,"requestEventSequence":19,"transcriptEventSequence":20,"completionEventSequence":21,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":392,"line":20,"column":10},"end":{"offset":405,"line":20,"column":23}}}
+], "changed": {
+"nextEventSequence": 22,
+"foregroundAction": null,
+"lastSettlement": {"actionId":8,"actionKind":"interaction","interactionKind":"text","settlementKind":"completed","owningInstruction":41,"requestEventSequence":19,"transcriptEventSequence":20,"completionEventSequence":21,"result":"test","transcriptText":"test","ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":8,"owningInstruction":41,"result":"test"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":22,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a,b,test a,b,test a,b,test a,b,test","spans":[],"ending":""}]}],"visibleText":"a,b,test a,b,test a,b,test a,b,test"},"text":"a,b,test a,b,test a,b,test a,b,test","span":{"start":{"offset":411,"line":21,"column":4},"end":{"offset":485,"line":21,"column":78}}},
+{"kind":"exit","sequence":23,"span":{"start":{"offset":492,"line":24,"column":0},"end":{"offset":496,"line":24,"column":4}}}
+], "changed": {
+"nextEventSequence": 24,
+"backgroundActions": [],
+"interactionResultHandoff": null,
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":3000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 3000,
+"observedSessionTimeMs": 3000
+}}
+], "variables": []}
+],
+"rounds' blocks each share the creator's record and their round's, also restored and forked at every stop": [
+{"source": "fixture:shared-many", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"many","callSiteSpan":{"start":{"offset":228,"line":13,"column":0},"end":{"offset":234,"line":13,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":10,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":1,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":11,"createdAtMs":0,"deadlineMs":2,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":11,"createdAtMs":0,"deadlineMs":2,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":10,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":1,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":10,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":1},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 4,
+"currentSessionTimeMs": 1,
+"observedSessionTimeMs": 2,
+"backgroundActions": [],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":2,"completionEventSequence":4,"deadlineMs":2,"completedAtMs":2},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"timer","actionId":3,"owningInstruction":10,"createdAtMs":2,"requestEventSequence":5,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":3,"remainingMs":null,"elapsedMs":0,"runningSinceMs":2,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"delay","actionId":4,"owningInstruction":11,"createdAtMs":2,"deadlineMs":4,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":11,"createdAtMs":2,"deadlineMs":4,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},
+"backgroundActions": [{"kind":"timer","actionId":3,"owningInstruction":10,"createdAtMs":2,"requestEventSequence":5,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":3,"remainingMs":null,"elapsedMs":0,"runningSinceMs":2,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 5,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":2,"completionEventSequence":4,"deadlineMs":2,"completedAtMs":2},
+"settledTimers": [],
+"nextTimerId": 3,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":4,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":10,"requestEventSequence":5,"completionEventSequence":7,"completedAtMs":3},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 8,
+"currentSessionTimeMs": 3,
+"observedSessionTimeMs": 4,
+"backgroundActions": [],
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":2,"handlerFunctionId":2,"dueAtMs":3,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":6,"completionEventSequence":8,"deadlineMs":4,"completedAtMs":4},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":9,"action":{"kind":"timer","actionId":5,"owningInstruction":10,"createdAtMs":4,"requestEventSequence":9,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":5,"remainingMs":null,"elapsedMs":0,"runningSinceMs":4,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":10,"action":{"kind":"delay","actionId":6,"owningInstruction":11,"createdAtMs":4,"deadlineMs":6,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":10},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 11,
+"currentSessionTimeMs": 4,
+"foregroundAction": {"kind":"delay","actionId":6,"owningInstruction":11,"createdAtMs":4,"deadlineMs":6,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":10},
+"backgroundActions": [{"kind":"timer","actionId":5,"owningInstruction":10,"createdAtMs":4,"requestEventSequence":9,"timer":{"timerId":3,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":5,"remainingMs":null,"elapsedMs":0,"runningSinceMs":4,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 7,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":6,"completionEventSequence":8,"deadlineMs":4,"completedAtMs":4},
+"settledTimers": [],
+"nextTimerId": 4,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":6,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":5}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":5,"actionKind":"timer","settlementKind":"finished","timerId":3,"owningInstruction":10,"requestEventSequence":9,"completionEventSequence":11,"completedAtMs":5},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 12,
+"currentSessionTimeMs": 5,
+"observedSessionTimeMs": 6,
+"backgroundActions": [],
+"settledTimers": [{"timerId":3,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":3,"handlerFunctionId":2,"dueAtMs":5,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":6,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":10,"completionEventSequence":12,"deadlineMs":6,"completedAtMs":6},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":13,"action":{"kind":"timer","actionId":7,"owningInstruction":10,"createdAtMs":6,"requestEventSequence":13,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":7,"remainingMs":null,"elapsedMs":0,"runningSinceMs":6,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":14,"action":{"kind":"delay","actionId":8,"owningInstruction":11,"createdAtMs":6,"deadlineMs":8,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":14},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 15,
+"currentSessionTimeMs": 6,
+"foregroundAction": {"kind":"delay","actionId":8,"owningInstruction":11,"createdAtMs":6,"deadlineMs":8,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":14},
+"backgroundActions": [{"kind":"timer","actionId":7,"owningInstruction":10,"createdAtMs":6,"requestEventSequence":13,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":7,"remainingMs":null,"elapsedMs":0,"runningSinceMs":6,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 9,
+"lastSettlement": {"actionId":6,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":10,"completionEventSequence":12,"deadlineMs":6,"completedAtMs":6},
+"settledTimers": [],
+"nextTimerId": 5,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":8,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":7}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":15,"settlement":{"actionId":7,"actionKind":"timer","settlementKind":"finished","timerId":4,"owningInstruction":10,"requestEventSequence":13,"completionEventSequence":15,"completedAtMs":7},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 16,
+"currentSessionTimeMs": 7,
+"observedSessionTimeMs": 8,
+"backgroundActions": [],
+"settledTimers": [{"timerId":4,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":4,"handlerFunctionId":2,"dueAtMs":7,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":16,"settlement":{"actionId":8,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":14,"completionEventSequence":16,"deadlineMs":8,"completedAtMs":8},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":17,"action":{"kind":"timer","actionId":9,"owningInstruction":10,"createdAtMs":8,"requestEventSequence":17,"timer":{"timerId":5,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":9,"remainingMs":null,"elapsedMs":0,"runningSinceMs":8,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":18,"action":{"kind":"delay","actionId":10,"owningInstruction":11,"createdAtMs":8,"deadlineMs":10,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":18},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 19,
+"currentSessionTimeMs": 8,
+"foregroundAction": {"kind":"delay","actionId":10,"owningInstruction":11,"createdAtMs":8,"deadlineMs":10,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":18},
+"backgroundActions": [{"kind":"timer","actionId":9,"owningInstruction":10,"createdAtMs":8,"requestEventSequence":17,"timer":{"timerId":5,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":9,"remainingMs":null,"elapsedMs":0,"runningSinceMs":8,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 11,
+"lastSettlement": {"actionId":8,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":14,"completionEventSequence":16,"deadlineMs":8,"completedAtMs":8},
+"settledTimers": [],
+"nextTimerId": 6,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":10,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":9}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":19,"settlement":{"actionId":9,"actionKind":"timer","settlementKind":"finished","timerId":5,"owningInstruction":10,"requestEventSequence":17,"completionEventSequence":19,"completedAtMs":9},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 20,
+"currentSessionTimeMs": 9,
+"observedSessionTimeMs": 10,
+"backgroundActions": [],
+"settledTimers": [{"timerId":5,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":5,"handlerFunctionId":2,"dueAtMs":9,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":20,"settlement":{"actionId":10,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":18,"completionEventSequence":20,"deadlineMs":10,"completedAtMs":10},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":21,"action":{"kind":"timer","actionId":11,"owningInstruction":10,"createdAtMs":10,"requestEventSequence":21,"timer":{"timerId":6,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":11,"remainingMs":null,"elapsedMs":0,"runningSinceMs":10,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":22,"action":{"kind":"delay","actionId":12,"owningInstruction":11,"createdAtMs":10,"deadlineMs":12,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":22},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 23,
+"currentSessionTimeMs": 10,
+"foregroundAction": {"kind":"delay","actionId":12,"owningInstruction":11,"createdAtMs":10,"deadlineMs":12,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":22},
+"backgroundActions": [{"kind":"timer","actionId":11,"owningInstruction":10,"createdAtMs":10,"requestEventSequence":21,"timer":{"timerId":6,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":11,"remainingMs":null,"elapsedMs":0,"runningSinceMs":10,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 13,
+"lastSettlement": {"actionId":10,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":18,"completionEventSequence":20,"deadlineMs":10,"completedAtMs":10},
+"settledTimers": [],
+"nextTimerId": 7,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":12,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":11}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":23,"settlement":{"actionId":11,"actionKind":"timer","settlementKind":"finished","timerId":6,"owningInstruction":10,"requestEventSequence":21,"completionEventSequence":23,"completedAtMs":11},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 24,
+"currentSessionTimeMs": 11,
+"observedSessionTimeMs": 12,
+"backgroundActions": [],
+"settledTimers": [{"timerId":6,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":6,"handlerFunctionId":2,"dueAtMs":11,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":24,"settlement":{"actionId":12,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":22,"completionEventSequence":24,"deadlineMs":12,"completedAtMs":12},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":25,"action":{"kind":"timer","actionId":13,"owningInstruction":10,"createdAtMs":12,"requestEventSequence":25,"timer":{"timerId":7,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":13,"remainingMs":null,"elapsedMs":0,"runningSinceMs":12,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":26,"action":{"kind":"delay","actionId":14,"owningInstruction":11,"createdAtMs":12,"deadlineMs":14,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":26},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 27,
+"currentSessionTimeMs": 12,
+"foregroundAction": {"kind":"delay","actionId":14,"owningInstruction":11,"createdAtMs":12,"deadlineMs":14,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":26},
+"backgroundActions": [{"kind":"timer","actionId":13,"owningInstruction":10,"createdAtMs":12,"requestEventSequence":25,"timer":{"timerId":7,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":13,"remainingMs":null,"elapsedMs":0,"runningSinceMs":12,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 15,
+"lastSettlement": {"actionId":12,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":22,"completionEventSequence":24,"deadlineMs":12,"completedAtMs":12},
+"settledTimers": [],
+"nextTimerId": 8,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":14,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":13}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":27,"settlement":{"actionId":13,"actionKind":"timer","settlementKind":"finished","timerId":7,"owningInstruction":10,"requestEventSequence":25,"completionEventSequence":27,"completedAtMs":13},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 28,
+"currentSessionTimeMs": 13,
+"observedSessionTimeMs": 14,
+"backgroundActions": [],
+"settledTimers": [{"timerId":7,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":7,"handlerFunctionId":2,"dueAtMs":13,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":28,"settlement":{"actionId":14,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":26,"completionEventSequence":28,"deadlineMs":14,"completedAtMs":14},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":29,"action":{"kind":"timer","actionId":15,"owningInstruction":10,"createdAtMs":14,"requestEventSequence":29,"timer":{"timerId":8,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":15,"remainingMs":null,"elapsedMs":0,"runningSinceMs":14,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":30,"action":{"kind":"delay","actionId":16,"owningInstruction":11,"createdAtMs":14,"deadlineMs":16,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":30},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 31,
+"currentSessionTimeMs": 14,
+"foregroundAction": {"kind":"delay","actionId":16,"owningInstruction":11,"createdAtMs":14,"deadlineMs":16,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":30},
+"backgroundActions": [{"kind":"timer","actionId":15,"owningInstruction":10,"createdAtMs":14,"requestEventSequence":29,"timer":{"timerId":8,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":15,"remainingMs":null,"elapsedMs":0,"runningSinceMs":14,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 17,
+"lastSettlement": {"actionId":14,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":26,"completionEventSequence":28,"deadlineMs":14,"completedAtMs":14},
+"settledTimers": [],
+"nextTimerId": 9,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":16,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":15}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":31,"settlement":{"actionId":15,"actionKind":"timer","settlementKind":"finished","timerId":8,"owningInstruction":10,"requestEventSequence":29,"completionEventSequence":31,"completedAtMs":15},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 32,
+"currentSessionTimeMs": 15,
+"observedSessionTimeMs": 16,
+"backgroundActions": [],
+"settledTimers": [{"timerId":8,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":8,"handlerFunctionId":2,"dueAtMs":15,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":32,"settlement":{"actionId":16,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":30,"completionEventSequence":32,"deadlineMs":16,"completedAtMs":16},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":33,"action":{"kind":"timer","actionId":17,"owningInstruction":10,"createdAtMs":16,"requestEventSequence":33,"timer":{"timerId":9,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":17,"remainingMs":null,"elapsedMs":0,"runningSinceMs":16,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":34,"action":{"kind":"delay","actionId":18,"owningInstruction":11,"createdAtMs":16,"deadlineMs":18,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":34},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 35,
+"currentSessionTimeMs": 16,
+"foregroundAction": {"kind":"delay","actionId":18,"owningInstruction":11,"createdAtMs":16,"deadlineMs":18,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":34},
+"backgroundActions": [{"kind":"timer","actionId":17,"owningInstruction":10,"createdAtMs":16,"requestEventSequence":33,"timer":{"timerId":9,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":17,"remainingMs":null,"elapsedMs":0,"runningSinceMs":16,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 19,
+"lastSettlement": {"actionId":16,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":30,"completionEventSequence":32,"deadlineMs":16,"completedAtMs":16},
+"settledTimers": [],
+"nextTimerId": 10,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":18,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":17}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":35,"settlement":{"actionId":17,"actionKind":"timer","settlementKind":"finished","timerId":9,"owningInstruction":10,"requestEventSequence":33,"completionEventSequence":35,"completedAtMs":17},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 36,
+"currentSessionTimeMs": 17,
+"observedSessionTimeMs": 18,
+"backgroundActions": [],
+"settledTimers": [{"timerId":9,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":9,"handlerFunctionId":2,"dueAtMs":17,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":36,"settlement":{"actionId":18,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":34,"completionEventSequence":36,"deadlineMs":18,"completedAtMs":18},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":37,"action":{"kind":"timer","actionId":19,"owningInstruction":10,"createdAtMs":18,"requestEventSequence":37,"timer":{"timerId":10,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":19,"remainingMs":null,"elapsedMs":0,"runningSinceMs":18,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}},
+{"kind":"actionRequested","sequence":38,"action":{"kind":"delay","actionId":20,"owningInstruction":11,"createdAtMs":18,"deadlineMs":20,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":38},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}}
+], "changed": {
+"nextEventSequence": 39,
+"currentSessionTimeMs": 18,
+"foregroundAction": {"kind":"delay","actionId":20,"owningInstruction":11,"createdAtMs":18,"deadlineMs":20,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":38},
+"backgroundActions": [{"kind":"timer","actionId":19,"owningInstruction":10,"createdAtMs":18,"requestEventSequence":37,"timer":{"timerId":10,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1,"deadlineMs":19,"remainingMs":null,"elapsedMs":0,"runningSinceMs":18,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 21,
+"lastSettlement": {"actionId":18,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":34,"completionEventSequence":36,"deadlineMs":18,"completedAtMs":18},
+"settledTimers": [],
+"nextTimerId": 11,
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":20,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":19}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":39,"settlement":{"actionId":19,"actionKind":"timer","settlementKind":"finished","timerId":10,"owningInstruction":10,"requestEventSequence":37,"completionEventSequence":39,"completedAtMs":19},"span":{"start":{"offset":85,"line":4,"column":8},"end":{"offset":139,"line":6,"column":9}}}
+], "changed": {
+"nextEventSequence": 40,
+"currentSessionTimeMs": 19,
+"observedSessionTimeMs": 20,
+"backgroundActions": [],
+"settledTimers": [{"timerId":10,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1}],
+"pendingTimerHandlers": [{"timerId":10,"handlerFunctionId":2,"dueAtMs":19,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":40,"settlement":{"actionId":20,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":38,"completionEventSequence":40,"deadlineMs":20,"completedAtMs":20},"span":{"start":{"offset":148,"line":7,"column":8},"end":{"offset":157,"line":7,"column":17}}},
+{"kind":"actionRequested","sequence":41,"action":{"kind":"delay","actionId":21,"owningInstruction":13,"createdAtMs":20,"deadlineMs":30,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":41},"span":{"start":{"offset":168,"line":9,"column":4},"end":{"offset":178,"line":9,"column":14}}}
+], "changed": {
+"nextEventSequence": 42,
+"currentSessionTimeMs": 20,
+"foregroundAction": {"kind":"delay","actionId":21,"owningInstruction":13,"createdAtMs":20,"deadlineMs":30,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":41},
+"nextActionId": 22,
+"lastSettlement": {"actionId":20,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":38,"completionEventSequence":40,"deadlineMs":20,"completedAtMs":20},
+"settledTimers": [],
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":30,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":30}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":42,"settlement":{"actionId":21,"actionKind":"delay","settlementKind":"completed","owningInstruction":13,"requestEventSequence":41,"completionEventSequence":42,"deadlineMs":30,"completedAtMs":30},"span":{"start":{"offset":168,"line":9,"column":4},"end":{"offset":178,"line":9,"column":14}}}
+], "changed": {
+"nextEventSequence": 43,
+"currentSessionTimeMs": 30,
+"observedSessionTimeMs": 30,
+"foregroundAction": null,
+"lastSettlement": {"actionId":21,"actionKind":"delay","settlementKind":"completed","owningInstruction":13,"requestEventSequence":41,"completionEventSequence":42,"deadlineMs":30,"completedAtMs":30},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":43,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"total 55","spans":[],"ending":""}]}],"visibleText":"total 55"},"text":"total 55","span":{"start":{"offset":183,"line":10,"column":4},"end":{"offset":212,"line":10,"column":33}}},
+{"kind":"actionRequested","sequence":44,"action":{"kind":"delay","actionId":22,"owningInstruction":15,"createdAtMs":30,"deadlineMs":1030,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":44},"span":{"start":{"offset":217,"line":11,"column":4},"end":{"offset":225,"line":11,"column":12}}}
+], "changed": {
+"nextEventSequence": 45,
+"foregroundAction": {"kind":"delay","actionId":22,"owningInstruction":15,"createdAtMs":30,"deadlineMs":1030,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":44},
+"nextActionId": 23,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1030,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1030}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":45,"settlement":{"actionId":22,"actionKind":"delay","settlementKind":"completed","owningInstruction":15,"requestEventSequence":44,"completionEventSequence":45,"deadlineMs":1030,"completedAtMs":1030},"span":{"start":{"offset":217,"line":11,"column":4},"end":{"offset":225,"line":11,"column":12}}}
+], "changed": {
+"nextEventSequence": 46,
+"currentSessionTimeMs": 1030,
+"observedSessionTimeMs": 1030,
+"foregroundAction": null,
+"lastSettlement": {"actionId":22,"actionKind":"delay","settlementKind":"completed","owningInstruction":15,"requestEventSequence":44,"completionEventSequence":45,"deadlineMs":1030,"completedAtMs":1030},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"exit","sequence":46,"span":{"start":{"offset":235,"line":14,"column":0},"end":{"offset":239,"line":14,"column":4}}}
+], "changed": {
+"nextEventSequence": 47,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a creator's shared locals outlive it while a block names them, also restored and forked at every stop": [
+{"source": "fixture:shared-retention", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":13,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":75,"line":4,"column":4},"end":{"offset":135,"line":6,"column":5}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":140,"line":7,"column":4},"end":{"offset":193,"line":9,"column":5}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":3,"owningInstruction":3,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":213,"line":13,"column":0},"end":{"offset":221,"line":13,"column":8}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":3,"createdAtMs":0,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":13,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":2,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},{"kind":"timer","actionId":2,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 4,
+"nextTimerId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":13,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":75,"line":4,"column":4},"end":{"offset":135,"line":6,"column":5}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 2000,
+"backgroundActions": [{"kind":"timer","actionId":2,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":3,"range":null,"repeatDurationMs":null,"roundDurationMs":3000,"deadlineMs":3000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":2,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"x 3","spans":[],"ending":""}]}],"visibleText":"x 3"},"text":"x 3","span":{"start":{"offset":101,"line":5,"column":8},"end":{"offset":129,"line":5,"column":36}}},
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":3,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":213,"line":13,"column":0},"end":{"offset":221,"line":13,"column":8}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"between","spans":[],"ending":""}]}],"visibleText":"between"},"text":"between","span":{"start":{"offset":222,"line":14,"column":0},"end":{"offset":244,"line":14,"column":22}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"delay","actionId":4,"owningInstruction":5,"createdAtMs":2000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},"span":{"start":{"offset":245,"line":15,"column":0},"end":{"offset":253,"line":15,"column":8}}}
+], "changed": {
+"nextEventSequence": 9,
+"currentSessionTimeMs": 2000,
+"foregroundAction": {"kind":"delay","actionId":4,"owningInstruction":5,"createdAtMs":2000,"deadlineMs":4000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":8},
+"nextActionId": 5,
+"lastSettlement": {"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":3,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"settledTimers": [],
+"pendingTimerHandlers": []
+}},
+{"operation": {"kind":"observeTime","nowMs":4000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":3000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":2,"actionKind":"timer","settlementKind":"finished","timerId":2,"owningInstruction":14,"requestEventSequence":2,"completionEventSequence":9,"completedAtMs":3000},"span":{"start":{"offset":140,"line":7,"column":4},"end":{"offset":193,"line":9,"column":5}}}
+], "changed": {
+"nextEventSequence": 10,
+"currentSessionTimeMs": 3000,
+"observedSessionTimeMs": 4000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":2,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":3000}],
+"pendingTimerHandlers": [{"timerId":2,"handlerFunctionId":3,"dueAtMs":3000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":10,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"y kept","spans":[],"ending":""}]}],"visibleText":"y kept"},"text":"y kept","span":{"start":{"offset":166,"line":8,"column":8},"end":{"offset":187,"line":8,"column":29}}},
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":5,"requestEventSequence":8,"completionEventSequence":11,"deadlineMs":4000,"completedAtMs":4000},"span":{"start":{"offset":245,"line":15,"column":0},"end":{"offset":253,"line":15,"column":8}}},
+{"kind":"exit","sequence":12,"span":{"start":{"offset":254,"line":16,"column":0},"end":{"offset":258,"line":16,"column":4}}}
+], "changed": {
+"nextEventSequence": 13,
+"currentSessionTimeMs": 4000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":5,"requestEventSequence":8,"completionEventSequence":11,"deadlineMs":4000,"completedAtMs":4000},
+"settledTimers": [],
+"pendingTimerHandlers": [],
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

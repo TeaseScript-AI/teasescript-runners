@@ -1,0 +1,150 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/generated-programs.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":1},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a list as a template part draws from the session's generator as today's does, draw after draw": [
+{"source": "say \"${[1, 2, 3]}-${[\"a\", \"b\", \"c\", \"d\"]}\", instant\nsay \"${[1, 2, 3, 4, 5]}\", instant\nsay [1, 2, 3].random, instant\nsay \"${[6, 7]}\", instant\nexit", "fresh": {"seed":1}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1-a","spans":[],"ending":""}]}],"visibleText":"1-a"},"text":"1-a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"4","spans":[],"ending":""}]}],"visibleText":"4"},"text":"4","span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":85,"line":1,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":86,"line":2,"column":0},"end":{"offset":115,"line":2,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"7","spans":[],"ending":""}]}],"visibleText":"7"},"text":"7","span":{"start":{"offset":116,"line":3,"column":0},"end":{"offset":140,"line":3,"column":24}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":141,"line":4,"column":0},"end":{"offset":145,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":2398689233},
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}-${[\"a\", \"b\", \"c\", \"d\"]}\", instant\nsay \"${[1, 2, 3, 4, 5]}\", instant\nsay [1, 2, 3].random, instant\nsay \"${[6, 7]}\", instant\nexit", "fresh": {"seed":2}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1-a","spans":[],"ending":""}]}],"visibleText":"1-a"},"text":"1-a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":85,"line":1,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":86,"line":2,"column":0},"end":{"offset":115,"line":2,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"7","spans":[],"ending":""}]}],"visibleText":"7"},"text":"7","span":{"start":{"offset":116,"line":3,"column":0},"end":{"offset":140,"line":3,"column":24}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":141,"line":4,"column":0},"end":{"offset":145,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":3819972634},
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}-${[\"a\", \"b\", \"c\", \"d\"]}\", instant\nsay \"${[1, 2, 3, 4, 5]}\", instant\nsay [1, 2, 3].random, instant\nsay \"${[6, 7]}\", instant\nexit", "fresh": {"seed":3}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1-a","spans":[],"ending":""}]}],"visibleText":"1-a"},"text":"1-a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"4","spans":[],"ending":""}]}],"visibleText":"4"},"text":"4","span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":85,"line":1,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":86,"line":2,"column":0},"end":{"offset":115,"line":2,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"6","spans":[],"ending":""}]}],"visibleText":"6"},"text":"6","span":{"start":{"offset":116,"line":3,"column":0},"end":{"offset":140,"line":3,"column":24}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":141,"line":4,"column":0},"end":{"offset":145,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1833517003},
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}-${[\"a\", \"b\", \"c\", \"d\"]}\", instant\nsay \"${[1, 2, 3, 4, 5]}\", instant\nsay [1, 2, 3].random, instant\nsay \"${[6, 7]}\", instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1-a","spans":[],"ending":""}]}],"visibleText":"1-a"},"text":"1-a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"5","spans":[],"ending":""}]}],"visibleText":"5"},"text":"5","span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":85,"line":1,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":86,"line":2,"column":0},"end":{"offset":115,"line":2,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"7","spans":[],"ending":""}]}],"visibleText":"7"},"text":"7","span":{"start":{"offset":116,"line":3,"column":0},"end":{"offset":140,"line":3,"column":24}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":141,"line":4,"column":0},"end":{"offset":145,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":2854842367},
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}-${[\"a\", \"b\", \"c\", \"d\"]}\", instant\nsay \"${[1, 2, 3, 4, 5]}\", instant\nsay [1, 2, 3].random, instant\nsay \"${[6, 7]}\", instant\nexit", "fresh": {"seed":20260714}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1-a","spans":[],"ending":""}]}],"visibleText":"1-a"},"text":"1-a","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":51,"line":0,"column":51}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"5","spans":[],"ending":""}]}],"visibleText":"5"},"text":"5","span":{"start":{"offset":52,"line":1,"column":0},"end":{"offset":85,"line":1,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":86,"line":2,"column":0},"end":{"offset":115,"line":2,"column":29}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"7","spans":[],"ending":""}]}],"visibleText":"7"},"text":"7","span":{"start":{"offset":116,"line":3,"column":0},"end":{"offset":140,"line":3,"column":24}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":141,"line":4,"column":0},"end":{"offset":145,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":3548506030},
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a draw before a fault in the same say is discarded as today's is": [
+{"source": "say \"${[1, 2, 3]}\", instant\nsay \"${[1, 2]}${[1][5]}\", instant\nexit", "fresh": {"seed":1}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":270369},
+"nextEventSequence": 3,
+"status": "failed",
+"failure": {"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}\", instant\nsay \"${[1, 2]}${[1][5]}\", instant\nexit", "fresh": {"seed":2}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":540738},
+"nextEventSequence": 3,
+"status": "failed",
+"failure": {"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}\", instant\nsay \"${[1, 2]}${[1][5]}\", instant\nexit", "fresh": {"seed":3}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":811107},
+"nextEventSequence": 3,
+"status": "failed",
+"failure": {"code":"TSR025","message":"Cannot read index 5: the list has 1 element, so its only index is 0. Check the index against the list's length first.","path":"main.tease","span":{"start":{"offset":48,"line":1,"column":20},"end":{"offset":49,"line":1,"column":21}}}
+}}
+], "variables": []}
+],
+"a set's properties read the members today's do": [
+{"source": "say set[1, 2, 3].first, instant\nsay set[1, 2, 3].last, instant\nsay set[1, 2, 3].random, instant\nsay set[1, 2, 3].length, instant\nsay set[[1], [2]].last, instant\nexit", "fresh": {"seed":1}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":32,"line":1,"column":0},"end":{"offset":62,"line":1,"column":30}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":63,"line":2,"column":0},"end":{"offset":95,"line":2,"column":32}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":96,"line":3,"column":0},"end":{"offset":128,"line":3,"column":32}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[2]","spans":[],"ending":""}]}],"visibleText":"[2]"},"text":"[2]","span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":160,"line":4,"column":31}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":161,"line":5,"column":0},"end":{"offset":165,"line":5,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":270369},
+"nextEventSequence": 7,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say set[1, 2, 3].first, instant\nsay set[1, 2, 3].last, instant\nsay set[1, 2, 3].random, instant\nsay set[1, 2, 3].length, instant\nsay set[[1], [2]].last, instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":32,"line":1,"column":0},"end":{"offset":62,"line":1,"column":30}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":63,"line":2,"column":0},"end":{"offset":95,"line":2,"column":32}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":96,"line":3,"column":0},"end":{"offset":128,"line":3,"column":32}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[2]","spans":[],"ending":""}]}],"visibleText":"[2]"},"text":"[2]","span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":160,"line":4,"column":31}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":161,"line":5,"column":0},"end":{"offset":165,"line":5,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 7,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a say's markup is today's": [
+{"source": "say \"Kneel *now*\", instant\nsay \"Good.\", instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Kneel now","spans":[{"kind":"italic","start":6,"end":9,"depth":0}],"ending":""}]}],"visibleText":"Kneel now"},"text":"Kneel now","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":26,"line":0,"column":26}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Good.","spans":[],"ending":""}]}],"visibleText":"Good."},"text":"Good.","span":{"start":{"offset":27,"line":1,"column":0},"end":{"offset":47,"line":1,"column":20}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":48,"line":2,"column":0},"end":{"offset":52,"line":2,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":7},
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

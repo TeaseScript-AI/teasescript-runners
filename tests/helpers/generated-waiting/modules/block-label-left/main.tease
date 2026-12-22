@@ -1,0 +1,22 @@
+global hops = 0
+let n = 1
+label back
+hops += 1
+say "back ${n}", instant
+if hops == 1 {
+    timer(duration: 2 s, async: true, persist: true) {
+        n += 100
+        goto back
+    }
+    goto "b.tease"
+}
+if hops == 2 {
+    timer(duration: 1 s, async: true, persist: true) {
+        n += 1000
+        say "again"
+        goto back
+    }
+    call "room.tease"
+}
+wait 1 s
+exit

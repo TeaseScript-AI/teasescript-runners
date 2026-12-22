@@ -1,0 +1,7 @@
+timer async 100 ms {
+    say "block", instant
+    call "side.tease"
+    say "back in block", instant
+}
+wait 1000 ms
+exit

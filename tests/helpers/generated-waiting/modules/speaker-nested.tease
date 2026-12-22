@@ -1,0 +1,13 @@
+speaker vera {
+ displayName: "Vera"
+}
+function inner {
+ wait 1 s
+ return "inner"
+}
+function outer {
+ say as vera "${inner()}", instant
+ return "outer"
+}
+say as vera "${outer()}", instant
+exit

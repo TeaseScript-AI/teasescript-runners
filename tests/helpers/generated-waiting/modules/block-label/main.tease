@@ -1,0 +1,18 @@
+global rounds = 0
+let n = 10
+let kept = timer(duration: 1 s, async: true, persist: true, repeat: true) {
+    n += 1
+    say "kept ${n}", instant
+}
+let gone = timer(duration: 1500 ms, async: true, repeat: true) {
+    say "gone ${n}", instant
+}
+label top
+rounds += 1
+say "top ${n}", instant
+if rounds == 1 {
+    wait 2500 ms
+    goto top
+}
+wait 3 s
+exit

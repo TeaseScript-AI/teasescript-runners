@@ -1,0 +1,16 @@
+let keep = showPermanentButton "Keep", persist: true {
+    say "kept", instant
+}
+let cancel = showPermanentButton "Cancel" {
+    say "cancelled", instant
+}
+let jump = showPermanentButton "Jump" {
+    wait 200 ms
+    goto arrived
+}
+wait 5 s
+say "not reached", instant
+label arrived
+say "arrived", instant
+wait 1 s
+exit

@@ -1,0 +1,11 @@
+function show(text) {
+  let shown = say text, instant
+  wait 1 s
+  shown.text = text + "!"
+  return shown
+}
+let m = show("a")
+let l = [m, (say "b", instant)]
+l[0].text = "c"
+l[1].remove()
+exit

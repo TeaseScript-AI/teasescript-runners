@@ -1,0 +1,18 @@
+// The browser smoke's work at rest and over a tap (`tools/player-smoke/scenarios/work-sources.mjs`, #6743): a
+// permanent button throughout, a question, a second one, then a timer, then a looping sound, each while a question waits.
+speaker guide {
+    title: "Guide"
+}
+speaker guide
+showPermanentButton "Ping" {
+    say "Pinged.", instant
+}
+say "First question.", instant
+let first = askChoice "Left", "Right"
+say "Picked.", instant
+let second = askChoice "Timer", "Stay"
+let rest = timer async 60 s "Rest"
+let third = askChoice "Sound", "Stay"
+playAudio async repeat "sounds/loop.wav"
+let fourth = askChoice "End", "Again"
+exit

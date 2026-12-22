@@ -1,0 +1,11 @@
+speaker vera {
+ displayName: "Vera"
+ score: 1
+}
+speaker anna {}
+speaker vera
+say "Default voice.", 2 s
+say as anna "Warned.", 1 s
+wait 1 s
+say as anna "Again.", instant
+exit

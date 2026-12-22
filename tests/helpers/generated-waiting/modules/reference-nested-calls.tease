@@ -1,0 +1,12 @@
+let box = { n: 0 }
+function g {
+  wait 1 s
+  return 1
+}
+function f {
+  let v = { x: 0 }
+  v.x = g()
+  return v.x
+}
+box.n = f()
+exit

@@ -1,0 +1,11 @@
+let m = playVideo(file: "m.mp4", async: true, repeat: 1500 ms) {
+    finish {
+        say "finish", instant
+        wait 100 ms
+        say "finish done", instant
+    }
+}
+wait 2 s
+playVideo async null
+say "after", instant
+exit

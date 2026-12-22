@@ -1,0 +1,11 @@
+playAudio "long.mp3" {
+    at 1 s {
+        wait 5 s
+        say "cue ends", instant
+    }
+    at 3 s {
+        say "never", instant
+    }
+}
+say "after", instant
+exit

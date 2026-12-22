@@ -1,0 +1,299 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/locks.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"the lock fixtures no answered play covers play as their rows state, restored and forked at every stop": [
+{"source": "fixture:lock-file", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":67,"line":0,"column":67}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"fileStore","payload":{"kind":"stored","references":["test-file-1"]}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":67,"line":0,"column":67}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":1,"owningInstruction":0,"result":{"kind":"list","items":["test-file-1"]}},
+"storedFiles": ["test-file-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Choose","spans":[],"ending":""}]}],"visibleText":"Choose"},"text":"Choose","span":{"start":{"offset":110,"line":1,"column":42},"end":{"offset":153,"line":1,"column":85}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"lock","actionId":2,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":4,"call":"encryptFile","phase":"ask","value":"test-file-1","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":{"hint":"four letters"},"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":81,"line":1,"column":13},"end":{"offset":189,"line":1,"column":121}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"lock","actionId":2,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":4,"call":"encryptFile","phase":"ask","value":"test-file-1","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":{"hint":"four letters"},"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"lock","payload":{"kind":"submitted"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":16,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":16,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0,"file":null},"span":{"start":{"offset":81,"line":1,"column":13},"end":{"offset":189,"line":1,"column":121}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":16,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":2,"owningInstruction":16,"result":{"kind":"list","items":["submitted"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":6,"action":{"kind":"lock","actionId":3,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":6,"call":"encryptFile","phase":"work","value":"test-file-1","password":null,"timeLockMs":null,"choices":[],"dialogActionId":2,"notice":null,"passwordField":{"hint":"four letters"},"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":81,"line":1,"column":13},"end":{"offset":189,"line":1,"column":121}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"lock","actionId":3,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":6,"call":"encryptFile","phase":"work","value":"test-file-1","password":null,"timeLockMs":null,"choices":[],"dialogActionId":2,"notice":null,"passwordField":{"hint":"four letters"},"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"lock","payload":{"kind":"locked","file":"test-file-2"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":16,"requestEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"file":"test-file-2"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":16,"requestEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"file":"test-file-2"},"span":{"start":{"offset":81,"line":1,"column":13},"end":{"offset":189,"line":1,"column":121}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":16,"requestEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"file":"test-file-2"},
+"interactionResultHandoff": {"actionKind":"lock","actionId":3,"owningInstruction":16,"result":{"kind":"list","items":["locked","test-file-2"]}},
+"storedFiles": ["test-file-1","test-file-2"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":8,"action":{"kind":"lock","actionId":4,"owningInstruction":22,"createdAtMs":0,"requestEventSequence":8,"call":"encryptText","phase":"ask","value":"pick","password":null,"timeLockMs":null,"choices":["password"],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":203,"line":2,"column":13},"end":{"offset":273,"line":2,"column":83}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"lock","actionId":4,"owningInstruction":22,"createdAtMs":0,"requestEventSequence":8,"call":"encryptText","phase":"ask","value":"pick","password":null,"timeLockMs":null,"choices":["password"],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 5,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":4,"actionKind":"lock","payload":{"kind":"submitted"}}}, "outcome": {"kind":"completed","settlement":{"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":22,"requestEventSequence":8,"completionEventSequence":9,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":22,"requestEventSequence":8,"completionEventSequence":9,"completedAtMs":0,"file":null},"span":{"start":{"offset":203,"line":2,"column":13},"end":{"offset":273,"line":2,"column":83}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":22,"requestEventSequence":8,"completionEventSequence":9,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":4,"owningInstruction":22,"result":{"kind":"list","items":["submitted"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":10,"action":{"kind":"lock","actionId":5,"owningInstruction":22,"createdAtMs":0,"requestEventSequence":10,"call":"encryptText","phase":"work","value":"pick","password":null,"timeLockMs":null,"choices":["password"],"dialogActionId":4,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":203,"line":2,"column":13},"end":{"offset":273,"line":2,"column":83}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": {"kind":"lock","actionId":5,"owningInstruction":22,"createdAtMs":0,"requestEventSequence":10,"call":"encryptText","phase":"work","value":"pick","password":null,"timeLockMs":null,"choices":["password"],"dialogActionId":4,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 6,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":5,"actionKind":"lock","payload":{"kind":"locked","text":"bG9ja2VkIDA="}}}, "outcome": {"kind":"completed","settlement":{"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":22,"requestEventSequence":10,"completionEventSequence":11,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":22,"requestEventSequence":10,"completionEventSequence":11,"completedAtMs":0,"file":null},"span":{"start":{"offset":203,"line":2,"column":13},"end":{"offset":273,"line":2,"column":83}}}
+], "changed": {
+"nextEventSequence": 12,
+"foregroundAction": null,
+"lastSettlement": {"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":22,"requestEventSequence":10,"completionEventSequence":11,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":5,"owningInstruction":22,"result":{"kind":"list","items":["locked","bG9ja2VkIDA="]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":12,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Password","spans":[],"ending":""}]}],"visibleText":"Password"},"text":"Password","span":{"start":{"offset":315,"line":3,"column":41},"end":{"offset":338,"line":3,"column":64}}},
+{"kind":"actionRequested","sequence":13,"action":{"kind":"lock","actionId":6,"owningInstruction":34,"createdAtMs":0,"requestEventSequence":13,"call":"decryptFile","phase":"ask","value":"test-file-2","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":{"hint":null},"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":285,"line":3,"column":11},"end":{"offset":352,"line":3,"column":78}}}
+], "changed": {
+"nextEventSequence": 14,
+"foregroundAction": {"kind":"lock","actionId":6,"owningInstruction":34,"createdAtMs":0,"requestEventSequence":13,"call":"decryptFile","phase":"ask","value":"test-file-2","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":{"hint":null},"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 7,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":6,"actionKind":"lock","payload":{"kind":"submitted"}}}, "outcome": {"kind":"completed","settlement":{"actionId":6,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":34,"requestEventSequence":13,"completionEventSequence":14,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":14,"settlement":{"actionId":6,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":34,"requestEventSequence":13,"completionEventSequence":14,"completedAtMs":0,"file":null},"span":{"start":{"offset":285,"line":3,"column":11},"end":{"offset":352,"line":3,"column":78}}}
+], "changed": {
+"nextEventSequence": 15,
+"foregroundAction": null,
+"lastSettlement": {"actionId":6,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":34,"requestEventSequence":13,"completionEventSequence":14,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":6,"owningInstruction":34,"result":{"kind":"list","items":["submitted"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":15,"action":{"kind":"lock","actionId":7,"owningInstruction":34,"createdAtMs":0,"requestEventSequence":15,"call":"decryptFile","phase":"work","value":"test-file-2","password":null,"timeLockMs":null,"choices":[],"dialogActionId":6,"notice":null,"passwordField":{"hint":null},"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":285,"line":3,"column":11},"end":{"offset":352,"line":3,"column":78}}}
+], "changed": {
+"nextEventSequence": 16,
+"foregroundAction": {"kind":"lock","actionId":7,"owningInstruction":34,"createdAtMs":0,"requestEventSequence":15,"call":"decryptFile","phase":"work","value":"test-file-2","password":null,"timeLockMs":null,"choices":[],"dialogActionId":6,"notice":null,"passwordField":{"hint":null},"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 8,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":7,"actionKind":"lock","payload":{"kind":"opened","file":"test-file-3","type":"application/octet-stream"}}}, "outcome": {"kind":"completed","settlement":{"actionId":7,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":34,"requestEventSequence":15,"completionEventSequence":16,"completedAtMs":0,"file":"test-file-3"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":16,"settlement":{"actionId":7,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":34,"requestEventSequence":15,"completionEventSequence":16,"completedAtMs":0,"file":"test-file-3"},"span":{"start":{"offset":285,"line":3,"column":11},"end":{"offset":352,"line":3,"column":78}}}
+], "changed": {
+"nextEventSequence": 17,
+"foregroundAction": null,
+"lastSettlement": {"actionId":7,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":34,"requestEventSequence":15,"completionEventSequence":16,"completedAtMs":0,"file":"test-file-3"},
+"interactionResultHandoff": {"actionKind":"lock","actionId":7,"owningInstruction":34,"result":{"kind":"list","items":["opened","test-file-3"]}},
+"storedFiles": ["test-file-1","test-file-2","test-file-3"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":17,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"bG9ja2VkIDA=","spans":[],"ending":""}]}],"visibleText":"bG9ja2VkIDA="},"text":"bG9ja2VkIDA=","span":{"start":{"offset":353,"line":4,"column":0},"end":{"offset":372,"line":4,"column":19}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":18,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-file-3","spans":[],"ending":""}]}],"visibleText":"test-file-3"},"text":"test-file-3","span":{"start":{"offset":373,"line":5,"column":0},"end":{"offset":390,"line":5,"column":17}}},
+{"kind":"exit","sequence":19,"span":{"start":{"offset":391,"line":6,"column":0},"end":{"offset":395,"line":6,"column":4}}}
+], "changed": {
+"nextEventSequence": 20,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"photo","value":"test-file-1"},{"name":"locked","value":"test-file-2"},{"name":"picked","value":"bG9ja2VkIDA="},{"name":"back","value":"test-file-3"}]}
+],
+"a host that cannot lock fails, and the fault's save holds the answer it applied": [
+{"source": "fixture:lock-text", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"lock","actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1,"call":"encryptText","phase":"work","value":"a","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"lock","actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1,"call":"encryptText","phase":"work","value":"a","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"lock","payload":{"kind":"failed","reason":"unavailable"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"failed","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"failed","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null},"span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"failed","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":1,"owningInstruction":1,"result":{"kind":"list","items":["failed"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR086","message":"encryptText(...) could not lock here, because this browser cannot encrypt on this page or could not keep the result. Open the Playroom over https, and make sure the browser has room to store files.","path":"main.tease","span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+], "changed": {
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR086","message":"encryptText(...) could not lock here, because this browser cannot encrypt on this page or could not keep the result. Open the Playroom over https, and make sure the browser has room to store files.","path":"main.tease","span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+}}
+], "variables": []}
+],
+"a lock not opened gives its default, one that asks again waits at its re-entry without the answered step's handoff, and a text edited into a save's handoff plays on as its answer": [
+{"source": "fixture:lock-text", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"lock","actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1,"call":"encryptText","phase":"work","value":"a","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"lock","actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1,"call":"encryptText","phase":"work","value":"a","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"lock","payload":{"kind":"locked","text":"bG9ja2VkIDA="}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null},"span":{"start":{"offset":70,"line":4,"column":13},"end":{"offset":156,"line":4,"column":99}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"lock","settlementKind":"completed","outcome":"locked","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":1,"owningInstruction":1,"result":{"kind":"list","items":["locked","bG9ja2VkIDA="]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"lock","actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":3,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":170,"line":5,"column":13},"end":{"offset":224,"line":5,"column":67}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"lock","actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":3,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":"pw","timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"lock","payload":{"kind":"notOpened"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"notOpened","owningInstruction":6,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"notOpened","owningInstruction":6,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"file":null},"span":{"start":{"offset":170,"line":5,"column":13},"end":{"offset":224,"line":5,"column":67}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"lock","settlementKind":"completed","outcome":"notOpened","owningInstruction":6,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":2,"owningInstruction":6,"result":{"kind":"list","items":["notOpened"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":5,"action":{"kind":"lock","actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":5,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"lock","actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":5,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"lock","payload":{"kind":"ask"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"ask","owningInstruction":14,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"ask","owningInstruction":14,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"file":null},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"lock","settlementKind":"completed","outcome":"ask","owningInstruction":14,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":3,"owningInstruction":14,"result":{"kind":"list","items":["ask"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":7,"action":{"kind":"lock","actionId":4,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":7,"call":"decryptText","phase":"ask","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"lock","actionId":4,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":7,"call":"decryptText","phase":"ask","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":null,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 5,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":4,"actionKind":"lock","payload":{"kind":"submitted"}}}, "outcome": {"kind":"completed","settlement":{"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":14,"requestEventSequence":7,"completionEventSequence":8,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":14,"requestEventSequence":7,"completionEventSequence":8,"completedAtMs":0,"file":null},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": null,
+"lastSettlement": {"actionId":4,"actionKind":"lock","settlementKind":"completed","outcome":"submitted","owningInstruction":14,"requestEventSequence":7,"completionEventSequence":8,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":4,"owningInstruction":14,"result":{"kind":"list","items":["submitted"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":9,"action":{"kind":"lock","actionId":5,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":9,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":4,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": {"kind":"lock","actionId":5,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":9,"call":"decryptText","phase":"work","value":"bG9ja2VkIDA=","password":null,"timeLockMs":null,"choices":[],"dialogActionId":4,"notice":null,"passwordField":null,"publicKeys":[],"key":null,"resumes":0},
+"nextActionId": 6,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":5,"actionKind":"lock","payload":{"kind":"opened","text":"a"}}}, "outcome": {"kind":"completed","settlement":{"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":14,"requestEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"file":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":14,"requestEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"file":null},"span":{"start":{"offset":237,"line":6,"column":12},"end":{"offset":273,"line":6,"column":48}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": null,
+"lastSettlement": {"actionId":5,"actionKind":"lock","settlementKind":"completed","outcome":"opened","owningInstruction":14,"requestEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"file":null},
+"interactionResultHandoff": {"actionKind":"lock","actionId":5,"owningInstruction":14,"result":{"kind":"list","items":["opened","a"]}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"slow","callSiteSpan":{"start":{"offset":327,"line":7,"column":53},"end":{"offset":338,"line":7,"column":64}},"returnInstruction":24,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":11,"action":{"kind":"delay","actionId":6,"owningInstruction":38,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":11},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 12,
+"foregroundAction": {"kind":"delay","actionId":6,"owningInstruction":38,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":11},
+"nextActionId": 7,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":6,"actionKind":"delay","settlementKind":"completed","owningInstruction":38,"requestEventSequence":11,"completionEventSequence":12,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 13,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":6,"actionKind":"delay","settlementKind":"completed","owningInstruction":38,"requestEventSequence":11,"completionEventSequence":12,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":13,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"closed","spans":[],"ending":""}]}],"visibleText":"closed"},"text":"closed","span":{"start":{"offset":340,"line":8,"column":0},"end":{"offset":359,"line":8,"column":19}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":14,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":360,"line":9,"column":0},"end":{"offset":378,"line":9,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":15,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"bad","spans":[],"ending":""}]}],"visibleText":"bad"},"text":"bad","span":{"start":{"offset":379,"line":10,"column":0},"end":{"offset":395,"line":10,"column":16}}},
+{"kind":"exit","sequence":16,"span":{"start":{"offset":396,"line":11,"column":0},"end":{"offset":400,"line":11,"column":4}}}
+], "changed": {
+"nextEventSequence": 17,
+"status": "halted"
+}}
+], "variables": [{"name":"secret","value":"bG9ja2VkIDA="},{"name":"opened","value":"closed"},{"name":"asked","value":"a"},{"name":"bad","value":"bad"}]}
+]
+}
+}

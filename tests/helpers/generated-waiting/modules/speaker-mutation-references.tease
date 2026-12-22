@@ -1,0 +1,30 @@
+speaker ann {
+  names: ["p"]
+}
+speaker dom {
+  items: [{ v: 1 }, { v: 2 }]
+  settings: { score: 0 }
+  partner: { who: ann }
+}
+let s = dom
+player.presentation = "prose"
+function moveItems {
+  dom.items.removeAt(0)
+  wait 1 s
+  return 7
+}
+function replaceSettings {
+  s.settings = { score: 5 }
+  wait 1 s
+  return 7
+}
+function replacePartner {
+  dom.partner = { who: ann }
+  wait 1 s
+  return "q"
+}
+s.items[0].v = moveItems()
+s.settings.score = replaceSettings()
+dom.partner.who.names[0] = replacePartner()
+dom.items[0].v = askNumber("Number?")
+exit

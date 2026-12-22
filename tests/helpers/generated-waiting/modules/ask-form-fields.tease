@@ -1,0 +1,11 @@
+speaker mistress {}
+let settings = askForm as mistress "Adjust your settings", hint: "Change values", fields: {
+    enabled: { value: false, description: "Turn it on" },
+    intensity: [{ text: "Low", background: "seagreen" }, { text: "High", background: "red" }],
+    level: { options: [{ text: "Low", value: 1 }, { text: "High", value: 3 }], value: 3, description: "How *hard*" },
+    name: { type: "text" },
+    count: { type: "integer", min: 1, max: 9 },
+    weight: { type: "number", optional: true },
+    day: { type: "date" }
+}, submit: "Continue", cancel: "Not now", outro: "Then press Continue."
+exit

@@ -1,0 +1,4 @@
+let where = "room"
+wait 1 s
+say where, instant
+exit

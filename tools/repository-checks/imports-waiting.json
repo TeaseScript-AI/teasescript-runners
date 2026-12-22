@@ -1,0 +1,402 @@
+[
+  {
+    "file": "player/debug/debug-variables.ts",
+    "imports": "src/runtime/debug/debug-trace-limits.ts",
+    "waits": "#3220, kept: Debug Variables cuts a message preview at the debug trace's limit"
+  },
+  {
+    "file": "player/debug/debug-variables.ts",
+    "imports": "src/runtime/values/value-text.ts",
+    "waits": "#3220, kept: Debug Variables quotes published message text, one leaf for one use"
+  },
+  {
+    "file": "player/debug/random-outcomes.ts",
+    "imports": "src/runtime/debug/debug-preview.ts",
+    "waits": "#3220, kept: Debug previews a random outcome's values in the engine's notation"
+  },
+  {
+    "file": "player/encryption/lock-service.ts",
+    "imports": "src/runtime/host-data/stored-files.ts",
+    "waits": "#3220, kept: the lock service determines a decrypted file's MIME type and kind from its bytes"
+  },
+  {
+    "file": "player/engine-bridge/argument-checks.ts",
+    "imports": "src/runtime/event-validation.ts",
+    "waits": "#3220, kept: the engine host checks the event logs its rewind and restore operations take"
+  },
+  {
+    "file": "player/media/stored-files.ts",
+    "imports": "src/runtime/host-data/stored-files.ts",
+    "waits": "#3220, kept: the browser host classifies a stored file by the MIME type its action carries"
+  },
+  {
+    "file": "player/persistence/kept-sessions.ts",
+    "imports": "src/runtime/event-validation.ts",
+    "waits": "#3220, kept: a kept session's reader checks each event it reads back"
+  },
+  {
+    "file": "player/persistence/kept-sessions.ts",
+    "imports": "src/runtime/host-data/script-storage.ts",
+    "waits": "#3220, kept: a kept session checks the saved values it writes and reads back"
+  },
+  {
+    "file": "player/persistence/script-storage.ts",
+    "imports": "src/runtime/host-data/script-storage.ts",
+    "waits": "#3220, kept: local script storage checks the saved values it writes and reads back"
+  },
+  {
+    "file": "player/persistence/storage-preview.ts",
+    "imports": "src/runtime/debug/debug-preview.ts",
+    "waits": "#3220, kept: the storage preview shows a saved value in the engine's notation"
+  },
+  {
+    "file": "player/persistence/storage-transfer.ts",
+    "imports": "src/runtime/host-data/script-storage.ts",
+    "waits": "#3220, kept: the engine host's transfer reader checks a storage transfer's saved values"
+  },
+  {
+    "file": "player/vue/src/debug/random/randomDrawPresentation.ts",
+    "imports": "src/runtime/debug/debug-preview.ts",
+    "waits": "#3220, kept: Debug shows a random draw's order items in the engine's notation; random control's future is product work of its own"
+  },
+  {
+    "file": "player/vue/src/debug/random/randomDrawPresentation.ts",
+    "imports": "src/runtime/random/random-alternatives.ts",
+    "waits": "#3220, kept: Debug lists a random draw's allowed outcomes; random control's future is product work of its own"
+  },
+  {
+    "file": "player/vue/src/debug/random/randomDrawPresentation.ts",
+    "imports": "src/runtime/random/random-kinds.ts",
+    "waits": "#3220, kept: Debug checks a typed random outcome; random control's future is product work of its own"
+  },
+  {
+    "file": "player/vue/src/debug/StorageEditDialog.vue",
+    "imports": "src/runtime/host-data/script-storage.ts",
+    "waits": "#3220, kept: Debug's storage editor checks an edited saved value"
+  },
+  {
+    "file": "player/vue/src/session/persistence/useSavedValues.ts",
+    "imports": "src/runtime/host-data/script-storage.ts",
+    "waits": "#3220, kept: the saved-values editor checks an edited value"
+  },
+  {
+    "file": "player/vue/src/session/persistence/useSavedValues.ts",
+    "imports": "src/runtime/values/serializable-values.ts",
+    "waits": "#3220, kept: the saved-values editor compares page-owned values on the page"
+  },
+  {
+    "file": "src/type-inference/core/check-result/call-items.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/call-shapes.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/changed-copies.ts",
+    "imports": "src/type-inference/core/exact-path.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/changed-copies.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/check-result.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/check-result.ts",
+    "imports": "src/type-inference/core/exact-path.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/check-result.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/check-result.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/chosen-check.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/chosen-check.ts",
+    "imports": "src/type-inference/core/narrowing/narrowings.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/chosen-check.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/chosen-check.ts",
+    "imports": "src/type-inference/core/region/source-type.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/conversion-operands.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/diagnostic-sites.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/function-places.ts",
+    "imports": "src/type-inference/core/function-requirements/compose.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/check-result/insertions.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/insertions.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/lengths.ts",
+    "imports": "src/type-inference/core/exact-path.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/literal-cell-checks.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/literal-cell-checks.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/literal-cell-rule.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/literal-cell-rule.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/message-text.ts",
+    "imports": "src/type-inference/core/exact-path.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/no-value-ways.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/null-reads.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/observations.ts",
+    "imports": "src/type-inference/core/function-requirements/derive.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/check-result/operand-errors.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/per-call-stores.ts",
+    "imports": "src/type-inference/core/invocations/arrivals.ts",
+    "waits": "#7383, group F (135024): the solver's own state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/check-result/per-call-stores.ts",
+    "imports": "src/type-inference/core/region/producers.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/check-result/reached.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/ruled-out-selections.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/runtime-plan.ts",
+    "imports": "src/type-inference/core/consumers/names.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/runtime-plan.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/runtime-plan.ts",
+    "imports": "src/type-inference/core/contract.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/runtime-plan.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/settled-receivers.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/single-call-join.ts",
+    "imports": "src/type-inference/core/region/source-calls.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/check-result/slice-index.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/slice-index.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/storage.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/storage.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/storage.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/store-contracts.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/store-contracts.ts",
+    "imports": "src/type-inference/core/contract.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/store-contracts.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/store-contracts.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/waived-paths.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/ways.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/written-literal-lets.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/messages/causes.ts",
+    "imports": "src/type-inference/core/contract.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/messages/code-forms.ts",
+    "imports": "src/type-inference/core/admission.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/messages/errors.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/messages/site.ts",
+    "imports": "src/type-inference/core/retained/retained.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/messages/stores.ts",
+    "imports": "src/type-inference/core/consumers/stores/bindings.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/messages/warnings.ts",
+    "imports": "src/type-inference/core/consumers/reports/origins.ts",
+    "waits": "#7383, group F (135024): the solver's own state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/messages/warnings.ts",
+    "imports": "src/type-inference/core/contract.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/messages/words.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/slice-answers.ts",
+    "imports": "src/type-inference/core/admission/outside-stores.ts",
+    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
+  },
+  {
+    "file": "src/type-inference/core/slice-answers.ts",
+    "imports": "src/type-inference/core/consumers/kinds.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/slice-answers.ts",
+    "imports": "src/type-inference/core/contract-descriptors.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/slice-answers.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/slice-answers.ts",
+    "imports": "src/type-inference/core/program.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/stop-diagnostics.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  }
+]

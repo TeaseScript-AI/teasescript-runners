@@ -1,0 +1,1580 @@
+{
+ "format": 2,
+ "case": "capture",
+ "provenance": {
+  "engine": "847d5b028a",
+  "by": "/home/agent/orchestration-notes/shared/evidence-helpers/player-bridge-generated-recorder/ (overlay.patch, write-records.mjs)",
+  "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
+  "node": "v26.13.0",
+  "job": "11240154569b74"
+ },
+ "omitted": [
+  "events",
+  "revision",
+  "state",
+  "facts",
+  "callView",
+  "marks",
+  "diagnostic",
+  "incident",
+  "history"
+ ],
+ "steps": [
+  {
+   "label": "first start 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 1,
+     "result": null,
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 2,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": null,
+        "actionId": 1,
+        "createdAtMs": 0,
+        "requestEventSequence": 1,
+        "place": 5
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "window",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 1,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": null,
+         "actionId": 1,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "place": 5
+        },
+        "span": {
+         "start": {
+          "offset": 44,
+          "line": 2,
+          "column": 8
+         },
+         "end": {
+          "offset": 55,
+          "line": 2,
+          "column": 19
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 3,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 0
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first answerCapture 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 1,
+     "result": {
+      "kind": "invalidPayload",
+      "message": "The captured photo is not stored media of this host."
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 2,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": null,
+        "actionId": 1,
+        "createdAtMs": 0,
+        "requestEventSequence": 1,
+        "place": 5
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "window",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 1,
+      "eventsThrough": 1,
+      "events": [],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 3,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first answerCapture 2",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 4,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 1,
+       "actionKind": "capture",
+       "capture": "photo",
+       "settlementKind": "completed",
+       "requestEventSequence": 1,
+       "warningEventSequence": null,
+       "completionEventSequence": 2,
+       "completedAtMs": 0,
+       "result": "photo:1",
+       "unavailableReason": null,
+       "place": 5
+      }
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 5,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": [
+         {
+          "name": "bedroom",
+          "value": null
+         },
+         {
+          "name": "punishment",
+          "value": 4
+         }
+        ],
+        "actionId": 2,
+        "createdAtMs": 0,
+        "requestEventSequence": 4,
+        "place": 19
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "stage",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 1,
+      "eventsThrough": 4,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 2,
+        "settlement": {
+         "actionId": 1,
+         "actionKind": "capture",
+         "capture": "photo",
+         "settlementKind": "completed",
+         "requestEventSequence": 1,
+         "warningEventSequence": null,
+         "completionEventSequence": 2,
+         "completedAtMs": 0,
+         "result": "photo:1",
+         "unavailableReason": null,
+         "place": 5
+        },
+        "span": {
+         "start": {
+          "offset": 44,
+          "line": 2,
+          "column": 8
+         },
+         "end": {
+          "offset": 55,
+          "line": 2,
+          "column": 19
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 3,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "photo:1",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "photo:1"
+        },
+        "text": "photo:1",
+        "span": {
+         "start": {
+          "offset": 56,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 70,
+          "line": 3,
+          "column": 14
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 4,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": [
+          {
+           "name": "bedroom",
+           "value": null
+          },
+          {
+           "name": "punishment",
+           "value": 4
+          }
+         ],
+         "actionId": 2,
+         "createdAtMs": 0,
+         "requestEventSequence": 4,
+         "place": 19
+        },
+        "span": {
+         "start": {
+          "offset": 92,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 137,
+          "line": 5,
+          "column": 49
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "2": {
+         "path": "main.tease",
+         "line": 6,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-3",
+       "speakerId": "narrator",
+       "text": "photo:1",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "photo:1",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "photo:1"
+       },
+       "contentSequence": 3,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first answerCapture 3",
+   "value": {
+    "reply": {
+     "revision": 4,
+     "eventsThrough": 6,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 2,
+       "actionKind": "capture",
+       "capture": "photo",
+       "settlementKind": "completed",
+       "requestEventSequence": 4,
+       "warningEventSequence": null,
+       "completionEventSequence": 5,
+       "completedAtMs": 0,
+       "result": "photo:2",
+       "unavailableReason": null,
+       "place": 19
+      }
+     },
+     "view": {
+      "revision": 4,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 7,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": null,
+        "actionId": 3,
+        "createdAtMs": 0,
+        "requestEventSequence": 6,
+        "place": 29
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "stage",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 4,
+      "eventsThrough": 6,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 5,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "capture",
+         "capture": "photo",
+         "settlementKind": "completed",
+         "requestEventSequence": 4,
+         "warningEventSequence": null,
+         "completionEventSequence": 5,
+         "completedAtMs": 0,
+         "result": "photo:2",
+         "unavailableReason": null,
+         "place": 19
+        },
+        "span": {
+         "start": {
+          "offset": 92,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 137,
+          "line": 5,
+          "column": 49
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 6,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": null,
+         "actionId": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "place": 29
+        },
+        "span": {
+         "start": {
+          "offset": 138,
+          "line": 6,
+          "column": 0
+         },
+         "end": {
+          "offset": 149,
+          "line": 6,
+          "column": 11
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 7,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-3",
+       "speakerId": "narrator",
+       "text": "photo:1",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "photo:1",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "photo:1"
+       },
+       "contentSequence": 3,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 3,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second restoreKept 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 6,
+     "result": {
+      "kind": "restored"
+     },
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 7,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": null,
+        "actionId": 3,
+        "createdAtMs": 0,
+        "requestEventSequence": 6,
+        "place": 29
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "stage",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 6,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": null,
+         "actionId": 1,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "place": 5
+        },
+        "span": {
+         "start": {
+          "offset": 44,
+          "line": 2,
+          "column": 8
+         },
+         "end": {
+          "offset": 55,
+          "line": 2,
+          "column": 19
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 2,
+        "settlement": {
+         "actionId": 1,
+         "actionKind": "capture",
+         "capture": "photo",
+         "settlementKind": "completed",
+         "requestEventSequence": 1,
+         "warningEventSequence": null,
+         "completionEventSequence": 2,
+         "completedAtMs": 0,
+         "result": "photo:1",
+         "unavailableReason": null,
+         "place": 5
+        },
+        "span": {
+         "start": {
+          "offset": 44,
+          "line": 2,
+          "column": 8
+         },
+         "end": {
+          "offset": 55,
+          "line": 2,
+          "column": 19
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 3,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "photo:1",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "photo:1"
+        },
+        "text": "photo:1",
+        "span": {
+         "start": {
+          "offset": 56,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 70,
+          "line": 3,
+          "column": 14
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 4,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": [
+          {
+           "name": "bedroom",
+           "value": null
+          },
+          {
+           "name": "punishment",
+           "value": 4
+          }
+         ],
+         "actionId": 2,
+         "createdAtMs": 0,
+         "requestEventSequence": 4,
+         "place": 19
+        },
+        "span": {
+         "start": {
+          "offset": 92,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 137,
+          "line": 5,
+          "column": 49
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 5,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "capture",
+         "capture": "photo",
+         "settlementKind": "completed",
+         "requestEventSequence": 4,
+         "warningEventSequence": null,
+         "completionEventSequence": 5,
+         "completedAtMs": 0,
+         "result": "photo:2",
+         "unavailableReason": null,
+         "place": 19
+        },
+        "span": {
+         "start": {
+          "offset": 92,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 137,
+          "line": 5,
+          "column": 49
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 6,
+        "action": {
+         "kind": "capture",
+         "capture": "photo",
+         "tags": null,
+         "actionId": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "place": 29
+        },
+        "span": {
+         "start": {
+          "offset": 138,
+          "line": 6,
+          "column": 0
+         },
+         "end": {
+          "offset": 149,
+          "line": 6,
+          "column": 11
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 7,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 7
+     }
+    },
+    "held": {
+     "liveEventSequence": 7,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-3",
+       "speakerId": "narrator",
+       "text": "photo:1",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "photo:1",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "photo:1"
+       },
+       "contentSequence": 3,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second continue 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 6,
+     "result": {
+      "kind": "recorded",
+      "boundaryMs": 0
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 7,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "capture",
+        "capture": "photo",
+        "tags": null,
+        "actionId": 3,
+        "createdAtMs": 0,
+        "requestEventSequence": 6,
+        "place": 29
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "stage",
+        "shown": true
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 6,
+      "eventsThrough": 6,
+      "events": [],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 7,
+         "kind": "capture"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 7,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-3",
+       "speakerId": "narrator",
+       "text": "photo:1",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "photo:1",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "photo:1"
+       },
+       "contentSequence": 3,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second answerCapture 1",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 9,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 3,
+       "actionKind": "capture",
+       "capture": "photo",
+       "settlementKind": "completed",
+       "requestEventSequence": 6,
+       "warningEventSequence": 7,
+       "completionEventSequence": 8,
+       "completedAtMs": 0,
+       "result": null,
+       "unavailableReason": "denied",
+       "place": 29
+      }
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "halted",
+       "failure": null,
+       "nextEventSequence": 10,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": null,
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": {
+        "placement": "stage",
+        "shown": false
+       },
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 6,
+      "eventsThrough": 9,
+      "events": [
+       {
+        "kind": "developerWarning",
+        "sequence": 7,
+        "severity": "warning",
+        "code": "TSW015",
+        "message": "Camera access was denied, so takePhoto() returned null.",
+        "span": {
+         "start": {
+          "offset": 138,
+          "line": 6,
+          "column": 0
+         },
+         "end": {
+          "offset": 149,
+          "line": 6,
+          "column": 11
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 8,
+        "settlement": {
+         "actionId": 3,
+         "actionKind": "capture",
+         "capture": "photo",
+         "settlementKind": "completed",
+         "requestEventSequence": 6,
+         "warningEventSequence": 7,
+         "completionEventSequence": 8,
+         "completedAtMs": 0,
+         "result": null,
+         "unavailableReason": "denied",
+         "place": 29
+        },
+        "span": {
+         "start": {
+          "offset": 138,
+          "line": 6,
+          "column": 0
+         },
+         "end": {
+          "offset": 149,
+          "line": 6,
+          "column": 11
+         }
+        }
+       },
+       {
+        "kind": "exit",
+        "sequence": 9,
+        "span": {
+         "start": {
+          "offset": 172,
+          "line": 9,
+          "column": 0
+         },
+         "end": {
+          "offset": 176,
+          "line": 9,
+          "column": 4
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {},
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 7,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-3",
+       "speakerId": "narrator",
+       "text": "photo:1",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "photo:1",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "photo:1"
+       },
+       "contentSequence": 3,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  }
+ ]
+}

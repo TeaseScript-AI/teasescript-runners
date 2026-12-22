@@ -1,0 +1,8 @@
+function ask {
+  return askText("Q?")
+}
+let a = ask()
+if askBoolean("Sure?") {
+  say a, instant
+}
+exit

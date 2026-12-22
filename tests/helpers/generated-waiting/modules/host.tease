@@ -1,0 +1,4 @@
+say hostThing(1), instant
+wait 1 s
+say hostThing(2), instant
+exit

@@ -1,0 +1,10 @@
+let n = 1
+let kept = timer(duration: 2 s, async: true, persist: true, repeat: true) {
+    n += 1
+    say "kept ${n}", instant
+}
+let jump = timer(duration: 3 s, async: true, persist: true) {
+    say "jump ${n}", instant
+    goto "c.tease"
+}
+goto "b.tease"

@@ -1,0 +1,4 @@
+global function inner(xs, n) {
+  wait 500 ms
+  return xs[n]
+}

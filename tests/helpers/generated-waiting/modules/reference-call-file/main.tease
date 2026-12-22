@@ -1,0 +1,12 @@
+let box = { text: "" }
+let paths = ["room.tease"]
+function pickIndex(n) {
+  return n
+}
+function leave(n) {
+  call script(paths[pickIndex(0)])
+  return "x"
+}
+box.text = leave(1)
+wait 1 s
+exit

@@ -1,0 +1,217 @@
+{
+  "commit": "4ff44565384080ee557f54fefb635dcdee5de83f",
+  "loaded": "sha256:8b952dac2073640dc7536659e7226a8b915c30080c6ea788a3691f5c49a141d3",
+  "browser": "158.0.8127.107",
+  "margin": "each figure's spread between the sittings' medians, at least half a 60 Hz frame (8.3 ms), so that a one-frame slowdown lies above the limit",
+  "figures": {
+    "choice": {
+      "reaction": {
+        "median": 26.7,
+        "spread": 0.9,
+        "margin": 8.3
+      },
+      "effect": {
+        "median": 60.3,
+        "spread": 0.5,
+        "margin": 8.3
+      }
+    },
+    "photo": {
+      "reaction": {
+        "median": 29.9,
+        "spread": 2.5,
+        "margin": 8.3
+      },
+      "effect": {
+        "median": 95.1,
+        "spread": 12.3,
+        "margin": 12.3
+      }
+    },
+    "button": {
+      "reaction": {
+        "median": 27.6,
+        "spread": 2.2,
+        "margin": 8.3
+      },
+      "effect": {
+        "median": 61.6,
+        "spread": 6.7,
+        "margin": 8.3
+      }
+    }
+  },
+  "sittings": [
+    {
+      "dir": "sitting-1/1",
+      "browser": "158.0.8127.107",
+      "battery": {
+        "before": {
+          "charging": true,
+          "level": 100,
+          "temperature": 22.6
+        },
+        "after": {
+          "charging": true,
+          "level": 100,
+          "temperature": 22.8
+        }
+      },
+      "kinds": {
+        "choice": {
+          "count": 12,
+          "reaction": {
+            "median": 26.7,
+            "min": 21.5,
+            "max": 72
+          },
+          "effect": {
+            "median": 60.5,
+            "min": 51.5,
+            "max": 120.2
+          }
+        },
+        "photo": {
+          "count": 12,
+          "reaction": {
+            "median": 29.9,
+            "min": 24.9,
+            "max": 74.2
+          },
+          "effect": {
+            "median": 104.7,
+            "min": 87.6,
+            "max": 166
+          }
+        },
+        "button": {
+          "count": 12,
+          "reaction": {
+            "median": 26.2,
+            "min": 23.6,
+            "max": 33.2
+          },
+          "effect": {
+            "median": 60.2,
+            "min": 53.7,
+            "max": 138.4
+          }
+        }
+      }
+    },
+    {
+      "dir": "sitting-2/1",
+      "browser": "158.0.8127.107",
+      "battery": {
+        "before": {
+          "charging": true,
+          "level": 100,
+          "temperature": 22.8
+        },
+        "after": {
+          "charging": true,
+          "level": 100,
+          "temperature": 22.9
+        }
+      },
+      "kinds": {
+        "choice": {
+          "count": 12,
+          "reaction": {
+            "median": 26.7,
+            "min": 23.6,
+            "max": 70.3
+          },
+          "effect": {
+            "median": 60,
+            "min": 53.6,
+            "max": 119.3
+          }
+        },
+        "photo": {
+          "count": 12,
+          "reaction": {
+            "median": 28.5,
+            "min": 23.5,
+            "max": 69.5
+          },
+          "effect": {
+            "median": 92.4,
+            "min": 83.9,
+            "max": 149.5
+          }
+        },
+        "button": {
+          "count": 12,
+          "reaction": {
+            "median": 27.6,
+            "min": 22.6,
+            "max": 45.3
+          },
+          "effect": {
+            "median": 61.6,
+            "min": 53.6,
+            "max": 132
+          }
+        }
+      }
+    },
+    {
+      "dir": "sitting-3/1",
+      "browser": "158.0.8127.107",
+      "battery": {
+        "before": {
+          "charging": true,
+          "level": 100,
+          "temperature": 22.9
+        },
+        "after": {
+          "charging": true,
+          "level": 100,
+          "temperature": 23
+        }
+      },
+      "kinds": {
+        "choice": {
+          "count": 12,
+          "reaction": {
+            "median": 25.8,
+            "min": 24.7,
+            "max": 31.6
+          },
+          "effect": {
+            "median": 60.3,
+            "min": 54.7,
+            "max": 74.9
+          }
+        },
+        "photo": {
+          "count": 12,
+          "reaction": {
+            "median": 31,
+            "min": 26,
+            "max": 33.3
+          },
+          "effect": {
+            "median": 95.1,
+            "min": 83.2,
+            "max": 122.8
+          }
+        },
+        "button": {
+          "count": 12,
+          "reaction": {
+            "median": 28.4,
+            "min": 23.7,
+            "max": 69.5
+          },
+          "effect": {
+            "median": 66.9,
+            "min": 55.6,
+            "max": 131.8
+          }
+        }
+      }
+    }
+  ]
+}

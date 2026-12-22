@@ -1,0 +1,7 @@
+let total = 0
+repeat 2 {
+  let n = askNumber("How many?")
+  total = total + n
+}
+say total, instant
+exit

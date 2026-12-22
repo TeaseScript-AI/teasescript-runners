@@ -1,0 +1,133 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "jsPlugins": [{ "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/src/index.ts" }],
+  "rules": {
+    "constructor-super": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "minimumDescriptionLength": 10 }
+    ],
+    "no-constant-binary-expression": "error",
+    "no-debugger": "error",
+    "no-dupe-keys": "error",
+    "no-duplicate-case": "error",
+    "no-this-before-super": "error",
+    "no-unreachable": "error",
+    "no-unsafe-finally": "error",
+    "valid-typeof": "error",
+    "typescript/no-explicit-any": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "prefer-rest-params": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "node:test", "name": ["test", "describe", "it", "suite"] }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "off",
+    "typescript/no-array-delete": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-for-in-array": "off",
+    "typescript/no-implied-eval": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-unsafe-unary-minus": "off",
+    "typescript/no-useless-default-assignment": "off",
+    "typescript/require-array-sort-compare": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/unbound-method": "off",
+    "unicorn/no-new-array": "off",
+    "require-yield": "off",
+    "no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.{ts,tsx,mts,cts}",
+        "player/**/*.{ts,tsx,mts,cts}",
+        "tests/helpers/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "typescript/no-base-to-string": "error",
+        "typescript/restrict-template-expressions": "error"
+      }
+    },
+    {
+      "files": ["player/vue/src/session/activation/work/**"],
+      "rules": { "typescript/no-floating-promises": ["error", { "ignoreVoid": false }] }
+    },
+    {
+      "files": ["src/runtime/chain/save*.ts", "src/runtime/snapshot/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/native/operations/prepared-references.js"],
+                "importNames": ["resolvePendingReference"],
+                "message": "A save's reader checks a prepared reference's path by today's rule: preparedPathProblem (#3189)."
+              },
+              {
+                "group": ["**/expression-rules/assignment.js"],
+                "importNames": ["resolveDescriptor"],
+                "message": "A save's reader checks a prepared reference's path by today's rule: preparedPathProblem (#3189)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.{js,jsx,mjs,cjs}"],
+      "env": { "node": true, "builtin": true },
+      "rules": { "no-undef": "error" }
+    },
+    {
+      "files": ["**/*.{js,jsx,mjs}"],
+      "rules": {
+        "no-restricted-globals": ["error", "exports", "require", "module", "__filename", "__dirname"]
+      }
+    },
+    {
+      "files": ["tools/player-firefox-camera.mjs", "tools/player-preview-checks.mjs"],
+      "globals": {
+        "document": "readonly",
+        "Element": "readonly",
+        "getComputedStyle": "readonly",
+        "HTMLMediaElement": "readonly",
+        "HTMLTextAreaElement": "readonly",
+        "HTMLVideoElement": "readonly",
+        "MouseEvent": "readonly",
+        "StorageEvent": "readonly",
+        "window": "readonly"
+      }
+    },
+    {
+      "files": ["tools/player-gate/bridge/page.mjs", "tools/player-gate/bridge/worker-entry.mjs", "tools/player-gate/drive.mjs", "tools/player-gate/lib/player.mjs", "tools/player-gate/lib/probe.mjs", "tools/player-gate/scenarios/bridge.mjs", "tools/player-gate/scenarios/demo.mjs", "tools/player-gate/scenarios/keep.mjs", "tools/player-gate/scenarios/keys.mjs", "tools/player-gate/scenarios/taps.mjs", "tools/player-gate/tapes/browser.mjs"],
+      "globals": {"document": "readonly", "Document": "readonly", "getComputedStyle": "readonly", "IDBDatabase": "readonly", "IDBObjectStore": "readonly", "indexedDB": "readonly", "innerHeight": "readonly", "innerWidth": "readonly", "location": "readonly", "MutationObserver": "readonly", "Node": "readonly", "requestAnimationFrame": "readonly", "self": "readonly", "window": "readonly", "Worker": "readonly"}
+    },
+    {
+      "files": ["tools/player-gate/variants/delayed-client.mjs", "tools/player-gate/variants/delayed-in-process.mjs"],
+      "globals": { "__GATE_DELAY_MS__": "readonly" }
+    }
+  ]
+}

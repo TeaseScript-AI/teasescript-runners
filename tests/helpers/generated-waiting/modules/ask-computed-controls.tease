@@ -1,0 +1,11 @@
+let go = "Go"
+let color = "#336699"
+let limit = 2 s
+let address = "https://example.com/a b"
+showButton go, background: color, timeout: limit
+let w = showButton go, timeout: limit
+showPopup(message: go, buttonText: go)
+let q = showPopup(message: go)
+openUrl(address, buttonText: go, alwaysButton: true)
+exportText(go, title: go, fileName: "go.txt")
+exit

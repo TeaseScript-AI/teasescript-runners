@@ -1,0 +1,8 @@
+let members = set[{ value: 1 }]
+function changeHiddenMember(inputValue) {
+    let member = inputValue.first
+    member.value = 9
+}
+changeHiddenMember(members)
+say "set-copy:${members.first.value}", instant
+exit

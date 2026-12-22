@@ -1,0 +1,8 @@
+let count: number = load "count", default: 0
+save count + 1 as "count"
+let name = load "name", default: "none"
+say name, instant
+delete "count"
+let gone = load "count", default: -1
+say gone, instant
+exit

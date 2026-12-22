@@ -1,0 +1,16 @@
+function show {
+  wait 1 s
+  showImage tagged "bedroom"
+}
+let minimum = 2
+showImage "images/hall.jpg"
+wait 1 s
+showImage tagged "bedroom", "punishment" > minimum, none: ["outdoor"]
+wait 1 s
+say findImages(any: ["hall", "garden"]), instant
+let found = findImages(where: "punishment" > 9)
+show()
+say "${found.length}", instant
+hideImage
+wait 1 s
+exit

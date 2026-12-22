@@ -1,0 +1,15 @@
+function slow(text: string) {
+  wait 1 s
+  return text
+}
+let plain = toJson({ a: 1 })
+let keep = true
+let photo = fileFromBase64("iVBORw0KGgoAAAANSUhEUg==", default: "")
+let kept = toJson([photo], files: keep)
+let late = fromJson("not json", default: slow("late"))
+let bad = fileFromBase64("!!", default: slow("bad"))
+say plain, instant
+say kept, instant
+say late, instant
+say bad, instant
+exit

@@ -1,0 +1,3 @@
+let pulse = timer async 1 s { wait 400 ms }
+say "Read this.", 2 s
+exit
