@@ -172,7 +172,8 @@ formatted again after restore. List text follows
 - `say` shows any other value in code-like notation, written iteratively so that deep nesting does not recurse
   natively. A timer or media handle shows the state the snapshot holds when `say` evaluates its value, so the text is
   deterministic and the same after checkpoint resume. The engine escapes the notation with `escapeMarkup`, so the
-  ordinary markup parse leaves it literal.
+  ordinary markup parse leaves it literal. A scalar that is no text is literal too, in a `say` and in an ask's question:
+  its text is escaped where the parse would read markup in it, such as a date shown as `14. 10. 2026` (#7859).
 - Button labels, ask questions, input hints, the `text` of a choice object and timer labels reject a list with
   `TSR021`, and speaker names and titles with `TSR058` where they are set; a list the compiler can see there is compile
   error `TSV040`, and another value they cannot show `TSV042`. Materializing an interaction draws no RNG.

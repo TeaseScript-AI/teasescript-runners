@@ -12,6 +12,7 @@ import { buttonNotation, timerNotation } from "../expression-rules/speakers.js";
 import { isCameraView } from "../../values/value-predicates.js";
 import { fieldText } from "../values/value-text.js";
 import {
+  literalMarkup,
   outputSpeakerOf,
   sayTextOf,
   speakerNamed,
@@ -370,18 +371,19 @@ export function sayEntries<S extends EntryState<S>>(state: SessionState<S>): Say
     prepareSayText: (constant, place, value) =>
       atPlace(state, place, () => {
         const span = copySpan(state.span(place));
-        return constant.field
-          ? fieldText(
-              isNativeComposite(value) ? toCanonical(value) : value,
-              span,
-              currentTemporalContext(state.snapshot),
-            )
-          : sayTextOf(
-              value,
-              span,
-              state.snapshot,
-              handleNotation(state.snapshot, span, state.trace),
-            );
+        if (!constant.field)
+          return sayTextOf(
+            value,
+            span,
+            state.snapshot,
+            handleNotation(state.snapshot, span, state.trace),
+          );
+        const text = fieldText(
+          isNativeComposite(value) ? toCanonical(value) : value,
+          span,
+          currentTemporalContext(state.snapshot),
+        );
+        return typeof value === "string" ? text : literalMarkup(text);
       }),
   };
 }
