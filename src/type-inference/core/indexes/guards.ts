@@ -65,7 +65,10 @@ interface Nest {
 
 const COMPARISONS: ReadonlySet<string> = new Set(["<", "<=", ">", ">="]);
 
-/** The operands a test at a truth position tests: a null comparison's, a type test's, a comparison's. */
+/**
+ * The operands a test at a truth position tests: a null comparison's, a type test's, a comparison's. An ordering
+ * (`COMPARISONS`) only marks its operands as guarded; it narrows nothing (`testForm`, `narrowing/narrowings.ts`).
+ */
 function testedOperands(expression: Expression): readonly Expression[] {
   const shape = conditionShape(expression);
   if (shape.kind === "null") return [shape.node.left, shape.node.right];

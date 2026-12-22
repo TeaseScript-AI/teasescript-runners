@@ -179,7 +179,10 @@ export function projection(walk: Consumers, c: ProjectView, node: FlowNode): voi
   );
 }
 
-/** An element selection needs an element: one its contract holds, or else its exact value. */
+/**
+ * An element selection needs an element: one its contract holds, or else its exact value. No author sees its warning
+ * (`readChecksItself`, `result.ts`): the read checks emptiness itself when the script runs.
+ */
 export function selection(
   walk: Consumers,
   value: PlaceId,

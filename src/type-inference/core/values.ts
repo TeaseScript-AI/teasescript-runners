@@ -752,6 +752,7 @@ export class Values {
     return { term, items };
   }
 
+  /** The receiver of an `intersection` or `difference`, whose elements the result copies; else `null`. */
   public copyReceiver(value: PlaceId): PlaceId | null {
     const operation = this.pass.program.opOf.get(value);
     if (operation?.kind !== "operation" || operation.contract.family !== "method") return null;

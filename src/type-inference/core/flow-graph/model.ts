@@ -71,7 +71,10 @@ export interface FlowNode {
   readonly expression?: Expression;
   /** The statement of a `statement` node. */
   readonly statement?: Statement;
-  /** The statement node whose expressions include this node, for a node of a statement's own expressions. */
+  /**
+   * The statement node whose expressions include this node. The head of an `if`, a `switch` or a loop (a condition, a
+   * `repeat`'s count, a `for`'s collection) has no enclosing statement node.
+   */
   readonly enclosing?: FlowNode;
   /** For an assignment through a member or element: the node where its receiver and index are evaluated. */
   readonly prepared?: FlowNode;
