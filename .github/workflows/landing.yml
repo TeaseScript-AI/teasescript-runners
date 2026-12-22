@@ -46,6 +46,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Install the tools a test skips without
+        if: startsWith(matrix.job, 'shard-')
+        run: for i in 1 2; do sudo apt-get install -qq age && break; sudo apt-get update -qq; done; age --version
       - name: Run the job
         env:
           JOB: ${{ matrix.job }}
