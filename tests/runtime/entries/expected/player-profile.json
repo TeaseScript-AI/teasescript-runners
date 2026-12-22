@@ -1,0 +1,114 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/player-profile.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[{"name":"firstName","value":"Sam"},{"name":"lastName","value":"Lee"},{"name":"gender","value":"female"},{"name":"petNames","value":{"kind":"list","items":["kitten","pet","toy"]}}],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a profile's fields read and copied into the player match today's engine, also saved and restored at each stop": [
+{"source": "fixture player-profile", "fresh": {"seed":7,"playerProfile":{"firstName":"Sam","lastName":"Lee","gender":"female","petNames":["kitten","pet","toy"]}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sam Lee","spans":[],"ending":""}]}],"visibleText":"Sam Lee"},"text":"Sam Lee","span":{"start":{"offset":98,"line":5,"column":0},"end":{"offset":136,"line":5,"column":38}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"she","spans":[],"ending":""}]}],"visibleText":"she"},"text":"she","span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":2,"createdAtMs":0,"deadlineMs":1000,"skippable":true,"requestEventSequence":3},"span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}}
+], "changed": {
+"globals": [{"name":"player","value":{"kind":"speakerReference","speakerId":1,"identifier":"player"}}],
+"speakers": [{"id":1,"identifier":"player","properties":[]}],
+"nextEventSequence": 4,
+"nextSpeakerId": 2,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":2,"createdAtMs":0,"deadlineMs":1000,"skippable":true,"requestEventSequence":3},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"rename","callSiteSpan":{"start":{"offset":208,"line":9,"column":0},"end":{"offset":216,"line":9,"column":8}},"returnInstruction":12,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":21,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":53,"line":2,"column":2},"end":{"offset":61,"line":2,"column":10}}}
+], "changed": {
+"speakers": [{"id":1,"identifier":"player","properties":[{"name":"mood","value":"calm"},{"name":"firstName","value":"Sam"},{"name":"lastName","value":"Lee"},{"name":"gender","value":"female"},{"name":"petNames","value":{"kind":"list","items":["kitten","pet","toy"]}}]}],
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":21,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":21,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":53,"line":2,"column":2},"end":{"offset":61,"line":2,"column":10}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":21,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sam Lee","spans":[],"ending":""}]}],"visibleText":"Sam Lee"},"text":"Sam Lee","span":{"start":{"offset":64,"line":3,"column":2},"end":{"offset":95,"line":3,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"kitten\", \"pet\", \"toy\"]","spans":[],"ending":""}]}],"visibleText":"[\"kitten\", \"pet\", \"toy\"]"},"text":"[\"kitten\", \"pet\", \"toy\"]","span":{"start":{"offset":217,"line":10,"column":0},"end":{"offset":252,"line":10,"column":35}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Lee","spans":[],"ending":""}]}],"visibleText":"Lee"},"text":"Lee","span":{"start":{"offset":253,"line":11,"column":0},"end":{"offset":288,"line":11,"column":35}}},
+{"kind":"exit","sequence":10,"span":{"start":{"offset":289,"line":12,"column":0},"end":{"offset":293,"line":12,"column":4}}}
+], "changed": {
+"nextEventSequence": 11,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture player-profile", "fresh": {"seed":7,"playerProfile":{"firstName":"Sam","gender":"male","petNames":["pup"]}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sam","spans":[],"ending":""}]}],"visibleText":"Sam"},"text":"Sam","span":{"start":{"offset":98,"line":5,"column":0},"end":{"offset":136,"line":5,"column":38}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"he","spans":[],"ending":""}]}],"visibleText":"he"},"text":"he","span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":2,"createdAtMs":0,"deadlineMs":1000,"skippable":true,"requestEventSequence":3},"span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}}
+], "changed": {
+"globals": [{"name":"player","value":{"kind":"speakerReference","speakerId":1,"identifier":"player"}}],
+"speakers": [{"id":1,"identifier":"player","properties":[]}],
+"nextEventSequence": 4,
+"nextSpeakerId": 2,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":2,"createdAtMs":0,"deadlineMs":1000,"skippable":true,"requestEventSequence":3},
+"nextActionId": 2,
+"playerProfile": [{"name":"firstName","value":"Sam"},{"name":"gender","value":"male"},{"name":"petNames","value":{"kind":"list","items":["pup"]}}],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":137,"line":6,"column":0},"end":{"offset":165,"line":6,"column":28}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"rename","callSiteSpan":{"start":{"offset":208,"line":9,"column":0},"end":{"offset":216,"line":9,"column":8}},"returnInstruction":12,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":21,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":53,"line":2,"column":2},"end":{"offset":61,"line":2,"column":10}}}
+], "changed": {
+"speakers": [{"id":1,"identifier":"player","properties":[{"name":"mood","value":"calm"},{"name":"firstName","value":"Sam"},{"name":"gender","value":"male"},{"name":"petNames","value":{"kind":"list","items":["pup"]}}]}],
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":21,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":21,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":53,"line":2,"column":2},"end":{"offset":61,"line":2,"column":10}}}
+], "changed": {
+"nextEventSequence": 7,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":21,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sam","spans":[],"ending":""}]}],"visibleText":"Sam"},"text":"Sam","span":{"start":{"offset":64,"line":3,"column":2},"end":{"offset":95,"line":3,"column":33}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"pup\"]","spans":[],"ending":""}]}],"visibleText":"[\"pup\"]"},"text":"[\"pup\"]","span":{"start":{"offset":217,"line":10,"column":0},"end":{"offset":252,"line":10,"column":35}}},
+{"kind":"runtimeFailure","sequence":9,"code":"TSR017","message":"'playerProfile' has no 'lastName': the player's profile does not give one. Give 'player.lastName' a value and read 'player.lastName' instead.","path":"main.tease","span":{"start":{"offset":257,"line":11,"column":4},"end":{"offset":279,"line":11,"column":26}}}
+], "changed": {
+"nextEventSequence": 10,
+"status": "failed",
+"failure": {"code":"TSR017","message":"'playerProfile' has no 'lastName': the player's profile does not give one. Give 'player.lastName' a value and read 'player.lastName' instead.","path":"main.tease","span":{"start":{"offset":257,"line":11,"column":4},"end":{"offset":279,"line":11,"column":26}}}
+}}
+], "variables": []}
+]
+}
+}

@@ -1,0 +1,16 @@
+let xs = [1]
+let b = showPermanentButton "X" {
+    say "x", instant
+}
+let t = timer async 5 s
+let c = hostThing(1)
+let i = hostThing(3)
+if c == 1 {
+    say "${b.remove()} ${t.stop()} ${xs[i]}", instant
+}
+if c == 2 {
+    say "${b.remove()} ${t.stop()}", hostThing(2)
+}
+say "${b.remove()} ${t.stop()} ${xs[0]}", instant
+say "${b.remove()}", instant
+exit

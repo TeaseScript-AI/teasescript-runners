@@ -1,0 +1,21 @@
+speaker dom {
+  names: ["a"]
+  settings: { score: 0, tags: dict{ x: 1 } }
+}
+let s = dom
+s.settings.score = 2
+dom.names.add("b")
+s.names[0] = "z"
+wait 1 s
+dom.settings.tags["y"] = 2
+s.settings.tags.remove("x")
+dom.names += ["c"]
+s.names += ["d"]
+let own = s.settings
+own.score = 9
+say s.settings.score, instant
+say own.score, instant
+wait 1 s
+say dom.names.length, instant
+s.names.removeAt(9)
+exit

@@ -1,0 +1,123 @@
+import { writeFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { run } from "node:test";
+import { spec } from "node:test/reporters";
+import { runFilesAtOnce } from "./test-files-at-once.mjs";
+import { TEST_LIMIT_MS, trackInFlight } from "./test-in-flight.mjs";
+import { listedSwitch, trackListed } from "./listed-outcomes.mjs";
+import { expectedWholeFailures } from "./listed-spec.mjs";
+import { suiteName } from "./test-shards.mjs";
+
+// Runs the test files given as arguments in that order, each in its own process. A file that reported no test of its
+// own, as one whose process ended before its tests reported (`process.exit(0)`: `node:test` passes it as its file entry
+// alone), is named and fails the run. A signal cancels the run as it cancels `node --test`, which stops the files'
+// processes instead of leaving them running.
+
+// (`TEASESCRIPT_LISTED_SHARD`: that shard of the given files that can hold a listed test; `listed-files.mjs` loads
+// TypeScript, so it is loaded only then)
+const { TEASESCRIPT_LISTED_SHARD: listedShard } = process.env;
+const files =
+  listedShard === undefined
+    ? process.argv.slice(2)
+    : (await import("./listed-files.mjs")).listedShardFiles(process.argv.slice(2), listedShard);
+const atOnce = runFilesAtOnce({ files: files.length });
+// A test runner option is any of Node's `--test…` or `--experimental-test…` options, also negated with `--no-`; Node
+// reads `_` in an option's name as `-`, so `--test_name_pattern=x` is one too.
+const testOptions = process.execArgv.filter((option) =>
+  /^--(?:no-)?(?:experimental-)?test(?:-|$)/u.test(option.split("=", 1)[0].replaceAll("_", "-")),
+);
+if (testOptions.length > 0) {
+  await new Promise((resolve) =>
+    process.stderr.write(
+      `run-test-files: it runs ${atOnce} files at once, as \`node --test\` does by default or fewer under a memory ` +
+        `limit, and takes no test runner option: ${testOptions.join(" ")}.\n`,
+      resolve,
+    ),
+  );
+  process.exit(1);
+}
+
+const controller = new AbortController();
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => controller.abort());
+
+// (`TEASESCRIPT_LISTED=plain` or `refusals`: each listed test's outcome, `listed-outcomes.mjs`; a refused switch throws
+// before any file starts)
+const listed = listedSwitch();
+const tests = run({
+  files,
+  concurrency: atOnce,
+  isolation: "process",
+  timeout: TEST_LIMIT_MS,
+  // (no `forceExit`: with it, a full run reported 3899 of 3952 tests and exited 0, job 1111163300ceb7)
+  signal: controller.signal,
+});
+// (CI gives the seconds after which every running file is named at each look, below its job's limit: #3299)
+const late = Number(process.env.TEST_IN_FLIGHT_LATE_SECONDS);
+trackInFlight((type, listener) => tests.on(type, listener), {
+  late: Number.isFinite(late) && late > 0 ? late * 1000 : Infinity,
+});
+const finishListed = listed
+  ? trackListed((type, listener) => tests.on(type, listener), { refusals: listed === "refusals" })
+  : () => {};
+// (a listed run's spec output shows a whole-file entry's expected failure as such, `listed-spec.mjs`)
+const expected = listed ? expectedWholeFailures() : (event) => event;
+const seconds = {};
+// The files that reported a test of their own, and those `node:test` failed as a whole (a killed process): a given file
+// in neither reported nothing. A result is the given file's that ran it (`entryFile`), whichever module registered the
+// test, so a file that another imports is not credited with that file's results; a file's own entry has no `entryFile`.
+const reported = new Set();
+const failedWhole = new Set();
+// (each file with a failed result, by its name under `dist/tests/`, which a red integration run reports: player-tests.mjs)
+const failed = new Set();
+tests.on("test:complete", (data) => {
+  if (data.nesting !== 0) return;
+  if (!data.details.passed && (data.entryFile ?? data.file) !== undefined)
+    failed.add(suiteName(data.entryFile ?? data.file));
+  // (a result may have no source location, as a test registered from a microtask: it is still its entry file's)
+  if (data.entryFile !== undefined) {
+    reported.add(data.entryFile);
+    return;
+  }
+  if (data.file === undefined) return;
+  // (its seconds are kept by its path under `dist/tests/`, which for a file at the top is its name, as
+  // `suiteTestFiles` names it)
+  seconds[suiteName(data.file)] = data.details.duration_ms / 1000;
+  if (!data.details.passed) failedWhole.add(data.file);
+});
+tests.on("test:summary", (summary) => {
+  if (!summary.success) process.exitCode = 1;
+});
+// A signal to the whole process group, as from Ctrl+C, also ends the filter that reads stdout, so the results may find no
+// reader. The same signal ends the files' processes, and this process can report one of them before its own signal
+// listener runs, so a write can fail before the run is cancelled. A reader that has gone stops the run, whichever came
+// first. (stdout stays open for the listed run's last lines, `finishListed`)
+await pipeline(
+  tests,
+  async function* (events) {
+    for await (const event of events) yield expected(event);
+  },
+  spec(),
+  process.stdout,
+  { end: false },
+).catch((error) => {
+  if (error.code !== "EPIPE") throw error;
+  controller.abort();
+  process.exitCode = 1;
+});
+const unreported = files
+  .map((given) => resolve(given))
+  .filter((file) => !controller.signal.aborted && !reported.has(file) && !failedWhole.has(file));
+finishListed(unreported.length);
+for (const file of unreported) {
+  process.stderr.write(
+    `run-test-files: ${relative(process.cwd(), file)} reported no test of its own: its process ended before its tests reported\n`,
+  );
+  failed.add(suiteName(file));
+  process.exitCode = 1;
+}
+if (process.env.TEST_FILE_SECONDS)
+  writeFileSync(
+    process.env.TEST_FILE_SECONDS,
+    `${JSON.stringify({ filesAtOnce: atOnce, seconds, failed: [...failed].sort() })}\n`,
+  );

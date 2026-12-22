@@ -1,0 +1,21 @@
+// Photo colours: authored text low at the side of the transcript, where the Stage photo's vignette is strong.
+speaker guide {
+    displayName: "Guide"
+    color: "#999999"
+}
+showImage "images/wide.svg"
+// The player's colour on the player's own message, a plain answer and a form's summary, before the rest, which keeps
+// its place at the end of the conversation.
+player.color = "#663399"
+say as player "Player message", instant
+let chosen = askChoice "Player answer"
+let form = askForm("Player form", fields: { name: "Ada", tea: true }, submit: "Send form")
+repeat 12 {
+    say "Earlier conversation line.", instant
+}
+say prose(color: "#777777", position: "right") "Plain grey `Grey code` [color=#777777]Inline grey[/color] [Link](https://example.com)", instant
+say prose(color: "#eeeeee", position: "right") "Light prose", instant
+say prose(color: "#292929", position: "right") "Dark prose", instant
+say as guide "A grey speaker with `grey code` in a bubble.", instant
+showButton "Done"
+exit

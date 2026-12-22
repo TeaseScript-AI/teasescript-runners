@@ -1,0 +1,6 @@
+// The browser smoke's skip tap (`tools/player-smoke/scenarios/pacing.mjs`, #3089): a tap on the gated message skips it,
+// and Begin then stands where the message was.
+say skippable "Welcome", 10 min
+showButton "Begin"
+say "Begun.", instant
+exit

@@ -1,0 +1,7 @@
+global rounds = 0
+rounds = rounds + 1
+if rounds > 4 {
+    exit
+}
+wait 1 s
+goto "room-*.tease"

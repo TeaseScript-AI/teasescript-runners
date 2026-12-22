@@ -1,0 +1,5 @@
+let o = { photo: takePhoto() }
+say o.photo, instant
+o.photo = takePhoto(tags: ["x"])
+say o.photo, instant
+exit

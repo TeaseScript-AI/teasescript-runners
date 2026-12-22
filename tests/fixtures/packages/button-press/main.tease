@@ -1,0 +1,15 @@
+let n = 0
+let b = showPermanentButton "Add" {
+    n += 1
+    say "click ${n}", instant
+    wait 1 s
+    say "after wait ${n}", instant
+}
+say "shown", instant
+wait 5 s
+say "n ${n}", instant
+b.remove()
+b.remove()
+say "removed", instant
+wait 1 s
+exit

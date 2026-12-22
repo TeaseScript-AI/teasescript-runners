@@ -1,0 +1,404 @@
+// `evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>] [--json <file>]` (#2796): the report
+// of an `evidence` run (`evidence.mjs`), for the set and the packages. This module is its loader: it reads the manifest
+// `evidence` wrote and the jobs it names, and hands them to the report (`evidence-report.mjs`, its header the report and
+// its exit status) as plain data; it classifies, compares and counts nothing.
+//
+// The claim: the command trusts its files to have been written by the queue and the runners. It is right for everything
+// those writers can write and for every way their output can be incomplete: missing, cut short, duplicated, of another
+// run or of another input. A record edited by hand that stays well-formed is outside the claim.
+//
+// The invariant: the report gives 0 only when every record it compared was (1) produced by a job this manifest
+// submitted, (2) of a recognised raw form with every required field present and in its domain, and (3) loaded without an
+// error. Whatever is not makes the evidence not whole: exit 3 with the reason, the intact comparisons still listed.
+//   (1) The manifest names every job it submitted by its queue id. Only those jobs are read, each at its id's folder,
+//       its record naming that id, its name and campaign and a runner's ending (`ranOut`); each kind is bound further:
+//         plan job     the manifest's trees; its plan read whole (`planRead`)
+//         set shard    the manifest's trees; the corpus at one revision across the set's jobs; its record the plan's
+//                      for its slot (`setRecordFault`), else unavailable
+//         owed job     the manifest's trees; the corpus at that revision
+//         package      the manifest's trees; each `--data` folder at one revision across the package jobs; each
+//                      record's input digest (`inputOf`) the one submitted (the report holds them together)
+//         checks job   no trees in its record (a checkout's job); the checkout and the base it observed, its first
+//                      line, the manifest's head and base
+//       A job of another submission, a rerun or a second attempt under the same name is never read, and its presence in
+//       the run's campaigns, like a job not received, makes the evidence not whole.
+//   (2) Every record, owed-list line, the manifest, each job's record and summary and each check line is checked
+//       against its closed description (`forms.mjs`) before it is read; an owed list's identities are parsed and checked
+//       here, and the report receives each one's name, made here from its parts, never text to parse; a package's is its
+//       label (`packageLabels`), which the report also shows in place of its id, so that no folder name reaches its lines.
+//   (3) Every file is read through `load`, which turns any failure into a reason.
+// A missing manifest, or no prefix, is a usage error: 2; so is a manifest path the system cannot resolve (a link loop).
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import { planRead } from "../../tests/families/coverage.mjs";
+import { Usage, jsonWriter, usage } from "./common.mjs";
+import { evidenceReport, reportLines } from "./evidence-report.mjs";
+import { DOMAINS, FORMS, faultOf } from "./forms.mjs";
+import { owedList } from "./owed.mjs";
+import { jsonLinesOf, readPackages, readSet } from "./records.mjs";
+import { ranOut, resultsOf, slotIn } from "./results.mjs";
+
+/** Where `evidence` keeps what `prefix` queued. */
+export const manifestPath = (prefix) =>
+  path.join(homedir(), "work", "replay-evidence", `${prefix}.json`);
+
+/**
+ * Each part's runner endings (`ranOut`): the set's and the packages' 1 is a difference or a source that did not end, a job's
+ * `resultEnding` ending one for what differs alone 0; the checks' a failed step.
+ */
+const EXITS = {
+  plan: [0],
+  set: [0, 1],
+  owed: [0],
+  packages: [0, 1],
+  checks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 90],
+};
+
+/** `read()`'s value, checked against `form` where one is named, or why it is not (`what`): every load is this one. */
+function load(what, read, form) {
+  try {
+    const value = read();
+    const fault = form === undefined ? null : faultOf(FORMS[form], value).fault;
+    return fault === null ? { value } : { reason: `${what}: ${fault}` };
+  } catch (error) {
+    return { reason: `${what}: ${error.message}` };
+  }
+}
+const json = (file) => JSON.parse(readFileSync(file, "utf8"));
+/** A file's JSON lines, or none where it is missing; a line that is no JSON throws. */
+const jsonLines = (file) => (existsSync(file) ? jsonLinesOf(readFileSync(file, "utf8")) : []);
+/** A log's last JSON line, a runner's summary; a log without one throws. */
+const summaryOf = (file) => {
+  const last = readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .at(-1);
+  if (last === undefined) throw new Error("no summary");
+  return JSON.parse(last);
+};
+
+/**
+ * The manifest's job `entry` (`{ id, name, part }`): `{ out, data }` where its record shows the job this manifest
+ * submitted, on its trees, run out; else why not.
+ */
+function jobOf(manifest, results, entry) {
+  const campaign = `${manifest.prefix}-${entry.part}`;
+  const folder = path.join(results, campaign, entry.id);
+  const what = `${entry.name} (${entry.id})`;
+  if (!existsSync(folder)) return { reason: `${what}: not received` };
+  const meta = load(
+    `${what}: its record`,
+    () => json(path.join(folder, "meta.json")),
+    "job record",
+  );
+  if (meta.reason !== undefined) return meta;
+  const r = meta.value;
+  if (r.id !== entry.id || r.name !== entry.name || r.campaign !== campaign)
+    return { reason: `${what}: its record names another job` };
+  const trees = Object.entries(r.commits).sort().join();
+  if (trees !== (entry.part === "checks" ? "" : `base,${manifest.base},head,${manifest.head}`))
+    return { reason: `${what}: ran on other trees than the manifest's` };
+  if (!ranOut(r, EXITS[entry.part])) return { reason: `${what}: did not run out (${r.outcome})` };
+  return { value: { name: entry.name, out: path.join(folder, "out"), data: r.data ?? {} } };
+}
+
+/**
+ * How the report shows each package of `ids` (`[root, name]`, as JSON): `package ` and the first 12 hex digits of its
+ * id's sha256, all 64 where another id has those 12; a package's folder name is its creator's title, which stays in the
+ * job. In a job, `packagesOf(roots)` gives each id's parts. Ids are matched as they are, never by their labels.
+ */
+export function packageLabels(ids) {
+  const digests = [...new Set(ids)].map((id) => [
+    id,
+    createHash("sha256").update(id).digest("hex"),
+  ]);
+  const short = (digest) => digest.slice(0, 12);
+  const count = new Map();
+  for (const [, digest] of digests) count.set(short(digest), (count.get(short(digest)) ?? 0) + 1);
+  return Object.fromEntries(
+    digests.map(([id, digest]) => [
+      id,
+      `package ${count.get(short(digest)) === 1 ? short(digest) : digest}`,
+    ]),
+  );
+}
+
+/**
+ * `text`, a reason, with each package root of the raw manifest `m` as `root <n>` and each package id it holds (as
+ * itself, and as `forms.mjs` shows a value) as its label, so that no folder name leaves in a reason.
+ */
+function shownIn(text, m) {
+  const roots = Array.isArray(m?.packages) ? m.packages.filter((r) => typeof r === "string") : [];
+  const lines = Array.isArray(m?.owed) ? m.owed : [];
+  const ids = [
+    ...lines
+      .flatMap((l) => [l?.owed?.sources, l?.shard?.sources])
+      .flatMap((s) => (Array.isArray(s) ? s : [])),
+    ...Object.keys(DOMAINS.object(m?.inputs?.packages) ? m.inputs.packages : {}),
+  ].filter((id) => typeof id === "string");
+  const pairs = [
+    ...Object.entries(packageLabels(ids)).flatMap(([id, label]) =>
+      [id, JSON.stringify(id), JSON.stringify(id).slice(0, 40)].map((form) => [form, label]),
+    ),
+    ...roots.map((root, at) => [root, `root ${at + 1}`]),
+  ].sort(([a], [b]) => b.length - a.length);
+  return pairs.reduce((out, [from, to]) => out.replaceAll(from, to), text);
+}
+
+/**
+ * An owed list's lines read and checked (`owedList`), each identity checked against `domain` and a set source's parsed
+ * into its name (a package's is its label, `packageLabels`): `{ owed, names }`, or why the list is no list this part owes.
+ */
+function owedOf(lines, domain) {
+  if (!Array.isArray(lines)) return typeof lines === "string" ? lines : "no owed list";
+  const owed = owedList(lines);
+  if (owed.refused !== undefined) return owed.refused;
+  const names = {};
+  for (const id of owed.sources.keys()) {
+    const { fault } = faultOf(domain, id);
+    if (fault !== null)
+      return `the owed list's source ${JSON.stringify(id).slice(0, 40)} is no ${domain}`;
+    if (domain === "set id") names[id] = JSON.parse(id)[0];
+  }
+  return { owed, names };
+}
+
+/** Why the jobs `read` (each `{ name, data }`) did not all read one revision of each of `paths`, each job named, else nothing. */
+const revisions = (read, paths) =>
+  paths.flatMap((p) => {
+    const by = Map.groupBy(read, (job) => job.data[p] ?? "none");
+    return by.size === 0 || (by.size === 1 && !by.has("none"))
+      ? []
+      : [
+          `${p}: read at revisions ${[...by].map(([at, jobs]) => `${at} (${jobs.map((job) => job.name).join(", ")})`).join(", ")}`,
+        ];
+  });
+
+/** A part's owed list for the report: `{ owed, names }`, or `{ owed: why }` where there is none. */
+const owedPart = (found) => (typeof found === "string" ? { owed: found, names: {} } : found);
+
+/** A part's shard jobs: each `{ at, name, rows, unavailable }`, its rows read by `read` from `file`, its summary checked. */
+function shardsOf(manifest, results, entries, read, file, log, form, used) {
+  return entries.map((entry) => {
+    const at = slotIn(entry.name);
+    const job = jobOf(manifest, results, entry);
+    if (job.reason !== undefined)
+      return { at, name: entry.name, rows: null, unavailable: job.reason };
+    used.push(job.value);
+    const summary = load(
+      `${entry.name}: ${log}`,
+      () => summaryOf(path.join(job.value.out, log)),
+      form,
+    );
+    if (summary.reason !== undefined)
+      return { at, name: entry.name, rows: null, unavailable: summary.reason };
+    const rows = load(`${entry.name}: ${file}`, () => read(path.join(job.value.out, file), entry));
+    return { at, name: entry.name, rows: rows.value ?? null, unavailable: rows.reason ?? null };
+  });
+}
+
+function planOf(manifest, results, entries, used) {
+  if (entries.length !== 1) return { why: "no plan job recorded" };
+  const job = jobOf(manifest, results, entries[0]);
+  if (job.reason !== undefined) return { why: job.reason };
+  used.push(job.value);
+  const read = load(entries[0].name, () => {
+    const planned = planRead(path.join(job.value.out, "plan.json"));
+    if (planned.refused !== undefined) throw new Error(planned.refused);
+    return planned;
+  });
+  return read.reason === undefined ? read.value : { why: read.reason };
+}
+
+function setRecordFault(header, { plan, digest }, slot) {
+  const set = plan.parts.find(({ part }) => part === "set");
+  if (header.plan?.digest !== digest) return "a record of another plan";
+  if (header.plan.part !== "set" || header.plan.slot !== slot)
+    return `a record of ${header.plan.part} ${header.plan.slot}, not set ${slot}`;
+  if (set === undefined || header.cases !== set.comparison.cases)
+    return "a record of another corpus than the plan's";
+  return undefined;
+}
+
+/**
+ * The report's inputs for the manifest in `file` and the jobs it names under `results`: `{ manifest, unavailable,
+ * parts, checks }` (`evidenceReport`).
+ */
+export function loadInputs(file, results) {
+  const raw = load("manifest", () => json(file));
+  const show = (text) => (typeof text === "string" ? shownIn(text, raw.value) : text);
+  const read = raw.reason === undefined ? load("manifest", () => raw.value, "manifest") : raw;
+  if (read.reason !== undefined)
+    return {
+      manifest: null,
+      unavailable: [show(read.reason)],
+      parts: {},
+      checks: "the manifest not read",
+    };
+  const manifest = read.value;
+  const unavailable = [];
+  const names = manifest.jobs.map((j) => j.name);
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  if (twice.length > 0)
+    unavailable.push(`manifest: jobs named twice: ${[...new Set(twice)].join(", ")}`);
+  const asked = new Set([
+    ...(manifest.set ? ["plan", "set", "owed"] : []),
+    ...(manifest.packages.length > 0 ? ["packages"] : []),
+    "checks",
+  ]);
+  const stray = manifest.jobs.filter((j) => !asked.has(j.part)).map((j) => j.name);
+  if (stray.length > 0) unavailable.push(`manifest: jobs of a part not asked: ${stray.join(", ")}`);
+  // (an input recorded for each package the manifest owes, and for no other)
+  const owes = manifest.owed?.[0]?.owed?.sources;
+  if (
+    manifest.packages.length > 0 &&
+    Array.isArray(owes) &&
+    owes.length > 0 &&
+    [...owes].sort().join("\n") !== Object.keys(manifest.inputs.packages).sort().join("\n")
+  )
+    unavailable.push("manifest: its packages' inputs are not of the packages it owes");
+  // (a run's campaigns hold its own jobs alone: another job there, a rerun or a second attempt under a shard's name,
+  // makes the evidence not whole)
+  const ids = new Set(manifest.jobs.map((j) => j.id));
+  for (const part of asked) {
+    const campaign = path.join(results, `${manifest.prefix}-${part}`);
+    const listed = load(campaign, () => (existsSync(campaign) ? readdirSync(campaign) : []));
+    if (listed.reason !== undefined) unavailable.push(listed.reason);
+    // (the queue keeps a job's earlier attempts beside its result, `<id>.attempt<n>` and `<id>.superseded<time>`: the
+    // job's own, never read)
+    for (const id of listed.value ?? [])
+      if (!ids.has(id.replace(/\.(?:attempt|superseded)\d+$/u, "")))
+        unavailable.push(`${manifest.prefix}-${part}: ${id} is no job this manifest submitted`);
+  }
+  const jobs = (part) => manifest.jobs.filter((j) => j.part === part);
+  const parts = {};
+  if (manifest.set) {
+    const why = [];
+    const used = [];
+    const plan = planOf(manifest, results, jobs("plan"), used);
+    if (plan.why !== undefined) why.push(plan.why);
+    const shards = shardsOf(
+      manifest,
+      results,
+      jobs("set"),
+      (file, entry) => {
+        if (plan.why !== undefined) throw new Error("its record is not the plan's: no plan");
+        return readSet(file, (header) => {
+          const fault = setRecordFault(header, plan, slotIn(entry.name));
+          return fault === undefined ? undefined : `its record is not the plan's: ${fault}`;
+        });
+      },
+      "plans.jsonl",
+      "plans.log",
+      "set summary",
+      used,
+    );
+    if (shards.length === 0) why.push("no set shard recorded");
+    let owed = "no owed job recorded";
+    if (jobs("owed").length === 1) {
+      const [entry] = jobs("owed");
+      const job = jobOf(manifest, results, entry);
+      if (job.reason !== undefined) owed = job.reason;
+      else {
+        used.push(job.value);
+        const lines = load(`${entry.name}: owed.jsonl`, () =>
+          jsonLines(path.join(job.value.out, "owed.jsonl")),
+        );
+        owed = lines.reason ?? lines.value;
+      }
+    }
+    why.push(...revisions(used, manifest.inputs.corpus === null ? [] : [manifest.inputs.corpus]));
+    parts.set = { ...owedPart(owedOf(owed, "set id")), shards, unavailable: why };
+  }
+  if (manifest.packages.length > 0) {
+    const used = [];
+    const shards = shardsOf(
+      manifest,
+      results,
+      jobs("packages"),
+      readPackages,
+      "packages.jsonl",
+      "packages.log",
+      "package summary",
+      used,
+    );
+    const owed = owedPart(owedOf(manifest.owed, "package id"));
+    // (every id the report can show: each owed one and each row's)
+    const labels = packageLabels([
+      ...(typeof owed.owed === "string" ? [] : owed.owed.sources.keys()),
+      ...shards.flatMap((s) => (s.rows ?? []).map((row) => row.id)),
+    ]);
+    parts.packages = {
+      ...owed,
+      names: labels,
+      shown: labels,
+      shards: shards.map((s) =>
+        s.rows === null
+          ? s
+          : { ...s, rows: s.rows.map((row) => ({ ...row, name: labels[row.id] })) },
+      ),
+      unavailable: [
+        ...(shards.length === 0 ? ["no package shard recorded"] : []),
+        ...revisions(used, manifest.packages),
+      ],
+      inputs: manifest.inputs.packages,
+    };
+  }
+  let checks = "no checks job recorded";
+  if (jobs("checks").length === 1) {
+    const job = jobOf(manifest, results, jobs("checks")[0]);
+    if (job.reason !== undefined) checks = job.reason;
+    else {
+      const steps = load("checks.jsonl", () => {
+        const [observed, ...lines] = jsonLines(path.join(job.value.out, "checks.jsonl"));
+        // (its first line the checkout it ran in and the base it ran against, as it found them)
+        const seen = faultOf(FORMS["checks observed"], observed).fault;
+        if (seen !== null) throw new Error(`line 1: ${seen}`);
+        if (observed.observed.head !== manifest.head || observed.observed.base !== manifest.base)
+          throw new Error("ran in another checkout or against another base than the manifest's");
+        for (const [at, line] of lines.entries()) {
+          const { fault } = faultOf(FORMS["check step"], line);
+          if (fault !== null) throw new Error(`line ${at + 2}: ${fault}`);
+        }
+        if (lines.length === 0) throw new Error("no step");
+        return lines;
+      });
+      checks = steps.reason ?? steps.value;
+    }
+  }
+  // (without the owed list and the inputs, which hold the packages' ids, and each root by its ordinal: `--json` writes it)
+  const shown = Object.fromEntries(
+    Object.entries(manifest).filter(([key]) => key !== "owed" && key !== "inputs"),
+  );
+  shown.packages = manifest.packages.map((_, at) => `root ${at + 1}`);
+  for (const part of Object.values(parts)) {
+    part.owed = show(part.owed);
+    part.unavailable = part.unavailable.map(show);
+    part.shards = part.shards.map((s) => ({ ...s, unavailable: show(s.unavailable) }));
+  }
+  return { manifest: shown, unavailable: unavailable.map(show), parts, checks: show(checks) };
+}
+
+/** `evidence-report`: print the report; with `--json`, write it. */
+export function evidenceReportStep({ positional: [prefix], options }) {
+  if (prefix === undefined || (options.owner === undefined && options.results === undefined))
+    throw usage("evidence-report");
+  const json = jsonWriter(options.json);
+  const file = options.manifest ?? manifestPath(prefix);
+  if (!existsSync(file))
+    throw new Usage(
+      `no record of what ${prefix} queued: ${file}; evidence-report reads a campaign \`evidence\` queued, ` +
+        "collect one `submit` queued",
+    );
+  const results = resultsOf(prefix, options);
+  const r = evidenceReport(loadInputs(file, results));
+  process.stdout.write(
+    reportLines(r)
+      .map((line) => `${line}\n`)
+      .join(""),
+  );
+  json(r);
+  return r.status;
+}

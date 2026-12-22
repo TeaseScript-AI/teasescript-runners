@@ -1,0 +1,10 @@
+function make {
+    timer(duration: 150 ms, async: true, persist: true) {
+        timer(duration: 800 ms, async: true, persist: true)
+        timer async 800 ms
+        wait 10 ms
+    }
+}
+let x = timer async 0 ms
+make()
+end

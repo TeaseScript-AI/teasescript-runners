@@ -1,0 +1,137 @@
+// The one normalisation of the runners' records for the evidence report (#2796): each runner's record file read into one
+// table, a field mapping that decides nothing. Each record is checked against its raw form's closed description
+// (`forms.mjs`) before one field of it is projected. It exports the two table readers and the JSON-line parser, which the
+// report's loader (`evidence-inputs.mjs`) alone calls.
+//
+// A row of the table is one record, one source:
+//   id       the source's id: the set's `[name, key]` (names repeat, #2254), a package's `[root, name]`, as JSON
+//   name     how the report names it; a package's the loader replaces by its label (`packageLabels`)
+//   invalid  why the record matches none of its raw forms (the first field that does not), else null: such a record's
+//            source is malformed, none of its fields read
+//   input    a package's input digest (`inputOf`), which the report holds against the one submitted; the set's none
+//   failed   `{ reason, bound }` where the record says the infrastructure failed the source (a stall, a kill, the
+//            safety net: `bound` where the time bound was reached), else null
+//   modes    each mode the record holds, in its order: `{ mode, facts, apart, work }`, a package's research route beside
+//            its analysis as `route`: `{ facts, apart }`
+// In a mode, `facts` is each tree's (`[base, head]`), as `outcome.mjs`'s header names them; `apart` the recorded part
+// the two trees' digests are apart at (`apartAt`), or null; `work` each tree's charged units and
+// allowance. A package file's line that is no JSON throws, and so does a set shard's file the decoder refuses
+// (`frames.mjs`), a missing one included: the loader names it.
+import { readFileSync } from "node:fs";
+import { decode } from "../../tests/families/frames.mjs";
+import { FORMS, faultOf } from "./forms.mjs";
+import { apartAt } from "./outcome.mjs";
+
+/** `text`'s JSON lines, blank ones aside; a line that is no JSON throws, numbered among those. */
+export const jsonLinesOf = (text) =>
+  text
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line, at) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        throw new Error(`line ${at + 1} is no JSON`);
+      }
+    });
+
+/** A file's JSON lines, or none where it cannot be read (a package shard's records). */
+function linesOf(file) {
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  return jsonLinesOf(text);
+}
+
+const partApart = (base, head, role) =>
+  apartAt(role, (part) => JSON.stringify(base[part]) !== JSON.stringify(head[part]));
+const work = (t) => ({ units: t.units, allowance: t.allowance });
+const nameOf = (r) =>
+  typeof r?.name === "string" && r.name !== "" ? r.name : "a record without a name";
+
+/** `r` checked against `form`: its row from `read` where it matches, else a row naming why not. */
+function rowOf(form, r, id, name, read) {
+  const { fault } = faultOf(FORMS[form], r);
+  if (fault !== null) return { id, name, invalid: fault, input: null, failed: null, modes: [] };
+  return { id, name, invalid: null, ...read(r) };
+}
+
+// The set's record (`plans.mjs`), one compile per mode and tree.
+const setFacts = (c) => ({
+  stopped: c.stopped,
+  refusal: c.outside,
+  place: c.thrown,
+  analysed: c.analysed,
+  result: c.plan != null,
+});
+const setRow = (r) =>
+  rowOf("set record", r, JSON.stringify([r?.name, r?.key]), nameOf(r), () => ({
+    input: undefined,
+    failed:
+      r.stalled !== undefined || r.uncharged !== undefined
+        ? { reason: r.stalled ?? r.uncharged, bound: r.uncharged !== undefined }
+        : null,
+    modes: (r.modes ?? []).map((m) => ({
+      mode: m.mode,
+      facts: [setFacts(m.base), setFacts(m.head)],
+      apart: partApart(m.base, m.head, "set"),
+      work: [work(m.base), work(m.head)],
+    })),
+  }));
+
+// A package's record (`packages.mjs`): per mode and tree, the core's analysis and the research route's compile.
+const analysisFacts = (a) => ({
+  stopped: a.stopped,
+  refusal: null,
+  place: a.error,
+  analysed: a.analysed,
+  result: a.answers !== undefined,
+});
+// (a route's refusal is its outcome, never also its throw; whether the checker saw the package is its analysis's fact)
+const routeFacts = (route, analysed) => ({
+  stopped: route.stopped,
+  refusal: route.outside,
+  place: route.outside === null ? route.error : null,
+  analysed,
+  result: route.plan !== null,
+});
+const packageRow = (r) =>
+  rowOf(
+    "package record",
+    r,
+    JSON.stringify([r?.root, r?.name]),
+    r?.root === 0 || !Number.isInteger(r?.root) ? nameOf(r) : `${nameOf(r)} (folder ${r.root + 1})`,
+    () => ({
+      input: r.input,
+      failed:
+        r.incomplete === undefined
+          ? null
+          : { reason: r.incomplete, bound: r.incomplete.startsWith("safety net") },
+      modes: (r.modes ?? []).map((m) => ({
+        mode: m.mode,
+        facts: [analysisFacts(m.base.analysis), analysisFacts(m.head.analysis)],
+        apart: partApart(m.base.analysis, m.head.analysis, "analysis"),
+        route: {
+          facts: [
+            routeFacts(m.base.route, m.base.analysis.analysed),
+            routeFacts(m.head.route, m.head.analysis.analysed),
+          ],
+          apart: partApart(m.base.route, m.head.route, "route"),
+        },
+        work: [work(m.base.analysis), work(m.head.analysis)],
+      })),
+    }),
+  );
+
+export function readSet(file, admit = () => undefined) {
+  const read = decode(file, "set");
+  if (read.fault !== undefined) throw new Error(read.why);
+  const fault = admit(read.header);
+  if (fault !== undefined) throw new Error(fault);
+  return read.rows.map(setRow);
+}
+/** A package shard's records (`packages.jsonl`) as the table. */
+export const readPackages = (file) => linesOf(file).map(packageRow);

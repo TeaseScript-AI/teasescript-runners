@@ -1,0 +1,572 @@
+import type {
+  PartCheckPlan,
+  PlanSourceLocation,
+  TypeCheckPlan,
+  TypePlan,
+} from "../../plan/model.js";
+import type { SourceSpan } from "../../source.js";
+import {
+  booleanFromText,
+  describeConversionResult,
+  numberFromText,
+  withoutNegativeZero,
+  type ValueConversion,
+} from "../../conversions.js";
+import { formatAngle } from "../../angle.js";
+import { formatDuration } from "../../duration.js";
+import { RuntimeFault } from "../errors.js";
+import { messageText } from "./text-length.js";
+import { quotedText } from "./value-text.js";
+import type {
+  SerializableRuntimeDict,
+  SerializableRuntimeList,
+  SerializableRuntimeObject,
+  SerializableRuntimeSet,
+  SerializableRuntimeValue,
+} from "../../values/value-shapes.js";
+import {
+  isAngle,
+  isAnyDuration,
+  isDict,
+  isList,
+  isObject,
+  isSet,
+} from "../../values/value-predicates.js";
+import { describeValue, VALUE_KINDS } from "../../values/value-kinds.js";
+import { ROUND_COUNT_FIX } from "../../loop-rules.js";
+import type { FieldPath, FieldStep, MissingField } from "./expected-reading.js";
+import { copySpan } from "../../plan/source-location.js";
+
+type Span = SourceSpan | PlanSourceLocation;
+
+/** A value that holds no other values, which both forms of a value hold alike: a scalar or a leaf record. */
+type TypeLeaf = Exclude<
+  SerializableRuntimeValue,
+  | SerializableRuntimeList
+  | SerializableRuntimeSet
+  | SerializableRuntimeObject
+  | SerializableRuntimeDict
+>;
+
+/**
+ * A value as a type check reads it: a list's or set's items, a dict's entries or an object's properties, or a leaf. Each
+ * form of a value gives its own (`canonicalParts`; a native value's in `native/values/type-checks.ts`), and one matcher
+ * checks both.
+ */
+export type TypeParts<V> =
+  | { readonly kind: "list" | "set"; readonly items: Iterable<V> }
+  | { readonly kind: "dict"; readonly entries: Iterable<readonly [string, V]> }
+  | { readonly kind: "object"; readonly properties: () => ReadonlyMap<string, V> }
+  | TypeLeaf;
+
+/** The type checks below, of values of one form, each value read through that form's `TypeParts`. */
+export interface TypeChecks<V> {
+  readonly assertValueType: (value: V, check: TypeCheckPlan, span: Span) => void;
+  readonly assertPartType: (value: V, check: TypeCheckPlan, span: Span) => void;
+  readonly assertPartChecks: (value: V, checks: readonly PartCheckPlan[], span: Span) => void;
+  readonly assertFallbackType: (value: V, check: TypeCheckPlan, span: Span) => void;
+  readonly matchesValueType: (value: V, type: TypePlan) => boolean;
+}
+
+/**
+ * The type checks of values that `parts` reads, which gives a scalar back as it is: a fallback's `null`, the fix hint
+ * and a nested number's wording read the value itself.
+ */
+export function typeChecks<V>(parts: (value: V) => TypeParts<V>): TypeChecks<V> {
+  return {
+    assertValueType: (value, check, span) => checkValueType(parts, value, check, span, true),
+    assertPartType: (value, check, span) => checkValueType(parts, value, check, span, false),
+    assertPartChecks: (value, checks, span) => checkParts(parts, value, checks, span),
+    assertFallbackType: (value, check, span) => {
+      if (value !== null) checkValueType(parts, value, check, span, true);
+    },
+    matchesValueType: (value, type) => findTypeMismatch(parts, value, type) === null,
+  };
+}
+
+/** A canonical value as a type check reads it: a list and a set as they are, an object's properties named once. */
+function canonicalParts(value: SerializableRuntimeValue): TypeParts<SerializableRuntimeValue> {
+  if (isList(value) || isSet(value)) return value;
+  if (isDict(value)) return { kind: "dict", entries: entryPairs(value) };
+  if (isObject(value))
+    return {
+      kind: "object",
+      properties: () =>
+        new Map(value.properties.map((property) => [property.name, property.value])),
+    };
+  return value;
+}
+
+function* entryPairs(
+  dict: SerializableRuntimeDict,
+): Generator<readonly [string, SerializableRuntimeValue]> {
+  for (const entry of dict.entries) yield [entry.key, entry.value];
+}
+
+const CANONICAL = typeChecks(canonicalParts);
+
+/**
+ * Checks that a value the compiler could not know fits the type of the place that receives it (ADR 0021 rule 1.7);
+ * a value that does not fit fails with `TSR058`, which names the place and the part that does not fit.
+ */
+export function assertValueType(
+  value: SerializableRuntimeValue,
+  check: TypeCheckPlan,
+  span: Span,
+): void {
+  CANONICAL.assertValueType(value, check, span);
+}
+
+/**
+ * `assertValueType` for a part of a checked value, such as a part a store's plan names or an element `addAll` adds: its
+ * sentence gives no fix hint, since the check cannot tell a part written in the source from one of outside data (#1683,
+ * #5281).
+ */
+export function assertPartType(
+  value: SerializableRuntimeValue,
+  check: TypeCheckPlan,
+  span: Span,
+): void {
+  CANONICAL.assertPartType(value, check, span);
+}
+
+/**
+ * `assertValueType`'s check, with its fix hint only where the value that does not fit is the checked expression's own
+ * (`expression`, and no path below it), the one place a hint is sure to apply (#1683).
+ */
+function checkValueType<V>(
+  parts: (value: V) => TypeParts<V>,
+  value: V,
+  check: TypeCheckPlan,
+  span: Span,
+  expression: boolean,
+): void {
+  const mismatch = findTypeMismatch(parts, value, check.type);
+  if (mismatch === null) return;
+  const taken =
+    mismatch.path === ""
+      ? describeShownParts(parts(value))
+      : `${describeParts(parts(value))} with ${typeof mismatch.value === "number" ? `${describeValue(mismatch.value)} ` : ""}${describeShownParts(parts(mismatch.value))} at ${mismatch.path}`;
+  const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
+  throw new RuntimeFault(
+    "TSR058",
+    `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`,
+    copySpan(span),
+  );
+}
+
+/**
+ * Checks the parts of a stored value its store's plan names (`PartCheckPlan`, #1224): each part's path followed through
+ * `value`, a property where an object has it and every element of a list or set or value of a dict, and each value it
+ * reaches checked by `assertPartType`, in order; a value without the part passes.
+ */
+function checkParts<V>(
+  parts: (value: V) => TypeParts<V>,
+  value: V,
+  checks: readonly PartCheckPlan[],
+  span: Span,
+): void {
+  // (each object's properties by name, read once for every part that steps into it: no search per part)
+  const named = new Map<V, ReadonlyMap<string, V>>();
+  for (const check of checks) {
+    let reached: V[] = [value];
+    for (const step of check.path) {
+      const next: V[] = [];
+      for (const at of reached) {
+        const read = parts(at);
+        if (isTypeLeaf(read)) continue;
+        if ("property" in step) {
+          if (read.kind !== "object") continue;
+          let properties = named.get(at);
+          if (properties === undefined) {
+            properties = read.properties();
+            named.set(at, properties);
+          }
+          const found = properties.get(step.property);
+          if (found !== undefined) next.push(found);
+        } else if (read.kind === "dict") for (const [, part] of read.entries) next.push(part);
+        else if (read.kind !== "object") for (const item of read.items) next.push(item);
+      }
+      reached = next;
+    }
+    for (const part of reached) checkValueType(parts, part, check, span, false);
+  }
+}
+
+/**
+ * Checks a selected fallback or default (ADR 0021 rule 7.1, `BinaryExpressionPlan.fallbackCheck`): `null` always passes;
+ * any other value is checked as `assertValueType` checks it.
+ */
+export function assertFallbackType(
+  value: SerializableRuntimeValue,
+  check: TypeCheckPlan,
+  span: Span,
+): void {
+  CANONICAL.assertFallbackType(value, check, span);
+}
+
+/**
+ * A value as a message shows it: text, a number, true or false, or a duration or an angle with its bounded value, such
+ * as `text (string) "3"`, and any other value by its kind.
+ */
+export function describeShownValue(value: SerializableRuntimeValue): string {
+  if (typeof value === "string") return `text (string) ${quotedText(messageText(value))}`;
+  if (typeof value === "number") return String(withoutNegativeZero(value));
+  if (typeof value === "boolean") return `${value} (boolean)`;
+  if (isAnyDuration(value)) return formatDuration(value);
+  if (isAngle(value)) return formatAngle(value);
+  return describeValue(value);
+}
+
+/** `describeValue` of a value as `TypeParts` read it. */
+function describeParts<V>(read: TypeParts<V>): string {
+  return isTypeLeaf(read) ? describeValue(read) : VALUE_KINDS[read.kind].description;
+}
+
+/** `describeShownValue` of a value as `TypeParts` read it. */
+function describeShownParts<V>(read: TypeParts<V>): string {
+  return isTypeLeaf(read) ? describeShownValue(read) : VALUE_KINDS[read.kind].description;
+}
+
+/** Whether `read` is a leaf: neither a list, set, dict nor object (which no leaf record's kind names). */
+function isTypeLeaf<V>(read: TypeParts<V>): read is TypeLeaf {
+  if (typeof read !== "object" || read === null) return true;
+  return !(
+    read.kind === "list" ||
+    read.kind === "set" ||
+    read.kind === "dict" ||
+    read.kind === "object"
+  );
+}
+
+/**
+ * That a conversion cannot convert `value`, and for text why (V30 §13, §35): the compile error for text the compiler can
+ * see, and the start of the runtime error, which goes on with what to do.
+ */
+export function cannotConvert(
+  name: string,
+  conversion: ValueConversion,
+  value: SerializableRuntimeValue,
+): string {
+  const problem = typeof value === "string" ? (conversion.textProblem(value) ?? "") : "";
+  return `${name}(...) cannot convert ${describeShownValue(value)} to ${describeConversionResult(conversion.result)}${problem}.`;
+}
+
+/** A value where a message lists the texts it accepts: text as it is quoted, and any other value as `describeShownValue`. */
+export function shownChoice(value: SerializableRuntimeValue): string {
+  return typeof value === "string" ? quotedText(messageText(value)) : describeShownValue(value);
+}
+
+/** How to make a checked expression's value fit: round a fraction, convert text, or check for null. */
+function typeFix<V>({ value, type }: TypeMismatch<V>): string {
+  const kinds = new Set(
+    type.kind === "union" ? type.members.map((member) => member.kind) : [type.kind],
+  );
+  if (value === null) return " Check that the value is not null first.";
+  if (typeof value === "number" && kinds.has("integer") && !kinds.has("number"))
+    return ROUND_COUNT_FIX;
+  if (typeof value === "string") {
+    if ((kinds.has("integer") || kinds.has("number")) && numberFromText(value) !== undefined)
+      return ` Convert the text with the ${kinds.has("number") ? "toNumber" : "toInteger"} function.`;
+    if (kinds.has("boolean") && booleanFromText(value) !== undefined)
+      return " Convert the text with the toBoolean function.";
+  }
+  if ((typeof value === "number" || typeof value === "boolean") && kinds.has("string"))
+    return " To use the value as text, put the value into a text with interpolation.";
+  return "";
+}
+
+/** Whether a value fits a type: the answer of `value is T`, by the same matcher as the runtime type checks. */
+export function matchesValueType(value: SerializableRuntimeValue, type: TypePlan): boolean {
+  return CANONICAL.matchesValueType(value, type);
+}
+
+/**
+ * The developer warning for a stored value that does not fit the type a `load` reads it as, which the load ignores
+ * (V30 §25), or `null` when the value fits.
+ */
+export function storedValueMismatch(
+  key: string,
+  value: SerializableRuntimeValue,
+  type: TypePlan,
+): string | null {
+  const mismatch = findTypeMismatch(canonicalParts, value, type);
+  if (mismatch === null) return null;
+  const saved =
+    mismatch.path === ""
+      ? `is ${describeValue(value)}`
+      : `has ${describeValue(mismatch.value)} at ${mismatch.path}`;
+  return `Storage key ${JSON.stringify(key)} is loaded as ${describeType(type)} here, but the saved value ${saved}. This load uses its default, and the saved value is kept.`;
+}
+
+/** A path from the value read as the warnings show it: `items[0].amount`, `["a"].n`. */
+function fieldPathText(field: MissingField): string {
+  const steps: FieldStep[] = [];
+  for (let link: FieldPath | null = field.path; link !== null; link = link.up)
+    steps.push(link.step);
+  let text = "";
+  for (const step of steps.reverse())
+    text +=
+      typeof step === "string"
+        ? `${text === "" ? "" : "."}${step}`
+        : typeof step === "number"
+          ? `[${step}]`
+          : `[${JSON.stringify(messageText(step.key))}]`;
+  return text;
+}
+
+/**
+ * The developer warning `TSW016` for a part of a stored value that a load takes from its default, a field missing or
+ * of another type, or an element of another kind; or for a field of another type its default's record omits, which the
+ * load keeps (V30 §25, `StorageLoadExpressionPlan.repair`).
+ */
+export function storedFieldMismatch(key: string, field: MissingField): string {
+  const name = fieldPathText(field);
+  const saved =
+    field.found === undefined ? `has no '${name}'` : `has ${describeValue(field.found)} there`;
+  if (field.omitted === true)
+    return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. Its default has no '${name}', so this load keeps the saved one.`;
+  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. This load takes '${name}' from its default, and the saved value is kept.`;
+}
+
+/** The developer warning `TSW016` for a load whose default has nothing for a part that needs it (#5087). */
+export function storedAbandonedReading(key: string, field: MissingField): string {
+  const name = fieldPathText(field);
+  const saved =
+    field.found === undefined ? `has no '${name}'` : `has ${describeValue(field.found)} there`;
+  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
+}
+
+/** The developer warning `TSW020` for JSON of another kind than `fromJson` reads it as, which gives its default. */
+export function jsonKindMismatch(value: SerializableRuntimeValue, type: TypePlan): string {
+  const mismatch = findTypeMismatch(canonicalParts, value, type);
+  const found =
+    mismatch === null || mismatch.path === ""
+      ? `it is ${describeValue(value)}`
+      : `it has ${describeValue(mismatch.value)} at '${mismatch.path}'`;
+  return `'fromJson(...)' reads this JSON as ${describeType(type)}, but ${found}, so the call gives its default.`;
+}
+
+/**
+ * The developer warning `TSW020` for a part of JSON that `fromJson` takes from its default: a field missing or of
+ * another type, or an element of another kind; or for a field of another type its default's record omits, which the
+ * call leaves out.
+ */
+export function jsonFieldMismatch(field: MissingField): string {
+  const name = fieldPathText(field);
+  const found =
+    field.found === undefined ? `the JSON has no '${name}'` : `it is ${describeValue(field.found)}`;
+  if (field.omitted === true)
+    return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found}. Its default has no '${name}', so the call leaves it out.`;
+  return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found}, so the call takes '${name}' from its default.`;
+}
+
+/** The developer warning `TSW020` for JSON whose default has nothing for a part that needs it (#5087). */
+export function jsonAbandonedReading(field: MissingField): string {
+  const name = fieldPathText(field);
+  const found =
+    field.found === undefined ? `the JSON has no '${name}'` : `it is ${describeValue(field.found)}`;
+  return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found} and the default has nothing to take it from, so the call gives its default.`;
+}
+
+interface TypeMismatch<V> {
+  readonly value: V;
+  readonly type: TypePlan;
+  /** The path from the checked value to the part that does not fit, such as `[2].locked`; empty for the value. */
+  readonly path: string;
+}
+
+interface MatchFrame<V> {
+  readonly value: V;
+  readonly type: TypePlan;
+  /** The step from the enclosing value, such as `[2]` or `.locked`; empty for a union member. */
+  readonly step: string;
+  /** The next element, property, or union member to check. */
+  next: number;
+  /** For a list or set type, the value's items not checked yet. */
+  items: Iterator<V> | null;
+  /** For a dict type, the value's entries not checked yet. */
+  entries: Iterator<readonly [string, V]> | null;
+  /** For an object type, the value's properties by name. */
+  properties: ReadonlyMap<string, V> | null;
+}
+
+/**
+ * The part of `value` that does not fit `type`, or `null` when it fits (ADR 0021 rule 4.2): `integer` is a whole
+ * number, `number` includes integers, a collection type checks every element or dict value, so an empty collection
+ * fits, and an object type checks each listed property that the value has. A part that fits no member of a union is
+ * reported at the union. The test has no side effects, and deep values are checked without native recursion.
+ */
+function findTypeMismatch<V>(
+  parts: (value: V) => TypeParts<V>,
+  value: V,
+  type: TypePlan,
+): TypeMismatch<V> | null {
+  const frames: MatchFrame<V>[] = [matchFrame(value, type, "")];
+  // A part that does not fit inside a union is not a mismatch yet: another member may fit.
+  let unions = type.kind === "union" ? 1 : 0;
+  let fits = true;
+  let mismatch: TypeMismatch<V> | null = null;
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    const result: MatchFrame<V> | boolean = matchStep(parts, frame, fits);
+    if (typeof result !== "boolean") {
+      frames.push(result);
+      if (result.type.kind === "union") unions += 1;
+      continue;
+    }
+    fits = result;
+    if (frame.type.kind === "union") unions -= 1;
+    if (!fits && unions === 0 && mismatch === null)
+      mismatch = {
+        value: frame.value,
+        type: frame.type,
+        path: frames.map((outer) => outer.step).join(""),
+      };
+    frames.pop();
+  }
+  return fits ? null : mismatch;
+}
+
+function matchFrame<V>(value: V, type: TypePlan, step: string): MatchFrame<V> {
+  return { value, type, step, next: 0, items: null, entries: null, properties: null };
+}
+
+/** The next part of `frame` to check, or its result; `fits` is the result of the part checked last. */
+function matchStep<V>(
+  parts: (value: V) => TypeParts<V>,
+  frame: MatchFrame<V>,
+  fits: boolean,
+): MatchFrame<V> | boolean {
+  const { value, type } = frame;
+  switch (type.kind) {
+    case "union":
+      if (frame.next > 0 && fits) return true;
+      if (frame.next === type.members.length) return false;
+      return matchFrame(value, type.members[frame.next++]!, "");
+    case "list":
+    case "set": {
+      if (frame.next > 0 && !fits) return false;
+      if (frame.items === null) {
+        const read = parts(value);
+        if (isTypeLeaf(read) || read.kind !== type.kind || !("items" in read)) return false;
+        frame.items = read.items[Symbol.iterator]();
+      }
+      if (type.element === null) return true;
+      const item = frame.items.next();
+      if (item.done === true) return true;
+      const index = frame.next++;
+      return matchFrame(item.value, type.element, `[${index}]`);
+    }
+    case "dict": {
+      if (frame.next > 0 && !fits) return false;
+      if (frame.entries === null) {
+        const read = parts(value);
+        if (isTypeLeaf(read) || read.kind !== "dict") return false;
+        frame.entries = read.entries[Symbol.iterator]();
+      }
+      if (type.element === null) return true;
+      const entry = frame.entries.next();
+      if (entry.done === true) return true;
+      frame.next += 1;
+      const [key, part] = entry.value;
+      return matchFrame(part, type.element, `[${JSON.stringify(messageText(key))}]`);
+    }
+    case "object": {
+      if (frame.next > 0 && !fits) return false;
+      if (frame.properties === null) {
+        const read = parts(value);
+        if (isTypeLeaf(read) || read.kind !== "object") return false;
+        if (type.properties.length === 0) return true;
+        frame.properties = read.properties();
+      }
+      while (frame.next < type.properties.length) {
+        const property = type.properties[frame.next++]!;
+        const nested = frame.properties.get(property.name);
+        if (nested !== undefined) return matchFrame(nested, property.type, `.${property.name}`);
+      }
+      return true;
+    }
+    case "never":
+      // No value fits, so a list of it is only ever empty, as for an element both list types share.
+      return false;
+    default: {
+      const read = parts(value);
+      return isTypeLeaf(read) && VALUE_KINDS[type.kind].is(read);
+    }
+  }
+}
+
+/** A plain-language description of the values of `type`, in the compiler's wording. */
+export function describeType(type: TypePlan): string {
+  // A union's members are described one after another; nested unions only add members.
+  const descriptions: string[] = [];
+  const pending: TypePlan[] = [type];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current.kind === "union") {
+      for (let index = current.members.length - 1; index >= 0; index -= 1)
+        pending.push(current.members[index]!);
+    } else if (current.kind === "list" || current.kind === "set" || current.kind === "dict") {
+      descriptions.push(
+        current.element === null ? `a ${current.kind}` : `a ${current.kind} (${typeName(current)})`,
+      );
+    } else {
+      descriptions.push(
+        current.kind === "never" ? "no value" : VALUE_KINDS[current.kind].description,
+      );
+    }
+  }
+  return descriptions.join(" or ");
+}
+
+/** The type as an annotation writes it, such as `integer[]` or `string?`, built without native recursion. */
+function typeName(type: TypePlan): string {
+  const frames: { readonly type: TypePlan; readonly names: string[] }[] = [{ type, names: [] }];
+  let name = "";
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    const parts = typeParts(frame.type);
+    if (frame.names.length < parts.length) {
+      frames.push({ type: parts[frame.names.length]!, names: [] });
+      continue;
+    }
+    name = joinTypeName(frame.type, frame.names);
+    frames.pop();
+    frames[frames.length - 1]?.names.push(name);
+  }
+  return name;
+}
+
+function typeParts(type: TypePlan): readonly TypePlan[] {
+  if (type.kind === "union") return type.members;
+  if (
+    (type.kind === "list" || type.kind === "set" || type.kind === "dict") &&
+    type.element !== null
+  )
+    return [type.element];
+  return [];
+}
+
+function joinTypeName(type: TypePlan, names: readonly string[]): string {
+  switch (type.kind) {
+    case "list":
+    case "set":
+    case "dict": {
+      const element = names[0];
+      if (element === undefined) return type.kind;
+      const written = element.includes(" | ") ? `(${element})` : element;
+      return type.kind === "list" ? `${written}[]` : `${written} ${type.kind}`;
+    }
+    case "union": {
+      const nonNull = names.filter((_, index) => type.members[index]!.kind !== "null");
+      return nonNull.length === 1 && names.length === 2 ? `${nonNull[0]}?` : names.join(" | ");
+    }
+    default:
+      return type.kind;
+  }
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

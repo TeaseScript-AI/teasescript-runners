@@ -1,0 +1,3 @@
+call "pick-*.tease"
+call "b.tease"
+end

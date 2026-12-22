@@ -1,0 +1,7 @@
+// The browser smoke's two skips (`tools/player-smoke/scenarios/pacing.mjs`, #3089): a press on each gated message skips
+// it, and Proceed then stands where they were.
+say skippable "First message", 10 min
+say skippable "Another message", 10 min
+showButton "Proceed"
+say "Accepted", instant
+exit

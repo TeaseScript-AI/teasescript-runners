@@ -1,0 +1,13 @@
+speaker dom {}
+speaker ana {}
+speaker ana
+let h = "Your name"
+let p = "Ada"
+let k = 2
+let blank = "  "
+let a = askText as dom("Name?", hint: h, prefill: p)
+let n = askInteger("How many?", hint: h, prefill: k)
+let d = askDate("When?", hint: h)
+let s = askPassword("Secret?", hint: h)
+let b = askText("Again?", prefill: blank)
+exit

@@ -1,0 +1,421 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/media.test.js, after a build","commit":"c363fdb7fb23b3e5dd00f267c5614443abe84355","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a stopped play plays as its row states, plainly and saved, restored and forked at every stop, and a negative start fails at its operand": [
+{"source": "fixture:media-stop", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":38,"line":0,"column":38}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"mediaPlayback","actionId":2,"owningInstruction":0,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":38,"line":0,"column":38}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"mediaPlayback","actionId":2,"owningInstruction":0,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 3,
+"nextMediaId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":38,"line":0,"column":38}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":4,"action":{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":47,"line":1,"column":8},"end":{"offset":77,"line":1,"column":38}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"mediaPlayback","actionId":4,"owningInstruction":3,"createdAtMs":0,"mediaId":2,"until":"loaded","requestEventSequence":5},"span":{"start":{"offset":47,"line":1,"column":8},"end":{"offset":77,"line":1,"column":38}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"mediaPlayback","actionId":4,"owningInstruction":3,"createdAtMs":0,"mediaId":2,"until":"loaded","requestEventSequence":5},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 5,
+"nextMediaId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":2,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":4,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":2,"owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0},"span":{"start":{"offset":47,"line":1,"column":8},"end":{"offset":77,"line":1,"column":38}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":4,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":2,"owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":7,"action":{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":90,"line":2,"column":12},"end":{"offset":117,"line":2,"column":39}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"mediaPlayback","actionId":6,"owningInstruction":6,"createdAtMs":0,"mediaId":3,"until":"loaded","requestEventSequence":8},"span":{"start":{"offset":90,"line":2,"column":12},"end":{"offset":117,"line":2,"column":39}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"mediaPlayback","actionId":6,"owningInstruction":6,"createdAtMs":0,"mediaId":3,"until":"loaded","requestEventSequence":8},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 7,
+"nextMediaId": 4,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":3,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":6,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":3,"owningInstruction":6,"requestEventSequence":8,"completionEventSequence":9,"completedAtMs":0},"span":{"start":{"offset":90,"line":2,"column":12},"end":{"offset":117,"line":2,"column":39}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":6,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":3,"owningInstruction":6,"requestEventSequence":8,"completionEventSequence":9,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":10,"action":{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":129,"line":3,"column":11},"end":{"offset":162,"line":3,"column":44}}},
+{"kind":"actionRequested","sequence":11,"action":{"kind":"mediaPlayback","actionId":8,"owningInstruction":9,"createdAtMs":0,"mediaId":4,"until":"loaded","requestEventSequence":11},"span":{"start":{"offset":129,"line":3,"column":11},"end":{"offset":162,"line":3,"column":44}}}
+], "changed": {
+"nextEventSequence": 12,
+"foregroundAction": {"kind":"mediaPlayback","actionId":8,"owningInstruction":9,"createdAtMs":0,"mediaId":4,"until":"loaded","requestEventSequence":11},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 9,
+"nextMediaId": 5,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":4,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":8,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":4,"owningInstruction":9,"requestEventSequence":11,"completionEventSequence":12,"completedAtMs":0},"span":{"start":{"offset":129,"line":3,"column":11},"end":{"offset":162,"line":3,"column":44}}}
+], "changed": {
+"nextEventSequence": 13,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":8,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":4,"owningInstruction":9,"requestEventSequence":11,"completionEventSequence":12,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":13,"action":{"kind":"delay","actionId":9,"owningInstruction":13,"createdAtMs":0,"deadlineMs":20000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":13},"span":{"start":{"offset":173,"line":5,"column":0},"end":{"offset":182,"line":5,"column":9}}}
+], "changed": {
+"nextEventSequence": 14,
+"foregroundAction": {"kind":"delay","actionId":9,"owningInstruction":13,"createdAtMs":0,"deadlineMs":20000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":13},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"paused","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":2,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":5,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":7,"media":{"mediaId":3,"media":"audio","source":"short.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"nextActionId": 10,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":20000,"reports":[{"mediaId":1,"segment":1,"progressMs":20000},{"mediaId":3,"segment":1,"progressMs":10000},{"mediaId":4,"segment":1,"progressMs":20000}]}, "outcome": {"kind":"observed","currentSessionTimeMs":20000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":14,"settlement":{"actionId":5,"actionKind":"media","settlementKind":"finished","mediaId":3,"owningInstruction":6,"requestEventSequence":7,"completionEventSequence":14,"completedAtMs":20000},"span":{"start":{"offset":90,"line":2,"column":12},"end":{"offset":117,"line":2,"column":39}}},
+{"kind":"actionCompleted","sequence":15,"settlement":{"actionId":9,"actionKind":"delay","settlementKind":"completed","owningInstruction":13,"requestEventSequence":13,"completionEventSequence":15,"deadlineMs":20000,"completedAtMs":20000},"span":{"start":{"offset":173,"line":5,"column":0},"end":{"offset":182,"line":5,"column":9}}}
+], "changed": {
+"nextEventSequence": 16,
+"currentSessionTimeMs": 20000,
+"observedSessionTimeMs": 20000,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"a.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":20000,"progressMs":20000}]}},{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"b.mp3","state":"paused","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":2,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":20000,"progressMs":20000}]}}],
+"lastSettlement": {"actionId":9,"actionKind":"delay","settlementKind":"completed","owningInstruction":13,"requestEventSequence":13,"completionEventSequence":15,"deadlineMs":20000,"completedAtMs":20000},
+"settledMedia": [{"mediaId":3,"source":"short.mp3","state":"finished","durationMs":10000,"volume":1,"positionMs":10000,"elapsedMs":10000}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":16,"settlement":{"actionId":1,"actionKind":"media","settlementKind":"stopped","mediaId":1,"owningInstruction":0,"requestEventSequence":1,"completionEventSequence":16,"completedAtMs":20000},"span":{"start":{"offset":183,"line":6,"column":0},"end":{"offset":192,"line":6,"column":9}}},
+{"kind":"actionCompleted","sequence":17,"settlement":{"actionId":3,"actionKind":"media","settlementKind":"stopped","mediaId":2,"owningInstruction":3,"requestEventSequence":4,"completionEventSequence":17,"completedAtMs":20000},"span":{"start":{"offset":183,"line":6,"column":0},"end":{"offset":192,"line":6,"column":9}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":18,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"stopped stopped finished running","spans":[],"ending":""}]}],"visibleText":"stopped stopped finished running"},"text":"stopped stopped finished running","span":{"start":{"offset":193,"line":7,"column":0},"end":{"offset":249,"line":7,"column":56}}},
+{"kind":"actionRequested","sequence":19,"action":{"kind":"chatPacingGate","actionId":10,"owningInstruction":15,"createdAtMs":20000,"deadlineMs":22700,"skippable":true,"requestEventSequence":19},"span":{"start":{"offset":193,"line":7,"column":0},"end":{"offset":249,"line":7,"column":56}}}
+], "changed": {
+"nextEventSequence": 20,
+"foregroundAction": {"kind":"chatPacingGate","actionId":10,"owningInstruction":15,"createdAtMs":20000,"deadlineMs":22700,"skippable":true,"requestEventSequence":19},
+"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":20000,"progressMs":20000}]}}],
+"nextActionId": 11,
+"settledMedia": [{"mediaId":3,"source":"short.mp3","state":"finished","durationMs":10000,"volume":1,"positionMs":10000,"elapsedMs":10000},{"mediaId":1,"source":"a.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":20000},{"mediaId":2,"source":"b.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":0}],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":22700,"reports":[{"mediaId":4,"segment":1,"progressMs":22700}]}, "outcome": {"kind":"observed","currentSessionTimeMs":22700}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":20,"settlement":{"actionId":10,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":15,"requestEventSequence":19,"completionEventSequence":20,"deadlineMs":22700,"completedAtMs":22700},"span":{"start":{"offset":193,"line":7,"column":0},"end":{"offset":249,"line":7,"column":56}}}
+], "changed": {
+"nextEventSequence": 21,
+"currentSessionTimeMs": 22700,
+"observedSessionTimeMs": 22700,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":20000,"progressMs":20000},{"atMs":22700,"progressMs":22700}]}}],
+"lastSettlement": {"actionId":10,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":15,"requestEventSequence":19,"completionEventSequence":20,"deadlineMs":22700,"completedAtMs":22700},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":21,"settlement":{"actionId":7,"actionKind":"media","settlementKind":"stopped","mediaId":4,"owningInstruction":9,"requestEventSequence":10,"completionEventSequence":21,"completedAtMs":22700},"span":{"start":{"offset":250,"line":8,"column":0},"end":{"offset":270,"line":8,"column":20}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":22,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"stopped","spans":[],"ending":""}]}],"visibleText":"stopped"},"text":"stopped","span":{"start":{"offset":271,"line":9,"column":0},"end":{"offset":290,"line":9,"column":19}}},
+{"kind":"actionRequested","sequence":23,"action":{"kind":"chatPacingGate","actionId":11,"owningInstruction":17,"createdAtMs":22700,"deadlineMs":24500,"skippable":true,"requestEventSequence":23},"span":{"start":{"offset":271,"line":9,"column":0},"end":{"offset":290,"line":9,"column":19}}}
+], "changed": {
+"nextEventSequence": 24,
+"foregroundAction": {"kind":"chatPacingGate","actionId":11,"owningInstruction":17,"createdAtMs":22700,"deadlineMs":24500,"skippable":true,"requestEventSequence":23},
+"backgroundActions": [],
+"nextActionId": 12,
+"stageImage": "room.png",
+"settledMedia": [{"mediaId":3,"source":"short.mp3","state":"finished","durationMs":10000,"volume":1,"positionMs":10000,"elapsedMs":10000},{"mediaId":1,"source":"a.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":20000},{"mediaId":2,"source":"b.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":0},{"mediaId":4,"source":"film.mp4","state":"stopped","durationMs":10000,"volume":1,"positionMs":2700,"elapsedMs":22700}],
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":24500,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":24500}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":24,"settlement":{"actionId":11,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":23,"completionEventSequence":24,"deadlineMs":24500,"completedAtMs":24500},"span":{"start":{"offset":271,"line":9,"column":0},"end":{"offset":290,"line":9,"column":19}}}
+], "changed": {
+"nextEventSequence": 25,
+"currentSessionTimeMs": 24500,
+"observedSessionTimeMs": 24500,
+"foregroundAction": null,
+"lastSettlement": {"actionId":11,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":17,"requestEventSequence":23,"completionEventSequence":24,"deadlineMs":24500,"completedAtMs":24500},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":25,"span":{"start":{"offset":291,"line":10,"column":0},"end":{"offset":295,"line":10,"column":4}}}
+], "changed": {
+"nextEventSequence": 26,
+"status": "halted"
+}}
+], "variables": [{"name":"a","value":{"kind":"mediaHandle","mediaId":1}},{"name":"b","value":{"kind":"mediaHandle","mediaId":2}},{"name":"short","value":{"kind":"mediaHandle","mediaId":3}},{"name":"film","value":{"kind":"mediaHandle","mediaId":4}}]}
+],
+"load reports go as their row states: unknown, malformed, accepted, duplicate, failed before load, and early while a run is owed": [
+{"source": "fixture:media-start", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"mediaPlayback","actionId":2,"owningInstruction":5,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"mediaPlayback","actionId":2,"owningInstruction":5,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 3,
+"nextMediaId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":99,"report":{"kind":"loaded","durationMs":5000}}, "outcome": {"kind":"unknownMedia","mediaId":99}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":5,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":5,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"ignored"}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"running","spans":[],"ending":""}]}],"visibleText":"running"},"text":"running","span":{"start":{"offset":110,"line":1,"column":0},"end":{"offset":134,"line":1,"column":24}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"10 seconds","spans":[],"ending":""}]}],"visibleText":"10 seconds"},"text":"10 seconds","span":{"start":{"offset":135,"line":2,"column":0},"end":{"offset":162,"line":2,"column":27}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":6,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}},
+{"kind":"actionRequested","sequence":7,"action":{"kind":"mediaPlayback","actionId":4,"owningInstruction":15,"createdAtMs":0,"mediaId":2,"until":"ended","requestEventSequence":7},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"mediaPlayback","actionId":4,"owningInstruction":15,"createdAtMs":0,"mediaId":2,"until":"ended","requestEventSequence":7},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":6,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 5,
+"nextMediaId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":2,"report":{"kind":"loaded","durationMs":1000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":6,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":true,"durationMs":1000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}]
+}},
+{"operation": {"kind":"observeTime","nowMs":500,"reports":[{"mediaId":2,"segment":1,"progressMs":500}]}, "outcome": {"kind":"observed","currentSessionTimeMs":500}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 500,
+"observedSessionTimeMs": 500,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":6,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":true,"durationMs":1000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":500,"progressMs":500}]}}]
+}},
+{"operation": {"kind":"observeTime","nowMs":1500,"reports":[{"mediaId":2,"segment":1,"progressMs":1500}]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":3,"actionKind":"media","settlementKind":"finished","mediaId":2,"owningInstruction":15,"requestEventSequence":6,"completionEventSequence":8,"completedAtMs":1000},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}},
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":4,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"finished","mediaId":2,"owningInstruction":15,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":1000},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}}
+], "changed": {
+"nextEventSequence": 10,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1500,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":4,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"finished","mediaId":2,"owningInstruction":15,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"failed","message":"gone"}}, "outcome": {"kind":"executionPending","mediaId":1}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":2,"report":{"kind":"loaded","durationMs":1000}}, "outcome": {"kind":"ignored"}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":10,"action":{"kind":"media","actionId":5,"owningInstruction":16,"createdAtMs":1000,"requestEventSequence":10,"media":{"mediaId":3,"media":"audio","source":"","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":195,"line":4,"column":11},"end":{"offset":215,"line":4,"column":31}}},
+{"kind":"developerWarning","sequence":11,"severity":"warning","code":"TSW011","message":"playAudio received null, so nothing plays.","span":{"start":{"offset":195,"line":4,"column":11},"end":{"offset":215,"line":4,"column":31}}},
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":5,"actionKind":"media","settlementKind":"stopped","mediaId":3,"owningInstruction":16,"requestEventSequence":10,"completionEventSequence":12,"completedAtMs":1000},"span":{"start":{"offset":195,"line":4,"column":11},"end":{"offset":215,"line":4,"column":31}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":13,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":216,"line":5,"column":0},"end":{"offset":242,"line":5,"column":26}}},
+{"kind":"actionRequested","sequence":14,"action":{"kind":"media","actionId":6,"owningInstruction":20,"createdAtMs":1000,"requestEventSequence":14,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":254,"line":6,"column":11},"end":{"offset":287,"line":6,"column":44}}},
+{"kind":"actionRequested","sequence":15,"action":{"kind":"mediaPlayback","actionId":7,"owningInstruction":20,"createdAtMs":1000,"mediaId":4,"until":"loaded","requestEventSequence":15},"span":{"start":{"offset":254,"line":6,"column":11},"end":{"offset":287,"line":6,"column":44}}}
+], "changed": {
+"nextEventSequence": 16,
+"currentSessionTimeMs": 1500,
+"foregroundAction": {"kind":"mediaPlayback","actionId":7,"owningInstruction":20,"createdAtMs":1000,"mediaId":4,"until":"loaded","requestEventSequence":15},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":6,"owningInstruction":20,"createdAtMs":1000,"requestEventSequence":14,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 8,
+"settledMedia": [{"mediaId":3,"source":"","state":"stopped","durationMs":null,"volume":1,"positionMs":0,"elapsedMs":0}],
+"nextMediaId": 5,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":4,"report":{"kind":"failed"}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":16,"severity":"warning","code":"TSW013","message":"Media \"film.mp4\" could not be played.","span":{"start":{"offset":254,"line":6,"column":11},"end":{"offset":287,"line":6,"column":44}}},
+{"kind":"actionCompleted","sequence":17,"settlement":{"actionId":6,"actionKind":"media","settlementKind":"stopped","mediaId":4,"owningInstruction":20,"requestEventSequence":14,"completionEventSequence":17,"completedAtMs":1500},"span":{"start":{"offset":254,"line":6,"column":11},"end":{"offset":287,"line":6,"column":44}}},
+{"kind":"actionCompleted","sequence":18,"settlement":{"actionId":7,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"failed","mediaId":4,"owningInstruction":20,"requestEventSequence":15,"completionEventSequence":18,"completedAtMs":1500},"span":{"start":{"offset":254,"line":6,"column":11},"end":{"offset":287,"line":6,"column":44}}}
+], "changed": {
+"nextEventSequence": 19,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}}],
+"lastSettlement": {"actionId":7,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"failed","mediaId":4,"owningInstruction":20,"requestEventSequence":15,"completionEventSequence":18,"completedAtMs":1500},
+"settledMedia": [{"mediaId":3,"source":"","state":"stopped","durationMs":null,"volume":1,"positionMs":0,"elapsedMs":0},{"mediaId":4,"source":"film.mp4","state":"stopped","durationMs":null,"volume":1,"positionMs":0,"elapsedMs":0}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":19,"action":{"kind":"media","actionId":8,"owningInstruction":23,"createdAtMs":1500,"requestEventSequence":19,"media":{"mediaId":5,"media":"video","source":"next.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":299,"line":7,"column":11},"end":{"offset":325,"line":7,"column":37}}},
+{"kind":"actionRequested","sequence":20,"action":{"kind":"mediaPlayback","actionId":9,"owningInstruction":23,"createdAtMs":1500,"mediaId":5,"until":"loaded","requestEventSequence":20},"span":{"start":{"offset":299,"line":7,"column":11},"end":{"offset":325,"line":7,"column":37}}}
+], "changed": {
+"nextEventSequence": 21,
+"foregroundAction": {"kind":"mediaPlayback","actionId":9,"owningInstruction":23,"createdAtMs":1500,"mediaId":5,"until":"loaded","requestEventSequence":20},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":8,"owningInstruction":23,"createdAtMs":1500,"requestEventSequence":19,"media":{"mediaId":5,"media":"video","source":"next.mp4","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 10,
+"nextMediaId": 6,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":5,"report":{"kind":"loaded","durationMs":10000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":21,"settlement":{"actionId":9,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":5,"owningInstruction":23,"requestEventSequence":20,"completionEventSequence":21,"completedAtMs":1500},"span":{"start":{"offset":299,"line":7,"column":11},"end":{"offset":325,"line":7,"column":37}}}
+], "changed": {
+"nextEventSequence": 22,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0}]}},{"kind":"media","actionId":8,"owningInstruction":23,"createdAtMs":1500,"requestEventSequence":19,"media":{"mediaId":5,"media":"video","source":"next.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":1500,"progressMs":0}]}}],
+"lastSettlement": {"actionId":9,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":5,"owningInstruction":23,"requestEventSequence":20,"completionEventSequence":21,"completedAtMs":1500},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":22,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"<media \"film.mp4\", stopped>","spans":[],"ending":""}]}],"visibleText":"<media \"film.mp4\", stopped>"},"text":"<media \"film.mp4\", stopped>","span":{"start":{"offset":326,"line":8,"column":0},"end":{"offset":343,"line":8,"column":17}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":23,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"<media \"next.mp4\", playing at 0 seconds>","spans":[],"ending":""}]}],"visibleText":"<media \"next.mp4\", playing at 0 seconds>"},"text":"<media \"next.mp4\", playing at 0 seconds>","span":{"start":{"offset":344,"line":9,"column":0},"end":{"offset":361,"line":9,"column":17}}},
+{"kind":"exit","sequence":24,"span":{"start":{"offset":362,"line":10,"column":0},"end":{"offset":366,"line":10,"column":4}}}
+], "changed": {
+"nextEventSequence": 25,
+"backgroundActions": [],
+"settledMedia": [{"mediaId":3,"source":"","state":"stopped","durationMs":null,"volume":1,"positionMs":0,"elapsedMs":0},{"mediaId":4,"source":"film.mp4","state":"stopped","durationMs":null,"volume":1,"positionMs":0,"elapsedMs":0},{"mediaId":5,"source":"next.mp4","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":0},{"mediaId":1,"source":"music.mp3","state":"stopped","durationMs":10000,"volume":0.5,"positionMs":1000,"elapsedMs":0}],
+"status": "halted"
+}}
+], "variables": [{"name":"music","value":{"kind":"mediaHandle","mediaId":1}},{"name":"none","value":{"kind":"mediaHandle","mediaId":3}},{"name":"film","value":{"kind":"mediaHandle","mediaId":4}},{"name":"next","value":{"kind":"mediaHandle","mediaId":5}}]}
+],
+"a load that leaves a play's range empty warns and stops it, as its row states": [
+{"source": "fixture:media-start", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"mediaPlayback","actionId":2,"owningInstruction":5,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"mediaPlayback","actionId":2,"owningInstruction":5,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":1000,"endAtMs":4000,"volume":0.5,"repeat":{"kind":"count","passes":2},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":1000,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":1000,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 3,
+"nextMediaId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"loaded","durationMs":500}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW013","message":"Media \"music.mp3\" has no playback range: startAt is not before the end of the source, which lasts 500 milliseconds.","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"media","settlementKind":"stopped","mediaId":1,"owningInstruction":5,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":0},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}},
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"failed","mediaId":1,"owningInstruction":5,"requestEventSequence":2,"completionEventSequence":5,"completedAtMs":0},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":109,"line":0,"column":109}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"backgroundActions": [],
+"lastSettlement": {"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"failed","mediaId":1,"owningInstruction":5,"requestEventSequence":2,"completionEventSequence":5,"completedAtMs":0},
+"settledMedia": [{"mediaId":1,"source":"music.mp3","state":"stopped","durationMs":500,"volume":0.5,"positionMs":1000,"elapsedMs":0}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"stopped","spans":[],"ending":""}]}],"visibleText":"stopped"},"text":"stopped","span":{"start":{"offset":110,"line":1,"column":0},"end":{"offset":134,"line":1,"column":24}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"500 milliseconds","spans":[],"ending":""}]}],"visibleText":"500 milliseconds"},"text":"500 milliseconds","span":{"start":{"offset":135,"line":2,"column":0},"end":{"offset":162,"line":2,"column":27}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":8,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}},
+{"kind":"actionRequested","sequence":9,"action":{"kind":"mediaPlayback","actionId":4,"owningInstruction":15,"createdAtMs":0,"mediaId":2,"until":"ended","requestEventSequence":9},"span":{"start":{"offset":163,"line":3,"column":0},"end":{"offset":183,"line":3,"column":20}}}
+], "changed": {
+"nextEventSequence": 10,
+"foregroundAction": {"kind":"mediaPlayback","actionId":4,"owningInstruction":15,"createdAtMs":0,"mediaId":2,"until":"ended","requestEventSequence":9},
+"backgroundActions": [{"kind":"media","actionId":3,"owningInstruction":15,"createdAtMs":0,"requestEventSequence":8,"media":{"mediaId":2,"media":"audio","source":"bell.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"once"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 5,
+"nextMediaId": 3,
+"status": "waiting"
+}}
+], "variables": [{"name":"music","value":{"kind":"mediaHandle","mediaId":1}}]}
+],
+"observations go as their row states: a malformed batch or time changes nothing, unknown, stale, backward and equal samples, passes skipped to the next wait": [
+{"source": "fixture:media-controls", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":46,"line":0,"column":46}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"mediaPlayback","actionId":2,"owningInstruction":0,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":46,"line":0,"column":46}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"mediaPlayback","actionId":2,"owningInstruction":0,"createdAtMs":0,"mediaId":1,"until":"loaded","requestEventSequence":2},
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":false,"durationMs":null,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":0,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[]}}],
+"nextActionId": 3,
+"nextMediaId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":200,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":200}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 200,
+"observedSessionTimeMs": 200
+}},
+{"operation": {"kind":"reportMediaLoad","mediaId":1,"report":{"kind":"loaded","durationMs":3000}}, "outcome": {"kind":"accepted"}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":200},"span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":46,"line":0,"column":46}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"backgroundActions": [{"kind":"media","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"media":{"mediaId":1,"media":"audio","source":"music.mp3","state":"running","loaded":true,"durationMs":3000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":0,"positionMs":0,"elapsedMs":0,"passesCompleted":0,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":200,"progressMs":0}]}}],
+"lastSettlement": {"actionId":2,"actionKind":"mediaPlayback","settlementKind":"completed","outcome":"loaded","mediaId":1,"owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":200},
+"status": "running"
+}},
+{"operation": {"kind":"observeTime","nowMs":800,"reports":[{"mediaId":1,"segment":0,"progressMs":500},{"mediaId":7,"segment":0,"progressMs":10}]}, "outcome": {"kind":"observed","currentSessionTimeMs":200}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 800
+}},
+{"operation": {"kind":"observeTime","nowMs":900,"reports":[{"mediaId":1,"segment":0,"progressMs":500}]}, "outcome": {"kind":"observed","currentSessionTimeMs":200}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 900
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[{"mediaId":1,"segment":0,"progressMs":300}]}, "outcome": {"kind":"observed","currentSessionTimeMs":200}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 1000
+}},
+{"operation": {"kind":"observeTime","nowMs":25000,"reports":[{"mediaId":1,"segment":5,"progressMs":100}]}, "outcome": {"kind":"observed","currentSessionTimeMs":200}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"observedSessionTimeMs": 25000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":4,"action":{"kind":"delay","actionId":3,"owningInstruction":4,"createdAtMs":200,"deadlineMs":2200,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},"span":{"start":{"offset":65,"line":2,"column":0},"end":{"offset":73,"line":2,"column":8}}},
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":4,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":2200,"completedAtMs":2200},"span":{"start":{"offset":65,"line":2,"column":0},"end":{"offset":73,"line":2,"column":8}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0 seconds","spans":[],"ending":""}]}],"visibleText":"0 seconds"},"text":"0 seconds","span":{"start":{"offset":102,"line":5,"column":0},"end":{"offset":129,"line":5,"column":27}}},
+{"kind":"actionRequested","sequence":7,"action":{"kind":"delay","actionId":4,"owningInstruction":17,"createdAtMs":2200,"deadlineMs":3200,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":7},"span":{"start":{"offset":188,"line":9,"column":0},"end":{"offset":196,"line":9,"column":8}}},
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":17,"requestEventSequence":7,"completionEventSequence":8,"deadlineMs":3200,"completedAtMs":3200},"span":{"start":{"offset":188,"line":9,"column":0},"end":{"offset":196,"line":9,"column":8}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"<media \"music.mp3\", playing at 0 seconds>","spans":[],"ending":""}]}],"visibleText":"<media \"music.mp3\", playing at 0 seconds>"},"text":"<media \"music.mp3\", playing at 0 seconds>","span":{"start":{"offset":197,"line":10,"column":0},"end":{"offset":215,"line":10,"column":18}}},
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":1,"actionKind":"media","settlementKind":"stopped","mediaId":1,"owningInstruction":0,"requestEventSequence":1,"completionEventSequence":10,"completedAtMs":3200},"span":{"start":{"offset":238,"line":12,"column":0},"end":{"offset":251,"line":12,"column":13}}},
+{"kind":"developerWarning","sequence":11,"severity":"warning","code":"TSW010","message":"Media volume has no effect because the media is already stopped.","span":{"start":{"offset":265,"line":14,"column":0},"end":{"offset":277,"line":14,"column":12}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":12,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"stopped","spans":[],"ending":""}]}],"visibleText":"stopped"},"text":"stopped","span":{"start":{"offset":282,"line":15,"column":0},"end":{"offset":306,"line":15,"column":24}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":13,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0 seconds","spans":[],"ending":""}]}],"visibleText":"0 seconds"},"text":"0 seconds","span":{"start":{"offset":307,"line":16,"column":0},"end":{"offset":335,"line":16,"column":28}}},
+{"kind":"exit","sequence":14,"span":{"start":{"offset":336,"line":17,"column":0},"end":{"offset":340,"line":17,"column":4}}}
+], "changed": {
+"nextEventSequence": 15,
+"currentSessionTimeMs": 25000,
+"backgroundActions": [],
+"nextActionId": 5,
+"lastSettlement": {"actionId":4,"actionKind":"delay","settlementKind":"completed","owningInstruction":17,"requestEventSequence":7,"completionEventSequence":8,"deadlineMs":3200,"completedAtMs":3200},
+"settledMedia": [{"mediaId":1,"source":"music.mp3","state":"stopped","durationMs":3000,"volume":0.25,"positionMs":0,"elapsedMs":0}],
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":40000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":40000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 40000,
+"observedSessionTimeMs": 40000
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}}
+], "variables": [{"name":"music","value":{"kind":"mediaHandle","mediaId":1}},{"name":"all","value":{"kind":"list","items":[{"kind":"mediaHandle","mediaId":1}]}}]}
+],
+"a message handle's pause() fails at the call with TSR016": [
+{"source": "fixture:message-pause", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"runIt","callSiteSpan":{"start":{"offset":60,"line":4,"column":0},"end":{"offset":68,"line":4,"column":8}},"returnInstruction":4,"interruption":null}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"hi","spans":[],"ending":""}]}],"visibleText":"hi"},"text":"hi","span":{"start":{"offset":42,"line":3,"column":8},"end":{"offset":59,"line":3,"column":25}}},
+{"kind":"runtimeFailure","sequence":2,"code":"TSR016","message":"Message handles have no method 'pause'. Use remove(), or change the message with its text property.","path":"main.tease","span":{"start":{"offset":22,"line":1,"column":2},"end":{"offset":31,"line":1,"column":11}}}
+], "changed": {
+"nextEventSequence": 3,
+"liveMessages": [{"messageId":1,"sourceText":"hi"}],
+"status": "failed",
+"failure": {"code":"TSR016","message":"Message handles have no method 'pause'. Use remove(), or change the message with its text property.","path":"main.tease","span":{"start":{"offset":22,"line":1,"column":2},"end":{"offset":31,"line":1,"column":11}}}
+}}
+], "variables": [{"name":"m","value":{"kind":"messageHandle","messageId":1}}]}
+]
+}
+}

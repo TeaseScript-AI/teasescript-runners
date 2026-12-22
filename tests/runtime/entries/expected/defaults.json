@@ -1,0 +1,82 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/defaults.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":"[1, 2]"},{"name":"hostOther","value":"none"}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"fromJson gives the JSON that reads whole, and its default for text that is no JSON, as today's": [
+{"source": "say fromJson(hostValue, default: hostOther, files: false), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"[1, 2]","hostOther":"none"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 2]","spans":[],"ending":""}]}],"visibleText":"[1, 2]"},"text":"[1, 2]","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":66,"line":0,"column":66}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":67,"line":1,"column":0},"end":{"offset":71,"line":1,"column":4}}}
+], "changed": {
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say fromJson(hostValue, default: hostOther, files: false), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"nope","hostOther":"none"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"none","spans":[],"ending":""}]}],"visibleText":"none"},"text":"none","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":66,"line":0,"column":66}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":67,"line":1,"column":0},"end":{"offset":71,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"nope"},{"name":"hostOther","value":"none"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"fromJson read as its expected type warns and repairs from its default as today's": [
+{"source": "let p = fromJson(hostValue, default: {count: 0, name: \"d\"}, files: false)\nsay p.name, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"{\"count\": 3, \"name\": \"j\"}"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"j","spans":[],"ending":""}]}],"visibleText":"j"},"text":"j","span":{"start":{"offset":74,"line":1,"column":0},"end":{"offset":93,"line":1,"column":19}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":94,"line":2,"column":0},"end":{"offset":98,"line":2,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"{\"count\": 3, \"name\": \"j\"}"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": [{"name":"p","value":{"kind":"object","properties":[{"name":"count","value":3},{"name":"name","value":"j"}]}}]},
+{"source": "let p = fromJson(hostValue, default: {count: 0, name: \"d\"}, files: false)\nsay p.name, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"{\"count\": \"x\", \"name\": \"j\"}"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'count' of this JSON as a whole number (integer), but it is text (string), so the call takes 'count' from its default.","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":73,"line":0,"column":73}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"j","spans":[],"ending":""}]}],"visibleText":"j"},"text":"j","span":{"start":{"offset":74,"line":1,"column":0},"end":{"offset":93,"line":1,"column":19}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":94,"line":2,"column":0},"end":{"offset":98,"line":2,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"{\"count\": \"x\", \"name\": \"j\"}"}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": [{"name":"p","value":{"kind":"object","properties":[{"name":"count","value":0},{"name":"name","value":"j"}]}}]},
+{"source": "let p = fromJson(hostValue, default: {count: 0, name: \"d\"}, files: false)\nsay p.name, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"[1]"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads this JSON as an object, but it is a list, so the call gives its default.","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":73,"line":0,"column":73}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"d","spans":[],"ending":""}]}],"visibleText":"d"},"text":"d","span":{"start":{"offset":74,"line":1,"column":0},"end":{"offset":93,"line":1,"column":19}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":94,"line":2,"column":0},"end":{"offset":98,"line":2,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"[1]"}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": [{"name":"p","value":{"kind":"object","properties":[{"name":"count","value":0},{"name":"name","value":"d"}]}}]}
+],
+"a conversion's default is checked as today's checks it": [
+{"source": "say toNumber(hostValue, default: hostOther), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"x","hostOther":7}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"7","spans":[],"ending":""}]}],"visibleText":"7"},"text":"7","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":52,"line":0,"column":52}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":53,"line":1,"column":0},"end":{"offset":57,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"x"},{"name":"hostOther","value":7}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say toNumber(hostValue, default: hostOther), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"x","hostOther":"seven"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"toNumber(...) needs a number as its default:, not text (string).","path":"main.tease","span":{"start":{"offset":33,"line":0,"column":33},"end":{"offset":42,"line":0,"column":42}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"x"},{"name":"hostOther","value":"seven"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR058","message":"toNumber(...) needs a number as its default:, not text (string).","path":"main.tease","span":{"start":{"offset":33,"line":0,"column":33},"end":{"offset":42,"line":0,"column":42}}}
+}}
+], "variables": []}
+]
+}
+}

@@ -1,0 +1,13 @@
+---
+title: "Two draws"
+---
+// Debug's random draws (docs/DEBUGGER.md "Random draws"), for the browser smoke's handoff scenario: two draws one after
+// the other before the first interaction, which shows Debug mode as the script reads it after the draws and at the end.
+say "Welcome", instant
+let first = chance(50)
+let second = chance(50)
+say "drawn mode ${debugMode}", instant
+save 1 as "handoff.visits"
+let finish = askChoice end: "End"
+say "end mode ${debugMode}", instant
+exit

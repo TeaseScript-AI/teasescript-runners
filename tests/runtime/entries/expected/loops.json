@@ -1,0 +1,512 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/loops.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":3}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a repeat count runs its rounds as today's, and one that is no count fails as today's, its label in the message": [
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"r","spans":[],"ending":""}]}],"visibleText":"r"},"text":"r","span":{"start":{"offset":21,"line":1,"column":2},"end":{"offset":37,"line":1,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"r","spans":[],"ending":""}]}],"visibleText":"r"},"text":"r","span":{"start":{"offset":21,"line":1,"column":2},"end":{"offset":37,"line":1,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"r","spans":[],"ending":""}]}],"visibleText":"r"},"text":"r","span":{"start":{"offset":21,"line":1,"column":2},"end":{"offset":37,"line":1,"column":18}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":0}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":0}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.5}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is 2.5. Round the number with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2.5}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is 2.5. Round the number with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":-1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is -1. Check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":-1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is -1. Check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":9007199254740992}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is 9007199254740992. Use a smaller count.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":9007199254740992}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is 9007199254740992. Use a smaller count.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"3"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"3\". Convert the text with the toInteger function.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"3"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"3\". Convert the text with the toInteger function.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"-3"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"-3\". Convert the text with the toInteger function, and check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"-3"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"-3\". Convert the text with the toInteger function, and check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"1e400"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"1e400\".","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"1e400"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"1e400\".","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"three\".","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is text (string) \"three\".","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is null. Check that 'hostValue' is not null first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":null}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is null. Check that 'hostValue' is not null first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":true}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is true (boolean).","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":true}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is true (boolean).","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is a list.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but 'hostValue' is a list.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":16,"line":0,"column":16}}}
+}}
+], "variables": []}
+],
+"a repeat count the source spells by no label fails as today's": [
+{"source": "repeat hostValue * 1 {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.5}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but this is 2.5. Round the number with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":20,"line":0,"column":20}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2.5}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but this is 2.5. Round the number with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":20,"line":0,"column":20}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue * 1 {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":-1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but this is -1. Check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":20,"line":0,"column":20}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":-1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR043","message":"A repeat count must be a whole number (integer) of at least 0, but this is -1. Check that it is at least 0 first.","path":"main.tease","span":{"start":{"offset":7,"line":0,"column":7},"end":{"offset":20,"line":0,"column":20}}}
+}}
+], "variables": []},
+{"source": "repeat hostValue * 1 {\n  say \"r\", instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":2}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"r","spans":[],"ending":""}]}],"visibleText":"r"},"text":"r","span":{"start":{"offset":25,"line":1,"column":2},"end":{"offset":41,"line":1,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"r","spans":[],"ending":""}]}],"visibleText":"r"},"text":"r","span":{"start":{"offset":25,"line":1,"column":2},"end":{"offset":41,"line":1,"column":18}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":44,"line":3,"column":0},"end":{"offset":48,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a for loop goes through what today's does, round by round, and fails where today's does": [
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1,"a",{"kind":"list","items":[2]}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[2]","spans":[],"ending":""}]}],"visibleText":"[2]"},"text":"[2]","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1,"a",{"kind":"list","items":[2]}]}}],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"set","items":[3,{"kind":"list","items":[4]}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[4]","spans":[],"ending":""}]}],"visibleText":"[4]"},"text":"[4]","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"set","items":[3,{"kind":"list","items":[4]}]}}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"dict","entries":[{"key":"a","value":{"kind":"list","items":[1]}},{"key":"b","value":2}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b","spans":[],"ending":""}]}],"visibleText":"b"},"text":"b","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"exit","sequence":3,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"dict","entries":[{"key":"a","value":{"kind":"list","items":[1]}},{"key":"b","value":2}]}}],
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":1,"end":3,"inclusive":true}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":1,"end":3,"inclusive":true}}],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":-2,"end":1,"inclusive":false}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-2","spans":[],"ending":""}]}],"visibleText":"-2"},"text":"-2","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0","spans":[],"ending":""}]}],"visibleText":"0"},"text":"0","span":{"start":{"offset":23,"line":1,"column":2},"end":{"offset":37,"line":1,"column":16}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":-2,"end":1,"inclusive":false}}],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":5,"end":1,"inclusive":true}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":40,"line":3,"column":0},"end":{"offset":44,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":5,"end":1,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is 3. To count up to it, write a range, such as '1..=hostValue'.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is 3. To count up to it, write a range, such as '1..=hostValue'.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is null. Check that 'hostValue' is not null first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":null}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is null. Check that 'hostValue' is not null first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"abc"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is text (string) \"abc\".","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"abc"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is text (string) \"abc\".","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":true}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is true (boolean).","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":true}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is true (boolean).","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":1}]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is an object.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"a","value":1}]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"A 'for' loop goes through a list, set, dict, or range, but 'hostValue' is an object.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":1.5,"end":3,"inclusive":true}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but this range is 1.5..=3. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":1.5,"end":3,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but this range is 1.5..=3. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":0,"end":1e+300,"inclusive":true}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 0..=1e+300 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":0,"end":1e+300,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 0..=1e+300 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []},
+{"source": "for x in hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":0,"end":9007199254740992,"inclusive":true}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 0..=9007199254740992 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":0,"end":9007199254740992,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 0..=9007199254740992 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []}
+],
+"a for loop with a value variable goes through a dict's entries as today's, and fails first for anything else": [
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"dict","entries":[{"key":"a","value":{"kind":"list","items":[1]}},{"key":"b","value":2}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":26,"line":1,"column":2},"end":{"offset":40,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1]","spans":[],"ending":""}]}],"visibleText":"[1]"},"text":"[1]","span":{"start":{"offset":43,"line":2,"column":2},"end":{"offset":57,"line":2,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b","spans":[],"ending":""}]}],"visibleText":"b"},"text":"b","span":{"start":{"offset":26,"line":1,"column":2},"end":{"offset":40,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":43,"line":2,"column":2},"end":{"offset":57,"line":2,"column":16}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":60,"line":4,"column":0},"end":{"offset":64,"line":4,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"dict","entries":[{"key":"a","value":{"kind":"list","items":[1]}},{"key":"b","value":2}]}}],
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"dict","entries":[]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":60,"line":4,"column":0},"end":{"offset":64,"line":4,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"dict","entries":[]}}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a list. Go through a list with one variable, such as 'for k in hostValue'.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a list. Go through a list with one variable, such as 'for k in hostValue'.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"set","items":[1]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a set. Go through a set with one variable, such as 'for k in hostValue'.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"set","items":[1]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a set. Go through a set with one variable, such as 'for k in hostValue'.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":1.5,"end":3,"inclusive":true}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a range.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":1.5,"end":3,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is a range.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is 3.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is 3.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []},
+{"source": "for k, v in hostValue {\n  say k, instant\n  say v, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is null.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":null}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR044","message":"'for k, v' goes through the keys and values of a dict, but 'hostValue' is null.","path":"main.tease","span":{"start":{"offset":12,"line":0,"column":12},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []}
+],
+"a range's bound fails before the loop's check, and a range it cannot count after it": [
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":27,"line":1,"column":2},"end":{"offset":41,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":27,"line":1,"column":2},"end":{"offset":41,"line":1,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":27,"line":1,"column":2},"end":{"offset":41,"line":1,"column":16}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":44,"line":3,"column":0},"end":{"offset":48,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":0}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":44,"line":3,"column":0},"end":{"offset":48,"line":3,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":0}],
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":"a"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR027","message":"'1..=hostValue' needs a number for 'hostValue', but this is text (string) \"a\". Use a number instead.","path":"main.tease","span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"a"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR027","message":"'1..=hostValue' needs a number for 'hostValue', but this is text (string) \"a\". Use a number instead.","path":"main.tease","span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []},
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":null}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR027","message":"'1..=hostValue' needs a number for 'hostValue', but this is null. Check that 'hostValue' is not null before using it.","path":"main.tease","span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":null}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR027","message":"'1..=hostValue' needs a number for 'hostValue', but this is null. Check that 'hostValue' is not null before using it.","path":"main.tease","span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []},
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.5}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but this range is 1..=2.5. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2.5}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but this range is 1..=2.5. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []},
+{"source": "for x in 1..=hostValue {\n  say x, instant\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":1e+300}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 1..=1e+300 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":1e+300}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A 'for' loop needs a range of whole numbers, but the bounds of 1..=1e+300 are too large. Use bounds closer to 0.","path":"main.tease","span":{"start":{"offset":9,"line":0,"column":9},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []}
+],
+"a for loop goes through its source as it was when it started, each round's value its own": [
+{"source": "let xs = [[1], [2]]\nfor x in xs {\n  xs[1][0] = 9\n  say x, instant\n  x[0] = 5\n}\nsay xs, instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1]","spans":[],"ending":""}]}],"visibleText":"[1]"},"text":"[1]","span":{"start":{"offset":51,"line":3,"column":2},"end":{"offset":65,"line":3,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[2]","spans":[],"ending":""}]}],"visibleText":"[2]"},"text":"[2]","span":{"start":{"offset":51,"line":3,"column":2},"end":{"offset":65,"line":3,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[[1], [9]]","spans":[],"ending":""}]}],"visibleText":"[[1], [9]]"},"text":"[[1], [9]]","span":{"start":{"offset":79,"line":6,"column":0},"end":{"offset":94,"line":6,"column":15}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":95,"line":7,"column":0},"end":{"offset":99,"line":7,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "let d = dict{ a: [1], b: [2] }\nfor k, v in d {\n  d[\"c\"] = [3]\n  v[0] = 7\n  say k, instant\n}\nsay d, instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":75,"line":4,"column":2},"end":{"offset":89,"line":4,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"b","spans":[],"ending":""}]}],"visibleText":"b"},"text":"b","span":{"start":{"offset":75,"line":4,"column":2},"end":{"offset":89,"line":4,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"dict{ \"a\": [1], \"b\": [2], \"c\": [3] }","spans":[],"ending":""}]}],"visibleText":"dict{ \"a\": [1], \"b\": [2], \"c\": [3] }"},"text":"dict{ \"a\": [1], \"b\": [2], \"c\": [3] }","span":{"start":{"offset":92,"line":6,"column":0},"end":{"offset":106,"line":6,"column":14}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":107,"line":7,"column":0},"end":{"offset":111,"line":7,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "let s = set[[1], [2]]\nfor x in s {\n  s.add([3])\n  say x, instant\n  x[0] = 5\n}\nsay s, instant\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1]","spans":[],"ending":""}]}],"visibleText":"[1]"},"text":"[1]","span":{"start":{"offset":50,"line":3,"column":2},"end":{"offset":64,"line":3,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[2]","spans":[],"ending":""}]}],"visibleText":"[2]"},"text":"[2]","span":{"start":{"offset":50,"line":3,"column":2},"end":{"offset":64,"line":3,"column":16}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[[1], [2], [3]]","spans":[],"ending":""}]}],"visibleText":"[[1], [2], [3]]"},"text":"[[1], [2], [3]]","span":{"start":{"offset":78,"line":6,"column":0},"end":{"offset":92,"line":6,"column":14}}},
+{"kind":"exit","sequence":4,"span":{"start":{"offset":93,"line":7,"column":0},"end":{"offset":97,"line":7,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 5,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "let d = dict{ a: 1 }\nfor k in d {\n  d[\"b\"] = 2\n  say k, instant\n}\nexit", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"a","spans":[],"ending":""}]}],"visibleText":"a"},"text":"a","span":{"start":{"offset":49,"line":3,"column":2},"end":{"offset":63,"line":3,"column":16}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":66,"line":5,"column":0},"end":{"offset":70,"line":5,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a range of 2^31 rounds costs its loop's start nothing: no number of it is made before its round": [
+{"source": "for x in 0..hostValue {\n  say x, instant\n  break\n}\nexit", "fresh": {"seed":7,"globals":{"hostValue":2147483648}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0","spans":[],"ending":""}]}],"visibleText":"0"},"text":"0","span":{"start":{"offset":26,"line":1,"column":2},"end":{"offset":40,"line":1,"column":16}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":51,"line":4,"column":0},"end":{"offset":55,"line":4,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2147483648}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

@@ -1,0 +1,8 @@
+let a = { b: { c: 1 } }
+function f {
+  a.b = { c: 2 }
+  wait 1 s
+  return 3
+}
+a.b.c = f()
+exit

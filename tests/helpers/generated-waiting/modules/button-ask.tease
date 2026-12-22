@@ -1,0 +1,8 @@
+let b = showPermanentButton "Ask" {
+    let a = askText("In block?")
+    say "block got ${a}", instant
+}
+wait 1 s
+let m = askText("Main?")
+say "main got ${m}", instant
+exit

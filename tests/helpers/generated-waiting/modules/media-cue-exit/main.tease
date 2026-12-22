@@ -1,0 +1,13 @@
+let m = playAudio async "music.mp3" {
+    at 1 s {
+        wait 3 s
+        say "cue ${m.state}", instant
+    }
+}
+playAudio async "short.mp3" {
+    finish {
+        say "finish", instant
+        exit
+    }
+}
+goto "next.tease"

@@ -1,0 +1,689 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/captures.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"captures into a variable, a global with tags and a statement, and the camera view shown, moved and hidden, play as their rows state": [
+{"source": "fixture:capture", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"globals": [{"name":"b","value":null}],
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"cameraView": {"placement":"window","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":2,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":56,"line":3,"column":0},"end":{"offset":70,"line":3,"column":14}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":5},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":5},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":9,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":8,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":8},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":8},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":9,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}},
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":3,"owningInstruction":14,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":11,"span":{"start":{"offset":172,"line":9,"column":0},"end":{"offset":176,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 12,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":false},
+"status": "halted"
+}}
+], "variables": [{"name":"a","value":null}]},
+{"source": "fixture:capture", "fresh": {"seed":7,"storedFiles":["file:kept","photo:zz"]}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"globals": [{"name":"b","value":null}],
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"storedFiles": ["file:kept","photo:zz"],
+"cameraView": {"placement":"window","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":2,"result":"test-photo-1"},
+"storedFiles": ["file:kept","photo:zz","test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-photo-1","spans":[],"ending":""}]}],"visibleText":"test-photo-1"},"text":"test-photo-1","span":{"start":{"offset":56,"line":3,"column":0},"end":{"offset":70,"line":3,"column":14}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-2"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":9,"result":"test-photo-2"},
+"capturedImages": [{"reference":"test-photo-2","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]}],
+"storedFiles": ["file:kept","photo:zz","test-photo-1","test-photo-2"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":6,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":6},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"globals": [{"name":"b","value":"test-photo-2"}],
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":6},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-3"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-3","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-3","unavailableReason":null},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-3","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":3,"owningInstruction":14,"result":"test-photo-3"},
+"storedFiles": ["file:kept","photo:zz","test-photo-1","test-photo-2","test-photo-3"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":8,"span":{"start":{"offset":172,"line":9,"column":0},"end":{"offset":176,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 9,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":false},
+"status": "halted"
+}}
+], "variables": [{"name":"a","value":"test-photo-1"}]}
+],
+"a photo taken in a function and in each round of a loop with tags a variable holds plays as its rows state": [
+{"source": "fixture:capture-function", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"snap","callSiteSpan":{"start":{"offset":65,"line":4,"column":8},"end":{"offset":71,"line":4,"column":14}},"returnInstruction":2,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":25,"line":1,"column":9},"end":{"offset":36,"line":1,"column":20}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":25,"line":1,"column":9},"end":{"offset":36,"line":1,"column":20}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":25,"line":1,"column":9},"end":{"offset":36,"line":1,"column":20}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":16,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":72,"line":5,"column":0},"end":{"offset":86,"line":5,"column":14}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":5},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":5},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":6,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":8,"action":{"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":8},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":8},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":9,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}},
+{"kind":"actionCompleted","sequence":10,"settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":8,"warningEventSequence":9,"completionEventSequence":10,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":3,"owningInstruction":6,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":11,"span":{"start":{"offset":121,"line":9,"column":0},"end":{"offset":125,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 12,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"t","value":{"kind":"list","items":["round"]}},{"name":"p","value":null}]}
+],
+"a store through a prepared reference held across a capture's await plays as its rows state": [
+{"source": "fixture:capture-reference", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":0,"result":"test-photo-1"},
+"storedFiles": ["test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-photo-1","spans":[],"ending":""}]}],"visibleText":"test-photo-1"},"text":"test-photo-1","span":{"start":{"offset":31,"line":1,"column":0},"end":{"offset":51,"line":1,"column":20}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"capture","capture":"photo","tags":[{"name":"x","value":null}],"actionId":2,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":4},"span":{"start":{"offset":62,"line":2,"column":10},"end":{"offset":84,"line":2,"column":32}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"x","value":null}],"actionId":2,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-2"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},"span":{"start":{"offset":62,"line":2,"column":10},"end":{"offset":84,"line":2,"column":32}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":8,"result":"test-photo-2"},
+"capturedImages": [{"reference":"test-photo-2","tags":[{"name":"x","value":null}]}],
+"storedFiles": ["test-photo-1","test-photo-2"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-photo-2","spans":[],"ending":""}]}],"visibleText":"test-photo-2"},"text":"test-photo-2","span":{"start":{"offset":85,"line":3,"column":0},"end":{"offset":105,"line":3,"column":20}}},
+{"kind":"exit","sequence":7,"span":{"start":{"offset":106,"line":4,"column":0},"end":{"offset":110,"line":4,"column":4}}}
+], "changed": {
+"nextEventSequence": 8,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"o","value":{"kind":"object","properties":[{"name":"photo","value":"test-photo-2"}]}}]},
+{"source": "fixture:capture-reference", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":28,"line":0,"column":28}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":17,"line":0,"column":17},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":0,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":31,"line":1,"column":0},"end":{"offset":51,"line":1,"column":20}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"capture","capture":"photo","tags":[{"name":"x","value":null}],"actionId":2,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":5},"span":{"start":{"offset":62,"line":2,"column":10},"end":{"offset":84,"line":2,"column":32}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"x","value":null}],"actionId":2,"owningInstruction":8,"createdAtMs":0,"requestEventSequence":5},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":62,"line":2,"column":10},"end":{"offset":84,"line":2,"column":32}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":62,"line":2,"column":10},"end":{"offset":84,"line":2,"column":32}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":8,"requestEventSequence":5,"warningEventSequence":6,"completionEventSequence":7,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":8,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":85,"line":3,"column":0},"end":{"offset":105,"line":3,"column":20}}},
+{"kind":"exit","sequence":9,"span":{"start":{"offset":106,"line":4,"column":0},"end":{"offset":110,"line":4,"column":4}}}
+], "changed": {
+"nextEventSequence": 10,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"o","value":{"kind":"object","properties":[{"name":"photo","value":null}]}}]}
+],
+"conflicting tags fail at their span before the capture is requested, and the fault is saved": [
+{"source": "fixture:capture-fault", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":23,"line":1,"column":12},"end":{"offset":34,"line":1,"column":23}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"cameraView": {"placement":"window","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":23,"line":1,"column":12},"end":{"offset":34,"line":1,"column":23}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":1,"result":"test-photo-1"},
+"storedFiles": ["test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR083","message":"The tag 'x' has two different numbers, 1 and 2. Keep one, such as 'x: 1'.","path":"main.tease","span":{"start":{"offset":82,"line":3,"column":16},"end":{"offset":83,"line":3,"column":17}}}
+], "changed": {
+"nextEventSequence": 4,
+"interactionResultHandoff": null,
+"status": "failed",
+"failure": {"code":"TSR083","message":"The tag 'x' has two different numbers, 1 and 2. Keep one, such as 'x: 1'.","path":"main.tease","span":{"start":{"offset":82,"line":3,"column":16},"end":{"offset":83,"line":3,"column":17}}}
+}}
+], "variables": [{"name":"first","value":"test-photo-1"},{"name":"t","value":{"kind":"list","items":["ok","x: 1","x: 2"]}}]},
+{"source": "fixture:capture-fault", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":23,"line":1,"column":12},"end":{"offset":34,"line":1,"column":23}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":1,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"cameraView": {"placement":"window","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":23,"line":1,"column":12},"end":{"offset":34,"line":1,"column":23}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":23,"line":1,"column":12},"end":{"offset":34,"line":1,"column":23}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":1,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":4,"code":"TSR083","message":"The tag 'x' has two different numbers, 1 and 2. Keep one, such as 'x: 1'.","path":"main.tease","span":{"start":{"offset":82,"line":3,"column":16},"end":{"offset":83,"line":3,"column":17}}}
+], "changed": {
+"nextEventSequence": 5,
+"interactionResultHandoff": null,
+"status": "failed",
+"failure": {"code":"TSR083","message":"The tag 'x' has two different numbers, 1 and 2. Keep one, such as 'x: 1'.","path":"main.tease","span":{"start":{"offset":82,"line":3,"column":16},"end":{"offset":83,"line":3,"column":17}}}
+}}
+], "variables": [{"name":"first","value":null},{"name":"t","value":{"kind":"list","items":["ok","x: 1","x: 2"]}}]}
+],
+"a capture's completion gives its row's outcome for each payload and admission, and a repeat replays after a restore and on a fork": [
+{"source": "fixture:capture", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"globals": [{"name":"b","value":null}],
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":2,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"cameraView": {"placement":"window","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}},"admission":null}, "outcome": {"kind":"invalidPayload","message":"The captured photo is not stored media of this host."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"file:1"}}},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"The captured photo is not stored media of this host."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"audio","reference":"test-photo-1"}}},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"Capture completion payload must be a captured image reference or an unavailable reason."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured"}},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"Capture completion payload must be a captured image reference or an unavailable reason."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"lost"}},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"Capture completion payload must be a captured image reference or an unavailable reason."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":null},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"Capture completion payload must be a captured image reference or an unavailable reason."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":44,"line":2,"column":8},"end":{"offset":55,"line":2,"column":19}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":2,"result":"test-photo-1"},
+"storedFiles": ["test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}},"admission":["image"]}, "outcome": {"kind":"alreadySettled","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":2,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-photo-1","spans":[],"ending":""}]}],"visibleText":"test-photo-1"},"text":"test-photo-1","span":{"start":{"offset":56,"line":3,"column":0},"end":{"offset":70,"line":3,"column":14}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":2,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":true},
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-2"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},"span":{"start":{"offset":92,"line":5,"column":4},"end":{"offset":137,"line":5,"column":49}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":9,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":9,"result":"test-photo-2"},
+"capturedImages": [{"reference":"test-photo-2","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]}],
+"storedFiles": ["test-photo-1","test-photo-2"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":6,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":6},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"globals": [{"name":"b","value":"test-photo-2"}],
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":3,"owningInstruction":14,"createdAtMs":0,"requestEventSequence":6},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-2"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},"span":{"start":{"offset":138,"line":6,"column":0},"end":{"offset":149,"line":6,"column":11}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":14,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":3,"owningInstruction":14,"result":"test-photo-2"},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":8,"span":{"start":{"offset":172,"line":9,"column":0},"end":{"offset":176,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 9,
+"interactionResultHandoff": null,
+"cameraView": {"placement":"stage","shown":false},
+"status": "halted"
+}}
+], "variables": [{"name":"a","value":"test-photo-1"}]}
+],
+"a tagged photo already in the image catalog is refused, and another one is taken, as its row states": [
+{"source": "fixture:capture-function", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"snap","callSiteSpan":{"start":{"offset":65,"line":4,"column":8},"end":{"offset":71,"line":4,"column":14}},"returnInstruction":2,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":25,"line":1,"column":9},"end":{"offset":36,"line":1,"column":20}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":null,"actionId":1,"owningInstruction":16,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":25,"line":1,"column":9},"end":{"offset":36,"line":1,"column":20}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":16,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":16,"result":"test-photo-1"},
+"storedFiles": ["test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test-photo-1","spans":[],"ending":""}]}],"visibleText":"test-photo-1"},"text":"test-photo-1","span":{"start":{"offset":72,"line":5,"column":0},"end":{"offset":86,"line":5,"column":14}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":4},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":2,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-9"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-9","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-9","unavailableReason":null},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":4,"warningEventSequence":null,"completionEventSequence":5,"completedAtMs":0,"result":"test-photo-9","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":6,"result":"test-photo-9"},
+"capturedImages": [{"reference":"test-photo-9","tags":[{"name":"round","value":null}]}],
+"storedFiles": ["test-photo-1","test-photo-9"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":6,"action":{"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":6},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"round","value":null}],"actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":6},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-9"}}},"admission":["image"]}, "outcome": {"kind":"invalidPayload","message":"The captured photo is already in the image catalog."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-10"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-10","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-10","unavailableReason":null},"span":{"start":{"offset":100,"line":7,"column":2},"end":{"offset":118,"line":7,"column":20}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":6,"requestEventSequence":6,"warningEventSequence":null,"completionEventSequence":7,"completedAtMs":0,"result":"test-photo-10","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":3,"owningInstruction":6,"result":"test-photo-10"},
+"capturedImages": [{"reference":"test-photo-9","tags":[{"name":"round","value":null}]},{"reference":"test-photo-10","tags":[{"name":"round","value":null}]}],
+"storedFiles": ["test-photo-1","test-photo-10","test-photo-9"],
+"status": "running"
+}}
+], "variables": [{"name":"t","value":{"kind":"list","items":["round"]}},{"name":"p","value":"test-photo-1"}]}
+],
+"tag queries find the photos captures add to the image catalog, through saves and restores, as their rows state": [
+{"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-1"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-1","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":0,"result":"test-photo-1"},
+"capturedImages": [{"reference":"test-photo-1","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]}],
+"storedFiles": ["test-photo-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":3},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":3},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-2"}}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-2","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":5,"result":"test-photo-2"},
+"capturedImages": [{"reference":"test-photo-1","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]},{"reference":"test-photo-2","tags":[{"name":"hall","value":null}]}],
+"storedFiles": ["test-photo-1","test-photo-2"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"test-photo-1\"]","spans":[],"ending":""}]}],"visibleText":"[\"test-photo-1\"]"},"text":"[\"test-photo-1\"]","span":{"start":{"offset":72,"line":2,"column":0},"end":{"offset":123,"line":2,"column":51}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":158,"line":4,"column":0},"end":{"offset":162,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 7,
+"interactionResultHandoff": null,
+"stageImage": "test-photo-1",
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":0,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":4,"action":{"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":4},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"unavailable","reason":"denied"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":4,"warningEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"result":null,"unavailableReason":"denied"}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":5,"severity":"warning","code":"TSW015","message":"Camera access was denied, so takePhoto() returned null.","span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}},
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":4,"warningEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"result":null,"unavailableReason":"denied"},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":4,"warningEventSequence":5,"completionEventSequence":6,"completedAtMs":0,"result":null,"unavailableReason":"denied"},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":5,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[]","spans":[],"ending":""}]}],"visibleText":"[]"},"text":"[]","span":{"start":{"offset":72,"line":2,"column":0},"end":{"offset":123,"line":2,"column":51}}},
+{"kind":"runtimeFailure","sequence":8,"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":134,"line":3,"column":10},"end":{"offset":157,"line":3,"column":33}}}
+], "changed": {
+"nextEventSequence": 9,
+"interactionResultHandoff": null,
+"status": "failed",
+"failure": {"code":"TSR082","message":"No image has these tags.","path":"main.tease","span":{"start":{"offset":134,"line":3,"column":10},"end":{"offset":157,"line":3,"column":33}}}
+}}
+], "variables": []},
+{"source": "fixture:capture-tags", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}],"actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-b"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-b","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-b","unavailableReason":null},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"warningEventSequence":null,"completionEventSequence":2,"completedAtMs":0,"result":"test-photo-b","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":1,"owningInstruction":0,"result":"test-photo-b"},
+"capturedImages": [{"reference":"test-photo-b","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]}],
+"storedFiles": ["test-photo-b"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":3},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"capture","capture":"photo","tags":[{"name":"hall","value":null}],"actionId":2,"owningInstruction":5,"createdAtMs":0,"requestEventSequence":3},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"capture","payload":{"kind":"captured","media":{"kind":"image","reference":"test-photo-h"}}},"admission":["image"]}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-h","unavailableReason":null}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-h","unavailableReason":null},"span":{"start":{"offset":46,"line":1,"column":0},"end":{"offset":71,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"capture","capture":"photo","settlementKind":"completed","owningInstruction":5,"requestEventSequence":3,"warningEventSequence":null,"completionEventSequence":4,"completedAtMs":0,"result":"test-photo-h","unavailableReason":null},
+"interactionResultHandoff": {"actionKind":"capture","actionId":2,"owningInstruction":5,"result":"test-photo-h"},
+"capturedImages": [{"reference":"test-photo-b","tags":[{"name":"bedroom","value":null},{"name":"punishment","value":4}]},{"reference":"test-photo-h","tags":[{"name":"hall","value":null}]}],
+"storedFiles": ["test-photo-b","test-photo-h"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"test-photo-b\"]","spans":[],"ending":""}]}],"visibleText":"[\"test-photo-b\"]"},"text":"[\"test-photo-b\"]","span":{"start":{"offset":72,"line":2,"column":0},"end":{"offset":123,"line":2,"column":51}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":158,"line":4,"column":0},"end":{"offset":162,"line":4,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 7,
+"interactionResultHandoff": null,
+"stageImage": "test-photo-b",
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

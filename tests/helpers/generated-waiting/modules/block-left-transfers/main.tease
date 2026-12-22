@@ -1,0 +1,10 @@
+call "room.tease"
+wait 250 ms
+call "room.tease"
+call "hall.tease"
+call "room.tease"
+wait 250 ms
+goto again
+label again
+wait 1000 ms
+exit

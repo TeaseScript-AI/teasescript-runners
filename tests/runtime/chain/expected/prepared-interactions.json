@@ -1,0 +1,196 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/prepared-interactions.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a prepared ask's operands are evaluated in written order with their host calls and draw, checked in the request's order, and a failing one requests nothing": [
+{"source": "fixture:ask-computed-order", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":4,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":91,"line":0,"column":91}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":4,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"button","payload":{"kind":"activate"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":4,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":{"kind":"duration","milliseconds":0},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":2,"target":"standardChat","requestingSpeakerId":null,"text":"Go","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":91,"line":0,"column":91}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":4,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":{"kind":"duration","milliseconds":0},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":91,"line":0,"column":91}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":4,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":{"kind":"duration","milliseconds":0},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":1,"owningInstruction":4,"result":{"kind":"duration","milliseconds":0}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Guess?","spans":[],"ending":""}]}],"visibleText":"Guess?"},"text":"Guess?","span":{"start":{"offset":100,"line":1,"column":8},"end":{"offset":163,"line":1,"column":71}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"interaction","interactionKind":"number","actionId":2,"owningInstruction":23,"expectedResult":"number","target":"standardChat","speakerId":null,"ui":{"kind":"number","hint":"A number","prefill":"0.00044065131805837154","accessibleName":{"kind":"localizedDefault","key":"number"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":5},"span":{"start":{"offset":100,"line":1,"column":8},"end":{"offset":163,"line":1,"column":71}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"interaction","interactionKind":"number","actionId":2,"owningInstruction":23,"expectedResult":"number","target":"standardChat","speakerId":null,"ui":{"kind":"number","hint":"A number","prefill":"0.00044065131805837154","accessibleName":{"kind":"localizedDefault","key":"number"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":5},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"number","payload":{"kind":"submittedText","submittedText":"1"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"number","settlementKind":"completed","owningInstruction":23,"requestEventSequence":5,"transcriptEventSequence":6,"completionEventSequence":7,"result":1,"transcriptText":"1","ui":{"kind":"number","hint":"A number","prefill":"0.00044065131805837154","accessibleName":{"kind":"localizedDefault","key":"number"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":6,"target":"standardChat","requestingSpeakerId":null,"text":"1","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":100,"line":1,"column":8},"end":{"offset":163,"line":1,"column":71}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"number","settlementKind":"completed","owningInstruction":23,"requestEventSequence":5,"transcriptEventSequence":6,"completionEventSequence":7,"result":1,"transcriptText":"1","ui":{"kind":"number","hint":"A number","prefill":"0.00044065131805837154","accessibleName":{"kind":"localizedDefault","key":"number"}}},"span":{"start":{"offset":100,"line":1,"column":8},"end":{"offset":163,"line":1,"column":71}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"number","settlementKind":"completed","owningInstruction":23,"requestEventSequence":5,"transcriptEventSequence":6,"completionEventSequence":7,"result":1,"transcriptText":"1","ui":{"kind":"number","hint":"A number","prefill":"0.00044065131805837154","accessibleName":{"kind":"localizedDefault","key":"number"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":23,"result":1},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":8,"span":{"start":{"offset":164,"line":2,"column":0},"end":{"offset":168,"line":2,"column":4}}}
+], "changed": {
+"nextEventSequence": 9,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"b","value":{"kind":"duration","milliseconds":0}},{"name":"g","value":1}]},
+{"source": "fixture:ask-computed-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR052","message":"A button background must be an opaque CSS colour, such as \"#336699\", but this is text (string) \"nope\".","path":"main.tease","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":91,"line":0,"column":91}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR052","message":"A button background must be an opaque CSS colour, such as \"#336699\", but this is text (string) \"nope\".","path":"main.tease","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":91,"line":0,"column":91}}}
+}}
+], "variables": []},
+{"source": "fixture:ask-computed-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR012","message":"The built-in function 'hostThing' failed: No background. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":51,"line":0,"column":51},"end":{"offset":66,"line":0,"column":66}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR012","message":"The built-in function 'hostThing' failed: No background. Check the values the script passes to 'hostThing'. If they are correct, report this with a debug export.","path":"main.tease","span":{"start":{"offset":51,"line":0,"column":51},"end":{"offset":66,"line":0,"column":66}}}
+}}
+], "variables": []}
+],
+"a computed time limit settles a button at its deadline, before, at and past it, its value the time it waited": [
+{"source": "fixture:ask-computed-controls", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":8,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},"span":{"start":{"offset":92,"line":4,"column":0},"end":{"offset":140,"line":4,"column":48}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":8,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1999,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1999}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 1999,
+"observedSessionTimeMs": 1999
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"timedOut","owningInstruction":8,"requestEventSequence":1,"transcriptEventSequence":null,"completionEventSequence":2,"result":null,"transcriptText":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":92,"line":4,"column":0},"end":{"offset":140,"line":4,"column":48}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"timedOut","owningInstruction":8,"requestEventSequence":1,"transcriptEventSequence":null,"completionEventSequence":2,"result":null,"transcriptText":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"interaction","interactionKind":"button","actionId":2,"owningInstruction":16,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":2000,"timeoutMs":2000,"requestEventSequence":3},"span":{"start":{"offset":149,"line":5,"column":8},"end":{"offset":178,"line":5,"column":37}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"interaction","interactionKind":"button","actionId":2,"owningInstruction":16,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":2000,"timeoutMs":2000,"requestEventSequence":3},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":9000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":4000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"timedOut","owningInstruction":16,"requestEventSequence":3,"transcriptEventSequence":null,"completionEventSequence":4,"result":{"kind":"duration","milliseconds":2000},"transcriptText":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":149,"line":5,"column":8},"end":{"offset":178,"line":5,"column":37}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 4000,
+"observedSessionTimeMs": 9000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"timedOut","owningInstruction":16,"requestEventSequence":3,"transcriptEventSequence":null,"completionEventSequence":4,"result":{"kind":"duration","milliseconds":2000},"transcriptText":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":16,"result":{"kind":"duration","milliseconds":2000}},
+"status": "running"
+}},
+{"operation": {"kind":"observeTime","nowMs":5000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":4000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"button","payload":{"kind":"activate"}},"admission":null}, "outcome": {"kind":"alreadySettled","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"timedOut","owningInstruction":16,"requestEventSequence":3,"transcriptEventSequence":null,"completionEventSequence":4,"result":{"kind":"duration","milliseconds":2000},"transcriptText":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":5,"action":{"kind":"interaction","interactionKind":"popup","actionId":3,"owningInstruction":27,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":4000,"timeoutMs":null,"requestEventSequence":5},"span":{"start":{"offset":179,"line":6,"column":0},"end":{"offset":217,"line":6,"column":38}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 9000,
+"foregroundAction": {"kind":"interaction","interactionKind":"popup","actionId":3,"owningInstruction":27,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":4000,"timeoutMs":null,"requestEventSequence":5},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"popup","payload":{"kind":"activate"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"popup","settlementKind":"completed","owningInstruction":27,"requestEventSequence":5,"transcriptEventSequence":null,"completionEventSequence":6,"result":null,"transcriptText":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"popup","settlementKind":"completed","owningInstruction":27,"requestEventSequence":5,"transcriptEventSequence":null,"completionEventSequence":6,"result":null,"transcriptText":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":179,"line":6,"column":0},"end":{"offset":217,"line":6,"column":38}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"popup","settlementKind":"completed","owningInstruction":27,"requestEventSequence":5,"transcriptEventSequence":null,"completionEventSequence":6,"result":null,"transcriptText":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"status": "running"
+}}
+], "variables": [{"name":"go","value":"Go"},{"name":"color","value":"#336699"},{"name":"limit","value":{"kind":"duration","milliseconds":2000}},{"name":"address","value":"https://example.com/a b"},{"name":"w","value":{"kind":"duration","milliseconds":2000}}]}
+],
+"a button answered before its computed time limit gives the time it waited, also after a later observation": [
+{"source": "fixture:ask-computed-controls", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":8,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},"span":{"start":{"offset":92,"line":4,"column":0},"end":{"offset":140,"line":4,"column":48}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"interaction","interactionKind":"button","actionId":1,"owningInstruction":8,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"button","payload":{"kind":"activate"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":8,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":null,"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":2,"target":"standardChat","requestingSpeakerId":null,"text":"Go","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":92,"line":4,"column":0},"end":{"offset":140,"line":4,"column":48}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":8,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":null,"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":92,"line":4,"column":0},"end":{"offset":140,"line":4,"column":48}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":8,"requestEventSequence":1,"transcriptEventSequence":2,"completionEventSequence":3,"result":null,"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","background":"oklch(0.499314455845208 0.0986643771241833 250.433057420175)","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":4,"action":{"kind":"interaction","interactionKind":"button","actionId":2,"owningInstruction":16,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":4},"span":{"start":{"offset":149,"line":5,"column":8},"end":{"offset":178,"line":5,"column":37}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"interaction","interactionKind":"button","actionId":2,"owningInstruction":16,"expectedResult":"duration","target":"standardChat","speakerId":null,"ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":0,"timeoutMs":2000,"requestEventSequence":4},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1500,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1500}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 1500,
+"observedSessionTimeMs": 1500
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"button","payload":{"kind":"activate"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":16,"requestEventSequence":4,"transcriptEventSequence":5,"completionEventSequence":6,"result":{"kind":"duration","milliseconds":1500},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":5,"target":"standardChat","requestingSpeakerId":null,"text":"Go","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":149,"line":5,"column":8},"end":{"offset":178,"line":5,"column":37}}},
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":16,"requestEventSequence":4,"transcriptEventSequence":5,"completionEventSequence":6,"result":{"kind":"duration","milliseconds":1500},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},"span":{"start":{"offset":149,"line":5,"column":8},"end":{"offset":178,"line":5,"column":37}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"button","settlementKind":"completed","owningInstruction":16,"requestEventSequence":4,"transcriptEventSequence":5,"completionEventSequence":6,"result":{"kind":"duration","milliseconds":1500},"transcriptText":"Go","ui":{"kind":"button","buttonLabel":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":16,"result":{"kind":"duration","milliseconds":1500}},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":7,"action":{"kind":"interaction","interactionKind":"popup","actionId":3,"owningInstruction":27,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":1500,"timeoutMs":null,"requestEventSequence":7},"span":{"start":{"offset":179,"line":6,"column":0},"end":{"offset":217,"line":6,"column":38}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"interaction","interactionKind":"popup","actionId":3,"owningInstruction":27,"expectedResult":"none","target":"standardChat","speakerId":null,"ui":{"kind":"popup","message":"Go","buttonText":"Go","accessibleName":{"kind":"localizedDefault","key":"continue"}},"createdAtMs":1500,"timeoutMs":null,"requestEventSequence":7},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}}
+], "variables": [{"name":"go","value":"Go"},{"name":"color","value":"#336699"},{"name":"limit","value":{"kind":"duration","milliseconds":2000}},{"name":"address","value":"https://example.com/a b"},{"name":"w","value":{"kind":"duration","milliseconds":1500}}]}
+]
+}
+}

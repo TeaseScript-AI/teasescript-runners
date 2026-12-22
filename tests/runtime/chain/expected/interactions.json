@@ -1,0 +1,45 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/interactions.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a skipped reading time settles as its row states, its owner at its await": [
+{"source": "fixture:paced-say", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"first","spans":[],"ending":""}]}],"visibleText":"first"},"text":"first","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1800,"skippable":true,"requestEventSequence":2},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1800,"skippable":true,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"chatPacingGate","payload":{"kind":"skip"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"chatPacingGate","settlementKind":"skipped","owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1800,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"chatPacingGate","settlementKind":"skipped","owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1800,"completedAtMs":0},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"chatPacingGate","settlementKind":"skipped","owningInstruction":0,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1800,"completedAtMs":0},
+"status": "running"
+}}
+], "variables": []}
+],
+"a static UI has no time limit, so an ask still waits after six hours, and its UI is of its own kind": [
+{"source": "fixture:ask", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Name?","spans":[],"ending":""}]}],"visibleText":"Name?"},"text":"Name?","span":{"start":{"offset":11,"line":0,"column":11},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"interaction","interactionKind":"text","actionId":1,"owningInstruction":2,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},"span":{"start":{"offset":11,"line":0,"column":11},"end":{"offset":27,"line":0,"column":27}}}
+], "changed": {
+"globals": [{"name":"picked","value":""}],
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":1,"owningInstruction":2,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":21600000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":21600000}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 21600000,
+"observedSessionTimeMs": 21600000
+}}
+], "variables": []}
+]
+}
+}

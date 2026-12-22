@@ -1,0 +1,9 @@
+function leave {
+    let k = timer async 5 s "Fn"
+    wait 1 s
+    goto "room.tease"
+}
+let keep = timer(duration: 10 s, async: true, persist: true)
+let lost = timer async 10 s
+leave()
+exit

@@ -1,0 +1,7 @@
+function remember(value) {
+  save value as "last"
+  return load "last", default: 0
+}
+let got = remember(7)
+say got, instant
+exit

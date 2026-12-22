@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import baseTest from "node:test";
+
+import { compileProject } from "../../src/compiler.js";
+import { PARKED_SENTENCE } from "../../src/type-inference/core/check-result/parked-faults.js";
+import { skipping } from "../helpers/core-refusals.js";
+import { planCheckList } from "../helpers/plan-checks.js";
+
+const test = skipping(baseTest, import.meta.url);
+
+// ADR 0021 rule 1.11: a type fault at a site that cannot run is a warning; at a site that may run it stays an error.
+// Each form of the rule's list, and forms beside it that may run, crossed with a fault of each consumer kind and a
+// built-in's argument.
+
+const FAULTS: Readonly<Record<string, { readonly code: string; readonly statement: string }>> = {
+  store: { code: "TSV041", statement: "let title: string = 5" },
+  "member store": { code: "TSV043", statement: "let box = 1\nbox.a = 3" },
+  operand: { code: "TSV043", statement: "say true - 1, instant" },
+  count: { code: "TSV011", statement: 'repeat 0.5 { say "x", instant }' },
+  argument: { code: "TSV043", statement: 'say abs("a"), instant' },
+};
+
+const indent = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => `  ${line}`)
+    .join("\n");
+
+type Files = Readonly<Record<string, string>>;
+const main = (source: string): Files => ({ "main.tease": source });
+
+/**
+ * The forms of rule 1.11's list, each with the fault `f` where it cannot run; `at`, the line TSV065 alone reports in
+ * the fault's file, `f` for its own first line, `null` where a function, block or file never starting says it.
+ */
+const CANNOT_RUN: Readonly<
+  Record<string, { readonly files: (f: string) => Files; readonly at: string | null }>
+> = {
+  "after exit": { files: (f) => main(`say "a", instant\nexit\n${f}`), at: "f" },
+  "after return": {
+    files: (f) => main(`function g {\n  return\n${indent(f)}\n}\ng()\nexit`),
+    at: "f",
+  },
+  "after break": { files: (f) => main(`repeat 2 {\n  break\n${indent(f)}\n}\nexit`), at: "f" },
+  "after continue": {
+    files: (f) => main(`repeat 2 {\n  continue\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "after goto": { files: (f) => main(`goto later\n${f}\nlabel later\nexit`), at: "f" },
+  "after a called file's end": {
+    files: (f) => ({ "main.tease": 'call "scene.tease"\nexit', "scene.tease": `end\n${f}` }),
+    at: "f",
+  },
+  "an uncalled function": { files: (f) => main(`function g {\n${indent(f)}\n}\nexit`), at: null },
+  "a function called only after exit": {
+    files: (f) => main(`function g {\n${indent(f)}\n}\nexit\ng()`),
+    at: "g()",
+  },
+  "a block nothing registers": {
+    files: (f) =>
+      main(`function g {\n  timer async hidden 1 s {\n${indent(indent(f))}\n  }\n}\nexit`),
+    at: null,
+  },
+  "a file nothing starts": {
+    files: (f) => ({ "main.tease": "exit", "side.tease": `${f}\nend` }),
+    at: "f",
+  },
+  "a file only code that cannot run starts": {
+    files: (f) => ({
+      "main.tease": 'if 1 == 2 {\n  call "side.tease"\n}\nexit',
+      "side.tease": `${f}\nend`,
+    }),
+    at: "f",
+  },
+  "if false": { files: (f) => main(`if false {\n${indent(f)}\n}\nexit`), at: "f" },
+  "if 1 == 2": { files: (f) => main(`if 1 == 2 {\n${indent(f)}\n}\nexit`), at: "f" },
+  "an ordering of literals": {
+    files: (f) => main(`if 1 < 2 {\n  say "a", instant\n} else {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "the else of if true": {
+    files: (f) => main(`if true {\n  say "a", instant\n} else {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "an else-if after if 1 == 1": {
+    files: (f) =>
+      main(
+        `if 1 == 1 {\n  say "a", instant\n} else if askBoolean("b?") {\n${indent(f)}\n} else {\n  say "c", instant\n}\nexit`,
+      ),
+    at: "} else if",
+  },
+  "repeat 0": { files: (f) => main(`repeat 0 {\n${indent(f)}\n}\nexit`), at: "f" },
+  "while false": { files: (f) => main(`while false {\n${indent(f)}\n}\nexit`), at: "f" },
+  "for x in []": { files: (f) => main(`for x in [] {\n${indent(f)}\n}\nexit`), at: "f" },
+  "after a loop over a written list of objects": {
+    files: (f) => main(`for v in [{ a: 1 }] {\n  exit\n}\n${f}\nexit`),
+    at: "f",
+  },
+  "the right side of false and": {
+    files: (f) =>
+      main(`function g: boolean {\n${indent(f)}\n  return true\n}\nlet ok = false and g()\nexit`),
+    at: null,
+  },
+  "the right side of (1 == 2) and": {
+    files: (f) =>
+      main(
+        `function g: boolean {\n${indent(f)}\n  return true\n}\nlet ok = (1 == 2) and g()\nexit`,
+      ),
+    at: null,
+  },
+  "a let switch": { files: (f) => main(`let on = false\nif on {\n${indent(f)}\n}\nexit`), at: "f" },
+  "a let switch read in a function": {
+    files: (f) =>
+      main(`let on = false\nfunction g {\n  if on {\n${indent(indent(f))}\n  }\n}\ng()\nexit`),
+    at: "f",
+  },
+  "the else of a true switch": {
+    files: (f) =>
+      main(`let on = true\nif (on) {\n  say "a", instant\n} else {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "a global switch in a while": {
+    files: (f) => main(`global on = false\nwhile on {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "a switch statement's case its switch rules out": {
+    files: (f) =>
+      main(
+        `let on = false\nswitch on {\n  case true {\n${indent(indent(f))}\n  }\n  case false {\n    say "a", instant\n  }\n}\nexit`,
+      ),
+    at: "f",
+  },
+  // (owner decision 140125 on #7663: a condition of literals and switch names alone)
+  "the else of a negated switch": {
+    files: (f) =>
+      main(`let on = false\nif not on {\n  say "a", instant\n} else {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "a switch and false": {
+    files: (f) => main(`let debug = true\nif debug and false {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "two switches joined by or": {
+    files: (f) =>
+      main(`let debug = false\nlet verbose = false\nif debug or verbose {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+  "a switch compared with false": {
+    files: (f) => main(`let debug = true\nif debug == false {\n${indent(f)}\n}\nexit`),
+    at: "f",
+  },
+};
+
+/** Forms beside the list: the code may run, so its fault stays an error. */
+const MAY_RUN: Readonly<Record<string, (f: string) => Files>> = {
+  "running code": (f) => main(`${f}\nexit`),
+  "after a call that always exits": (f) =>
+    main(
+      `function quit {\n  exit\n}\nlet k = load "k", default: false\nif k {\n  quit()\n  ${f}\n}\nexit`,
+    ),
+  "a label a goto reaches": (f) => main(`goto later\nexit\nlabel later\n${f}\nexit`),
+  "a parameter every call passes false": (f) =>
+    main(`function g(on) {\n  if on {\n${indent(indent(f))}\n  }\n}\ng(false)\nexit`),
+  "a switch written again after exit": (f) =>
+    main(`let on = false\nif on {\n${indent(f)}\n}\nexit\non = true`),
+  "a switch written in an uncalled function": (f) =>
+    main(`let on = false\nfunction g {\n  on = true\n}\nif on {\n${indent(f)}\n}\nexit`),
+  "a negated loaded name": (f) =>
+    main(
+      `let debug = load "d", default: false\nif not debug {\n  say "a", instant\n} else {\n${indent(f)}\n}\nexit`,
+    ),
+  "a loaded name and false": (f) =>
+    main(`let debug = load "d", default: true\nif debug and false {\n${indent(f)}\n}\nexit`),
+  "a loaded name or a switch": (f) =>
+    main(
+      `let debug = load "d", default: false\nlet verbose = false\nif debug or verbose {\n${indent(f)}\n}\nexit`,
+    ),
+  "a loaded name compared with false": (f) =>
+    main(`let debug = load "d", default: true\nif debug == false {\n${indent(f)}\n}\nexit`),
+  "a global with default:": (f) =>
+    main(`global on = false, default: false\nif on {\n${indent(f)}\n}\nexit`),
+  "a switch an identity call starts": (f) =>
+    main(
+      `function ident(x) {\n  return x\n}\nlet off = ident(false)\nif off {\n${indent(f)}\n}\nexit`,
+    ),
+  "a condition an identity call gives": (f) =>
+    main(`function ident(x) {\n  return x\n}\nif ident(false) {\n${indent(f)}\n}\nexit`),
+  "a comparison with a list's entry": (f) =>
+    main(`if [1].get(0, default: 9) == 2 {\n${indent(f)}\n}\nexit`),
+  "a comparison an ask joins": (f) =>
+    main(`if (askBoolean("a?") and false) == true {\n${indent(f)}\n}\nexit`),
+  "after a loop an identity call counts": (f) =>
+    main(`function ident(x) {\n  return x\n}\nrepeat ident(2) {\n  exit\n}\n${f}\nexit`),
+  "after a loop over a collection an identity call gives": (f) =>
+    main(`function ident(x) {\n  return x\n}\nfor i in ident([1, 2]) {\n  exit\n}\n${f}\nexit`),
+  "a branch its types rule out": (f) => main(`let n = 1\nif n is string {\n${indent(f)}\n}\nexit`),
+  "the default of a literal list's get": (f) =>
+    main(
+      `function g: integer {\n${indent(f)}\n  return 1\n}\nlet v = [1, 2].get(0, default: g())\nexit`,
+    ),
+  "the fallback of a literal's otherwise": (f) =>
+    main(`function g: integer {\n${indent(f)}\n  return 1\n}\nlet v = 5 otherwise g()\nexit`),
+  "a default every call supplies": (f) =>
+    main(
+      `function g: integer {\n${indent(f)}\n  return 1\n}\nfunction take(n = g()) {\n  say n, instant\n}\ntake(2)\nexit`,
+    ),
+};
+
+const project = (files: Files) =>
+  Object.entries(files).map(([path, source]) => ({ path, source: `${source}\n` }));
+
+function compiled(files: Files, globals: readonly string[] = []) {
+  const result = compileProject(project(files), { globals });
+  const of = (severity: string) =>
+    result.diagnostics.filter((d) => d.severity === severity).map((d) => d.code);
+  const parked = result.diagnostics.filter(
+    (d) => d.severity === "warning" && d.message.endsWith(PARKED_SENTENCE),
+  );
+  return {
+    plan: result.plan,
+    errors: of("error"),
+    parked: parked.map((d) => d.code),
+    /** The one-based lines TSV065 reports in the file at `path`. */
+    neverRuns: (path: string) =>
+      result.diagnostics
+        .filter((d) => d.code === "TSV065" && d.path === path)
+        .map((d) => d.span.start.line + 1),
+  };
+}
+
+test("a fault where code cannot run by rule 1.11 is a warning, the script plans, and TSV065 says the code never runs", () => {
+  let played = 0;
+  for (const [form, { files, at }] of Object.entries(CANNOT_RUN))
+    for (const [fault, { code, statement: wrong }] of Object.entries(FAULTS)) {
+      const where = `${form} / ${fault}`;
+      const written = files(wrong);
+      const { plan, errors, parked, neverRuns } = compiled(written);
+      assert.deepEqual(errors, [], where);
+      assert.notEqual(plan, null, where);
+      assert.deepEqual(parked, [code], where);
+      played += 1;
+      if (at === null) continue;
+      const first = wrong.split("\n")[0]!;
+      const [path, source] = Object.entries(written).find(([, text]) => text.includes(first))!;
+      const line =
+        source.split("\n").findIndex((text) => text.trim().startsWith(at === "f" ? first : at)) + 1;
+      assert.deepEqual(neverRuns(path), [line], `${where}: TSV065`);
+    }
+  assert.equal(played, Object.keys(CANNOT_RUN).length * Object.keys(FAULTS).length);
+});
+
+test("a fault where code may run stays an error, beside the list: a call that always exits counts as returning", () => {
+  let played = 0;
+  for (const [form, files] of Object.entries(MAY_RUN))
+    for (const [fault, { code, statement: wrong }] of Object.entries(FAULTS)) {
+      const at = `${form} / ${fault}`;
+      const { plan, errors, parked } = compiled(files(wrong));
+      assert.equal(plan, null, at);
+      assert.ok(errors.includes(code), `${at}: ${errors.join(" ")}`);
+      assert.deepEqual(parked, [], at);
+      played += 1;
+    }
+  assert.equal(played, Object.keys(MAY_RUN).length * Object.keys(FAULTS).length);
+});
+
+test("an else-if that may run is not code that never runs: the script plans with no TSV065, and a file it starts may run", () => {
+  const { plan, errors, neverRuns } = compiled({
+    "main.tease":
+      'if askBoolean("a?") {\n  say "a", instant\n} else if askBoolean("b?") {\n  call "side.tease"\n}\nexit',
+    "side.tease": 'say "b", instant\nend',
+  });
+  assert.notEqual(plan, null);
+  assert.deepEqual([errors, neverRuns("main.tease"), neverRuns("side.tease")], [[], [], []]);
+});
+
+test("a user function's argument and a photo's tags, two producers of their own, are warnings where code cannot run, with the codes they have where it runs", () => {
+  for (const [what, fault, functions] of [
+    ["a user function's argument", 'use("t")', "function use(n: integer) {\n  say n\n}\n"],
+    ["a photo's tags", "takePhoto(tags: 3)", ""],
+  ] as const) {
+    const running = compiled(main(`${functions}${fault}\nexit`));
+    const parked = compiled(main(`${functions}if false {\n  ${fault}\n}\nexit`));
+    assert.deepEqual([running.plan, parked.errors], [null, []], what);
+    assert.notEqual(parked.plan, null, what);
+    assert.notDeepEqual(running.errors, [], what);
+    assert.deepEqual(parked.parked, running.errors, what);
+  }
+});
+
+test("what rule 1.11 keeps also where code cannot run: a default's check, a call's argument inside a default, a storage key's type, a name, a written tag and a value the runtime refuses", () => {
+  const pick = "function pick(n: integer): integer {\n  return n\n}\n";
+  for (const [what, source] of [
+    ["a default's check", 'function g(x: integer = "a") {\n  say x, instant\n}\nexit'],
+    [
+      "a call's argument inside a default",
+      `${pick}function story(a: integer = pick("x")) {\n  say a, instant\n}\nexit`,
+    ],
+    [
+      "a storage key's type",
+      'let a: integer = load("k", default: 1)\nsay "${a}", instant\nexit\nlet b: string = load("k", default: "x")',
+    ],
+    ["a name", "exit\nnotYet(3)"],
+    ["a written tag", 'exit\nlet photo = takePhoto(tags: ["level: 1", "level: 2"])'],
+    ["a value the runtime refuses", "exit\nsay 1e308 * 10, instant"],
+  ] as const) {
+    const { plan, errors, parked } = compiled(main(source));
+    assert.equal(plan, null, what);
+    assert.notDeepEqual(errors, [], what);
+    assert.deepEqual(parked, [], what);
+  }
+  // (beside a running error, a parked fault is still its warning)
+  const both = compiled(main('let title: string = 5\nexit\nlet extra: integer = "no"'));
+  assert.deepEqual([both.plan, both.errors, both.parked], [null, ["TSV041"], ["TSV041"]]);
+  // (the same argument in the uncalled function's body is a fault where code cannot run)
+  const body = compiled(main(`${pick}function story {\n  say pick("x"), instant\n}\nexit`));
+  assert.deepEqual([body.plan === null, body.errors, body.parked], [false, [], ["TSV041"]]);
+});
+
+test("a parked fault decides nothing for the code that runs: it gets the checks and errors of its twin without the fault", () => {
+  for (const [what, plans, parked, twin] of [
+    [
+      "a proved operand error beside a running check",
+      true,
+      'let n: integer = hostValue\nsay "${n}", instant\nexit\nfunction f(m) {\n  let r = m - true\n}\nf(4)\nf(5)',
+      'let n: integer = hostValue\nsay "${n}", instant\nexit\nfunction f(m) {\n  let r = m - 1234\n}\nf(4)\nf(5)',
+    ],
+    [
+      "the running code's own refusal",
+      false,
+      "function one: number {\n  return 1\n}\nlet y = [one(), hostValue][0]\nsay y, instant\nexit\nlet t: string = 5",
+      "function one: number {\n  return 1\n}\nlet y = [one(), hostValue][0]\nsay y, instant\nexit",
+    ],
+  ] as const) {
+    const withFault = compiled(main(parked), ["hostValue"]);
+    const without = compiled(main(twin), ["hostValue"]);
+    // (the twin plans with a check, or is refused; a refusal stands alone, without the analysis's diagnostics)
+    if (plans) {
+      assert.notEqual(without.plan, null, what);
+      assert.notDeepEqual(planCheckList(without.plan!), [], what);
+      assert.equal(withFault.parked.length, 1, what);
+    } else assert.deepEqual([without.plan, without.errors.length > 0], [null, true], what);
+    const outcome = ({ plan, errors }: typeof without) => [
+      plan === null ? null : planCheckList(plan),
+      errors,
+    ];
+    assert.deepEqual(outcome(withFault), outcome(without), what);
+  }
+});

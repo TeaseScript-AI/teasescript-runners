@@ -1,0 +1,1657 @@
+{
+ "format": 2,
+ "case": "buttons/button-timer/in-process/kept-0",
+ "provenance": {
+  "engine": "847d5b028a",
+  "by": "/home/agent/orchestration-notes/shared/evidence-helpers/player-bridge-generated-recorder/ (overlay.patch, write-records.mjs)",
+  "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
+  "node": "v26.13.0",
+  "job": "11240154569b74"
+ },
+ "omitted": [
+  "events",
+  "revision",
+  "state",
+  "facts",
+  "callView",
+  "marks",
+  "diagnostic",
+  "incident",
+  "history"
+ ],
+ "opening": "buttons/button-timer/in-process/plain",
+ "steps": [
+  {
+   "label": "second restoreKept 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 3,
+     "result": {
+      "kind": "restored"
+     },
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 4,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "delay",
+        "actionId": 3,
+        "createdAtMs": 0,
+        "deadlineMs": 4000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 3,
+        "place": 9
+       },
+       "backgroundActions": [
+        {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        },
+        {
+         "kind": "timer",
+         "actionId": 2,
+         "owningInstruction": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 2,
+         "timer": {
+          "timerId": 1,
+          "state": "running",
+          "display": "visible",
+          "label": null,
+          "repeat": false,
+          "persist": false,
+          "handlerFunctionId": 2,
+          "range": null,
+          "repeatDurationMs": null,
+          "roundDurationMs": 1000,
+          "deadlineMs": 1000,
+          "remainingMs": null,
+          "elapsedMs": 0,
+          "runningSinceMs": 0,
+          "anchoredRounds": null,
+          "overrunReported": false
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [
+        {
+         "buttonId": 1,
+         "text": "Later",
+         "busy": false
+        }
+       ],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 3,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 8,
+          "line": 0,
+          "column": 8
+         },
+         "end": {
+          "offset": 35,
+          "line": 0,
+          "column": 35
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 2,
+        "action": {
+         "kind": "timer",
+         "actionId": 2,
+         "owningInstruction": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 2,
+         "timer": {
+          "timerId": 1,
+          "state": "running",
+          "display": "visible",
+          "label": null,
+          "repeat": false,
+          "persist": false,
+          "handlerFunctionId": 2,
+          "range": null,
+          "repeatDurationMs": null,
+          "roundDurationMs": 1000,
+          "deadlineMs": 1000,
+          "remainingMs": null,
+          "elapsedMs": 0,
+          "runningSinceMs": 0,
+          "anchoredRounds": null,
+          "overrunReported": false
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 70,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 162,
+          "line": 7,
+          "column": 1
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 3,
+        "action": {
+         "kind": "delay",
+         "actionId": 3,
+         "createdAtMs": 0,
+         "deadlineMs": 4000,
+         "expectedCompletion": "time",
+         "display": "hidden",
+         "label": null,
+         "requestEventSequence": 3,
+         "place": 9
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 8,
+          "column": 0
+         },
+         "end": {
+          "offset": 171,
+          "line": 8,
+          "column": 8
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 9,
+         "kind": "wait"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 4
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [
+      {
+       "id": "runtime-timer-2",
+       "kind": "visible",
+       "remainingSeconds": 1,
+       "totalSeconds": 1
+      }
+     ],
+     "buttons": [
+      {
+       "buttonId": 1,
+       "label": "Later",
+       "busy": false
+      }
+     ],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second continue 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 3,
+     "result": {
+      "kind": "recorded",
+      "boundaryMs": 0
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 4,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "delay",
+        "actionId": 3,
+        "createdAtMs": 0,
+        "deadlineMs": 4000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 3,
+        "place": 9
+       },
+       "backgroundActions": [
+        {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        },
+        {
+         "kind": "timer",
+         "actionId": 2,
+         "owningInstruction": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 2,
+         "timer": {
+          "timerId": 1,
+          "state": "running",
+          "display": "visible",
+          "label": null,
+          "repeat": false,
+          "persist": false,
+          "handlerFunctionId": 2,
+          "range": null,
+          "repeatDurationMs": null,
+          "roundDurationMs": 1000,
+          "deadlineMs": 1000,
+          "remainingMs": null,
+          "elapsedMs": 0,
+          "runningSinceMs": 0,
+          "anchoredRounds": null,
+          "overrunReported": false
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [
+        {
+         "buttonId": 1,
+         "text": "Later",
+         "busy": false
+        }
+       ],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 3,
+      "eventsThrough": 3,
+      "events": [],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 9,
+         "kind": "wait"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [
+      {
+       "id": "runtime-timer-2",
+       "kind": "visible",
+       "remainingSeconds": 1,
+       "totalSeconds": 1
+      }
+     ],
+     "buttons": [
+      {
+       "buttonId": 1,
+       "label": "Later",
+       "busy": false
+      }
+     ],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second observeTime 1",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 6,
+     "result": {
+      "kind": "observed",
+      "currentSessionTimeMs": 1000
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 7,
+       "currentSessionTimeMs": 1500,
+       "observedSessionTimeMs": 1500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "delay",
+        "actionId": 4,
+        "createdAtMs": 1000,
+        "deadlineMs": 2000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 6,
+        "place": 29
+       },
+       "backgroundActions": [
+        {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        }
+       ],
+       "suspendedAction": {
+        "kind": "delay",
+        "actionId": 3,
+        "createdAtMs": 0,
+        "deadlineMs": 4000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 3,
+        "place": 9
+       },
+       "suspendedAtMs": 1000,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [
+        {
+         "buttonId": 1,
+         "text": "Later",
+         "busy": false
+        }
+       ],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 3,
+      "eventsThrough": 6,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 4,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "timer",
+         "settlementKind": "finished",
+         "timerId": 1,
+         "owningInstruction": 3,
+         "requestEventSequence": 2,
+         "completionEventSequence": 4,
+         "completedAtMs": 1000
+        },
+        "span": {
+         "start": {
+          "offset": 70,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 162,
+          "line": 7,
+          "column": 1
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 5,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "timer start",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "timer start"
+        },
+        "text": "timer start",
+        "span": {
+         "start": {
+          "offset": 92,
+          "line": 4,
+          "column": 4
+         },
+         "end": {
+          "offset": 118,
+          "line": 4,
+          "column": 30
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 6,
+        "action": {
+         "kind": "delay",
+         "actionId": 4,
+         "createdAtMs": 1000,
+         "deadlineMs": 2000,
+         "expectedCompletion": "time",
+         "display": "hidden",
+         "label": null,
+         "requestEventSequence": 6,
+         "place": 29
+        },
+        "span": {
+         "start": {
+          "offset": 123,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 131,
+          "line": 5,
+          "column": 12
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 9,
+         "kind": "wait"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 6,
+         "kind": "wait"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "timer start",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer start",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer start"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        5,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [
+      {
+       "buttonId": 1,
+       "label": "Later",
+       "busy": false
+      }
+     ],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second pressPermanentButton 1",
+   "value": {
+    "reply": {
+     "revision": 4,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "pressed",
+      "buttonId": 1
+     },
+     "view": {
+      "revision": 4,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 1500,
+       "observedSessionTimeMs": 1500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "delay",
+        "actionId": 4,
+        "createdAtMs": 1000,
+        "deadlineMs": 2000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 6,
+        "place": 29
+       },
+       "backgroundActions": [
+        {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        }
+       ],
+       "suspendedAction": {
+        "kind": "delay",
+        "actionId": 3,
+        "createdAtMs": 0,
+        "deadlineMs": 4000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 3,
+        "place": 9
+       },
+       "suspendedAtMs": 1000,
+       "cameraView": null,
+       "queuedBlocks": 1,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [
+        {
+         "buttonId": 1,
+         "text": "Later",
+         "busy": true
+        }
+       ],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 6,
+      "eventsThrough": 7,
+      "events": [
+       {
+        "kind": "permanentButtonPressed",
+        "sequence": 7,
+        "buttonId": 1,
+        "text": "Later",
+        "span": {
+         "start": {
+          "offset": 8,
+          "line": 0,
+          "column": 8
+         },
+         "end": {
+          "offset": 35,
+          "line": 0,
+          "column": 35
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 9,
+         "kind": "wait"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 6,
+         "kind": "wait"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "timer start",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer start",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer start"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        5,
+        0
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 3,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [
+      {
+       "buttonId": 1,
+       "label": "Later",
+       "busy": true
+      }
+     ],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second observeTime 2",
+   "value": {
+    "reply": {
+     "revision": 5,
+     "eventsThrough": 10,
+     "result": {
+      "kind": "observed",
+      "currentSessionTimeMs": 2000
+     },
+     "view": {
+      "revision": 5,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 11,
+       "currentSessionTimeMs": 2500,
+       "observedSessionTimeMs": 2500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "delay",
+        "actionId": 3,
+        "createdAtMs": 1000,
+        "deadlineMs": 5000,
+        "expectedCompletion": "time",
+        "display": "hidden",
+        "label": null,
+        "requestEventSequence": 3,
+        "place": 9
+       },
+       "backgroundActions": [
+        {
+         "kind": "permanentButton",
+         "actionId": 1,
+         "owningInstruction": 0,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "button": {
+          "buttonId": 1,
+          "text": "Later",
+          "persist": false,
+          "handlerFunctionId": 1
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [
+        {
+         "buttonId": 1,
+         "text": "Later",
+         "busy": false
+        }
+       ],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 10,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 8,
+        "settlement": {
+         "actionId": 4,
+         "actionKind": "delay",
+         "settlementKind": "completed",
+         "requestEventSequence": 6,
+         "completionEventSequence": 8,
+         "deadlineMs": 2000,
+         "completedAtMs": 2000,
+         "place": 29
+        },
+        "span": {
+         "start": {
+          "offset": 123,
+          "line": 5,
+          "column": 4
+         },
+         "end": {
+          "offset": 131,
+          "line": 5,
+          "column": 12
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 9,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "timer end",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "timer end"
+        },
+        "text": "timer end",
+        "span": {
+         "start": {
+          "offset": 136,
+          "line": 6,
+          "column": 4
+         },
+         "end": {
+          "offset": 160,
+          "line": 6,
+          "column": 28
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 10,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "button ran",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "button ran"
+        },
+        "text": "button ran",
+        "span": {
+         "start": {
+          "offset": 42,
+          "line": 1,
+          "column": 4
+         },
+         "end": {
+          "offset": 67,
+          "line": 1,
+          "column": 29
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 9,
+         "kind": "wait"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "timer start",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer start",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer start"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-9",
+       "speakerId": "narrator",
+       "text": "timer end",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer end",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer end"
+       },
+       "contentSequence": 9,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-10",
+       "speakerId": "narrator",
+       "text": "button ran",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "button ran",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "button ran"
+       },
+       "contentSequence": 10,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        5,
+        0
+       ],
+       [
+        9,
+        1
+       ],
+       [
+        10,
+        2
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 4,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [
+      {
+       "buttonId": 1,
+       "label": "Later",
+       "busy": false
+      }
+     ],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second observeTime 3",
+   "value": {
+    "reply": {
+     "revision": 6,
+     "eventsThrough": 12,
+     "result": {
+      "kind": "observed",
+      "currentSessionTimeMs": 5000
+     },
+     "view": {
+      "revision": 6,
+      "state": {
+       "status": "halted",
+       "failure": null,
+       "nextEventSequence": 13,
+       "currentSessionTimeMs": 5000,
+       "observedSessionTimeMs": 5000,
+       "runnable": false,
+       "foregroundAction": null,
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 10,
+      "eventsThrough": 12,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 11,
+        "settlement": {
+         "actionId": 3,
+         "actionKind": "delay",
+         "settlementKind": "completed",
+         "requestEventSequence": 3,
+         "completionEventSequence": 11,
+         "deadlineMs": 5000,
+         "completedAtMs": 5000,
+         "place": 9
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 8,
+          "column": 0
+         },
+         "end": {
+          "offset": 171,
+          "line": 8,
+          "column": 8
+         }
+        }
+       },
+       {
+        "kind": "exit",
+        "sequence": 12,
+        "span": {
+         "start": {
+          "offset": 172,
+          "line": 9,
+          "column": 0
+         },
+         "end": {
+          "offset": 176,
+          "line": 9,
+          "column": 4
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {},
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "timer start",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer start",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer start"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-9",
+       "speakerId": "narrator",
+       "text": "timer end",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "timer end",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "timer end"
+       },
+       "contentSequence": 9,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-10",
+       "speakerId": "narrator",
+       "text": "button ran",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "button ran",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "button ran"
+       },
+       "contentSequence": 10,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        5,
+        0
+       ],
+       [
+        9,
+        1
+       ],
+       [
+        10,
+        2
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 5,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  }
+ ]
+}

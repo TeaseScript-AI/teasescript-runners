@@ -1,0 +1,13 @@
+function rename {
+  player.copyFrom(playerProfile)
+  wait 1 s
+  say player.displayName, instant
+}
+say playerProfile.displayName, instant
+say playerProfile.heShe, 1 s
+player.mood = "calm"
+player.alias = "Toy"
+rename()
+say playerProfile.petNames, instant
+say playerProfile.lastName, instant
+exit

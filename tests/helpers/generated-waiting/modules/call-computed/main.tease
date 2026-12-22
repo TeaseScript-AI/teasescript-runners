@@ -1,0 +1,14 @@
+let how = hostThing(1)
+wait 1 s
+if how == "as text" {
+    call (how)
+}
+if how == "pick" {
+    for i in [1, 2, 3, 4] {
+        call "pick-*.tease"
+    }
+    exit
+}
+call script(how)
+wait 1 s
+exit

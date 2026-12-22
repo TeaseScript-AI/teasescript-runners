@@ -1,0 +1,12 @@
+function slow(text: string) {
+  wait 1 s
+  return text
+}
+let secret = encryptText(["a", "b", "c"].random, password: "pw", publicKey: false, timeLock: false)
+let opened = decryptText(secret, password: "pw", default: "closed")
+let asked = decryptText(secret, default: "none")
+let bad = decryptText("!!", password: "pw", default: slow("bad"))
+say opened, instant
+say asked, instant
+say bad, instant
+exit

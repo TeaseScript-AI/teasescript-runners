@@ -1,0 +1,119 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/waits.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a timer's display is checked before its label is evaluated, its label before the range is drawn, the range after both": [
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":1,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"mystery","label":"Hold","requestEventSequence":1},"span":{"start":{"offset":22,"line":1,"column":0},"end":{"offset":92,"line":1,"column":70}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":1,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"mystery","label":"Hold","requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":22,"line":1,"column":0},"end":{"offset":92,"line":1,"column":70}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":3,"span":{"start":{"offset":128,"line":3,"column":0},"end":{"offset":132,"line":3,"column":4}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":470389255},
+"nextEventSequence": 4,
+"status": "halted"
+}}
+], "variables": [{"name":"lo","value":1},{"name":"after","value":110}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Timer display must be \"visible\", \"mystery\", or \"hidden\", but this is \"nope\".","path":"main.tease","span":{"start":{"offset":58,"line":1,"column":36},"end":{"offset":70,"line":1,"column":48}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Timer display must be \"visible\", \"mystery\", or \"hidden\", but this is \"nope\".","path":"main.tease","span":{"start":{"offset":58,"line":1,"column":36},"end":{"offset":70,"line":1,"column":48}}}
+}}
+], "variables": [{"name":"lo","value":1}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+}}
+], "variables": [{"name":"lo","value":1}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR021","message":"A range cannot be shown as text here.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR021","message":"A range cannot be shown as text here.","path":"main.tease","span":{"start":{"offset":79,"line":1,"column":57},"end":{"offset":91,"line":1,"column":69}}}
+}}
+], "variables": [{"name":"lo","value":1}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"A timer range must not start below 0, but this range is -1..3.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"A timer range must not start below 0, but this range is -1..3.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+}}
+], "variables": [{"name":"lo","value":-1}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR041","message":"A timer needs a range that holds at least one whole number, but 5..3 holds none. Check that the range is not empty first.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR041","message":"A timer needs a range that holds at least one whole number, but 5..3 holds none. Check that the range is not empty first.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+}}
+], "variables": [{"name":"lo","value":5}]},
+{"source": "fixture:wait-order", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR045","message":"A timer needs a range of whole numbers, but this range is 1.5..3. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR045","message":"A timer needs a range of whole numbers, but this range is 1.5..3. Round the bounds with the floor, round or ceil function first.","path":"main.tease","span":{"start":{"offset":39,"line":1,"column":17},"end":{"offset":44,"line":1,"column":22}}}
+}}
+], "variables": [{"name":"lo","value":1.5}]}
+],
+"a range's draw made before a deadline past the last scene time fails stays": [
+{"source": "fixture:wait-limit", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":9007199254740991,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":9007199254740991,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":9007199254740991,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":9007199254740991}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":9007199254740991,"completedAtMs":9007199254740991},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 9007199254740991,
+"observedSessionTimeMs": 9007199254740991,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":9007199254740991,"completedAtMs":9007199254740991},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR050","message":"Scene time has reached its limit, so this timer cannot run. Remove it, or set its duration to 0 s.","path":"main.tease","span":{"start":{"offset":32,"line":1,"column":7},"end":{"offset":37,"line":1,"column":12}}}
+], "changed": {
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Scene time has reached its limit, so this timer cannot run. Remove it, or set its duration to 0 s.","path":"main.tease","span":{"start":{"offset":32,"line":1,"column":7},"end":{"offset":37,"line":1,"column":12}}}
+}}
+], "variables": []}
+]
+}
+}

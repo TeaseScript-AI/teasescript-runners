@@ -1,0 +1,5 @@
+takePhoto(tags: ["bedroom", "punishment: 4"])
+takePhoto(tags: ["hall"])
+say findImages(any: ["bedroom", "garden"]), instant
+showImage tagged "punishment" > 2
+exit

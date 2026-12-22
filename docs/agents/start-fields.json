@@ -1,0 +1,51 @@
+{
+  "roles": {
+    "provisional": "the role pages of the runtime and Playroom coordinator's proposal (2026-11-28), item 2, as the reading table names them; the UI design reviewer's, as IMPLEMENTATION-AND-REVIEW.md's UI work names it",
+    "value": {
+      "builder": "docs/agents/README.md#reading-before-starting (B)",
+      "prototype maker": "docs/agents/README.md#reading-before-starting (B)",
+      "round reviewer": "docs/agents/README.md#reading-before-starting (R)",
+      "final reviewer": "docs/agents/README.md#reading-before-starting (F)",
+      "test reviewer": "docs/agents/BUILDER.md#review-rounds-you-start",
+      "researcher": "docs/agents/README.md#reading-before-starting (R)",
+      "UI design reviewer": "docs/ui/DESIGN-AND-REVIEW-UI.md#ui-design-review",
+      "sparring partner": "docs/ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring"
+    }
+  },
+  "deliverables": {
+    "value": [
+      "page",
+      "prototype review",
+      "READY",
+      "review round comment",
+      "final review comment",
+      "test review",
+      "design report",
+      "research report",
+      "UI design review",
+      "sparring, no report"
+    ]
+  },
+  "taskCharacters": {
+    "value": 1500
+  },
+  "settledEntries": {
+    "value": 12
+  },
+  "settledCharacters": {
+    "value": 200
+  },
+  "rulingLineCharacters": {
+    "provisional": "the one line naming a ruling in a message (DEVELOPMENT-WORKFLOW.md, Briefs), at a settled entry's bound",
+    "value": 200
+  },
+  "scopePaths": {
+    "value": 30
+  },
+  "evidenceRoots": {
+    "provisional": "the evidence folder the queue's README names (~/work/evidence/<pr>/<head>)",
+    "value": [
+      "~/work/evidence/"
+    ]
+  }
+}

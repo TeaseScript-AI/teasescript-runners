@@ -1,0 +1,376 @@
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { parseArgs } from "node:util";
+
+import {
+  DRAFT_PREFIX,
+  forgeFromEnvironment,
+  forgeList,
+  forgeRequest,
+  ForgeError,
+  redactingOutput,
+} from "./forge.mjs";
+import { textRefusal, titleRefusals } from "./issue-text.mjs";
+import { AREA_PREFIX } from "./label-list.mjs";
+
+// (so that one run's uploads, each a request, stay bounded: #5685)
+const MAX_ATTACHMENTS = 10;
+// A comment's place for an attachment's address: "](attach:NAME)", a Markdown link's or picture's target; text that
+// only quotes "(attach:NAME)" is no place.
+const ATTACH_PLACE = /\]\(attach:([^()\s]+)\)/gu;
+
+// The one way an agent comments on, replaces the body of, labels, closes or reopens an issue or pull request, attaches
+// files to one (a screen's picture, uploaded to the forge's attachments of that issue or pull request and shown from
+// there), and retitles an issue, never a pull request (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
+const USAGE = `usage:
+  node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|-]
+    [--body-file FILE|-] [--add-label NAME]... [--remove-label NAME]... [--attach FILE]...
+    [--close [--reason TEXT] | --reopen] [--dry-run]
+
+#N              the issue or pull request, as "#N" (quoted, or the shell reads a comment) or "N"
+--title         an issue's new title, refused with a prefix as create-issue.mjs refuses one; a pull request's
+                title goes through pull-request.mjs edit
+--comment-file  a comment to add, "-" for standard input
+--body-file     the new body, replacing the whole old one, "-" for standard input
+--add-label     a forge label to put on it, by name, refused where it carries it already or would then carry two
+                area labels; repeatable
+--remove-label  a label to take off it, by name, refused where it does not carry it; repeatable; removals are
+                written before additions
+--attach        a file to upload to its attachments under the file's name, its address printed; repeatable, at
+                most ${MAX_ATTACHMENTS}, names distinct. The comment (or --reason) shows one where a link or picture
+                targets "attach:NAME", as in "![The Clear dialog](attach:clear.png)"; the others are appended to
+                it as pictures
+--close         close it; --reason is a one-line comment written just before (Forgejo keeps no close reason)
+--reopen        reopen it, but a pull request only as a draft, its title read again just before the reopen: reopening
+                one whose title is no draft starts its check, which pull-request.mjs rerun does in the CI turn, and
+                ready for a draft
+--dry-run       print what would be sent; write nothing
+
+At least one action. Given together, they run in this order: the title, the body, the labels, the attachments, the
+comment, the state. A long text goes through a quoted heredoc, so that the shell leaves backticks and $ alone:
+  … --body-file - <<'EOF'
+  ### Goal
+  Keep \`$PATH\` and "quotes" as they are.
+  EOF
+
+The forge is FORGEJO_SERVER_URL and FORGEJO_REPOSITORY (by default the temporary Forgejo's repository). Prints one
+line per write; on a refusal every reason and exit status 2; on a forge error what was written before it and exit
+status 1.
+`;
+
+const OPTIONS = {
+  title: { type: "string" },
+  "comment-file": { type: "string" },
+  "body-file": { type: "string" },
+  "add-label": { type: "string", multiple: true, default: [] },
+  "remove-label": { type: "string", multiple: true, default: [] },
+  attach: { type: "string", multiple: true, default: [] },
+  close: { type: "boolean", default: false },
+  reason: { type: "string" },
+  reopen: { type: "boolean", default: false },
+  "dry-run": { type: "boolean", default: false },
+  help: { type: "boolean", default: false },
+};
+
+/**
+ * Runs the tool; returns its exit status. `readText(path)` reads a text file ("-": standard input), `readBytes(path)` a
+ * file to attach.
+ */
+export async function run({ argv, env, fetch, stdout: out, stderr: errors, readText, readBytes }) {
+  const stdout = redactingOutput(out, env);
+  const stderr = redactingOutput(errors, env);
+  let values;
+  let positionals;
+  try {
+    ({ values, positionals } = parseArgs({
+      args: argv,
+      options: OPTIONS,
+      strict: true,
+      allowPositionals: true,
+    }));
+  } catch (error) {
+    stderr.write(`${error.message}\n${USAGE}`);
+    return 2;
+  }
+  if (values.help) {
+    stdout.write(USAGE);
+    return 0;
+  }
+
+  const refusals = [];
+  const number = positionals.length === 1 ? /^#?([1-9]\d*)$/u.exec(positionals[0])?.[1] : undefined;
+  if (number === undefined)
+    refusals.push(
+      `give one number as "#N" or "N"; got ${positionals.map((p) => `"${p}"`).join(", ") || "none"}`,
+    );
+  const commentFile = values["comment-file"];
+  const bodyFile = values["body-file"];
+  const title = values.title?.trim();
+  const adds = [...new Set(values["add-label"])];
+  const removes = [...new Set(values["remove-label"])];
+  if (
+    title === undefined &&
+    commentFile === undefined &&
+    bodyFile === undefined &&
+    adds.length === 0 &&
+    removes.length === 0 &&
+    values.attach.length === 0 &&
+    !values.close &&
+    !values.reopen
+  )
+    refusals.push(
+      "no action: give --title, --comment-file, --body-file, --add-label, --remove-label, --attach, --close or --reopen",
+    );
+  if (values.title !== undefined)
+    refusals.push(...titleRefusals(values.title).map((why) => `--title: ${why}`));
+  for (const name of adds.filter((each) => removes.includes(each)))
+    refusals.push(`"${name}" is both added and removed`);
+  if (values.close && values.reopen) refusals.push("--close and --reopen exclude each other");
+  if (values.reason !== undefined) {
+    if (!values.close) refusals.push("--reason goes with --close");
+    if (commentFile !== undefined)
+      refusals.push("--reason and --comment-file are both a comment: give the reason in the file");
+    if (values.reason.trim() === "" || /[\r\n]/u.test(values.reason))
+      refusals.push("--reason is one non-empty line; a longer one goes through --comment-file");
+  }
+  if (commentFile === "-" && bodyFile === "-")
+    refusals.push("standard input holds one text: give the comment or the body as a file");
+  const texts = {};
+  for (const [name, path] of [
+    ["comment-file", commentFile],
+    ["body-file", bodyFile],
+  ]) {
+    if (path === undefined) continue;
+    try {
+      texts[name] = readText(path);
+    } catch (error) {
+      refusals.push(`--${name}: ${error.message}`);
+      continue;
+    }
+    const refusal = textRefusal(texts[name]);
+    if (refusal !== undefined) refusals.push(`--${name}: ${refusal}`);
+  }
+  if (values.attach.length > MAX_ATTACHMENTS)
+    refusals.push(`--attach: ${values.attach.length} files, at most ${MAX_ATTACHMENTS}`);
+  const attachments = [];
+  for (const path of values.attach) {
+    const name = basename(path);
+    if (attachments.some((each) => each.name === name))
+      refusals.push(`--attach: two files are named "${name}"`);
+    let bytes;
+    try {
+      bytes = readBytes(path);
+    } catch (error) {
+      refusals.push(`--attach: ${error.message}`);
+      continue;
+    }
+    if (bytes.length === 0) refusals.push(`--attach: ${path} is empty`);
+    attachments.push({ name, bytes });
+  }
+  // (the text the comment is made of, --reason's too; without --attach none is read, so a comment that shows the form
+  // goes as it is)
+  const placed =
+    attachments.length === 0
+      ? []
+      : [...(texts["comment-file"] ?? values.reason ?? "").matchAll(ATTACH_PLACE)].map(
+          (match) => match[1],
+        );
+  for (const name of new Set(placed.filter((each) => !attachments.some((a) => a.name === each))))
+    refusals.push(`the comment targets "attach:${name}", but no --attach file is named "${name}"`);
+  if (refusals.length > 0) {
+    stderr.write(`${refusals.join("\n")}\n`);
+    return 2;
+  }
+  // The comment with each attachment's address from `address(name)`: in its places, the others appended as pictures.
+  const commentWith = (address) => {
+    const text = texts["comment-file"] ?? values.reason;
+    if (text === undefined) return undefined;
+    const rest = attachments
+      .filter(({ name }) => !placed.includes(name))
+      .map(({ name }) => `![${name}](${address(name)})`);
+    const filled =
+      attachments.length === 0
+        ? text
+        : text.replace(ATTACH_PLACE, (_, name) => `](${address(name)})`);
+    return rest.length === 0 ? filled : `${filled.replace(/\n*$/u, "")}\n\n${rest.join("\n")}\n`;
+  };
+  const state = values.close ? "closed" : values.reopen ? "open" : undefined;
+
+  let forge;
+  try {
+    forge = forgeFromEnvironment(env);
+  } catch (error) {
+    stderr.write(`${error.message}\n`);
+    return 2;
+  }
+  try {
+    const item = (await forgeRequest(forge, fetch, "GET", `/issues/${number}`)).data;
+    const pull = Boolean(item.pull_request);
+    const kind = pull ? "pull request" : "issue";
+    if (title !== undefined && pull) {
+      stderr.write(
+        `#${number} is a pull request: set its title with ` +
+          `node tools/issues/pull-request.mjs edit '#${number}' --title TITLE\n`,
+      );
+      return 2;
+    }
+    if (state !== undefined && item.state === state) {
+      stderr.write(`#${number} is already ${state}: ${item.title}\n`);
+      return 2;
+    }
+    if (state !== undefined && item.pull_request?.merged) {
+      stderr.write(`#${number} is merged and cannot be reopened: ${item.title}\n`);
+      return 2;
+    }
+    const noDraft = (title) =>
+      state === "open" && pull && !DRAFT_PREFIX.test(title ?? "")
+        ? `#${number}'s title is no draft, so reopening it starts its check: run ` +
+          `node tools/issues/pull-request.mjs rerun '#${number}' --by NAME, which waits for it in the CI turn\n`
+        : undefined;
+    if (noDraft(item.title) !== undefined) {
+      stderr.write(noDraft(item.title));
+      return 2;
+    }
+    const carried = new Map((item.labels ?? []).map((label) => [label.name, label.id]));
+    const labelRefusals = [
+      ...adds
+        .filter((name) => carried.has(name))
+        .map((name) => `#${number} carries "${name}" already`),
+      ...removes
+        .filter((name) => !carried.has(name))
+        .map((name) => `#${number} does not carry "${name}"`),
+    ];
+    const known =
+      adds.length === 0
+        ? new Map()
+        : new Map(
+            (await forgeList(forge, fetch, "/labels")).map((label) => [label.name, label.id]),
+          );
+    labelRefusals.push(
+      ...adds
+        .filter((name) => !known.has(name))
+        .map((name) => `"${name}" is no label on the forge`),
+    );
+    // (what it carries once the labels are written, checked for any addition)
+    const areas = [...new Set([...carried.keys(), ...adds])].filter(
+      (name) => name.startsWith(AREA_PREFIX) && !removes.includes(name),
+    );
+    if (adds.length > 0 && areas.length > 1)
+      labelRefusals.push(`#${number} would carry two area labels: ${areas.join(", ")}`);
+    if (labelRefusals.length > 0) {
+      stderr.write(`${labelRefusals.join("\n")}\n`);
+      return 2;
+    }
+    // A pull request's body and state change through Forgejo's pull-request endpoint.
+    const edit = `/${pull ? "pulls" : "issues"}/${number}`;
+    const shownText = (text) => `:\n${text.endsWith("\n") ? text : `${text}\n`}`;
+    // Each write: method, path, request body (or a function that makes it once the writes before it are done), its
+    // line once done, and what a dry run shows after the path.
+    const writes = [];
+    if (title !== undefined)
+      writes.push([
+        "PATCH",
+        edit,
+        { title },
+        () => `title: "${item.title}" -> "${title}"`,
+        `: title ${title}\n`,
+      ]);
+    if (bodyFile !== undefined)
+      writes.push([
+        "PATCH",
+        edit,
+        { body: texts["body-file"] },
+        () => "body replaced",
+        shownText(texts["body-file"]),
+      ]);
+    // (a pull request's labels too go through the issue's endpoint; removals first, so that a failed write leaves no
+    // second area label)
+    for (const name of removes)
+      writes.push([
+        "DELETE",
+        `/issues/${number}/labels/${carried.get(name)}`,
+        undefined,
+        () => `label removed: ${name}`,
+        `: remove ${name}\n`,
+      ]);
+    if (adds.length > 0)
+      writes.push([
+        "POST",
+        `/issues/${number}/labels`,
+        { labels: adds.map((name) => known.get(name)) },
+        () => `labels added: ${adds.join(", ")}`,
+        `: add ${adds.join(", ")}\n`,
+      ]);
+    // (each address as the forge gives it, for the comment)
+    const addresses = new Map();
+    for (const { name, bytes } of attachments) {
+      const form = new FormData();
+      form.append("attachment", new Blob([bytes]), name);
+      writes.push([
+        "POST",
+        `/issues/${number}/assets?name=${encodeURIComponent(name)}`,
+        form,
+        (data) => {
+          const address = data?.browser_download_url;
+          if (typeof address !== "string" || address === "")
+            throw new ForgeError(
+              `POST /issues/${number}/assets: the forge gave ${name} no address`,
+            );
+          addresses.set(name, address);
+          return `attached ${name}: ${address}`;
+        },
+        `: ${name} (${bytes.length} bytes)\n`,
+      ]);
+    }
+    if (commentWith(() => "") !== undefined)
+      writes.push([
+        "POST",
+        `/issues/${number}/comments`,
+        () => ({ body: commentWith((name) => addresses.get(name)) }),
+        (data) => `comment ${data?.html_url ?? ""}`.trim(),
+        shownText(commentWith((name) => `<the address of ${name}>`)),
+      ]);
+    if (state !== undefined)
+      writes.push([
+        "PATCH",
+        edit,
+        { state },
+        () => (state === "open" ? "reopened" : "closed"),
+        `: state ${state}\n`,
+      ]);
+
+    if (values["dry-run"]) {
+      stdout.write(`#${number} ${kind} (${item.state}): ${item.title}\n`);
+      for (const [method, path, , , shown] of writes) stdout.write(`\n${method} ${path}${shown}`);
+      return 0;
+    }
+    for (const [method, path, payload, done] of writes) {
+      const body = typeof payload === "function" ? payload() : payload;
+      // (ready may have made it no draft since it was read)
+      if (body?.state === "open" && pull) {
+        const now = (await forgeRequest(forge, fetch, "GET", `/issues/${number}`)).data;
+        if (noDraft(now.title) !== undefined) {
+          stderr.write(`#${number} stays closed: ${noDraft(now.title)}`);
+          return 2;
+        }
+      }
+      const { data } = await forgeRequest(forge, fetch, method, path, body);
+      stdout.write(`#${number} ${done(data)}\n`);
+    }
+    return 0;
+  } catch (error) {
+    stderr.write(`${error instanceof ForgeError ? error.message : error.stack}\n`);
+    return 1;
+  }
+}
+
+if (import.meta.main)
+  process.exitCode = await run({
+    argv: process.argv.slice(2),
+    env: process.env,
+    fetch: globalThis.fetch,
+    stdout: process.stdout,
+    stderr: process.stderr,
+    readText: (path) => readFileSync(path === "-" ? 0 : path, "utf8"),
+    readBytes: (path) => readFileSync(path),
+  });

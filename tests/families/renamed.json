@@ -1,0 +1,1320 @@
+{
+  "copies": {
+    "1077-astra-cases.mjs": {
+      "id": "collection-add-guards-and-return-copies.mjs",
+      "sources": "21adbd6cfb4449dbf8637ced0b230817be69e2021875d180c3df7c6bc2595a57"
+    },
+    "1105-astra-make-cases.mjs": {
+      "id": "conversion-defaults-and-copy-values.mjs",
+      "sources": "e40e24b2c1cdf5cdf5dd378ef6b4d9fa396f9e7d88b512d5a07fd4dac091d1f5"
+    },
+    "1105-sol-run-probes.mjs": {
+      "id": "conversion-literals-versus-aliases.mjs",
+      "sources": "39739c51bdff39126e51847990a723bd763db915366559a34632eb438a8450a5"
+    },
+    "1106-astra-probe.mjs": {
+      "id": "nested-choice-values-and-wrapper-forms.mjs",
+      "sources": "851ff1af8ff23352bc237416cc65babfe8678a2bb7c88c397c46e15100569d96"
+    },
+    "1165-astra-written-spines.mjs": {
+      "id": "literal-written-and-host-default-spines.mjs",
+      "sources": "be2e0388f7de09be7f39b4a34c1ef8a8a0addda882e3edf50bfc79fc9cb282af"
+    },
+    "1188-astra-admission-matrix.mjs": {
+      "id": "admission-diamonds-fans-and-opaque-matrix.mjs",
+      "sources": "5c734606b3ad9343ee1104ac19793c6a001c4ed5bd2eabb73849c5d6143dd545"
+    },
+    "1188-astra-design-premise-cases.mjs": {
+      "id": "rejected-child-and-store-through-copy.mjs",
+      "sources": "3dcb573f9c47ebc0c80df9b1cace7592403157a440576714e412624aee2e2c88"
+    },
+    "1188-astra-design-shapes.mjs": {
+      "id": "admission-copy-topology-growth.mjs",
+      "sources": "3a703f49054983a131fe7dbe2852fe4f29cafb6df81c78176c015b2518a3c9de"
+    },
+    "1188-astra-pr-r1-cases.mjs": {
+      "id": "call-fallback-and-load-contributor-collisions.mjs",
+      "sources": "5cb948e0832621c4ec941f02205c785b047fd5b8d4e8aa158dc0114dadaef71d"
+    },
+    "1188-astra-pr-r2-own.mjs": {
+      "id": "load-json-shared-source-paths.mjs",
+      "sources": "af03e2bbb1d66f760d7f3081c218b7a09f2f95db05e76ac7ac476338afd2620c"
+    },
+    "1188-astra-r3-small-sccs.mjs": {
+      "id": "small-whole-copy-components-and-fed-rings.mjs",
+      "sources": "b9426259a8e35cdaadd76873ee0c7696efcff599d1e1e54ec0fed5259beb610a"
+    },
+    "1188-astra-r4-containment-controls.mjs": {
+      "id": "reversed-destinations-and-containment.mjs",
+      "sources": "2592612d1152c0748e8b4ea2a7be9cdc144373234d08ffdec560fbd24d8ac2e1"
+    },
+    "1188-astra-r4-r5-retained-families.mjs": {
+      "id": "reversed-rejected-and-nested-copy-matrix.mjs",
+      "sources": "b73a3de56288b2d6c1e08b58546b96c4f10f5c9da8adcbee60ebbe4322c5ea9e"
+    },
+    "1188-astra-r4-split-and-dormant-families.mjs": {
+      "id": "split-dormant-and-residual-copies.mjs",
+      "sources": "b89d2c051db590e6a9aa617e40ebca4a008d76988a32574200e798eba8fb800c"
+    },
+    "1188-astra-r5-extra-cases.mjs": {
+      "id": "copy-receiver-union-and-optional-controls.mjs",
+      "sources": "a354254ea751805a6656f303a1a789a3537ca36436db03fccf9b77c7a8f94ce1"
+    },
+    "1188-astra-recheck-r3-all.mjs": {
+      "id": "rejected-live-cyclic-and-union-copies.mjs",
+      "sources": "83ec2956f0085db83345c14ce85d2f4ef8669c5ae5bc6e181025a6773777b41e"
+    },
+    "1188-astra-recheck-r3-scale.mjs": {
+      "id": "shared-record-wrapped-field-growth.mjs",
+      "sources": "dcaa83722418492bf7b667fcbcf2e71cbf96b2434c9badae34d075332bcc856a"
+    },
+    "1188-astra-rejected-and-opaque-families.mjs": {
+      "id": "rejected-projections-and-opaque-values.mjs",
+      "sources": "13639665eadee6a55f9fb18c3427523fc5600cccb65325ba16c37b9d851fb765"
+    },
+    "1188-r4-witness-sets.mjs": {
+      "id": "union-containment-and-ring-witnesses.mjs",
+      "sources": "7ef80a11273e0d1e36ed03476bcfd6d69f34ce6942fa82a9fa85605194c991c3"
+    },
+    "1188-r5-cycles.mjs": {
+      "id": "whole-copy-cycle-seeds-and-readers.mjs",
+      "sources": "52c24e71d00b0bf75ae3e936a3e18f87e22169d30a04e9c08c3cd040848262bc"
+    },
+    "1188-r5-small-shapes.mjs": {
+      "id": "small-copy-shapes-and-rejection-controls.mjs",
+      "sources": "068ab9e28da5b3470a5369d7d3914b44e0c497f248db779fe95c7f882b8ec3e2"
+    },
+    "1188-sol-candidate-neighbours.mjs": {
+      "id": "nested-diamonds-opaque-and-rejected-copy-neighbours.mjs",
+      "sources": "6054712c9dce4047850791f783748487f97135f69455819790b1e07b987683d0"
+    },
+    "1188-sol-design-r4-own.mjs": {
+      "id": "literal-rejections-cycles-and-nested-copy-cells.mjs",
+      "sources": "7d9c9ca7a10254a4a37c54736a9028d89c342eb28f5de787fae0e9e5ee1c2ab0"
+    },
+    "1188-sol-guard-probe-source.mjs": {
+      "id": "conflicting-typed-record-copy.mjs",
+      "sources": "441ddd2e42098c104ff304c010d15178fbcefea1f6a508c1d72073011e094be4"
+    },
+    "1188-sol-inherited-astra-shapes.mjs": {
+      "id": "diamond-and-opaque-copy-scale-series.mjs",
+      "sources": "41330a35aab5c3e5b6e1d695c46b2359f481d7ca4db7a80434469d4cda6b1afd"
+    },
+    "1188-sol-measure-a6.mjs": {
+      "id": "copy-chain-repeated-text-stores.mjs",
+      "sources": "d903f9c55dbdd42a5989c295b66ae46c1b6ac274251ec9af7b0f194c125e5e96"
+    },
+    "1188-sol-r3-dead-transit.mjs": {
+      "id": "dead-copy-transit.mjs",
+      "sources": "7853538f6e4571af22ead03ed94cef1dd30c3ac43e5c068733b72d326c8e64c7"
+    },
+    "1192-astra-class-and-sibling-families.mjs": {
+      "id": "discovery-classes-written-depth-and-sibling-stores.mjs",
+      "sources": "536f70de28ecc6b22f484fda3429a1b48031d1b1a780332e09092c8344c83923"
+    },
+    "1196-astra-cases.mjs": {
+      "id": "nested-host-leaves-and-global-ingress.mjs",
+      "sources": "ce0d5c4846bbfb5864c471ef92f0b82cf07c86dc4ed0fd21c283f19948fab1ba"
+    },
+    "1203-astra-counts.mjs": {
+      "id": "host-load-default-classification-work.mjs",
+      "sources": "471f23d68fea0b37b20c2753cf597048addc8e573416d20eb575dae17c66281c"
+    },
+    "1203-astra-semantics.mjs": {
+      "id": "host-load-scalar-null-and-record-defaults.mjs",
+      "sources": "89f89fdea719412a9cc5f219dc9d2310e82cc9a14f8fcc09bf487e7a33bd944f"
+    },
+    "1210-astra-work.mjs": {
+      "id": "host-list-wrapper-read-work.mjs",
+      "sources": "1d7e2f5e4822174a1b3003cf2578845f3434d323c5918c0497e47307ce3648b9"
+    },
+    "1210-astra.mjs": {
+      "id": "repeated-host-selection-provenance.mjs",
+      "sources": "4ca6e666423d81959c23a4a0bf19f78b47a7feeab0cefcbbf21fb29ed6a864fd"
+    },
+    "1215-astra-notes.mjs": {
+      "id": "host-overwrite-after-written-field-stores.mjs",
+      "sources": "8b84aba28da2480cf11c6206bb841fc8679ae4f1c741fd4fac52ddda3be74afc"
+    },
+    "1223-astra-witness-source.mjs": {
+      "id": "mixed-json-load-and-optional-ingress.mjs",
+      "sources": "406a099380d51f6d122dbf622dacbe68f1f11d18f11949dc4d7efdb0d70287b9"
+    },
+    "1233-astra-option-families.mjs": {
+      "id": "choice-option-ownership-and-residuals.mjs",
+      "sources": "31052edcb2a01de0d5ab8b1d9f739cd71834aeadc30239d23036a779e212283b"
+    },
+    "1249-astra-r2-written-axis.mjs": {
+      "id": "written-field-store-and-element-width.mjs",
+      "sources": "bfa18be30ab9e99ef3ed7f21bb14bf907921fe381a93fae3779bdf9dc9ad1c17"
+    },
+    "1253-astra-deep-files.mjs": {
+      "id": "loaded-object-written-and-nested-defaults.mjs",
+      "sources": "eb6b6b2bb15dd56f2bf0c9cca30e16b23d69ed7fca65faa92eb5248e8cf97429"
+    },
+    "1253-astra-prior-shapes.mjs": {
+      "id": "json-fallback-chain-and-sibling-shapes.mjs",
+      "sources": "ba48d0c53e4f0019dd3fe6715185f1797ac94668f274026db132340433be1792"
+    },
+    "1253-astra-runtime-shapes.mjs": {
+      "id": "loaded-fallback-type-and-width-matrix.mjs",
+      "sources": "0fd28fc444931fc71471b3ebb46dce9e30edd78decc658ae5bd9fb43532dcd91"
+    },
+    "1253-astra-union-selection-sourcecases.mjs": {
+      "id": "nullable-dictionary-json-defaults.mjs",
+      "sources": "bf42ad28fcbfc4446c1cda2c035bd021c641f0fa14f7513f14266fbdc8fc149e"
+    },
+    "1272-astra-r2-runtime-joins.mjs": {
+      "id": "open-null-and-inferred-runtime-joins.mjs",
+      "sources": "5b37557af3e81ffae09d5786e3db053160d71d030d1114b07005c739a47f36fd"
+    },
+    "1272-astra-r2-runtime-stores.mjs": {
+      "id": "host-selection-property-stores.mjs",
+      "sources": "c0bd9f6d548227e180ca72b119c3a63d3f76aa8e804ea21673acdd8453b9b94f"
+    },
+    "1278-astra-attribution-growth.mjs": {
+      "id": "wide-choice-object-provenance-growth.mjs",
+      "sources": "403f7299549e58fdb4c74498dd14ab8365f920b1a06f403516d402e7bcaef520"
+    },
+    "1278-astra-bound-option-forms.mjs": {
+      "id": "bound-choice-option-forms.mjs",
+      "sources": "ee4cac1e02d0f2e93c7126ed7ed75b0f17ea2caf9a9c3266271eeeec3ab26645"
+    },
+    "1278-astra-initial-controls.mjs": {
+      "id": "choice-missing-property-and-integer-write.mjs",
+      "sources": "d673312a1bc5dfd012045b8f8f34245e5bfdf083129d91e6d7346fecf0f15e0c"
+    },
+    "1278-astra-observe-same-variant.mjs": {
+      "id": "repeated-definition-shared-choice-value.mjs",
+      "sources": "839b7a090b4f27cda96d31459487ce94c3bd4371d200822c45da7ec43a706669"
+    },
+    "1278-astra-provenance-controls.mjs": {
+      "id": "choice-missing-property-and-fractional-write.mjs",
+      "sources": "cfbbf3b42cc46587f67837b85d4331ce1b7f31e88a37ca6149b9c8cb6be5a676"
+    },
+    "1278-astra-r2-definition-chain.mjs": {
+      "id": "choice-value-redefinition-chain-work.mjs",
+      "sources": "d6305695d84a10f4d7056ed23fd4d4e75636fb25e6821c6e8f07ef9ed6c86d97"
+    },
+    "1278-astra-r2-option-alias-product.mjs": {
+      "id": "choice-alias-depth-wrapper-and-event-product.mjs",
+      "sources": "450f4c3fac9a236ddd792cac3935f688c8ff9530546a64846dd64ebc62dab98f"
+    },
+    "1278-astra-r2-option-controls.mjs": {
+      "id": "choice-event-and-store-timing-controls.mjs",
+      "sources": "ca5a2054b5b29e432b74d04ca281c6f165a8e6d33814bee6c538f8523e5f70a6"
+    },
+    "1278-astra-r2-option-product.mjs": {
+      "id": "choice-form-event-reader-and-binding-product.mjs",
+      "sources": "8d7b230748a3a4ab4d131f0c421c19fc7ff4956607deae69246b21af77098190"
+    },
+    "1278-astra-sparse-growth.mjs": {
+      "id": "sparse-overlap-choice-provenance.mjs",
+      "sources": "a62276be34e9435f4378b9be2f5a7ffaf0bbce54d38008024238cfb3f670d1cf"
+    },
+    "1303-astra-probes.mjs": {
+      "id": "collection-selection-member-forms.mjs",
+      "sources": "a6f96bad464f3501f228ab94eee80700849c746c19924b0bc36a1364d7d74c4f"
+    },
+    "1303-astra-runtime.mjs": {
+      "id": "typed-nullable-and-copied-selection-values.mjs",
+      "sources": "3dd1493f0529a72e956a9a852a147351a792a81bf0c27e683846a3024272adca"
+    },
+    "1313-astra-composite-cases.mjs": {
+      "id": "named-and-nested-composite-admission.mjs",
+      "sources": "8ad1fda9b4e791ae8a1e62980520088e27e9782bcbcfce64544684ba0f199f20"
+    },
+    "1313-astra-named-composites.mjs": {
+      "id": "named-composite-admission-growth.mjs",
+      "sources": "4d3e5191845a321cf0cf458843bb67def04043713af930e06bb6dd2d36dd6f76"
+    },
+    "1319-witnesses.mjs": {
+      "id": "admission-copy-conflict-witnesses.mjs",
+      "sources": "a11af00c94f3698c29f9284ff15860c062d09dc21a439a370217f981e1272233"
+    },
+    "1323-dormant-wide.mjs": {
+      "id": "dormant-wide-missing-writer.mjs",
+      "sources": "88e93927f09f27e1bef2ac72b87e44ea7a2491918d11353bdcbfecf0a8843710"
+    },
+    "1323-fold-siblings.mjs": {
+      "id": "shared-join-missing-writer-equivalence.mjs",
+      "sources": "b8c2333971dbffb4934d7f547052c2418aa666cb72ac82094031811af9abe888"
+    },
+    "1359-astra-regular-subsets.mjs": {
+      "id": "regular-and-fixed-width-alias-subsets.mjs",
+      "sources": "17fd42ac5f216995d4b115e3079f267e28f714837462b3ff8df4ef17935cff6b"
+    },
+    "1359-astra-role-design.mjs": {
+      "id": "deep-role-and-choice-peer-orders.mjs",
+      "sources": "d3d20aa11647b3b5a71b5f89367a57b507fba6afd8c47e0a8bc2d3c5c4e9ea6b"
+    },
+    "1359-astra-role-subsets.mjs": {
+      "id": "path-subset-definition-and-missing-property-conflicts.mjs",
+      "sources": "f4a14cb3b53b3b78ffb13c9c35d551476d6f3d78d09da288ecb0f643c7b90dca"
+    },
+    "1375-astra-choice-cases.mjs": {
+      "id": "nested-choice-and-valued-choice-carriers.mjs",
+      "sources": "b1d6e3678ce36e77960d4f3ea92cd5d7a7b9fb5742e44d49dcbda5527d7799eb"
+    },
+    "1375-astra-history-replay.mjs": {
+      "id": "nested-selection-with-unrelated-prefixes.mjs",
+      "sources": "668eebc0e3842ed6ad07757d4babb2acb27cae5de4cd40c469ebbfccda530cfc"
+    },
+    "1375-astra-integration-witness.mjs": {
+      "id": "nested-field-repair-through-list-copy.mjs",
+      "sources": "202a4730118e68cac86819123223a46d53a54fe747beb34638ff861acde4f58d"
+    },
+    "1375-astra-nested-carriers.mjs": {
+      "id": "nested-carrier-selection-and-copy-product.mjs",
+      "sources": "422d6b803b1587f5998d2cc26fa45d3aadc514f44782b25dcb333298a83dd1da"
+    },
+    "1375-astra-r2-cache-family-sources.mjs": {
+      "id": "nested-chain-property-cache-inputs.mjs",
+      "sources": "13b73bdca3dd3b5cf120aa66f2ccd38121a3ec687d16229c1894d00e7943fbca"
+    },
+    "1375-astra-r2-integration.mjs": {
+      "id": "nested-selection-restart-and-stop-integration.mjs",
+      "sources": "593f5bba60fafce02010759d181cd23645d8dd2d169222e1db369a0750880a44"
+    },
+    "1375-astra-r2-own-publication.mjs": {
+      "id": "nested-chain-descendant-reads-and-stores.mjs",
+      "sources": "1b64198847fbca4b2a75cd7ded3e90903e9e38d7973039743ed3e9dd47febfac"
+    },
+    "1375-g3-families.mjs": {
+      "id": "nested-selection-choice-and-typed-empty-lists.mjs",
+      "sources": "c0e42fbac4fa8183eec7502a5a8cd8bf973af15adff71554ab7226402e555291"
+    },
+    "1405-astra-wrapper-cases.mjs": {
+      "id": "wrapper-path-depth-and-typed-leaf-cases.mjs",
+      "sources": "d5ecf10387b411df672ba4795855eb94cf101c084e3c68ace4d415bd8f535261"
+    },
+    "1405-astra-wrapper-growth.mjs": {
+      "id": "wrapper-path-and-written-depth-work.mjs",
+      "sources": "6220d7f3d11904cd51e10d88ac7bf93c9c69bf6dd5dcbdab46abc40abe04259d"
+    },
+    "1405-retained-wrappers-series.mjs": {
+      "id": "nested-choice-selection-and-written-list-growth.mjs",
+      "sources": "a3fe0c16480d06e1372fa5e0f117d63358670c7387c46090db8c1fedb6f3c83b"
+    },
+    "1405-retained-wrappers.mjs": {
+      "id": "nested-choice-selection-and-written-list-stops.mjs",
+      "sources": "a54dbda194f0b9f821ec87b4bc36f12c25768be90c4d6c705c2af00c34f59b6a"
+    },
+    "1405-written-projection.mjs": {
+      "id": "repeated-host-stores-and-projected-repeat-demands.mjs",
+      "sources": "039a319b6a127aae304306749c11e7f6442f548df8bc61c1d2ce6645e8a25d88"
+    },
+    "1428-landing-reporter.mjs": {
+      "id": "landing-chain-narrow-read-work.mjs",
+      "sources": "31d769c53e0b1d5d6d3d9efc3d9b5a9c96fc1dc744d13fc72630f9b290def8d5"
+    },
+    "3a-admission-controls.mjs": {
+      "id": "ask-integer-admission-controls.mjs",
+      "sources": "588a19e66c8868a251af2ce2c2f651d83067fd2ebf05f427c2cf0adb7c4ada84"
+    },
+    "3a-astra-r2-nested-empty-controls.mjs": {
+      "id": "nested-empty-defaults-and-written-numeric-controls.mjs",
+      "sources": "e02db9298e1c445195d972dd5926e670b6f62c913d59067ffaa90ff9a58f4a80"
+    },
+    "3a-astra-r5-ledger-cases.mjs": {
+      "id": "single-integer-declaration.mjs",
+      "sources": "041fc656234d5f73a7c339191310ed7cef606403907e5d15be27ecbbd8d0c497"
+    },
+    "3a-astra-r5-mutation-boundary.mjs": {
+      "id": "choice-label-delimiter-content.mjs",
+      "sources": "1f8086fea7dacef728ebcd05fb16eb9d68736d5f2ec40844710fe5cbf4036983"
+    },
+    "3a-budget-check.mjs": {
+      "id": "copy-guard-and-demand-budget-families.mjs",
+      "sources": "c6220012532f08e3c88878b392f68e3bf1771fd6c4e7dc94b606cd0adfc354d3"
+    },
+    "3a-call-width-families.mjs": {
+      "id": "call-context-and-dependency-width.mjs",
+      "sources": "02cd1eb26d36a7b668a120e6b04c673b058c2ba58da5113b47202609c8bfd600"
+    },
+    "3a-closing-alias-probes.mjs": {
+      "id": "self-and-alias-dynamic-splits.mjs",
+      "sources": "9adbda1b4adac8a2babc00f96b4ee51e099ca49fffa9ea3d6e3d81558d98e710"
+    },
+    "3a-closing-bench.mjs": {
+      "id": "collection-feedback-and-scalar-cap-work.mjs",
+      "sources": "7147b9c0721d894f866fbe82ada5c9110dcc35ee26a2c187eab8a16a7b1a7b1f"
+    },
+    "3a-closing-declaration-init.mjs": {
+      "id": "selected-list-hash-and-script-arguments.mjs",
+      "sources": "6cf9620705212b71baf76b90af5d43932acb71374f41e7148f3e2fc3c53a4406"
+    },
+    "3a-closing-schedule-counts.mjs": {
+      "id": "repeated-store-and-list-feedback-scheduling.mjs",
+      "sources": "3bd37875bf974acc88ae1d2078f317e2a676d35d8978d07f37cacf1ca46be202"
+    },
+    "3a-closing-self-store-json.mjs": {
+      "id": "json-self-store-versus-alias.mjs",
+      "sources": "48a0efb0e16e847bb50f1780dcb28b825e893e77e76f4f7f4a4e6c8548645f67"
+    },
+    "3a-closing-strict-parameters.mjs": {
+      "id": "builtin-strict-script-file-and-key-parameters.mjs",
+      "sources": "69edcd2ffe9b73d6646cf1c658aee1f7b36ca7ae4d0e343f72d10d1368c669e3"
+    },
+    "3a-collection-work-families.mjs": {
+      "id": "collection-add-copy-and-work-growth.mjs",
+      "sources": "284f69b6ddabc6785fa9ebb343946c4fc9c0ed60b25128a5c14e71a0b3909ddf"
+    },
+    "3a-delta-grouped-measure.mjs": {
+      "id": "distinct-record-property-grouping-work.mjs",
+      "sources": "834cd6c144d2a1b19e63ebcc4a3fd7e0fc994a4a1ea5fd08455f2e363762a64f"
+    },
+    "3a-delta-measure-variants.mjs": {
+      "id": "declared-and-added-record-property-work.mjs",
+      "sources": "bc68cdc01e625f18a331c7abc329ed817f51d6c035f318f972a51948e5853654"
+    },
+    "3a-handler-call-and-reader-families.mjs": {
+      "id": "handler-call-file-and-reader-axis-families.mjs",
+      "sources": "a4bcfb79ce8aaedbf5e9e78f43ec78f7321509ab363bdea3ddc0a7308b7d5fa8"
+    },
+    "3a-parser-snippets.mjs": {
+      "id": "type-annotation-and-copy-source-forms.mjs",
+      "sources": "4b9cbfb7081bf6d06ad64671d6ab512be7ffe0b63ffade411eec8bf068e913cf"
+    },
+    "3a-sol-delta3-varied-stores.mjs": {
+      "id": "mixed-construct-store-work.mjs",
+      "sources": "d532989f063bfc577899ba92da7d4f3cdd2f430548e2da181102cff3eac999d5"
+    },
+    "3a-spike10-aggregate.mjs": {
+      "id": "seeded-collection-and-record-transfers.mjs",
+      "sources": "28265848819544c624742de344dd89f6ede11cfb08058cd0395dd4922d52c400"
+    },
+    "3a-spike10-consumers.mjs": {
+      "id": "projected-integer-consumer-value-matrix.mjs",
+      "sources": "10f377e3618d3d7dcaf539fecde4212bf0a2f6cd54c76aac05cc83c2c9c3f3ba"
+    },
+    "3a-spike10-dispatch.mjs": {
+      "id": "seeded-hub-dispatch-and-stat-transfers.mjs",
+      "sources": "7d62aeeff62415b66ec835a138073d2d272f6315e92bf8448f42d59ceca22f29"
+    },
+    "3a-spike10-random.mjs": {
+      "id": "seeded-scalar-global-and-helper-transfers.mjs",
+      "sources": "02d0816c937d1a6cd1b974a87945d8775f2f22340a8ff7691c49964bc48e50e9"
+    },
+    "3a-spike13-records.mjs": {
+      "id": "seeded-record-presets-and-field-stores.mjs",
+      "sources": "597ffb7529ab403a78ec0723f3f3f186a5f0768babb0dd3a17776babb043a617"
+    },
+    "3a-spike14-gates.mjs": {
+      "id": "guard-call-handler-and-store-flow-products.mjs",
+      "sources": "e14d45886016815998208cb96cf46523f71a3e1cd44382fff74b8b3aabd0423f"
+    },
+    "3a-spike14-validate.mjs": {
+      "id": "flow-lowering-nonreturning-and-glob-control.mjs",
+      "sources": "b8c8f14d3a31781b351ca38abd68548cc111309e45fefe7fe60be5d0f55a0fb2"
+    },
+    "3a-spike4-validate.mjs": {
+      "id": "flow-lowering-branch-and-switch-cases.mjs",
+      "sources": "28962da57ab93a30d607e47898f0ccdc1b2138d031de18faceb0578fa7047036"
+    },
+    "3a-spike5-validate.mjs": {
+      "id": "flow-lowering-called-file-handlers-and-globs.mjs",
+      "sources": "d0faddb3f2f157be3bcd962de935faaad71583de2108c362a8d21914a44a3515"
+    },
+    "3a-spike6-validate.mjs": {
+      "id": "flow-lowering-handler-goto-and-media-start.mjs",
+      "sources": "0537be57d2fa18e0edbf9a7d471d6cc948d9e20874afb5fdc8d86035d8f9f897"
+    },
+    "3a-spike7-13-validate.mjs": {
+      "id": "flow-lowering-media-finish-and-handler-exits.mjs",
+      "sources": "e2b45ec29087cb45d01bf1c668fa4b47e3aa8a1664e517ef135dec01fe7bc15a"
+    },
+    "f1-astra-b1-cases.mjs": {
+      "id": "written-copy-forward-and-local-projection-matrix.mjs",
+      "sources": "4218568ef4805baf791ec20970a59164f5de9f2e08ad0accd1e712833e5d6dbf"
+    },
+    "f1-astra-projection-cases.mjs": {
+      "id": "forward-local-projection-and-work-controls.mjs",
+      "sources": "56c18c77ce567e673621951c75e28001e4df4a1ce2d6967163f29ee784bc9a0a"
+    },
+    "f1-astra-r2-overlapping-forests.mjs": {
+      "id": "overlapping-and-disjoint-copy-forests.mjs",
+      "sources": "66ce5a0649a3523a5fe5b3240bf184cc28505a4220f9944599740bb6b1588b0b"
+    },
+    "f1-astra-r2-projection-cases.mjs": {
+      "id": "mixed-field-nested-and-local-copy-projections.mjs",
+      "sources": "f7451284bc821e4598292c80f5ebb86083b20d36531010dc855c43f17b655623"
+    },
+    "f1-astra-r3-deferred-meetings.mjs": {
+      "id": "deferred-copy-meetings-and-prefixes.mjs",
+      "sources": "d7cbb53abe60a49979e8bc265f7b964a95cc2a255553dc77f212f2cfc38bef87"
+    },
+    "f1-astra-r3-field-families.mjs": {
+      "id": "layered-field-store-and-reader-matrix.mjs",
+      "sources": "a3f77d71256fab0a2dc5c8eb06eb688bb5c2a7462995e21742a6428a6eb5e82e"
+    },
+    "f1-astra-r3-store-reader-control.mjs": {
+      "id": "shared-field-store-reader-controls.mjs",
+      "sources": "1b03787c0703ba3d706878030d581b16e237f4d05c0deddc2ca0f30fd8808b74"
+    },
+    "f1-b1-siblings.mjs": {
+      "id": "written-projection-sibling-cases.mjs",
+      "sources": "7c4518cfca9e87dd120013468a7cbf8a2c938d165e30561df8a34532268f8254"
+    },
+    "f1-r1-corpus.mjs": {
+      "id": "written-copy-mutations-and-graph-corpus.mjs",
+      "sources": "64a4d8e82222a8d97d09b290613d7c2f6c1efb0e57e92a2e387f7af981308122"
+    },
+    "f1-r3-domains.mjs": {
+      "id": "written-domain-carrier-and-topology-product.mjs",
+      "sources": "8341352aedb37fca70a9a1f542fe85cffa50dad3489ccd2bc5e54029dd67fd8b"
+    },
+    "f1-r3-new-corpus.mjs": {
+      "id": "written-carrier-mutations-and-seeded-graphs.mjs",
+      "sources": "88e73a77095b5821ff26980a29136fbbc2ace7ee284ce0664185bc2913dc2a3b"
+    },
+    "g3-p3-astra-clean-trace.mjs": {
+      "id": "nested-wrapper-reads-stores-and-copy-chains.mjs",
+      "sources": "7176a1686d1011f638372ab0bbb561a190e448282313dc238758c4fcee10f92a"
+    },
+    "g3-p3-astra-kept-oracle.mjs": {
+      "id": "nested-wrapper-reads-and-rejected-depth-copies.mjs",
+      "sources": "da06cc0bb7b834cd6c78f352d91ee132ab02c2879aecdf64a53a5856681d5fe8"
+    },
+    "s10-astra-default-helper-bound.mjs": {
+      "id": "default-helper-whole-store-invalidation.mjs",
+      "sources": "bc9a7b9b2eaae166fecd61d0328e9c3be783eb264ed0180f260f4f20ddcf8657"
+    },
+    "s10-astra-r2-default-index.mjs": {
+      "id": "default-parameter-conditional-store-work.mjs",
+      "sources": "81a63507651f4ecd512c2d1a138d900b34f48d07161533e16873779827e2f4fc"
+    },
+    "s10-astra-r2-default-wide.mjs": {
+      "id": "wide-parameter-default-store-work.mjs",
+      "sources": "c8f86bf6fcb5d58f6b1e35e23873bb6f6c07a5655f959d62b49f1ba5c1f1a597"
+    },
+    "s10-astra-r2-narrowing-families.mjs": {
+      "id": "guard-call-narrowing-work.mjs",
+      "sources": "bd77a124cb635d1af4d2bd50e7d5e9bf9cc031fc49007f45f2d7dfb56c3bc537"
+    },
+    "s10-astra-r2-probe.mjs": {
+      "id": "guard-forms-invalidation-and-shadowing.mjs",
+      "sources": "219032c26f004629de511bff9851ef9bb99ba6c7a1f541009501c217edcda615"
+    },
+    "s10-u4a-opus-mkcases.mjs": {
+      "id": "collection-type-test-mutation-cases.mjs",
+      "sources": "5776f5d6ee951d2e676ee896e325efa9cc212a8a89da4fc41d16cc165dc0b1b3"
+    },
+    "s10-u4a-opus-series-own.mjs": {
+      "id": "collection-type-test-width-and-read-work.mjs",
+      "sources": "78138ef94a580a88528c7df3b104210b6969b533bbbe2744552371c4f223ff3b"
+    },
+    "s10p2-astra-probes.mjs": {
+      "id": "nullable-call-default-and-guard-controls.mjs",
+      "sources": "bca1adffdb3e269e0c7fd9af93aca01f0640ddb34ae47e46182a63fe6a934bd5"
+    },
+    "s10p2a-astra-scale.mjs": {
+      "id": "nullable-reset-call-and-switch-work.mjs",
+      "sources": "7da0ceb5673adbf3ed620d5472a184605ea5351fe01864b41d57d64a4f7bacb1"
+    },
+    "s10p2b-astra-r2-libraries.mjs": {
+      "id": "call-default-and-choice-narrowing-families.mjs",
+      "sources": "d3618dd9a373f05c588be1218fce59ebf607fa9e6deee2579a770e492bbea0c6"
+    },
+    "s10p2b-astra-r2-memo.mjs": {
+      "id": "loaded-choice-payload-read-memoization.mjs",
+      "sources": "d69a4970c9bd78337fc1b48cec10c1dbc613ce86dd49d5401435a5e75772e7c9"
+    },
+    "s10p2b-astra-r2-r1-scaling.mjs": {
+      "id": "aggregate-wave-ring-and-switch-narrowing-work.mjs",
+      "sources": "b65092765b8b5d725e1eb230c0f34d5fb09cfbee7aa474661b52be665f2e2cda"
+    },
+    "s6c-astra-native.mjs": {
+      "id": "wide-builtin-value-and-spread-source-forms.mjs",
+      "sources": "b3448bf9f7a1978de1fb5c9b1feb31ffd9cc63023af4f3d3d19a379da0459b51"
+    },
+    "s6c-astra-nested-value-growth.mjs": {
+      "id": "nested-choice-selection-and-json-value-growth.mjs",
+      "sources": "d137c1a02a632787698c88a18b3ae9c472026b5482341185defae965e2d7674e"
+    },
+    "s6c-astra-property.mjs": {
+      "id": "wide-choice-first-element-values.mjs",
+      "sources": "e6982fa4d9c8ac62059d52e39511a5913974afc8697af8d99e7de394957b6cce"
+    },
+    "s6c-astra-value-classes.mjs": {
+      "id": "collection-value-class-and-alias-matrix.mjs",
+      "sources": "f52e965f586e8d1804dc2fdc81f010a2b3d3c604edbea17a8b96b464722c3a01"
+    },
+    "s8d-astra-r2-check-extra-collision.mjs": {
+      "id": "selection-fix-temporary-name-collision.mjs",
+      "sources": "001bafd5ec669602e436b6ad981dd8bccd24c99323d9fc225b3b387c6729717d"
+    },
+    "s8d-astra-r2-order-witness-source.mjs": {
+      "id": "nullable-union-after-conditional-text-store.mjs",
+      "sources": "07796c165836dea9c34942c5f6d8f6254bf2467a670476f6de546298a1ccae29"
+    },
+    "s8d-astra-r2-runtime-samples.mjs": {
+      "id": "host-count-and-empty-selection-checks.mjs",
+      "sources": "fab3c8d17accdaead42e3380acd85b147998e050500e86509cf49316d5d4de57"
+    },
+    "s8d-astra-r2-selection-witness.mjs": {
+      "id": "random-selection-length-guard-and-capture.mjs",
+      "sources": "775bbc87831abefe79c03d296ca069aa377fc14d7bae09ea540b7b18cc9cda0d"
+    },
+    "s8d-astra-r3-applied.mjs": {
+      "id": "selection-and-property-fixes-applied.mjs",
+      "sources": "018c6f6463425d2fd0e83d4c2eb16e2db6bab90fdd28101e890044a3f84b2a07"
+    },
+    "s8d-astra-run-host.mjs": {
+      "id": "typed-load-and-host-object-repairs.mjs",
+      "sources": "79121c92f628f5a248b587f78add2e9d0d36fc18f493e253dc82cf6d6e472cb2"
+    },
+    "s8d-astra-run-repairs-repairs.mjs": {
+      "id": "union-null-and-display-replacements.mjs",
+      "sources": "893293b2cbb0c079631abfbf81b8f567288984e634fe7e7001d53c55e9cdab8d"
+    },
+    "s8d-astra-verify-mutant-source.mjs": {
+      "id": "fractional-property-integer-destination.mjs",
+      "sources": "bad487c28c9dfc0d9e9a5d1b6709b9a922e84af33ff2c6811b81384b22a6f375"
+    },
+    "s8d-r3-astra-cases-selectionprelude.mjs": {
+      "id": "selection-property-diagnostic-matrix.mjs",
+      "sources": "b5b31249c31b2c286508723440e7e03fdaf11d5cb9f7ff79f2f479c536453d33"
+    },
+    "s8d-r3-astra-fixture-delta-source.mjs": {
+      "id": "nullable-union-arithmetic-after-call-choice.mjs",
+      "sources": "eb6ae7f63027ddcbba7619c3b319ade9689db752ba41943d8e388c377b0632c2"
+    },
+    "s8d-r3-astra-speaker-check.mjs": {
+      "id": "player-property-read-and-store-diagnostics.mjs",
+      "sources": "aedda9c4f9c4ed20a519b2a3ea57793fa47712335ac391db05785ec4590dbfa5"
+    },
+    "s8d-r3-astra-speaker-source-programs.mjs": {
+      "id": "loaded-player-property-branch-and-fallback.mjs",
+      "sources": "f2ace9799dc9660d28e2a00b59d632035e7083c0fab1ee08c179ba5cc25bbedc"
+    },
+    "s8d-r4-astra-applied.mjs": {
+      "id": "condition-fixes-applied-across-value-kinds.mjs",
+      "sources": "d9e46573bdd3f3e5e23398a46a67cb1f1de62b9eb1bab05aec26c87b50ead519"
+    },
+    "s8d-r4-astra-fixture-tiesources.mjs": {
+      "id": "nullable-union-arithmetic-and-condition-ties.mjs",
+      "sources": "002ddb754f3d64281d69f40d1f7021de3ceb4a5babf7d037ea227e1aa935f76f"
+    },
+    "s8d-r4-astra.mjs": {
+      "id": "condition-subject-and-selection-diagnostics.mjs",
+      "sources": "df2ac58421aa6ed9a2ee86f940540dd7d0131e0f900dd57fc9f6996d47db9433"
+    },
+    "s9b-astra-compound-site.mjs": {
+      "id": "calendar-duration-compound-versus-binary.mjs",
+      "sources": "12c556279df7df1794abbeaffcbc8f27b69ac3ae8c121ab9cc9c383e39e90af1"
+    },
+    "s9b-astra-output-canaries-storage.mjs": {
+      "id": "load-default-and-host-save-plan-canary.mjs",
+      "sources": "70e828e7929330d26b1e5bbcaeeb53777873ef420912081c29d62edf7f12babc"
+    },
+    "s9b-astra-output-canaries.mjs": {
+      "id": "value-form-and-speaker-plan-fact-canaries.mjs",
+      "sources": "c4308de8d2ec7500fdf80304fb65aa30cf1e3f41ae095211c4beddad899d6b47"
+    },
+    "s9b-astra-probes.mjs": {
+      "id": "plan-output-classification-canaries.mjs",
+      "sources": "68ca668871e28354462a0adf179caeca8d794e551ae030499e0b6bd2e4692edc"
+    },
+    "sol-admission-recon-shapes.mjs": {
+      "id": "admission-copies-and-written-depth-products.mjs",
+      "sources": "c281a054a83cf6430135b8c9a3b1b2fef524259ed92d2cf21e97e20987546d16"
+    },
+    "u4a-astra-growth.mjs": {
+      "id": "collection-type-test-independent-and-invalidated-work.mjs",
+      "sources": "2afb7e55baaf427c964b715e439b3cf9eed45c40345157e9da1e57c2675cb395"
+    },
+    "u4a-astra-probes.mjs": {
+      "id": "collection-type-test-first-and-empty-controls.mjs",
+      "sources": "955b8d887564071e8e74afbfc1a2fb1ad352c625e9d6ef2fcdb62003f007c58c"
+    },
+    "u4a-astra-sharing-candidate.mjs": {
+      "id": "collection-type-test-call-and-sharing-controls.mjs",
+      "sources": "d26797e838e5d064ff003ef5ca6121023ec19261c4bc163b3906f401215a0895"
+    }
+  },
+  "joins": {
+    "1272-astra-joins.mjs": {
+      "id": "join-landings-call-parameters-and-applied-fixes.mjs",
+      "sources": "5d1293496dcace3c6a2ecf8c0f77c8a01872ae98f7dce16780309772da9978a7"
+    },
+    "1272-astra-r2-pair-focused.mjs": {
+      "id": "returned-union-inline-versus-kept-joins.mjs",
+      "sources": "8554d240e93ee38ddb0871ad9e388f36716d04baf282d81f995c1acdae50e9de"
+    },
+    "1297-wide-record-cases.mjs": {
+      "id": "wide-record-and-host-field-reads.mjs",
+      "sources": "495c466fedba92460fc8b2df9c7512ee533b50cb40ffc4260364f3a09b943c7b"
+    },
+    "1297-wide-record-shapes.mjs": {
+      "id": "wide-record-inline-and-shared-growth.mjs",
+      "sources": "12fda3e5b8acd18e41fed5b320665f2335940c211a462584c750025dee18e4d2"
+    },
+    "1310-astra-domains.mjs": {
+      "id": "nullable-and-written-list-join-domains.mjs",
+      "sources": "e37929ae262480a931e21d7ac6ee33889be021a6a56cf6f36d95a08e742361ca"
+    },
+    "1310-astra-probe-stops.mjs": {
+      "id": "selected-field-store-stop-allowances.mjs",
+      "sources": "ac39c969e715e92c57ec43eb3498b672d448b1431c1c55afe5de93b9844bce87"
+    },
+    "1310-astra-probe.mjs": {
+      "id": "inline-kept-join-operand-and-context-product.mjs",
+      "sources": "2c2851560fff8877e2bf7ef6756068055d8d03f0d92a1532d55b127d3d91442a"
+    },
+    "1310-call-union-sources.mjs": {
+      "id": "written-union-return-versus-variable.mjs",
+      "sources": "6efa2c68adfe6e0685a8b853d98cc148d0188e092b1ec809737722d0f958ded5"
+    },
+    "1310-codex-r10-default-stops.mjs": {
+      "id": "deep-default-copy-and-joined-scalar-stops.mjs",
+      "sources": "1cbabb6908b2e203734c05511051f6d6ba230fd56be9ddd9b7d208a0ba9a22bf"
+    },
+    "1310-codex-r11-cost-n2.mjs": {
+      "id": "replaced-selection-store-scan-work.mjs",
+      "sources": "46ada653418f2bf5024bd08ea8a49448b5991dda0bae5348fc585b98cf22332c"
+    },
+    "1310-codex-r9-depth.mjs": {
+      "id": "deep-empty-written-list-joins.mjs",
+      "sources": "50971e26bf3e50d3dd83c78971bfaf7ea836d7ac6968e6a3be7793197a0aa08d"
+    },
+    "1310-codex-r9-null-controls.mjs": {
+      "id": "typed-null-list-join-order.mjs",
+      "sources": "d99ebce7026290e1b223d2b56b39230e64099c6632f48239ccdd6697ae5e3f07"
+    },
+    "1310-early-join-growth.mjs": {
+      "id": "mixed-join-run-and-own-store-growth.mjs",
+      "sources": "68044cff165ad63951b3ea9c89d9254556d6977b3ffc310d0543f90782b16672"
+    },
+    "1310-extended-join-cases.mjs": {
+      "id": "nested-kind-dict-and-set-join-elements.mjs",
+      "sources": "b7a8355b8e21c3057c59644df1a107aadf6de97edf27f03195f1e19c2326e04d"
+    },
+    "1310-join-family.mjs": {
+      "id": "join-domain-position-store-and-kept-prefix-product.mjs",
+      "sources": "38ff2c8c75677017ab22d15a1ede7d3d37f3cf4aae567a0d6191bf9274814e04"
+    },
+    "1310-n1-source.mjs": {
+      "id": "nested-inferred-mixed-list-join.mjs",
+      "sources": "971a70019d07873c1ee7448972cf0cafc93e9524440a140e00e8e5f8bdf00580"
+    },
+    "1310-n1probe.mjs": {
+      "id": "written-versus-inferred-nested-list-replacement.mjs",
+      "sources": "d8165efcf90375485d3a973c0f031ff723d981218bcf4605c7129dff68a8c17d"
+    },
+    "1310-n2-checks-fit-source.mjs": {
+      "id": "host-replaced-nested-field-fitting-store.mjs",
+      "sources": "b078abc09ed9502bd1b0b305a64e7b19a70027707f6290546743aafa8bc25f20"
+    },
+    "1310-n2-checks-source.mjs": {
+      "id": "host-replaced-nested-field-wrong-store.mjs",
+      "sources": "6c134be796cf3c605b07c9af7e763469f5517b7c1c9cfba9e0a754b5c48eac34"
+    },
+    "1310-paste.mjs": {
+      "id": "join-repair-parameter-value-and-side-forms.mjs",
+      "sources": "7b01c4aad155ed929d1dcc1b86711406e5ad5f1df17ead942c8adb546829d90e"
+    },
+    "1310-probe.mjs": {
+      "id": "typed-open-list-kept-versus-inline-chain.mjs",
+      "sources": "1494f171924a4ca8464122fe4712d510d425b5cbfe2ee7f1fd0105bcb0906f20"
+    },
+    "1310-r10-blocker-reproductions.mjs": {
+      "id": "nested-store-bad-host-and-read-witnesses.mjs",
+      "sources": "da1af613c87e51fac7a4662ea266206223bf916fa40cac32f6da8bd6a39be5ba"
+    },
+    "1310-r10-stop-programs.mjs": {
+      "id": "nested-selection-store-stop-matrix.mjs",
+      "sources": "70938fd0aecfe1f8dea2dc16a7d636c948c24c275029e075a42414cc24149dff"
+    },
+    "1310-r3-join-family.mjs": {
+      "id": "join-domain-and-prefix-before-deciding-store.mjs",
+      "sources": "46b647ceb0121dfc1b5da402c0a0425bfe0ca0dbb51ded69f4b1261bd6de5274"
+    },
+    "1310-r3-null-and-open-growth.mjs": {
+      "id": "open-and-null-join-prefix-work.mjs",
+      "sources": "946c43556238e09453c2f4ce03eb5ac38f55fd388b7d3d1f0d1cbfdde9bc1bc6"
+    },
+    "1310-r8-join-prefix-growth.mjs": {
+      "id": "left-and-right-nested-join-field-work.mjs",
+      "sources": "645eaa337c8525e37996efa9ec885dca5d068395e3b14246d51f01033468da22"
+    },
+    "1310-r9-join-cases.mjs": {
+      "id": "binding-property-and-index-inline-kept-joins.mjs",
+      "sources": "f2c0e3de5a3a191bfa422e9b2d8eeb4e989d595134ee5e3fd5b99f954847f69d"
+    },
+    "1310-r9-open-crosses.mjs": {
+      "id": "typed-open-list-read-and-add-crosses.mjs",
+      "sources": "6a423a10a45d88ea065c6fe95ec84d1b9ee81378cb7a3b06f60ccdc595abd56e"
+    },
+    "1310-r9-prefix-growth.mjs": {
+      "id": "open-sibling-depth-and-prefix-width-work.mjs",
+      "sources": "53e1418a69748560457d69db42468f69a1a25cd8f1c0ccf7e353e97f8f8fb23d"
+    },
+    "1310-selection-read-variants.mjs": {
+      "id": "left-join-field-read-variants.mjs",
+      "sources": "fdc2c09323563e79fe44f5b1b4ae3e55d795f930543ad74708efc3b2511c5b50"
+    },
+    "1310-stopfam-sources.mjs": {
+      "id": "nested-field-fitting-and-wrong-store-stops.mjs",
+      "sources": "1dc1da8984aad28e8a9d7ba4586543590fc93badde9dc222abfd9d1a9dee8184"
+    },
+    "1310-sweep-b2.mjs": {
+      "id": "nested-selection-store-sweep.mjs",
+      "sources": "2274197e4fb06a5ea3794534019164bc617685bc65bf292252dfdf9916294e51"
+    },
+    "1343-shapes.mjs": {
+      "id": "named-bindings-and-composite-fallback-growth.mjs",
+      "sources": "2630e7a071bb94eb1ba3489061abc62e890d65bd26062cf1e0d066ec8aabca3b"
+    },
+    "1357-astra-fixed-order.mjs": {
+      "id": "role-and-choice-leaf-peers-fixed-read-order.mjs",
+      "sources": "0c78985cdcbd302a984967199c66df69b576a92f1a7e989184ce5e00fcad2e2e"
+    },
+    "1357-astra-operation-cases.mjs": {
+      "id": "operation-leaf-group-and-property-cases.mjs",
+      "sources": "a714516c7895de69352b66e0b29d6c12f8b027c4130d8138e327f7c1187638a2"
+    },
+    "1357-astra-proof-controls.mjs": {
+      "id": "operation-order-and-disjoint-leaf-proof-controls.mjs",
+      "sources": "6799027a3dadf46ce35ee143d5224823bcafd325f60af3905c403b27b4e2deb2"
+    },
+    "1357-join-and-operation-shapes.mjs": {
+      "id": "mixed-written-and-inferred-join-operations.mjs",
+      "sources": "5a46c04f99b1ce9b9e33c833e374780e12962abf57b3878b11f7fee540d49d89"
+    },
+    "1357-join-gates.mjs": {
+      "id": "conflicting-join-tail-and-wrapped-prefixes.mjs",
+      "sources": "01f8bd75caab5b71f8d6a33928ec554e2a5746c77b6588bbef8df64d8adb9cec"
+    },
+    "1359-choice-leaf-peers.mjs": {
+      "id": "choice-leaf-peers-with-literal-neighbours.mjs",
+      "sources": "de2197442bbc1abeb9c44cab334d5150c44e50ce5c22a2e14e9bb1bb981e8e37"
+    },
+    "1359-issues.mjs": {
+      "id": "selection-chain-repeated-and-single-reads.mjs",
+      "sources": "3b66da67ef1ea026d40666fd3637512264e37d8e673d649f903d361a69f41f80"
+    },
+    "1359-peer-set-orders.mjs": {
+      "id": "peer-set-orders-and-subset-windows.mjs",
+      "sources": "5483edb1b7f9823624288c0d5bde7a5103ecd6392e6171f8f82f58418aa20f74"
+    },
+    "1359-r1-bound-prefixes.mjs": {
+      "id": "bound-host-and-projected-prefix-growth.mjs",
+      "sources": "aaff1185aab23e0cbe135721e396e4a2581f9dbc6825144017ae662984a80984"
+    },
+    "1359-r1-ordering-cases.mjs": {
+      "id": "conflict-padding-and-third-peer-order.mjs",
+      "sources": "4084f5bea0e4a1a9456fe9956dfda0d9a9e3bb2331740d4beebc20ec8e20fd17"
+    },
+    "1359-r1-peer-conflicts.mjs": {
+      "id": "peer-conflict-rotation-and-shared-host-leaves.mjs",
+      "sources": "83d3f1df09be0a873f18de025ad59ca3b8acbc67f03b660e1c63483fabe3cad4"
+    },
+    "1359-r2-peer-writers.mjs": {
+      "id": "peer-writers-shared-versus-separate-lists.mjs",
+      "sources": "c8cb7fc665a76090e04e04ee78ee3048d80073be6fc91964f8ac125d7aab5614"
+    },
+    "1359-r3-leaf-writers.mjs": {
+      "id": "wide-role-leaves-and-reversed-peers.mjs",
+      "sources": "0be9c342f013de2a4fc79ee89ec3170fafea788b78806dc31b9b305c13c062fd"
+    },
+    "1359-r4-permuted-peers.mjs": {
+      "id": "permuted-peer-aliases.mjs",
+      "sources": "809e77375cbbea3e99b64e57215046fb0c19ab7fe384b0fe9acad1295fc726a8"
+    },
+    "1359-r5-tied-peers.mjs": {
+      "id": "tied-peer-rotation-fixed-and-repeated.mjs",
+      "sources": "af8e1ec0ee0ac213a2452e84e6f79e5292c351650024d2d49e3b52124b8fd658"
+    },
+    "1572-deep-chains.mjs": {
+      "id": "deep-list-operation-chain-stack-work.mjs",
+      "sources": "fef39277e6a023d41e2b3a7ba7c62505e71a9b9acfd42e588fb8cc201039eb7a"
+    },
+    "i1357-astra-permutations.mjs": {
+      "id": "rotated-role-and-choice-leaf-peers.mjs",
+      "sources": "c7ff2759dbf7d008b570315d1f16edafef1b2c6235bb35bb0d0e9c715eec79de"
+    }
+  },
+  "messages": {
+    "1240-astra-control-sources.mjs": {
+      "id": "nested-own-field-store-diagnostics.mjs",
+      "sources": "2849079ee0f31d117a0994626641c6f342e67fa16699fcea545b3ae63f2f9323"
+    },
+    "1240-astra-own.mjs": {
+      "id": "member-conversion-unit-advice-and-applied-fixes.mjs",
+      "sources": "2461ca1599dc61309eae548abbff60b3a3b4287fbd034b1e8b523cfbc1441fe3"
+    },
+    "1240-astra-sol54-parity.mjs": {
+      "id": "member-and-conversion-message-sibling-parity.mjs",
+      "sources": "970e1840065fc0bc5b4920e5106b47350c2ae5427b754d9904fa80827459df92"
+    },
+    "1240-astra-work.mjs": {
+      "id": "member-store-and-operation-diagnostic-work.mjs",
+      "sources": "15a065b0b4a98b8b43eb31c0ea5a912fc2597db6fb44905df4824569e8957da3"
+    },
+    "1241-astra-own.mjs": {
+      "id": "object-dictionary-and-nested-list-fix-cases.mjs",
+      "sources": "2d614d75b0778376ca54d0c3868cd505b4c99898279871d144a01fa1bab62157"
+    },
+    "1241-astra-paste.mjs": {
+      "id": "conversion-member-and-list-fixes-applied.mjs",
+      "sources": "4af104960f04ca2b446f2133b5bb3e31ad6893bd371fbd755a51c23858381768"
+    },
+    "1241-astra-r2-finding.mjs": {
+      "id": "index-unit-and-list-fix-witnesses.mjs",
+      "sources": "a701e14ec6209d284d3cf885c95bc97bc0736f53d8f14d13ac55f778e7bc34db"
+    },
+    "1241-astra-r2-growth.mjs": {
+      "id": "independent-diagnostic-and-error-chain-growth.mjs",
+      "sources": "a82d1ebfbe306c3f7644cb6cb2a4758339332ae745ed6d1b979fb5057cbe978c"
+    },
+    "1241-astra-r2-interactions.mjs": {
+      "id": "nullable-expression-fixes-in-ask-and-button.mjs",
+      "sources": "3a2253a79a941477c086103bc117b6a50d01dcd376015dd07262bb4051447fa4"
+    },
+    "1241-astra-r2-own.mjs": {
+      "id": "dictionary-key-and-member-fix-forms.mjs",
+      "sources": "6fde028c3da36b96036d47b200bb624de98f595ebc2bb90efffe76715615e221"
+    },
+    "1241-astra-r2-paste.mjs": {
+      "id": "nullable-expression-fixes-across-use-sites.mjs",
+      "sources": "d31bbae040f5a046c9228e29389a8215fd5b8e7332fd0367653f99f40bb43446"
+    },
+    "1241-astra-r2-regression-test-setup.mjs": {
+      "id": "nullable-object-member-and-unit-fix-setup.mjs",
+      "sources": "e426c1a5c1cd2424fe3d8bce55e5d13f23c1400b4f7e1d289c8ef4aa18f4ac66"
+    },
+    "1241-astra-r3-delta.mjs": {
+      "id": "call-invalidated-nested-object-fixes.mjs",
+      "sources": "f5084c49d09fabe9876c9b10a776037a22868379979a5fe5a2127e9293db00b6"
+    },
+    "1241-astra-r3-regression-test-nullable.mjs": {
+      "id": "nullable-arithmetic-and-unary-conversion-fixes.mjs",
+      "sources": "c2447e457c60f93bfedd194b38521ae9f1dc52e7c284bd10c737de1c4928200c"
+    },
+    "1241-astra-r3-spot-extra-guarded.mjs": {
+      "id": "guarded-and-deep-block-diagnostic-fixes.mjs",
+      "sources": "9923407f87d1da24f10a401c0daa81ad8c7b100fe25959db0cd0f4304f451599"
+    },
+    "1241-astra-r3.mjs": {
+      "id": "nested-null-duration-and-member-fixes.mjs",
+      "sources": "521ae6079f053530d832416995a21d0fcba4fec14ee971fbc10eea5e260c4d36"
+    },
+    "1241-astra-r4-extra.mjs": {
+      "id": "deep-external-selection-fix-limits.mjs",
+      "sources": "aa29f7fad90ba728b9763d729cc4bceba7e6df3779fb60f9337815abd716cfc1"
+    },
+    "1241-astra-r4.mjs": {
+      "id": "nested-nullable-arithmetic-and-conversion-fixes.mjs",
+      "sources": "87187bbbe08791936155e3b183138c0caf4de80efe1f8f9fed306c52562ae6eb"
+    },
+    "1241-astra-regression-test.mjs": {
+      "id": "missing-dictionary-value-fixes.mjs",
+      "sources": "859851287cd8a3e7aebd1fca84086213c6d8bb94ce44c39886bfe2841ddf8d1f"
+    },
+    "1268-astra-r3-explore.mjs": {
+      "id": "invalid-set-initializer-diagnostic-placement.mjs",
+      "sources": "da7b59ee691404c0dd5193e7eba7ee4282541fddd828a332604f2a635442ee82"
+    },
+    "1268-astra-r3-verify.mjs": {
+      "id": "invalid-set-initializer-with-host-checks.mjs",
+      "sources": "188716bc8917e64c699fcb948458184a932ce3b8f856bb4ebce36d3d39c5341e"
+    },
+    "1268-astra-r4-cases.mjs": {
+      "id": "call-index-and-dictionary-declaration-advice.mjs",
+      "sources": "4d0efc2a4c5e7c6007a10acae8986ae5f542922c00e95a390a5da7d190513556"
+    },
+    "1268-astra-r4-extra.mjs": {
+      "id": "guarded-call-index-and-dictionary-advice.mjs",
+      "sources": "722deccbd76c826789a9de602c9e43fc596777567843eff41d44483363b59f44"
+    },
+    "1268-astra-r4-grid-probe-sources.mjs": {
+      "id": "nullable-element-and-parameter-diagnostic-grid.mjs",
+      "sources": "445191e1f7cdee1504cc594f4a1beb3aacf689660b4482aa18e2ec3743801bdf"
+    },
+    "1268-astra-r4-growth.mjs": {
+      "id": "selection-store-and-object-index-diagnostic-work.mjs",
+      "sources": "543f5a054b2a0af096e2ff7a1d43dc6fedc11bd1d8cc6e52ddfb5845f0817ac8"
+    },
+    "1268-astra-r4-paste-1273-errors.mjs": {
+      "id": "nullable-use-and-declaration-fixes-applied.mjs",
+      "sources": "368b67dc8d64e32eb8895913aae70613f8ec9ce524e2592ca45ee3e6107106f6"
+    },
+    "1268-astra-r4-polarity.mjs": {
+      "id": "name-and-index-guard-polarity-fixes.mjs",
+      "sources": "552cc936480b359ab3acf927efaa3bc224176614bfe5fdc6ae3fa6122b4b9750"
+    },
+    "1268-astra-regression-test.mjs": {
+      "id": "incompatible-stores-and-placeholder-guard-fixes.mjs",
+      "sources": "0ca4214eecf5a5b59bc7cc77e5f99962c54d68f09d7d6cc8333d80b44dd2f5c6"
+    },
+    "1272-astra-conversion-supplement.mjs": {
+      "id": "join-conversion-and-operand-fix-product.mjs",
+      "sources": "d054161a9642b95aaf12545b09229be54727a0f5ff29aef1bce80c1f8296c01c"
+    },
+    "1310-paste-family.mjs": {
+      "id": "join-aware-conversion-and-null-fixes-applied.mjs",
+      "sources": "9b34133d605412fb94404362b349664f57473773034b359d5f0b2dc66ab585b8"
+    },
+    "1744-sol-v30-call-holes.mjs": {
+      "id": "builtin-call-camera-and-tag-coverage.mjs",
+      "sources": "583bf149f027d16643c2d2b732f66bb7325e398e6c067b58535ca1e04aa513e6"
+    },
+    "1765-mixed-family.mjs": {
+      "id": "nested-mixed-list-null-and-position-product.mjs",
+      "sources": "d65bfddfd0645d0fe99a29138d456df449b99aa174c0690ffc8eed9681512bce"
+    },
+    "1765-mixed-growth.mjs": {
+      "id": "nested-mixed-list-composition-work.mjs",
+      "sources": "d4644bbf196a3be5981ba9f617d629852a30bdadaf6acf2cda23a21995403514"
+    },
+    "s10p2a-astra-unary-controls.mjs": {
+      "id": "parenthesized-unary-switch-case-controls.mjs",
+      "sources": "64035a0b98ec4f56d67d6e1659bf1f3ca2d22e4bee2b26b42581d41332df9090"
+    }
+  },
+  "rings": {
+    "1105-astra-sharing.mjs": {
+      "id": "conversion-alias-chain-sharing.mjs",
+      "sources": "4fd63251d7d88b37a4e843106bc4d0b836977133322531c1d44c7892c83d22fe"
+    },
+    "1293-r3-fair-growth.mjs": {
+      "id": "conflicting-ring-read-density-work.mjs",
+      "sources": "428bba5e75ceed1d1e3871b7aac0dc331ed9ab640a138c038ba90fb184255542"
+    },
+    "1293-r3-matrix-cases.mjs": {
+      "id": "ring-store-value-and-container-boundary-matrix.mjs",
+      "sources": "a5d5a23906ec52d7468e6143c2781dc387eaadaeacb2c02fc6f7e5f3287eaaff"
+    },
+    "1293-r3-products.mjs": {
+      "id": "ring-member-and-field-width-product.mjs",
+      "sources": "c64f9ce39ff78a255cdc96dda0856d12e1adf522ae5a34c2708d243b504e6868"
+    },
+    "1293-r3-runtime.mjs": {
+      "id": "fitting-relay-and-unreachable-late-copies.mjs",
+      "sources": "6dbba96461e71963188269ed14a7c8edb30ac28abfe4a08a552e1df4fdaf9427"
+    },
+    "1293-r3-series-growth.mjs": {
+      "id": "ring-conflict-and-extra-store-series.mjs",
+      "sources": "5f1c9361fc34b1f757c23191e51f6316ae7aa75cc8f54068c158eff4b8f3a1a3"
+    },
+    "1293-sol-r2-permutations.mjs": {
+      "id": "repeated-ring-value-permutations.mjs",
+      "sources": "964429830b9831c15d38f5165dd796380553c5ab984e6c3bcf8d3f4c2c90c92d"
+    },
+    "1293-sol-ring-recon.mjs": {
+      "id": "ring-member-store-and-self-copy-growth.mjs",
+      "sources": "789937132acc03663dac40339bd80b27f5964c962314631324e09797b0f4dcfe"
+    },
+    "1375-astra-sharing-props-source.mjs": {
+      "id": "fractional-then-repaired-shared-property.mjs",
+      "sources": "d1c611eb3d51d8bf0d3e2ad04d84276e96eef299365cadc01d4f62ec918b43ea"
+    },
+    "g5-5a-astra-guard-neighbours.mjs": {
+      "id": "ring-guard-mark-store-neighbours.mjs",
+      "sources": "b21e6de73f6169f5d68cd2864f4d80f0f2a5f90fd5e6e0d336900f9aa624608f"
+    },
+    "g5-5a-astra-r2-local-stores.mjs": {
+      "id": "nested-and-indexed-ring-port-stores.mjs",
+      "sources": "d81f063df32e353e3229dae15a00dec1471d4e43c4dc19700d294305a635dce7"
+    },
+    "g5-5a-astra-r2-proof-stops.mjs": {
+      "id": "nested-and-indexed-ring-proof-stops.mjs",
+      "sources": "42d1c7cb77a5c86be9163e6b26f64909860750394780ed3e41564b81b7f02b81"
+    },
+    "g5-5a-astra-r2-ring-stops.mjs": {
+      "id": "fed-and-chord-ring-read-stops.mjs",
+      "sources": "0c0d8beb351e1dcd68109701285ef9dca7a23defb7da172261fd80d42511c03c"
+    },
+    "g5-5a-astra-ring-cases.mjs": {
+      "id": "single-fed-and-chord-ring-cases.mjs",
+      "sources": "f59201b9d8ef9d323f8c8186067d1aa8042bb56745e3a9e8efcc42aad9f8bef6"
+    },
+    "g5-5a-astra-ring-growth.mjs": {
+      "id": "quiet-and-conflicting-fed-ring-work.mjs",
+      "sources": "bc1d4465979774fade49b705d498d4014cd7523b1f9664daf6005e87ea02ded7"
+    },
+    "g5-5a-astra-s8-object-source.mjs": {
+      "id": "object-copy-ring-witness.mjs",
+      "sources": "61821a726795238291b72ce0f7f395a5a34c1dd6165700ff9a06a072d9c48442"
+    },
+    "g5-5a-builder-ring-families.mjs": {
+      "id": "seeded-copy-ring-cut-equivalence.mjs",
+      "sources": "bba0661554c8de49b50da374bac13761af3509c61f6d98a07d238759164fdbeb"
+    }
+  },
+  "stops": {
+    "1165-cascade.mjs": {
+      "id": "copy-cascade-stop-propagation.mjs",
+      "sources": "d3bb61f79373c9ab695fe90b477ede037708786e00dbf31d7435f0b8016a0fdb"
+    },
+    "1165-codex-r5-cases.mjs": {
+      "id": "loss-default-and-settled-sibling-stops.mjs",
+      "sources": "c638dda3ea0a4f178e2a1ce76d5321b0a7df287f97c98b3f1524327e533e5272"
+    },
+    "1165-family-b1-shapes.mjs": {
+      "id": "scalar-list-object-reader-store-work.mjs",
+      "sources": "7702527a460167e0bb30ea912480f9d6a3db1123e5780c023d514604f7e4421f"
+    },
+    "1165-family-b3-forms.mjs": {
+      "id": "multi-file-reader-source-forms.mjs",
+      "sources": "03a487014f2818e87c4b6a4f8e902123b583f9d056253fa295361c0ed8baafc8"
+    },
+    "1165-finish-growth.mjs": {
+      "id": "finishing-store-replacement-and-depth-work.mjs",
+      "sources": "c06e51e7ad5c83d962e756c2b21fcaaadb22053432fd120f7684b2d95d96dfbf"
+    },
+    "1165-matrix.mjs": {
+      "id": "consumer-position-and-value-stop-product.mjs",
+      "sources": "259d446de10eba89b1851397ebf23f870c26580c3e5301531898c5d75071042e"
+    },
+    "1165-mutation-smoke-source.mjs": {
+      "id": "integer-and-boolean-host-stop-smoke.mjs",
+      "sources": "2654894f9ca91237f33ec25fdaa37503dcf4f914e5c6c7199664a527543fb4f8"
+    },
+    "1165-oracle-source.mjs": {
+      "id": "typed-host-reads-and-property-store-oracle.mjs",
+      "sources": "c4cd6daedb5bf52820ccc14c263b536c315ac6a3ed805dc5d2dcb16a6226e3e4"
+    },
+    "1165-probe9-matrix.mjs": {
+      "id": "stopped-collection-check-witness-matrix.mjs",
+      "sources": "5d63a16b7010c37518fa07baf9e6a72a25a8a2a94a0a3c3584edf8789c92ab0a"
+    },
+    "1249-astra-copy-and-cycle-cases.mjs": {
+      "id": "copy-cycle-and-projection-stops.mjs",
+      "sources": "63d38d3df8c59c73c71babdb379f6833b0fe3811381ab00deeb99921ae09970e"
+    },
+    "1249-astra-detail.mjs": {
+      "id": "written-join-side-and-consumer-matrix.mjs",
+      "sources": "0bbebfee68204aa50d85ca12195948fd3290a67cd575c84cbbf920691afaf98d"
+    },
+    "1249-astra-observe.mjs": {
+      "id": "mixed-record-list-read-witnesses.mjs",
+      "sources": "7676c1b644997e2d792587180e37ad776f1c11812f78adcde8e3cd8d9a714f0c"
+    },
+    "1249-astra-r2-growth.mjs": {
+      "id": "copied-written-field-projection-stop-work.mjs",
+      "sources": "6ca6049a2dc2fdebf72e7f18245b1eec009fca100f8f28a62dc662426aa24294"
+    },
+    "1249-astra-r2-stop-sample.mjs": {
+      "id": "written-origin-and-late-host-read-stops.mjs",
+      "sources": "df5a2426263cf7d8ebe2f366e04e6e660791cafcc3ef3cf0842f4ac266b2cbd5"
+    },
+    "1249-astra-r2-stop-sweep-sources.mjs": {
+      "id": "record-list-and-copy-conflict-stop-sweep.mjs",
+      "sources": "cae5e343cfb7e11fc8d13b28267ae85467d9b08186836b01c5a8e3f0de0e3424"
+    },
+    "1249-astra-r2-written-origins.mjs": {
+      "id": "written-origins-and-disjoint-guards.mjs",
+      "sources": "aadfcbc4d283301d895c9a934af9350750e9b54dfcf6dc2faeeaa2a4cab2efde"
+    },
+    "1249-astra-small-projected-growth.mjs": {
+      "id": "projected-set-dictionary-and-destination-work.mjs",
+      "sources": "3f7c111ba28983cff61f11832842f2e276799981ff53ecc6c9ee18afe8ea5e98"
+    },
+    "1249-astra-stop-sample.mjs": {
+      "id": "nested-mixed-carrier-and-late-host-read-stops.mjs",
+      "sources": "30f3b2806506b870d4efcb2cf660fae82a0976c5804a6b67e2bc002a4fb1a1d5"
+    },
+    "1249-r2-builder-probe-a2.mjs": {
+      "id": "conditional-preset-field-replacement-stops.mjs",
+      "sources": "fa3cf81e3a5635486e55406899ed0a46d4c450e610c013cd320e922ef0312a13"
+    },
+    "1268-astra-r4-stop-repair.mjs": {
+      "id": "hidden-collection-errors-and-applied-repairs.mjs",
+      "sources": "6c14c25d69f3a9056ae3f91dd1ab0ebb44ae6bc3c5fc0f5871d7db5156f8f9b9"
+    },
+    "1268-astra-r4-stops.mjs": {
+      "id": "hidden-set-list-and-dictionary-errors.mjs",
+      "sources": "352a1c96987d4d3804b50db1f888f3fdc384b096ec5c47f6e7a133fd57f26c6c"
+    },
+    "1375-astra-r2-stop-cache.mjs": {
+      "id": "element-index-and-property-cache-stops.mjs",
+      "sources": "7fbbc428f757fa20d313c76a8d6b16ccea8025ddb885009cbf1f3040b1f1425e"
+    },
+    "1375-astra-r2-stop-cache2.mjs": {
+      "id": "nested-first-selection-cache-stops.mjs",
+      "sources": "281a9faf41c0f34e6be04dca6297cd3e4c5d6bb187f5ee7cce24174216b0b86f"
+    },
+    "1405-astra-stops-sources.mjs": {
+      "id": "nested-written-leaf-read-stops.mjs",
+      "sources": "6e7f717308a96f035aa7203a04bf7445cac4f95ecab48390829f0dccf4283621"
+    },
+    "1405-settled-sweep-demand.mjs": {
+      "id": "settled-scalar-record-error-and-proof-stops.mjs",
+      "sources": "248b52be1f56380baf566f19bc63c9334e78a0ca6e1d35353b94882dfc6c70ed"
+    },
+    "s8b-astra-fallback-repro-sources.mjs": {
+      "id": "list-get-external-default-stops.mjs",
+      "sources": "00410bfd7ee9a860de73c08f2cf3c2e9f5c3668bcd667002bb833e2af2a844d1"
+    },
+    "s8b-astra-finishing-source.mjs": {
+      "id": "literal-and-host-count-finishing.mjs",
+      "sources": "cf980b003c9e525d2cae1ee5a45577362c6618cbfce4f61745eb2f04ba1995c6"
+    },
+    "s8b-astra-r4-trace.mjs": {
+      "id": "nested-list-and-consumer-stop-trace.mjs",
+      "sources": "775979addfb0844720e9bb153793dcd33fa45a4b40c36d7a987ef9572a2af3a8"
+    },
+    "s8b-astra-sweep.mjs": {
+      "id": "record-quiet-and-invalid-consumer-stops.mjs",
+      "sources": "f1a8b8f38a1ac9d01d744617bbdc2ef2152d839211028e666f8fdc1620027e9c"
+    },
+    "s8b-r3-astra-cases.mjs": {
+      "id": "missing-and-null-property-store-stops.mjs",
+      "sources": "e5747a469c2be632dc7322061cff9d9018dfcfa43c6179d450212b5729a61b17"
+    },
+    "s8b-r3-astra-guard-source.mjs": {
+      "id": "fractional-count-before-host-boolean-check.mjs",
+      "sources": "0aa5a520200a8cc521101ab46f7ae29c6a54b1165cfce1fe668e8861580e1ae4"
+    },
+    "s8b-r3-astra-oracle-probe-order.mjs": {
+      "id": "two-host-declaration-diagnostic-order.mjs",
+      "sources": "e3532ecc8fd2603d6c16e64574da1650cd797046f7534e654f5afd8a11499469"
+    },
+    "s8b-r3-astra-oracle-probe-store.mjs": {
+      "id": "host-property-require-existing-check.mjs",
+      "sources": "2dca206e8eb8d6aad33e314ee590586a684fb36d6ec7f563fefd7fff633e6af1"
+    },
+    "s8b-r3-astra-read-depth-source.mjs": {
+      "id": "deep-list-read-stop-witness.mjs",
+      "sources": "7eae8fa7762690e5bd4724d42dcc5ade5ef77df1ea0a67e9c9e79cc30ddabf22"
+    },
+    "s8b-r4-astra-boundary-capture-variants.mjs": {
+      "id": "binary-boundary-capture-and-display.mjs",
+      "sources": "22938a97891d97d51c28be352dea8e8c9df18317974fe0a3cda25276a43d3488"
+    },
+    "s8b-r4-astra-cases.mjs": {
+      "id": "record-values-in-set-list-and-dictionary-stops.mjs",
+      "sources": "a329716a743708d7afc5cb98767c4dfce437029d6f15cd14f52228526c09d8ef"
+    },
+    "s8b-r4-astra-limits-programs.mjs": {
+      "id": "wide-nested-and-read-chain-stops.mjs",
+      "sources": "642d296793a419abcbfdcc732d2a925541518d158e3450b735797a9c59ea7700"
+    },
+    "s8b-r4-astra-mutation-smoke-source.mjs": {
+      "id": "integer-and-text-host-stop-smoke.mjs",
+      "sources": "f70a62536887e068cd15b08d750d27abb5b478feff2e13a4406bd6f52efc19e1"
+    },
+    "s8b-r4-astra-oracle.mjs": {
+      "id": "carried-host-property-and-overwritten-copy-stops.mjs",
+      "sources": "cf712155b707217913e26ed63fee12817d95d8b20f6a4e14ce3939558f26a235"
+    },
+    "s8b-r6-astra-edges.mjs": {
+      "id": "named-json-and-load-boundary-stops.mjs",
+      "sources": "28ba07d5f9e3a9f3c67a84b9bf7b5e331cbcc1a2896e914db58adc2489794cf1"
+    },
+    "s8b-r6-astra-matrix.mjs": {
+      "id": "mixed-collection-position-stop-product.mjs",
+      "sources": "4e41bc6973609115bdfb69503c467f4c3e7f58a65e2c4a4cfecc5d42e2809829"
+    },
+    "s8b-r6-astra-quiet-reads.mjs": {
+      "id": "fitting-numeric-and-union-read-stops.mjs",
+      "sources": "5520fcca162bad64f1ad07d925909ade79d8897b04b6d00d3c10e9a0bdd9687b"
+    },
+    "s8b-r6-astra-views.mjs": {
+      "id": "direct-literal-and-element-view-stops.mjs",
+      "sources": "f58f42a7fa59f61cd59a68afdbeac31ecd5ebb63d5d10cf42e3a00cbb3a0f532"
+    },
+    "s8b-r7-astra-written-span-source.mjs": {
+      "id": "fractional-store-into-written-integer-list.mjs",
+      "sources": "917789de8e4972597290c7f9dcf286835a8b81107b4f2caf74688eafdf0df0f6"
+    },
+    "s8b-r8-astra-cases.mjs": {
+      "id": "deep-selected-child-set-and-dictionary-stops.mjs",
+      "sources": "41062687a3b6739ab69838b369a84268f6e7a341b27171a51933d4be75640bbb"
+    },
+    "s8b-r8-astra-ingress.mjs": {
+      "id": "json-default-shape-ingress-stops.mjs",
+      "sources": "16c3cfa6294b0c021e075ad24c60790f65a76406841b56873d1d3e06b138f311"
+    },
+    "s8b-r8-builder-fanout.mjs": {
+      "id": "deep-shared-typed-leaf-fanout.mjs",
+      "sources": "7d08a147feccf24032524f1bc70be08d6bb9cf648d83e1804f82099b98919d57"
+    },
+    "s8c-astra-cheap-scale.mjs": {
+      "id": "repeated-store-and-deep-field-setup-work.mjs",
+      "sources": "681c1f0ac2810a7f5016de868d73dd4fa00da31f467102aa470d01b25216adf2"
+    },
+    "s8c-astra-combine-source.mjs": {
+      "id": "repeated-host-store-and-repeat-stop-demand.mjs",
+      "sources": "a92e6b9bc05e57f2c83daaf4408cac54310483e4d88789eb917539900dcae879"
+    },
+    "s8c-astra-cost-sites.mjs": {
+      "id": "sibling-copy-and-typed-json-demand-work.mjs",
+      "sources": "0ed4260762270260bbfd3a207386f3178a12fd6f2230e8ab6088592fa0b726d2"
+    },
+    "s8c-astra-demand-witness.mjs": {
+      "id": "tally-assignment-and-repeat-demand.mjs",
+      "sources": "8a0567b0a5a698212f0964f13e54d832614673b45c93548bb5f778104fe2aa35"
+    },
+    "s8c-astra-family-programs.mjs": {
+      "id": "scalar-list-and-record-finish-programs.mjs",
+      "sources": "c6e0e3d910bc1e1e0ddeac901817fb42354664c4c3870c42b69a44d6fbc9ba8d"
+    },
+    "s8c-astra-geometry-source.mjs": {
+      "id": "callable-recursive-and-padding-demand-geometry.mjs",
+      "sources": "c6a14c06ab9d12b9ef628f0d9aaa20b9ff7b2b6899e0ed8eda7ad9cf9ddec2d4"
+    },
+    "s8c-astra-growth.mjs": {
+      "id": "nested-default-copy-and-spine-stop-work.mjs",
+      "sources": "bde63ce8358ee8ff8745883eacff9cc3218b28999feb7e37543197b282fa7486"
+    },
+    "s8c-astra-multi-file.mjs": {
+      "id": "two-file-global-alias-chain-stops.mjs",
+      "sources": "c43087accf977cd39f3bff50af03063e8bc1668bfa9f7567c68701ebe7a16e31"
+    },
+    "s8c-astra-new-cases.mjs": {
+      "id": "literal-grid-number-promotion-and-written-copy-stops.mjs",
+      "sources": "d3159364823f6c001f74d008de583829dd6a5c742f8cad825e8d379079ba481e"
+    },
+    "s8c-astra-r2-deep.mjs": {
+      "id": "deep-nullable-and-union-copy-stops.mjs",
+      "sources": "646284e01e5dfde97a95d06039af55a419f568052864128136f4fba47f55266e"
+    },
+    "s8c-astra-r2-followups.mjs": {
+      "id": "stored-projection-and-guard-composition-stops.mjs",
+      "sources": "bbc4d62840c968d00a2be862a71870f51201f81cdcc8a88ba735e2202bc8444d"
+    },
+    "s8c-astra-r2-geometry.mjs": {
+      "id": "three-file-global-demand-read-and-store-geometry.mjs",
+      "sources": "296172d1641de55a73ed34d645e31f3d6f4c1d4395cf246312ecbba058b120ff"
+    },
+    "s8c-astra-r2-harness-source.mjs": {
+      "id": "wrong-written-integer-initializer.mjs",
+      "sources": "69b05ce8ea7cb648fd4808a289594e854eada5d6b4071a358657d2b7cef45db8"
+    },
+    "s8c-astra-r2-own-stops-forms.mjs": {
+      "id": "object-list-and-composed-fallback-stops.mjs",
+      "sources": "a1c53612a5e36f6ef4ad024cdc11069fb061d95391de81749034bdc1c2c3fd2c"
+    },
+    "s8c-astra-r2-r1-exact-source.mjs": {
+      "id": "tally-host-store-and-integer-read-stop.mjs",
+      "sources": "e73db6ca01442c7f060653027f5cd5f00c0ee83f42c947a5fcc2ed48da52d863"
+    },
+    "s8c-astra-read-stops.mjs": {
+      "id": "value-chain-repeat-and-independent-demand.mjs",
+      "sources": "9c4b53ac293fd8e7c0362e4812d831d35c0df94aa7ff683ba1b53e679b37209f"
+    },
+    "s8c-astra-repro-report.mjs": {
+      "id": "wrong-store-and-nullable-list-stop-witnesses.mjs",
+      "sources": "0d7c99490fbed1661062ad6da00ea1dc3d8a2450df8372a175f45408e85fb3d6"
+    },
+    "s8c-astra-runtime-read.mjs": {
+      "id": "fractional-versus-integer-alias-chain-runtime-read.mjs",
+      "sources": "cbf0503e07789000881c1d719ef79676db22d0a01844a415ddb836bbc156f2be"
+    },
+    "s8c-astra-shared-index.mjs": {
+      "id": "guarded-nullable-alias-and-wrapped-read-stops.mjs",
+      "sources": "9a7abf971d1b40e8840c2fa79f93331c0960d0cd8957db1551a7e4dd14dc73f5"
+    },
+    "s8c-astra-top-level-forms.mjs": {
+      "id": "top-level-call-and-mutation-stops.mjs",
+      "sources": "f15e5852a449725042d7d96394c32f71831991efb89a7e53c3aa1384d6b89a9c"
+    },
+    "s8d-astra-r2-origin-and-join-cases.mjs": {
+      "id": "subject-origin-join-and-literal-argument-stops.mjs",
+      "sources": "fe76a19713f2d4911f9b57fb933d12d90eac958f63b617a4fbc5c66afcdeb036"
+    }
+  }
+}
