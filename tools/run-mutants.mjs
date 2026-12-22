@@ -17,7 +17,9 @@
 //   reads, as `sx-job mutants` decides, or `dist/` holds an earlier mutant's build), then TEST runs with SX_MUTANT=NAME
 //   (empty for the control), stdin empty.
 //   Verdicts: killed (TEST exited nonzero), survived (0), did not build (TEST not run), timed out (past --each, by
-//   default 3 times the control's seconds and at least 60), ended by SIGNAL. Only killed is a kill.
+//   default 3 times the control's seconds and at least 60), ended by SIGNAL, and "not built and no failing test named":
+//   with --build none, TEST exited nonzero on a mutant of a file the default build reads and its output names no failing
+//   test, so it may have refused to run, as the browser smoke does beside an older build (#8097). Only killed is a kill.
 // - Restore, after each mutant whatever happened: each file it touched is put back by reversing the mutant's own hunks
 //   (`git apply -R`), never from Git, so other edits in it stay and a new or intent-to-add file keeps its content; then
 //   that file must be as before (type, executable bit, content), and so must each file `git status` lists (tracked
@@ -35,9 +37,10 @@
 //   without its extension), `plants.tsv` in --out, the form docs/agents/BUILDER.md names and `sx-job mutants` writes:
 //   a line a mutant in name order, its claim, name and verdict (`not run` where the set stopped first), and for a kill
 //   the tests (`; ` apart) and suites, their test files (`, ` apart), its output names (the test filter's failing tests
-//   list, else TAP's first failure and its `location:`, else the first `✖` test). A mutant with no claim, a claim
-//   naming no mutant, a name given twice or a malformed line writes `plants-refused.txt` there in its place, naming
-//   each, said at the start and the end; the set runs all the same. A run removes either file an earlier one left.
+//   list, else TAP's first failure and its `location:`, else the first `✖` test, else the browser smoke's failed
+//   scenarios). A mutant with no claim, a claim naming no mutant, a name given twice or a malformed line writes
+//   `plants-refused.txt` there in its place, naming each, said at the start and the end; the set runs all the same. A
+//   run removes either file an earlier one left.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -68,6 +71,8 @@ const CLAIMS = "claims.tsv";
 const COMPILED = /\.(?:ts|tsx|mts|cts|vue|json|css)$/u;
 const AS_IS = /\.(?:mjs|cjs|js|sh|py|md|txt)$/u;
 const DEFAULT_BUILD = "pnpm run --silent build:focused";
+/** The verdict where TEST may have refused to run beside an older build (the header). */
+const UNBUILT = "not built and no failing test named";
 const EDIT_FIND = "<<<<<<< SEARCH";
 const EDIT_SPLIT = "=======";
 const EDIT_END = ">>>>>>> REPLACE";
@@ -521,8 +526,8 @@ function firstFailing(log) {
 /**
  * The tests and suites a kill's output names, `{ tests, suites }`: the test filter's list after its last `✖ failing
  * tests:` heading, each `✖ NAME (time)` at a line's start under its `test at FILE:L:C` line, else the first failing test
- * alone (`tapFailure`, else `firstFailing`), as the queue's runner reads them (`sx-job mutants --help`); an error
- * naming no test names none.
+ * alone (`tapFailure`, else `firstFailing`), else the browser smoke's failed scenarios (`player-smoke/scenario-run.mjs`),
+ * as the queue's runner reads them (`sx-job mutants --help`); an error naming no test names none.
  */
 function failingTests(log) {
   const lines = stripVTControlCharacters(readFileSync(log, "utf8")).split("\n");
@@ -543,20 +548,23 @@ function failingTests(log) {
   const tap = tapFailure(lines);
   if (tap !== null) return tap;
   const first = firstFailing(log);
-  return { tests: first === "" ? [] : [first], suites: [] };
+  if (first !== "") return { tests: [first], suites: [] };
+  const scenarios = lines.flatMap(
+    (line) => /^player-browser-smoke: FAIL ([a-z][a-z0-9]*): /iu.exec(line)?.[1] ?? [],
+  );
+  return { tests: scenarios, suites: [] };
 }
 
 /**
- * TAP's first `not ok N - NAME` (`\#` an escaped `#`, an unescaped `#` its directive) and the file its YAML block's
- * `location: 'FILE:L:C'` gives, relative to the tree when inside it; null without such a line.
+ * TAP's first `not ok N - NAME` (`\#` an escaped `#`, an unescaped `#` its directive) without one of the two directives
+ * under which Node counts the test as passed, and the file its YAML block's `location: 'FILE:L:C'` gives, relative to
+ * the tree when inside it; null without such a line.
  */
 function tapFailure(lines) {
-  const at = lines.findIndex((line) => /^\s*not ok \d+ - /u.test(line));
+  const failure = /^\s*not ok \d+ - ((?:[^#\\]|\\.)*)(?:#(?!\s*(?:TODO|SKIP)\b)|$)/iu;
+  const at = lines.findIndex((line) => failure.test(line));
   if (at < 0) return null;
-  const name = /^\s*not ok \d+ - ((?:[^#\\]|\\.)*)/u
-    .exec(lines[at])[1]
-    .replace(/\\(.)/gu, "$1")
-    .trim();
+  const name = failure.exec(lines[at])[1].replace(/\\(.)/gu, "$1").trim();
   const suites = [];
   for (const line of lines.slice(at + 1)) {
     if (/^\s*(?:\.\.\.|(?:not )?ok \d+)/u.test(line)) break;
@@ -703,8 +711,15 @@ async function runMutant(mutant, context) {
     if (interrupted !== null) return result;
     Object.assign(result, verdictOf(ran), { seconds: ran.seconds });
     if (result.verdict === "killed") {
-      result.detail = firstFailing(log);
-      result.named = failingTests(log);
+      const named = failingTests(log);
+      const read = mutant.paths.filter((path) => needsBuild([path]));
+      if (build === null && named.tests.length === 0 && read.length > 0) {
+        result.verdict = UNBUILT;
+        result.detail = `${how(ran)}; a build reads ${read.join(", ")}: leave out --build none; ${log}`;
+      } else {
+        result.detail = firstFailing(log) || (named.tests[0] ?? "");
+        result.named = named;
+      }
     }
     return result;
   } finally {

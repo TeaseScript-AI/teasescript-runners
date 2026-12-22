@@ -8,6 +8,7 @@ import {
   playerRuntimeDeadlines,
 } from "../../../player/runtime/runtime-view.js";
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
+import { CHILD_BOUND_MS } from "../../helpers/child-bound.js";
 import type {
   OperationTrace,
   PlayOperation,
@@ -48,13 +49,6 @@ const test = skipping(baseTest, import.meta.url);
 /** The default smart pacing: each say has a reading time. */
 const PACED = { seed: 0x1234_5678 };
 
-/**
- * Generous bound for a catch-up that finishes in well under a second. The horizons that use it hold so many silent
- * rounds that expiring them one at a time would take days, so exceeding it means that regression rather than a slow
- * machine; it is not a performance threshold.
- */
-const BOUNDED_CATCH_UP_LIMIT_MS = 20_000;
-
 /** Plays its input with `timed` and prints the trace as JSON. See `bounded`. */
 const BOUNDED_PLAY_SCRIPT = `
   import { timed } from ${JSON.stringify(new URL("./timer-play.js", import.meta.url).href)};
@@ -65,9 +59,9 @@ const BOUNDED_PLAY_SCRIPT = `
 `;
 
 /**
- * `timed`'s play of `source`, in a child process stopped after `BOUNDED_CATCH_UP_LIMIT_MS`. Catch-up is synchronous, so
- * a node:test `timeout` cannot interrupt it; the child turns a regression to per-round catch-up into a failure instead
- * of a hung suite.
+ * `timed`'s play of `source`, in a child process stopped after `CHILD_BOUND_MS`. Catch-up is synchronous, so a node:test
+ * `timeout` cannot interrupt it; the child turns a regression to per-round catch-up into a failure instead of a hung
+ * suite. That would take days where these take a second, so the bound means that regression, not a slow machine.
  */
 function bounded(
   source: string,
@@ -80,7 +74,7 @@ function bounded(
     {
       input: JSON.stringify({ source, operations, options }),
       encoding: "utf8",
-      timeout: BOUNDED_CATCH_UP_LIMIT_MS,
+      timeout: CHILD_BOUND_MS,
     },
   );
   assert.equal(child.error, undefined, "the catch-up must finish within the bound");
