@@ -1,0 +1,16 @@
+let beat = playAudio(file: "beat.mp3", async: true, repeat: 2 times) {
+    at 0 s {
+        say "start ${beat.position}", instant
+    }
+    at 1 s {
+        say "one", instant
+    }
+    beforeEnd 0 s {
+        say "end ${beat.elapsed}", instant
+    }
+    finish {
+        say "finish ${beat.state}", instant
+    }
+}
+wait 10 s
+exit

@@ -1,0 +1,83 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/prepared-images.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"an image answer the host holds is kept among the sorted stored files, a skip or a reference it does not hold is refused": [
+{"source": "fixture:ask-image-answers", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Show me your outfit.","spans":[],"ending":""}]}],"visibleText":"Show me your outfit."},"text":"Show me your outfit.","span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":45,"line":0,"column":45}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"interaction","interactionKind":"image","actionId":1,"owningInstruction":9,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Show me your outfit.","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},"span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"interaction","interactionKind":"image","actionId":1,"owningInstruction":9,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Show me your outfit.","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"image","payload":{"kind":"image","reference":"elsewhere-1"}}}, "outcome": {"kind":"invalidPayload","message":"The image is not stored media of this host."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"image","payload":{"kind":"skip"}}}, "outcome": {"kind":"invalidPayload","message":"This image request cannot be skipped, so it needs an image."}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"image","payload":{"kind":"image","reference":"test-zebra"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":9,"requestEventSequence":2,"transcriptEventSequence":3,"completionEventSequence":4,"result":"test-zebra","transcriptText":"Image","ui":{"kind":"image","question":"Show me your outfit.","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":3,"target":"standardChat","requestingSpeakerId":null,"text":"Image","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":45,"line":0,"column":45}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":9,"requestEventSequence":2,"transcriptEventSequence":3,"completionEventSequence":4,"result":"test-zebra","transcriptText":"Image","ui":{"kind":"image","question":"Show me your outfit.","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":13,"line":0,"column":13},"end":{"offset":45,"line":0,"column":45}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":9,"requestEventSequence":2,"transcriptEventSequence":3,"completionEventSequence":4,"result":"test-zebra","transcriptText":"Image","ui":{"kind":"image","question":"Show me your outfit.","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":1,"owningInstruction":9,"result":"test-zebra"},
+"storedFiles": ["test-zebra"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Upload your contract","spans":[],"ending":""}]}],"visibleText":"Upload your contract"},"text":"Upload your contract","span":{"start":{"offset":61,"line":1,"column":15},"end":{"offset":110,"line":1,"column":64}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"image","actionId":2,"owningInstruction":25,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Upload your contract","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":true,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":61,"line":1,"column":15},"end":{"offset":110,"line":1,"column":64}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"interaction","interactionKind":"image","actionId":2,"owningInstruction":25,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Upload your contract","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":true,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":6},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"image","payload":{"kind":"skip"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":25,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":null,"transcriptText":"Skip","ui":{"kind":"image","question":"Upload your contract","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":true,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"Skip","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":61,"line":1,"column":15},"end":{"offset":110,"line":1,"column":64}}},
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":25,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":null,"transcriptText":"Skip","ui":{"kind":"image","question":"Upload your contract","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":true,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":61,"line":1,"column":15},"end":{"offset":110,"line":1,"column":64}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":25,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":null,"transcriptText":"Skip","ui":{"kind":"image","question":"Upload your contract","hint":null,"allowCamera":true,"allowFile":true,"allowSkip":true,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":2,"owningInstruction":25,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Show me your setup","spans":[],"ending":""}]}],"visibleText":"Show me your setup"},"text":"Show me your setup","span":{"start":{"offset":123,"line":2,"column":12},"end":{"offset":173,"line":2,"column":62}}},
+{"kind":"actionRequested","sequence":10,"action":{"kind":"interaction","interactionKind":"image","actionId":3,"owningInstruction":41,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Show me your setup","hint":null,"allowCamera":false,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":10},"span":{"start":{"offset":123,"line":2,"column":12},"end":{"offset":173,"line":2,"column":62}}}
+], "changed": {
+"nextEventSequence": 11,
+"foregroundAction": {"kind":"interaction","interactionKind":"image","actionId":3,"owningInstruction":41,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"image","question":"Show me your setup","hint":null,"allowCamera":false,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":10},
+"nextActionId": 4,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"image","payload":{"kind":"image","reference":"test-apple"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":41,"requestEventSequence":10,"transcriptEventSequence":11,"completionEventSequence":12,"result":"test-apple","transcriptText":"Image","ui":{"kind":"image","question":"Show me your setup","hint":null,"allowCamera":false,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":11,"target":"standardChat","requestingSpeakerId":null,"text":"Image","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":123,"line":2,"column":12},"end":{"offset":173,"line":2,"column":62}}},
+{"kind":"actionCompleted","sequence":12,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":41,"requestEventSequence":10,"transcriptEventSequence":11,"completionEventSequence":12,"result":"test-apple","transcriptText":"Image","ui":{"kind":"image","question":"Show me your setup","hint":null,"allowCamera":false,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},"span":{"start":{"offset":123,"line":2,"column":12},"end":{"offset":173,"line":2,"column":62}}}
+], "changed": {
+"nextEventSequence": 13,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"image","settlementKind":"completed","owningInstruction":41,"requestEventSequence":10,"transcriptEventSequence":11,"completionEventSequence":12,"result":"test-apple","transcriptText":"Image","ui":{"kind":"image","question":"Show me your setup","hint":null,"allowCamera":false,"allowFile":true,"allowSkip":false,"types":null,"mime":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":41,"result":"test-apple"},
+"storedFiles": ["test-apple","test-zebra"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":13,"span":{"start":{"offset":174,"line":3,"column":0},"end":{"offset":178,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 14,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"outfit","value":"test-zebra"},{"name":"contract","value":null},{"name":"setup","value":"test-apple"}]}
+]
+}
+}

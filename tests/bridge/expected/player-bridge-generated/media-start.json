@@ -1,0 +1,3858 @@
+{
+ "format": 2,
+ "case": "media-start",
+ "provenance": {
+  "engine": "847d5b028a",
+  "by": "player-bridge-generated-recorder (overlay.patch, write-records.mjs)",
+  "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
+  "node": "v26.13.0",
+  "job": "11240154569b74"
+ },
+ "omitted": [
+  "events",
+  "revision",
+  "state",
+  "facts",
+  "callView",
+  "marks",
+  "diagnostic",
+  "incident",
+  "history"
+ ],
+ "steps": [
+  {
+   "label": "first start 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 2,
+     "result": null,
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 3,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 2,
+        "createdAtMs": 0,
+        "mediaId": 1,
+        "until": "loaded",
+        "requestEventSequence": 2,
+        "place": 11
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": false,
+         "volume": 0.5,
+         "segment": 0,
+         "startAtMs": 1000,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 2,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 2,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 2,
+         "createdAtMs": 0,
+         "mediaId": 1,
+         "until": "loaded",
+         "requestEventSequence": 2,
+         "place": 11
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "2": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 0
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first reportMediaLoad 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "accepted"
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "mediaId": 2,
+        "until": "ended",
+        "requestEventSequence": 7,
+        "place": 31
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 2,
+         "media": "audio",
+         "source": "bell.mp3",
+         "state": "running",
+         "loaded": false,
+         "volume": 1,
+         "segment": 0,
+         "startAtMs": 0,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 2,
+      "eventsThrough": 7,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 3,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "mediaPlayback",
+         "settlementKind": "completed",
+         "outcome": "loaded",
+         "mediaId": 1,
+         "requestEventSequence": 2,
+         "completionEventSequence": 3,
+         "completedAtMs": 0,
+         "place": 11
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 4,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "running",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "running"
+        },
+        "text": "running",
+        "span": {
+         "start": {
+          "offset": 110,
+          "line": 1,
+          "column": 0
+         },
+         "end": {
+          "offset": 134,
+          "line": 1,
+          "column": 24
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 5,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "5 seconds",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "5 seconds"
+        },
+        "text": "5 seconds",
+        "span": {
+         "start": {
+          "offset": 135,
+          "line": 2,
+          "column": 0
+         },
+         "end": {
+          "offset": 162,
+          "line": 2,
+          "column": 27
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 6,
+        "action": {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 7,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 4,
+         "createdAtMs": 0,
+         "mediaId": 2,
+         "until": "ended",
+         "requestEventSequence": 7,
+         "place": 31
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "3": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second restoreKept 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "restored"
+     },
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "mediaId": 2,
+        "until": "ended",
+        "requestEventSequence": 7,
+        "place": 31
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 2,
+         "media": "audio",
+         "source": "bell.mp3",
+         "state": "running",
+         "loaded": false,
+         "volume": 1,
+         "segment": 0,
+         "startAtMs": 0,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 7,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 2,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 2,
+         "createdAtMs": 0,
+         "mediaId": 1,
+         "until": "loaded",
+         "requestEventSequence": 2,
+         "place": 11
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 3,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "mediaPlayback",
+         "settlementKind": "completed",
+         "outcome": "loaded",
+         "mediaId": 1,
+         "requestEventSequence": 2,
+         "completionEventSequence": 3,
+         "completedAtMs": 0,
+         "place": 11
+        },
+        "span": {
+         "start": {
+          "offset": 12,
+          "line": 0,
+          "column": 12
+         },
+         "end": {
+          "offset": 109,
+          "line": 0,
+          "column": 109
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 4,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "running",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "running"
+        },
+        "text": "running",
+        "span": {
+         "start": {
+          "offset": 110,
+          "line": 1,
+          "column": 0
+         },
+         "end": {
+          "offset": 134,
+          "line": 1,
+          "column": 24
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 5,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "5 seconds",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "5 seconds"
+        },
+        "text": "5 seconds",
+        "span": {
+         "start": {
+          "offset": 135,
+          "line": 2,
+          "column": 0
+         },
+         "end": {
+          "offset": 162,
+          "line": 2,
+          "column": 27
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 6,
+        "action": {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 7,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 4,
+         "createdAtMs": 0,
+         "mediaId": 2,
+         "until": "ended",
+         "requestEventSequence": 7,
+         "place": 31
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "3": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 8
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second continue 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "recorded",
+      "boundaryMs": 0
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "mediaId": 2,
+        "until": "ended",
+        "requestEventSequence": 7,
+        "place": 31
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 2,
+         "media": "audio",
+         "source": "bell.mp3",
+         "state": "running",
+         "loaded": false,
+         "volume": 1,
+         "segment": 0,
+         "startAtMs": 0,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 7,
+      "events": [],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "3": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second reportMediaLoad 1",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "accepted"
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "mediaId": 2,
+        "until": "ended",
+        "requestEventSequence": 7,
+        "place": 31
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 1000,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 2,
+         "media": "audio",
+         "source": "bell.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 1,
+         "segment": 1,
+         "startAtMs": 0,
+         "endMs": 1000,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 1000,
+         "terminalProgressMs": 1000
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 7,
+      "events": [],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "3": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second observeTime 1",
+   "value": {
+    "reply": {
+     "revision": 4,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "observed",
+      "currentSessionTimeMs": 5500
+     },
+     "view": {
+      "revision": 4,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 5500,
+       "observedSessionTimeMs": 5500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "mediaId": 2,
+        "until": "ended",
+        "requestEventSequence": 7,
+        "place": 31
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 3,
+         "owningInstruction": 15,
+         "createdAtMs": 0,
+         "requestEventSequence": 6,
+         "media": {
+          "mediaId": 2,
+          "media": "audio",
+          "source": "bell.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 1000,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 5500,
+            "progressMs": 500
+           }
+          ]
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 2,
+         "media": "audio",
+         "source": "bell.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 1,
+         "segment": 1,
+         "startAtMs": 0,
+         "endMs": 1000,
+         "reportedProgressMs": 500,
+         "playheadMs": 500,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 1000,
+         "terminalProgressMs": 1000
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 7,
+      "events": [],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "3": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        },
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second observeTime 2",
+   "value": {
+    "reply": {
+     "revision": 5,
+     "eventsThrough": 15,
+     "result": {
+      "kind": "observed",
+      "currentSessionTimeMs": 6000
+     },
+     "view": {
+      "revision": 5,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 16,
+       "currentSessionTimeMs": 6500,
+       "observedSessionTimeMs": 6500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 7,
+        "createdAtMs": 6000,
+        "mediaId": 4,
+        "until": "loaded",
+        "requestEventSequence": 15,
+        "place": 41
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 6,
+         "owningInstruction": 20,
+         "createdAtMs": 6000,
+         "requestEventSequence": 14,
+         "media": {
+          "mediaId": 4,
+          "media": "video",
+          "source": "film.mp4",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "indefinite"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": 4
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 4,
+         "media": "video",
+         "source": "film.mp4",
+         "state": "running",
+         "loaded": false,
+         "volume": 1,
+         "segment": 0,
+         "startAtMs": 0,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 15,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 8,
+        "settlement": {
+         "actionId": 3,
+         "actionKind": "media",
+         "settlementKind": "finished",
+         "mediaId": 2,
+         "owningInstruction": 15,
+         "requestEventSequence": 6,
+         "completionEventSequence": 8,
+         "completedAtMs": 6000
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 9,
+        "settlement": {
+         "actionId": 4,
+         "actionKind": "mediaPlayback",
+         "settlementKind": "completed",
+         "outcome": "finished",
+         "mediaId": 2,
+         "requestEventSequence": 7,
+         "completionEventSequence": 9,
+         "completedAtMs": 6000,
+         "place": 31
+        },
+        "span": {
+         "start": {
+          "offset": 163,
+          "line": 3,
+          "column": 0
+         },
+         "end": {
+          "offset": 183,
+          "line": 3,
+          "column": 20
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 10,
+        "action": {
+         "kind": "media",
+         "actionId": 5,
+         "owningInstruction": 16,
+         "createdAtMs": 6000,
+         "requestEventSequence": 10,
+         "media": {
+          "mediaId": 3,
+          "media": "audio",
+          "source": "",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 195,
+          "line": 4,
+          "column": 11
+         },
+         "end": {
+          "offset": 215,
+          "line": 4,
+          "column": 31
+         }
+        }
+       },
+       {
+        "kind": "developerWarning",
+        "sequence": 11,
+        "severity": "warning",
+        "code": "TSW011",
+        "message": "playAudio received null, so nothing plays.",
+        "span": {
+         "start": {
+          "offset": 195,
+          "line": 4,
+          "column": 11
+         },
+         "end": {
+          "offset": 215,
+          "line": 4,
+          "column": 31
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 12,
+        "settlement": {
+         "actionId": 5,
+         "actionKind": "media",
+         "settlementKind": "stopped",
+         "mediaId": 3,
+         "owningInstruction": 16,
+         "requestEventSequence": 10,
+         "completionEventSequence": 12,
+         "completedAtMs": 6000
+        },
+        "span": {
+         "start": {
+          "offset": 195,
+          "line": 4,
+          "column": 11
+         },
+         "end": {
+          "offset": 215,
+          "line": 4,
+          "column": 31
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 13,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "null",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "null"
+        },
+        "text": "null",
+        "span": {
+         "start": {
+          "offset": 216,
+          "line": 5,
+          "column": 0
+         },
+         "end": {
+          "offset": 242,
+          "line": 5,
+          "column": 26
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 14,
+        "action": {
+         "kind": "media",
+         "actionId": 6,
+         "owningInstruction": 20,
+         "createdAtMs": 6000,
+         "requestEventSequence": 14,
+         "media": {
+          "mediaId": 4,
+          "media": "video",
+          "source": "film.mp4",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "indefinite"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 254,
+          "line": 6,
+          "column": 11
+         },
+         "end": {
+          "offset": 287,
+          "line": 6,
+          "column": 44
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 15,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 7,
+         "createdAtMs": 6000,
+         "mediaId": 4,
+         "until": "loaded",
+         "requestEventSequence": 15,
+         "place": 41
+        },
+        "span": {
+         "start": {
+          "offset": 254,
+          "line": 6,
+          "column": 11
+         },
+         "end": {
+          "offset": 287,
+          "line": 6,
+          "column": 44
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "6": {
+         "path": "main.tease",
+         "line": 7,
+         "kind": "playMedia"
+        },
+        "7": {
+         "path": "main.tease",
+         "line": 7,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-13",
+       "speakerId": "narrator",
+       "text": "null",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "null",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "null"
+       },
+       "contentSequence": 13,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ],
+       [
+        13,
+        2
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second reportMediaLoad 2",
+   "value": {
+    "reply": {
+     "revision": 6,
+     "eventsThrough": 19,
+     "result": {
+      "kind": "accepted"
+     },
+     "view": {
+      "revision": 6,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 20,
+       "currentSessionTimeMs": 6500,
+       "observedSessionTimeMs": 6500,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "mediaPlayback",
+        "actionId": 9,
+        "createdAtMs": 6500,
+        "mediaId": 5,
+        "until": "loaded",
+        "requestEventSequence": 19,
+        "place": 47
+       },
+       "backgroundActions": [
+        {
+         "kind": "media",
+         "actionId": 1,
+         "owningInstruction": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "media": {
+          "mediaId": 1,
+          "media": "audio",
+          "source": "music.mp3",
+          "state": "running",
+          "loaded": true,
+          "durationMs": 5000,
+          "startAtMs": 1000,
+          "endAtMs": 4000,
+          "volume": 0.5,
+          "repeat": {
+           "kind": "count",
+           "passes": 2
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 1,
+          "committedProgressMs": 0,
+          "positionMs": 1000,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 1000,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": [
+           {
+            "atMs": 0,
+            "progressMs": 0
+           }
+          ]
+         }
+        },
+        {
+         "kind": "media",
+         "actionId": 8,
+         "owningInstruction": 23,
+         "createdAtMs": 6500,
+         "requestEventSequence": 18,
+         "media": {
+          "mediaId": 5,
+          "media": "video",
+          "source": "next.mp4",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        }
+       ],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": 5
+       },
+       "media": [
+        {
+         "mediaId": 1,
+         "media": "audio",
+         "source": "music.mp3",
+         "state": "running",
+         "loaded": true,
+         "volume": 0.5,
+         "segment": 1,
+         "startAtMs": 1000,
+         "endMs": 4000,
+         "reportedProgressMs": 0,
+         "playheadMs": 1000,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": 3000,
+         "terminalProgressMs": 6000
+        },
+        {
+         "mediaId": 5,
+         "media": "video",
+         "source": "next.mp4",
+         "state": "running",
+         "loaded": false,
+         "volume": 1,
+         "segment": 0,
+         "startAtMs": 0,
+         "endMs": null,
+         "reportedProgressMs": 0,
+         "playheadMs": 0,
+         "playheadPass": 0,
+         "firstPassEndProgressMs": null,
+         "terminalProgressMs": null
+        }
+       ],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 15,
+      "eventsThrough": 19,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 16,
+        "settlement": {
+         "actionId": 7,
+         "actionKind": "mediaPlayback",
+         "settlementKind": "completed",
+         "outcome": "loaded",
+         "mediaId": 4,
+         "requestEventSequence": 15,
+         "completionEventSequence": 16,
+         "completedAtMs": 6500,
+         "place": 41
+        },
+        "span": {
+         "start": {
+          "offset": 254,
+          "line": 6,
+          "column": 11
+         },
+         "end": {
+          "offset": 287,
+          "line": 6,
+          "column": 44
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 17,
+        "settlement": {
+         "actionId": 6,
+         "actionKind": "media",
+         "settlementKind": "stopped",
+         "mediaId": 4,
+         "owningInstruction": 20,
+         "requestEventSequence": 14,
+         "completionEventSequence": 17,
+         "completedAtMs": 6500
+        },
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 18,
+        "action": {
+         "kind": "media",
+         "actionId": 8,
+         "owningInstruction": 23,
+         "createdAtMs": 6500,
+         "requestEventSequence": 18,
+         "media": {
+          "mediaId": 5,
+          "media": "video",
+          "source": "next.mp4",
+          "state": "running",
+          "loaded": false,
+          "durationMs": null,
+          "startAtMs": 0,
+          "endAtMs": null,
+          "volume": 1,
+          "repeat": {
+           "kind": "once"
+          },
+          "cues": [],
+          "finishFunctionId": null,
+          "segment": 0,
+          "committedProgressMs": 0,
+          "positionMs": 0,
+          "elapsedMs": 0,
+          "passesCompleted": 0,
+          "segmentPositionMs": 0,
+          "segmentPasses": 0,
+          "segmentElapsedMs": 0,
+          "startCuesPending": false,
+          "points": []
+         }
+        },
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 19,
+        "action": {
+         "kind": "mediaPlayback",
+         "actionId": 9,
+         "createdAtMs": 6500,
+         "mediaId": 5,
+         "until": "loaded",
+         "requestEventSequence": 19,
+         "place": 47
+        },
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "playMedia"
+        },
+        "8": {
+         "path": "main.tease",
+         "line": 8,
+         "kind": "playMedia"
+        },
+        "9": {
+         "path": "main.tease",
+         "line": 8,
+         "kind": "playMedia"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-13",
+       "speakerId": "narrator",
+       "text": "null",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "null",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "null"
+       },
+       "contentSequence": 13,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ],
+       [
+        13,
+        2
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 3,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second reportMediaLoad 3",
+   "value": {
+    "reply": {
+     "revision": 7,
+     "eventsThrough": 25,
+     "result": {
+      "kind": "accepted"
+     },
+     "view": {
+      "revision": 7,
+      "state": {
+       "status": "halted",
+       "failure": null,
+       "nextEventSequence": 26,
+       "currentSessionTimeMs": 6500,
+       "observedSessionTimeMs": 6500,
+       "runnable": false,
+       "foregroundAction": null,
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 19,
+      "eventsThrough": 25,
+      "events": [
+       {
+        "kind": "developerWarning",
+        "sequence": 20,
+        "severity": "warning",
+        "code": "TSW013",
+        "message": "Media \"next.mp4\" could not be played.",
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 21,
+        "settlement": {
+         "actionId": 8,
+         "actionKind": "media",
+         "settlementKind": "stopped",
+         "mediaId": 5,
+         "owningInstruction": 23,
+         "requestEventSequence": 18,
+         "completionEventSequence": 21,
+         "completedAtMs": 6500
+        },
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 22,
+        "settlement": {
+         "actionId": 9,
+         "actionKind": "mediaPlayback",
+         "settlementKind": "completed",
+         "outcome": "failed",
+         "mediaId": 5,
+         "requestEventSequence": 19,
+         "completionEventSequence": 22,
+         "completedAtMs": 6500,
+         "place": 47
+        },
+        "span": {
+         "start": {
+          "offset": 299,
+          "line": 7,
+          "column": 11
+         },
+         "end": {
+          "offset": 325,
+          "line": 7,
+          "column": 37
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 23,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "<media \"film.mp4\", stopped>",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "<media \"film.mp4\", stopped>"
+        },
+        "text": "<media \"film.mp4\", stopped>",
+        "span": {
+         "start": {
+          "offset": 326,
+          "line": 8,
+          "column": 0
+         },
+         "end": {
+          "offset": 343,
+          "line": 8,
+          "column": 17
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 24,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "<media \"next.mp4\", stopped>",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "<media \"next.mp4\", stopped>"
+        },
+        "text": "<media \"next.mp4\", stopped>",
+        "span": {
+         "start": {
+          "offset": 344,
+          "line": 9,
+          "column": 0
+         },
+         "end": {
+          "offset": 361,
+          "line": 9,
+          "column": 17
+         }
+        }
+       },
+       {
+        "kind": "exit",
+        "sequence": 25,
+        "span": {
+         "start": {
+          "offset": 362,
+          "line": 10,
+          "column": 0
+         },
+         "end": {
+          "offset": 366,
+          "line": 10,
+          "column": 4
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {},
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 8,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-4",
+       "speakerId": "narrator",
+       "text": "running",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "running",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "running"
+       },
+       "contentSequence": 4,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-5",
+       "speakerId": "narrator",
+       "text": "5 seconds",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "5 seconds",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "5 seconds"
+       },
+       "contentSequence": 5,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-13",
+       "speakerId": "narrator",
+       "text": "null",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "null",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "null"
+       },
+       "contentSequence": 13,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-23",
+       "speakerId": "narrator",
+       "text": "<media \"film.mp4\", stopped>",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "<media \"film.mp4\", stopped>",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "<media \"film.mp4\", stopped>"
+       },
+       "contentSequence": 23,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-24",
+       "speakerId": "narrator",
+       "text": "<media \"next.mp4\", stopped>",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "<media \"next.mp4\", stopped>",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "<media \"next.mp4\", stopped>"
+       },
+       "contentSequence": 24,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        4,
+        0
+       ],
+       [
+        5,
+        1
+       ],
+       [
+        13,
+        2
+       ],
+       [
+        23,
+        3
+       ],
+       [
+        24,
+        4
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 4,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/host-operations.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"where a block parks an ask, the reads at each stop and a capture there are the verified record's, and the capture keeps the one the parked ask was shown with": [
+{"source": "fixture:block-ask", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Secret?","spans":[],"ending":""}]}],"visibleText":"Secret?"},"text":"Secret?","span":{"start":{"offset":76,"line":4,"column":8},"end":{"offset":98,"line":4,"column":30}}},
+{"kind":"actionRequested","sequence":3,"action":{"kind":"interaction","interactionKind":"password","actionId":2,"owningInstruction":4,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"password","hint":null,"accessibleName":{"kind":"localizedDefault","key":"password"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"span":{"start":{"offset":76,"line":4,"column":8},"end":{"offset":98,"line":4,"column":30}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"interaction","interactionKind":"password","actionId":2,"owningInstruction":4,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"password","hint":null,"accessibleName":{"kind":"localizedDefault","key":"password"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},
+"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
+"nextActionId": 3,
+"nextTimerId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":0,"requestEventSequence":1,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}}
+], "changed": {
+"nextEventSequence": 5,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"backgroundActions": [],
+"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
+"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":1,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"interaction","interactionKind":"password","actionId":2,"owningInstruction":4,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"password","hint":null,"accessibleName":{"kind":"localizedDefault","key":"password"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":24,"line":0,"column":24},"end":{"offset":67,"line":3,"column":1}},"returnInstruction":4,"interruption":"timer"}], "events": [
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":3,"owningInstruction":14,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":30,"line":1,"column":4},"end":{"offset":41,"line":1,"column":15}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":14,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
+"nextActionId": 4,
+"pendingTimerHandlers": []
+}}
+], "variables": [{"name":"t","value":{"kind":"timerHandle","timerId":1}}]},
+{"source": "fixture:button-ask", "fresh": {"seed":7}, "ending": "given", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"permanentButton","actionId":1,"createdAtMs":0,"requestEventSequence":1,"button":{"buttonId":1,"text":"Ask","persist":false,"handlerFunctionId":1}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":33,"line":0,"column":33}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":105,"line":4,"column":0},"end":{"offset":113,"line":4,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"backgroundActions": [{"kind":"permanentButton","actionId":1,"createdAtMs":0,"requestEventSequence":1,"button":{"buttonId":1,"text":"Ask","persist":false,"handlerFunctionId":1}}],
+"nextActionId": 3,
+"nextPermanentButtonId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":105,"line":4,"column":0},"end":{"offset":113,"line":4,"column":8}}}
+], "changed": {
+"nextEventSequence": 4,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Main?","spans":[],"ending":""}]}],"visibleText":"Main?"},"text":"Main?","span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":138,"line":5,"column":24}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"interaction","interactionKind":"text","actionId":3,"owningInstruction":5,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":5},"span":{"start":{"offset":122,"line":5,"column":8},"end":{"offset":138,"line":5,"column":24}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":3,"owningInstruction":5,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":5},
+"nextActionId": 4,
+"status": "waiting"
+}},
+{"operation": {"kind":"pressPermanentButton","buttonId":1}, "outcome": {"kind":"pressed","buttonId":1}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"permanentButtonPressed","sequence":6,"buttonId":1,"text":"Ask","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":33,"line":0,"column":33}}}
+], "changed": {
+"nextEventSequence": 7,
+"pendingTimerHandlers": [{"buttonId":1,"handlerFunctionId":1,"dueAtMs":1000,"count":1}]
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":{"kind":"interaction","interactionKind":"text","actionId":3,"owningInstruction":5,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":5},"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"permanent button","callSiteSpan":{"start":{"offset":34,"line":0,"column":34},"end":{"offset":104,"line":3,"column":1}},"returnInstruction":5,"interruption":"button"}], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"In block?","spans":[],"ending":""}]}],"visibleText":"In block?"},"text":"In block?","span":{"start":{"offset":48,"line":1,"column":12},"end":{"offset":68,"line":1,"column":32}}},
+{"kind":"actionRequested","sequence":8,"action":{"kind":"interaction","interactionKind":"text","actionId":4,"owningInstruction":16,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":8},"span":{"start":{"offset":48,"line":1,"column":12},"end":{"offset":68,"line":1,"column":32}}}
+], "changed": {
+"nextEventSequence": 9,
+"foregroundAction": {"kind":"interaction","interactionKind":"text","actionId":4,"owningInstruction":16,"expectedResult":"string","target":"standardChat","speakerId":null,"ui":{"kind":"text","hint":null,"accessibleName":{"kind":"localizedDefault","key":"answer"}},"createdAtMs":1000,"timeoutMs":null,"requestEventSequence":8},
+"nextActionId": 5,
+"pendingTimerHandlers": []
+}}
+], "variables": [{"name":"b","value":{"kind":"permanentButtonHandle","buttonId":1}}]}
+],
+"a capture recorded past the scene time, while catch-up holds, puts its presentation in force only once time reaches it": [
+{"source": "fixture:wait", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":30000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":8,"line":0,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 30000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":2,"owningInstruction":2,"createdAtMs":1000,"deadlineMs":3000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":19,"line":2,"column":0},"end":{"offset":27,"line":2,"column":8}}},
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":2,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":3000,"completedAtMs":3000},"span":{"start":{"offset":19,"line":2,"column":0},"end":{"offset":27,"line":2,"column":8}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":3,"owningInstruction":3,"createdAtMs":3000,"deadlineMs":3500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":28,"line":3,"column":0},"end":{"offset":39,"line":3,"column":11}}},
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":3500,"completedAtMs":3500},"span":{"start":{"offset":28,"line":3,"column":0},"end":{"offset":39,"line":3,"column":11}}},
+{"kind":"exit","sequence":7,"span":{"start":{"offset":40,"line":4,"column":0},"end":{"offset":44,"line":4,"column":4}}}
+], "changed": {
+"nextEventSequence": 8,
+"currentSessionTimeMs": 30000,
+"nextActionId": 4,
+"lastSettlement": {"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":3500,"completedAtMs":3500},
+"status": "halted"
+}}
+], "variables": [{"name":"n","value":2}]}
+]
+}
+}

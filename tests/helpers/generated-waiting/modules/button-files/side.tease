@@ -1,0 +1,5 @@
+let s = showPermanentButton "side S" {
+    say "S ran", instant
+}
+wait 1 s
+end

@@ -1,0 +1,608 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-popover: var(--popover, var(--surface-component));
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--theme-accent-solid, var(--package-accent));
+  --color-primary-foreground: var(--theme-text-on-accent, white);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-accent: var(--component-hover);
+  --color-sidebar-accent-foreground: var(--foreground);
+  --color-sidebar-ring: var(--focus-ring, var(--border-strong));
+  --color-muted-foreground: var(--text-muted);
+  /* Shared parts, and the conversation's rows for their text colours, style themselves through these names. */
+  --color-card: var(--surface-component);
+  --color-muted: var(--sidebar);
+  --color-secondary: var(--surface-component);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--component-hover);
+  --color-accent-foreground: var(--foreground);
+  /* Shared component roles follow ../styles/globals.css. */
+  --color-destructive: var(--theme-accent-solid, var(--package-accent));
+  /* `text-destructive` reads this before `--color-destructive`: text takes the error colour's text tone, and fills and
+     borders keep the solid accent (owner, #4674; player/theme/palette.ts, `status-error-text`). */
+  --text-color-destructive: var(--theme-status-error-text, CanvasText);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--focus-ring, var(--border-strong));
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+}
+
+:root {
+  /* Playroom edge layout is fixed; controls grow only with their icon/text size. */
+  --player-edge-space: 8px;
+  /* Owner-selected focus-outline separation for every Playroom control. */
+  --player-focus-offset: 2px;
+  --player-control-padding: 8px;
+  --player-top-control-radius: 0.75rem;
+  --player-title-font-size: 0.875rem;
+  --player-control-size: calc(1rem + 2 * var(--player-control-padding));
+  --player-top-control-size: max(var(--player-control-size), calc(var(--player-title-font-size) + 16px));
+  /* The browser's top obstruction, which the Playroom's usable rectangle begins below. */
+  --player-top-safe-space: env(safe-area-inset-top, 0px);
+  /* The top bar's band: that obstruction, the bar's controls and their edge space; toasts and popups stay below it. */
+  --player-top-band: calc(
+    var(--player-top-safe-space) + var(--player-top-control-size) + 2 * var(--player-edge-space)
+  );
+  /* importText's modal dialog starts below room for a two-line notice under the band, centred if it fits lower, and
+     ends above the bottom inset. A screen too short for its least height (the dialog with a 5rem field) gives up the
+     room first. The shift moves it down to the centre: `50%` is the dialog's own height. */
+  --player-notice-room: 5rem;
+  --import-text-least-height: 18rem;
+  --import-text-bottom-clearance: calc(env(safe-area-inset-bottom, 0px) + var(--player-edge-space));
+  --import-text-top: calc(
+    var(--player-top-band) +
+      clamp(
+        0px,
+        100dvh - var(--player-top-band) - var(--import-text-bottom-clearance) - var(--import-text-least-height),
+        var(--player-notice-room)
+      )
+  );
+  --import-text-max-height: calc(100dvh - var(--import-text-top) - var(--import-text-bottom-clearance));
+  --import-text-shift: max(0px, calc(50dvh - var(--import-text-top) - 50%));
+  --player-entry-gap: 12px;
+  /* Measure from the bottom of the top controls, not the transparent header. */
+  --player-following-control-gap: 16px;
+  --player-resize-rail-size: 5px;
+  --player-timer-size: 128px;
+  --player-timer-rail-width: 156px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  --background: oklch(95.839% 0.01306 71.33);
+  --foreground: oklch(30.838% 0.01712 35.72);
+  --sidebar: oklch(97.586% 0.01130 71.90);
+  --surface-component: oklch(99.199% 0.00734 80.72);
+  --component-hover: oklch(95.449% 0.01618 64.67);
+  --component-pressed: oklch(92.481% 0.02213 58.77);
+  --border: oklch(84.246% 0.02905 65.71);
+  --border-hover: oklch(78.050% 0.03740 56.32);
+  --border-strong: oklch(68.851% 0.04826 51.55);
+  --text-muted: oklch(52.649% 0.02679 41.27);
+  --package-accent: oklch(59.208% 0.19138 11.08);
+  color: var(--foreground);
+  background: var(--background);
+}
+
+/* data-button survives composed triggers replacing shadcn data-slot.
+   Composer owns its material; Send uses the shared primary button family. */
+:where([data-button]:not([data-variant="destructive"], [data-variant="link"]), [data-panel-pin], [data-code-block-wrap], [data-slot="dialog-close"], [data-launcher] [data-sidebar="menu-button"]) {
+  --button-rest: transparent;
+  --button-hover: var(--component-hover);
+  --button-pressed: var(--component-pressed);
+  --button-text: var(--foreground);
+  --button-hover-border: var(--border-hover);
+  --button-pressed-border: var(--border-strong);
+  background-color: var(--button-rest);
+  color: var(--button-text);
+}
+[data-button]:is([data-variant="outline"], [data-variant="secondary"]) {
+  --button-rest: var(--control-surface, var(--surface-component));
+  --button-hover: var(--theme-control-hover, var(--component-hover));
+  --button-pressed: var(--theme-control-pressed, var(--component-pressed));
+}
+[data-panel-pin][data-state="on"],
+[data-code-block-wrap][data-state="on"],
+[data-settings-trigger][aria-expanded="true"],
+[data-button]:is([data-variant="outline"], [data-variant="ghost"], [data-variant="secondary"])[data-state="open"] {
+  --button-rest: var(--theme-surface-selected, var(--component-pressed));
+}
+[data-button]:is([data-variant="default"], :not([data-variant])) {
+  --button-rest: var(--theme-accent-solid, var(--package-accent));
+  --button-hover: var(--theme-accent-hover, oklch(56.375% 0.18326 11.66));
+  --button-pressed: var(--theme-accent-pressed, oklch(52.588% 0.17301 12.20));
+  --button-text: var(--theme-text-on-accent, white);
+  --button-hover-border: var(--button-hover);
+  --button-pressed-border: var(--button-pressed);
+}
+@media (any-hover: hover) {
+  :where([data-button]:not([data-variant="destructive"], [data-variant="link"]), [data-panel-pin], [data-code-block-wrap], [data-slot="dialog-close"], [data-launcher] [data-sidebar="menu-button"]):enabled:hover {
+    background-color: var(--button-hover);
+    color: var(--button-text);
+    border-color: var(--button-hover-border);
+  }
+}
+:where([data-button]:not([data-variant="destructive"], [data-variant="link"]), [data-panel-pin], [data-code-block-wrap], [data-slot="dialog-close"], [data-launcher] [data-sidebar="menu-button"]):enabled:active {
+  background-color: var(--button-pressed);
+  transition-duration: 0s;
+  color: var(--button-text);
+  border-color: var(--button-pressed-border);
+}
+
+/* One polarity-aware translucent material for chrome over Stage media: the title, top-media controls, and the
+   viewfinder; and for a code block's tools in their translucent look. */
+:is([data-player-top-bar], [data-viewfinder], [data-floating-viewfinder], [data-stage-camera], [data-code-block-tools]) {
+  --media-surface: var(--theme-media-surface, oklch(96% 0.01 70 / 58%));
+  --media-text: var(--theme-media-text, oklch(15% 0 0));
+  --media-border: var(--theme-media-border, oklch(15% 0 0 / 22%));
+  --media-shadow: var(--theme-media-shadow, rgb(0 0 0 / 22%));
+}
+
+/* The development Theme Lab resolves canonical roles; this adapter lets the
+   standalone Playroom and its body-portaled controls act as the live preview. */
+:root[data-player-theme] {
+  --background: var(--theme-surface-canvas);
+  --foreground: var(--theme-text-primary);
+  --sidebar: var(--theme-surface-chrome);
+  --surface-component: var(--theme-surface-raised);
+  --control-surface: var(--theme-surface-control);
+  --component-hover: var(--theme-surface-hover);
+  --component-pressed: var(--theme-surface-pressed);
+  --border: var(--theme-border-subtle);
+  --border-hover: var(--theme-border-default);
+  --border-strong: var(--theme-border-strong);
+  --text-muted: var(--theme-text-secondary);
+  --popover: var(--theme-surface-floating);
+  --focus-ring: var(--theme-focus-ring);
+  color: var(--foreground);
+  accent-color: var(--theme-accent-solid);
+}
+/* The composer's bar takes the Controls tint's raised surface under the tint (`usePlayerTheme.ts`). */
+:root[data-player-theme][data-controls-tint] [data-composer-shell] {
+  --surface-component: var(--theme-control-raised);
+}
+/* And the top bar its media material; the camera's and a code block's keep theirs. */
+:root[data-player-theme][data-controls-tint] [data-player-top-bar] {
+  --media-surface: var(--theme-control-media);
+  --theme-media-hover: var(--theme-control-media-hover);
+  --theme-media-pressed: var(--theme-control-media-pressed);
+}
+:root[data-player-theme="light"] { color-scheme: light; }
+:root[data-player-theme="dark"] { color-scheme: dark; }
+/* A host page may set its own scheme on its body (the parent page's `light dark`): a dialog over it draws its native
+   controls in the Playroom's. */
+:root[data-player-theme="light"] [data-slot="dialog-content"] { color-scheme: light; }
+:root[data-player-theme="dark"] [data-slot="dialog-content"] { color-scheme: dark; }
+:root[data-player-theme] :is([data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"]) {
+  --component-hover: var(--theme-floating-hover);
+  --component-pressed: var(--theme-floating-pressed);
+  color: var(--theme-text-primary);
+  background: var(--theme-surface-floating);
+  border-color: var(--theme-border-floating);
+  box-shadow: 0 12px 28px -6px var(--theme-floating-shadow), 0 2px 6px -2px var(--theme-floating-shadow);
+}
+:root[data-player-theme] :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) {
+  background: var(--theme-structural-scrim);
+}
+/* A dialog's Close reaches 16px into its content's top right (32px from 8px of the corner, past the padding and border):
+   its title keeps 20px clear of it, on both sides while DialogHeader centres it below `sm`, so it stays centred. */
+[data-slot="dialog-content"]:has(> [data-slot="dialog-close"])
+  [data-slot="dialog-header"]:not(.text-left)
+  > [data-slot="dialog-title"] {
+  padding-inline: 20px;
+  @media (width >= 40rem) {
+    padding-inline-start: 0;
+  }
+}
+/* A button's label in a dialog wraps where even stacked at full width it does not fit, rather than widen the dialog past
+   the window at a larger text size (#7268). */
+[data-slot="dialog-content"] [data-button]:not([data-size^="icon"]) {
+  white-space: normal;
+  height: auto;
+}
+/* A stacked action row's label breaks within a word that even a whole line does not hold, such as a creator's long
+   word; a row side by side keeps its words whole, so it stacks first (#7268). */
+[data-slot="dialog-content"] [data-dialog-actions][data-stacked] [data-button]:not([data-size^="icon"]) {
+  overflow-wrap: anywhere;
+}
+/* A native field whose own content, which cannot wrap, is wider than its column scrolls sideways on its own, the dialog
+   staying inside the window; the padding keeps its focus ring in view (#7268, its redesign #7548). */
+[data-field-pan] {
+  display: block;
+  overflow-x: auto;
+  margin: -4px;
+  padding: 4px;
+}
+[data-field-pan] > :is(input, select) {
+  width: max-content;
+  min-width: 100%;
+}
+/* Reka keeps layers and their popper wrappers mounted for the exit animation and can set pointer-events inline. */
+:is(
+  [data-dismissable-layer][data-state="closed"],
+  [data-slot="dialog-overlay"][data-state="closed"],
+  [data-slot="sheet-overlay"][data-state="closed"],
+  .player-sidebar [data-slot="sidebar"][data-state="collapsed"] > .fixed,
+  .stage-timer-leave-active,
+  .player-toasts [data-sonner-toast][data-removed="true"]
+) {
+  &, & * { pointer-events: none !important; }
+}
+/* Keeping the wrapper out of the descendant rule above avoids the whole-page restyle seen in Chrome on taps (#1801);
+   the closed layer and its descendants are covered there. */
+[data-reka-popper-content-wrapper]:has(> [data-dismissable-layer][data-state="closed"]) { pointer-events: none !important; }
+:root[data-player-theme] :is(button, textarea, input, select):disabled {
+  color: var(--theme-text-disabled);
+  background: var(--theme-surface-disabled);
+  border-color: var(--theme-border-disabled);
+  opacity: 1;
+}
+/* The tools Sheet is relocated chrome, not a floating menu surface. */
+:root[data-player-theme] .tools-drawer {
+  --component-hover: var(--theme-surface-hover);
+  --component-pressed: var(--theme-surface-pressed);
+  background: var(--theme-surface-chrome);
+}
+:root[data-player-theme] .tool-panel-strip:focus-visible {
+  outline-color: var(--theme-focus-ring);
+}
+
+/* Native controls and Reka menu items share the same semantic states. */
+:root[data-player-theme] select { background: var(--theme-surface-control); }
+@media (any-hover: hover) {
+  :root[data-player-theme] :is(select, textarea, input):enabled:hover { border-color: var(--theme-border-default); }
+}
+:root[data-player-theme] [role^="menuitem"]:active:not([data-disabled]) { background: var(--component-pressed); }
+:root[data-player-theme] [role^="menuitem"][data-disabled] { color: var(--theme-text-disabled); opacity: 1; }
+
+:root[data-player-theme] :is(textarea, input)::placeholder { color: var(--theme-text-secondary); }
+:root[data-player-theme] :is(button, textarea:not([data-composer-input]), input, select, summary, a[href], [data-tools-focus^="title:"]):focus-visible {
+  outline: 2px solid var(--theme-focus-ring);
+  outline-offset: var(--player-focus-offset);
+  /* The outline is the only focus mark; vendored shadcn rings would fill its separation. */
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+}
+/* Native :focus-visible includes mouse-focused text inputs. App's shared
+   navigation modality keeps editing quiet, including body-portaled controls. */
+:root[data-player-keyboard-focus="false"] :is(button, input, textarea, select, summary, a[href], [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    margin: 0;
+  }
+  /* A button's label is no text to copy: a phone would select it under a held finger and open its Copy bar (#7906). */
+  button {
+    user-select: none;
+  }
+  /* Brought into view, a dialog's final group (`data-dialog-final`: every DialogActions row, and each custom group
+     its template marks) and its buttons keep the shell's padding (`--dialog-padding`) below them; only they get this
+     margin (#7434). In this layer, a control's own scroll margin wins. */
+  [data-dialog-final],
+  [data-dialog-final] :where(button, a[href]) {
+    scroll-margin-bottom: var(--dialog-padding);
+  }
+  /* Saved data's Import scrolls furthest for Choose file…, so its X, tabbed back to, keeps its focus outline in view. */
+  [data-saved-data-import] [data-slot="dialog-close"] {
+    scroll-margin-top: calc(2px + var(--player-focus-offset));
+  }
+}
+
+/* The background's colour and its vignette's edge as registered colours; the edge fades to the other mode's. */
+@property --player-field {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --photo-edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+/* One background behind the Stage and the chat, in which both sit
+   (docs/ui/playroom-ui/STAGE-MEDIA-AND-TIMERS.md "Stage and media presentation"): one
+   field colour, and a vignette centred on the photo, or on the Stage without one, that fades into it, so no edge marks
+   where the Stage ends. */
+.player-viewport-canvas {
+  position: fixed;
+  left: var(--viewport-left);
+  top: var(--viewport-top);
+  width: var(--usable-width);
+  height: var(--usable-height);
+  /* The theme's canvas, until `useCanvasFade.ts` writes the photo's. */
+  --player-field: var(--background);
+  --photo-edge: var(--vignette-ink, black);
+  /* One continuous canvas includes the cutout clearance above Playroom content. */
+  background: var(--player-field);
+}
+/* A vignette centred on the photo, or without one on the Stage (`--vignette-cx`/`-cy`/`-w`/`-h`, `usePhotoColour.ts`),
+   darkens the far edges in dark mode and pales them in light mode, where darker edges would cost the text on the
+   background its contrast. It is the edge colour through a mask that follows a smoothstep
+   from 37.5% to 112.5%: the midpoint and the steepest slope of a straight ramp from 50% to 100%, without a ring where
+   it starts. Browsers do not dither gradients, so its few colour levels would still show as rings; a faint grain in the
+   mask breaks them up. The grain only adds edge colour, so each pixel stays between the background and the edge at the
+   vignette's strength, the range `messageContrast.ts` checks text against. */
+.player-viewport-vignette {
+  position: absolute;
+  inset: 0;
+  background: var(--photo-edge);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='grain' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0 0 0 -0.21'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23grain)'/%3E%3C/svg%3E"),
+    radial-gradient(
+      calc(var(--vignette-w, 480px) * 0.5 + var(--usable-width) * 0.4)
+        calc(var(--vignette-h, 320px) * 0.5 + var(--usable-height) * 0.75)
+        at var(--vignette-cx, 50%) var(--vignette-cy, 30%),
+      transparent 37.5%, rgb(0 0 0 / 2.8%) 45%, rgb(0 0 0 / 10.4%) 52.5%, rgb(0 0 0 / 21.6%) 60%,
+      rgb(0 0 0 / 35.2%) 67.5%, rgb(0 0 0 / 50%) 75%, rgb(0 0 0 / 64.8%) 82.5%, rgb(0 0 0 / 78.4%) 90%,
+      rgb(0 0 0 / 89.6%) 97.5%, rgb(0 0 0 / 97.2%) 105%, black 112.5%);
+  opacity: var(--player-vignette, 0);
+  pointer-events: none;
+}
+/* The Photo colour fade (`useCanvasFade.ts`): the canvas's old colour as it fades out over the new one, under the
+   vignette. */
+.player-viewport-canvas[data-canvas-fade]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+/* A mode change fades the vignette beside the canvas; a photo leaves the vignette's edge colour and opacity alone.
+   `--photo-fade-duration` follows the Photo colour fade time A/B test. */
+@media (prefers-reduced-motion: no-preference) {
+  .player-viewport-canvas[data-canvas-fade] { transition: --photo-edge var(--photo-fade-duration) ease; }
+  .player-viewport-canvas[data-canvas-fade] > .player-viewport-vignette {
+    transition: opacity var(--photo-fade-duration) ease;
+  }
+}
+/* With Off or reduced motion (`useCanvasFade.ts`), no transition, so that one running ends at once. */
+.player-viewport-canvas[data-canvas-fade="still"],
+.player-viewport-canvas[data-canvas-fade="still"] > .player-viewport-vignette {
+  transition: none;
+}
+
+.player-sidebar {
+  --player-content-top: calc(var(--viewport-top) + var(--player-top-safe-space));
+  --player-content-height: max(0px, calc(var(--usable-height) - var(--player-top-safe-space)));
+  --player-header-size: calc(var(--player-top-control-size) + 2 * var(--player-edge-space));
+  --player-following-control-top: calc(
+    var(--player-edge-space) + var(--player-top-control-size) + var(--player-following-control-gap)
+  );
+  --player-reading-font-size: 1rem;
+  --player-reading-line-gap: 8px;
+  --conversation-content-max-width: 880px;
+  --conversation-inline-inset: 8px;
+  --conversation-outer-width: calc(var(--conversation-content-max-width) + 2 * var(--conversation-inline-inset));
+  --content-reserve: 0px;
+  /* The reading column owns the shared center. Media may grow around it, but
+     an image or vertical stage resize cannot move the transcript. */
+  --conversation-width: min(var(--conversation-outer-width), calc(var(--usable-width) - var(--content-reserve)));
+  --conversation-offset: max(0px, calc((var(--usable-width) - var(--conversation-width)) / 2 - var(--content-reserve)));
+  --content-center: calc(var(--conversation-offset) + var(--conversation-width) / 2);
+  /* Tools paint their own surfaces; the outer viewport owns the canvas. */
+  --launcher-width: var(--permanent-menu-width);
+  --launcher-space: var(--permanent-menu-width);
+  --tool-space-limit: max(0px, calc(var(--usable-width) - var(--player-reserve) - var(--launcher-space) - 1px));
+  --sidebar-width: calc(var(--launcher-space) + min(var(--tool-columns-width), var(--tool-space-limit)) + 1px) !important;
+}
+
+/* Both variants place the timer at the top; A moves titlebar actions left to clear it. */
+.player-sidebar[data-player-vertical="constrained"][data-player-fullscreen="inactive"] .stage-right-rail {
+  padding-block-start: var(--player-edge-space);
+}
+.player-sidebar[data-player-vertical="constrained"][data-player-fullscreen="inactive"] .stage-right-rail:has(.timer-region) {
+  padding-block-start: 12px;
+}
+
+.player-sidebar[data-player-horizontal="comfortable"][data-sidebar-visible="true"] {
+  --content-reserve: var(--sidebar-width);
+}
+
+/* Reserve the final Playroom layout immediately; only the visible sidebar transitions. */
+.player-sidebar [data-slot="sidebar-gap"] { transition: none; }
+/* A width transition creates temporary carousel overflow around full-width panels.
+   Apply dock capacity immediately; retain the sidebar's slide in/out motion. */
+.player-sidebar [data-slot="sidebar"] > .fixed { transition-property: left, right; }
+/* The Playroom toggle takes over while the departing surface becomes inert. */
+.player-sidebar[data-sidebar-visible="false"] [data-tools-surface] [data-sidebar="trigger"] { visibility: hidden; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .player-sidebar [data-slot="sidebar"] > .fixed { transition: none; }
+}
+
+/* The shared Sidebar owns positioning and the layout reservation.  The Playroom's
+   menu and panels own the visible surfaces, so the shell itself must not paint
+   a second full-width background while the dock changes size. */
+.player-sidebar [data-sidebar="sidebar"] { background: transparent; }
+/* The sidebar's own controls take the title bar's corners. In the open sidebar they are flat, with a fill only on hover
+   or for the open tool; only the toggle in the title bar, while the sidebar is hidden, has the bar's raised material. */
+.player-sidebar :is([data-sidebar="trigger"], .player-control-square, [data-show-tools]) {
+  border-radius: var(--player-top-control-radius);
+}
+
+.player-sidebar[data-tools-open="true"] [data-slot="sidebar"][data-state="expanded"] > .fixed {
+  box-shadow: 6px 0 14px -6px var(--theme-structural-shadow, rgb(0 0 0 / 18%));
+}
+
+[data-launcher-space] { width: var(--launcher-space); }
+[data-launcher] { width: var(--launcher-width); z-index: 30; }
+[data-launcher-label] { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the drawer, where a touch raises no tooltip, a long name wraps whole instead (#6858). */
+.tools-drawer [data-launcher] [data-tools-focus^="launcher:"] { height: auto; min-height: var(--player-control-size); }
+/* A one-line name keeps the row's height. */
+.tools-drawer [data-launcher-label] { white-space: normal; overflow-wrap: anywhere; line-height: 1rem; }
+
+[data-panel-drag]:active { background: var(--component-pressed); }
+
+/* An open tool keeps the selected fill, and hovering it deepens the fill rather than lightening it into a closed tool's
+   hover. */
+[data-launcher] [data-sidebar="menu-button"][data-active="true"] {
+  --button-rest: var(--theme-surface-selected, var(--component-pressed));
+  --button-hover: var(--component-pressed);
+}
+
+.panel-settings-trigger { position: relative; }
+.panel-settings-compact { display: none; }
+
+[data-compact-settings="true"] .panel-settings-trigger { width: 2rem; }
+[data-compact-settings="true"] .panel-settings-expanded {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-compact-settings="true"] .panel-settings-compact { display: block; }
+
+/* One drag for reorderable lists, the tool panels and a shuffle's items: a body-level copy follows the pointer. */
+.reorder-drag-placeholder { opacity: 0.35; }
+.reorder-dragging { opacity: 0.85; pointer-events: none; }
+
+/* Sortable's body-level drag copy lets the pointer hit underlying controls. */
+:root[data-reorder-dragging],
+:root[data-reorder-dragging] * { cursor: grabbing !important; }
+:root[data-reorder-dragging] [data-slot="tooltip-content"] { visibility: hidden; }
+
+/* `1rem` wide, so its resize observer tells the shell a changed browser font size. */
+.menu-width-ruler { position: absolute; visibility: hidden; pointer-events: none; width: 1rem; height: 0; }
+.tool-panel-strip { scroll-snap-type: x proximity; }
+/* Use final dock capacity, not its animated width: hiding must not reflow tool bodies.
+   Multiple panels still scroll and snap horizontally. */
+.tool-panel-content > [data-tool] { max-width: var(--tool-space-limit); min-width: 0; scroll-snap-align: start; isolation: isolate; }
+.tool-panel-strip[data-reordering], .player-sidebar[data-resizing="true"] .tool-panel-strip { scroll-snap-type: none; }
+.resize-size-label { position: absolute; right: 8px; top: 3.5rem; white-space: nowrap; border: 1px solid var(--border); border-radius: 4px; background: var(--background); padding: 2px 6px; font-size: 0.75rem; }
+.player-sidebar[data-resizing="true"], .player-sidebar[data-resizing="true"] * { cursor: col-resize !important; user-select: none; }
+:root[data-player-resizing] [data-slot="tooltip-content"] { visibility: hidden; }
+/* Pointer resizing already owns the geometry; do not trail it with a dock transition. */
+.player-sidebar[data-resizing="true"] [data-slot="sidebar"] > .fixed { transition: none; }
+
+/* The Sheet portal stays in the shell so menu width tokens have one owner. */
+.player-sidebar { top: var(--player-content-top); height: var(--player-content-height); min-height: 0; }
+.player-sidebar [data-slot="sidebar"] > .fixed {
+  top: var(--player-content-top);
+  bottom: auto;
+  height: var(--player-content-height);
+}
+.player-sidebar[data-player-horizontal="constrained"] {
+  --sidebar-width: min(var(--active-tool-width), calc(var(--usable-width) * 0.9)) !important;
+}
+/* Reserve the broad drawer only for a tool, not empty space beside its launcher. */
+.player-sidebar[data-player-horizontal="constrained"][data-menu-visible="true"] {
+  --sidebar-width: min(calc(var(--launcher-space) + 1px), calc(var(--usable-width) * 0.9)) !important;
+}
+.player-sidebar .tools-drawer {
+  left: var(--viewport-left); top: var(--player-content-top); bottom: auto;
+  height: var(--player-content-height); width: var(--sidebar-width); max-width: none;
+  padding: 0; gap: 0; background: var(--sidebar); z-index: 40;
+  transition: none; animation-duration: 200ms;
+}
+.tools-drawer > button { display: none; }
+.player-sidebar > [data-slot="sheet-overlay"] { z-index: 39; background: var(--theme-structural-scrim, rgb(0 0 0 / 25%)); }
+.player-sidebar[data-player-horizontal="constrained"] [data-sidebar="trigger"] { flex-shrink: 0; }
+.player-sidebar[data-player-horizontal="constrained"] > [data-sidebar="trigger"] { top: calc(var(--player-content-top) + 0.5rem); left: calc(var(--viewport-left) + 0.5rem); }
+.player-sidebar[data-player-horizontal="constrained"] [data-launcher] { max-width: min(24rem, calc(var(--usable-width) * 0.9)); }
+/* Narrow only caps presentation; the user-selected wide width remains untouched. */
+.player-sidebar[data-player-horizontal="constrained"] {
+  --launcher-width: min(var(--permanent-menu-width), calc(var(--usable-width) * 0.9));
+  --launcher-space: var(--launcher-width);
+}
+
+/* The active tool fills the drawer; its selected preset is capped by available space. */
+.player-sidebar[data-player-horizontal="constrained"] [data-launcher-space] { flex: 1; min-height: 0; }
+.player-sidebar[data-player-horizontal="constrained"] .tool-panel-strip { min-height: 0; overflow-x: hidden; scroll-snap-type: none; }
+.player-sidebar[data-player-horizontal="constrained"] .tool-panel-content > [data-tool] { width: 100% !important; max-width: 100%; min-width: 0; }
+.player-sidebar[data-player-horizontal="constrained"] [data-panel-drag],
+.player-sidebar[data-player-horizontal="constrained"] [data-panel-resize] { display: none; }
+
+.player-conversation {
+  width: var(--conversation-width);
+  margin-inline-start: var(--conversation-offset);
+}
+
+html:fullscreen { background: var(--background); }
+
+/* Firefox Android can draw through a camera cutout while reporting zero inset.
+   The Playroom shell owns the fullscreen clearance for a touch-first display edge; the popups in the body follow it. */
+:root:has(.player-sidebar[data-player-fullscreen="active"][data-player-touch-edge="protected"]) {
+  --player-top-safe-space: max(env(safe-area-inset-top, 0px), 32px);
+}
+
+/* Native text editing keeps its browser scrollport; match the overlay thumb. */
+.player-sidebar textarea { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+
+/* Shared Playroom chrome geometry; content panels keep their own content spacing. */
+.player-edge-padding { padding: var(--player-edge-space); }
+.player-tool-menu { padding-block-start: calc(var(--player-following-control-gap) - var(--player-edge-space)); }
+.player-control-square {
+  width: var(--player-top-control-size);
+  height: var(--player-top-control-size);
+}
+[data-launcher] [data-sidebar="menu-button"] {
+  height: var(--player-control-size);
+  padding: var(--player-control-padding);
+  border-radius: var(--player-top-control-radius);
+}
+.player-drawer-header {
+  min-height: var(--player-header-size);
+  padding-inline: var(--player-edge-space);
+}
+.tool-panel-header {
+  padding: var(--player-edge-space);
+  min-height: var(--player-header-size);
+}
+.tool-panel-header :is(.panel-settings-trigger, [data-panel-pin]) {
+  height: var(--player-top-control-size);
+  border-radius: var(--player-top-control-radius);
+}
+.tool-panel-header [data-panel-pin] { width: var(--player-top-control-size); min-width: var(--player-top-control-size); }
+
+
+/* The menu resize target shares the existing edge padding, not layout width. */
+.player-sidebar [data-launcher-space] > .menu-resize-edge {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--player-resize-rail-size);
+}
+
+/* Playroom Settings stays reachable on very short screens: the dialog scrolls inside the viewport. */
+[data-player-settings] {
+  max-block-size: calc(100dvh - 2rem);
+  overflow-y: auto;
+  /* Focus scrolling keeps the outline and its separation inside the clip. */
+  scroll-padding-block: calc(2px + var(--player-focus-offset));
+}
+/* The random draw picker's outcome list scrolls, so it clips: an inner gutter keeps an outcome's outline and its
+   separation inside, also where focus scrolls an outcome into view, and the negative margin keeps the layout as it was,
+   with 18rem of outcomes in view. */
+[data-random-draw-outcomes] {
+  --focus-gutter: calc(2px + var(--player-focus-offset));
+  max-block-size: calc(18rem + 2 * var(--focus-gutter));
+  margin: calc(-1 * var(--focus-gutter));
+  padding: var(--focus-gutter);
+  scroll-padding-block: var(--focus-gutter);
+}
+
+/* Playroom notice levels (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Playroom notices") use the theme status colours: info blue,
+   warning orange, error red. Without a Playroom theme they fall back to the system canvas colours. */
+[data-notice-level="info"] {
+  --notice-solid: var(--theme-status-info, CanvasText);
+  --notice-soft: var(--theme-status-info-soft, Canvas);
+}
+[data-notice-level="warning"] {
+  --notice-solid: var(--theme-status-warning, CanvasText);
+  --notice-soft: var(--theme-status-warning-soft, Canvas);
+}
+[data-notice-level="error"] {
+  --notice-solid: var(--theme-status-error, CanvasText);
+  --notice-soft: var(--theme-status-error-soft, Canvas);
+}

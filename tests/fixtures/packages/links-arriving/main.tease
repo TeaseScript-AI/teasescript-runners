@@ -1,0 +1,14 @@
+showPermanentButton "Append one" {
+    say "A message that arrives.", instant
+}
+let index = 0
+repeat 40 {
+    index += 1
+    if index % 6 == 0 {
+        say "History line ${index} with [a link](https://example.com/rules) to read.", instant
+    } else {
+        say "History line ${index}: some words so that the conversation scrolls.", instant
+    }
+}
+let answer = askText "Type anything to stop"
+exit

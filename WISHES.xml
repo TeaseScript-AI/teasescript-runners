@@ -1,0 +1,951 @@
+<?xml version='1.0' encoding='utf-8'?>
+<controlsystems_project name="MilovanaAlternative" schema_version="1.0" last_updated="2026-12-04">
+  <wishlist_policy>
+    <memory_note>Project memory is disabled. This XML file is the persistent wishlist artifact for this conversation.</memory_note>
+    <retention_rule>Never delete a wish. When abandoned or superseded, change its status to retired or superseded and add a dated history note explaining why.</retention_rule>
+    <inference_rule>Agents may propose reasonably inferred wishes, but may not add or activate them without explicit owner approval.</inference_rule>
+    <authority_rule>Wishes preserve approved product intent and history. Accepted product scope and implementation authority belong in the applicable accepted ADR, accepted specification, or controlling current topic document.</authority_rule>
+    <roadmap_rule>Add the planned-in-roadmap tag when an active wish is represented by a roadmap outcome; keep the wish and its history rather than treating roadmap placement as implementation authority.</roadmap_rule>
+  </wishlist_policy>
+  <wishes>
+    <wish id="W-001" status="active">
+      <title>Full community platform</title>
+      <description>Build a full Milovana alternative with a forum, script catalogue, script editor, tease engine, user accounts and synchronized progression.</description>
+      <tags>
+        <tag>platform</tag>
+        <tag>forum</tag>
+        <tag>editor</tag>
+        <tag>engine</tag>
+        <tag>accounts</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-002" status="active">
+      <title>Low-cost server architecture</title>
+      <description>Keep central server load and bandwidth low enough for an inexpensive VPS; execute heavy runtime work on client devices where practical.</description>
+      <tags>
+        <tag>infrastructure</tag>
+        <tag>cost</tag>
+        <tag>edge-first</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-003" status="active">
+      <title>Platform-hosted published media with optional private local media</title>
+      <description>Serve published package images, audio and video through platform-managed object storage/CDN so packages do not depend on author-controlled hotlinks. Allow private user-owned high-resolution media to remain local where appropriate.</description>
+      <tags>
+        <tag>media</tag>
+        <tag>video</tag>
+        <tag>local-library</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+        <event date="2026-07-21" type="refined">Refined after choosing platform-hosted published media while retaining optional private local media.</event>
+      </history>
+    </wish>
+    <wish id="W-004" status="active">
+      <title>Private peer-to-peer links</title>
+      <description>Use peer-to-peer connections where they materially reduce server load and improve privacy, particularly for desktop-phone pairing and live sessions.</description>
+      <tags>
+        <tag>webrtc</tag>
+        <tag>privacy</tag>
+        <tag>cross-device</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+        <event date="2026-07-23" type="deferred">WebRTC remains product intent only; implementation requires a concrete browser limitation or peer-to-peer use case and an accepted decision.</event>
+      </history>
+    </wish>
+    <wish id="W-005" status="active">
+      <title>Strong consensual device-control mode</title>
+      <description>Provide an optional installed desktop companion capable of immersive fullscreen or kiosk-like punishment tasks, with visible state, user-enabled integration settings and a reliable emergency exit. Avoid granular per-function permissions.</description>
+      <tags>
+        <tag>desktop</tag>
+        <tag>native-agent</tag>
+        <tag>control</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+        <event date="2026-07-21" type="clarified">Removed unnecessary granular permissions; core engine APIs are standard and only genuine external boundaries require one-time enablement.</event>
+      </history>
+    </wish>
+    <wish id="W-006" status="active">
+      <title>Webcam task validation</title>
+      <description>Use on-device camera analysis to validate movement, posture, repetitions, task completion and before/after visual changes.</description>
+      <tags>
+        <tag>camera</tag>
+        <tag>computer-vision</tag>
+        <tag>validation</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-007" status="active">
+      <title>LLM-enhanced script runtime</title>
+      <description>Allow an LLM to make dialogue more realistic while the deterministic script remains authoritative; support both low-freedom variable filling and bounded higher-freedom scene narration.</description>
+      <tags>
+        <tag>llm</tag>
+        <tag>runtime</tag>
+        <tag>dialogue</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-008" status="active">
+      <title>LLM behaviour and image assessment</title>
+      <description>Allow an LLM or vision model to classify interaction signals such as bratty or submissive behaviour and assess task evidence, with confidence-aware branching.</description>
+      <tags>
+        <tag>llm</tag>
+        <tag>vision</tag>
+        <tag>classification</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-009" status="active">
+      <title>Local LLM providers</title>
+      <description>Support local inference through at least Ollama and llama.cpp, behind a provider-neutral interface.</description>
+      <tags>
+        <tag>llm</tag>
+        <tag>ollama</tag>
+        <tag>llama.cpp</tag>
+        <tag>local</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-010" status="active">
+      <title>Tool-using LLM</title>
+      <description>Expose typed tools to the LLM for rhythm, timers, camera checks, task modules, line writing, corner time, chastity integrations and toy actions; all calls pass through runtime validation.</description>
+      <tags>
+        <tag>llm</tag>
+        <tag>tools</tag>
+        <tag>orchestration</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-011" status="active">
+      <title>Desktop and smartphone specialization</title>
+      <description>Support desktop-only, phone-only and dual-device task variants instead of forcing one interface model onto every device.</description>
+      <tags>
+        <tag>desktop</tag>
+        <tag>mobile</tag>
+        <tag>tasks</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-012" status="active">
+      <title>Cross-device handoff</title>
+      <description>Allow a running tease to move between desktop and smartphone and to combine sensors from one device with rendering or local LLM execution on another.</description>
+      <tags>
+        <tag>cross-device</tag>
+        <tag>handoff</tag>
+        <tag>sensors</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-013" status="active">
+      <title>Smartphone sensor tasks</title>
+      <description>Support camera, accelerometer, orientation, step-count and other available mobile sensor signals for task verification where device support permits.</description>
+      <tags>
+        <tag>mobile</tag>
+        <tag>sensors</tag>
+        <tag>validation</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-014" status="active">
+      <title>Toy integration</title>
+      <description>Integrate existing toy and device ecosystems where practical, especially Buttplug/Intiface, xToys-compatible workflows and Chaster APIs. Keep local device control possible through suitable browser or helper mechanisms; candidate transports include Bluetooth, local WebSockets or network protocols, serial/COM and MQTT-style bridges, with exact protocols and architecture selected later.</description>
+      <tags>
+        <tag>toys</tag>
+        <tag>buttplug</tag>
+        <tag>intiface</tag>
+        <tag>xtoys</tag>
+        <tag>chaster</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+        <event date="2026-08-08" type="refined">Clarified that local toy control should remain possible across practical browser, local-network and helper-backed transports without selecting one protocol now.</event>
+      </history>
+    </wish>
+    <wish id="W-015" status="active">
+      <title>Deterministic compatibility engine</title>
+      <description>Run legacy Tease AI-style scripts predictably, with versioned compatibility profiles, reproducible random seeds, resumable state and traceable branching.</description>
+      <tags>
+        <tag>engine</tag>
+        <tag>compatibility</tag>
+        <tag>determinism</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-016" status="active">
+      <title>Safe script publishing model</title>
+      <description>Publish scripts as versioned packages rather than arbitrary executable code; include validation, simulation, dependency metadata and only the external integration requirements that actually cross browser, device, network or OS boundaries.</description>
+      <tags>
+        <tag>editor</tag>
+        <tag>security</tag>
+        <tag>packages</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+        <event date="2026-07-21" type="clarified">Removed unnecessary granular permissions; core engine APIs are standard and only genuine external boundaries require one-time enablement.</event>
+      </history>
+    </wish>
+    <wish id="W-017" status="active">
+      <title>Client-owned private data</title>
+      <description>Prefer local processing for camera, private media, LLM inference and detailed task evidence; synchronize only the minimum account and progression data required.</description>
+      <tags>
+        <tag>privacy</tag>
+        <tag>local-first</tag>
+        <tag>data-minimization</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added from the initial architecture brainstorming request.</event>
+      </history>
+    </wish>
+    <wish id="W-018" status="active">
+      <title>Cross-platform desktop client</title>
+      <description>Provide an installed desktop client for Windows and Linux, with macOS support where practical, while sharing as much user-interface and engine code as possible.</description>
+      <tags>
+        <tag>desktop</tag>
+        <tag>windows</tag>
+        <tag>linux</tag>
+        <tag>macos</tag>
+        <tag>cross-platform</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Inferred from the technology-stack and platform-support requirements.</event>
+        <event date="2026-07-23" type="deferred">A full desktop client remains deferred; mobile starts as a responsive PWA and a thin helper is added only for concrete browser limitations.</event>
+      </history>
+    </wish>
+    <wish id="W-019" status="active">
+      <title>Server-independent local operation</title>
+      <description>Allow the tease engine, local scripts, media, local LLM and device integrations to run without a live server connection; the server acts as an optional account, community and synchronization provider.</description>
+      <tags>
+        <tag>offline</tag>
+        <tag>local-first</tag>
+        <tag>sync</tag>
+        <tag>decoupling</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Inferred from the technology-stack and platform-support requirements.</event>
+      </history>
+    </wish>
+    <wish id="W-020" status="active">
+      <title>Mobile web-first delivery</title>
+      <description>Use an installable mobile website/PWA as the first smartphone client, with an optional native wrapper later when background execution, sensors or platform integration require it.</description>
+      <tags>
+        <tag>mobile</tag>
+        <tag>pwa</tag>
+        <tag>android</tag>
+        <tag>ios</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Inferred from the technology-stack and platform-support requirements.</event>
+      </history>
+    </wish>
+    <wish id="W-021" status="active">
+      <title>KISS-first architecture</title>
+      <description>Prefer the simplest architecture that satisfies the current phase. Avoid duplicate frameworks, microservices, premature native clients, WebRTC, distributed infrastructure and extra languages until a concrete requirement justifies them.</description>
+      <tags>
+        <tag>architecture</tag>
+        <tag>kiss</tag>
+        <tag>simplicity</tag>
+        <tag>phased-delivery</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after the user explicitly required the KISS principle.</event>
+      </history>
+    </wish>
+    <wish id="W-022" status="active">
+      <title>Browser-first with thin headless desktop companion</title>
+      <description>Keep the Playroom and primary interface in the normal browser. The installed desktop component should initially be a small headless CLI/native helper without its own full GUI. Use it as a narrow bridge when demonstrated browser limitations block useful local capabilities, including device or protocol access that cannot be handled reliably in-browser. A browser extension may also act as a narrow bridge where required, subject to extension-store and browser-distribution constraints.</description>
+      <tags>
+        <tag>browser</tag>
+        <tag>extension</tag>
+        <tag>native-messaging</tag>
+        <tag>headless</tag>
+        <tag>desktop-companion</tag>
+        <tag>kiss</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after clarifying that a full Electron/Tauri desktop user interface was not the intended baseline.</event>
+        <event date="2026-08-08" type="refined">Clarified that the thin helper may bridge demonstrated browser gaps for local device or protocol integration without becoming a full desktop application.</event>
+      </history>
+    </wish>
+    <wish id="W-023" status="active">
+      <title>Progressive TeaseScript language</title>
+      <description>Create one progressively disclosed TeaseScript language and one deterministic runtime. Beginners use scenes and high-level commands; advanced authors can use typed state, functions, modules, records, collections, events and reusable libraries without needing unrestricted host-language code.</description>
+      <tags>
+        <tag>scripting-language</tag>
+        <tag>dsl</tag>
+        <tag>progressive-disclosure</tag>
+        <tag>advanced-authors</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after comparing the uploaded SexScript Groovy and Tease AI Java/Spicy script systems.</event>
+        <event date="2026-07-20" type="clarified">Clarified that the goal is one runtime with beginner and advanced authoring levels, not multiple compatibility engines.</event>
+      </history>
+    </wish>
+    <wish id="W-024" status="active">
+      <title>Block syntax without significant whitespace</title>
+      <description>Use explicit block delimiters such as braces rather than making indentation or spaces part of the script meaning.</description>
+      <tags>
+        <tag>syntax</tag>
+        <tag>braces</tag>
+        <tag>usability</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after comparing the uploaded SexScript Groovy and Tease AI Java/Spicy script systems.</event>
+      </history>
+    </wish>
+    <wish id="W-025" status="active">
+      <title>Legacy compatibility without legacy semantics</title>
+      <description>Support import or a compatibility parser for classic Tease AI scripts while keeping the new language grammar and semantics clean, versioned and unambiguous.</description>
+      <tags>
+        <tag>compatibility</tag>
+        <tag>tease-ai</tag>
+        <tag>migration</tag>
+        <tag>versioning</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after comparing the uploaded SexScript Groovy and Tease AI Java/Spicy script systems.</event>
+      </history>
+    </wish>
+    <wish id="W-026" status="active">
+      <title>Sandboxed code modules and trusted capability plugins</title>
+      <description>Allow advanced packages to include sandboxed TypeScript-derived libraries for complex algorithms and custom Playroom interfaces. Libraries may use HTML, CSS and DOM inside the isolated Playroom iframe and may perform package-defined local computation over data made available inside that sandbox, but receive no parent-site DOM, unrestricted external network, filesystem or process access. Camera and microphone are acquired through the Playroom under the browser's permission; capability-authorized libraries may then use ephemeral live browser and media objects locally, including pixel- and sample-level processing and recording, without that live media becoming canonical runtime, checkpoint or persisted state. Separately enabled browser or host integrations may expose controlled capabilities that genuinely cross device, network or OS boundaries.</description>
+      <tags>
+        <tag>plugins</tag>
+        <tag>typescript</tag>
+        <tag>sandbox</tag>
+        <tag>capabilities</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after comparing the uploaded SexScript Groovy and Tease AI Java/Spicy script systems.</event>
+        <event date="2026-07-20" type="clarified">Separated author-supplied sandboxed computation libraries from separately installed trusted engine plugins.</event>
+        <event date="2026-07-21" type="clarified">Removed unnecessary granular permissions; core engine APIs are standard and only genuine external boundaries require one-time enablement.</event>
+        <event date="2026-07-21" type="corrected">Allowed HTML/CSS/DOM inside the isolated Playroom iframe while retaining the parent-site, network, filesystem, process and device boundaries.</event>
+        <event date="2026-08-08" type="refined">Clarified that package-defined computation inside the sandbox may remain powerful and local; controls belong at genuine external capability boundaries rather than around ordinary local computation.</event>
+        <event date="2026-10-02" type="refined">Replaced the blanket raw-device-object exclusion with the accepted ADR 0017 direction: capability-authorized ephemeral browser and media access inside the sandbox, never as canonical state.</event>
+      </history>
+    </wish>
+    <wish id="W-027" status="active">
+      <title>Reusable author libraries without mandatory programming</title>
+      <description>Support versioned reusable libraries and packages so advanced authors can create Domme3-style helper APIs, while ordinary authors can create complete teases using only built-in high-level commands.</description>
+      <tags>
+        <tag>libraries</tag>
+        <tag>packages</tag>
+        <tag>authoring</tag>
+        <tag>progressive-disclosure</tag>
+        <tag>reuse</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after reviewing the SexScripts API documentation and the Milovana EOS init-script pattern.</event>
+      </history>
+    </wish>
+    <wish id="W-028" status="active">
+      <title>Randomized module pools and session composition</title>
+      <description>Support Tease AI-style reusable module pools so a main tease can assemble sessions dynamically from tagged or named modules, with weights, requirements, history avoidance, cooldowns and explicit fallback behavior. The composition logic must be visible in the script rather than hidden in hard-coded folder semantics.</description>
+      <tags>
+        <tag>modules</tag>
+        <tag>randomization</tag>
+        <tag>session-builder</tag>
+        <tag>tease-ai</tag>
+        <tag>replayability</tag>
+      </tags>
+      <history>
+        <event date="2026-07-20" type="created">Added after clarifying that randomized reusable file/module selection is a core benefit of classic Tease AI.</event>
+      </history>
+    </wish>
+    <wish id="W-029" status="active">
+      <title>Folder- and tag-based module selection</title>
+      <description>Allow session builders to select random eligible `.tease` modules from a named folder or from the package-wide module index using required and excluded tags. Modules may carry multiple tags, with weights, conditions, cooldowns, recent-history avoidance and explicit fallback behavior.</description>
+      <tags>
+        <tag>modules</tag>
+        <tag>folders</tag>
+        <tag>tags</tag>
+        <tag>randomization</tag>
+        <tag>selection</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added while consolidating the ChatGPT project documentation and new reference examples.</event>
+      </history>
+    </wish>
+    <wish id="W-030" status="active">
+      <title>Continuous personality runtime</title>
+      <description>Support VirMst-style and successor-style personalities that remain active across a day or longer, with persistent events, schedules, statuses, jobs, deadlines, reminders, notifications, reports, permission requests, calendars and deterministic restart/resume behavior.</description>
+      <tags>
+        <tag>runtime</tag>
+        <tag>scheduler</tag>
+        <tag>continuous</tag>
+        <tag>calendar</tag>
+        <tag>jobs</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added while consolidating the ChatGPT project documentation and new reference examples.</event>
+      </history>
+    </wish>
+    <wish id="W-031" status="active">
+      <title>Integrated browser code editor</title>
+      <description>Provide a browser-based project editor with syntax highlighting, autocomplete, diagnostics, project tree, module/tag navigation, formatter, simulator, debugger, deterministic random tracing and publication validation.</description>
+      <tags>
+        <tag>editor</tag>
+        <tag>authoring</tag>
+        <tag>debugger</tag>
+        <tag>validation</tag>
+        <tag>planned-in-roadmap</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added while consolidating the ChatGPT project documentation and new reference examples.</event>
+      </history>
+    </wish>
+    <wish id="W-032" status="active">
+      <title>Beginner-friendly expression subsystem</title>
+      <description>Provide readable arithmetic and logical expressions inside TeaseScript without exposing free JavaScript or TypeScript. Evaluate math.js as a restricted expression engine while retaining a separate parser for TeaseScript statements and blocks.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>expressions</tag>
+        <tag>mathjs</tag>
+        <tag>parser</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added while consolidating the ChatGPT project documentation and new reference examples.</event>
+        <event date="2026-07-23" type="clarified">TeaseScript uses its own accepted expression grammar. Math.js remains only a proposed restricted evaluator and is not an accepted dependency.</event>
+      </history>
+    </wish>
+    <wish id="W-033" status="active">
+      <title>Capability parity from reference systems</title>
+      <description>Use Milovana EOS, classic Tease AI, SexScripts/Groovy, Toy, Tease AI Java/Spicy, VirMst and its modern successor as capability references. The new engine should be able to recreate their useful behaviors through TeaseScript, libraries and capabilities without running their original languages or copying their architectures.</description>
+      <tags>
+        <tag>research</tag>
+        <tag>compatibility</tag>
+        <tag>capabilities</tag>
+        <tag>references</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added while consolidating the ChatGPT project documentation and new reference examples.</event>
+      </history>
+    </wish>
+    <wish id="W-034" status="active">
+      <title>Persistent personality instance</title>
+      <description>Represent every long-running personality as a persistent server-side instance with status, timezone, revision, events, assignments, permissions, flags, reports and pending interactions.</description>
+      <tags>
+        <tag>personality</tag>
+        <tag>server-state</tag>
+        <tag>continuous</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+      </history>
+    </wish>
+    <wish id="W-035" status="active">
+      <title>First-class lifecycle and scheduled events</title>
+      <description>Support lifecycle events, explicit execution locations, missed-event policies and server scheduling while browsers are closed.</description>
+      <tags>
+        <tag>events</tag>
+        <tag>scheduler</tag>
+        <tag>lifecycle</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+      </history>
+    </wish>
+    <wish id="W-036" status="active">
+      <title>Standard flags, assignments, permissions and reports</title>
+      <description>Provide standardized runtime and API concepts for expiring flags, long-running assignments, permission requests and multi-question reports.</description>
+      <tags>
+        <tag>flags</tag>
+        <tag>assignments</tag>
+        <tag>permissions</tag>
+        <tag>reports</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+      </history>
+    </wish>
+    <wish id="W-037" status="active">
+      <title>Low-friction TypeScript library publication</title>
+      <description>Use normal TypeScript exports as the public library API and generate manifests and editor metadata automatically. Built-in engine functions, events and planning require no permissions or duplicate registration; only external integrations are enabled at package or user level.</description>
+      <tags>
+        <tag>typescript</tag>
+        <tag>libraries</tag>
+        <tag>developer-experience</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+        <event date="2026-07-21" type="clarified">Removed unnecessary granular permissions; core engine APIs are standard and only genuine external boundaries require one-time enablement.</event>
+      </history>
+    </wish>
+    <wish id="W-038" status="active">
+      <title>Continuous-personality editor simulation</title>
+      <description>Add timelines, calendars, status graphs, offline-time simulation, pending-event inspection and interrupt/resource tracing to the browser editor.</description>
+      <tags>
+        <tag>editor</tag>
+        <tag>simulation</tag>
+        <tag>continuous</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+      </history>
+    </wish>
+    <wish id="W-039" status="active">
+      <title>Controlled interruption and event limits</title>
+      <description>Use explicit procedure priority, interruption rules, resource claims, queue limits, deduplication and recurrence quotas for long-running personalities.</description>
+      <tags>
+        <tag>runtime</tag>
+        <tag>priorities</tag>
+        <tag>resource-limits</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Added after detailed analysis of Toy Groovy, VirMst and its modern successor capabilities.</event>
+      </history>
+    </wish>
+    <wish id="W-040" status="active">
+      <title>Named multi-speaker chat messages</title>
+      <description>Use the English `say` command without an implied Mistress argument. Allow authors to declare any practical number of speakers. Each speaker has only a unique identifier, display name, text color and font. Messages use quoted single-line or block strings with `${expression}` interpolation; `say as &lt;speakerIdentifier&gt;` overrides the current default speaker for one message. Do not assume avatars, voices or other speaker properties.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>speakers</tag>
+        <tag>chat</tag>
+        <tag>presentation</tag>
+        <tag>font</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Accepted as the preferred design for say and multi-speaker chat.</event>
+        <event date="2026-07-21" type="corrected">Restricted speaker properties to identifier, display name, color and font; removed unrequested avatar and voice assumptions.</event>
+        <event date="2026-07-21" type="refined">Replaced the intermediate brace-message syntax with ADR 0011 quoted and backtick string literals.</event>
+        <event date="2026-09-09" type="refined">Replaced the plain/backtick split with ADR 0011's unified quoted single-line and block strings.</event>
+      </history>
+    </wish>
+    <wish id="W-041" status="active">
+      <title>Cross-origin iframe Playroom</title>
+      <description>Run the complete Playroom, engine and libraries in a sandboxed iframe on a separate Playroom origin. Keep auth cookies host-only and pass only selected validated data through the parent bridge.</description>
+      <tags>
+        <tag>architecture</tag>
+        <tag>iframe</tag>
+        <tag>isolation</tag>
+        <tag>planned-in-roadmap</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-042" status="active">
+      <title>Full DOM custom interfaces</title>
+      <description>Allow author libraries to use HTML, CSS and DOM inside the isolated Playroom iframe, with optional Shadow DOM and no parent-site DOM access.</description>
+      <tags>
+        <tag>libraries</tag>
+        <tag>gui</tag>
+        <tag>dom</tag>
+        <tag>planned-in-roadmap</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-043" status="active">
+      <title>Standard and publishable author libraries</title>
+      <description>Separate engine primitives, the official Standard Library and author libraries; allow reusable author-library publication.</description>
+      <tags>
+        <tag>libraries</tag>
+        <tag>standard-library</tag>
+        <tag>reuse</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-044" status="active">
+      <title>Concurrent identified media playback</title>
+      <description>Support blocking/background audio and video, simultaneous resources, durations, indefinite playback and per-resource handles for targeted stop/pause.</description>
+      <tags>
+        <tag>audio</tag>
+        <tag>video</tag>
+        <tag>runtime</tag>
+        <tag>concurrency</tag>
+        <tag>planned-in-roadmap</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-045" status="active">
+      <title>English implementation language</title>
+      <description>Use English for source code, identifiers, TeaseScript keywords, APIs, comments, UI text and website content.</description>
+      <tags>
+        <tag>language</tag>
+        <tag>codebase</tag>
+        <tag>website</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-046" status="active">
+      <title>Tiered TypeScript strictness</title>
+      <description>Use strict mode for engine and Standard Library; allow a friendlier private-author profile with explicit typed exports; require published libraries to compile fully strict.</description>
+      <tags>
+        <tag>typescript</tag>
+        <tag>strict</tag>
+        <tag>libraries</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+      </history>
+    </wish>
+    <wish id="W-047" status="active">
+      <title>Interpolated and formatted say text</title>
+      <description>Use quoted single-line and block strings for say text, with ${expression} interpolation in both forms and explicit \n line breaks where needed. Keep the switchable default speaker and one constrained message-markup grammar with Markdown-like forms, controlled bracket extensions, and explicit literal insertion; do not accept raw HTML or arbitrary CSS.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>say</tag>
+        <tag>text</tag>
+        <tag>formatting</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+        <event date="2026-07-21" type="refined">Selected quote strings for plain text and backtick templates for interpolation.</event>
+        <event date="2026-09-09" type="refined">Unified interpolation under quoted single-line and block strings and removed backtick templates.</event>
+        <event date="2026-09-09" type="refined">Replaced the loose Markdown, BBCode, and raw-HTML direction with the accepted constrained message-markup grammar and explicit escapeMarkup() literal insertion.</event>
+      </history>
+    </wish>
+    <wish id="W-048" status="superseded">
+      <title>Named custom views</title>
+      <description>Use `set result = show custom view "view-id" with { ... }` for blocking views and `open custom view "view-id" as handle with { ... }`, `update handle with { ... }`, and `close handle` for background views. Transfer serializable data only.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>gui</tag>
+        <tag>custom-view</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+        <event date="2026-07-21" type="refined">Selected blocking and background custom-view syntax with serializable input and results.</event>
+        <event date="2026-07-23" type="superseded">The custom-view capability remains desired, but the old exact syntax conflicted with accepted direct assignment and is no longer authoritative.</event>
+      </history>
+    </wish>
+    <wish id="W-049" status="superseded">
+      <title>Declared external hosts</title>
+      <description>Require external API, media and widget hosts to be declared in package metadata.</description>
+      <tags>
+        <tag>network</tag>
+        <tag>metadata</tag>
+        <tag>security</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Confirmed during the iframe, library, text and concurrent-media design review.</event>
+        <event date="2026-07-21" type="superseded">Replaced declared author-controlled external hosts with platform-hosted media and managed integrations.</event>
+      </history>
+    </wish>
+    <wish id="W-050" status="active">
+      <title>Platform-hosted media and managed external integrations</title>
+      <description>Do not give package code unrestricted external Internet access. Upload published package images, audio and video to platform storage/CDN and build widgets locally in author libraries. Third-party Internet APIs remain managed integrations; intentional local-device communication may use separately controlled browser or helper capabilities where useful, without making arbitrary external networking available.</description>
+      <tags>
+        <tag>network</tag>
+        <tag>media</tag>
+        <tag>cdn</tag>
+        <tag>standard-library</tag>
+        <tag>security</tag>
+      </tags>
+      <history>
+        <event date="2026-07-21" type="created">Accepted after reviewing privacy, dead-link risk and long-term package reliability.</event>
+        <event date="2026-08-08" type="refined">Distinguished unrestricted external Internet access from deliberately enabled local-device communication, while leaving exact transports and capability architecture for later decisions.</event>
+      </history>
+    </wish>
+    <wish id="W-051" status="active">
+      <title>Ordered unique set collection</title>
+      <description>Support insertion-ordered scalar sets using set[...] and type set, with uniqueness, copy semantics, collection methods and no indexing.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>collection</tag>
+        <tag>set</tag>
+      </tags>
+      <history>
+        <event date="2026-07-23" type="created">Confirmed during the phase-1 core language and runtime design.</event>
+        <event date="2026-07-23" type="accepted-design">ADR 0013 accepted insertion-ordered scalar sets with set[...] literals and type set annotations.</event>
+      </history>
+    </wish>
+    <wish id="W-052" status="active">
+      <title>Deep value-copy semantics</title>
+      <description>Assignments and declarations deep-copy ordinary lists, sets and script objects so mutations do not unexpectedly affect the source value.</description>
+      <tags>
+        <tag>runtime</tag>
+        <tag>state</tag>
+        <tag>copy-semantics</tag>
+      </tags>
+      <history>
+        <event date="2026-07-23" type="created">Confirmed during the phase-1 core language and runtime design.</event>
+        <event date="2026-07-23" type="accepted-design">ADR 0014 accepted recursive value-copy semantics for ordinary script lists, sets, and objects.</event>
+      </history>
+    </wish>
+    <wish id="W-053" status="active">
+      <title>Serializable deterministic execution</title>
+      <description>Compile AST to a versioned JSON-safe instruction plan and execute with explicit JSON-safe runtime snapshots and checkpoints rather than a suspended JavaScript call stack.</description>
+      <tags>
+        <tag>runtime</tag>
+        <tag>determinism</tag>
+        <tag>save-resume</tag>
+        <tag>checkpoint</tag>
+      </tags>
+      <history>
+        <event date="2026-07-23" type="created">Confirmed during the phase-1 core language and runtime design.</event>
+        <event date="2026-07-23" type="partial">The core interpreter is merged on main; serializable instruction plans, runtime snapshots, and checkpoints are the next in-progress milestone and are not yet in the main baseline.</event>
+        <event date="2026-07-23" type="implemented-pending-merge">ADR 0015 is accepted. A versioned serializable instruction plan, runtime snapshot, sequenced events, deterministic RNG state, and self-contained checkpoints are implemented on PR #3 at b9cb50a07e42b31ba79a5a7d26d6c172de33b533; merge and hardening remain.</event>
+        <event date="2026-07-24" type="implemented">The serializable runtime/playground and explicit control-flow frames are present in the recorded merged main baseline 348170dd75598a1265f82e22a1f0e3cd8a639321. Serializable user-function frames and checkpoint/evaluation hardening were committed on feature/functions-runtime in df51ebe.</event>
+      </history>
+    </wish>
+    <wish id="W-054" status="active">
+      <title>Standalone browser playground</title>
+      <description>Provide a development playground that loads a repository main.tease example and exposes diagnostics, instructions, runtime state, events, run, step, reset and checkpoint controls.</description>
+      <tags>
+        <tag>playroom</tag>
+        <tag>playground</tag>
+        <tag>debugger</tag>
+        <tag>phase-1</tag>
+      </tags>
+      <history>
+        <event date="2026-07-23" type="created">Confirmed during the phase-1 core language and runtime design.</event>
+        <event date="2026-07-23" type="in-progress">The standalone browser playground is being implemented on feature/runtime-playground and is not yet part of the main baseline.</event>
+        <event date="2026-07-23" type="implemented-pending-merge">The standalone repository-backed browser playground and dependency-free development server are implemented on PR #3; the branch reported 127 passing tests and an HTTP smoke test.</event>
+        <event date="2026-07-24" type="implemented">The standalone browser playground is present in the recorded merged main baseline 348170dd75598a1265f82e22a1f0e3cd8a639321 and now includes fixed control-flow, checkpoint-loop, and function examples.</event>
+      </history>
+    </wish>
+    <wish id="W-055" status="active">
+      <title>Custom-view capability with syntax pending</title>
+      <description>Support blocking and background custom views inside the sandboxed Playroom iframe using serializable boundary data; finalize exact TeaseScript syntax later.</description>
+      <tags>
+        <tag>teasescript</tag>
+        <tag>gui</tag>
+        <tag>custom-view</tag>
+        <tag>planned-in-roadmap</tag>
+      </tags>
+      <history>
+        <event date="2026-07-23" type="created">Confirmed during the phase-1 core language and runtime design.</event>
+        <event date="2026-07-23" type="clarified">The custom-view capability remains accepted while exact author syntax and lifecycle semantics remain open.</event>
+      </history>
+    </wish>
+    <wish id="W-056" status="active">
+      <title>Dedicated on-device computer vision and adaptive censoring</title>
+      <description>Run specialized task-specific computer-vision models, such as person or face detectors, object detectors, segmenters, trackers and pose or keypoint estimators, over runtime-selected or user-provided images, video and camera streams, including private local media libraries. Produce low-latency observations such as presence, class labels, counts, bounding boxes or masks, keypoints, confidence scores and stable tracking identities; simple conditions such as standing, kneeling, raised arms or holding a pose should be derivable with ordinary deterministic geometry or predicates rather than an LLM. This fast inference layer is distinct from multimodal LLM image interpretation: an LLM may later receive selected structured observations or occasional frames, but it is not required for real-time detection, counting, tracking or pose analysis. Prefer browser-local inference and allow package-defined local analysis over media made available inside the sandbox where the later capability design permits it. WebGPU acceleration, WebAssembly/CPU fallback and ONNX-style runtimes are candidate implementation routes, not required technologies; raw private media should remain local by default unless a later explicit privacy and capability decision allows otherwise.</description>
+      <tags>
+        <tag>computer-vision</tag>
+        <tag>object-detection</tag>
+        <tag>segmentation</tag>
+        <tag>tracking</tag>
+        <tag>pose-estimation</tag>
+        <tag>media</tag>
+        <tag>video</tag>
+        <tag>local-inference</tag>
+        <tag>webgpu</tag>
+        <tag>wasm</tag>
+        <tag>onnx</tag>
+        <tag>privacy</tag>
+        <tag>runtime-input</tag>
+        <tag>censoring</tag>
+      </tags>
+      <history>
+        <event date="2026-08-02" type="created">Added as a distinct extension of the general vision-assessment direction in W-008 for unknown-at-authoring-time media, adaptive runtime input and moving censor overlays.</event>
+        <event date="2026-08-02" type="refined">Clarified using NudeNet, EraX-NSFW and Ultralytics pose estimation as capability references: the core is low-latency specialized detection, segmentation, tracking and keypoint inference rather than multimodal LLM vision. LLM use is optional downstream context.</event>
+        <event date="2026-08-02" type="deferred">Explicitly excluded from the current POC and alpha. Evaluate it for a later beta only if the media, privacy, capability and deterministic typed-result foundations are ready; otherwise retain it as serious post-1.0 work. This records product intent, not a scheduled release, dependency choice or accepted implementation architecture.</event>
+        <event date="2026-08-08" type="refined">Added presence and posture examples, deterministic pose-derived checks, package-local analysis as a future capability option, and explicit WebGPU versus CPU/WASM fallback candidates without selecting an inference architecture.</event>
+      </history>
+    </wish>
+    <wish id="W-057" status="active">
+      <title>Write inferred types into a script</title>
+      <description>Let the compiler write the types it infers into a script's source, including a union where a place receives several kinds, so a creator can write without types and add them in one action, adding only what the compiler cannot know. Creators mainly write the story; typing is necessary work this could take off their hands. It belongs in the Writer's Den, the code editor, because that is where creators work; an importer step may come in addition, but the importer is a temporary tool and is paused. Not yet decided: how, and whether it is feasible.</description>
+      <tags>
+        <tag>editor</tag>
+        <tag>authoring</tag>
+        <tag>types</tag>
+        <tag>compiler</tag>
+        <tag>importer</tag>
+      </tags>
+      <history>
+        <event date="2026-11-17" type="created">Added from the owner's request after the TSC012 measurement of written types (#2801).</event>
+        <event date="2026-11-17" type="clarified">The owner decided where it lives: the Writer's Den. Nothing is built now; the owner asked only whether it can be done.</event>
+      </history>
+    </wish>
+    <wish id="W-058" status="active">
+      <title>A stricter compiler option for value checks</title>
+      <description>An option a creator turns on to have the compiler also warn where a value may make code fail, such as an index that may lie outside its list (`items[i]`) or a divisor that may be zero (`total / count`), and stop warning once a check proves it safe, as with `null`: `if count != 0 { … }`, `if i &lt; items.length { … }`. Off by default, so beginners get only warnings they can act on. It needs the compiler to keep facts about numbers and lengths, not only types. For after the V2 type checker's switch; nothing is built now.</description>
+      <tags>
+        <tag>compiler</tag>
+        <tag>types</tag>
+        <tag>authoring</tag>
+      </tags>
+      <history>
+        <event date="2026-11-24" type="created">Added from the owner's idea while deciding that value checks warn only where the maker can act (V30, owner decision of 2026-11-24).</event>
+      </history>
+    </wish>
+    <wish id="W-059" status="active">
+      <title>Standard error, hint and explanation texts</title>
+      <description>Standardize error, hint and explanation texts in their tone, their form of address and their form. As a first step, an agent makes an overview of these texts with proposals.</description>
+      <tags>
+        <tag>text</tag>
+        <tag>usability</tag>
+      </tags>
+      <history>
+        <event date="2026-12-01" type="created">Approved by the owner among the decisions on `importText` (#1129, comment 57837).</event>
+      </history>
+    </wish>
+    <wish id="W-060" status="active">
+      <title>A required title for importText and exportText, filled in by the editor</title>
+      <description>Make the title of `importText` and `exportText` required, with the editor filling it in ("Paste or load", "Copy or download"). The required title comes together with that editor. Two design questions are open: a short instruction line under the title, and reading back the chat while the dialog is open.</description>
+      <tags>
+        <tag>editor</tag>
+        <tag>authoring</tag>
+        <tag>playroom</tag>
+      </tags>
+      <history>
+        <event date="2026-12-01" type="created">Approved by the owner among the decisions on `importText` (#1129, comment 57837, its section "Two wishes for `WISHES.xml`").</event>
+      </history>
+    </wish>
+    <wish id="W-061" status="active">
+      <title>Discreet mode: an optional innocent look for what others can see</title>
+      <description>As an option the player chooses, what others can see looks innocent: the installed app's name and icon, the tab title and notification text. One way is a built-in discreet variant beside the normal one, so that scrolling past installed apps does not show a kink app at once. The normal look stays the default, and anyone who reads the story along will still see what it is. Around or after the stable release.</description>
+      <tags>
+        <tag>playroom</tag>
+        <tag>privacy</tag>
+      </tags>
+      <history>
+        <event date="2026-12-04" type="created">The owner's idea, approved as a wish rather than design-guide text (#5496, comment 71419).</event>
+      </history>
+    </wish>
+    <wish id="W-062" status="active">
+      <title>A TeaseScript logo with its own character</title>
+      <description>Give TeaseScript a recognizable logo that carries its theme subtly: kink and consensual dominance and submission, suggestive yet fit for the open web without an adult-content warning, and not one of today's flat, simplified marks that all look alike. Milovana's older logo is the owner's example of a unique, recognizable one. One possible direction, not yet researched beyond itself: a custom wordmark with a compact mark derived from it, compared in two variants (a restrained loop that reads first as a pen flourish, or a theatrical serif with two letters in tension). Other directions are to be explored before a choice. A design project of its own, later.</description>
+      <tags>
+        <tag>branding</tag>
+        <tag>design</tag>
+      </tags>
+      <history>
+        <event date="2026-12-04" type="created">The owner's idea, recorded for later as one option among others still to be researched (#5496, comments 71377 and 71643; research-report-3.md section 4).</event>
+      </history>
+    </wish>
+    <wish id="W-063" status="active">
+      <title>Immutable published Tease versions with non-destructive unlisting and on-demand recompilation</title>
+      <description>Owner intent (extends W-003 and W-016): Once a Tease release is definitively published, it remains playable by URL rather than being hard-deleted, so players do not lose a story they love and future version-pinned mods keep working. Motivation: on Milovana, old HTTP video links rotted and made classic Teases unplayable, which is also why published media stays in-house (W-003). Authors may hide a Tease from the catalogue (unlisting) rather than deleting it, with perhaps a short grace period (such as one day) to undo accidental publication. Frequent authoring compiles run locally on the client; perhaps saved drafts sit on the server, while published releases preserve the underlying source code permanently. Compiled builds need not stay cached forever if unused (for example evictable after a month of inactivity and recompiled on demand, with a retention window that stays easy to adjust later) so unplayed Teases do not waste space. Open question (owner): When a library updates and a script is recompiled, do we pin compiler/library versions, or migrate saves one-way forward like Factorio (old saves open in newer versions, never backwards)? Candidate directions from the 2026-12-15 brainstorm (not decided): Pinning exact compiler/library versions per release; moderation takedown policy.</description>
+      <tags>
+        <tag>publishing</tag>
+        <tag>versioning</tag>
+        <tag>preservation</tag>
+        <tag>backend</tag>
+      </tags>
+      <history>
+        <event date="2026-12-15" type="created">Added from owner brainstorming on release preservation, unlisting, and future mod compatibility. Text approved by the owner on 2026-12-15 (#6807, comment 113723).</event>
+      </history>
+    </wish>
+    <wish id="W-064" status="active">
+      <title>Composable community mods layered over existing Teases and other mods</title>
+      <description>Owner intent: Players can browse compatible mods for a published Tease and enable one or more mods by other creators over it (for example adding a fourth option in a choice menu that opens a new storyline) without forking the Tease and losing long-term saved-data progression (motivation: an original creator who is no longer active or interested in extending it). Naive text diffs or breaking on every small change would be simple to enforce, but would drive mod creators away; a mod should stay as robust as possible and break only on a real logic break, not on unrelated edits by the original author (such as adding lines or removing another option). Several mods by different creators can combine on the same Tease (for example adding a fourth and a fifth option to the same menu), and a mod may also deliberately adapt another mod (both Teases and mods have versions). Because adapting another mod is not always intended, mods need a way to express dependencies, compatibility, and load order (taking Factorio as an example to explore, not a fixed design: declaring required, optional, and incompatible mods and a target version range such as 1.12 to 1.28, where a required or present optional mod is applied first so a dependent mod can build on it, while unknown combinations run at the player's own risk). Libraries (W-037, W-043, planned and not yet built) remain a separate, reusable tool for creators (for example embedding browser Doom or an Arduino CAN-bus-style helper). Authoring idea (owner): Attach a mod both from the script editor (for example via a context menu on a choice block) and live from an integrated Debug room session (for example a "+" affordance on an active choice that inserts into the mod in the editor and shows live where it lands in the story). Open question (owner): Should mods that alter engine or Playroom behavior be a separate category from story-level Tease mods? Candidate directions from the 2026-12-15 brainstorm (not decided): Writing narrative mods in normal TeaseScript (.tease) with minimal header/hook constructs; anchoring patches semantically to AST structures plus optional engine-level event hooks; relative menu additions with mod-scoped identifiers; per-mod saved-data isolation with explicit access to the target Tease and required mods; type-checking the combined result before play.</description>
+      <tags>
+        <tag>mods</tag>
+        <tag>teasescript</tag>
+        <tag>editor</tag>
+        <tag>debugger</tag>
+        <tag>saved-data</tag>
+      </tags>
+      <history>
+        <event date="2026-12-15" type="created">Added from owner brainstorming on robust, composable TeaseScript mods and Debug-room-assisted authoring. Text approved by the owner on 2026-12-15 (#6807, comment 113723).</event>
+      </history>
+    </wish>
+  </wishes>
+  <technology_stack_proposal status="historical-superseded" date="2026-07-20">
+    <authority>Non-authoritative historical planning snapshot. Use CURRENT-DESIGN.md, current specifications and accepted ADRs.</authority>
+    <component name="server">
+      <technology>PHP 8 + Laravel</technology>
+      <purpose>One server application for accounts, forum, scripts, progress, moderation and API.</purpose>
+    </component>
+    <component name="database">
+      <technology>PostgreSQL</technology>
+      <purpose>Single relational database for all central platform data.</purpose>
+    </component>
+    <component name="web_client">
+      <technology>Server-rendered Blade + small TypeScript modules</technology>
+      <purpose>Responsive web interface and browser Playroom without a separate frontend server.</purpose>
+    </component>
+    <component name="mobile">
+      <technology>Responsive PWA</technology>
+      <purpose>Android and iPhone access through the same website; no native app initially.</purpose>
+    </component>
+    <component name="realtime">
+      <technology>HTTPS first; WebSocket only where needed</technology>
+      <purpose>Do not introduce WebRTC until cross-device direct communication is a real requirement.</purpose>
+    </component>
+    <component name="deployment">
+      <technology>Single Linux VPS</technology>
+      <purpose>Run one application and one PostgreSQL database; use Caddy or Nginx and avoid microservices.</purpose>
+    </component>
+    <component name="media">
+      <technology>Platform-managed object storage/CDN + optional private local media</technology>
+      <purpose>Keep published packages reproducible and independent of dead hotlinks while allowing private user-owned media to remain local.</purpose>
+    </component>
+    <phases>
+      <phase number="1">
+        <title>Browser MVP</title>
+        <scope>Accounts, simple forum, script upload, deterministic browser engine, local media import and progress storage.</scope>
+      </phase>
+      <phase number="2">
+        <title>Community platform</title>
+        <scope>Editor, publishing workflow, moderation, synchronization and optional server previews.</scope>
+      </phase>
+      <phase number="3">
+        <title>Desktop companion</title>
+        <scope>Tauri client for local LLM, toys, FFmpeg, local folders and OS-specific tasks.</scope>
+      </phase>
+      <phase number="4">
+        <title>Cross-device features</title>
+        <scope>Phone sensors, device handoff and WebRTC only after the basic platform is stable.</scope>
+      </phase>
+    </phases>
+    <component name="desktop_primary">
+      <technology>Headless native companion</technology>
+      <purpose>A small installed command-line/native host with no mandatory GUI; it provides local files, process launch, Ollama, Intiface and selected OS capabilities.</purpose>
+    </component>
+    <component name="browser_bridge">
+      <technology>Optional WebExtension + Native Messaging</technology>
+      <purpose>A deliberately thin browser-specific relay between the website and native companion. Do not place tease-engine business logic in the extension.</purpose>
+    </component>
+    <component name="desktop_optional_later">
+      <technology>Tauri only when a standalone desktop experience is justified</technology>
+      <purpose>Reuse the web interface in a system webview without adopting Electron; the browser extension is then unnecessary inside the Tauri build.</purpose>
+    </component>
+    <notes>
+      <desktop_architecture_clarification>The browser remains the primary tease environment. The native companion is initially headless. Native Messaging is technically appropriate but must not become the only possible transport until distribution constraints are resolved.</desktop_architecture_clarification>
+      <companion_language_decision>Go is the KISS candidate for the first thin companion; Rust remains the stronger later choice for embedded Buttplug/native integrations or deeper OS control.</companion_language_decision>
+    </notes>
+  </technology_stack_proposal>
+  <script_language_proposal status="historical-superseded" date="2026-07-20">
+    <authority>Non-authoritative historical planning snapshot. Use current TeaseScript/library specifications and accepted ADRs.</authority>
+    <name>TeaseScript</name>
+    <syntax>Narrative-first line syntax with explicit brace-delimited blocks; indentation is cosmetic.</syntax>
+    <execution>Parsed and compiled by the shared TypeScript tease-core into a versioned intermediate representation; executed by a deterministic sandboxed runtime.</execution>
+    <authoring_levels>Level 1 scenes and commands; level 2 state, conditions and reusable procedures; level 3 modules, events, collections and dynamic selection; trusted TypeScript plugins outside normal script packages.</authoring_levels>
+    <compatibility>Classic Tease AI, SexScript Groovy and Tease AI Java scripts are migration sources or compatibility formats, not unrestricted execution formats for newly published scripts.</compatibility>
+    <runtime_model>One engine and scheduler execute a versioned intermediate representation. TeaseScript compiles to that representation; sandboxed code modules may only return data, validated state patches or action plans.</runtime_model>
+    <advanced_code_model>Do not scatter inline eval blocks through pages. Advanced code belongs in named, versioned modules with explicit exports and resource limits.</advanced_code_model>
+    <state_mutation_model>Author code never receives a mutable reference to internal runtime state. The engine validates all state changes for type, ownership and authority before applying them.</state_mutation_model>
+    <milovana_inspiration>Retain EOS's useful combination of declarative pages and an init-code escape hatch, but replace global init/eval strings with first-class modules, typed APIs and controlled state patches.</milovana_inspiration>
+    <entrypoint_model>Each package has one explicit main entry point. Main may call an introduction and then invoke a session builder.</entrypoint_model>
+    <module_model>Modules are first-class named units with metadata such as tags, weight, requirements, cooldown and history keys. A session builder can select and run modules randomly or according to rules. Physical folders are organizational only.</module_model>
+  </script_language_proposal>
+</controlsystems_project>

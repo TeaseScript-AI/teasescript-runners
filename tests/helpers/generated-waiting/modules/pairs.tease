@@ -1,0 +1,8 @@
+function walk(entries) {
+  for key, value in entries {
+    wait 1 s
+  }
+}
+walk(dict{ a: "x", b: "y" })
+wait 1 s
+exit

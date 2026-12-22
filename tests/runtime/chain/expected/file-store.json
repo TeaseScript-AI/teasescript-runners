@@ -1,0 +1,179 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/file-store.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a host that cannot keep a file gives its default, warning, or fault, and a typed fromJson reads as its type": [
+{"source": "fixture:file-roundtrip", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":69,"line":0,"column":69}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"fileStore","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]},"span":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":69,"line":0,"column":69}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":1,"owningInstruction":0,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW019","message":"The Playroom could not keep the file, so fileFromBase64(...) gave its default.","span":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":69,"line":0,"column":69}}},
+{"kind":"runtimeFailure","sequence":4,"code":"TSR059","message":"hashFile(...) hashes a stored file, but \"\" is not one. Pass the text that takePhoto(), askImage(...), fileFromBase64(...), or fromJson(...) gave for a file.","path":"main.tease","span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+], "changed": {
+"nextEventSequence": 5,
+"interactionResultHandoff": null,
+"status": "failed",
+"failure": {"code":"TSR059","message":"hashFile(...) hashes a stored file, but \"\" is not one. Pass the text that takePhoto(), askImage(...), fileFromBase64(...), or fromJson(...) gave for a file.","path":"main.tease","span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+}}
+], "variables": [{"name":"picture","value":""}]},
+{"source": "fixture:file-json-defaults", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"fileStore","actionId":1,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":114,"line":6,"column":12},"end":{"offset":169,"line":6,"column":67}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"fileStore","actionId":1,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"fileStore","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":6,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":6,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]},"span":{"start":{"offset":114,"line":6,"column":12},"end":{"offset":169,"line":6,"column":67}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":6,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":[]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":1,"owningInstruction":6,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"slow","callSiteSpan":{"start":{"offset":251,"line":8,"column":41},"end":{"offset":263,"line":8,"column":53}},"returnInstruction":22,"interruption":null}], "events": [
+{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW019","message":"The Playroom could not keep the file, so fileFromBase64(...) gave its default.","span":{"start":{"offset":114,"line":6,"column":12},"end":{"offset":169,"line":6,"column":67}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"delay","actionId":2,"owningInstruction":45,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": {"kind":"delay","actionId":2,"owningInstruction":45,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":45,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 6,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":45,"requestEventSequence":4,"completionEventSequence":5,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"slow","callSiteSpan":{"start":{"offset":305,"line":9,"column":40},"end":{"offset":316,"line":9,"column":51}},"returnInstruction":30,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":6,"action":{"kind":"delay","actionId":3,"owningInstruction":45,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":45,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},
+"nextActionId": 4,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":45,"requestEventSequence":6,"completionEventSequence":7,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":32,"line":1,"column":2},"end":{"offset":40,"line":1,"column":10}}}
+], "changed": {
+"nextEventSequence": 8,
+"currentSessionTimeMs": 2000,
+"observedSessionTimeMs": 2000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"delay","settlementKind":"completed","owningInstruction":45,"requestEventSequence":6,"completionEventSequence":7,"deadlineMs":2000,"completedAtMs":2000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"{\"a\":1}","spans":[],"ending":""}]}],"visibleText":"{\"a\":1}"},"text":"{\"a\":1}","span":{"start":{"offset":318,"line":10,"column":0},"end":{"offset":336,"line":10,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"\"]","spans":[],"ending":""}]}],"visibleText":"[\"\"]"},"text":"[\"\"]","span":{"start":{"offset":337,"line":11,"column":0},"end":{"offset":354,"line":11,"column":17}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":10,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"late","spans":[],"ending":""}]}],"visibleText":"late"},"text":"late","span":{"start":{"offset":355,"line":12,"column":0},"end":{"offset":372,"line":12,"column":17}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":11,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"bad","spans":[],"ending":""}]}],"visibleText":"bad"},"text":"bad","span":{"start":{"offset":373,"line":13,"column":0},"end":{"offset":389,"line":13,"column":16}}},
+{"kind":"exit","sequence":12,"span":{"start":{"offset":390,"line":14,"column":0},"end":{"offset":394,"line":14,"column":4}}}
+], "changed": {
+"nextEventSequence": 13,
+"status": "halted"
+}}
+], "variables": [{"name":"plain","value":"{\"a\":1}"},{"name":"keep","value":true},{"name":"photo","value":""},{"name":"kept","value":"[\"\"]"},{"name":"late","value":"late"},{"name":"bad","value":"bad"}]},
+{"source": "fixture:file-json-typed", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but it is text (string), so the call takes 'age' from its default.","span":{"start":{"offset":15,"line":0,"column":15},"end":{"offset":159,"line":0,"column":159}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"fileStore","actionId":1,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":2,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":175,"line":1,"column":15},"end":{"offset":252,"line":1,"column":92}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"fileStore","actionId":1,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":2,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"fileStore","payload":{"kind":"stored","references":["test-file-1"]}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":6,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"references":["test-file-1"]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":6,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"references":["test-file-1"]},"span":{"start":{"offset":175,"line":1,"column":15},"end":{"offset":252,"line":1,"column":92}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":6,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0,"references":["test-file-1"]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":1,"owningInstruction":6,"result":{"kind":"list","items":["test-file-1"]}},
+"storedFiles": ["test-file-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"{ name: \"Ada\", age: 3 }","spans":[],"ending":""}]}],"visibleText":"{ name: \"Ada\", age: 3 }"},"text":"{ name: \"Ada\", age: 3 }","span":{"start":{"offset":253,"line":2,"column":0},"end":{"offset":274,"line":2,"column":21}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"test-file-1\"]","spans":[],"ending":""}]}],"visibleText":"[\"test-file-1\"]"},"text":"[\"test-file-1\"]","span":{"start":{"offset":275,"line":3,"column":0},"end":{"offset":296,"line":3,"column":21}}},
+{"kind":"exit","sequence":6,"span":{"start":{"offset":297,"line":4,"column":0},"end":{"offset":301,"line":4,"column":4}}}
+], "changed": {
+"nextEventSequence": 7,
+"interactionResultHandoff": null,
+"status": "halted"
+}}
+], "variables": [{"name":"settings","value":{"kind":"object","properties":[{"name":"name","value":"Ada"},{"name":"age","value":3}]}},{"name":"pictures","value":{"kind":"list","items":["test-file-1"]}}]}
+],
+"a save holds a file store waiting and settled at its re-entry": [
+{"source": "fixture:file-roundtrip", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":69,"line":0,"column":69}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"fileStore","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"fileStore","payload":{"kind":"stored","references":["test-file-1"]}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]},"span":{"start":{"offset":14,"line":0,"column":14},"end":{"offset":69,"line":0,"column":69}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"fileStore","settlementKind":"completed","outcome":"stored","owningInstruction":0,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0,"references":["test-file-1"]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":1,"owningInstruction":0,"result":{"kind":"list","items":["test-file-1"]}},
+"storedFiles": ["test-file-1"],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":3,"action":{"kind":"fileStore","actionId":2,"owningInstruction":7,"createdAtMs":0,"requestEventSequence":3,"operation":"hash","files":[],"references":["test-file-1"]},"span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": {"kind":"fileStore","actionId":2,"owningInstruction":7,"createdAtMs":0,"requestEventSequence":3,"operation":"hash","files":[],"references":["test-file-1"]},
+"nextActionId": 3,
+"interactionResultHandoff": null,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"fileStore","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":7,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"references":[]}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":7,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"references":[]},"span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+], "changed": {
+"nextEventSequence": 5,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"fileStore","settlementKind":"completed","outcome":"failed","owningInstruction":7,"requestEventSequence":3,"completionEventSequence":4,"completedAtMs":0,"references":[]},
+"interactionResultHandoff": {"actionKind":"fileStore","actionId":2,"owningInstruction":7,"result":null},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":5,"code":"TSR085","message":"hashFile(...) could not read a stored file it needs, because this browser no longer has it or could not read it. Take, choose, or store the file again.","path":"main.tease","span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+], "changed": {
+"nextEventSequence": 6,
+"status": "failed",
+"failure": {"code":"TSR085","message":"hashFile(...) could not read a stored file it needs, because this browser no longer has it or could not read it. Take, choose, or store the file again.","path":"main.tease","span":{"start":{"offset":83,"line":1,"column":13},"end":{"offset":100,"line":1,"column":30}}}
+}}
+], "variables": [{"name":"picture","value":"test-file-1"}]}
+]
+}
+}

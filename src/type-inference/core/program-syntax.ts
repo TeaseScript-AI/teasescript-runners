@@ -1,0 +1,101 @@
+import type { CallExpression, InteractionExpression, Program } from "../../ast.js";
+import { unwrap } from "../../expression-children.js";
+import type { SourceSpan } from "../../source.js";
+import { NESTING_LIMIT } from "./budget.js";
+import { namesSelectionField } from "./named-forms.js";
+import { retainedModule } from "./retained/retained.js";
+
+/**
+ * A call as V30 §5 reads it (#3706, r4-519): parentheses group without making a value, so a method's callee in
+ * parentheses is that method, `(x.m)(a)` read as `x.m(a)`; any other call is itself. The screen, the call shapes, the
+ * analysis's view and the messages read a call through it, so the analysis meets a grouped method's call as its
+ * ungrouped twin.
+ */
+export function ungroupedCall(call: CallExpression): CallExpression {
+  if (call.callee.kind !== "parenthesizedExpression") return call;
+  const callee = unwrap(call.callee);
+  return callee.kind === "propertyAccessExpression" ? { ...call, callee } : call;
+}
+
+/** A program's parsed nodes as the analysis measures them (`measureSyntax` in `program.ts`). */
+export interface ProgramSyntax {
+  /** Every node with a kind, so formatting and comments do not count. */
+  readonly nodes: number;
+  /** The deepest nesting of its blocks: a function's body, a block's, a branch's or a loop's body and an `else if`. */
+  readonly nesting: number;
+  /** The outermost blocks nested past the nesting limit, for which the analysis is refused (#2801). */
+  readonly deep: readonly { readonly start: number; readonly end: number }[];
+  /** Whether it holds a call `ungroupedCall` reads as another, which the analysis's view reads so (r4-519). */
+  readonly grouped: boolean;
+  /** Whether a written type holds a union `A | B`, which a read of a written root union needs (`screenReads`). */
+  readonly union: boolean;
+  /** The asks that name a selection field (`namesSelectionField`), by their spans. */
+  readonly named: readonly { readonly start: number; readonly end: number }[];
+}
+
+const MEASURED = retainedModule<Program, ProgramSyntax>("program-syntax.MEASURED", "weakMap");
+
+/**
+ * A program's syntax by one walk of its parsed nodes, once per program: the walk whose nodes the analysis charges
+ * (`syntaxNodes`), which the analysis's view reads before the analysis charges it.
+ */
+export function programSyntax(program: Program): ProgramSyntax {
+  const known = MEASURED().get(program);
+  if (known !== undefined) return known;
+  let nodes = 0;
+  let nesting = 0;
+  let grouped = false;
+  let union = false;
+  const deep: { readonly start: number; readonly end: number }[] = [];
+  const named: { readonly start: number; readonly end: number }[] = [];
+  const pending: {
+    readonly value: unknown;
+    readonly depth: number;
+    /** Inside a block already counted as too deep. */
+    readonly inside: boolean;
+  }[] = [{ value: program, depth: 0, inside: false }];
+  while (pending.length > 0) {
+    const { value, depth, inside } = pending.pop()!;
+    if (value === null || typeof value !== "object") continue;
+    if (Array.isArray(value)) {
+      for (const entry of value) pending.push({ value: entry, depth, inside });
+      continue;
+    }
+    // EVIDENCE: invariant: a non-array object of the parsed program, read by key.
+    const fields = value as Readonly<Record<string, unknown>>;
+    const kinded = typeof fields["kind"] === "string";
+    if (kinded) nodes += 1;
+    // EVIDENCE: invariant: a parsed node of the kind `callExpression` is a call.
+    const call = fields["kind"] === "callExpression" ? (value as CallExpression) : null;
+    if (call !== null && ungroupedCall(call) !== call) grouped = true;
+    if (fields["kind"] === "unionType") union = true;
+    // EVIDENCE: invariant: a parsed node of this kind is an interaction expression with its span.
+    const ask =
+      fields["kind"] === "interactionExpression" ? (value as InteractionExpression) : null;
+    if (ask !== null && namesSelectionField(ask))
+      named.push({ start: ask.span.start.offset, end: ask.span.end.offset });
+    const inner = fields["kind"] === "block" ? depth + 1 : depth;
+    nesting = Math.max(nesting, inner);
+    const outermost = kinded && !inside && inner > NESTING_LIMIT;
+    if (outermost) {
+      // EVIDENCE: invariant: a parsed node with a kind has its span.
+      const span = fields["span"] as SourceSpan;
+      deep.push({ start: span.start.offset, end: span.end.offset });
+    }
+    for (const key of Object.keys(fields)) {
+      if (key === "span" || key === "site") continue;
+      const field = fields[key];
+      if (field === null || typeof field !== "object") continue;
+      // an `else if` is an `if` nested in its predecessor's `else`: one level more
+      const elseIf = key === "elseBlock" && "kind" in field && field.kind === "ifStatement";
+      pending.push({
+        value: field,
+        depth: elseIf ? inner + 1 : inner,
+        inside: inside || outermost,
+      });
+    }
+  }
+  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, named };
+  MEASURED().set(program, measured);
+  return measured;
+}

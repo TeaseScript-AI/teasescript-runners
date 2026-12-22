@@ -1,0 +1,3 @@
+let pulse = timer async 2 s { wait 400 ms }
+let answer = askForm "Record a number", fields: { count: { type: "integer", value: 2 } }, timeout: 2 s, onTimeout: "submit"
+exit

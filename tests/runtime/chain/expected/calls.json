@@ -1,0 +1,75 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/calls.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1,"status":"ready","failure":null}},
+"tests": {
+"the depth counts the calls running, not the bottom root: at maxCallDepth 1 a call in f fails the session with TSR047 at its place, as its row states": [
+{"source": "fixture:depth", "fresh": {"seed":7,"maxCallDepth":1}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":2,"functionName":"f","callSiteSpan":{"start":{"offset":85,"line":8,"column":8},"end":{"offset":88,"line":8,"column":11}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"delay","actionId":1,"owningInstruction":11,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},"span":{"start":{"offset":41,"line":4,"column":2},"end":{"offset":49,"line":4,"column":10}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":11,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":41,"line":4,"column":2},"end":{"offset":49,"line":4,"column":10}}}
+], "changed": {
+"nextEventSequence": 3,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":11,"requestEventSequence":1,"completionEventSequence":2,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":3,"code":"TSR047","message":"Function calls are nested 1 deep, the most this session allows. End the recursion sooner, or use a loop instead.","path":"main.tease","span":{"start":{"offset":60,"line":5,"column":10},"end":{"offset":63,"line":5,"column":13}}}
+], "changed": {
+"nextEventSequence": 4,
+"status": "failed",
+"failure": {"code":"TSR047","message":"Function calls are nested 1 deep, the most this session allows. End the recursion sooner, or use a loop instead.","path":"main.tease","span":{"start":{"offset":60,"line":5,"column":10},"end":{"offset":63,"line":5,"column":13}}}
+}}
+], "variables": []}
+],
+"a session of generated code calls the host's functions before and after a wait, also restored and forked at every stop": [
+{"source": "fixture:host", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"call 1","spans":[],"ending":""}]}],"visibleText":"call 1"},"text":"call 1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":25,"line":0,"column":25}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"delay","actionId":1,"owningInstruction":1,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},"span":{"start":{"offset":26,"line":1,"column":0},"end":{"offset":34,"line":1,"column":8}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":1,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":2},
+"nextActionId": 2,
+"maxCallDepth": 1024,
+"status": "waiting"
+}},
+{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":1,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1000,"completedAtMs":1000},"span":{"start":{"offset":26,"line":1,"column":0},"end":{"offset":34,"line":1,"column":8}}}
+], "changed": {
+"nextEventSequence": 4,
+"currentSessionTimeMs": 1000,
+"observedSessionTimeMs": 1000,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"delay","settlementKind":"completed","owningInstruction":1,"requestEventSequence":2,"completionEventSequence":3,"deadlineMs":1000,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"call 2","spans":[],"ending":""}]}],"visibleText":"call 2"},"text":"call 2","span":{"start":{"offset":35,"line":2,"column":0},"end":{"offset":60,"line":2,"column":25}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":61,"line":3,"column":0},"end":{"offset":65,"line":3,"column":4}}}
+], "changed": {
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "fixture:host", "fresh": {"seed":7}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR011","message":"'hostThing' is not a function the Playroom provides, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+], "changed": {
+"nextEventSequence": 2,
+"maxCallDepth": 1024,
+"status": "failed",
+"failure": {"code":"TSR011","message":"'hostThing' is not a function the Playroom provides, so it cannot be called. Call a function by its name instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+}}
+], "variables": []}
+]
+}
+}

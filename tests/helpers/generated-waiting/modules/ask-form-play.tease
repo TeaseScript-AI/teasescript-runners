@@ -1,0 +1,11 @@
+let settings = askForm "Adjust your settings", fields: {
+    enabled: false,
+    level: { options: [{ text: "Low", value: 1 }, { text: "High", value: 3 }], value: 3 },
+    name: { type: "text", optional: true }
+}, submit: "Continue"
+let again = askForm "Once more?", fields: { sure: false }, cancel: "No"
+let outfit = askImage("Show me your outfit.", allowSkip: true)
+let setup = askImage("Show me your setup.", allowSkip: true)
+let shown = "Your settings"
+exportText(shown, title: "Settings")
+exit

@@ -1,0 +1,13 @@
+function h {
+    let x = 0
+    timer(duration: 1 s, async: true, repeat: true) {
+        let y = x
+        x += 1
+        timer async 500 ms {
+            say "inner ${x} ${y}", instant
+        }
+    }
+    wait 2800 ms
+}
+h()
+exit

@@ -1,0 +1,108 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/paced-say.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a smart say requests its reading time as today's does, and the comparison stops at its gate": [
+{"source": "say \"first\"\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "bound", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"first","spans":[],"ending":""}]}],"visibleText":"first"},"text":"first","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1800,"skippable":true,"requestEventSequence":2},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":1800,"skippable":true,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}}
+], "variables": []}
+],
+"a say paced by a duration, by a zero one, and an instant say match today's": [
+{"source": "say \"first\", 2 s\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "bound", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"first","spans":[],"ending":""}]}],"visibleText":"first"},"text":"first","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":2000,"skippable":true,"requestEventSequence":2},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":2000,"skippable":true,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}}
+], "variables": []},
+{"source": "say \"first\", hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"duration","milliseconds":0}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"first","spans":[],"ending":""}]}],"visibleText":"first"},"text":"first","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"duration","milliseconds":0}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say \"first\", instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"first","spans":[],"ending":""}]}],"visibleText":"first"},"text":"first","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":20,"line":0,"column":20}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":21,"line":1,"column":0},"end":{"offset":25,"line":1,"column":4}}}
+], "changed": {
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a pacing value that is no duration fails as today's does, a draw of the text before it discarded": [
+{"source": "say \"first\", hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}\", hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}}
+}}
+], "variables": []}
+],
+"a pacing value that draws before it fails, and a zero one after a drawing text, match today's": [
+{"source": "say \"first\", [hostValue, hostValue].random\nexit", "fresh": {"seed":7,"globals":{"hostValue":"three"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":42,"line":0,"column":42}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"three"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"three\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":42,"line":0,"column":42}}}
+}}
+], "variables": []},
+{"source": "say \"${[1, 2, 3]}\", hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"duration","milliseconds":0}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":30,"line":1,"column":0},"end":{"offset":34,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"duration","milliseconds":0}}],
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a smart reading time counts the shown text, not its markup": [
+{"source": "say \"*abcdefghijklmnopqrst*\"\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "bound", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"abcdefghijklmnopqrst","spans":[{"kind":"italic","start":0,"end":20,"depth":0}],"ending":""}]}],"visibleText":"abcdefghijklmnopqrst"},"text":"abcdefghijklmnopqrst","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":28,"line":0,"column":28}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":2100,"skippable":true,"requestEventSequence":2},"span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"chatPacingGate","actionId":1,"owningInstruction":0,"createdAtMs":0,"deadlineMs":2100,"skippable":true,"requestEventSequence":2},
+"nextActionId": 2,
+"status": "waiting"
+}}
+], "variables": []}
+]
+}
+}

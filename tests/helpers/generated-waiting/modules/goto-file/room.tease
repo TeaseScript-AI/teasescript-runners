@@ -1,0 +1,6 @@
+let items = ["a", "b"]
+for item in items {
+    wait 1 s
+    say item, instant
+}
+goto "main.tease"

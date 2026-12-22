@@ -1,0 +1,4 @@
+let r = hostThing(1)
+let k = hostThing(2)
+r[k].x = 2
+exit

@@ -1,0 +1,295 @@
+# Forgejo's copy of .github/workflows/ci.yml, used only by the temporary Forgejo (agents.home.arpa:3000) while GitHub
+# hides the organization; Forgejo reads .forgejo/workflows/ instead of .github/workflows/ when this folder exists, and
+# GitHub ignores it. It differs in four ways: Forgejo does not serve the artifact API that upload-artifact v4+ requires,
+# so the failure logs' upload may fail and each test job prints its files' seconds in its log instead; a push to main
+# runs nothing, because main moves only by merging a pull request whose head contains main's tip and passed this check
+# (branch protection), so a run on main would repeat that run on the same tree; the jobs `classify` and `check` run on
+# their own runner label (`gather`), where `classify` uses the runner's Node instead of `.nvmrc`'s; and it has no
+# `permissions:` block, which Forgejo ignores with a warning on every job. Delete this folder when the repository is
+# back on GitHub; until then a change to ci.yml is made in both files.
+name: CI
+
+on:
+  pull_request:
+  # A manual run of a branch's tip, such as the three runs on one head that `tools/test-runner/measure-test-files.mjs
+  # --from-forgejo` needs (a job run again replaces its log): `POST …/actions/workflows/ci.yml/dispatches`.
+  workflow_dispatch:
+
+# A new push to a pull request supersedes its running check; each manual run gets its own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The check runs as two jobs side by side, one for each runner (#1638): each installs and builds, then runs half of the
+  # compiled tests (`--shard=i/2`, shared out by measured seconds, `tools/test-runner/test-shards.mjs`); check-2 also runs the
+  # checks before the tests (`check:pretest`), once. Together they run what `pnpm run check` runs; `check`, the required
+  # check, passes only where both passed. `tools/test-runner/measure-test-files.mjs --from-ci` finds the test jobs by their
+  # step named "Build and run tests…" and the pre-test checks by "Check source before the tests": keep those names.
+  # That is the full path. A pull request into `main` whose changes are all documents, or the Playroom's files with or
+  # without documents (`tools/check/ci-path.mjs`, which `classify` runs first), takes the short or the player path:
+  # check-1 is skipped, and check-2 runs, instead of its shard, the compiled tests that read documents
+  # (`tools/check/document-tests.txt`) or the player path's (`tools/check/player-tests.mjs`; docs/testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md, "CI's paths").
+  # Classifying runs on the `gather` runner, light: the two commits only, without file contents but its own folder.
+  classify:
+    runs-on: gather
+    timeout-minutes: 5
+    outputs:
+      path: ${{ steps.classify.outputs.path }}
+    steps:
+      # A work-in-progress pull request (its title begins `WIP:` or `[WIP]`, Forgejo's markers, which also block its
+      # merge) carries its review comments without running the check: it fails here at once. Remove the prefix, then
+      # close and reopen the pull request (an edited title does not start a run), or push.
+      - name: Skip a work-in-progress pull request
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          case "$(printf '%s' "$TITLE" | tr '[:lower:]' '[:upper:]')" in
+            "WIP:"* | "[WIP]"*)
+              echo "Work in progress: no check runs. Remove the title's prefix, then close and reopen the pull request, or push."
+              exit 1
+              ;;
+          esac
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          show-progress: false
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: tools/check
+          # (kept for the fetch of the base below; the action removes it when the job ends)
+          persist-credentials: true
+      # A pull request into main names its review rounds in its description, the line the worker monitor's Counters tab
+      # reads (docs/review-and-audit/IMPLEMENTATION-AND-REVIEW.md, "Score"; `Rounds: 0` for one merged without review).
+      # Without it the check fails here, before the tests run; more rounds than its files' level allows only print a
+      # notice, an after-the-fact report (owner, 2026-12-04).
+      # `pull-request.mjs ready` and `integration.mjs check` apply the same rules (tools/check/rounds-line.mjs).
+      - name: Require the Rounds line
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' }}
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch -q --depth=1 --filter=blob:none origin "$BASE"
+          node tools/check/rounds-line.mjs "$BASE" HEAD
+      # `full` unless the pull request is into `main`, whose tip passed this check (branch protection; another branch's
+      # tree is not known to have), and the classifier, the same file at base and at head, says `short` or `player`: a
+      # pull request that changes the classifier is not judged by its own change, and any failure, no base included, is
+      # `full`. It reads the baseline list's blob at base and at head, which the fetch's filter left out.
+      - name: Choose the path
+        id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          INTO: ${{ github.event.pull_request.base.ref }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          path=full
+          classifier=tools/check/ci-path.mjs
+          if [ "$EVENT" = pull_request ] && [ "$INTO" = main ] && [ -n "$BASE" ] &&
+            git fetch -q --depth=1 --filter=blob:none origin "$BASE"; then
+            at_base=$(git rev-parse -q --verify "$BASE:$classifier") || at_base=
+            at_head=$(git rev-parse -q --verify "HEAD:$classifier") || at_head=
+            if [ -n "$at_head" ] && [ "$at_head" = "$at_base" ]; then
+              path=$(node "$classifier" --event "$EVENT" --into "$INTO" --head-ref "$HEAD_REF" "$BASE" HEAD) || path=full
+            fi
+          fi
+          case "$path" in short | player) ;; *) path=full ;; esac
+          echo "path=$path" | tee -a "$GITHUB_OUTPUT"
+  check-1:
+    needs: classify
+    if: ${{ needs.classify.outputs.path == 'full' }}
+    # Shard labels: the laptop's runner is about 1.5x slower than the desktop's (5 test files at once, not 7) and carries
+    # `shard-light` only, so it takes check-2, whose shard holds the fewest test seconds; the other runners take any shard.
+    runs-on: shard-heavy
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          show-progress: false
+          # the history without file contents, for the regression cases' base (below)
+          fetch-depth: 0
+          filter: blob:none
+      # (pnpm first, at package.json's `packageManager`, so that setup-node finds its store to cache)
+      - name: Set up pnpm
+        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build and run tests, shard 1 of 2
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+          BUILD_SOURCEMAPS: "0"
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+          TEST_IN_FLIGHT_LATE_SECONDS: "540"
+        # (`build:tree`, without the Playroom's type check, which emits no files: check-2 runs it, #7284)
+        run: pnpm run build:tree && node ./tools/test-output-filter.mjs --shard=1/2
+      # A red integration run's failed tests that one of its changes' own path does not run, each named with that change
+      # (`tools/check/player-tests.mjs --skipped`); reported, never failing.
+      - name: Failed tests the change's own path skips (reported)
+        if: ${{ failure() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'integration/') }}
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+        run: node tools/check/player-tests.mjs --skipped "$BASE" HEAD "$TEST_FILE_SECONDS"
+      # How the regression cases the pull request declares (`tests/helpers/regression-case.ts`) end at its base, reported,
+      # not enforced (`tools/repository-checks/regression-cases.mjs`, docs/TESTING.md "Regression-test rule"): the step
+      # never fails the job. It reuses the build above, and ends at once when no changed test file declares a case. The
+      # base is the pull request's (`base.sha`).
+      - name: Regression cases at the base (reported)
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/repository-checks/regression-cases.mjs --base "$BASE" --pr "$PR"
+      # each test file's seconds on one line of the log, which `tools/test-runner/measure-test-files.mjs --from-forgejo`
+      # makes the shards' weights from
+      - name: Keep each test file's seconds
+        continue-on-error: true
+        env:
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+        run: echo "test-file-seconds $(cat "$TEST_FILE_SECONDS")"
+  check-2:
+    needs: classify
+    if: ${{ needs.classify.outputs.path == 'full' || needs.classify.outputs.path == 'short' || needs.classify.outputs.path == 'player' }}
+    runs-on: shard-light
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          show-progress: false
+          # the whole history with its files: the pull request's base, which the reading route's size is read against
+          # (below), with its files, which the job has no credentials to fetch later
+          fetch-depth: 0
+      # (pnpm first, at package.json's `packageManager`, so that setup-node finds its store to cache)
+      - name: Set up pnpm
+        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check source before the tests
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+        run: pnpm run check:pretest
+      # The size of what the start route sends an implementing agent to read (`tools/reading-route-size.mjs`), with a
+      # pull request's difference from its base: reported only, never failing.
+      - name: Reading route size (reported)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/reading-route-size.mjs ${BASE:+--base "$BASE"}
+      # The four-line cap and the mechanical cases on the comments a pull request adds or edits, against its base
+      # (docs/LINTING.md, "Comment limits"); `pnpm run lint` does not run it, as it needs the base.
+      - name: Comment limits
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/oxlint/comments/check-comment-limits.mjs --base "$BASE"
+      # The import check's waiting list against its merge base's: no new row, as the list only shrinks
+      # (`tools/repository-checks/imports.mjs`); it needs the base, so `check:pretest` does not run it. The merge base,
+      # not the base: a shrink landed since the branch began is not this pull request's row (#4352).
+      - name: Imports waiting list
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/repository-checks/imports.mjs --base "$(git merge-base "$BASE" HEAD)"
+      # That the generator's version moved where its output for an unchanged plan did, against the merge base's record
+      # (`tools/generated-comparison/version.mjs`, #3294): a pull request lands only on a head that holds main's tip, so
+      # of two that took one number the second fails here. The compiled tests hold that the record is this build's.
+      - name: Generator version
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/generated-comparison/version.mjs --base "$(git merge-base "$BASE" HEAD)"
+      # (also after a failed check before the tests, as `pnpm run check` does: #2106)
+      - name: Build and run tests, shard 2 of 2
+        if: ${{ !cancelled() && needs.classify.outputs.path == 'full' }}
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+          BUILD_SOURCEMAPS: "0"
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+          TEST_IN_FLIGHT_LATE_SECONDS: "540"
+        run: pnpm test --shard=2/2
+      # (as in check-1, after the shard's tests only)
+      - name: Failed tests the change's own path skips (reported)
+        if: ${{ failure() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'integration/') && needs.classify.outputs.path == 'full' }}
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+        run: node tools/check/player-tests.mjs --skipped "$BASE" HEAD "$TEST_FILE_SECONDS"
+      # The short path's tests, in place of the shard above
+      - name: Build and run the tests that read documents
+        if: ${{ !cancelled() && needs.classify.outputs.path == 'short' }}
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+        run: pnpm run build:typescript && node tools/test-output-filter.mjs $(grep -v '^#' tools/check/document-tests.txt)
+      # The player path's tests, in place of the shard above: one build, then the compiled tests
+      # `tools/check/player-tests.mjs` selects for the change, which fails the step where it cannot select them.
+      - name: Build and run the player path's tests
+        if: ${{ !cancelled() && needs.classify.outputs.path == 'player' }}
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+          BUILD_SOURCEMAPS: "0"
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pnpm run build
+          files=$(node tools/check/player-tests.mjs "$BASE" HEAD) || exit 1
+          node tools/test-output-filter.mjs $files
+      # check-1's regression report, which the player path runs here (reported, never failing)
+      - name: Regression cases at the base (reported)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.classify.outputs.path == 'player' }}
+        continue-on-error: true
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/repository-checks/regression-cases.mjs --base "$BASE" --pr "$PR"
+      # each test file's seconds on one line of the log, which `tools/test-runner/measure-test-files.mjs --from-forgejo`
+      # makes the shards' weights from
+      - name: Keep each test file's seconds
+        if: ${{ needs.classify.outputs.path == 'full' }}
+        continue-on-error: true
+        env:
+          TEST_FILE_SECONDS: ${{ runner.temp }}/test-file-seconds.json
+        run: echo "test-file-seconds $(cat "$TEST_FILE_SECONDS")"
+  check:
+    needs: [classify, check-1, check-2]
+    if: ${{ always() }}
+    # Its own runner label: a job waits for a runner in the order jobs were created, so on a shard runner this one-second
+    # job waited behind other pull requests' shards (13 minutes on 2026-11-17) after its own test jobs had passed.
+    runs-on: gather
+    timeout-minutes: 5
+    steps:
+      # Exactly the chosen path: on `full` both test jobs passed; on `short` and `player` check-2 passed and check-1 was
+      # skipped. Anything else fails, a failed classifier or an unknown path included.
+      - name: Require the chosen path's jobs
+        env:
+          RESULTS: >-
+            ${{ needs.classify.result }} ${{ needs.classify.outputs.path }} ${{ needs.check-1.result }}
+            ${{ needs.check-2.result }}
+        run: |
+          case "$RESULTS" in
+            "success full success success" | "success short skipped success" | "success player skipped success") ;;
+            *)
+              echo "classify, its path, check-1 and check-2: $RESULTS"
+              exit 1
+              ;;
+          esac

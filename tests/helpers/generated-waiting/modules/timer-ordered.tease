@@ -1,0 +1,6 @@
+function pause(word) {
+  wait 1 s
+  return word
+}
+timer(label: pause("Hold"), display: ["mystery", "hidden"].random, duration: (1..=3) s)
+exit

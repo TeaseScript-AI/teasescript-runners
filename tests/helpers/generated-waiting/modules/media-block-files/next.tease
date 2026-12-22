@@ -1,0 +1,5 @@
+playAudio async "voice.mp3"
+wait 2 s
+playAudio "tone.mp3"
+say "root continued", instant
+exit

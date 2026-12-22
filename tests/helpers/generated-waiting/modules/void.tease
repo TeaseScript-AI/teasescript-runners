@@ -1,0 +1,5 @@
+function empty { wait 1 ms }
+let answer = empty()
+say answer == null, instant
+wait 100 ms
+exit

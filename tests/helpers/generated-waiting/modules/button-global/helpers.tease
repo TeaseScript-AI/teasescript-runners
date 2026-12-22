@@ -1,0 +1,8 @@
+global function offer {
+  let n = 7
+  showPermanentButton "Global" {
+    n += 1
+    say n, instant
+    wait 100 ms
+  }
+}

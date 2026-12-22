@@ -1,0 +1,8 @@
+# The compiled tests that read an admitted document (`tools/check/ci-path.mjs`), which CI's short path runs in place of
+# its shards: one per line, as `tools/test-output-filter.mjs` takes them. `document-tests.test.mjs` requires every test
+# file that names a document to be here or among its exemptions; a test that reads one without naming it is listed
+# by hand.
+dist/tests/semantic/diagnostic-codes.test.js
+dist/tests/runtime/language/foreign-forms.test.js
+dist/tests/language-tooling/language-facts.test.js
+dist/tests/type-core/candidate/type-core-accepted-record-names.test.js

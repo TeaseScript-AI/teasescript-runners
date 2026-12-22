@@ -1,0 +1,9 @@
+let m = playAudio(file: "m.mp3", async: true, repeat: 1500 ms) {
+    finish {
+        say "finish", instant
+    }
+}
+wait 2 s
+stopAudio
+say "after", instant
+exit

@@ -1,0 +1,6 @@
+say findScripts(where: "punishment" > 2), instant
+wait 1 s
+say findScripts(all: ["chastity"], from: "s*.tease"), instant
+let all = findScripts(from: "soft.tease")
+say "${all.length}", instant
+goto "soft.tease"

@@ -1,0 +1,84 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/host-global-names.test.js, after a build","commit":"0c004ac4ff1ae3090307ae8f6367bb698658b855","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"x","value":9}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a parameter named like a host global fails as today's when it is bound": [
+{"source": "function f(x) {\n  say x, instant\n}\nf(2)\nexit", "fresh": {"seed":7,"globals":{"x":9}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"f","callSiteSpan":{"start":{"offset":35,"line":3,"column":0},"end":{"offset":39,"line":3,"column":4}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR001","message":"The plan gives parameter 'x' the name of a variable that is already visible. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":11,"line":0,"column":11},"end":{"offset":12,"line":0,"column":12}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR001","message":"The plan gives parameter 'x' the name of a variable that is already visible. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":11,"line":0,"column":11},"end":{"offset":12,"line":0,"column":12}}}
+}}
+], "variables": []},
+{"source": "function f(x) {\n  say x, instant\n}\nf(2)\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":32,"line":1,"column":16}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":40,"line":4,"column":0},"end":{"offset":44,"line":4,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+],
+"a join before the let is TSR070, never a store into the host global of its name": [
+{"source": "function grow {\n  t += [3]\n}\ngrow()\nlet t = [0]\nexit", "fresh": {"seed":7,"globals":{"t":{"kind":"list","items":[1,2]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"grow","callSiteSpan":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":35,"line":3,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":19,"line":1,"column":3}}}
+], "changed": {
+"globals": [{"name":"t","value":{"kind":"list","items":[1,2]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":19,"line":1,"column":3}}}
+}}
+], "variables": []}
+],
+"an assignment before the let is TSR070, never a store into the host global of its name": [
+{"source": "function put {\n  t = [3]\n}\nput()\nlet t = [0]\nexit", "fresh": {"seed":7,"globals":{"t":{"kind":"list","items":[1]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"put","callSiteSpan":{"start":{"offset":27,"line":3,"column":0},"end":{"offset":32,"line":3,"column":5}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":17,"line":1,"column":2},"end":{"offset":18,"line":1,"column":3}}}
+], "changed": {
+"globals": [{"name":"t","value":{"kind":"list","items":[1]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":17,"line":1,"column":2},"end":{"offset":18,"line":1,"column":3}}}
+}}
+], "variables": []}
+],
+"a change of a top-level variable before its let is TSR070 and leaves the host global of its name": [
+{"source": "function grow {\n  t.add(3)\n}\ngrow()\nlet t = [0]\nexit", "fresh": {"seed":7,"globals":{"t":{"kind":"list","items":[1]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"grow","callSiteSpan":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":35,"line":3,"column":6}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":19,"line":1,"column":3}}}
+], "changed": {
+"globals": [{"name":"t","value":{"kind":"list","items":[1]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":19,"line":1,"column":3}}}
+}}
+], "variables": []}
+],
+"a store through a reference rooted at a variable before its let is TSR070, with or without a host global of its name": [
+{"source": "function store {\n  t.x = 5\n}\nstore()\nlet t = { x: 1 }\nexit", "fresh": {"seed":7,"globals":{"t":{"kind":"object","properties":[{"name":"x","value":0}]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"store","callSiteSpan":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":36,"line":3,"column":7}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":20,"line":1,"column":3}}}
+], "changed": {
+"globals": [{"name":"t","value":{"kind":"object","properties":[{"name":"x","value":0}]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":20,"line":1,"column":3}}}
+}}
+], "variables": []},
+{"source": "function store {\n  t.x = 5\n}\nstore()\nlet t = { x: 1 }\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"store","callSiteSpan":{"start":{"offset":29,"line":3,"column":0},"end":{"offset":36,"line":3,"column":7}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":20,"line":1,"column":3}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR070","message":"'t' has no value yet: its 'let t' has not run. Give t a value before it is used.","path":"main.tease","span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":20,"line":1,"column":3}}}
+}}
+], "variables": []}
+]
+}
+}

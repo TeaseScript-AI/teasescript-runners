@@ -1,0 +1,11 @@
+function g(n, d = 5) {
+    timer async 1 s {
+        n += d
+        say "n ${n}", instant
+    }
+    wait 2 s
+    say "after ${n}", instant
+}
+g(1)
+g(2, 7)
+exit

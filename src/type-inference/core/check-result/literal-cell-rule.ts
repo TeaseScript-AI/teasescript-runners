@@ -1,0 +1,534 @@
+import type { Expression, LetStatement, Statement } from "../../../ast.js";
+import { dictMethod, dictProperty, onlyReadsDict } from "../../../dict-operations.js";
+import { expressionParts, statementExpressions } from "../../../expression-children.js";
+import { listMethod, onlyReadsList } from "../../../list-methods.js";
+import type { TypeCheckPlan, TypePlan } from "../../../plan/model.js";
+import type { Answers } from "../answers.js";
+import { ContractDescriptors, type LevelProof } from "../contract-descriptors.js";
+import { REASON, type ItemTag } from "../items.js";
+import { propertyStep } from "../program.js";
+import type { StaticDiagnostic } from "../result.js";
+import { provesAtLeastAsStrict } from "./kept-checks.js";
+import { CARRIED } from "./literal-cell-forms.js";
+import type { ReservedCell } from "./reserved-cells.js";
+import {
+  declarations,
+  nodeOf,
+  type SliceIndex,
+  type Store,
+  storedValue,
+  unwrap,
+} from "./slice-index.js";
+import { Contracts } from "./store-contracts.js";
+import { unmodelled, WrittenLiteralLets } from "./written-literal-lets.js";
+
+const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"]);
+/** The operators that read a literal whole without keeping it: a comparison of it. */
+const COMPARING = new Set(["==", "!="]);
+/** What a method that only reads its receiver gives that holds none of its cells but at most one, read. */
+const READ_RESULTS = new Set(["boolean", "integer", "integer?", "string", "element", "value"]);
+
+/** The kinds a literal cell's warning names alone (`literalCellMessage`). */
+const NAMED_KINDS: readonly ItemTag[] = ["integer", "number", "string", "boolean"];
+
+/** What the cell rule adds: each cell's check, and the warnings that go with them. */
+export interface LiteralCellRule {
+  readonly checks: ReadonlyMap<Expression, TypeCheckPlan>;
+  /**
+   * Each warning, with the expressions that hold its cell, a TSV041 or an error at one of them saying it already, and
+   * the literal no literal holds that it stands in; `value`, the value a whole read of a variable or a host name gives,
+   * whose second warning against one type the route does not publish (#5758), else `null`.
+   */
+  readonly warnings: readonly {
+    readonly warning: StaticDiagnostic;
+    readonly cell: Expression;
+    readonly same: readonly Expression[];
+    readonly top: Expression;
+    readonly value: string | null;
+  }[];
+}
+
+/** A literal's place among its parents: the step a literal parent takes to it, `null` for any other parent. */
+interface Parent {
+  readonly parent: Expression;
+  readonly step: string | null;
+}
+
+/** Who owns a literal's value: a written place's type along its path, or the literal's own decision. */
+type Owner = { readonly written: TypePlan } | { readonly own: true } | null;
+
+/** A level the analysis left unsettled or in conflict: no type is established there. */
+class Unsettled extends Error {}
+
+/**
+ * The cell rule (V30 §12, #5758, docs/specifications/type-inference-accepted-record/admission.md#r4-509): a cell of a
+ * literal whose receiving type is established at the cell's whole path gets that type's check where it is built, with
+ * the warning, unless its value there is proved of it; so does outside data a write brings into a written literal
+ * `let` (`WrittenLiteralLets`). `taken` are the cells the base already checks.
+ */
+export function literalCellRule(
+  answers: Answers,
+  index: SliceIndex,
+  written: { readonly lets: ReadonlySet<LetStatement> } | undefined,
+  taken: ReadonlyMap<Expression, TypeCheckPlan>,
+  /** Whether the base's check of a store admits no more than `type` does. */
+  stored: (store: Store, type: TypePlan) => boolean = () => false,
+  /** #4551: the cells reserved before the pass (`reservedCells`): each host value's check is its reservation's. */
+  reserved: ReadonlyMap<Expression, ReservedCell> = new Map(),
+): LiteralCellRule {
+  const parents = new Map<Expression, Parent>();
+  const literals: Expression[] = [];
+  const pending = [...index.expressions];
+  const seen = new Set<Expression>();
+  for (let expression = pending.pop(); expression !== undefined; expression = pending.pop()) {
+    if (seen.has(expression)) continue;
+    seen.add(expression);
+    answers.messageWork(1);
+    if (LITERALS.has(expression.kind)) literals.push(expression);
+    const steps = new Map<Expression, string>();
+    if (expression.kind === "listLiteral" || expression.kind === "setLiteral")
+      for (const element of expression.elements) steps.set(element, "element");
+    else if (expression.kind === "dictLiteral")
+      for (const entry of expression.entries) steps.set(entry.value, "element");
+    else if (expression.kind === "objectLiteral")
+      for (const property of expression.properties)
+        steps.set(property.value, propertyStep(property.name.name));
+    for (const child of expressionParts(expression)) {
+      parents.set(child, {
+        parent: expression,
+        step: steps.get(child) ?? (expression.kind === "parenthesizedExpression" ? "" : null),
+      });
+      pending.push(child);
+    }
+  }
+  /** The expression that holds `expression` through parentheses, and the step it takes. */
+  const above = (expression: Expression): Parent | undefined => {
+    let up = parents.get(expression);
+    while (up !== undefined && up.step === "") {
+      answers.messageWork(1);
+      up = parents.get(up.parent);
+    }
+    return up;
+  };
+  const isMember = (up: Parent | undefined): up is Parent =>
+    up !== undefined && up.step !== null && LITERALS.has(up.parent.kind);
+  // (each statement's own values, for a literal no expression holds)
+  const holders = new Map<Expression, Statement>();
+  for (const statement of index.statements)
+    for (const value of statementExpressions(statement)) {
+      answers.messageWork(1);
+      holders.set(unwrap(value), statement);
+    }
+  /**
+   * Whether `access`, a member of a literal, reads it without passing its cells on: a property but a dict literal's
+   * `values`, or a call of a method of its receiver's kind that only reads it and gives a scalar or one element.
+   */
+  const reads = (access: Extract<Expression, { kind: "propertyAccessExpression" }>): boolean => {
+    const name = access.property.name;
+    const dict = unwrap(access.object).kind === "dictLiteral";
+    const call = parents.get(access)?.parent;
+    if (call?.kind !== "callExpression" || unwrap(call.callee) !== access)
+      return !dict || dictProperty(name)?.gives !== "values";
+    const method = dict ? dictMethod(name) : listMethod(name);
+    return (
+      method !== undefined &&
+      (dict ? onlyReadsDict(name) : onlyReadsList(name)) &&
+      READ_RESULTS.has(method.result)
+    );
+  };
+  let contracts: Contracts | undefined;
+  /**
+   * The owner of a literal that is no literal's member: a written place it is stored into whole; a `let` no code writes
+   * again (`written`); or its own decision, where only a form below reads it and none keeps or passes it on: a `say`'s
+   * or `save`'s value, an expression statement, an index or member read (`reads`), a comparison, a type test, `${…}`.
+   * Any other literal (a carrier's operand, a loop's collection, a speaker's field) keeps the base's answer.
+   */
+  const ownerOf = (literal: Expression): Owner => {
+    const store = index.storeOf(literal);
+    if (store !== undefined && unwrap(storedValue(store)) === literal) {
+      contracts ??= new Contracts(answers, index, declarations(answers, index));
+      if (contracts.writtenPlace(store)) {
+        const type = contracts.stored(store)?.type ?? null;
+        return type === null ? null : { written: type };
+      }
+      return store.kind === "letStatement" && written !== undefined && !written.lets.has(store)
+        ? { own: true }
+        : null;
+    }
+    const up = above(literal);
+    if (up === undefined) {
+      const statement = holders.get(literal);
+      return store === undefined &&
+        (statement?.kind === "expressionStatement" ||
+          ((statement?.kind === "sayStatement" || statement?.kind === "saveStatement") &&
+            unwrap(statement.value) === literal))
+        ? { own: true }
+        : null;
+    }
+    const parent = up.parent;
+    const fresh =
+      (parent.kind === "indexExpression" && unwrap(parent.object) === literal) ||
+      (parent.kind === "propertyAccessExpression" &&
+        unwrap(parent.object) === literal &&
+        reads(parent)) ||
+      (parent.kind === "binaryExpression" && COMPARING.has(parent.operator)) ||
+      parent.kind === "typeTestExpression" ||
+      parent.kind === "stringLiteral";
+    return fresh ? { own: true } : null;
+  };
+  const ids = new Map(literals.map((literal, id) => [literal, id]));
+  const nodes = literals.map((literal) => nodeOf(answers, index, literal));
+  // (a literal's own decision at each path: a copy of a written union that may hold several members decides nothing,
+  // `decided`; a path nothing else decides is open there, so no cell below it is checked)
+  const decidedCells = new ContractDescriptors<null>(
+    {
+      level: (id, path): LevelProof => {
+        answers.messageWork(1);
+        if (path.length === 0)
+          return {
+            by: "decided",
+            tags: answers.valueAt(nodes[id]!, []).items.map((item) => item.tag),
+            inherited: false,
+            unfinished: false,
+          };
+        const answer = answers.literalCell(nodes[id]!, path);
+        if (answer.kind === "stopped" || answer.kind === "conflict") throw new Unsettled();
+        if (answer.kind === "none" || answer.decided === null)
+          return { by: "undecided", tags: ["unknown"], inherited: false, unfinished: false };
+        const tags = answer.decided ?? answer.tags;
+        return {
+          by: "decided",
+          tags: answer.nullable ? [...tags, "null"] : tags,
+          inherited: false,
+          unfinished: false,
+        };
+      },
+      properties: (id, path) => answers.valueAt(nodes[id]!, path).properties,
+    },
+    () => ({ elements: null, field: () => null, order: (names) => [...names] }),
+    answers.epoch,
+  );
+  const own = (literal: Expression): TypePlan | null => {
+    try {
+      const result = decidedCells.result(ids.get(literal)!, [], null, () => {
+        throw new Unsettled();
+      });
+      return result.state === "complete" ? result.ref : null;
+    } catch (error) {
+      if (!(error instanceof Unsettled)) throw error;
+      return null;
+    }
+  };
+  const members = (type: TypePlan): readonly TypePlan[] =>
+    type.kind === "union" ? type.members : [type];
+  // (each record type's fields by their step, made once a type)
+  const fieldsOf = new Map<TypePlan, Map<string, TypePlan>>();
+  /**
+   * The type one step below `type`, every member that holds that step: `null` where a member leaves it open (an open
+   * collection or record, or a record without that property), or none holds it.
+   */
+  const below = (type: TypePlan, step: string): TypePlan | null => {
+    const parts: TypePlan[] = [];
+    for (const member of members(type)) {
+      answers.messageWork(1);
+      if (member.kind === "list" || member.kind === "set" || member.kind === "dict") {
+        if (step !== "element" || member.element === null) return null;
+        parts.push(member.element);
+      } else if (member.kind === "object") {
+        let fields = fieldsOf.get(member);
+        if (fields === undefined) {
+          answers.messageWork(member.properties.length);
+          fieldsOf.set(
+            member,
+            (fields = new Map(
+              member.properties.map((each) => [propertyStep(each.name), each.type]),
+            )),
+          );
+        }
+        const property = fields.get(step);
+        if (property === undefined) return null;
+        parts.push(property);
+      }
+    }
+    return parts.length === 0
+      ? null
+      : parts.length === 1
+        ? parts[0]!
+        : { kind: "union", members: parts };
+  };
+  const fits = (tag: string, expected: readonly TypePlan[]): boolean =>
+    expected.some(
+      (member) => member.kind === tag || (member.kind === "number" && tag === "integer"),
+    );
+  /**
+   * Whether the value of `expression` is of `type` at each level `type` writes, type tests applied there: `proved`,
+   * `unproved`, or `unmodelled` where a level holds a value the analysis does not model (`unmodelled`).
+   */
+  const proved = (expression: Expression, type: TypePlan): "proved" | "unproved" | "unmodelled" => {
+    const node = nodeOf(answers, index, expression);
+    const levels: { type: TypePlan; path: readonly string[] }[] = [{ type, path: [] }];
+    let answer: "proved" | "unproved" = "proved";
+    for (let next = levels.pop(); next !== undefined; next = levels.pop()) {
+      answers.messageWork(1);
+      const expected = members(next.type);
+      const items = answers.valueContract(node, next.path);
+      if (items.length === 0 && next.path.length === 0) answer = "unproved";
+      for (const item of items) {
+        answers.messageWork(1);
+        if (item.tag === "unknown") {
+          if (unmodelled(item)) return "unmodelled";
+          // (an `unknown` only for a property a record lacks holds nothing: `REASON.missing`)
+          if ((item.reasons & ~REASON.missing) !== 0) answer = "unproved";
+        } else if (item.extOnly === true || (item.tag !== "empty" && !fits(item.tag, expected)))
+          answer = "unproved";
+      }
+      for (const member of expected)
+        if (member.kind === "list" || member.kind === "set" || member.kind === "dict") {
+          if (member.element !== null)
+            levels.push({ type: member.element, path: [...next.path, "element"] });
+        } else if (member.kind === "object")
+          for (const property of member.properties)
+            levels.push({ type: property.type, path: [...next.path, propertyStep(property.name)] });
+    }
+    return answer;
+  };
+  /** Whether a literal is an `askChoice` option, whose elements are each a button's part (V30 §19). */
+  const choiceOption = (literal: Expression): boolean => {
+    const up = above(literal)?.parent;
+    return (
+      up?.kind === "interactionExpression" &&
+      up.interactionKind === "choice" &&
+      up.options.some((option) => unwrap(option.expression) === literal)
+    );
+  };
+  const checks = new Map<Expression, TypeCheckPlan>();
+  /**
+   * Whether a cell of a literal or of one inside it may owe a check (`suspect`: outside data, an untyped parameter's
+   * value, or kinds of more than one family) and whether one holds an `unmodelled` value. Only each cell's own level
+   * is read, so k copies of a k-field record ask no cell's decision (#4636); a part deeper in a cell that is no literal
+   * keeps the base's answer here (a written literal `let`'s record copy is the debts' pass's).
+   */
+  const screen = (literal: Expression): { suspect: boolean; unmodelled: boolean } => {
+    let suspect = false;
+    const cells: Expression[] = [literal];
+    for (let next = cells.pop(); next !== undefined; next = cells.pop()) {
+      answers.messageWork(1);
+      const expression = unwrap(next);
+      if (expression.kind === "listLiteral" || expression.kind === "setLiteral") {
+        for (const element of expression.elements) cells.push(element);
+        continue;
+      }
+      if (expression.kind === "dictLiteral") {
+        for (const entry of expression.entries) cells.push(entry.value);
+        continue;
+      }
+      if (expression.kind === "objectLiteral") {
+        for (const property of expression.properties) cells.push(property.value);
+        continue;
+      }
+      const families = new Set<string>();
+      for (const item of answers.valueAt(nodeOf(answers, index, expression), []).items) {
+        answers.messageWork(1);
+        if (unmodelled(item)) return { suspect: true, unmodelled: true };
+        if (
+          (item.tag === "unknown" && (item.reasons & ~REASON.missing) !== 0) ||
+          item.extOnly === true ||
+          item.untypedParameter === true
+        )
+          suspect = true;
+        else if (item.tag !== "null" && item.tag !== "unknown" && item.tag !== "empty")
+          families.add(item.tag === "integer" ? "number" : item.tag);
+      }
+      if (families.size > 1) suspect = true;
+    }
+    return { suspect, unmodelled: false };
+  };
+  const tops = new Map<Expression, Expression>();
+  for (const top of literals) {
+    answers.messageWork(1);
+    if (isMember(above(top)) || choiceOption(top)) continue;
+    const owner = ownerOf(top);
+    if (owner === null) continue;
+    // (a literal that decides its own type and holds a value the analysis did not model keeps the base's answer: that
+    // value may be what makes a cell optional or wider; a written type decides whatever it holds)
+    const { suspect, unmodelled } = screen(top);
+    if (!suspect || (unmodelled && "own" in owner)) continue;
+    const found: [Expression, TypeCheckPlan][] = [];
+    let left = false;
+    // (each literal by the type its path receives; under a list's, set's or dict's element a type no peer settles
+    // leaves the cells below it as the base has them, under records' fields alone a literal decides its own)
+    const walk: { expression: Expression; type: TypePlan | null; fields: boolean }[] = [
+      { expression: top, type: "written" in owner ? owner.written : null, fields: true },
+    ];
+    for (let next = walk.pop(); next !== undefined; next = walk.pop()) {
+      answers.messageWork(1);
+      const expression = unwrap(next.expression);
+      let type = next.type;
+      if (LITERALS.has(expression.kind)) {
+        if (type === null && next.fields && "own" in owner) type = own(expression);
+        const step = (child: Expression, name: string): void => {
+          walk.push({
+            expression: child,
+            type: type === null ? null : below(type, name),
+            fields: next!.fields && name !== "element",
+          });
+        };
+        if (expression.kind === "listLiteral" || expression.kind === "setLiteral")
+          for (const element of expression.elements) step(element, "element");
+        else if (expression.kind === "dictLiteral")
+          for (const entry of expression.entries) step(entry.value, "element");
+        else if (expression.kind === "objectLiteral")
+          for (const property of expression.properties)
+            step(property.value, propertyStep(property.name.name));
+        continue;
+      }
+      if (
+        type === null ||
+        reserved.has(expression) ||
+        !CARRIED.has(expression.kind) ||
+        // (a load's plan, `storageLoad`, takes no `cellCheck`: plan validation keeps its exact fields)
+        expression.kind === "loadExpression" ||
+        taken.has(expression) ||
+        checks.has(expression) ||
+        answers.valueAt(nodeOf(answers, index, expression), []).items.length === 0
+      )
+        continue;
+      const shown = proved(expression, type);
+      if (shown === "unmodelled" && "own" in owner) {
+        left = true;
+        break;
+      }
+      if (shown !== "proved") found.push([expression, { type, place: "this literal cell" }]);
+    }
+    if (left) continue;
+    for (const [cell, check] of found) {
+      checks.set(cell, check);
+      tops.set(cell, top);
+    }
+  }
+  // (a written literal `let`'s checks, all or none: one is left to the base where the value's check proves no weaker,
+  // or the store's proves the whole stored value, compared once a write; where a weaker one stands at its value or no
+  // check can, the place keeps the base's answer)
+  const places =
+    written === undefined ? [] : new WrittenLiteralLets(answers, index, written.lets).all();
+  const covered = new Map<Store, boolean>();
+  for (const debts of places) {
+    const found: [Expression, TypeCheckPlan, Expression][] = [];
+    let left = false;
+    for (const debt of debts) {
+      answers.messageWork(1);
+      let whole = covered.get(debt.store);
+      if (whole === undefined)
+        covered.set(debt.store, (whole = debt.stored !== null && stored(debt.store, debt.stored)));
+      if (whole) continue;
+      const base = taken.get(debt.value);
+      if (base !== undefined && provesAtLeastAsStrict(base.type, debt.type)) continue;
+      const shown =
+        base !== undefined ||
+        checks.has(debt.value) ||
+        !CARRIED.has(debt.value.kind) ||
+        debt.value.kind === "loadExpression"
+          ? "unmodelled"
+          : proved(debt.value, debt.type);
+      if (shown === "unmodelled") {
+        left = true;
+        break;
+      }
+      if (shown === "proved") continue;
+      const place = debt.value === debt.top ? "the place it is stored in" : "this literal cell";
+      found.push([debt.value, { type: debt.type, place }, debt.top]);
+    }
+    if (left) continue;
+    for (const [value, check, top] of found) {
+      checks.set(value, check);
+      tops.set(value, top);
+    }
+  }
+  for (const [cell, { check }] of reserved) {
+    if (check === null) continue;
+    let top = cell;
+    for (let up = above(top); isMember(up); up = above(top)) top = up.parent;
+    checks.set(cell, check);
+    tops.set(cell, top);
+  }
+  return { checks, warnings: warningsOf(answers, index, parents, checks, tops, reserved) };
+}
+
+/**
+ * One warning for each value a check stands at, none where a checked cell lies inside this one, with the value it reads
+ * where it reads a variable whole (its place) or a host name (its name).
+ */
+function warningsOf(
+  answers: Answers,
+  index: SliceIndex,
+  parents: ReadonlyMap<Expression, Parent>,
+  checks: ReadonlyMap<Expression, TypeCheckPlan>,
+  tops: ReadonlyMap<Expression, Expression>,
+  reserved: ReadonlyMap<Expression, ReservedCell>,
+): LiteralCellRule["warnings"] {
+  const holders = new Map<Expression, Expression[]>();
+  const holding = new Set<Expression>();
+  for (const cell of checks.keys()) {
+    const same: Expression[] = [];
+    for (let up = parents.get(cell); up !== undefined; up = parents.get(up.parent)) {
+      answers.messageWork(1);
+      same.push(up.parent);
+      holding.add(up.parent);
+    }
+    holders.set(cell, same);
+  }
+  const warnings: LiteralCellRule["warnings"][number][] = [];
+  for (const [cell, same] of holders) {
+    if (holding.has(cell)) continue;
+    const value = wholeRead(answers, index, cell);
+    const file = index.fileOf(cell);
+    const type = checks.get(cell)!.type;
+    // (a reserved cell's warning names its value, kind and source; any other keeps the general sentence, ruling 140490)
+    const own = reserved.get(cell);
+    let up = parents.get(cell);
+    while (up?.parent.kind === "parenthesizedExpression") up = parents.get(up.parent);
+    const holder = up?.parent.kind;
+    warnings.push({
+      warning: {
+        class: "warning",
+        kind: "static",
+        code: "TSV041",
+        site: { file, start: cell.span.start.offset, end: cell.span.end.offset },
+        rule: {
+          rule: "literal-cell",
+          name: own !== undefined && cell.kind === "identifier" ? cell.name : null,
+          literal:
+            holder === "setLiteral"
+              ? "set"
+              : holder === "dictLiteral"
+                ? "dict"
+                : holder === "objectLiteral"
+                  ? "object"
+                  : "list",
+          kind: NAMED_KINDS.find((kind) => kind === type.kind) ?? null,
+          host: own?.host ?? null,
+        },
+      },
+      cell,
+      same,
+      top: tops.get(cell)!,
+      value,
+    });
+  }
+  return warnings;
+}
+
+/** The value `expression` reads where it reads a variable whole (by its place) or a host name (by its name), else `null`. */
+export function wholeRead(
+  answers: Answers,
+  index: SliceIndex,
+  expression: Expression,
+): string | null {
+  if (expression.kind !== "identifier") return null;
+  const place = answers.at(nodeOf(answers, index, expression))?.place ?? null;
+  return place === null
+    ? `name ${expression.name}`
+    : place.path.length === 0
+      ? `place ${place.id}`
+      : null;
+}

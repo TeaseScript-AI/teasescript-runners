@@ -1,0 +1,338 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/builtins.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":2.6}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a numeric function gives today's result, with a named argument too, and fails as today's": [
+{"source": "say round(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.6}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":30,"line":1,"column":0},"end":{"offset":34,"line":1,"column":4}}}
+], "changed": {
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say round(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.5}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":30,"line":1,"column":0},"end":{"offset":34,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2.5}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say round(hostValue, decimals: 1), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2.66}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2.7","spans":[],"ending":""}]}],"visibleText":"2.7"},"text":"2.7","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":42,"line":0,"column":42}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":43,"line":1,"column":0},"end":{"offset":47,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":2.66}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say sqrt(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"nine"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"sqrt(...) needs a number, not text (string). Convert the text with the toNumber function.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":19,"line":0,"column":19}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"nine"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"sqrt(...) needs a number, not text (string). Convert the text with the toNumber function.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":19,"line":0,"column":19}}}
+}}
+], "variables": []},
+{"source": "say sqrt(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[9]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"sqrt(...) needs a number, not a list.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":19,"line":0,"column":19}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[9]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"sqrt(...) needs a number, not a list.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":19,"line":0,"column":19}}}
+}}
+], "variables": []}
+],
+"a random function draws once from the session's generator, after its arguments are checked": [
+{"source": "say random(), instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0.00044065131805837154","spans":[],"ending":""}]}],"visibleText":"0.00044065131805837154"},"text":"0.00044065131805837154","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":21,"line":0,"column":21}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":22,"line":1,"column":0},"end":{"offset":26,"line":1,"column":4}}}
+], "changed": {
+"globals": [],
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say chance(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":0.5}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"true","spans":[],"ending":""}]}],"visibleText":"true"},"text":"true","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":30,"line":0,"column":30}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":31,"line":1,"column":0},"end":{"offset":35,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":0.5}],
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say randomInteger(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":1,"end":6,"inclusive":true}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":37,"line":0,"column":37}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":38,"line":1,"column":0},"end":{"offset":42,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":1,"end":6,"inclusive":true}}],
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say randomInteger(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":6}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR040","message":"randomInteger(range) needs a range such as '1..=6', but this is 6.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":28,"line":0,"column":28}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":6}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR040","message":"randomInteger(range) needs a range such as '1..=6', but this is 6.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":28,"line":0,"column":28}}}
+}}
+], "variables": []}
+],
+"a clock function reads the session's time and its capture, and fails without a clock": [
+{"source": "say getTime(), instant\nexit", "fresh": {"seed":7,"globals":{},"temporalContext":{"zone":{"name":"Europe/Amsterdam","initialOffsetSeconds":3600,"transitions":[[1774746000000,7200],[1792890000000,3600]]},"presentation":{"date":"{day}-{month}-{year}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{day}-{month}-{year}, {hour}:{minute}","dateTimeWithSeconds":"{day}-{month}-{year}, {hour}:{minute}:{second}","padDay":false,"padMonth":false,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}},"wallClockMs":1791129600000}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"18:00","spans":[],"ending":""}]}],"visibleText":"18:00"},"text":"18:00","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 3,
+"temporalCaptures": [{"boundaryMs":0,"sinceEventSequence":0,"epochMs":1791129600000,"context":{"zone":{"name":"Europe/Amsterdam","initialOffsetSeconds":3600,"transitions":[[1774746000000,7200],[1792890000000,3600]]},"presentation":{"date":"{day}-{month}-{year}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{day}-{month}-{year}, {hour}:{minute}","dateTimeWithSeconds":"{day}-{month}-{year}, {hour}:{minute}:{second}","padDay":false,"padMonth":false,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say getDate(), instant\nexit", "fresh": {"seed":7,"globals":{},"temporalContext":{"zone":{"name":"Europe/Amsterdam","initialOffsetSeconds":3600,"transitions":[[1774746000000,7200],[1792890000000,3600]]},"presentation":{"date":"{day}-{month}-{year}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{day}-{month}-{year}, {hour}:{minute}","dateTimeWithSeconds":"{day}-{month}-{year}, {hour}:{minute}:{second}","padDay":false,"padMonth":false,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}},"wallClockMs":1791129600000}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"4-10-2026","spans":[],"ending":""}]}],"visibleText":"4-10-2026"},"text":"4-10-2026","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":22,"line":0,"column":22}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 3,
+"temporalCaptures": [{"boundaryMs":0,"sinceEventSequence":0,"epochMs":1791129600000,"context":{"zone":{"name":"Europe/Amsterdam","initialOffsetSeconds":3600,"transitions":[[1774746000000,7200],[1792890000000,3600]]},"presentation":{"date":"{day}-{month}-{year}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{day}-{month}-{year}, {hour}:{minute}","dateTimeWithSeconds":"{day}-{month}-{year}, {hour}:{minute}:{second}","padDay":false,"padMonth":false,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say getTime(), instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR064","message":"getTime() needs the current time, but this Playroom supplied no clock when the session started or continued.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+], "changed": {
+"globals": [],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR064","message":"getTime() needs the current time, but this Playroom supplied no clock when the session started or continued.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":13,"line":0,"column":13}}}
+}}
+], "variables": []}
+],
+"a conversion converts as today's, and its failure's fix names the argument by its label": [
+{"source": "say toNumber(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"2.5"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2.5","spans":[],"ending":""}]}],"visibleText":"2.5"},"text":"2.5","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":32,"line":0,"column":32}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":33,"line":1,"column":0},"end":{"offset":37,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"2.5"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say toString(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":32,"line":0,"column":32}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":33,"line":1,"column":0},"end":{"offset":37,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say toBoolean(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"toBoolean(...) converts text and true or false (boolean), not the number 1. Compare the number instead, such as '(hostValue != 0)'.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR058","message":"toBoolean(...) converts text and true or false (boolean), not the number 1. Compare the number instead, such as '(hostValue != 0)'.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":24,"line":0,"column":24}}}
+}}
+], "variables": []},
+{"source": "say toNumber(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"x"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"toNumber(...) cannot convert text (string) \"x\" to a number. The text must be a number such as 2.5 or -3. Give a fallback with 'default:' if the value may not convert.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":23,"line":0,"column":23}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"x"}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR058","message":"toNumber(...) cannot convert text (string) \"x\" to a number. The text must be a number such as 2.5 or -3. Give a fallback with 'default:' if the value may not convert.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":23,"line":0,"column":23}}}
+}}
+], "variables": []}
+],
+"hashText and script give today's values and fail on what is no text": [
+{"source": "say hashText(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"abc"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","spans":[],"ending":""}]}],"visibleText":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"text":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":32,"line":0,"column":32}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":33,"line":1,"column":0},"end":{"offset":37,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"abc"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say script(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"main.tease"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"script(\"main.tease\")","spans":[],"ending":""}]}],"visibleText":"script(\"main.tease\")"},"text":"script(\"main.tease\")","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":30,"line":0,"column":30}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":31,"line":1,"column":0},"end":{"offset":35,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"main.tease"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say hashText(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"hashText(...) hashes text (string), not a whole number (integer).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":23,"line":0,"column":23}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"hashText(...) hashes text (string), not a whole number (integer).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":23,"line":0,"column":23}}}
+}}
+], "variables": []},
+{"source": "say script(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"script(...) takes the file path as text (string), not a whole number (integer).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":21,"line":0,"column":21}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR058","message":"script(...) takes the file path as text (string), not a whole number (integer).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":21,"line":0,"column":21}}}
+}}
+], "variables": []}
+],
+"a list function gives today's result and fails as today's": [
+{"source": "say sum(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[3,1,2]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"6","spans":[],"ending":""}]}],"visibleText":"6"},"text":"6","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":32,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[3,1,2]}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say max(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[3,1,2]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":27,"line":0,"column":27}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":32,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[3,1,2]}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say percentile(hostValue, 50), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[3,1,2]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"2","spans":[],"ending":""}]}],"visibleText":"2"},"text":"2","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":38,"line":0,"column":38}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":39,"line":1,"column":0},"end":{"offset":43,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[3,1,2]}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say average(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR018","message":"average(...) of an empty list has no result. Check that the list's length is above 0 first.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":22,"line":0,"column":22}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR018","message":"average(...) of an empty list has no result. Check that the list's length is above 0 first.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":22,"line":0,"column":22}}}
+}}
+], "variables": []},
+{"source": "say sum(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["a"]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"sum(...) needs numbers, durations, or angles, not text (string).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":18,"line":0,"column":18}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":["a"]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"sum(...) needs numbers, durations, or angles, not text (string).","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":18,"line":0,"column":18}}}
+}}
+], "variables": []}
+],
+"randomWeighted draws once from the session's generator, and fails as today's": [
+{"source": "say randomWeighted(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"dict","entries":[{"key":"x","value":3},{"key":"y","value":0},{"key":"z","value":1}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"x","spans":[],"ending":""}]}],"visibleText":"x"},"text":"x","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":38,"line":0,"column":38}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":39,"line":1,"column":0},"end":{"offset":43,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"dict","entries":[{"key":"x","value":3},{"key":"y","value":0},{"key":"z","value":1}]}}],
+"rng": {"algorithm":"xorshift32-v1","state":1892583},
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say randomWeighted(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"dict","entries":[{"key":"x","value":-1}]}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR039","message":"randomWeighted(...) needs weights of at least 0, not -1.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":29,"line":0,"column":29}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"dict","entries":[{"key":"x","value":-1}]}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR039","message":"randomWeighted(...) needs weights of at least 0, not -1.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":29,"line":0,"column":29}}}
+}}
+], "variables": []}
+],
+"toJson with files: false writes a value as today's and refuses what JSON cannot hold": [
+{"source": "say toJson(hostValue, files: false), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1,"two",null]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1,\"two\",null]","spans":[],"ending":""}]}],"visibleText":"[1,\"two\",null]"},"text":"[1,\"two\",null]","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":44,"line":0,"column":44}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":49,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1,"two",null]}}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say toJson(hostValue, files: false), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"range","start":1,"end":3,"inclusive":true}}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"toJson(...) cannot write a range, which has no JSON form. Write plain values, such as text, numbers, lists, or dicts, instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":35,"line":0,"column":35}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"range","start":1,"end":3,"inclusive":true}}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"toJson(...) cannot write a range, which has no JSON form. Write plain values, such as text, numbers, lists, or dicts, instead.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":35,"line":0,"column":35}}}
+}}
+], "variables": []}
+],
+"escapeMarkup escapes as today's and refuses what is no text": [
+{"source": "say escapeMarkup(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"*bold* [x]"}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"*bold* [x]","spans":[],"ending":""}]}],"visibleText":"*bold* [x]"},"text":"*bold* [x]","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":36,"line":0,"column":36}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":37,"line":1,"column":0},"end":{"offset":41,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":"*bold* [x]"}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "say escapeMarkup(hostValue), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":3}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSV043","message":"escapeMarkup(...) takes text (string), not a whole number (integer). Convert the value with the toString function first.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":27,"line":0,"column":27}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":3}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSV043","message":"escapeMarkup(...) takes text (string), not a whole number (integer). Convert the value with the toString function first.","path":"main.tease","span":{"start":{"offset":4,"line":0,"column":4},"end":{"offset":27,"line":0,"column":27}}}
+}}
+], "variables": []}
+]
+}
+}

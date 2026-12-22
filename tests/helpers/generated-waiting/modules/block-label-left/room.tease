@@ -1,0 +1,4 @@
+let r = timer async 10 s
+say "room", instant
+call "hall.tease"
+end

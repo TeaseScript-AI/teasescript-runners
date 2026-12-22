@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- resizes-content counts only in the top page, so the page that frames the Playroom sets it as the Playroom's
+         own page does (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <link rel="icon" href="data:," />
+    <title>TeaseScript Playroom</title>
+    <style>
+      /* The hallway's colours, which a dialog over it takes too (92775 on #5853): its own accent is the Playroom's
+         default (player/vue/src/shell/usePlayerTheme.ts). */
+      :root {
+        --hallway-canvas: light-dark(#f6f5f4, #18171a);
+        --hallway-text: light-dark(#1d1b20, #ecebee);
+        --hallway-muted: light-dark(#5f5b66, #aaa6b0);
+        --hallway-card: light-dark(#ffffff, #232127);
+        --hallway-card-border: light-dark(#d9d6dc, #3a3740);
+        --hallway-control: light-dark(#efedf1, #2e2b33);
+        --hallway-control-border: light-dark(#b9b5bf, #4a4651);
+        --hallway-accent: light-dark(oklch(0.59208 0.19138 11.08), oklch(0.52227 0.23546 264.72));
+      }
+      /* While a dialog shows over the hallway (dialogs.ts), its theme's tokens point at those colours: the !important
+         outranks the theme the dialog writes on the root's own style. */
+      :root[data-dialog-over="hallway"] {
+        --theme-text-primary: var(--hallway-text) !important;
+        --theme-text-secondary: var(--hallway-muted) !important;
+        --theme-surface-floating: var(--hallway-card) !important;
+        --theme-surface-chrome: var(--hallway-canvas) !important;
+        --theme-border-floating: var(--hallway-card-border) !important;
+        --theme-border-subtle: var(--hallway-card-border) !important;
+        --theme-surface-control: var(--hallway-control) !important;
+        --theme-surface-raised: var(--hallway-control) !important;
+        --theme-accent-solid: var(--hallway-accent) !important;
+        --theme-focus-ring: var(--hallway-text) !important;
+      }
+      :root[data-dialog-over="hallway"] [data-button][data-variant="outline"] {
+        border-color: var(--hallway-control-border);
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        color-scheme: light dark;
+        background: var(--hallway-canvas);
+        color: var(--hallway-text);
+      }
+      iframe {
+        display: block;
+        border: 0;
+        width: 100%;
+        height: 100%;
+      }
+      /* A room shows only once it is ready (ownership.ts): until then the hallway's waiting state stands over it. */
+      iframe[data-room="opening"] {
+        visibility: hidden;
+      }
+      /* The hallway (hallway.ts): one column, the Tease's title, "by" its author, then its choices or what stops them. */
+      .hallway {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        box-sizing: border-box;
+        overflow-y: auto;
+        /* Tab's scroll to a control at the bottom edge shows its focus outline whole. */
+        scroll-padding-block-end: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 22vh 1rem 2rem;
+        background: var(--hallway-canvas);
+        text-align: center;
+      }
+      .hallway[hidden] {
+        display: none;
+      }
+      /* The room's stylesheet, which the parent's dialogs load at the first one (dialogs.ts) and which stays, resets
+         properties the hallway never set; the hallway keeps the browser's own, as before (#6251). The list is measured:
+         every computed property, before and after a dialog (the hosted smoke and #6254's probe). */
+      .hallway,
+      .tab-status {
+        line-height: normal;
+        tab-size: initial;
+        -webkit-text-size-adjust: initial;
+        text-size-adjust: initial;
+        -webkit-tap-highlight-color: initial;
+        border-style: revert;
+        border-color: revert;
+      }
+      .hallway::before,
+      .hallway::after,
+      .hallway *,
+      .hallway *::before,
+      .hallway *::after,
+      .tab-status,
+      .tab-status::before,
+      .tab-status::after {
+        box-sizing: revert;
+        border-style: revert;
+        border-color: revert;
+      }
+      .hallway button {
+        appearance: revert;
+      }
+      .hallway ol,
+      .hallway ul {
+        list-style: revert;
+      }
+      .hallway h1 {
+        max-width: 36rem;
+        margin: 0;
+        font-size: 1.875rem;
+        line-height: 1.2;
+        font-weight: 600;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+      .hallway-author {
+        max-width: 36rem;
+        margin: 0.5rem 0 0;
+        font-size: 1.125rem;
+        color: var(--hallway-muted);
+        overflow-wrap: anywhere;
+      }
+      .hallway-choices {
+        width: 100%;
+        max-width: 36rem;
+        margin-top: 3rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+      }
+      .hallway-buttons {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+        width: 100%;
+        max-width: 16rem;
+      }
+      /* Where the host offers Debug: the Playroom's and the Debug room's groups, side by side where both fit, one above
+         the other where not, under the one group's spacing (owner, 97671 on #6097). */
+      .hallway-rooms {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 2rem;
+        width: 100%;
+      }
+      .hallway-room {
+        flex: 1 1 14rem;
+        max-width: 16rem;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+      }
+      .hallway-room > h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .hallway button {
+        min-height: 44px;
+        padding: 8px 16px;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        border-radius: 9px;
+        border: 1px solid var(--hallway-control-border);
+        background: var(--hallway-control);
+        color: inherit;
+        /* As in the Playroom (player/vue/src/style.css): a held finger selects no label (#7906). The prefixed name is for
+           older Safari: the build adds it to the Playroom's stylesheet, not to this page's own. */
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* The one primary action, in the hallway's accent. */
+      .hallway button.primary {
+        border-color: transparent;
+        background: var(--hallway-accent);
+        color: #ffffff;
+      }
+      /* The Playroom's entry is the one filled: the Debug room's stands out from its group by its surface alone. */
+      .hallway button.primary[data-hallway-room="debug"] {
+        border-color: light-dark(#b9b5bf, #4a4651);
+        background: light-dark(#ffffff, #3a3740);
+        color: inherit;
+      }
+      .hallway button.primary[data-hallway-room="debug"]:focus-visible {
+        outline-color: currentColor;
+      }
+      /* As the Playroom's focus ring: the primary text colour (player/theme/palette.ts). */
+      .hallway button:focus-visible,
+      .hallway summary:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+      .hallway button.primary:focus-visible {
+        outline-color: var(--hallway-text);
+      }
+      .hallway button[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      /* A card of the tabs, or what stops the way in: under the title, in the choices' place. */
+      .tab-message,
+      .hallway-notice {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 1.25rem;
+        border: 1px solid var(--hallway-card-border);
+        border-radius: 0.75rem;
+        background: var(--hallway-card);
+        text-align: start;
+      }
+      .tab-message[hidden] {
+        display: none;
+      }
+      .tab-message-action:empty {
+        display: none;
+      }
+      .tab-message:focus {
+        outline: none;
+      }
+      .tab-message h2,
+      .hallway-notice h1,
+      .hallway-notice h2,
+      .hallway-notice h3 {
+        margin: 0 0 0.25rem;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .tab-message p,
+      .hallway-notice p {
+        margin: 0 0 1rem;
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      /* The unread card's waiting words take its words' place (92775 on #5853, point 7). */
+      .tab-message[data-tab-view="unread"] p {
+        display: grid;
+      }
+      .tab-message[data-tab-view="unread"] p > span {
+        grid-area: 1 / 1;
+      }
+      .tab-message-waiting {
+        visibility: hidden;
+      }
+      /* A notice's text sits on its Technical details as on its heading. */
+      .hallway-notice p:has(+ details) {
+        margin-bottom: 0;
+      }
+      /* A card or notice ends at its text; a card's action stands under it (owner, 94397 on #5853). */
+      .tab-message p:last-child,
+      .hallway-notice p:last-child {
+        margin-bottom: 0;
+      }
+      .hallway-notice details {
+        font-size: 0.875rem;
+      }
+      .hallway-notice summary,
+      .hallway-saved summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        list-style: none;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      /* A disclosure's mark, as the Playroom's own Technical details have one: it turns as the details open. */
+      .hallway-notice summary::-webkit-details-marker,
+      .hallway-saved summary::-webkit-details-marker {
+        display: none;
+      }
+      .hallway-notice summary::before,
+      .hallway-saved summary::before {
+        content: "";
+        width: 0.4rem;
+        height: 0.4rem;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(-45deg);
+        transition: transform 0.15s;
+      }
+      .hallway-notice details[open] > summary::before,
+      .hallway-saved[open] > summary::before {
+        transform: rotate(45deg);
+      }
+      /* "Saved data" under the choices (92775 on #5853): a quiet entry, its actions in a row. */
+      .hallway-saved {
+        margin-top: 1.5rem;
+        font-size: 0.875rem;
+      }
+      .hallway-saved summary {
+        display: inline-flex;
+        padding: 0 0.75rem;
+        color: var(--hallway-muted);
+      }
+      .hallway-saved-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+      }
+      .hallway-notice ol {
+        margin: 0;
+        padding-inline-start: 1.25rem;
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      /* A passing state: the page's waiting state in the choices' place, without words (the status region has them). */
+      .hallway[data-waiting] .hallway-choices::after {
+        content: "";
+        width: 1.5rem;
+        height: 1.5rem;
+        box-sizing: border-box;
+        border: 2px solid var(--hallway-card-border);
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: hallway-waiting 0.9s linear infinite;
+      }
+      @keyframes hallway-waiting {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hallway[data-waiting] .hallway-choices::after {
+          animation: none;
+        }
+        .hallway-notice summary::before,
+        .hallway-saved summary::before {
+          transition: none;
+        }
+      }
+      .tab-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/parent/main.ts"></script>
+  </body>
+</html>

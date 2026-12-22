@@ -1,0 +1,7 @@
+speaker dom {}
+let h = "hint"
+let t = timer async 1 s {
+    wait 300 ms
+}
+let a = askText as dom("Question?", hint: h)
+exit

@@ -1,0 +1,51 @@
+{
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/say-rollback.test.js, after a build","commit":"42b5bf0f495148c2af288cc8e92d5e84d16b290e","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":{"kind":"list","items":[1]}},{"name":"hostOther","value":{"kind":"list","items":[{"kind":"list","items":["a"]}]}},{"name":"hostPacing","value":"bad"}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"tests": {
+"a say that fails leaves a global its text changed as today's": [
+{"source": "say hostValue.add(2), hostPacing\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":"bad"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"bad\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":32,"line":0,"column":32}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"bad\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":32,"line":0,"column":32}}}
+}}
+], "variables": []}
+],
+"a say that fails leaves a global its pacing changed as today's": [
+{"source": "say hostOther, hostValue.add(2)\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is null. Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1]}},{"name":"hostOther","value":{"kind":"list","items":[{"kind":"list","items":["a"]}]}},{"name":"hostPacing","value":1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is null. Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}}
+}}
+], "variables": []}
+],
+"a say that fails leaves a global a call's argument changed as today's": [
+{"source": "say toString(hostValue.add(2)), hostPacing\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":"bad"}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"bad\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":42,"line":0,"column":42}}}
+], "changed": {
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is text (string) \"bad\". Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":42,"line":0,"column":42}}}
+}}
+], "variables": []}
+],
+"a say that succeeds keeps the change its text made, as today's": [
+{"source": "say hostValue.add(2), instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":1}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"null","spans":[],"ending":""}]}],"visibleText":"null"},"text":"null","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":29,"line":0,"column":29}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":30,"line":1,"column":0},"end":{"offset":34,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1,2]}},{"name":"hostOther","value":{"kind":"list","items":[{"kind":"list","items":["a"]}]}},{"name":"hostPacing","value":1}],
+"nextEventSequence": 3,
+"status": "halted"
+}}
+], "variables": []}
+]
+}
+}

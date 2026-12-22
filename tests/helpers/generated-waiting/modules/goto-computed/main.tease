@@ -1,0 +1,14 @@
+global visits = 0
+visits = visits + 1
+function pickRoom(count) {
+    wait 1 s
+    return hostThing(count)
+}
+if visits > 1 {
+    exit
+}
+let next = pickRoom(visits)
+if next == "as text" {
+    goto (next)
+}
+goto script(next)

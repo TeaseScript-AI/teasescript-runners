@@ -1,0 +1,12 @@
+function inner(word) {
+  wait 500 ms
+  return word + "."
+}
+function outer(word) {
+  let m = inner(word + "a")
+  return inner(m)
+}
+let x = outer("x")
+say x, instant
+wait 1 s
+exit

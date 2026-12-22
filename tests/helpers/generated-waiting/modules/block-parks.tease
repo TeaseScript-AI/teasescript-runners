@@ -1,0 +1,13 @@
+let n = 0
+let beat = timer(duration: 1 s, async: true, repeat: true) {
+    n += 1
+    wait 1500 ms
+    say "beat ${n}", instant
+}
+let stopper = timer async 5 s {
+    beat.stop()
+}
+say "Read me while the beat goes on."
+wait 4 s
+say "after ${n}", instant
+exit

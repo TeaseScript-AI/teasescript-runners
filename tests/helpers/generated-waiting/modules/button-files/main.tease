@@ -1,0 +1,10 @@
+let n = showPermanentButton "main N" {
+    say "N ran", instant
+}
+let p = showPermanentButton "main P", persist: true {
+    say "P ran", instant
+}
+call "side.tease"
+say "back", instant
+wait 1 s
+goto "next.tease"

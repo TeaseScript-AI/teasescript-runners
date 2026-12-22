@@ -1,0 +1,1048 @@
+// The landing replay of an integration list (`docs/DEVELOPMENT-WORKFLOW.md`, "Merge") for the landing builder: its
+// submission, its reading against the changes' own replays, and the cleanup after the landing, or of a voided replay
+// before it. Synopses in `tools/compiler-replay.mjs`; the folder (`--out`) keeps `landing-replay.json`, the record of
+// each submission.
+//
+// `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip; refused (2) unless `sx-fill
+// baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the record already holds the
+// prefix or the remote already has its branch (`--campaign` names another). It runs from a checkout whose
+// `tests/families/` is the batch's, which `submit --baseline` reads (`familiesDiffer`): a checkout of `main` where the
+// batch changes nothing there, else of the batch's tree, which `assemble` builds again on the same `main` under another
+// commit. From any other it is refused (2) before it pushes, `--dry` too, and prints the commands that make that
+// checkout from the batch it built and run it there (#7079). The
+// prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
+// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped` (capped: up to 256, none of
+// copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the rest,
+// `docs/testing/`) under the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
+// `<prefix>-evidence`. A step that fails while `sx-job status` lists no job of `<prefix>-*`
+// records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
+// submitted again; one that fails with a job queued, or the queue unread, stays recorded. LIST gets "adopt"
+// `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
+// `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
+// can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
+// command's waits share those 55 minutes. `--dry`: submit's and evidence's `--dry`, nothing pushed or written.
+//
+// `landing-read`: refused (3) while a job of the last submission has not ended. Collects it, and each `--ledger` (a
+// change's own replay, collected again, or its saved `collect --json`) and `--packages-ledger` (`evidence-report`'s)
+// the same way, into the folder, and writes `reading.txt`, which it prints, and `reading.json`; its second line names a
+// capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
+// then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282). A change given a
+// `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
+// where that cannot be read, or its ledger is a saved file, the first line says that no packages ledger was read for
+// it. Without `CASES_JSON` it reads the cases file the submission recorded, checked by its digest. The remainder comes
+// first: what no ledger can hold (a changed cases digest, a failed job, a part run short, a run's exceptions,
+// unanswered, uncompared or uncharged sources, sources cut by memory on both sides (#5561), each unparsed one but those
+// this checkout's generators of its area name (`meantUnparsed`, a note), stalls, unread records or facts, a source a tree threw on or failed or skipped in its
+// facts, an aside row apart, packages evidence not whole), each differing source no ledger
+// names, by part and class, one a ledger names under another class, each package line no packages ledger names, and
+// each change given no ledger. A source is its part and place (`rowPlace`): identities only, never source text. A
+// source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
+// name, in its part, is in the same class: a builder's replay runs sizes up to 256 unless `--full-sizes`, a landing
+// replay before #5829 every size (#5429). A ledger's area place recorded before its generator was renamed is read under its id, as
+// `tests/families/renamed.json` maps it (`verifiedRenames`; a map that is no closed set is refused, exit 2; #5556).
+// A job that failed is in the remainder unless another attempt of its shard stands (`rerun-shard`, read by `collect`),
+// which a note names. A shard whose standing attempt failed, or with none standing, gets one `rerun-shard` command, of
+// that attempt or else its last, so that `collect` can read the shard once that rerun stands. The safety net that
+// leaves a landing shard's source uncharged on a loaded worker, twice where the runner ran it once more (#5429), cannot
+// be widened there (`run.mjs --store` runs at the runner's defaults) nor its shard moved (the base baseline's PLAN
+// shards it), so the rerun is the way (#5291). The cases the replay's plan leaves out of a store (`leftOut`), which
+// its head ran none of, are named apart as not compared by this landing (#5561).
+// Exit 0 with no remainder, 1 with one.
+//
+// `landing-cleanup`: once main holds the commit the last change's "Landed in #M as <commit>" names, deletes on the
+// forge each recorded replay branch at its batch with no open pull request on it, after bundling what main lacks into
+// LANDING_SALVAGE (~/work/salvage); and in the clone `integration.mjs cleanup` names (LANDING_CLONE) each change's
+// branch it leaves, at the landed head, while refs/pull/N/head holds that head and no worktree is on it. Deletions are
+// logged as `integration.mjs` logs its own. Each item is done, already, left (why) or failed; then the landed commit
+// and its `sx-fill key`. With `--voided <prefix>`, each a recorded replay that is voided (its list assembled again on a
+// newer main) or whose submit failed, it needs no landing and does the replay branch step for those replays alone,
+// and nothing for the other replays or the clone; without it, before the landing, it refuses. Exit 1 when an item
+// failed. `--dry`: what it would do. It needs no `CASES_JSON`.
+//
+// Exit 2: a usage error or a refusal.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import { ROOT, Usage, casesFile, quoted, usage } from "./common.mjs";
+import { cappedText, dailyLines } from "./collect.mjs";
+import { familiesDiffer } from "./submit.mjs";
+import {
+  generatorFolders,
+  generatorsOf,
+  placeOf,
+  renamedPlace,
+  verifiedRenames,
+} from "../../tests/families/sources.mjs";
+import { LANDED_COMMENT, forgeFromEnvironment, forgeList, forgeRequest } from "../issues/forge.mjs";
+import { cleanupPlaces, logDeleted, sxFill, worktreesOf } from "../issues/landing-steps.mjs";
+
+const REPLAY = path.join(ROOT, "tools", "compiler-replay.mjs");
+const INTEGRATION = path.join(ROOT, "tools", "issues", "integration.mjs");
+const RECORD = "landing-replay.json";
+/** The printed wait's bound, the queue's most for one wait (`sx-job --help`, `sx-job wait`). */
+const WAIT_MAX = "55m";
+/** The states `sx-job status` gives a job that has ended. */
+const ENDED = ["done", "failed", "cancelled"];
+/** A group of the reading that `some` lists names this many identities at most, and its count; unparsed ones all. */
+const SHOWN = 12;
+
+/** The processes, forge and output a step uses: tests replace them. */
+function context(env = process.env) {
+  return {
+    env,
+    cwd: process.cwd(),
+    root: ROOT,
+    families: path.join(ROOT, "tests", "families"),
+    out: process.stdout,
+    fetch: globalThis.fetch,
+    run: (command, args, runEnv = env) =>
+      spawnSync(command, args, { env: runEnv, encoding: "utf8", maxBuffer: 1 << 28 }),
+  };
+}
+
+const node = (ctx, script, args) => ctx.run(process.execPath, [script, ...args], ctx.env);
+
+function git(ctx, args) {
+  const ran = ctx.run("git", ["-C", ctx.cwd, ...args]);
+  if (ran.status !== 0)
+    throw new Error(`git ${args[0]}: ${(ran.stderr || ran.error?.message || "").trim()}`);
+  return ran.stdout.trim();
+}
+
+const ancestor = (ctx, commit, of) =>
+  ctx.run("git", ["-C", ctx.cwd, "merge-base", "--is-ancestor", commit, of]).status === 0;
+
+/** The SHA `ref` has on `remote`, or undefined. */
+const remoteAt = (ctx, remote, ref) =>
+  git(ctx, ["ls-remote", remote, ref])
+    .split("\n")
+    .find((line) => line.endsWith(`\t${ref}`))
+    ?.split("\t")[0];
+
+function readJson(file, what) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new Usage(`${what} ${file}: ${error.message}`);
+  }
+}
+
+function readList(file) {
+  const list = readJson(file, "LIST");
+  if (typeof list?.branch !== "string" || !Array.isArray(list.changes) || list.changes.length === 0)
+    throw new Usage(`LIST ${file}: no "branch" or no "changes"`);
+  return list;
+}
+
+const recordFile = (folder) => path.join(folder, RECORD);
+
+function readRecord(folder) {
+  const record = readJson(recordFile(folder), "no landing replay recorded:");
+  if (!Array.isArray(record.replays) || record.replays.length === 0)
+    throw new Usage(`${recordFile(folder)} records no replay`);
+  return record;
+}
+
+const digestOf = (file) => {
+  try {
+    return createHash("sha256").update(readFileSync(file)).digest("hex");
+  } catch (error) {
+    throw new Usage(`CASES_JSON ${file}: ${error.message}`);
+  }
+};
+
+const lastLines = (text, n = 3) => text.trim().split("\n").slice(-n).join("\n");
+
+function forgeOf(env) {
+  try {
+    return forgeFromEnvironment(env);
+  } catch (error) {
+    throw new Usage(error.message);
+  }
+}
+
+/** Whether `sx-job status` lists no job of `<prefix>-*`: false where its list cannot be read. */
+function queuedNone(ctx, prefix) {
+  const status = ctx.run(ctx.env.SX_JOB || "sx-job", [
+    "status",
+    "--campaign",
+    `${prefix}-*`,
+    "--json",
+    "--fields",
+    "id",
+  ]);
+  try {
+    const jobs = JSON.parse(status.stdout);
+    return Array.isArray(jobs) && jobs.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** `branch sha` added to the deletion log `log`: undefined, or why it was not. */
+function unlogged(log, branch, sha) {
+  try {
+    logDeleted(log, branch, sha);
+    return undefined;
+  } catch (error) {
+    return `${branch} ${sha} not logged in ${log}: ${error.message}`;
+  }
+}
+
+/** `branch` deleted on `remote` while its tip is `tip`, throwing where git refuses, then logged: `unlogged`'s answer. */
+function deleteBranch(ctx, remote, branch, tip, log) {
+  git(ctx, [
+    "push",
+    "-q",
+    `--force-with-lease=refs/heads/${branch}:${tip}`,
+    remote,
+    `:refs/heads/${branch}`,
+  ]);
+  return unlogged(log, branch, tip);
+}
+
+export function landingSubmit({ positional: [list], options }, ctx = context()) {
+  if (list === undefined || options.owner === undefined || options.out === undefined)
+    throw usage("landing-submit");
+  const cases = casesFile(ctx.env);
+  const digest = digestOf(cases);
+  const listed = readList(list);
+  const remote = options.remote ?? "origin";
+  const dry = options.dry === true;
+  const file = recordFile(options.out);
+  const record = existsSync(file)
+    ? readRecord(options.out)
+    : { list: path.resolve(list), owner: options.owner, remote, replays: [] };
+  if (record.list !== path.resolve(list) || record.owner !== options.owner)
+    throw new Usage(
+      `${file} records list ${record.list} under owner ${record.owner}: use another --out`,
+    );
+
+  const assembled = node(ctx, INTEGRATION, ["assemble", list, "--local", "--remote", remote]);
+  const built = /^([0-9a-f]{40}) on main ([0-9a-f]{40}),/u.exec(assembled.stdout ?? "");
+  if (assembled.status !== 0 || built === null) {
+    ctx.out.write(`${assembled.stdout ?? ""}${assembled.stderr ?? ""}`);
+    ctx.out.write("stopped: assemble --local built no batch\n");
+    return assembled.status === 2 ? 2 : 1;
+  }
+  const [, batch, main] = built;
+  ctx.out.write(`batch ${batch} on main ${main}\n`);
+  const stored = sxFill(ctx.env, ["baseline-status", main, "--capped"]);
+  if (stored.status !== 0 || !/: complete\b/u.test(stored.said.split("\n").at(-1))) {
+    ctx.out.write(
+      `refused: main's stored baseline is not complete:\n    ${stored.said}\n` +
+        `wait for it with this one command, then run landing-submit again: sx-fill wait ${main} --capped\n`,
+    );
+    return 2;
+  }
+  const prefix =
+    options.campaign ??
+    `${listed.branch.replace(/^integration\//u, "").replaceAll("/", "-")}-${main.slice(0, 10)}`;
+  if (record.replays.some((replay) => replay.prefix === prefix)) {
+    ctx.out.write(`refused: ${file} already holds a replay ${prefix}: name another --campaign\n`);
+    return 2;
+  }
+  // (a failed step deletes only a branch this run created)
+  const there = remoteAt(ctx, remote, `refs/heads/replay/${prefix}`);
+  if (there !== undefined) {
+    ctx.out.write(
+      `refused: ${remote} already has replay/${prefix} at ${there}: name another --campaign, or remove it ` +
+        `with landing-cleanup <the folder that recorded it> --voided ${prefix}\n`,
+    );
+    return 2;
+  }
+  const differs = familiesDiffer(batch, ctx.root);
+  if (differs !== undefined) {
+    ctx.out.write(refusedCheckout(ctx, { list, options, cases, batch, main, prefix, differs }));
+    return 2;
+  }
+  const replay = {
+    main,
+    batch,
+    prefix,
+    evidence: options.packages === undefined ? null : `${prefix}-evidence`,
+    branch: `replay/${prefix}`,
+    cases,
+    digest,
+    at: new Date().toISOString(),
+  };
+  // (the log of a branch a failed step deletes again; `assemble` above needs the forge's settings too)
+  const log = dry ? undefined : cleanupPlaces(ctx.env, forgeOf(ctx.env).repository).log;
+  if (dry) ctx.out.write(`would push ${replay.branch} at ${batch}\n`);
+  else {
+    git(ctx, [
+      "push",
+      "-q",
+      `--force-with-lease=refs/heads/${replay.branch}:`,
+      remote,
+      `${batch}:refs/heads/${replay.branch}`,
+    ]);
+    record.replays.push(replay);
+    mkdirSync(options.out, { recursive: true });
+    writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+    ctx.out.write(`pushed ${replay.branch}; recorded in ${file}\n`);
+  }
+  const queue = [
+    [
+      "submit",
+      [
+        "submit",
+        main,
+        batch,
+        "--owner",
+        options.owner,
+        "--campaign",
+        prefix,
+        "--baseline",
+        "--store",
+        "--capped",
+      ],
+    ],
+    ...(replay.evidence === null
+      ? []
+      : [
+          [
+            "evidence",
+            [
+              "evidence",
+              main,
+              batch,
+              "--owner",
+              options.owner,
+              "--campaign",
+              replay.evidence,
+              "--areas",
+              "",
+              ...options.packages.flatMap((folder) => ["--packages", folder]),
+            ],
+          ],
+        ]),
+  ];
+  for (const [step, args] of queue) {
+    const ran = node(ctx, REPLAY, [...args, ...(dry ? ["--dry"] : [])]);
+    const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
+    if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
+    ctx.out.write(`${step} exit ${ran.status}:\n${lastLines(said)}\n`);
+    if (ran.status !== 0) {
+      ctx.out.write(`stopped at ${step}\n`);
+      if (!dry) unrecord(ctx, { remote, folder: options.out, file, record, replay, log });
+      return ran.status === 2 ? 2 : 1;
+    }
+  }
+  if (dry) {
+    ctx.out.write(
+      `would set LIST's "adopt" to ${prefix}-* and its last change's "replayed" to ${batch}\n`,
+    );
+    return 0;
+  }
+  // (read again, so that a field another tool added meanwhile stays)
+  const raw = readList(list);
+  raw.adopt = `${prefix}-*`;
+  raw.changes.at(-1).replayed = batch;
+  writeFileSync(list, `${JSON.stringify(raw, null, 2)}\n`);
+  ctx.out.write(
+    `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
+      `wait, as a background command with a timeout over an hour: sx-job wait --campaign '${prefix}-*' --passive ` +
+      `--max ${WAIT_MAX}\n` +
+      `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
+  );
+  return 0;
+}
+
+/**
+ * The refusal of a checkout whose `tests/families/` is not the batch's: the commands that make a checkout of the batch,
+ * beside this one, and run this submission there again.
+ */
+function refusedCheckout(ctx, { list, options, cases, batch, main, prefix, differs }) {
+  const word = (text) => (/^[\w@%+=:,./-]+$/u.test(text) ? text : quoted(text));
+  const there = path.join(path.dirname(path.resolve(ctx.root)), `replay-${prefix}`);
+  const again = [
+    "node",
+    "tools/compiler-replay.mjs",
+    "landing-submit",
+    path.resolve(list),
+    "--owner",
+    options.owner,
+    "--out",
+    path.resolve(options.out),
+    ...(options.packages ?? []).flatMap((folder) => ["--packages", path.resolve(folder)]),
+    ...(options.campaign === undefined ? [] : ["--campaign", options.campaign]),
+    ...(options.remote === undefined ? [] : ["--remote", options.remote]),
+    ...(options.dry === true ? ["--dry"] : []),
+  ];
+  return (
+    `refused: this checkout's tests/families/ is not the batch's (${differs}), and the replay's submit reads it ` +
+    `here; nothing pushed. Run it from a checkout of the batch's tree, which assemble builds again on main ` +
+    `${main.slice(0, 10)}:\n` +
+    `    git worktree add --detach ${word(there)} ${batch}\n` +
+    `    install-worktree ${word(there)}\n` +
+    `    cd ${word(there)} && CASES_JSON=${word(path.resolve(cases))} ${again.map(word).join(" ")}\n`
+  );
+}
+
+/** A failed submission's undoing, where the queue holds none of its jobs: its branch deleted, then its record. */
+function unrecord(ctx, { remote, folder, file, record, replay, log }) {
+  if (!queuedNone(ctx, replay.prefix)) {
+    ctx.out.write(
+      `${replay.prefix} stays recorded: the queue lists jobs of ${replay.prefix}-* or cannot be read; ` +
+        `landing-cleanup ${folder} --voided ${replay.prefix} deletes its branch\n`,
+    );
+    return;
+  }
+  let missed;
+  try {
+    missed = deleteBranch(ctx, remote, replay.branch, replay.batch, log);
+  } catch (error) {
+    ctx.out.write(
+      `${replay.prefix} stays recorded: ${replay.branch} not deleted: ${error.message}\n`,
+    );
+    return;
+  }
+  record.replays = record.replays.filter((r) => r !== replay);
+  if (record.replays.length === 0) rmSync(file);
+  else writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+  ctx.out.write(
+    `nothing queued: ${replay.branch} deleted on the forge, nothing recorded; ${replay.prefix} can be submitted again\n`,
+  );
+  if (missed !== undefined) ctx.out.write(`failed: ${missed}\n`);
+}
+
+/** `'#N'=VALUE` options as a map from N; a number not in `changes` is a usage error. */
+function byChange(values = [], option, changes) {
+  const map = new Map();
+  for (const value of values) {
+    const match = /^#?([1-9]\d*)=(.+)$/u.exec(value);
+    if (match === null) throw new Usage(`--${option} takes '#N'=VALUE, not ${value}`);
+    const pull = Number(match[1]);
+    if (!changes.includes(pull)) throw new Usage(`--${option} #${pull}: LIST holds no such change`);
+    map.set(pull, match[2]);
+  }
+  return map;
+}
+
+/**
+ * A report read from a saved JSON file, or collected again by `step` from `<owner>/<prefix>` into `into`: only a report
+ * that run wrote, ending 0, 1 or 3 (a report's own exits), never one an earlier run left there.
+ */
+function reportOf(ctx, step, source, into) {
+  if (source.endsWith(".json")) return readJson(source, "the report");
+  const match = /^([^/]+)\/(.+)$/u.exec(source);
+  if (match === null) throw new Usage(`${source}: give <owner>/<prefix> or a .json report`);
+  rmSync(into, { force: true });
+  const ran = node(ctx, REPLAY, [step, match[2], "--owner", match[1], "--json", into]);
+  if (![0, 1, 3].includes(ran.status) || !existsSync(into))
+    throw new Usage(
+      `${step} ${source} exit ${ran.status}, ${existsSync(into) ? "" : "no report; "}` +
+        lastLines(`${ran.stdout ?? ""}${ran.stderr ?? ""}`),
+    );
+  return readJson(into, "the report");
+}
+
+export async function landingRead({ positional: [folder], options }, given = context()) {
+  if (folder === undefined) throw usage("landing-read");
+  const record = readRecord(folder);
+  const replay = record.replays.at(-1);
+  // (the cases file the submission recorded, where none is given: its digest is checked below all the same)
+  const ctx = given.env.CASES_JSON
+    ? given
+    : { ...given, env: { ...given.env, CASES_JSON: replay.cases } };
+  const changes = readList(record.list).changes.map(({ pull }) => pull);
+  const ledgers = byChange(options.ledger, "ledger", changes);
+  const packageLedgers = byChange(options["packages-ledger"], "packages-ledger", changes);
+  const notes = byChange(options.notes, "notes", changes);
+  const digest = digestOf(casesFile(ctx.env));
+  let renamed;
+  try {
+    renamed = await verifiedRenames(ctx.families ?? path.join(ROOT, "tests", "families"));
+  } catch (error) {
+    throw new Usage(error.message);
+  }
+
+  const status = ctx.run(ctx.env.SX_JOB || "sx-job", [
+    "status",
+    "--campaign",
+    `${replay.prefix}-*`,
+    "--json",
+    "--fields",
+    "id,state,campaign,name,exit,outcome",
+  ]);
+  let jobs;
+  try {
+    jobs = JSON.parse(status.stdout);
+  } catch {
+    throw new Usage(
+      `sx-job status --campaign '${replay.prefix}-*': ${(status.stderr ?? "").trim()}`,
+    );
+  }
+  const running = jobs.filter(({ state }) => !ENDED.includes(state));
+  if (running.length > 0) {
+    ctx.out.write(
+      `${running.length} of ${jobs.length} jobs have not ended: run sx-job wait --campaign '${replay.prefix}-*' ` +
+        "--passive as a background command, then this again\n",
+    );
+    return 3;
+  }
+  const batch = reportOf(
+    ctx,
+    "collect",
+    `${record.owner}/${replay.prefix}`,
+    path.join(folder, "collect.json"),
+  );
+  const evidence =
+    replay.evidence === null
+      ? null
+      : reportOf(
+          ctx,
+          "evidence-report",
+          `${record.owner}/${replay.evidence}`,
+          path.join(folder, "evidence-report.json"),
+        );
+  const read = (map, step, name) =>
+    new Map(
+      [...map].map(([pull, source]) => [
+        pull,
+        reportOf(ctx, step, source, path.join(folder, `${name}-${pull}.json`)),
+      ]),
+    );
+  const ledgersRead = read(ledgers, "collect", "ledger");
+  const packagesRead = read(packageLedgers, "evidence-report", "packages-ledger");
+  const packageSources = new Map(packageLedgers);
+  const unread = [];
+  // (a change's packages from its ledger's own prefix, where no packages ledger is named; none where that fails)
+  for (const pull of changes) {
+    if (packageLedgers.has(pull) || !ledgers.has(pull)) continue;
+    const source = ledgers.get(pull);
+    if (source.endsWith(".json")) {
+      unread.push(`#${pull} (its ledger is a saved file)`);
+      continue;
+    }
+    try {
+      const report = reportOf(
+        ctx,
+        "evidence-report",
+        source,
+        path.join(folder, `packages-ledger-${pull}.json`),
+      );
+      // (a report of checks alone, or of an unread manifest, holds no packages to read)
+      if (report.parts?.packages === undefined) {
+        unread.push(`#${pull} (${source}: its evidence report holds no packages)`);
+        continue;
+      }
+      packagesRead.set(pull, report);
+      packageSources.set(pull, `${source} (its ledger's)`);
+    } catch (error) {
+      if (!(error instanceof Usage)) throw error;
+      unread.push(`#${pull} (${source}: ${error.message.split("\n")[0]})`);
+    }
+  }
+  const reading = readOut({
+    replay,
+    owner: record.owner,
+    changes,
+    digest,
+    jobs,
+    batch,
+    evidence,
+    ledgers: ledgersRead,
+    packageLedgers: packagesRead,
+    renamed,
+    sources: { ledger: ledgers, packages: packageSources, notes },
+    unread,
+    meant: Object.values(batch.areas ?? {}).some((counts) => counts.unparsed > 0)
+      ? await meantUnparsed(ROOT)
+      : new Set(),
+  });
+  writeFileSync(path.join(folder, "reading.json"), `${JSON.stringify(reading, null, 1)}\n`);
+  const text = `${reading.lines.join("\n")}\n`;
+  writeFileSync(path.join(folder, "reading.txt"), text);
+  ctx.out.write(text);
+  return reading.remainder > 0 ? 1 : 0;
+}
+
+const key = (part, place) => `${part}\t${place}`;
+
+/**
+ * The cases the generators of `root`'s `tests/families` name meant not to parse or resolve, each by its area and place
+ * (`key`, `placeOf`); not the corpus fixture's, which needs a build to load.
+ */
+async function meantUnparsed(root) {
+  const places = new Set();
+  for (const folder of generatorFolders(path.join(root, "tests", "families")))
+    for (const { name, sources, meant } of await generatorsOf(folder))
+      for (const source of sources)
+        if (Object.hasOwn(meant, source.name))
+          places.add(key(path.basename(folder), placeOf(name, source)));
+  return places;
+}
+
+/**
+ * Each differing source of a collect report, once, by `key`: `{ part, place, classes, what }`, classes null without
+ * facts, `what` a set source's differing parts (`setDifference`) over its modes; an area's place under its generator's
+ * id by `renamed` (`renamedPlace`), its classes those of the place the report holds.
+ */
+function placesOf(r, renamed = new Map()) {
+  const places = new Map();
+  const add = (part, held, what) => {
+    const place = renamedPlace(renamed, part, held);
+    // (a report collected before #5759 names today's outcome last, which no class holds now)
+    const classes = r.classed?.[part]?.[held]?.replace(/ \| today .*$/u, "") ?? null;
+    const of = places.get(key(part, place)) ?? { part, place, classes, what: [] };
+    if (what !== undefined && !of.what.includes(what)) of.what = [...of.what, what].sort();
+    places.set(key(part, place), of);
+  };
+  for (const d of r.differences ?? []) add(d.area, d.place);
+  for (const d of r.set?.differences ?? []) add("set", d.place, d.what);
+  return places;
+}
+
+/** A place's identity as printed on one line: its parts, a SHA-256 cut to 12 digits. */
+const identity = (place) => {
+  try {
+    return JSON.parse(place)
+      .map((part) => (/^[0-9a-f]{64}$/u.test(part) ? part.slice(0, 12) : part))
+      .join(" ")
+      .replace(/\s+/gu, " ");
+  } catch {
+    return place;
+  }
+};
+
+const classText = (classes) => classes ?? "without facts";
+
+/** A place's generator and source name without its size (`<name>@<n>`, `sources.mjs`), as JSON, and n; else null. */
+function sizedOf(place) {
+  try {
+    const [generator, name] = JSON.parse(place);
+    const [, stem, n] = /^(.*)@(\d+)$/u.exec(name) ?? [];
+    return stem === undefined ? null : { stem: JSON.stringify([generator, stem]), size: Number(n) };
+  } catch {
+    return null;
+  }
+}
+
+/** A report's differing sized sources (`sizedOf`), by `key` of their part and stem: each `{ size, classes }`. */
+function sizesOf(places) {
+  const sizes = new Map();
+  for (const p of places.values()) {
+    const sized = sizedOf(p.place);
+    if (sized === null) continue;
+    const at = key(p.part, sized.stem);
+    sizes.set(at, [...(sizes.get(at) ?? []), { size: sized.size, classes: p.classes }]);
+  }
+  return sizes;
+}
+
+/**
+ * The first ledger of `sized` (`sizesOf` of each) whose largest size of `p`'s source under `p`'s is in `p`'s class:
+ * `{ pull, size }`, else undefined.
+ */
+function smallerSizeOf(p, sized) {
+  const of = sizedOf(p.place);
+  if (of === null || p.classes === null) return undefined;
+  for (const [pull, sizes] of sized) {
+    const smaller = (sizes.get(key(p.part, of.stem)) ?? []).filter(({ size }) => size < of.size);
+    const largest = smaller.reduce((a, b) => (b.size > a.size ? b : a), smaller[0]);
+    if (largest?.classes === p.classes) return { pull, size: largest.size };
+  }
+  return undefined;
+}
+/** A source's group in the reading: its part, class and, in the set, what differs. */
+const groupOf = (p) =>
+  `${p.part}: ${classText(p.classes)}${p.what.length === 0 ? "" : ` (${p.what.join(", ")})`}`;
+/** A class in which a tree threw, failed, or the facts step skipped the source. */
+const BROKEN = /(?:^|\| )(?:base|head) (?:threw |failed \()|^skipped \(/u;
+const AREA_FAULTS = ["exceptions", "unanswered", "uncompared", "uncharged"];
+
+/** An evidence report's lines a packages ledger can hold: each part's moved and differing cells, and work alone. */
+const packageLines = (r) => [
+  ...Object.entries(r?.parts ?? {}).flatMap(([part, p]) => [
+    ...(p.moved ?? []).map((line) => `${part}: moved: ${line}`),
+    ...(p.differences ?? []).map((line) => `${part}: ${line}`),
+  ]),
+  ...(r?.work ?? []),
+];
+/** A package line's package, and the line without it, which groups it. */
+const PACKAGE = /package ([0-9a-f]+): /u;
+
+/**
+ * A line of report `r` with its package by its input (`labelInputs`), where `r` gives that input, else undefined: a
+ * label hashes its root's position among the run's folders (#5520).
+ */
+const byInput = (r, line) => {
+  const label = PACKAGE.exec(line)?.[1];
+  const input =
+    label === undefined ? undefined : r?.parts?.packages?.labelInputs?.[`package ${label}`];
+  return input === undefined ? undefined : line.replace(PACKAGE, `input ${input}: `);
+};
+
+/** The groups of `items` by `of`, largest first: `[group, items]`. */
+const grouped = (items, of) =>
+  [
+    ...items.reduce((groups, item) => {
+      const group = of(item);
+      groups.set(group, [...(groups.get(group) ?? []), item]);
+      return groups;
+    }, new Map()),
+  ].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1));
+
+const some = (names) =>
+  `${names.slice(0, SHOWN).join("; ")}${names.length > SHOWN ? `; +${names.length - SHOWN} more` : ""}`;
+
+/**
+ * The reading of a batch's reports against the changes' own: `{ lines, remainder, … }`, `remainder` the count of the
+ * remainder's items (`landing-read`'s header); `meant` the sources named meant not to parse, by `key`.
+ */
+export function readOut({
+  replay,
+  owner = "<owner>",
+  changes,
+  digest,
+  jobs,
+  batch,
+  evidence,
+  ledgers,
+  packageLedgers,
+  renamed = new Map(),
+  sources,
+  unread = [],
+  meant = new Set(),
+}) {
+  const cannot = [];
+  const notes = [];
+  if (digest !== replay.digest)
+    cannot.push(
+      `the cases file ${replay.cases} differs from the one submitted (${replay.digest.slice(0, 12)})`,
+    );
+  // (a shard's attempts as `collect` read them: a failed attempt another stands in place of is a note, not the
+  // remainder; a shard with none standing, or whose standing attempt failed, gets one rerun, of its standing attempt or
+  // else its last, so that `collect` can read the shard again)
+  const shardOf = new Map((batch.attempts ?? []).flatMap((s) => s.attempts.map((a) => [a.id, s])));
+  const standing = new Map();
+  const failed = [];
+  const targets = new Map();
+  const shards = new Set([`${replay.prefix}-areas`, `${replay.prefix}-set`]);
+  for (const job of jobs.filter(({ state }) => state !== "done")) {
+    const s = shardOf.get(job.id);
+    const stands = s?.attempts.find((a) => a.stands);
+    if (stands !== undefined && stands.id !== job.id) {
+      const others = s.attempts.filter((a) => !a.stands).map((a) => a.id);
+      standing.set(s.shard, `${s.shard}: ${stands.id} stands; not ${others.join(", ")}`);
+      continue;
+    }
+    failed.push(job);
+    if (shards.has(job.campaign) && job.id !== undefined)
+      targets.set(`${job.campaign}\t${job.name}`, {
+        name: job.name,
+        id:
+          stands?.id ??
+          (s === undefined
+            ? job.id
+            : s.attempts
+                .map((a) => a.id)
+                .sort()
+                .at(-1)),
+      });
+  }
+  for (const [group, members] of grouped(
+    failed,
+    (job) => `${job.campaign} ${job.state}: ${job.outcome ?? `exit ${job.exit}`}`,
+  ))
+    cannot.push(`jobs ${group}: ${members.length}: ${some(members.map(({ name }) => name))}`);
+  const reruns = [...targets.values()].map(
+    ({ name, id }) =>
+      `${name}: CASES_JSON=${replay.cases} node tools/compiler-replay.mjs rerun-shard ${replay.prefix} ` +
+      `${replay.main} ${replay.batch} ${id} --owner ${owner} --baseline`,
+  );
+  if (batch.status === 3) cannot.push(...batch.reasons.map((reason) => `short: ${reason}`));
+  for (const [area, counts] of Object.entries(batch.areas ?? {})) {
+    for (const fault of AREA_FAULTS)
+      if (counts[fault] > 0) cannot.push(`${area}: ${counts[fault]} ${fault}`);
+    if (counts.memoryCut > 0)
+      cannot.push(`${area}: ${counts.memoryCut} sources cut by memory on both sides, not compared`);
+    // (a source counts as named only by its place in the batch's coverage, its text's key included)
+    const unparsed = (batch.coverage?.[area]?.unresolved ?? []).filter((u) => u.why === "unparsed");
+    const named = unparsed.filter(({ place }) => meant.has(key(area, place))).length;
+    const unnamed = unparsed
+      .filter(({ place }) => !meant.has(key(area, place)))
+      .map((u) => identity(u.place));
+    if (counts.unparsed - named > 0)
+      cannot.push(
+        `${area}: ${counts.unparsed - named} unparsed${unnamed.length === 0 ? "" : `: ${unnamed.join("; ")}`}`,
+      );
+    if (named > 0) notes.push(`${area}: ${named} unparsed sources their generators name meant so`);
+  }
+  if (batch.set?.stalled + batch.set?.uncharged > 0)
+    cannot.push(`set: ${batch.set.stalled} stalled, ${batch.set.uncharged} uncharged`);
+  const stalls = batch.stalls ?? {};
+  if (stalls.unread !== null && stalls.unread !== undefined)
+    cannot.push(`stalls not judged: ${stalls.unread}`);
+  for (const kind of ["stalled", "candidate", "unknown", "unavailable"])
+    if (stalls[kind] > 0) cannot.push(`stalls: ${stalls[kind]} ${kind}`);
+  if ((batch.unread ?? []).length > 0)
+    cannot.push(`${batch.unread.length} records whose differences are unread`);
+  for (const [part, of] of Object.entries(batch.facts ?? {})) {
+    if (of.without > 0) cannot.push(`${part}: ${of.without} differing sources without facts`);
+    if (of.unread > 0) cannot.push(`${part}: ${of.unread} fact lines unread`);
+    for (const [classes, n] of Object.entries(of.classes))
+      if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
+  }
+  for (const a of batch.aside ?? [])
+    if (!a.planEqual || !a.asideEqual)
+      cannot.push(`aside ${a.part} ${identity(a.place)} ${a.mode} apart`);
+  if (evidence !== null) {
+    if (evidence.status === 3)
+      cannot.push(...evidence.reasons.map((reason) => `packages: ${reason}`));
+    for (const run of evidence.notRun ?? [])
+      cannot.push(`packages not run: ${JSON.stringify(run)}`);
+    for (const [part, p] of Object.entries(evidence.parts ?? {}))
+      for (const kind of ["malformed", "unavailable"])
+        if ((p[kind] ?? []).length > 0) cannot.push(`${part}: ${p[kind].length} ${kind}`);
+  }
+
+  const places = placesOf(batch);
+  const theirs = new Map([...ledgers].map(([pull, r]) => [pull, placesOf(r, renamed)]));
+  const sized = new Map([...theirs].map(([pull, own]) => [pull, sizesOf(own)]));
+  const unheld = [];
+  const bySize = [];
+  const reclassed = [];
+  for (const p of places.values()) {
+    const holders = [...theirs].filter(([, own]) => own.has(key(p.part, p.place)));
+    if (holders.length === 0) {
+      const smaller = smallerSizeOf(p, sized);
+      if (smaller === undefined) unheld.push(p);
+      else bySize.push({ ...p, ...smaller });
+    }
+    for (const [pull, own] of holders) {
+      const there = own.get(key(p.part, p.place)).classes;
+      if (p.classes !== null && there !== p.classes)
+        reclassed.push(`${p.part}: ${p.classes} (#${pull}: ${classText(there)})`);
+    }
+  }
+  // (a line matches by its package's input where both reports give one, else as it is)
+  const packaged = new Set(
+    [...packageLedgers.values()].flatMap((r) =>
+      packageLines(r).flatMap((line) => {
+        const input = byInput(r, line);
+        return [`any\t${line}`, input === undefined ? `line\t${line}` : `input\t${input}`];
+      }),
+    ),
+  );
+  const packagesUnheld = packageLines(evidence).filter((line) => {
+    const input = byInput(evidence, line);
+    return input === undefined
+      ? !packaged.has(`any\t${line}`)
+      : !packaged.has(`input\t${input}`) && !packaged.has(`line\t${line}`);
+  });
+  const unledgered = changes.filter((pull) => !ledgers.has(pull) && !packageLedgers.has(pull));
+
+  const items = cannot.map((text) => `no ledger can hold: ${text}`);
+  const item = (text) => items.push(text);
+  for (const [group, members] of grouped(unheld, groupOf))
+    item(
+      `in no ledger: ${group}: ${members.length}: ${some(members.map((p) => identity(p.place)))}`,
+    );
+  for (const [group, members] of grouped(reclassed, (text) => text))
+    item(`another class in its ledger: ${group}: ${members.length}`);
+  for (const [group, members] of grouped(packagesUnheld, (line) => line.replace(PACKAGE, "")))
+    item(
+      `in no packages ledger: ${group}: ${members.length}: ${some(members.map((line) => PACKAGE.exec(line)?.[1] ?? line))}`,
+    );
+  if (unledgered.length > 0)
+    item(
+      `given no ledger: ${unledgered.map((pull) => `#${pull}`).join(", ")}: read their ledgers by hand`,
+    );
+  const lines = [
+    `Landing replay ${replay.prefix}: batch ${replay.batch} on main ${replay.main}` +
+      (unread.length === 0 ? "" : `; no packages ledger read for ${unread.join(", ")}`),
+    ...(batch.capped == null ? [] : [cappedText(batch.capped), ...dailyLines(batch.capped)]),
+    "",
+    "Remainder:",
+    ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),
+  ];
+  if (reruns.length > 0)
+    lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
+
+  const out = Object.entries(batch.leftOut ?? {}).flatMap(([area, cases]) =>
+    cases.map((left) => ({ area, ...left })),
+  );
+  if (out.length > 0)
+    lines.push(
+      "",
+      "Left out by name, not compared by this landing (its head ran none of them):",
+      ...out.map(({ area, generator, name, why }) => `${area} ${generator} ${name}: ${why}`),
+    );
+
+  lines.push("", "Ledgers:");
+  for (const pull of changes)
+    lines.push(
+      `#${pull}: replay ${sources.ledger.get(pull) ?? "none"}; packages ${sources.packages.get(pull) ?? "none"}; ` +
+        `markdown ledger ${sources.notes.get(pull) ?? "not named"}`,
+    );
+
+  lines.push("", "Classes (batch's sources; each ledger's of them / its own in the class):");
+  for (const [group, members] of grouped([...places.values()], groupOf)) {
+    const shares = [...theirs].map(([pull, own]) => {
+      const held = members.filter((p) => own.has(key(p.part, p.place))).length;
+      const its = [...own.values()].filter((p) => groupOf(p) === group).length;
+      return `#${pull} ${held}/${its}`;
+    });
+    lines.push(`${group}: ${members.length}${shares.length === 0 ? "" : `; ${shares.join(", ")}`}`);
+  }
+
+  for (const [group, members] of grouped(bySize, (p) => `#${p.pull}: ${groupOf(p)}`))
+    notes.push(
+      `held at a smaller size in its class: ${group}: ${members.length}: ${some(members.map((p) => `${identity(p.place)} (@${p.size})`))}`,
+    );
+  for (const [pull, own] of theirs) {
+    const gone = grouped(
+      [...own.values()].filter((p) => !places.has(key(p.part, p.place))),
+      (p) => p.part,
+    );
+    for (const [part, members] of gone)
+      notes.push(`#${pull}: ${members.length} ${part} sources differ in its replay alone`);
+  }
+  for (const [part, of] of Object.entries(batch.newly ?? {}))
+    if (of.sources > 0) notes.push(`${part}: ${of.sources} sources newly answered`);
+  notes.push(...standing.values());
+  if (notes.length > 0) lines.push("", "Notes:", ...notes);
+  return { lines, remainder: items.length, items };
+}
+
+export async function landingCleanup({ positional: [folder], options }, ctx = context()) {
+  if (folder === undefined) throw usage("landing-cleanup");
+  const record = readRecord(folder);
+  const list = readList(record.list);
+  const remote = options.remote ?? record.remote;
+  const dry = options.dry === true;
+  const voided = options.voided ?? [];
+  const unknown = voided.filter((prefix) => !record.replays.some((r) => r.prefix === prefix));
+  if (unknown.length > 0)
+    throw new Usage(`${recordFile(folder)} holds no replay ${unknown.join(", ")}`);
+  const forge = forgeOf(ctx.env);
+  let landed;
+  if (voided.length === 0) {
+    const top = list.changes.at(-1);
+    const { data: comments } = await forgeRequest(
+      forge,
+      ctx.fetch,
+      "GET",
+      `/issues/${top.pull}/comments`,
+    );
+    landed = (comments ?? [])
+      .map(({ body }) => LANDED_COMMENT.exec((body ?? "").trim()))
+      .findLast((match) => match !== null)?.[2];
+    if (landed === undefined)
+      throw new Usage(
+        `#${top.pull} has no "Landed in #M as <commit>": nothing landed; a voided replay, or one whose ` +
+          "submit failed, goes with --voided <prefix>",
+      );
+  }
+  const main = remoteAt(ctx, remote, "refs/heads/main");
+  git(ctx, ["fetch", "-q", remote, `+refs/heads/main:refs/remotes/${remote}/main`]);
+  if (landed !== undefined && !ancestor(ctx, landed, main))
+    throw new Usage(`main ${main} does not hold the landed ${landed}`);
+
+  let failed = 0;
+  const say = (kind, text) => {
+    if (kind === "failed") failed += 1;
+    ctx.out.write(`${kind}: ${text}\n`);
+  };
+  const step = (text, act) => {
+    if (dry) return say("would", text);
+    try {
+      const missed = act();
+      say("done", text);
+      if (missed !== undefined) say("failed", missed);
+    } catch (error) {
+      say("failed", `${text}: ${error.message}`);
+    }
+  };
+  const places = cleanupPlaces(ctx.env, forge.repository);
+  const salvage = ctx.env.LANDING_SALVAGE || path.join(homedir(), "work", "salvage");
+  const day = new Date().toISOString().slice(0, 10);
+  const open = await forgeList(forge, ctx.fetch, "/pulls?state=open");
+  const replays =
+    voided.length === 0 ? record.replays : record.replays.filter((r) => voided.includes(r.prefix));
+
+  for (const { branch, batch } of new Map(replays.map((r) => [r.branch, r])).values()) {
+    const tip = remoteAt(ctx, remote, `refs/heads/${branch}`);
+    const on = open.filter((p) => p.base?.ref === branch || p.head?.ref === branch);
+    if (tip === undefined) say("already", `replay branch ${branch} is not on the forge`);
+    else if (tip !== batch)
+      say("left", `replay branch ${branch}: its tip ${tip} is not the replayed ${batch}`);
+    else if (on.length > 0)
+      say(
+        "left",
+        `replay branch ${branch}: open pull request ${on.map((p) => `#${p.number}`).join(", ")} on it`,
+      );
+    else
+      step(`replay branch ${branch} deleted on the forge`, () => {
+        if (!ancestor(ctx, batch, main)) {
+          const ref = `refs/remotes/${remote}/${branch}`;
+          const bundle = path.join(
+            salvage,
+            `${forge.repository.split("/").at(-1)}-${branch.replaceAll("/", "-")}-${day}.bundle`,
+          );
+          git(ctx, ["fetch", "-q", remote, `+refs/heads/${branch}:${ref}`]);
+          mkdirSync(salvage, { recursive: true });
+          git(ctx, ["bundle", "create", "-q", bundle, ref, `^${main}`]);
+          git(ctx, ["bundle", "verify", "-q", bundle]);
+        }
+        return deleteBranch(ctx, remote, branch, tip, places.log);
+      });
+  }
+  if (landed === undefined) return failed > 0 ? 1 : 0;
+
+  for (const change of list.changes) {
+    const { data: pull } = await forgeRequest(forge, ctx.fetch, "GET", `/pulls/${change.pull}`);
+    const name = pull?.head?.ref;
+    if (typeof name !== "string" || name === "") {
+      say("left", `#${change.pull}: the forge names no branch`);
+      continue;
+    }
+    const at = ctx.run("git", [
+      "-C",
+      places.clone,
+      "rev-parse",
+      "--verify",
+      "-q",
+      `refs/heads/${name}`,
+    ]);
+    const local = (at.stdout ?? "").trim();
+    if (local === "") {
+      say("already", `#${change.pull}: no branch ${name} in the clone`);
+      continue;
+    }
+    const kept = remoteAt(ctx, remote, `refs/pull/${change.pull}/head`);
+    const tree = worktreesOf(places.clone, ctx.env).find((t) => t.branch === name);
+    if (local !== change.head)
+      say("left", `clone branch ${name}: its tip ${local} is not the landed ${change.head}`);
+    else if (kept !== change.head)
+      say(
+        "left",
+        `clone branch ${name}: refs/pull/${change.pull}/head is ${kept ?? "absent"}, not ${change.head}`,
+      );
+    else if (tree !== undefined)
+      say("left", `clone branch ${name}: the worktree ${tree.path} is on it`);
+    else
+      step(`clone branch ${name} deleted`, () => {
+        const deleted = ctx.run("git", [
+          "-C",
+          places.clone,
+          "update-ref",
+          "-d",
+          `refs/heads/${name}`,
+          local,
+        ]);
+        if (deleted.status !== 0) throw new Error((deleted.stderr ?? "").trim());
+        return unlogged(places.log, name, local);
+      });
+  }
+  const key = sxFill(ctx.env, ["key", landed]);
+  ctx.out.write(
+    `landed ${landed}; baseline key ${key.status === 0 ? key.said : `unread (${key.said})`}\n`,
+  );
+  return failed > 0 ? 1 : 0;
+}

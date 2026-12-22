@@ -1,0 +1,15 @@
+let m = playAudio async "m.mp3" {
+    at 500 ms {
+        say "never: cue", instant
+    }
+    finish {
+        say "never: finish", instant
+    }
+}
+timer async 400 ms {
+    wait 200 ms
+    stopAudio
+    say "${m.state}", instant
+}
+wait 2 s
+exit

@@ -1,0 +1,8 @@
+let level = askInteger("Choose a level from 1 to 10.")
+if level == 7 {
+  say "Lucky number."
+}
+say "Stand in the corner."
+timer level * 4 min
+say "You may sit down."
+exit

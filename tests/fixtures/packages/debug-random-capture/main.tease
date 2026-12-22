@@ -1,0 +1,10 @@
+---
+title: "Two draws in one statement"
+---
+// Debug's random draws (docs/DEBUGGER.md "Random draws"), for the browser smoke's withdrawn scenario: two draws in one
+// statement, so a Continue kept at the first meets the second before Debug's Run goes on to the next statement.
+let sameOutcomes = chance(50) == chance(50)
+say "Run mode ${debugMode}", instant
+save 1 as "capture.visits"
+let finish = askChoice end: "End"
+exit

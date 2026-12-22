@@ -1,0 +1,10 @@
+function slow {
+  wait 1 s
+  return 2
+}
+function f(n = slow()) {
+  let doubled = n * 2
+  wait 1 s
+}
+f()
+exit

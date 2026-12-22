@@ -1,0 +1,12 @@
+// Stage photos of several types (`photoFormatsScenario`), an animated GIF among them: each is decoded ahead.
+showImage "images/still.webp"
+showButton "Next"
+showImage "images/still.png"
+showButton "Next"
+showImage "images/still.jpg"
+showButton "Next"
+showImage "images/still.avif"
+showButton "Next"
+showImage "images/frames.gif"
+showButton "Done"
+exit

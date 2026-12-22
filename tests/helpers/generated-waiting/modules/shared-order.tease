@@ -1,0 +1,17 @@
+function f {
+    let a = 1
+    for k in [1] {
+        let b = k
+        timer async 1 s {
+            wait 1 s
+            say "b ${b}", instant
+        }
+        timer async 4 s {
+            wait 1 s
+            say "b ${b} a ${a}", instant
+        }
+        wait 6 s
+    }
+}
+f()
+exit

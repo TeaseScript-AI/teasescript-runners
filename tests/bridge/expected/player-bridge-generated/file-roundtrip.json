@@ -1,0 +1,1937 @@
+{
+ "format": 2,
+ "case": "file-roundtrip",
+ "provenance": {
+  "engine": "847d5b028a",
+  "by": "player-bridge-generated-recorder (overlay.patch, write-records.mjs)",
+  "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
+  "node": "v26.13.0",
+  "job": "11240154569b74"
+ },
+ "omitted": [
+  "events",
+  "revision",
+  "state",
+  "facts",
+  "callView",
+  "marks",
+  "diagnostic",
+  "incident",
+  "history"
+ ],
+ "steps": [
+  {
+   "label": "first start 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 1,
+     "result": null,
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 2,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 1,
+        "createdAtMs": 0,
+        "requestEventSequence": 1,
+        "operation": "store",
+        "files": [
+         {
+          "type": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUg=="
+         }
+        ],
+        "references": [],
+        "place": 1
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 1,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 1,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "operation": "store",
+         "files": [
+          {
+           "type": "image/png",
+           "base64": "iVBORw0KGgoAAAANSUhEUg=="
+          }
+         ],
+         "references": [],
+         "place": 1
+        },
+        "span": {
+         "start": {
+          "offset": 14,
+          "line": 0,
+          "column": 14
+         },
+         "end": {
+          "offset": 69,
+          "line": 0,
+          "column": 69
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 0
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first answerFileStore 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 1,
+     "result": {
+      "kind": "invalidPayload",
+      "message": "A stored file is not stored media of this host."
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 2,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 1,
+        "createdAtMs": 0,
+        "requestEventSequence": 1,
+        "operation": "store",
+        "files": [
+         {
+          "type": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUg=="
+         }
+        ],
+        "references": [],
+        "place": 1
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 1,
+      "eventsThrough": 1,
+      "events": [],
+      "facts": {
+       "owners": {
+        "1": {
+         "path": "main.tease",
+         "line": 1,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "first answerFileStore 2",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 3,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 1,
+       "actionKind": "fileStore",
+       "settlementKind": "completed",
+       "outcome": "stored",
+       "requestEventSequence": 1,
+       "completionEventSequence": 2,
+       "completedAtMs": 0,
+       "references": [
+        "file:1-0"
+       ],
+       "place": 1
+      }
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 4,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 2,
+        "createdAtMs": 0,
+        "requestEventSequence": 3,
+        "operation": "hash",
+        "files": [],
+        "references": [
+         "file:1-0"
+        ],
+        "place": 15
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 1,
+      "eventsThrough": 3,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 2,
+        "settlement": {
+         "actionId": 1,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "stored",
+         "requestEventSequence": 1,
+         "completionEventSequence": 2,
+         "completedAtMs": 0,
+         "references": [
+          "file:1-0"
+         ],
+         "place": 1
+        },
+        "span": {
+         "start": {
+          "offset": 14,
+          "line": 0,
+          "column": 14
+         },
+         "end": {
+          "offset": 69,
+          "line": 0,
+          "column": 69
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 3,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 2,
+         "createdAtMs": 0,
+         "requestEventSequence": 3,
+         "operation": "hash",
+         "files": [],
+         "references": [
+          "file:1-0"
+         ],
+         "place": 15
+        },
+        "span": {
+         "start": {
+          "offset": 83,
+          "line": 1,
+          "column": 13
+         },
+         "end": {
+          "offset": 100,
+          "line": 1,
+          "column": 30
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "2": {
+         "path": "main.tease",
+         "line": 2,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 0,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second restoreKept 1",
+   "value": {
+    "reply": {
+     "revision": 1,
+     "eventsThrough": 3,
+     "result": {
+      "kind": "restored"
+     },
+     "view": {
+      "revision": 1,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 4,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 2,
+        "createdAtMs": 0,
+        "requestEventSequence": 3,
+        "operation": "hash",
+        "files": [],
+        "references": [
+         "file:1-0"
+        ],
+        "place": 15
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 0,
+      "eventsThrough": 3,
+      "events": [
+       {
+        "kind": "actionRequested",
+        "sequence": 1,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 1,
+         "createdAtMs": 0,
+         "requestEventSequence": 1,
+         "operation": "store",
+         "files": [
+          {
+           "type": "image/png",
+           "base64": "iVBORw0KGgoAAAANSUhEUg=="
+          }
+         ],
+         "references": [],
+         "place": 1
+        },
+        "span": {
+         "start": {
+          "offset": 14,
+          "line": 0,
+          "column": 14
+         },
+         "end": {
+          "offset": 69,
+          "line": 0,
+          "column": 69
+         }
+        }
+       },
+       {
+        "kind": "actionCompleted",
+        "sequence": 2,
+        "settlement": {
+         "actionId": 1,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "stored",
+         "requestEventSequence": 1,
+         "completionEventSequence": 2,
+         "completedAtMs": 0,
+         "references": [
+          "file:1-0"
+         ],
+         "place": 1
+        },
+        "span": {
+         "start": {
+          "offset": 14,
+          "line": 0,
+          "column": 14
+         },
+         "end": {
+          "offset": 69,
+          "line": 0,
+          "column": 69
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 3,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 2,
+         "createdAtMs": 0,
+         "requestEventSequence": 3,
+         "operation": "hash",
+         "files": [],
+         "references": [
+          "file:1-0"
+         ],
+         "place": 15
+        },
+        "span": {
+         "start": {
+          "offset": 83,
+          "line": 1,
+          "column": 13
+         },
+         "end": {
+          "offset": 100,
+          "line": 1,
+          "column": 30
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "2": {
+         "path": "main.tease",
+         "line": 2,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": [],
+      "metadata": null,
+      "liveEventSequence": 4
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second continue 1",
+   "value": {
+    "reply": {
+     "revision": 2,
+     "eventsThrough": 3,
+     "result": {
+      "kind": "recorded",
+      "boundaryMs": 0
+     },
+     "view": {
+      "revision": 2,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 4,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 2,
+        "createdAtMs": 0,
+        "requestEventSequence": 3,
+        "operation": "hash",
+        "files": [],
+        "references": [
+         "file:1-0"
+        ],
+        "place": 15
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 3,
+      "eventsThrough": 3,
+      "events": [],
+      "facts": {
+       "owners": {
+        "2": {
+         "path": "main.tease",
+         "line": 2,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 1,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second answerFileStore 1",
+   "value": {
+    "reply": {
+     "revision": 3,
+     "eventsThrough": 5,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 2,
+       "actionKind": "fileStore",
+       "settlementKind": "completed",
+       "outcome": "hashed",
+       "requestEventSequence": 3,
+       "completionEventSequence": 4,
+       "completedAtMs": 0,
+       "references": [],
+       "place": 15
+      }
+     },
+     "view": {
+      "revision": 3,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 6,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 3,
+        "createdAtMs": 0,
+        "requestEventSequence": 5,
+        "operation": "read",
+        "files": [],
+        "references": [
+         "file:1-0"
+        ],
+        "place": 25
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 3,
+      "eventsThrough": 5,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 4,
+        "settlement": {
+         "actionId": 2,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "hashed",
+         "requestEventSequence": 3,
+         "completionEventSequence": 4,
+         "completedAtMs": 0,
+         "references": [],
+         "place": 15
+        },
+        "span": {
+         "start": {
+          "offset": 83,
+          "line": 1,
+          "column": 13
+         },
+         "end": {
+          "offset": 100,
+          "line": 1,
+          "column": 30
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 5,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 3,
+         "createdAtMs": 0,
+         "requestEventSequence": 5,
+         "operation": "read",
+         "files": [],
+         "references": [
+          "file:1-0"
+         ],
+         "place": 25
+        },
+        "span": {
+         "start": {
+          "offset": 112,
+          "line": 2,
+          "column": 11
+         },
+         "end": {
+          "offset": 133,
+          "line": 2,
+          "column": 32
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "3": {
+         "path": "main.tease",
+         "line": 3,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 2,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second answerFileStore 2",
+   "value": {
+    "reply": {
+     "revision": 4,
+     "eventsThrough": 7,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 3,
+       "actionKind": "fileStore",
+       "settlementKind": "completed",
+       "outcome": "read",
+       "requestEventSequence": 5,
+       "completionEventSequence": 6,
+       "completedAtMs": 0,
+       "references": [],
+       "place": 25
+      }
+     },
+     "view": {
+      "revision": 4,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 8,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 4,
+        "createdAtMs": 0,
+        "requestEventSequence": 7,
+        "operation": "read",
+        "files": [],
+        "references": [
+         "file:1-0"
+        ],
+        "place": 35
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 5,
+      "eventsThrough": 7,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 6,
+        "settlement": {
+         "actionId": 3,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "read",
+         "requestEventSequence": 5,
+         "completionEventSequence": 6,
+         "completedAtMs": 0,
+         "references": [],
+         "place": 25
+        },
+        "span": {
+         "start": {
+          "offset": 112,
+          "line": 2,
+          "column": 11
+         },
+         "end": {
+          "offset": 133,
+          "line": 2,
+          "column": 32
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 7,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 4,
+         "createdAtMs": 0,
+         "requestEventSequence": 7,
+         "operation": "read",
+         "files": [],
+         "references": [
+          "file:1-0"
+         ],
+         "place": 35
+        },
+        "span": {
+         "start": {
+          "offset": 145,
+          "line": 3,
+          "column": 11
+         },
+         "end": {
+          "offset": 176,
+          "line": 3,
+          "column": 42
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "4": {
+         "path": "main.tease",
+         "line": 4,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 3,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second answerFileStore 3",
+   "value": {
+    "reply": {
+     "revision": 5,
+     "eventsThrough": 9,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 4,
+       "actionKind": "fileStore",
+       "settlementKind": "completed",
+       "outcome": "read",
+       "requestEventSequence": 7,
+       "completionEventSequence": 8,
+       "completedAtMs": 0,
+       "references": [],
+       "place": 35
+      }
+     },
+     "view": {
+      "revision": 5,
+      "state": {
+       "status": "waiting",
+       "failure": null,
+       "nextEventSequence": 10,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": {
+        "kind": "fileStore",
+        "actionId": 5,
+        "createdAtMs": 0,
+        "requestEventSequence": 9,
+        "operation": "store",
+        "files": [
+         {
+          "type": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUg=="
+         }
+        ],
+        "references": [],
+        "place": 43
+       },
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 7,
+      "eventsThrough": 9,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 8,
+        "settlement": {
+         "actionId": 4,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "read",
+         "requestEventSequence": 7,
+         "completionEventSequence": 8,
+         "completedAtMs": 0,
+         "references": [],
+         "place": 35
+        },
+        "span": {
+         "start": {
+          "offset": 145,
+          "line": 3,
+          "column": 11
+         },
+         "end": {
+          "offset": 176,
+          "line": 3,
+          "column": 42
+         }
+        }
+       },
+       {
+        "kind": "actionRequested",
+        "sequence": 9,
+        "action": {
+         "kind": "fileStore",
+         "actionId": 5,
+         "createdAtMs": 0,
+         "requestEventSequence": 9,
+         "operation": "store",
+         "files": [
+          {
+           "type": "image/png",
+           "base64": "iVBORw0KGgoAAAANSUhEUg=="
+          }
+         ],
+         "references": [],
+         "place": 43
+        },
+        "span": {
+         "start": {
+          "offset": 192,
+          "line": 4,
+          "column": 15
+         },
+         "end": {
+          "offset": 324,
+          "line": 4,
+          "column": 147
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {
+        "5": {
+         "path": "main.tease",
+         "line": 5,
+         "kind": "fileStore"
+        }
+       },
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": []
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 4,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  },
+  {
+   "label": "second answerFileStore 4",
+   "value": {
+    "reply": {
+     "revision": 6,
+     "eventsThrough": 15,
+     "result": {
+      "kind": "completed",
+      "settlement": {
+       "actionId": 5,
+       "actionKind": "fileStore",
+       "settlementKind": "completed",
+       "outcome": "stored",
+       "requestEventSequence": 9,
+       "completionEventSequence": 10,
+       "completedAtMs": 0,
+       "references": [
+        "file:5-0"
+       ],
+       "place": 43
+      }
+     },
+     "view": {
+      "revision": 6,
+      "state": {
+       "status": "halted",
+       "failure": null,
+       "nextEventSequence": 16,
+       "currentSessionTimeMs": 0,
+       "observedSessionTimeMs": 0,
+       "runnable": false,
+       "foregroundAction": null,
+       "backgroundActions": [],
+       "suspendedAction": null,
+       "suspendedAtMs": null,
+       "cameraView": null,
+       "queuedBlocks": 0,
+       "debugMode": false,
+       "randomDraw": null,
+       "forcedRandomChoices": 0,
+       "stage": {
+        "image": null,
+        "videoMediaId": null
+       },
+       "media": [],
+       "permanentButtons": [],
+       "temporalPresentation": {
+        "date": "{year}-{month}-{day}",
+        "time": "{hour}:{minute}",
+        "timeWithSeconds": "{hour}:{minute}:{second}",
+        "dateTime": "{year}-{month}-{day} {hour}:{minute}",
+        "dateTimeWithSeconds": "{year}-{month}-{day} {hour}:{minute}:{second}",
+        "padDay": true,
+        "padMonth": true,
+        "padHour": true,
+        "hourCycle": "h23",
+        "dayPeriods": [
+         "AM",
+         "PM"
+        ]
+       },
+       "answerPresentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      "from": 9,
+      "eventsThrough": 15,
+      "events": [
+       {
+        "kind": "actionCompleted",
+        "sequence": 10,
+        "settlement": {
+         "actionId": 5,
+         "actionKind": "fileStore",
+         "settlementKind": "completed",
+         "outcome": "stored",
+         "requestEventSequence": 9,
+         "completionEventSequence": 10,
+         "completedAtMs": 0,
+         "references": [
+          "file:5-0"
+         ],
+         "place": 43
+        },
+        "span": {
+         "start": {
+          "offset": 192,
+          "line": 4,
+          "column": 15
+         },
+         "end": {
+          "offset": 324,
+          "line": 4,
+          "column": 147
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 11,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "0000000000000000000000000000000000000000000000000000000000000000",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "text": "0000000000000000000000000000000000000000000000000000000000000000",
+        "span": {
+         "start": {
+          "offset": 325,
+          "line": 5,
+          "column": 0
+         },
+         "end": {
+          "offset": 344,
+          "line": 5,
+          "column": 19
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 12,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "iVBORw0KGgoAAAANSUhEUg==",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "iVBORw0KGgoAAAANSUhEUg=="
+        },
+        "text": "iVBORw0KGgoAAAANSUhEUg==",
+        "span": {
+         "start": {
+          "offset": 345,
+          "line": 6,
+          "column": 0
+         },
+         "end": {
+          "offset": 362,
+          "line": 6,
+          "column": 17
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 13,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]"
+        },
+        "text": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]",
+        "span": {
+         "start": {
+          "offset": 363,
+          "line": 7,
+          "column": 0
+         },
+         "end": {
+          "offset": 380,
+          "line": 7,
+          "column": 17
+         }
+        }
+       },
+       {
+        "kind": "say",
+        "presentation": {
+         "kind": "bubble",
+         "position": null,
+         "align": null,
+         "font": null,
+         "color": null,
+         "background": null
+        },
+        "sequence": 14,
+        "speaker": null,
+        "content": {
+         "kind": "messageMarkup",
+         "blocks": [
+          {
+           "kind": "paragraph",
+           "lines": [
+            {
+             "text": "[\"file:5-0\", \"file:5-0\", 1]",
+             "spans": [],
+             "ending": ""
+            }
+           ]
+          }
+         ],
+         "visibleText": "[\"file:5-0\", \"file:5-0\", 1]"
+        },
+        "text": "[\"file:5-0\", \"file:5-0\", 1]",
+        "span": {
+         "start": {
+          "offset": 381,
+          "line": 8,
+          "column": 0
+         },
+         "end": {
+          "offset": 402,
+          "line": 8,
+          "column": 21
+         }
+        }
+       },
+       {
+        "kind": "exit",
+        "sequence": 15,
+        "span": {
+         "start": {
+          "offset": 403,
+          "line": 9,
+          "column": 0
+         },
+         "end": {
+          "offset": 407,
+          "line": 9,
+          "column": 4
+         }
+        }
+       }
+      ],
+      "facts": {
+       "owners": {},
+       "next": null,
+       "calls": []
+      },
+      "callView": null,
+      "marks": {
+       "editedWhileDebugging": null,
+       "rewoundWhileDebugging": null
+      },
+      "diagnostic": {
+       "run": null,
+       "stop": null
+      },
+      "incident": null,
+      "history": []
+     }
+    },
+    "held": {
+     "liveEventSequence": 4,
+     "transcriptEntries": [
+      {
+       "kind": "message",
+       "id": "runtime-event-11",
+       "speakerId": "narrator",
+       "text": "0000000000000000000000000000000000000000000000000000000000000000",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "0000000000000000000000000000000000000000000000000000000000000000",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "0000000000000000000000000000000000000000000000000000000000000000"
+       },
+       "contentSequence": 11,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-12",
+       "speakerId": "narrator",
+       "text": "iVBORw0KGgoAAAANSUhEUg==",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "iVBORw0KGgoAAAANSUhEUg==",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "iVBORw0KGgoAAAANSUhEUg=="
+       },
+       "contentSequence": 12,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-13",
+       "speakerId": "narrator",
+       "text": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "[\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\",\"x\",\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==\"]"
+       },
+       "contentSequence": 13,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      },
+      {
+       "kind": "message",
+       "id": "runtime-event-14",
+       "speakerId": "narrator",
+       "text": "[\"file:5-0\", \"file:5-0\", 1]",
+       "content": {
+        "kind": "messageMarkup",
+        "blocks": [
+         {
+          "kind": "paragraph",
+          "lines": [
+           {
+            "text": "[\"file:5-0\", \"file:5-0\", 1]",
+            "spans": [],
+            "ending": ""
+           }
+          ]
+         }
+        ],
+        "visibleText": "[\"file:5-0\", \"file:5-0\", 1]"
+       },
+       "contentSequence": 14,
+       "presentation": {
+        "kind": "bubble",
+        "position": null,
+        "align": null,
+        "font": null,
+        "color": null,
+        "background": null
+       }
+      }
+     ],
+     "transcriptMessageRows": {
+      "$": "Map",
+      "entries": [
+       [
+        11,
+        0
+       ],
+       [
+        12,
+        1
+       ],
+       [
+        13,
+        2
+       ],
+       [
+        14,
+        3
+       ]
+      ]
+     },
+     "transcriptRemovedRows": [],
+     "transcriptRevision": 5,
+     "speakers": {
+      "narrator": {
+       "name": "Narrator",
+       "accent": "#9a867d",
+       "avatar": "N",
+       "fontFamily": "inherit"
+      },
+      "user": {
+       "name": "You",
+       "accent": "#8fa3ab",
+       "avatar": "Y",
+       "fontFamily": "inherit"
+      }
+     }
+    },
+    "read": {
+     "foreground": null,
+     "url": null,
+     "timers": [],
+     "buttons": [],
+     "calls": null
+    }
+   }
+  }
+ ]
+}

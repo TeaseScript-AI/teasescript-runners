@@ -1,0 +1,920 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { gitIsolated } from "../fixture-git.mjs";
+import { FORGE_ENV, fakeForge, output } from "../issues/fake-forge.mjs";
+import { Usage } from "./common.mjs";
+
+/** A cases file of the corpus's shape, one case: `casesFile` refuses an empty or another's (#5319). */
+const CORPUS = '[{"name":"one","files":[{"path":"main.tease","source":"exit\\n"}]}]\n';
+import { landingCleanup, landingRead, landingSubmit, readOut } from "./landing.mjs";
+
+const ENV = gitIsolated(process.env);
+
+function git(cwd, ...args) {
+  const ran = spawnSync("git", ["-C", cwd, ...args], { env: ENV, encoding: "utf8" });
+  assert.equal(ran.status, 0, ran.stderr);
+  return ran.stdout.trim();
+}
+
+/**
+ * A stand-in `sx-fill` at `file`: `key` prints the commit's key, `baseline-status <commit> --capped` a baseline that is
+ * `fill`, and without `--capped` a capped store, which a need for the full store never takes (#5829).
+ */
+function standInFill(file, fill) {
+  writeFileSync(
+    file,
+    `#!/bin/sh\nif [ "$1" = key ]; then echo "key-of-$2"; elif [ "$3" = --capped ]; then echo "baseline src 1: ${fill}"; else echo "baseline src 1: capped at 256, not the full store"; fi\n`,
+  );
+  chmodSync(file, 0o755);
+}
+
+/**
+ * A folder with a bare remote, a repository cloned from it with one commit on main, which holds an area's file
+ * (`landing-submit` compares the checkout's `tests/families/`), and a stand-in `sx-fill`.
+ */
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "landing-"));
+  git(root, "init", "-q", "--bare", "-b", "main", "remote.git");
+  git(root, "clone", "-q", join(root, "remote.git"), "work");
+  const work = join(root, "work");
+  mkdirSync(join(work, "tests", "families"), { recursive: true });
+  writeFileSync(join(work, "tests", "families", "a.mjs"), "main\n");
+  git(work, "add", ".");
+  git(work, "commit", "-q", "-m", "main");
+  git(work, "push", "-q", "origin", "HEAD:refs/heads/main");
+  standInFill(join(root, "sx-fill"), "complete");
+  writeFileSync(join(root, "cases.json"), CORPUS);
+  return {
+    root,
+    work,
+    env: { ...ENV, SX_FILL: join(root, "sx-fill"), CASES_JSON: join(root, "cases.json") },
+  };
+}
+
+const commit = (cwd, message) => {
+  git(cwd, "commit", "-q", "--allow-empty", "-m", message);
+  return git(cwd, "rev-parse", "HEAD");
+};
+
+/** A context whose node tools are stand-ins answering `answer(script, args)`; git runs for real. */
+function contextOf(env, cwd, answer) {
+  const calls = [];
+  const out = output();
+  return {
+    calls,
+    out,
+    ctx: {
+      env,
+      cwd,
+      root: cwd,
+      out,
+      fetch: undefined,
+      run: (command, args) => {
+        if (command !== process.execPath)
+          return spawnSync(command, args, { env, encoding: "utf8" });
+        const script = args[0].split("/").at(-1);
+        calls.push([script, ...args.slice(1)]);
+        return { status: 0, stdout: "", stderr: "", ...answer(script, args.slice(1)) };
+      },
+    },
+  };
+}
+
+/** A stand-in `sx-job` at `file` whose `status` lists `jobs`, and exits 1 where they are none, as `sx-job` does. */
+function standInQueue(file, jobs) {
+  writeFileSync(
+    file,
+    `#!/bin/sh\necho '${JSON.stringify(jobs)}'\nexit ${jobs.length === 0 ? 1 : 0}\n`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+test("landing-submit pushes the batch, queues its replay, records it and sets only LIST's adopt and replayed; it refuses an incomplete main store and a prefix again; a step that fails with nothing queued records nothing and deletes the branch it pushed, and one that queued jobs stays recorded", () => {
+  const { root, work, env: fixtureEnv } = fixture();
+  const env = {
+    ...fixtureEnv,
+    ...FORGE_ENV,
+    LANDING_LOG_DIR: join(root, "log"),
+    SX_JOB: standInQueue(join(root, "sx-job-none"), []),
+  };
+  try {
+    const main = git(work, "rev-parse", "HEAD");
+    const batch = commit(work, "batch");
+    git(work, "checkout", "-q", "--detach", main);
+    const list = join(root, "list.json");
+    const listed = {
+      branch: "integration/o4-9",
+      order: "a field another tool adds",
+      changes: [
+        { pull: 1, head: "a".repeat(40), approval: "x" },
+        { pull: 2, head: batch, approval: "y", evidence: "kept" },
+      ],
+    };
+    writeFileSync(list, JSON.stringify(listed));
+    const out = join(root, "landing");
+    const assembled = { stdout: `${batch} on main ${main}, built here and not pushed:\n` };
+    const run = (options, fill = env, steps = {}) => {
+      const made = contextOf(fill, work, (script, args) =>
+        script === "integration.mjs" ? assembled : (steps[args[0]] ?? {}),
+      );
+      const status = landingSubmit(
+        { positional: [list], options: { owner: "o4-9", out, ...options } },
+        made.ctx,
+      );
+      return { status, ...made };
+    };
+    const prefix = `o4-9-${main.slice(0, 10)}`;
+
+    standInFill(join(root, "sx-fill-incomplete"), "incomplete");
+    const refused = run({}, { ...env, SX_FILL: join(root, "sx-fill-incomplete") });
+    assert.equal(refused.status, 2);
+    assert.match(refused.out.text, new RegExp(`: sx-fill wait ${main} --capped\n$`, "u"));
+    assert.deepEqual(
+      refused.calls.map(([script]) => script),
+      ["integration.mjs"],
+    );
+
+    const record = join(out, "landing-replay.json");
+    const refusedSubmit = run({}, env, {
+      submit: { status: 2, stdout: "refused: nothing queued\n" },
+    });
+    assert.equal(refusedSubmit.status, 2, refusedSubmit.out.text);
+    assert.equal(existsSync(record), false);
+    assert.equal(git(work, "ls-remote", "origin", `refs/heads/replay/${prefix}`), "");
+    const [log] = readdirSync(join(root, "log"));
+    assert.equal(readFileSync(join(root, "log", log), "utf8"), `replay/${prefix} ${batch}\n`);
+    assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
+
+    const dry = run({ dry: true, packages: ["/p"] });
+    assert.equal(dry.status, 0);
+    assert.deepEqual(
+      dry.calls.slice(1).map((call) => call.at(-1)),
+      ["--dry", "--dry"],
+    );
+    assert.equal(existsSync(record), false);
+    assert.equal(git(work, "ls-remote", "origin", `refs/heads/replay/${prefix}`), "");
+    assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
+
+    const done = run({ packages: ["/p"] });
+    assert.equal(done.status, 0, done.out.text);
+    assert.deepEqual(done.calls.slice(1), [
+      [
+        "compiler-replay.mjs",
+        "submit",
+        main,
+        batch,
+        "--owner",
+        "o4-9",
+        "--campaign",
+        prefix,
+        "--baseline",
+        "--store",
+        "--capped",
+      ],
+      [
+        "compiler-replay.mjs",
+        "evidence",
+        main,
+        batch,
+        "--owner",
+        "o4-9",
+        "--campaign",
+        `${prefix}-evidence`,
+        "--areas",
+        "",
+        "--packages",
+        "/p",
+      ],
+    ]);
+    assert.equal(
+      git(work, "ls-remote", "origin", `refs/heads/replay/${prefix}`).split("\t")[0],
+      batch,
+    );
+    listed.adopt = `${prefix}-*`;
+    listed.changes[1].replayed = batch;
+    assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), listed);
+    const { replays } = JSON.parse(readFileSync(record, "utf8"));
+    assert.deepEqual(
+      replays.map(({ main: m, batch: b, prefix: p, evidence, branch }) => [
+        m,
+        b,
+        p,
+        evidence,
+        branch,
+      ]),
+      [[main, batch, prefix, `${prefix}-evidence`, `replay/${prefix}`]],
+    );
+    assert.match(
+      done.out.text,
+      new RegExp(`sx-job wait --campaign '${prefix}-\\*' --passive --max 55m\n`, "u"),
+    );
+
+    const again = run({});
+    assert.equal(again.status, 2);
+    assert.equal(again.calls.length, 1);
+
+    const queued = {
+      ...env,
+      SX_JOB: standInQueue(join(root, "sx-job-some"), [{ id: "0".repeat(14) }]),
+    };
+    writeFileSync(
+      join(root, "sx-job-unread"),
+      "#!/bin/sh\necho 'cannot reach the queue' >&2\nexit 1\n",
+    );
+    chmodSync(join(root, "sx-job-unread"), 0o755);
+    const unread = { ...env, SX_JOB: join(root, "sx-job-unread") };
+    for (const [campaign, fill] of [
+      ["q", queued],
+      ["u", unread],
+    ]) {
+      const failed = run({ campaign }, fill, { submit: { status: 1 } });
+      assert.equal(failed.status, 1, failed.out.text);
+      assert.equal(
+        git(work, "ls-remote", "origin", `refs/heads/replay/${campaign}`).split("\t")[0],
+        batch,
+      );
+    }
+    assert.deepEqual(
+      JSON.parse(readFileSync(record, "utf8")).replays.map(({ prefix: p }) => p),
+      [prefix, "q", "u"],
+    );
+
+    // (a branch already on the remote, at an older tip, is refused before the queue and kept)
+    git(work, "push", "-q", "origin", `${main}:refs/heads/replay/e`);
+    const there = run({ campaign: "e" }, env, { submit: { status: 2 } });
+    assert.equal(there.status, 2, there.out.text);
+    assert.equal(there.calls.length, 1);
+    assert.equal(git(work, "ls-remote", "origin", "refs/heads/replay/e").split("\t")[0], main);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("landing-submit refuses, before it pushes and with --dry too, a checkout whose tests/families/ is not the batch's, with the commands that make one of the batch's tree, and submits from any commit of that tree (#7079)", () => {
+  const { root, work, env } = fixture();
+  try {
+    const main = git(work, "rev-parse", "HEAD");
+    writeFileSync(join(work, "tests", "families", "a.mjs"), "batch\n");
+    git(work, "add", ".");
+    const batch = commit(work, "batch");
+    git(work, "checkout", "-q", "--detach", main);
+    const list = join(root, "list.json");
+    writeFileSync(
+      list,
+      JSON.stringify({ branch: "integration/o4-9", changes: [{ pull: 2, head: batch }] }),
+    );
+    const run = () => {
+      const made = contextOf(env, work, (script) =>
+        script === "integration.mjs"
+          ? { stdout: `${batch} on main ${main}, built here and not pushed:\n` }
+          : {},
+      );
+      const options = { owner: "o4-9", out: join(root, "landing"), dry: true };
+      return { status: landingSubmit({ positional: [list], options }, made.ctx), ...made };
+    };
+
+    const refused = run();
+    assert.equal(refused.status, 2);
+    assert.equal(refused.calls.length, 1);
+    const there = join(root, `replay-o4-9-${main.slice(0, 10)}`);
+    assert.equal(
+      refused.out.text,
+      `batch ${batch} on main ${main}\n` +
+        "refused: this checkout's tests/families/ is not the batch's (tests/families/a.mjs differs), and the " +
+        "replay's submit reads it here; nothing pushed. Run it from a checkout of the batch's tree, which assemble " +
+        `builds again on main ${main.slice(0, 10)}:\n` +
+        `    git worktree add --detach ${there} ${batch}\n` +
+        `    install-worktree ${there}\n` +
+        `    cd ${there} && CASES_JSON=${join(root, "cases.json")} node tools/compiler-replay.mjs landing-submit ` +
+        `${list} --owner o4-9 --out ${join(root, "landing")} --dry\n`,
+    );
+
+    // (another commit of the batch's tree, as a later assemble on the same main builds)
+    git(
+      work,
+      "checkout",
+      "-q",
+      "--detach",
+      git(work, "commit-tree", `${batch}^{tree}`, "-p", main, "-m", "again"),
+    );
+    const passed = run();
+    assert.equal(passed.status, 0, passed.out.text);
+    assert.equal(passed.calls[1][1], "submit");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const place = (...parts) => JSON.stringify(parts);
+const A = place("g.mjs", "a", "1".repeat(64));
+const B = place("g.mjs", "b", "2".repeat(64));
+const C = place("g.mjs", "c", "3".repeat(64));
+const S = place("all:s", "4".repeat(64));
+// (a case `messages`' #1268 generator names meant not to parse, by its place)
+const GUARD = place(
+  "incompatible-stores-and-placeholder-guard-fixes.mjs",
+  "pasted guard with ellipsis",
+  "a2936031a11d5671d8a422c353d5357c31bbe1d9a9e0a6c2e66856979634fefe",
+);
+const clean = { exceptions: 0, unanswered: 0, uncompared: 0, unparsed: 0, uncharged: 0 };
+const replay = { prefix: "p", batch: "b", main: "m", cases: "/c", digest: "d" };
+const collectOf = (places, classed, extra = {}) => ({
+  status: 1,
+  reasons: [],
+  areas: { copies: clean },
+  set: {
+    stalled: 0,
+    uncharged: 0,
+    differences: places
+      .filter(([part]) => part === "set")
+      .flatMap(([, p]) => [
+        { place: p, what: "work" },
+        { place: p, what: "work" },
+      ]),
+  },
+  stalls: { unread: null, stalled: 0, candidate: 0, unknown: 0, unavailable: 0 },
+  unread: [],
+  facts: {},
+  aside: [],
+  newly: {},
+  differences: places.filter(([part]) => part !== "set").map(([area, p]) => ({ area, place: p })),
+  classed,
+  ...extra,
+});
+
+test("readOut puts first what no ledger holds: faults, sources in no ledger or under another class there, package lines and changes without a ledger", () => {
+  // (unparsed: A named in copies; A's name with another text, A in joins and 13 others are not)
+  const edited = place("g.mjs", "a", "5".repeat(64));
+  const others = Array.from({ length: 13 }, (_, n) => place("g.mjs", `u${n}`, "6".repeat(64)));
+  const unparsed = (places) => ({ unresolved: places.map((p) => ({ place: p, why: "unparsed" })) });
+  const batch = collectOf(
+    [
+      ["copies", A],
+      ["copies", B],
+      ["copies", C],
+      ["set", S],
+    ],
+    { copies: { [A]: "k1", [B]: "k2", [C]: "k1" } },
+    {
+      areas: {
+        copies: { ...clean, uncompared: 4, unparsed: 15 },
+        joins: { ...clean, unparsed: 1 },
+      },
+      coverage: { copies: unparsed([A, edited, ...others]), joins: unparsed([A]) },
+      facts: {
+        copies: {
+          sources: 3,
+          without: 0,
+          unread: 0,
+          classes: { "base plan | head threw RangeError": 1 },
+        },
+      },
+      // (two attempts of one shard, neither standing: one rerun, of the last)
+      attempts: [
+        {
+          shard: "copies-1of4",
+          attempts: [
+            { id: "j0", stands: false },
+            { id: "j1", stands: false },
+          ],
+        },
+      ],
+      capped: {
+        size: 256,
+        apart: { copies: { first: 36, last: 63, of: 64 } },
+        daily: {
+          copies: [{ generator: "g.mjs", size: 256, check: "publication", sources: 2, runs: 8 }],
+        },
+      },
+    },
+  );
+  const own = collectOf(
+    [
+      ["copies", A],
+      ["copies", B],
+      ["copies", C],
+      ["copies", "elsewhere"],
+    ],
+    // (a ledger collected before #5759 names today's outcome last, which no class holds now)
+    { copies: { [A]: "k1 | today plan = route's", [B]: "k3 | today compile error" } },
+  );
+  const evidence = {
+    status: 1,
+    reasons: [],
+    notRun: [],
+    parts: {
+      packages: {
+        moved: [],
+        malformed: [],
+        unavailable: [],
+        differences: ["package 1: forward: answers", "package 2: forward: answers"],
+      },
+    },
+    work: [],
+  };
+  const reading = readOut({
+    replay,
+    owner: "o",
+    changes: [1, 2],
+    digest: "changed",
+    jobs: [
+      {
+        id: "j0",
+        campaign: "p-areas",
+        name: "copies-1of4",
+        state: "failed",
+        exit: 1,
+        outcome: null,
+      },
+      {
+        id: "j1",
+        campaign: "p-areas",
+        name: "copies-1of4",
+        state: "failed",
+        exit: 1,
+        outcome: null,
+      },
+    ],
+    batch,
+    evidence,
+    ledgers: new Map([[1, own]]),
+    packageLedgers: new Map([
+      [1, { parts: { packages: { differences: ["package 1: forward: answers"] } } }],
+    ]),
+    sources: {
+      ledger: new Map([[1, "o/own"]]),
+      packages: new Map(),
+      notes: new Map([[1, "/l.md"]]),
+    },
+    meant: new Set([`copies\t${A}`]),
+  });
+  assert.deepEqual(reading.items, [
+    "no ledger can hold: the cases file /c differs from the one submitted (d)",
+    "no ledger can hold: jobs p-areas failed: exit 1: 2: copies-1of4; copies-1of4",
+    "no ledger can hold: copies: 4 uncompared",
+    `no ledger can hold: copies: 14 unparsed: g.mjs a 555555555555; ${others.map((_, n) => `g.mjs u${n} 666666666666`).join("; ")}`,
+    "no ledger can hold: joins: 1 unparsed: g.mjs a 111111111111",
+    "no ledger can hold: copies: 1 sources base plan | head threw RangeError",
+    "in no ledger: set: without facts (work): 1: all:s 444444444444",
+    "another class in its ledger: copies: k1 (#1: without facts): 1",
+    "another class in its ledger: copies: k2 (#1: k3): 1",
+    "in no packages ledger: packages: forward: answers: 1: 2",
+    "given no ledger: #2: read their ledgers by hand",
+  ]);
+  assert.ok(reading.lines.includes("copies: k1: 2; #1 2/1"));
+  assert.deepEqual(reading.lines.slice(1, 3), [
+    "capped at 256: no size above 256 run, nor copies' shards 36-63 of 64 (its heap cases), nor 8 runs the daily comparison on main owes it",
+    "- copies g.mjs @256 publication: 2 sources, 8 runs",
+  ]);
+  assert.ok(reading.lines.includes("#1: replay o/own; packages none; markdown ledger /l.md"));
+  assert.ok(reading.lines.includes("#1: 1 copies sources differ in its replay alone"));
+  assert.ok(reading.lines.includes("copies: 1 unparsed sources their generators name meant so"));
+  assert.deepEqual(
+    reading.lines.filter((line) => line.includes("rerun-shard")),
+    [
+      "copies-1of4: CASES_JSON=/c node tools/compiler-replay.mjs rerun-shard p m b j1 --owner o --baseline",
+    ],
+  );
+
+  // (a failed shard whose rerun stands is a note, no longer the remainder; sources cut by memory on both sides are in
+  // it, #5561; a case left out of the store is named as not compared where its area was replayed)
+  const held = readOut({
+    replay,
+    changes: [1],
+    digest: "d",
+    jobs: [
+      { id: "j1", campaign: "p-areas", name: "copies-1of4", state: "failed", exit: 1 },
+      { id: "j2", campaign: "p-areas", name: "copies-1of4", state: "done", exit: 0 },
+    ],
+    batch: collectOf(
+      [["copies", A]],
+      { copies: { [A]: "k1" } },
+      {
+        areas: { copies: { ...clean, memoryCut: 2 } },
+        leftOut: { copies: [{ generator: "g.mjs", name: "big@1024", why: "needs 6,144 MB (#1)" }] },
+        attempts: [
+          {
+            shard: "copies-1of4",
+            attempts: [
+              { id: "j1", stands: false },
+              { id: "j2", stands: true },
+            ],
+          },
+        ],
+      },
+    ),
+    evidence: null,
+    ledgers: new Map([[1, collectOf([["copies", A]], { copies: { [A]: "k1" } })]]),
+    packageLedgers: new Map(),
+    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+  });
+  assert.equal(held.remainder, 1);
+  assert.deepEqual(held.lines.slice(2, 4), [
+    "Remainder:",
+    "- no ledger can hold: copies: 2 sources cut by memory on both sides, not compared",
+  ]);
+  assert.ok(held.lines.includes("copies-1of4: j2 stands; not j1"));
+  const left = held.lines.indexOf(
+    "Left out by name, not compared by this landing (its head ran none of them):",
+  );
+  assert.equal(held.lines[left + 1], "copies g.mjs big@1024: needs 6,144 MB (#1)");
+});
+
+test("readOut holds a source at a size no ledger names by a ledger's largest smaller size of it in the same class, as a note, and lists one in another class (#5429)", () => {
+  const at = (size, digit) => place("g.mjs", `grow@${size}`, digit.repeat(64));
+  const ledger = collectOf(
+    [
+      ["copies", at(64, "5")],
+      ["copies", at(256, "6")],
+    ],
+    { copies: { [at(64, "5")]: "k2", [at(256, "6")]: "k1" } },
+  );
+  // (@512 in the class of a smaller size the ledger holds, but not of its largest: listed)
+  const reading = readOut({
+    replay,
+    changes: [1],
+    digest: "d",
+    jobs: [],
+    batch: collectOf(
+      [
+        ["copies", at(512, "7")],
+        ["copies", at(1024, "8")],
+      ],
+      { copies: { [at(512, "7")]: "k2", [at(1024, "8")]: "k1" } },
+    ),
+    evidence: null,
+    ledgers: new Map([[1, ledger]]),
+    packageLedgers: new Map(),
+    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+  });
+  assert.deepEqual(reading.items, ["in no ledger: copies: k2: 1: g.mjs grow@512 777777777777"]);
+  assert.ok(
+    reading.lines.includes(
+      "held at a smaller size in its class: #1: copies: k1: 1: g.mjs grow@1024 888888888888 (@256)",
+    ),
+    reading.lines.join("\n"),
+  );
+});
+
+test("landing-read reads a ledger's place under the id the renames beside the areas map its old generator to, only where that generator alone in its area has the renamed one's sources: an entry naming another generator, with a source of that name and key or with every source alike, leaves the place in no ledger, at a smaller size too (#5556)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    const { generatorsOf, sourceKey, sourcesKey } =
+      await import("../../tests/families/sources.mjs");
+    writeFileSync(join(root, "cases.json"), CORPUS);
+    const list = join(root, "list.json");
+    writeFileSync(list, JSON.stringify({ branch: "integration/x", changes: [{ pull: 1 }] }));
+    const digest = createHash("sha256").update(CORPUS).digest("hex");
+    const replays = [{ ...replay, evidence: null, digest, cases: join(root, "cases.json") }];
+    writeFileSync(join(root, "landing-replay.json"), JSON.stringify({ list, owner: "o", replays }));
+    // (`old.mjs` was renamed `g.mjs`, beside another generator `h.mjs`; the ledger ran before the rename, and `at`
+    // gives its place and the batch's from each generator's sources)
+    let made = 0;
+    const read = async ({ g, h }, id, at) => {
+      const families = join(root, `families-${(made += 1)}`);
+      mkdirSync(join(families, "copies"), { recursive: true });
+      writeFileSync(join(families, "copies", "g.mjs"), g);
+      writeFileSync(join(families, "copies", "h.mjs"), h);
+      const sources = new Map(
+        (await generatorsOf(join(families, "copies"))).map((one) => [one.name, one.sources]),
+      );
+      const renames = { copies: { "old.mjs": { id, sources: sourcesKey(sources.get("g.mjs")) } } };
+      writeFileSync(join(families, "renamed.json"), JSON.stringify(renames));
+      const [ledger, batch] = at(sources.get("g.mjs"));
+      const run = (command, args) => {
+        if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
+        const held = args[2] === "p" ? batch : ledger;
+        writeFileSync(
+          args.at(-1),
+          JSON.stringify(collectOf([["copies", held]], { copies: { [held]: "k1" } })),
+        );
+        return { status: 1, stdout: "", stderr: "" };
+      };
+      const ctx = { env: { SX_JOB: "sx-job" }, families, out: output(), run };
+      await landingRead({ positional: [root], options: { ledger: ["#1=o1/own"] } }, ctx);
+      return JSON.parse(readFileSync(join(root, "reading.json"), "utf8")).items;
+    };
+    const two = 'export const cases = [["a", "exit\\n"], ["b", "exit\\n"]];\n';
+    const one = 'export const cases = [["a", "exit\\n"]];\n';
+    const exact =
+      (to) =>
+      ([a]) => [place("old.mjs", "a", sourceKey(a)), place(to, "a", sourceKey(a))];
+    const unheld = /^in no ledger: copies: k1: 1: h\.mjs /u;
+    assert.deepEqual(await read({ g: two, h: one }, "g.mjs", exact("g.mjs")), []);
+    assert.match((await read({ g: two, h: one }, "h.mjs", exact("h.mjs"))).join("\n"), unheld);
+    assert.match((await read({ g: two, h: two }, "h.mjs", exact("h.mjs"))).join("\n"), unheld);
+    // (the ledger's `grow@4` beside the batch's `grow@8` in one class: held at a smaller size, were the entry read)
+    const grow = 'export const shapes = { grow: (n) => "let x = " + n + "\\nexit\\n" };\n';
+    const sized = ([at4, at8]) => [
+      place("old.mjs", at4.name, sourceKey(at4)),
+      place("h.mjs", at8.name, sourceKey(at8)),
+    ];
+    assert.match((await read({ g: grow, h: grow }, "h.mjs", sized)).join("\n"), unheld);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("landing-read waits for every job of the last replay, then collects it and each ledger and writes the reading", async () => {
+  const root = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    writeFileSync(join(root, "cases.json"), CORPUS);
+    const list = join(root, "list.json");
+    writeFileSync(
+      list,
+      JSON.stringify({ branch: "integration/x", changes: [{ pull: 1 }, { pull: 2 }] }),
+    );
+    const digest = createHash("sha256").update(CORPUS).digest("hex");
+    const record = {
+      list,
+      owner: "o",
+      replays: [{ ...replay, evidence: null, digest, cases: join(root, "cases.json") }],
+    };
+    writeFileSync(join(root, "landing-replay.json"), JSON.stringify(record));
+    let states = ["done", "running"];
+    let crash = false;
+    const calls = [];
+    const out = output();
+    // (no CASES_JSON: the recorded cases file is given to each child)
+    const ctx = {
+      env: { SX_JOB: "sx-job" },
+      // (no renames beside these areas)
+      families: root,
+      out,
+      run: (command, args, env) => {
+        if (command === "sx-job")
+          return { status: 0, stdout: JSON.stringify(states.map((state) => ({ state }))) };
+        calls.push([...args.slice(1, 5), env.CASES_JSON]);
+        if (crash) return { status: 1, stdout: "", stderr: "SyntaxError: cut short" };
+        // (#1's evidence report holds no packages; #2's cannot be read)
+        if (args[1] === "evidence-report" && args[2] === "gone")
+          return { status: 2, stdout: "", stderr: "no such campaign" };
+        writeFileSync(
+          args.at(-1),
+          JSON.stringify(
+            collectOf(
+              [["copies", A]],
+              { copies: { [A]: "k1" } },
+              {
+                areas: {
+                  copies: clean,
+                  messages: { ...clean, unparsed: 1 },
+                  joins: { ...clean, unparsed: 1 },
+                },
+                coverage: {
+                  messages: { unresolved: [{ place: GUARD, why: "unparsed" }] },
+                  joins: { unresolved: [{ place: GUARD, why: "unparsed" }] },
+                },
+              },
+            ),
+          ),
+        );
+        return { status: 1, stdout: "", stderr: "" };
+      },
+    };
+    const step = { positional: [root], options: { ledger: ["#1=o1/own", "#2=o2/gone"] } };
+    assert.equal(await landingRead(step, ctx), 3);
+    assert.deepEqual(calls, []);
+    states = ["done", "failed"];
+    assert.equal(await landingRead(step, ctx), 1);
+    const cases = join(root, "cases.json");
+    assert.deepEqual(calls, [
+      ["collect", "p", "--owner", "o", cases],
+      ["collect", "own", "--owner", "o1", cases],
+      ["collect", "gone", "--owner", "o2", cases],
+      ["evidence-report", "own", "--owner", "o1", cases],
+      ["evidence-report", "gone", "--owner", "o2", cases],
+    ]);
+    const reading = readFileSync(join(root, "reading.txt"), "utf8");
+    assert.equal(reading, out.text.slice(out.text.indexOf("Landing")));
+    // (the checkout's generators name GUARD in messages alone)
+    assert.ok(reading.includes("\nmessages: 1 unparsed sources their generators name meant so\n"));
+    assert.ok(!reading.includes("messages: 1 unparsed:"));
+    assert.ok(
+      reading.includes(
+        "- no ledger can hold: joins: 1 unparsed: incompatible-stores-and-placeholder-guard-fixes.mjs pasted guard with ellipsis a2936031a11d\n",
+      ),
+    );
+    // (a packages report without packages, or that cannot be read, is named in the first line)
+    assert.match(
+      reading.split("\n")[0],
+      /; no packages ledger read for #1 \(o1\/own: its evidence report holds no packages\), #2 \(o2\/gone: evidence-report o2\/gone exit 2, no report; no such campaign\)$/u,
+    );
+    await assert.rejects(
+      () => landingRead({ positional: [root], options: { ledger: ["#7=o/x"] } }, ctx),
+      Usage,
+    );
+    // (a collection that fails leaves no report, and the one an earlier run wrote is not read)
+    crash = true;
+    await assert.rejects(
+      () => landingRead(step, ctx),
+      /collect o\/p exit 1, no report; SyntaxError/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("landing-cleanup, once main holds the landing, deletes the replay branch it bundled and each clone branch at its landed head, and leaves the rest; before it, only the replays named voided, and none unnamed", async () => {
+  const { root, work, env } = fixture();
+  try {
+    const remote = join(root, "remote.git");
+    const main = git(work, "rev-parse", "HEAD");
+    const heads = [1, 2, 3, 4].map((n) => {
+      git(work, "checkout", "-q", "--detach", main);
+      const head = commit(work, `change ${n}`);
+      git(
+        work,
+        "push",
+        "-q",
+        "origin",
+        `${head}:refs/${n === 4 ? "heads/four" : `pull/${n}/head`}`,
+      );
+      return head;
+    });
+    git(work, "checkout", "-q", "--detach", main);
+    const batch = commit(work, "batch");
+    git(work, "push", "-q", "origin", ...[1, 2, 3].map((n) => `${batch}:refs/heads/replay/x-${n}`));
+    git(work, "checkout", "-q", "--detach", heads[2]);
+    const landed = commit(work, "landed");
+    git(work, "push", "-q", "origin", `${landed}:refs/heads/main`);
+
+    git(root, "clone", "-q", remote, "clone");
+    const clone = join(root, "clone");
+    git(clone, "branch", "one", heads[0]);
+    git(clone, "branch", "two", heads[1]);
+    git(clone, "worktree", "add", "-q", join(root, "tree"), "two");
+    git(clone, "branch", "three", main);
+    git(clone, "branch", "four", heads[3]);
+
+    const list = join(root, "list.json");
+    writeFileSync(
+      list,
+      JSON.stringify({
+        branch: "integration/x",
+        changes: heads.map((head, i) => ({ pull: i + 1, head })),
+      }),
+    );
+    const folder = join(root, "landing");
+    mkdirSync(folder);
+    const record = {
+      list,
+      owner: "o",
+      remote: "origin",
+      replays: [
+        { prefix: "x-1", branch: "replay/x-1", batch },
+        { prefix: "x-2", branch: "replay/x-2", batch },
+        { prefix: "x-3", branch: "replay/x-3", batch: main },
+      ],
+    };
+    writeFileSync(join(folder, "landing-replay.json"), JSON.stringify(record));
+    const forge = fakeForge({
+      pulls: [
+        ...["one", "two", "three", "four"].map((ref, i) => ({
+          number: i + 1,
+          head: { ref, sha: heads[i] },
+        })),
+        { number: 5, head: { ref: "other" }, base: { ref: "replay/x-2" } },
+      ],
+      comments: [{ on: 4, body: `Landed in #9 as ${landed}` }],
+    });
+    const cleanupEnv = {
+      ...env,
+      ...FORGE_ENV,
+      LANDING_CLONE: clone,
+      LANDING_LOG_DIR: join(root, "log"),
+      LANDING_SALVAGE: join(root, "salvage"),
+    };
+    const out = output();
+    const ctx = {
+      env: cleanupEnv,
+      cwd: work,
+      out,
+      fetch: forge.fetch,
+      run: (command, args) => spawnSync(command, args, { env: cleanupEnv, encoding: "utf8" }),
+    };
+    assert.equal(await landingCleanup({ positional: [folder], options: {} }, ctx), 0, out.text);
+    const lines = out.text.trim().split("\n");
+    assert.deepEqual(lines.slice(0, 3), [
+      "done: replay branch replay/x-1 deleted on the forge",
+      "left: replay branch replay/x-2: open pull request #5 on it",
+      `left: replay branch replay/x-3: its tip ${batch} is not the replayed ${main}`,
+    ]);
+    assert.deepEqual(lines.slice(3, 7), [
+      "done: clone branch one deleted",
+      `left: clone branch two: the worktree ${join(root, "tree")} is on it`,
+      `left: clone branch three: its tip ${main} is not the landed ${heads[2]}`,
+      `left: clone branch four: refs/pull/4/head is absent, not ${heads[3]}`,
+    ]);
+    assert.equal(lines.at(-1), `landed ${landed}; baseline key key-of-${landed}`);
+    assert.deepEqual(
+      git(work, "ls-remote", "origin", "refs/heads/replay/*")
+        .split("\n")
+        .map((line) => line.split("\t")[1]),
+      ["refs/heads/replay/x-2", "refs/heads/replay/x-3"],
+    );
+    assert.deepEqual(git(clone, "branch", "--format=%(refname:short)").split("\n").sort(), [
+      "four",
+      "main",
+      "three",
+      "two",
+    ]);
+    const [bundle] = readdirSync(join(root, "salvage"));
+    git(work, "bundle", "verify", "-q", join(root, "salvage", bundle));
+    const [log] = readdirSync(join(root, "log"));
+    assert.deepEqual(
+      readFileSync(join(root, "log", log), "utf8")
+        .trim()
+        .split("\n"),
+      [`replay/x-1 ${batch}`, `one ${heads[0]}`],
+    );
+
+    forge.state.comments.length = 0;
+    git(work, "push", "-q", "origin", ...[1, 4].map((n) => `${batch}:refs/heads/replay/x-${n}`));
+    record.replays.push({ prefix: "x-4", branch: "replay/x-4", batch });
+    writeFileSync(join(folder, "landing-replay.json"), JSON.stringify(record));
+    const replayBranches = () =>
+      git(work, "ls-remote", "origin", "refs/heads/replay/*")
+        .split("\n")
+        .map((line) => line.split("\t")[1].slice("refs/heads/replay/".length));
+    await assert.rejects(
+      landingCleanup({ positional: [folder], options: {} }, ctx),
+      (error) =>
+        error instanceof Usage && /has no "Landed in.*--voided <prefix>/u.test(error.message),
+    );
+    await assert.rejects(
+      landingCleanup({ positional: [folder], options: { voided: ["x-4", "x-6"] } }, ctx),
+      (error) => error instanceof Usage && error.message.endsWith("holds no replay x-6"),
+    );
+    assert.deepEqual(replayBranches(), ["x-1", "x-2", "x-3", "x-4"]);
+
+    const voided = output();
+    assert.equal(
+      await landingCleanup(
+        { positional: [folder], options: { voided: ["x-4", "x-2"] } },
+        { ...ctx, out: voided },
+      ),
+      0,
+      voided.text,
+    );
+    assert.deepEqual(voided.text.trim().split("\n"), [
+      "left: replay branch replay/x-2: open pull request #5 on it",
+      "done: replay branch replay/x-4 deleted on the forge",
+    ]);
+    assert.deepEqual(replayBranches(), ["x-1", "x-2", "x-3"]);
+    assert.equal(
+      readFileSync(join(root, "log", log), "utf8")
+        .trim()
+        .split("\n")
+        .at(-1),
+      `replay/x-4 ${batch}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("readOut finds a package in a packages ledger by its input whatever its label, or as it is where a report gives no input, and lists those no ledger holds (#5520)", () => {
+  // (i1 labelled aaa in the batch and ccc in ledger #1, its root at another position; bbb's i2 in no ledger; eee's i3
+  // labelled eee in #1 too, but of i4; ddd's line as it is in #2, a ledger saved before inputs)
+  const packages = (labelInputs, labels) => ({
+    parts: {
+      packages: { labelInputs, differences: labels.map((l) => `package ${l}: forward: answers`) },
+    },
+  });
+  const reading = readOut({
+    replay,
+    changes: [1, 2],
+    digest: "d",
+    jobs: [],
+    batch: collectOf([], {}),
+    evidence: packages(
+      { "package aaa": "i1", "package bbb": "i2", "package ddd": "i5", "package eee": "i3" },
+      ["aaa", "bbb", "ddd", "eee"],
+    ),
+    ledgers: new Map(),
+    packageLedgers: new Map([
+      [1, packages({ "package ccc": "i1", "package eee": "i4" }, ["ccc", "eee"])],
+      [2, packages(undefined, ["ddd"])],
+    ]),
+    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+  });
+  assert.deepEqual(reading.items, [
+    "in no packages ledger: packages: forward: answers: 2: bbb; eee",
+  ]);
+});

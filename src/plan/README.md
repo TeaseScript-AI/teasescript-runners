@@ -1,0 +1,135 @@
+# Instruction plan
+
+The compiled program as data: the plan's format (`model.ts`), its capture and validation at the boundary, and the
+analyses that read a plan alone. It is the layer that the compiler writes and that both the JavaScript generator
+(`src/compiler/javascript/`) and the runtime (`src/runtime/`) read; nothing here reads source, the AST or runtime
+state.
+
+- **Format:** `model.ts` (`INSTRUCTION_PLAN_FORMAT`, `INSTRUCTION_PLAN_VERSION`), `source-location.ts` (spans),
+  `freeze.ts`, `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
+  `PartStepShapes` needs a handler in every `PartStepReader`, though no type check sees a pattern index in a row or an
+  old field's new meaning).
+- **Places:** `instruction-places.ts`, the conversions between an instruction and its resume places (`beforePlace`,
+  `startedPlace`, `instructionOfPlace`), which the resume rows, the generator and the runtime use, and the types
+  `ResumePlace` and `DebugPlace` (a Debug build's negative addresses, `debugAddress`) that only it makes: a slot
+  declared as a place takes no sum (`++` and `--` still update a held one), and no caller holding a place hands it on
+  as a number. A place is a plain number only at generated code's five entries (`await`, `due`, `save`, `take`,
+  `releaseHandoff`) and a debug table's rows (an event row's `resume`, every row's `place`) up to their checks, at a
+  save's frame under its checksum (`savedFramePlace`), at a copied activation's entry after the root binding
+  (`activateRoot`), and where it is read: this module's arithmetic, `instructionOfPlace`, comparisons, dispatch
+  positions and emitted text. A frame reads Debug's tables with its place of either kind (`byFrame`). Nothing guards a
+  numeric parameter added later.
+- **Boundary:**
+  - `capture.ts` (`captureOrReuseInstructionPlan`) and `capture-support.ts` copy outside data once.
+  - `validation.ts` (`validateInstructionPlan`, `validateCapturedInstructionPlan`) checks the envelope. It hands shapes
+    to `validation/` and checks across instructions with `instruction-stream-analyses.ts` and its folder.
+  - `load.ts` (`loadInstructionPlan`) reads JSON text.
+  - `validated-immutable.ts` remembers a plan that passed.
+
+  Callers: `src/compiler.ts` validates; `src/source-debug-sidecar.ts` and the runtime's session, snapshot, checkpoint,
+  operations and debug code capture; the checkpoint also validates. `src/playback.ts` re-exports validation and
+  loading and calls neither; the Playroom calls `loadInstructionPlan` through it (`player/engine-bridge/player-ops.ts`).
+  The Playroom reads `model.ts` for its types.
+
+- **Analyses,** and who reads them today:
+  - `control-flow.ts` (`PlanControlFlow`): the compiler's flow checks (`src/compiler.ts`, `src/reachability.ts`,
+    `src/speaker-flow.ts`, `src/way-facts.ts`), the generator and the runtime's frame validation.
+    `dataflow.ts` (the worklist solvers): the flow checks and the frame validation.
+  - `continuation-analysis.ts`: the generator (`src/compiler/javascript/generate.ts`) and `slot-order.ts`.
+    `temporary-uses.ts`: the generator, the runtime's interaction entries and `src/operand-labels.ts`.
+  - `names.ts` (`planNames`, which variable or global each read is): the generator
+    (`src/compiler/javascript/generate.ts`) computes it and reads from it the variables each instruction binds and
+    what each name read refers to; plan validation reads its problems (`planNameProblems`: a name declared where it
+    is already declared, a block sharing a name it cannot). `waits.ts` (`planWaits`): the generator's table
+    (`src/compiler/javascript/places.ts`).
+  - `resume-rows.ts` and `slot-order.ts` (`regionSlots`): the generated code's waiting half. `resume-rows.ts` gives the
+    resume places of a plan with their roles (`resumePlaces`) and rows (`resumeRows`: each place's role, its region and
+    an author call's row), where a frame of each region is entered (`enteredPlaces`), and where a block may start
+    (`blockStartAfter`, `wayPlaces`). The generator calls `regionSlots`, `enteredPlaces`, `blockStartAfter` and
+    `wayPlaces`; the runtime's build load (`src/runtime/chain/build.ts`) calls `resumeRows`, and its entries
+    `awaitResumePlace`. `slot-order.ts` imports `PlanRegion` from `resume-rows.ts` as a type.
+  - `call-slots.ts` (`callSlots`): from the resume rows' call rows and `regionSlots`, each author call's callee,
+    supplied parameters and destination slot, and each author function's parameter slots. The runtime's build load
+    (`src/runtime/chain/build.ts`) is its caller.
+  - `variable-initialization.ts` (`slotLifetimes`): where a frame slot's lifetime ends on each way. Generated code clears
+    its slots where `slotLifetimes` says, and nowhere else, except on a `goto` of a label, whose slots the driver clears
+    (`rt.gotoLabel`).
+  - `structure.ts` (`planStructure`, `regionStructure`): plan validation refuses a plan whose jumps
+    do not nest.
+  - `occupied-destinations.ts` (`occupiedCallDestinations`): the author calls some path reaches with their destination
+    set, whose return the runtime's chain driver meets as a defect (`src/runtime/chain/README.md`, "The driver"); plan
+    validation refuses each. It shares `temporary-runs.ts`, the run decomposition and persistent set, with
+    `temporary-initialization.ts`.
+  - `expression-children.ts` and `instruction-expressions.ts`: what a plan expression or instruction reads, for the
+    compiler's flow checks (`src/compiler/project-flow.ts`, `src/speaker-flow.ts`) and the runtime. Plan validation,
+    `effect-facts.ts` here and the compiler's lowering read the first; the runtime's random control
+    (`src/runtime/random/random-control.ts`) reads the second. The AST's counterpart is
+    `src/expression-children.ts`.
+  - `speaker-temporaries.ts`: the generator (`src/compiler/javascript/generate.ts`).
+  - `instruction-draws.ts` (`instructionDraws`, `drawsByEffect`, `drawsTimerDuration`): which draws an instruction can
+    take, at its own sites, and whether its work's effects can draw: the sites the runtime's random control lists
+    (`listRandomSites`) and the Debug form's unit rows (`drawUnits`, `src/compiler/javascript/statement-marks.ts`).
+  - `effect-facts.ts` (among them `expressionEffects`, `evaluatedChildren`, `changesAnything`, `mayChangeValue`,
+    `mayChangeHeld`, `functionEffects`, `methodEffects`, `drawKind` and `writeDraws`): what evaluating an expression may
+    do besides giving its value, from the contracts of the operations it calls; whatever it has no decision for counts
+    as possibly doing everything. The generator (`src/compiler/javascript/expression-steps.ts`,
+    `src/compiler/javascript/stores.ts`) asks whether an operand must be copied before a later call may change it,
+    the runtime's random control (`src/runtime/random/random-control.ts`) whether a unit must copy the state to undo a
+    change before a later draw, `say-staging.ts` here whether a `say`'s expressions change anything but the session
+    generator, and the type core's messages (`src/type-inference/core/messages/site.ts`), by a called function's or
+    method's name, whether a check placed before a statement still holds at a use in it.
+  - `say-staging.ts` (`sayStagesSelectively`): whether a `say` stages on copies of only the snapshot parts it changes
+    in place, instead of on a deep copy of the whole state: the runtime's `say` (`src/runtime/statement-rules/say.ts`).
+  - `held-roots.ts` (`heldRootWrites`, `callFixedReferences`): the generator's refusal of a write to a variable a
+    prepared reference still holds, and the references a `+=` join reads live across an author call
+    (`src/compiler/javascript/stores.ts`). `callFixedReferences` walks the call edges back once per top-level variable
+    that a join through a call reads and a function touches: work (functions + calls) × those variables, a product
+    declared under #4589 (comment 61686). The largest counts in one script over the families' sources and the converted
+    packages are 628 functions and 5 such variables; at eight times both the walk is below both type analyses. Its time,
+    ms, on a call chain whose leaf writes every joined variable, one join per variable (jobs `12020013170ab1`,
+    `1202002219b6bd`):
+
+    | Functions × variables | Walk | Today's type analysis | The type core |
+    | --- | --- | --- | --- |
+    | 32 × 32 | 0.6 | 18 | 364 |
+    | 64 × 64 | 0.9 | 8 | 257 |
+    | 128 × 128 | 2.1 | 12 | 455 |
+    | 256 × 256 | 4.9 | 20 | 626 |
+    | 512 × 512 | 20.3 | 41 | 1,262 |
+    | 1,024 × 1,024 | 110 | 60 | 2,514 |
+    | 2,048 × 2,048 | 510 | 151 | 5,985 |
+    | 4,096 × 4,096 | 1,696 | 349 | 9,329 |
+    | 8,192 × 8,192 | 6,886 | 447 | 17,798 |
+    | 4,096 × 64 | 61 | 264 | 2,340 |
+    | 64 × 4,096 | 87 | 384 | 16,490 |
+    | 5,024 × 40 (eight times both counts) | 67 | 178 | 1,798 |
+
+**Imports:** only shared modules, top-level ones such as `src/conversions.ts`, `src/project-paths.ts` and `src/tags.ts`,
+and `src/values/value-kinds.ts` and `src/values/records.ts` (the record predicates `validation-support.ts` re-exports);
+never `src/runtime/`, `src/compiler/`, the parser or the AST
+directly. The repository's import check (`tools/repository-checks/imports.mjs`) does not state this direction; the
+code keeps it.
+
+**Who changes what** (`docs/ORCHESTRATION.md`, "Repository ownership"): the folder is the compiler coordinator's.
+
+- A change to the format (an instruction's or expression's shape in `model.ts`, a version step), to the plan's
+  validation (`validation.ts`, `validation-support.ts`, `validation/`, `instruction-stream-analyses.ts` and its folder),
+  or to `slot-order.ts`, `resume-rows.ts`, `call-slots.ts` or `variable-initialization.ts`, which decide where a saved
+  frame stands and what it holds, or to `effect-facts.ts` or `say-staging.ts`, which decide what the runtime copies,
+  stages and keeps to undo, also needs the runtime and Playroom coordinator's line.
+- The other analyses need none. `slot-order.ts` and `resume-rows.ts` came from the runtime lane in #2871, with the
+  compiler coordinator's line.
+- `planNames` and `regionSlots` are what the generator resolves names and numbers a frame's slots by
+  (`slot-order.ts`'s header, `src/compiler/javascript/generate.ts`). Its version, `GENERATOR_VERSION`, "changes
+  whenever its output for some plan changes" (`src/compiler/javascript/model.ts`), so a change to either order is such
+  a change.
+
+**What governs it:**
+
+- ADR 0015 ("Compile-time and runtime representations"): the runtime runs a versioned, JSON-safe plan, never the AST,
+  and refuses a malformed or unsupported one.
+- `names.ts` follows V30 §12 and §14 and ADR 0022 §3 and §5. With `slot-order.ts`, it keeps the variables a timer,
+  media or button block shares with its creator as ADR 0024 decides.
+- ADR 0021 ("Consequences"): the plan carries the type descriptions of the runtime checks and type tests.
+- ADR 0023 ("Consequences"): script tags enter the plan with the script catalog, and image tags as a generated image
+  catalog.

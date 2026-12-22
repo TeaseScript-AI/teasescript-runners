@@ -1,0 +1,3 @@
+let b = showButton hostThing("label"), background: hostThing("bg"), timeout: hostThing("t")
+let g = askNumber("Guess?", prefill: random(), hint: hostThing("hint"))
+exit

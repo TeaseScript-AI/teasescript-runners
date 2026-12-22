@@ -1,0 +1,4 @@
+let outfit = askImage("Show me your outfit.")
+let contract = askImage("Upload your contract", allowSkip: true)
+let setup = askImage("Show me your setup", allowCamera: false)
+exit

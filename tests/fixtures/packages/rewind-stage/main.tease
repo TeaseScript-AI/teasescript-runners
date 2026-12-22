@@ -1,0 +1,10 @@
+---
+title: "Rewind Stage fixture"
+---
+let first = askChoice "Red", "Blue"
+showImage "images/${first}.svg"
+let second = askChoice "Left", "Right"
+showImage "images/${second}.svg"
+let third = askChoice "Stay", "End"
+say "Third: ${third}.", instant
+exit

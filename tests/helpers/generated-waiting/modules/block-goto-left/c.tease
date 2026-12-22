@@ -1,0 +1,4 @@
+say "c start", instant
+wait 5 s
+say "c end", instant
+exit

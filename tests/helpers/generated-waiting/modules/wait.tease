@@ -1,0 +1,5 @@
+wait 1 s
+let n = 2
+wait n s
+wait 500 ms
+exit

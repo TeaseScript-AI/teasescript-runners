@@ -1,0 +1,3 @@
+say "room", instant
+wait 1 s
+exit

@@ -1,0 +1,11 @@
+let mode = load "mode", default: 0
+let which = load "which", default: "test"
+let loose = load which, default: ""
+if mode == 1 {
+  save 1 as loose
+}
+if mode == 2 {
+  save loose as "count"
+}
+let count: number = load "count", default: loose
+exit
