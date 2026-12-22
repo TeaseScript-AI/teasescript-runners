@@ -42,8 +42,8 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 ## Compiler
 
-- `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in the route's held modes;
-  `--syntax`, a case file's syntax, unbuilt; `--time`, times generated runs.
+- `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in its held modes;
+  `--play`, many small cases; `--syntax`, a case file's syntax; `--time`, times runs.
 - `compiler-replay.mjs`: a change's or a landing's replay on the queue, its evidence, reading and cleanup.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
 - `protected-names.mjs`: the names no case may declare.

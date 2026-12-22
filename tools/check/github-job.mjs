@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { suiteTestFiles } from "../test-runner/test-shards.mjs";
+import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
 
 /** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
 export const CHECKS = [
@@ -134,7 +134,12 @@ async function shard(job, index, count) {
     job,
     process.execPath,
     ["tools/test-output-filter.mjs", `--shard=${index}/${count}:even`],
-    { BUILD_SOURCEMAPS: "0", TEST_IN_FLIGHT_LATE_SECONDS: "540", TEST_FILE_SECONDS: seconds },
+    {
+      BUILD_SOURCEMAPS: "0",
+      TEST_FILES_AT_ONCE: String(EVEN.testFilesAtOnce),
+      TEST_IN_FLIGHT_LATE_SECONDS: "540",
+      TEST_FILE_SECONDS: seconds,
+    },
   );
   // (the runner writes the seconds as it ends: without them it did not end by itself)
   if (tests.passed === null || !existsSync(seconds)) return null;

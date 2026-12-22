@@ -22,6 +22,8 @@ const files =
     ? process.argv.slice(2)
     : (await import("./listed-files.mjs")).listedShardFiles(process.argv.slice(2), listedShard);
 const atOnce = runFilesAtOnce({ files: files.length });
+// (for this run alone: a test that starts a runner of its own must find its own figure)
+delete process.env.TEST_FILES_AT_ONCE;
 // A test runner option is any of Node's `--test…` or `--experimental-test…` options, also negated with `--no-`; Node
 // reads `_` in an option's name as `-`, so `--test_name_pattern=x` is one too.
 const testOptions = process.execArgv.filter((option) =>
