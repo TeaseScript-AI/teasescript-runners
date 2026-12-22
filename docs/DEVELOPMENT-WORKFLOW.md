@@ -632,7 +632,8 @@ change's approved head and, where the baseline key moves, the replay that stands
 it assembles, runs and reads out the landing replay, lands, updates the records, cleans up, and reports the landed
 commit and key; the coordinator judges and orders, and agrees landings with the other coordinators (owner,
 2026-12-02). The report also carries `node tools/counters.mjs --json --base <main before the landing>`, run on the
-landed `main` and kept with the landing's evidence ([Structure and friction](ORCHESTRATION.md#structure-and-friction)).
+landed `main` as a queue job, since compute goes through the queue (owner, 2026-12-01), and kept with the landing's
+evidence ([Structure and friction](ORCHESTRATION.md#structure-and-friction)).
 A repair after the approval that changes the approved head returns to the coordinator before it lands, as
 [Pull requests and rebases](#pull-requests-and-rebases) says. An owner hold always wins; item 7 of the merge
 checklist below defines it. Approval is a review comment that names the head SHA and states that the change can land.
