@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fill
+  group: trial-fill
 
 env:
   MIMALLOC_ALLOW_THP: "0" # rolldown and oxlint ask for no huge pages, as on our queue (OPERATIONS.md, "What made it")
@@ -102,6 +102,8 @@ jobs:
         run: |
           echo "$(date +%s) $(head -n 1 /proc/stat)" > "$RUNNER_TEMP/stat"
           test "$(date +%s)" -le "$START_BY"
+      - name: Sample
+        run: nohup bash -c 'while :; do echo "sample $(date +%s) $(head -n 1 /proc/stat) $(grep MemAvailable /proc/meminfo)"; sleep 5; done' > "$RUNNER_TEMP/samples" 2>&1 &
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ inputs.node }}
@@ -142,9 +144,12 @@ jobs:
         if: always()
         run: | # (/proc/stat: user nice system idle iowait irq softirq steal)
           echo "$(date +%s) $(head -n 1 /proc/stat)" >> "$RUNNER_TEMP/stat"
-          awk '{ all = 0; for (i = 3; i <= 10; i++) all += $i; idle = $6 + $7
-            if (NR > 1) printf "cores busy: %s %d %% of %d s\n", NR == 2 ? "set-up" : "work", 100 - 100 * (idle - i0) / (all - a0), $1 - t0
+          awk -v cpu="$(sed -n 's/^model name.*: //p' /proc/cpuinfo | uniq)" '{ all = 0; for (i = 3; i <= 10; i++) all += $i; idle = $6 + $7
+            if (NR > 1) printf "cores busy: %s %d %% of %d s, %s\n", NR == 2 ? "set-up" : "work", 100 - 100 * (idle - i0) / (all - a0), $1 - t0, cpu
             a0 = all; i0 = idle; t0 = $1 }' "$RUNNER_TEMP/stat"
+      - name: Show the samples
+        if: always()
+        run: cat "$RUNNER_TEMP/samples"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
