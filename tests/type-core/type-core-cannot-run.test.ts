@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileProject } from "../../src/compiler.js";
+import { compileProject, type CompileOptions } from "../../src/compiler.js";
 import { PARKED_SENTENCE } from "../../src/type-inference/core/check-result/parked-faults.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { planCheckList } from "../helpers/plan-checks.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// ADR 0021 rule 1.11: a type fault at a site that cannot run is a warning; at a site that may run it stays an error.
-// Each form of the rule's list, and forms beside it that may run, crossed with a fault of each consumer kind and a
-// built-in's argument.
+// ADR 0021 rule 1.11: a fault at a site that cannot run is a warning; at a site that may run it stays an error. Each
+// form of the rule's list, and forms beside it that may run, crossed with a fault of each consumer kind, a built-in's
+// argument and a known value's fault at a word, which is no expression.
 
 const FAULTS: Readonly<Record<string, { readonly code: string; readonly statement: string }>> = {
   store: { code: "TSV041", statement: "let title: string = 5" },
@@ -209,8 +209,15 @@ const MAY_RUN: Readonly<Record<string, (f: string) => Files>> = {
 const project = (files: Files) =>
   Object.entries(files).map(([path, source]) => ({ path, source: `${source}\n` }));
 
-function compiled(files: Files, globals: readonly string[] = []) {
-  const result = compileProject(project(files), { globals });
+function compiled(
+  files: Files,
+  globals: readonly string[] = [],
+  images?: CompileOptions["images"],
+) {
+  const result = compileProject(project(files), {
+    globals,
+    ...(images === undefined ? {} : { images }),
+  });
   const of = (severity: string) =>
     result.diagnostics.filter((d) => d.severity === severity).map((d) => d.code);
   const parked = result.diagnostics.filter(
@@ -287,7 +294,49 @@ test("a user function's argument and a photo's tags, two producers of their own,
   }
 });
 
-test("what rule 1.11 keeps also where code cannot run: a default's check, a call's argument inside a default, a storage key's type, a name, a written tag and a value the runtime refuses", () => {
+test("a known value's fault is a warning where code cannot run and an error where it runs, whichever rule finds it, and the parked script plans", () => {
+  const handle = 'let line = say "a", instant\n';
+  for (const [what, code, fault, before = ""] of [
+    ["a repeat count", "TSV011", 'repeat -1 { say "x", instant }'],
+    ["a list position", "TSV045", "xs.removeAt(-1)", "let xs = [1, 2]\n"],
+    ["a text argument", "TSV043", 'say "abc".substring(5), instant'],
+    ["an empty list's first", "TSV043", "say [].first, instant"],
+    ["a key a dict lacks", "TSV043", 'say dict{"a": 1}["b"], instant'],
+    ["a change that is lost", "TSV067", "[1, 2].add(3)"],
+    ["a store that is lost", "TSV067", "{ n: 1 }.n = 2"],
+    ["an element's store that is lost", "TSV067", '{ n: 1 }["n"] = 2'],
+    ["a grouped conversion", "TSV043", 'let n = toNumber(("x"))'],
+    ["a date's exact offset", "TSV043", 'let d = toDate("2026-08-11") + (1 calendar day + 2 h)'],
+    ["a wait", "TSV011", "wait -5 s"],
+    ["a repeat before its file", "TSV036", 'playAudio repeat "a.mp3"'],
+    ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
+    ["a pick no image matches", "TST002", 'showImage tagged "attic"'],
+    ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
+    ["a written tag", "TST004", 'let photo = takePhoto(tags: ["level: 1", "level: 2"])'],
+    ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
+    ["a calendar amount that is not whole", "TSV043", "let d = 1.5 calendar months"],
+    ["a built-in's domain", "TSV043", "say chance(101), instant"],
+    ["a choice without buttons", "TSV029", "let a = askChoice []"],
+    ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],
+    [
+      "a save its load does not take",
+      "TSV041",
+      'save "x" as "k"',
+      'let a = load("k", default: 1)\n',
+    ],
+    ["a load's default handle", "TSV043", 'let a = load("k", default: line)', handle],
+    ["a saved handle", "TSV043", 'save line as "k"', handle],
+  ] as const) {
+    const images = what === "a pick no image matches" ? [] : undefined;
+    const running = compiled(main(`${before}${fault}\nexit`), [], images);
+    const parked = compiled(main(`${before}if false {\n  ${fault}\n}\nexit`), [], images);
+    assert.deepEqual([running.plan, running.errors, running.parked], [null, [code], []], what);
+    assert.deepEqual([parked.errors, parked.parked], [[], [code]], what);
+    assert.notEqual(parked.plan, null, what);
+  }
+});
+
+test("what rule 1.11 keeps an error also where code cannot run: a default's check, a call's argument and a pattern inside a default, storage declarations, a start value, a transfer's from:, a from: that is no package path, a written type and a name", () => {
   const pick = "function pick(n: integer): integer {\n  return n\n}\n";
   for (const [what, source] of [
     ["a default's check", 'function g(x: integer = "a") {\n  say x, instant\n}\nexit'],
@@ -299,9 +348,20 @@ test("what rule 1.11 keeps also where code cannot run: a default's check, a call
       "a storage key's type",
       'let a: integer = load("k", default: 1)\nsay "${a}", instant\nexit\nlet b: string = load("k", default: "x")',
     ],
+    [
+      "two loads that disagree",
+      'let a = load("k", default: 1)\nexit\nlet b = load("k", default: "x")',
+    ],
+    ["a load without a type", 'exit\nlet a = load("k", default: null)'],
+    ["a start value", "exit\nglobal g = false and [true, false].random"],
+    ["a transfer's from:", 'exit\ngoto tagged "a", from: "attic/*.tease"'],
+    ["a from: outside the package", 'exit\nlet found = findScripts(from: "../x/*.tease")'],
+    [
+      "a from: inside a default",
+      'function g(x = findScripts(from: "attic/*.tease")) {\n  say "a", instant\n}\nexit',
+    ],
+    ["a written type", "exit\nlet u: integer[] | object = [1]"],
     ["a name", "exit\nnotYet(3)"],
-    ["a written tag", 'exit\nlet photo = takePhoto(tags: ["level: 1", "level: 2"])'],
-    ["a value the runtime refuses", "exit\nsay 1e308 * 10, instant"],
   ] as const) {
     const { plan, errors, parked } = compiled(main(source));
     assert.equal(plan, null, what);

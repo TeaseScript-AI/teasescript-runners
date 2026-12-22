@@ -3,6 +3,7 @@
 // answer, and the look's and the design round's sources (fixture `checked-outside-read-rows.json`). The whole family is
 // run as evidence, through the queue.
 
+import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -250,8 +251,8 @@ const PROVED: Readonly<Record<string, readonly string[]>> = {
 test("a checked read's proof replays by its key with its kind, and a rejected store before it leaves its reads their answers (#5272)", () => {
   for (const judged of REPLAYED) {
     const request = coreRequest([{ path: "main.tease", source: judged.source }], judged.globals)!;
-    const { budget } = analyseCore(request);
-    const proofs = budget.finished.map(({ key }) => key).filter((key) => key.startsWith("a6|"));
+    const { budget } = withWorkRecords(() => analyseCore(request));
+    const proofs = budget.finished!.map(({ key }) => key).filter((key) => key.startsWith("a6|"));
     assert.ok(proofs.length > 0, judged.name);
     for (const key of proofs) assert.equal(solveDemands(request, [key]).length, 1, key);
     // (each proof as its replay by key made it, read back in the replay's own pass)

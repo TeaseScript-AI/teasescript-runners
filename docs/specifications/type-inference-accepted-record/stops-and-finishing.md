@@ -21,7 +21,7 @@ and caused TSR058.
 
 **Source.** The lead's reassessment after Codex round 10 on PR #1063, 2026-10-27.
 
-**Bounded by:** the lead's #1073 ruling (2026-10-28) refines unstopped C10: join the non-null members' families, with
+**Bounded by:** the lead's ruling 8168 (2026-10-28) refines unstopped C10: join the non-null members' families, with
 `null` contributing none; one non-null family supplies that requirement, two supply none and leave the receiving-union
 rule to decide, a proved-only-null value supplies none, and unknown kinds without a written type keep the runtime check.
 

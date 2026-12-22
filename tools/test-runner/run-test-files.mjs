@@ -9,10 +9,10 @@ import { listedSwitch, trackListed } from "./listed-outcomes.mjs";
 import { expectedWholeFailures } from "./listed-spec.mjs";
 import { suiteName } from "./test-shards.mjs";
 
-// Runs the test files given as arguments in that order, each in its own process. A file that reported no test of its
-// own, as one whose process ended before its tests reported (`process.exit(0)`: `node:test` passes it as its file entry
-// alone), is named and fails the run. A signal cancels the run as it cancels `node --test`, which stops the files'
-// processes instead of leaving them running.
+// Runs the test files given as arguments in that order, each in its own process. A file whose process ended with exit
+// 0 before its tests were done (`process.exit(0)`: `node:test` passes it with the tests it had reported, or as its file
+// entry alone), or that registers no test or suite, is named and fails the run. A signal cancels the run as it cancels
+// `node --test`, which stops the files' processes instead of leaving them running.
 
 // (`TEASESCRIPT_LISTED_SHARD`: that shard of the given files that can hold a listed test; `listed-files.mjs` loads
 // TypeScript, so it is loaded only then)
@@ -65,10 +65,11 @@ const finishListed = listed
 // (a listed run's spec output shows a whole-file entry's expected failure as such, `listed-spec.mjs`)
 const expected = listed ? expectedWholeFailures() : (event) => event;
 const seconds = {};
-// The files that reported a test of their own, and those `node:test` failed as a whole (a killed process): a given file
-// in neither reported nothing. A result is the given file's that ran it (`entryFile`), whichever module registered the
-// test, so a file that another imports is not credited with that file's results; a file's own entry has no `entryFile`.
-const reported = new Set();
+// The files whose tests were all done, and those `node:test` failed as a whole (a killed process): a given file in
+// neither ended early. A file's process sends its own summary, with its path, once its last test has ended and it held
+// one (Node 26); the run's summary has no `file`. A result is the given file's that ran it (`entryFile`), whichever
+// module registered the test; a file's own entry has no `entryFile`.
+const finished = new Set();
 const failedWhole = new Set();
 // (each file with a failed result, by its name under `dist/tests/`, which a red integration run reports: player-tests.mjs)
 const failed = new Set();
@@ -77,17 +78,14 @@ tests.on("test:complete", (data) => {
   if (!data.details.passed && (data.entryFile ?? data.file) !== undefined)
     failed.add(suiteName(data.entryFile ?? data.file));
   // (a result may have no source location, as a test registered from a microtask: it is still its entry file's)
-  if (data.entryFile !== undefined) {
-    reported.add(data.entryFile);
-    return;
-  }
-  if (data.file === undefined) return;
+  if (data.entryFile !== undefined || data.file === undefined) return;
   // (its seconds are kept by its path under `dist/tests/`, which for a file at the top is its name, as
   // `suiteTestFiles` names it)
   seconds[suiteName(data.file)] = data.details.duration_ms / 1000;
   if (!data.details.passed) failedWhole.add(data.file);
 });
 tests.on("test:summary", (summary) => {
+  if (summary.file !== undefined) finished.add(summary.file);
   if (!summary.success) process.exitCode = 1;
 });
 // A signal to the whole process group, as from Ctrl+C, also ends the filter that reads stdout, so the results may find no
@@ -107,13 +105,13 @@ await pipeline(
   controller.abort();
   process.exitCode = 1;
 });
-const unreported = files
+const unfinished = files
   .map((given) => resolve(given))
-  .filter((file) => !controller.signal.aborted && !reported.has(file) && !failedWhole.has(file));
-finishListed(unreported.length);
-for (const file of unreported) {
+  .filter((file) => !controller.signal.aborted && !finished.has(file) && !failedWhole.has(file));
+finishListed(unfinished.length);
+for (const file of unfinished) {
   process.stderr.write(
-    `run-test-files: ${relative(process.cwd(), file)} reported no test of its own: its process ended before its tests reported\n`,
+    `run-test-files: ${relative(process.cwd(), file)} did not run all its tests: its process ended before they were done, or it has none\n`,
   );
   failed.add(suiteName(file));
   process.exitCode = 1;

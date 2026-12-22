@@ -245,7 +245,8 @@ separate owner-visible decision.
 a stop at the total allowance. The direct-spine recurrence left the general depth bound, local-flow case, passivity and
 C5 unresolved.
 
-**Source.** The lead's ruling after Astra's two design reviews and Sol's revised proposal review for #1646, 2026-11-05.
+**Source.** The lead's ruling (comment 8614) after Astra's two design reviews and Sol's revised proposal review,
+2026-11-05.
 
 ### r4-375
 
@@ -263,7 +264,7 @@ solver cannot work, because the inherited scan reads the solver's value items, s
 itself. Two copies of A4, or an assertion in place of a construction, were rejected, as was a single restart, which has
 no stability argument for general receiving dependencies.
 
-**Source.** Sol's design round on #1072 (F18), and the lead's rulings, 2026-11-05.
+**Source.** Sol's design round on F18 (comment 8155), and the lead's rulings (comment 8156), 2026-11-05.
 
 ### r4-377
 
@@ -279,7 +280,8 @@ descendant of an open incoming object as a copy-boundary decision discharged by 
 **Reason.** The copy-decider family needs to distinguish carried domains from current values, independently modified
 copies from a common origin, and constrained descendants of open incoming objects.
 
-**Source.** The lead's rulings on Sol's copy-decider family design for #1745, #1751, #1752, #1746 and #1749, 2026-11-05.
+**Source.** The lead's rulings on Sol's copy-decider family design (comment 8681, which names its five issues),
+2026-11-05.
 
 ### r4-470
 
@@ -313,18 +315,20 @@ value), #4681 (a mixed emptiness), #4683 (two declared routes joined), #4309 (se
 **Rule.** A copy's decision holds three facts apart: its source's domain at the projected source, the members its value
 has at this occurrence, and the check data reaching the copy owes. The copy takes the domain's kinds and then widens by
 its own later stores, to `number` and to optional, while a store of another kind is an error; of a union or an optional
-it takes the member its value has at the copy, and where that can be more than one, the first later store that settles
-a kind decides it, with a warning and a check at the copy; a store of a kind no member of the copied union takes is an
-error there. A removal's holder follows its selection twin ([r4-468](contract.md#r4-468)). Data from outside that
-reaches the copy is checked by the copy's decided type after its proved stores; a copy that decides no kind keeps the
-check its source's type gives. A default or a fallback over a copy is judged as over the same value written without a
-type. This changes [r4-375](#r4-375)'s and [r4-377](#r4-377)'s retained type, in part.
+it takes the member its value has at the copy. Where one kind and `null` can both reach the copy, that kind decides it,
+optional; where more than one member beside `null` can, the first later store that settles a kind decides it, with a
+warning and a check at the copy; a store of a kind no member of the copied union takes is an error there. A removal's
+holder follows its selection twin ([r4-468](contract.md#r4-468)). Data from outside that reaches the copy is checked by
+the copy's decided type after its proved stores; a copy that decides no kind keeps the check its source's type gives. A
+default or a fallback over a copy is judged as over the same value written without a type. This changes
+[r4-375](#r4-375)'s and [r4-377](#r4-377)'s retained type, in part.
 
 **Reason.** The owner's copy rule (V30 §12, ADR 0021 rule 1.3); the first design round showed that one fact for the
 strictness and the checks lost checks.
 
 **Source.** #4262's design rounds (comments 49170 and 49226) and the coordinator's rulings 49231, 49267, 49410, 50259,
-50297, 50575 and 50642, 2026-11-29.
+50297, 50575 and 50642, 2026-11-29; that one kind beside `null` decides the copy is the compiler coordinator's reading
+of V30 §12, no owner decision (#7013, comment 151007, 2026-12-22).
 
 **Bounded by.** Carriers that supply the projected domain and the members at the copy. Kept as before: the refusals of
 a value passed through a parameter without a type (`untypedFunctionPlace`, `transferDerived`) and of an unsupported
@@ -332,10 +336,10 @@ receiving place; the screen of a written root union's read (#3965); a nested ope
 (#4568); an unsettled union copy in any literal, a list or dict literal element whose complete written type holds two
 kinds or more besides `null`, and an unsettled copy no later store settles (#4700); a list `+` of a copy and numbers,
 or of an operand whose written type leaves the path open (#4701); an open part holding a list, dict or object
-(#4704); a copied `null` part below the copy's own level (#4708); an open part of a copy in a literal (#4711); the
+(#4704); a copied `null` part below the copy's own level (#5381); an open part of a copy in a literal (#4711); the
 `null` a copy of an optional type takes from outside data, and a copy that narrowed that `null` away where a later
-store of its own brings outside data (#4712); a copy of a written `null` before a copy of another type (#4733); the
-warning at a variable's outside store where it trades copies with an unsettled copy (#4747). A selected `default:` that
+store of its own brings outside data (#4712); a copy of a written `null` before a copy of another type (#5381); the
+warning at a variable's outside store where it trades copies with an unsettled copy (#5381). A selected `default:` that
 lands in a receiving store keeps `main`'s check, and a copy whose deciding store also brings a kind its copied type does
 not take keeps its strictness.
 
@@ -398,7 +402,7 @@ gives no length: the read errs, or the run stops there.
 **Source.** #4593's plan (comment 63930), its look (comment 63950) and the coordinator's decision (comment 63955),
 2026-12-02.
 
-**Bounded by.** An element of a written collection in such a value (#5216), an outside value in it (#5215), and an
+**Bounded by.** An element of a written collection in such a value (#4472), an outside value in it (#5215), and an
 optional owner from outside data tested not `null`, which gets a run's check at the copy (#5221).
 
 ### r4-478
@@ -502,7 +506,7 @@ conflict and misfits; each misfit is the literal's error, reported and rejected 
 came from the evidence, at the first expression in it the walk finds supplying a misfitting kind, else at the innermost
 expression whose own items misfit (#5410). A comparison of a literal with a named element and the check builder read
 this one gated answer; a comparison of a literal with no named element takes the evidence's kinds alone (#5410). The
-evidence stays out of the solver's runs and admission's decisions (#1072).
+evidence stays out of the solver's runs and admission's decisions.
 
 **Reason.** V30 §12 and ruling 63965 on #4217: the compiler types what it can know. A host value stored into a decided
 variable is checked there, so its later read holds the decided type; a variable's other stores alone prove nothing of
@@ -595,12 +599,12 @@ whole path, every union arm that holds the step, and none where an arm leaves th
 keeps, whose only use is a `say`'s or a `save`'s value or an expression statement, an index read of it, a property read
 of it but a dict's `values`, a call of a method that only reads it and gives a truth value, a whole number, text or
 one element, an `==` or `!=` operand, a type test or a text's `${…}`. In the last two the type is the literal's own
-decision, where a copy of a written union that may hold more than one of its members decides nothing, a whole number
-widening to a number where such a copy may hold one; a path nothing else decides is open; and a literal holding a
-value the analysis gives no type but outside data and an untyped parameter's value (`remove`'s documented `null`, a
-written open collection's element, a value deferred to its call sites or past the analysis's budget, through any copy,
-selection or call) keeps the base's answer. A literal below a list's, set's or dict's element whose path is open keeps
-the base's answer; below records' fields alone
+decision, where a copy of a written union that may hold more than one of its members beside `null` decides nothing, a
+whole number widening to a number where such a copy may hold one; a path nothing else decides is open; and a literal
+holding a value the analysis gives no type but outside data and an untyped parameter's value (`remove`'s documented
+`null`, a written open collection's element, a value deferred to its call sites or past the analysis's budget, through
+any copy, selection or call) keeps the base's answer. A literal below a list's, set's or dict's element whose path is
+open keeps the base's answer; below records' fields alone
 it takes its own decision. A cell whose value, type tests applied, is not of that type at every level gets the check
 and a `TSV041`, none where a `TSV041` stands inside it, a `TSV041` or an error at an expression holding it, an error
 inside its literal, or, for a whole read of a variable or host name, a store's `TSV041` at a whole read of it anywhere
@@ -672,7 +676,7 @@ field and multiplied its work twentyfold (#1572's join).
 
 **Bounded by.** A left of no written type and no type the compiler can know (a host value, an untyped parse, stored
 data, an unwritten call's result) is held to the fallback's type and checked when the script runs (ruling 63965 on
-#4217); its missing warning on the storing line is #6163's. A bare list's element typed from its function's returns,
+#4217); its missing warning on the storing line is #6130's. A bare list's element typed from its function's returns,
 with V30 §12's compile error for a literal fallback of another type and a `string` check on a parsed fallback, stays
 the base's answer under #5835. An `otherwise` on a loop variable over a written list keeps the fallback's check: the
 binder has no written type of its own (V30 §23) and r4-476 follows no named read through its stores.
@@ -737,7 +741,7 @@ the coordinator's ruling 98301).
 
 **Bounded by.** Each keeps its check without the warning: outside data in a record literal's field, a batch beside
 named outside data, a batch's second inline value, and an outside field inside a fallback record (#6130); a whole
-store's own outside data into an element of such a place (`dest[0] = hostValue`, #6339). When both operands of an
+store's own outside data into an element of such a place (`dest[0] = hostValue`, #6130). When both operands of an
 `otherwise` are outside reads, either arm can reach the same check without a warning (#6130).
 
 ### r4-525
@@ -759,7 +763,7 @@ operand it stands at, and adds a person field of the player profile at an instru
 
 **Reason.** The route treats these direct reads like host reads at its last test of an external unknown (V30 §§13, 25
 and 37; ADR 0021 rule 7.4). A declared key can still give a type. V30 calls for a warning and a check where the kind
-is unknown (#6309, #6308). A person field's read names no ingress, so no boundary check covers a store over it; making
+is unknown (#5754, #1111). A person field's read names no ingress, so no boundary check covers a store over it; making
 it one dropped the element check of a copied name list that `main` keeps (the look on #6710).
 
 **Source.** #6710 (page 112582, look 112607, decision 112616), 2026-12-15.
@@ -810,7 +814,7 @@ is.** It extends [r4-525](#r4-525) to the operand's own outermost forms its boun
    with its own warning keeps that answer.
 
 **Reason.** An instruction's operand is no place a decision reads, and the instruction applies the same checks as for a
-host value read by name (at `askBooleans`' question these still allow any shown value, #6308,
+host value read by name (at `askBooleans`' question these still allow any shown value, #1111,
 [r4-505](contract.md#r4-505)), so what the operand's items show decides it, not what its parts were made from (the
 first reading's play: no value of another kind passed an instruction, no plan of `main` changed). V30 plans such a
 value with a warning and a check when the script runs (§18; ADR 0021 rule 7.4). The forms stay named because an
@@ -901,8 +905,8 @@ written whole number wherever the literal is taken.**
 dict literal whose value goes only to an element read: an index read of the literal itself (parentheses aside), or an
 untyped `let` that no code writes, starts with the literal and is read by index. Its cells lie along one path, fit one
 kind of number, and each cell is an outside value or a written number, not all written numbers. A literal with any
-other cell keeps the base's answer (#7496), a cell an identity call fills among them (#3856), and so does one whose
-value a loop goes over or that sits nested beside another cell (#7564). A reserved outside value is checked as the
+other cell keeps the base's answer (#4551), a cell an identity call fills among them (#3856), and so does one whose
+value a loop goes over or that sits nested beside another cell (#4551). A reserved outside value is checked as the
 literal is built, as an `integer` beside whole numbers or a `number` beside a fraction, with its own `TSV041`, which a
 holder's `TSV041` no longer silences (a holder's error still does). Wherever the literal is taken, the cell reads as a
 whole number written there reads at the base: `integer`, or `integer` or `number` beside a fraction. So a store,
@@ -913,9 +917,9 @@ never-written host binding's read stored once into a cell or property, or an ini
 read is so stored.
 
 **Reason.** V30 §12 types a literal by its cells, whole numbers widening wherever the store stands, and §13 publishes a
-check with its warning: an outside value checked where its literal is built is the one check the form owes (#7496).
+check with its warning: an outside value checked where its literal is built is the one check the form owes (#4551).
 The written twin's reading, and not a second reading of a numeric literal's element, keeps one rule for both
-forms, so that one repair gives the written and the host form V30's error together (#7619). A witness that yields no
+forms, so that one repair gives the written and the host form V30's error together (#4583). A witness that yields no
 reservation still costs work, accepted under a host's own work limit (#7600). A literal beside any other peer is not
 reserved: where a selection of it goes next, into another collection, an argument or past a wait, is no question a
 reservation can answer before a pass, and reserved it lost compile errors V30 gives (ruling 140490).
@@ -925,8 +929,8 @@ rulings 138457, 138540, 138648, 138655 and 139290; design report 140005 and ruli
 which narrows the claim to written numbers; 2026-12-20 and 2026-12-21.
 
 **Bounded by.** An `add` whose argument selects such a cell at a literal index or a literal key keeps its own element
-check beside the cell's (#7622); a written `[2, 2.5][0]` and its host form warn where V30 gives an error (#7619); a
-literal beside a computed peer keeps the base's answer, #7496's three forms and the bare-copy peer of #7498 among them.
+check beside the cell's (#7622); a written `[2, 2.5][0]` and its host form warn where V30 gives an error (#4583); a
+literal beside a computed peer keeps the base's answer, the forms of #4551 and the bare-copy peers of #6406 among them.
 ### r4-543
 
 **A function's result of `number` beside other families is read where a use finishes it; a call statement drops a read.**
@@ -961,7 +965,7 @@ forms that holds each kind the read holds. Every other ordering and store keeps 
 **Reason.** V30 §13: an operation on a union is allowed when every member supports it, otherwise the error names the
 test; "storing into an equal or wider union always work". An ordering gives a `boolean` and passes no `number` on, and
 such a place's own reads are judged in turn. A place the gate does not judge, as `number` or `number?`, would hand the
-`number` to the plain-number deciders and their open faults (#4397, #6775, #6008, #6181, #6774).
+`number` to the plain-number deciders and their open faults (#4397, #3719, #6008, #6181, #6774).
 
 **Source.** #6140's reading (142551, groups C and D) and the coordinator's decision 142584 point 7, 2026-12-21.
 

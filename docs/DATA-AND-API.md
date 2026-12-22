@@ -122,7 +122,14 @@ the complementary mode for capabilities such as cross-device continuation.
 
 Both modes use the same canonical engine/checkpoint model. Storage location does not create a second runtime or save
 format. Production preferences will select local-only versus server-backed behavior through typed platform contracts;
-the exact records, encryption, retention, synchronization, conflict, and migration policy remain open.
+the exact records, encryption, retention, synchronization, conflict, and migration policy remain open, except that in an
+online session without a connection ordinary `save` and `load` go on on the device and sync when it is back
+([ADR 0031](decisions/0031-data-across-teases-and-players.md#7-connection-local-mode-and-access-boundaries) decision 7;
+not built, #6068).
+
+For the pre-alpha, ordinary use must work reliably: save and load, photos, Clear, Export, Import and
+[one tab per Tease](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#one-tab-per-tease). Extreme browser cases beyond
+that get no further hardening, only a repair where ordinary play breaks (owner, 2026-12-08, 87535 on #5653).
 
 ### Script storage in the browser
 
@@ -194,8 +201,10 @@ running session's own view. Debug's storage editor writes one key through the sa
 as a script `save` does; only once that write succeeded does it change a running session's view
 ([DEBUGGER.md](DEBUGGER.md#playroom-debug)). Adopting a state Debug's rewind restored replaces the scope's values with
 that state's view through the same provider and layer; the rewind history itself is temporary diagnostic data in an
-IndexedDB database of its own, deleted with the history ([DEBUGGER.md](DEBUGGER.md#rewind)). Storage quotas are not enforced yet; all writes pass through the provider, so quota policy
-can be added there.
+IndexedDB database of its own, deleted with the history ([DEBUGGER.md](DEBUGGER.md#rewind)). The Playroom has no storage
+quota of its own: free storage is a [minimum requirement](ui/DESIGN-AND-REVIEW-UI.md#supported-sizes-and-capability),
+and [ADR 0032](decisions/0032-speakers-as-objects.md#9-saving-does-not-block) decision 9 says what happens when it is
+full (not built: #7203).
 
 ### Saved-data transfer
 
@@ -440,6 +449,10 @@ and author it shows, and the errors that keep the Tease from starting, come from
 saved data's Export and Import; the hosted normal room's Clear is the hallway's, under its Saved data (92775 on #5853).
 The parent shows Export and Import on its own page, above the frame, and asks the Debug room's Clear as well; in the
 Debug room Export and Import take the Playroom's saved data, and an import there leaves the Debug session playing.
+
+Not built (#1995): the parent page asks the browser by default, with `navigator.storage.persist()`, to hold on to the
+player's kept sessions, saved values and photos, also where the browser then asks the player, as Firefox can: every
+player keeps their progress on the device (owner, 2026-11-07 and 2026-12-04).
 
 The frame posts `{ kind: "teasescript-playroom-ready" }` to the parent's exact origin; the parent answers the
 frame's current document once, from its exact window and origin, with

@@ -10,6 +10,7 @@ import { LIST_FUNCTIONS } from "../../src/language-facts.js";
 import { LIST_FUNCTION_CONTRACTS, type ListFunction } from "../../src/list-function-rules.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import type { RuntimeCapabilityCall } from "../../src/runtime/values/builtin-calls.js";
+import { PARKED_SENTENCE } from "../../src/type-inference/core/check-result/parked-faults.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { type PlayOptions, playValid } from "../helpers/runtime/emitted-play.js";
 import { Story } from "../helpers/runtime/story-session.js";
@@ -980,11 +981,15 @@ test("a domain of a list function's numbers fails alike when the compiler can se
           failure(`say ${call("dynamic([1, 2])", `dynamic(${value})`)}\nexit`, host()),
           ["TSR039", message],
         );
-        for (const source of [
-          `say ${call("[1, 2]", String(value))}\nexit`,
-          `function f(xs) {\n    return ${call("xs", String(value))}\n}\nexit`,
-        ])
-          assert.deepEqual(diagnostics(source), [["TSV043", message, String(value)]], source);
+        // (an unknown list, in a function no one calls: a warning, ADR 0021 rule 1.11)
+        for (const [source, text] of [
+          [`say ${call("[1, 2]", String(value))}\nexit`, message],
+          [
+            `function f(xs) {\n    return ${call("xs", String(value))}\n}\nexit`,
+            `${message} ${PARKED_SENTENCE}`,
+          ],
+        ] as const)
+          assert.deepEqual(diagnostics(source), [["TSV043", text, String(value)]], source);
       }
   }
 });

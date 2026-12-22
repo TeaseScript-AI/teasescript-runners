@@ -1,13 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  fstatSync,
-  globSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,7 +7,7 @@ import { stalePlayerBundle } from "./test-runner/stale-player-bundle.mjs";
 import { staleCompiledTests } from "./test-runner/stale-compiled-tests.mjs";
 import { asks, focusedRunEnvironment, focusedRunFor } from "./test-runner/focused-run-route.mjs";
 import { earlierJob, keepPending, leftJob, pendingLine } from "./test-runner/queue-pending.mjs";
-import { testPathArguments } from "./test-runner/test-arguments.mjs";
+import { filesOf, testPathArguments } from "./test-runner/test-arguments.mjs";
 import { TEST_LIMIT_MS } from "./test-runner/test-in-flight.mjs";
 import { filesAtOnce } from "./test-runner/test-files-at-once.mjs";
 import { filesNaming, filesToAdd, namingWords } from "./test-runner/test-naming.mjs";
@@ -183,17 +175,14 @@ if (fullSuite) {
     );
 }
 
-// Node matches its path arguments as globs and reports one that matches nothing only when none matches, so a misspelled
-// path beside a valid one would let a focused run pass without running its test. Its runner globs with the same
-// `exclude`, which leaves out the `node_modules` folder in the working directory and any `node_modules` that a `**`
-// reaches, so the check uses it too. Which arguments are paths, `tools/test-runner/test-arguments.mjs` decides.
+// (a path that matches no file is refused before any test runs: `tools/test-runner/test-arguments.mjs`)
 let paths = [];
 try {
   paths = testPathArguments(arguments_);
 } catch (error) {
   await refuse(`test-output-filter: ${error.message}.\n${usage}`);
 }
-const matches = paths.map((path) => globSync(path, { exclude: (name) => name === "node_modules" }));
+const matches = paths.map(filesOf);
 const unmatched = paths.filter((_, index) => matches[index].length === 0);
 if (unmatched.length > 0) {
   await refuse(

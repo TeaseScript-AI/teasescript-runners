@@ -155,10 +155,10 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    required, also before the store. A written `integer` place rejects the division as rule 2.2 says. `n = x` itself
    stays checked at runtime.
 8. Operations are checked by the same principle: an operator, condition, index, member, or command operand of a known
-   type that does not support it is a compile error, because it would fail at runtime. Check all code. A type fault
-   proved only in code that cannot run (rule 1.11), or only because of it, gives a warning. It cannot change a running
-   type, error or check. Conditions and the operands of `and`, `or`, and
-   `not` must be `true` or `false`; there is no
+   type that does not support it is a compile error, because it would fail at runtime. Check all code. A fault, of a
+   type or of a known value, proved only in code that cannot run, or only because of it, gives a warning, but for what
+   rule 1.11 keeps an error there. It cannot change a running type, error or check. Conditions and the operands of
+   `and`, `or`, and `not` must be `true` or `false`; there is no
    truthiness. A list index is a whole number and a dict key is text; an object, whose properties have fixed names, is
    not indexed. Reading or storing a property that no object in its place has is a compile error that names the
    properties it can have (rule 1.4). A read or store that may reach an object without that property, or an object the
@@ -198,8 +198,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     (rules 1.9 and 5.6).
     If analysis exceeds its configured work limit, compilation ends with a clear refusal and no instruction plan. The
     creator may raise the limit. Exhaustion publishes no partial analysis result.
-11. Code that cannot run is compiled and checked on its own: a type fault that exists only in it, or only because of
-    it, is a warning (rule 1.8), and it changes nothing in the code that runs (owner decision, 2026-12-20, #7542 comment
+11. Code that cannot run is compiled and checked on its own: a fault that exists only in it, or only because of it, is a
+    warning (rule 1.8), a value the compiler knows to be wrong, such as `wait -5 s` or `"abc".substring(5)`, as much as
+    a wrong type; and it changes nothing in the code that runs (owner decision, 2026-12-20, #7542 comment
     136056, on the sentences of comment 135828 and the prototype's page, comment 135759). The owner wants a creator who
     writes a side-track of a story over days, with nothing calling it yet, to keep playing the main story and hear of
     the side-track's faults at every compile; a fault in a part that is not called must not stop the script from
@@ -238,14 +239,29 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     guard, the warning gives what the code needs without predicting a failure. The owner's concern, for the design to
     meet: a big mistake may cause many warnings, and the warnings must keep adding value (comment 136056, point 6).
 
-    What stays as it is, also in code that cannot run: written types; the start of globals at session start, which sets
-    a `global` declared there too (V30 §12); storage, as rule 6 has it, so a `load` there still declares its key's type
-    (rule 6.2); the check of a default once at its function (rule 1.5); and names, syntax, transfers, and declarations,
-    so a misspelled name stays a compile error.
+    What stays as it is, and a compile error, also in code that cannot run:
+    - written types;
+    - the start of globals at session start, which sets a `global` declared there too (V30 §12), and other
+      declarations, such as a speaker's;
+    - storage declarations: a `load` there still declares its key's type (rules 6.2 and 6.3). A save declares nothing,
+      so one that does not fit (rule 6.4) is a warning there;
+    - the check of a default once at its function (rule 1.5);
+    - names, so a misspelled name stays a compile error, and with them the number and names of a call's arguments and a
+      property written twice in one object;
+    - syntax, with it a regex that does not parse, a `case` value that is invalid or that repeats or overlaps an earlier
+      one (V30 §32), and a `from:` pattern that is no path of the package;
+    - transfers, with the `from:` of a `goto tagged` or `call tagged` that matches no file.
+
+    The counts, the property, the regex, the `case` value and the pattern are the compiler coordinator's reading
+    (decision 142993 on #7728): they are found before anything knows what can run, or no plan can hold them.
 
     Not built: #7492, the paragraph "Only calls, stores, and returns…" and the words of rules 1.2, 1.5, 1.6, and 1.8
     that name what may run or a fault only because of code that cannot run; the warning's one explanation per cause;
     and the switch by `const` or `global const`, which comes with `const` itself (V30 §12, Constants).
+    Not built: #7728, the warning for a known invalid colour or presentation option of a message or question in code that
+    cannot run, which is still a compile error.
+    Not built: #4109, V30 §32's warning for an empty `case` range, such as `5..5`, which is still a compile error, in
+    code that runs too.
 
 ### 2. Conversions
 
@@ -288,7 +304,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    or value of the default, in the default's own order, as the object default at each collection level; one that is no
    object takes it whole, a permitted `null` stays `null`, and where the default has none that can supply a needed
    repair the whole collection takes its default. A JSON array decodes to a list; where the expected type is a set, the
-   call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply.
+   call gives its default (a stored set is read by rule 6.5). The ordinary fallback warning rules apply. Accepted and
+   not yet built (owner decision, 2026-11-29): where the expected type is a set, the array becomes that set and
+   duplicates are dropped without a message. Not built: #4632.
 
    Not built: #6033, the proof of presence under a dict and where the compiler cannot prove which records reach the
    default. There, by the owner's decision A on #5087 (2026-12-08), JSON missing a property in an element gives the
@@ -301,7 +319,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `(integer | string)[]` is a list whose elements are integers or strings, and `integer | string[]`
    is an integer or a list of strings.
 2. `T?` is shorthand for `T | null`.
-3. The type names are those of V30 §13.
+3. The type names are those of V30 §13. A written type that can hold nothing but `null` is a compile error:
+   `let m: null`, a parameter or result `: null`, and `null[]`. `null` in a union (`string | null`, the same as
+   `string?`) and the test `x is null` stay valid (owner decision, 2026-11-21). Not built: #2758.
 4. Unions are usable everywhere a type is allowed. A union holds a whole list, set, or dict only beside `null`, a
    scalar type or another whole list, set, or dict, in any type position, also inside another type
    ([ADR 0029](0029-collection-types.md) decision 1): `integer[] | string[]`, `string[] | string`, and
@@ -344,9 +364,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
 ### 4. Type tests
 
-1. `value is T` tests a value against any type `T` that can follow `let x:`, and `value is not T` is its negation.
-   `is` binds like the comparison operators, so `x is integer and x > 3` needs no parentheses. `is` is a protected
-   grammar keyword.
+1. `value is T` tests a value against `null` or any type `T` that can follow `let x:`, and `value is not T` is its
+   negation. `is` binds like the comparison operators, so `x is integer and x > 3` needs no parentheses. `is` is a
+   protected grammar keyword.
 2. `x is T` tests whether the value passes the runtime fit check of a store into a place of type `T` (rule 1.7).
    For a shape, it tests the required properties and the types of named properties it finds (rules 3.6–3.7).
    Unnamed keys do not affect the test. On success the named properties have their shape types and other properties

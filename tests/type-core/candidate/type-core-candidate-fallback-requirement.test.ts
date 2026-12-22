@@ -592,6 +592,64 @@ const ROWS: readonly Row[] = [
       ],
     },
   },
+  // each level's collection is the kind the unwritten left has there, whichever cell of the fallback shows it (#7438);
+  // saved, so that the fallback's own check is the last
+  {
+    name: "an unwritten dict of lists, a host cell beside a literal one",
+    source: `let a = dict{"a": [1]}\nif left == null { a = null }\nsave (a otherwise dict{"a": [1], "b": replacement}) as "k"\nsay "kept"`,
+    answer: {
+      plays: [
+        { globals: { replacement: list(2) }, said: ["kept"], fails: null },
+        {
+          globals: { replacement: { kind: "set", items: [2] } },
+          said: [],
+          fails: ["TSR058", `dict{"a": [1], "b": replacement}`],
+        },
+      ],
+    },
+  },
+  {
+    name: "an unwritten dict of lists, a host value inside the literal cell",
+    source: `let a = dict{"a": [1]}\nif left == null { a = null }\nsave (a otherwise dict{"b": [replacement]}) as "k"\nsay "kept"`,
+    answer: {
+      plays: [
+        { globals: { replacement: 2 }, said: ["kept"], fails: null },
+        {
+          globals: { replacement: "two" },
+          said: [],
+          fails: ["TSR058", `dict{"b": [replacement]}`],
+        },
+      ],
+    },
+  },
+  {
+    name: "an unwritten list of dicts, a host value inside a dict beside `null`",
+    source: `let a = [dict{"a": 1}]\nif left == null { a = null }\nsave (a otherwise [null, dict{"a": replacement}]) as "k"\nsay "kept"`,
+    answer: {
+      plays: [
+        { globals: { replacement: 2 }, said: ["kept"], fails: null },
+        {
+          globals: { replacement: "two" },
+          said: [],
+          fails: ["TSR058", `[null, dict{"a": replacement}]`],
+        },
+      ],
+    },
+  },
+  {
+    name: "an unwritten list of dicts, a host cell before a literal one",
+    source: `let a = [dict{"a": 1}]\nif left == null { a = null }\nsave (a otherwise [replacement, dict{"a": 1}]) as "k"\nsay "kept"`,
+    answer: {
+      plays: [
+        { globals: { replacement: dict(2) }, said: ["kept"], fails: null },
+        {
+          globals: { replacement: list(2) },
+          said: [],
+          fails: ["TSR058", `[replacement, dict{"a": 1}]`],
+        },
+      ],
+    },
+  },
 ];
 
 const GLOBALS = ["gate", "replacement", "left"];

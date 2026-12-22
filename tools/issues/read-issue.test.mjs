@@ -58,16 +58,16 @@ const { FORGEJO_TOKEN: _token, ...WITHOUT_TOKEN } = FORGE_ENV;
 /** The tool's run on a fake forge, with every URL it fetched; `answer` may replace a reply. */
 async function read(
   argv,
-  { answer = (reply) => reply, env = FORGE_ENV, cap, milestones = [] } = {},
-) {
-  const forge = fakeForge({
-    issues: ISSUES,
-    pulls: PULLS,
-    comments: COMMENTS,
-    reviews: REVIEWS,
-    milestones,
+  {
+    answer = (reply) => reply,
+    env = FORGE_ENV,
     cap,
-  });
+    milestones = [],
+    issues = ISSUES,
+    pulls = PULLS,
+  } = {},
+) {
+  const forge = fakeForge({ issues, pulls, comments: COMMENTS, reviews: REVIEWS, milestones, cap });
   const fetched = [];
   const fetch = async (url, options) => {
     const { pathname, search } = new URL(url);
@@ -160,38 +160,77 @@ test("--id, a comment's or review's address and --last print the chosen ones alo
   }
 });
 
-test("--search prints a line per issue or pull request the forge finds, in the state asked, from bounded pages", async () => {
-  const search = (words, state = "open", limit = 50, page = 1) =>
-    `GET /api/v1/repos/owner/repo/issues?state=${state}&q=${encodeURIComponent(words)}&limit=${limit}&page=${page}`;
+test("--search prints a line per issue the forge finds for any of the words and per pull request for all of them, in the state and area asked", async () => {
+  // (its three requests: the pull requests with all the words, the issues with any, the issues with all)
+  const search = (words, state = "open", more = "") => {
+    const get = (type, query) =>
+      `GET /api/v1/repos/owner/repo/issues?state=${state}&type=${type}${more}&q=${encodeURIComponent(query)}&sort=relevance&limit=50&page=1`;
+    const all = words.map((word) => `"${word}"`).join(" ");
+    return [get("pulls", all), get("issues", words.join(" ")), get("issues", all)];
+  };
   const cases = [
-    [["--search", "ruling"], "#7 issue, open: An open issue\n", [search("ruling")]],
+    [["--search", "ruling"], "#7 issue, open: An open issue\n", search(["ruling"])],
     [
       ["--search", " pull REQUEST ", "--state", "open"],
       "#9 pull request, open: A pull request\n",
-      [search("pull REQUEST")],
+      search(["pull", "request"]),
     ],
-    [["--search", "absent", "--state", "closed"], "nothing found\n", [search("absent", "closed")]],
+    [
+      ["--search", "absent", "--state", "closed", "--area", "tooling"],
+      "nothing found\n",
+      search(["absent"], "closed", "&labels=area%3Atooling"),
+    ],
+    [
+      ["--search", "issue ruling", "--state", "all", "--area", "tooling"],
+      "#7 issue, open: An open issue\n",
+      search(["issue", "ruling"], "all", "&labels=area%3Atooling"),
+    ],
   ];
   for (const [argv, stdout, fetched] of cases)
     assert.deepEqual(await read(argv), { status: 0, stdout, stderr: "", fetched }, argv.join(" "));
-  // (a forge that cuts pages to one item: two pages read, and the rest counted)
-  const bounded = await read(["--search", "a", "--state", "all"], { cap: 1 });
-  assert.deepEqual(
-    [bounded.status, bounded.stdout, bounded.fetched],
-    [
-      0,
-      "#9 pull request, open: A pull request\n#8 issue, closed: A closed ruling\n… 1 more; narrow the words\n",
-      [search("a", "all"), search("a", "all", 50, 2)],
-    ],
-  );
-  // (a forge that says the page is its last, without a count: no further request, and no line about more)
-  const last = await read(["--search", "ruling"], {
-    answer: (reply) => new Response(reply.body, { headers: { "X-HasMore": "false" } }),
+});
+
+test("--search puts WORDS as the whole title first, then titles that hold them all, then titles and bodies together, then the most words, issues before pull requests, and reads on while a page has such a title (#7584)", async () => {
+  const item = (number, title, body = "") => ({ number, title, state: "open", body });
+  const numbers = ({ stdout }) => stdout.match(/^#\d+/gmu).map((found) => Number(found.slice(1)));
+  const issues = [
+    item(1, 'Build "const" - whole'),
+    item(2, "A whole const that the builds drop"),
+    item(3, "Const", "to build the whole"),
+    item(4, "The const of a rebuild", "whole"),
+    item(5, "Whole"),
+  ];
+  const pulls = [
+    item(6, 'Build "const" - whole'),
+    item(7, "Build the whole const (#1)"),
+    item(8, "Build", "const"),
+  ];
+  const search = ["--search", 'build "const" - whole'];
+  assert.deepEqual(numbers(await read(search, { issues, pulls })), [1, 6, 2, 7, 3, 4, 5]);
+  // (newer issues that hold the words in their bodies alone fill the forge's first page but for one)
+  const newer = (from, count, title) =>
+    Array.from({ length: count }, (_, at) => item(from + at, title, "build const whole"));
+  const crowded = [...issues, ...newer(100, 60, "Else"), item(200, "Build whole consts")];
+  const { stdout, fetched } = await read(search, { issues: crowded, pulls });
+  assert.deepEqual(numbers({ stdout }).slice(0, 5), [1, 6, 200, 2, 7]);
+  assert.equal(fetched.length, 4);
+  // (66 issues with any of the words and 2 pull requests with all, 50 shown)
+  assert.equal(numbers({ stdout }).length, 50);
+  assert.match(stdout, /^… 18 more; narrow the words\n$/mu);
+  // (pages the forge cuts to one item: three of them read for titles, or one that holds none; the rest counted)
+  const titles = [item(1, "Build const"), item(2, "Build const later"), item(3, "Const builds")];
+  const cut = await read(["--search", "Build const"], { issues: titles, pulls: [], cap: 1 });
+  assert.deepEqual([numbers(cut), cut.fetched.length], [[1, 3, 2], 5]);
+  const buried = [...titles, item(4, "Else", "build const")];
+  const stopped = await read(["--search", "Build const"], { issues: buried, pulls: [], cap: 1 });
+  assert.deepEqual([numbers(stopped), stopped.fetched.length], [[4], 3]);
+  assert.match(stopped.stdout, /^… 3 more; narrow the words\n$/mu);
+  // (a forge that gives no count)
+  const uncounted = await read(["--search", "Build const"], {
+    issues: titles,
+    answer: (reply) => new Response(reply.body),
   });
-  assert.deepEqual(
-    [last.stdout, last.fetched],
-    ["#7 issue, open: An open issue\n", [search("ruling")]],
-  );
+  assert.match(uncounted.stdout, /^… perhaps more: the forge gave no count\n$/mu);
 });
 
 test("without FORGEJO_TOKEN the token file under HOME is the token, redacted as FORGEJO_TOKEN is", async (t) => {
@@ -226,7 +265,7 @@ test("without FORGEJO_TOKEN the token file under HOME is the token, redacted as 
     [cut.status, cut.stderr],
     [
       2,
-      `GET /issues?state=open&q=x&limit=50&page=1: item 1 is malformed: ${`{"number":1,"title":"${"x".repeat(76)}<token>"}`.slice(0, 100)}\n`,
+      `GET /issues?state=open&type=pulls&q=%22x%22&sort=relevance&limit=50&page=1: item 1 is malformed: ${`{"number":1,"title":"${"x".repeat(76)}<token>"}`.slice(0, 100)}\n`,
     ],
   );
 });
@@ -303,6 +342,12 @@ test("refuses an argument, an absent comment, a missing token and a short or mal
     const { status, stdout, stderr } = await read(argv, options);
     assert.deepEqual({ status, stdout, stderr }, { status: 2, stdout: "", stderr: message });
   }
+  const area = await read(["--search", "=>", "--area", "absent"]);
+  assert.deepEqual([area.status, area.fetched], [2, []]);
+  assert.match(
+    area.stderr,
+    /^--search takes words.+\n--area takes .*\btooling\b.*; got "absent"\n$/u,
+  );
 });
 
 test("--milestones lists the open milestones with their issue counts, and takes nothing else (#5384)", async () => {

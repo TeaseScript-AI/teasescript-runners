@@ -1,5 +1,6 @@
 import type {
   CallExpression,
+  DurationLiteral,
   Expression,
   TagQueryExpression,
   TypeAnnotation,
@@ -155,8 +156,8 @@ export function coreCallContent(
   };
 }
 
-/** The unit of a unit expression, which the plan keeps as written, with or without `calendar`. */
-export function unitOf(expression: UnitExpression): UnitPlan {
+/** The unit of a unit expression or a duration literal, as written, with or without `calendar`. */
+export function unitOf(expression: UnitExpression | DurationLiteral): UnitPlan {
   return expression.calendar
     ? { calendar: true, unit: expression.unit }
     : { calendar: false, unit: expression.unit };
@@ -187,8 +188,19 @@ function assembleExpression(
       };
     case "durationLiteral": {
       const value = durationLiteralValue(expression);
-      // The type checker rejects a calendar amount that is not whole before lowering.
-      if (typeof value === "string") throw new Error(`Invalid duration literal: ${value}.`);
+      // (only code that cannot run holds a calendar amount that is not whole, ADR 0021 rule 1.11: as a unit expression,
+      // which has no value either)
+      if (typeof value === "string")
+        return {
+          kind: "unit",
+          operand: {
+            kind: "literal",
+            value: expression.amount.value,
+            span: planSpan(expression.amount.span),
+          },
+          ...unitOf(expression),
+          span: planSpan(expression.span),
+        };
       return { ...value, span: planSpan(expression.span) };
     }
     case "stringLiteral":

@@ -130,7 +130,7 @@ a type-core review round, beside the generator areas above.
 
 In the type-core suites, a test-mode instrument (`tests/helpers/retained-instrument.ts`, installed by its preload
 through `tools/test-output-filter.mjs`) checks the state the type core keeps between solver runs where it is stored and
-at each run switch, and freezes what an ended run stored (#1072). It counts each refusal it throws, wherever it is
+at each run switch, and freezes what an ended run stored (#2417). It counts each refusal it throws, wherever it is
 caught, and the preload fails the file at its exit when it threw any. It catches a write that the type core makes by
 ordinary code, across runs, in test mode; it does not claim to resist code written to get around it.
 

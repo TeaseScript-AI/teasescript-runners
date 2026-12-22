@@ -1,6 +1,6 @@
 # ADR 0032: Speakers are objects kept by reference, who sends a message, and what a save keeps
 
-**Status:** Accepted; not yet built
+**Status:** Accepted; built: `global speaker` (decision 2); the rest not yet
 **Decision source:** the owner's decisions of 17, 21 and 22 December 2026, which his assistant wrote from his words in
 comments on #7203, cited by number at each clause: **142290**, **142350**, **143790**, **143802**, **143835**,
 **143862** and **143954**, and later on 22 December **149937**, **150002**, **150007**, **150031**, **150169**,
@@ -77,7 +77,7 @@ it is built and nobody asks him (150318).
 
 ### 2. `let speaker` and `global speaker`
 
-Not built: #7203
+Not built: #7203, but for `global speaker`, which stands beside the bare declaration until that goes
 
 - A speaker is always declared with `let` or `global`, as in `global speaker vera { firstName: "Vera" }`. The bare
   declaration `speaker vera { … }` goes: "geen alias. Absoluut geen alias" ("no alias. Absolutely no alias"), his words
