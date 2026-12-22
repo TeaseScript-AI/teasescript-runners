@@ -288,11 +288,13 @@ test("every file with seconds exists, costliest first; a type-core test file wit
 
 test("--shard=i/N names shard i of N, and anything else malformed is refused", () => {
   assert.deepEqual(shardOption("--shard=2/3"), { index: 2, count: 3 });
+  assert.deepEqual(shardOption("--shard=2/3:even"), { index: 2, count: 3, even: true });
   assert.equal(shardOption("dist/tests/a.test.js"), null);
   for (const bad of [
     "--shard=0/2",
     "--shard=3/2",
     "--shard=1/0",
+    "--shard=1/2:odd",
     "--shard=x/2",
     "--shard=1",
     "--shard",

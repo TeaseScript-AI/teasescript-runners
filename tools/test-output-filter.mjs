@@ -21,6 +21,7 @@ import { filesAtOnce } from "./test-runner/test-files-at-once.mjs";
 import { filesNaming, filesToAdd, namingWords } from "./test-runner/test-naming.mjs";
 import { listedSwitch } from "./test-runner/listed-outcomes.mjs";
 import {
+  EVEN,
   leftOutTestFiles,
   refusalEntries,
   shardFiles,
@@ -80,7 +81,7 @@ async function refuse(text) {
 
 const usage =
   "test-output-filter: this tool runs the tests itself and takes no standard input, so do not pipe into it.\n" +
-  "Usage: node tools/test-output-filter.mjs [--full-output] [--local] [--shard=i/N | [--naming word ...] test file ...]\n" +
+  "Usage: node tools/test-output-filter.mjs [--full-output] [--local] [--shard=i/N[:even] | [--naming word ...] test file ...]\n" +
   "On the LXC a run of more than 5 test files, a folder or the suite goes to focused-run, --local or not; --local keeps a\n" +
   "smaller run here, as without it.\n" +
   "Outside a queue job, a named compiled test file older than its TypeScript source is refused; `pnpm run build:focused` builds it.\n";
@@ -158,9 +159,12 @@ let testFiles = arguments_;
 if (fullSuite) {
   const whole = leftOutTestFiles("dist/tests", ".test.js");
   const files = [...suiteTestFiles("dist/tests", ".test.js"), ...(plainListed ? whole : [])].sort();
-  testFiles = shardFiles(files, shard?.index ?? 1, shard?.count ?? 1).map((file) =>
-    join("dist/tests", file),
-  );
+  testFiles = shardFiles(
+    files,
+    shard?.index ?? 1,
+    shard?.count ?? 1,
+    shard?.even ? EVEN : undefined,
+  ).map((file) => join("dist/tests", file));
   if (whole.length > 0)
     console.log(
       `${plainListed ? "runs" : "left out"} ${whole.length} test files held whole (${heldWhole()}; tests/helpers/core-refusals.ts, #5692)`,

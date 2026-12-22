@@ -140,6 +140,25 @@ observed again there. When an integration run fails a test that one of its chang
 its log names the test and that change (`player-tests.mjs --skipped`); where that change made it fail, the path's
 boundary missed a reader, to report rather than retry.
 
+### CI on GitHub
+
+A pull request's `full` run is done on GitHub's free runners where that works, and by check-1 and check-2 where not
+(owner, 2026-12-22). The job `github` asks for it and waits (`tools/check/ask-github.mjs`); GitHub gets the files of the
+head and of its merge base with `main` as two commits without our history, messages or names, and runs there what check-1
+and check-2 run (`tools/check/github-job.mjs`): the checks before the tests as one job, the compiled tests as four shards.
+
+- It passed: check-1 and check-2 are skipped, and `ci-wait.py`'s line says that the full path ran on GitHub. That is a
+  full run.
+- A check or a test failed: the job `github` fails with the log, which `ci-failures.mjs` reads as any other. Nothing runs
+  again, and nobody needs GitHub to repair the change.
+- Anything else (no answer, a lost job, a limit, a text in the files that must not become public): the job says why, and
+  check-1 and check-2 run by themselves. Nothing has to be repaired first.
+
+What stays on our runners: the `short` and `player` paths; a run started by hand, from which the shards' weights are
+measured (`measure-test-files.mjs`); and a pull request of its own that changes a test file declaring a regression case,
+as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
+`player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
+
 ## Checks and corpora by component
 
 Each row defines that component's [evidence levels](../DEVELOPMENT-WORKFLOW.md#evidence); each level includes the ones
