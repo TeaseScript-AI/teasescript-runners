@@ -5,6 +5,9 @@
  * keeps `rulesBroken`'s rules. `FIXTURE` is a `String.raw` template: a backtick in it, a comment's included, ends it,
  * and the page then does not mount.
  */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import { evaluate, focusSeen, key, pressPoint, setViewport, value, waitFor } from "../driver.mjs";
@@ -675,11 +678,12 @@ const MOUNT_STATE = `({
   scrollHeight: document.querySelector(".transcript-scroll")?.scrollHeight ?? null,
 })`;
 
-export async function transcriptMovesScenario(cdp) {
-  const moves = selectedMoves();
+/** The Playroom's Vite server with the fixture's page, its prepared dependencies in `cacheDir`. */
+function fixtureServer(cacheDir) {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const server = await createServer({
+  return createServer({
     configFile: `${root}player/vue/vite.config.ts`,
+    cacheDir,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: false },
     plugins: [
@@ -706,8 +710,11 @@ export async function transcriptMovesScenario(cdp) {
       },
     ],
   });
-  await server.listen();
-  const { port } = server.httpServer.address();
+}
+
+/** Plays the selected moves on the fixture's page at `port`. */
+async function playMoves(cdp, port) {
+  const moves = selectedMoves();
   const failures = [];
   // The rules of the page a move leaves, read before the next page opens and after the last.
   let ruledMove = null;
@@ -720,9 +727,8 @@ export async function transcriptMovesScenario(cdp) {
           );
     if (broken !== null) failures.push(`${ruledMove}: ${broken}`);
   };
-  // The first failure of the moves stands; the reset and the server's close are both tried after it (#5628).
-  let failure;
-  try {
+  const resetMedia = () => cdp.call("Emulation.setEmulatedMedia", { features: [] });
+  await withCleanup(async () => {
     for (const move of moves) {
       const plan = SETTLED.get(move);
       await cdp.call("Emulation.setEmulatedMedia", {
@@ -864,19 +870,23 @@ export async function transcriptMovesScenario(cdp) {
         failures.push(`${move}: ${result.animations} animations of the history`);
     }
     await rulesKept();
-  } catch (error) {
-    failure = error;
-  }
-  const ends = await Promise.allSettled([
-    cdp.call("Emulation.setEmulatedMedia", { features: [] }),
-    server.close(),
-  ]);
-  const ended = ends.find(({ status }) => status === "rejected");
-  if (failure !== undefined) {
-    if (ended !== undefined)
-      console.error(`transcriptMoves: its cleanup failed too: ${ended.reason}`);
-    throw failure;
-  }
-  if (ended !== undefined) throw ended.reason;
+  }, resetMedia);
   if (failures.length > 0) throw new Error(failures.join("\n"));
+}
+
+export async function transcriptMovesScenario(cdp) {
+  // By default Vite's prepared dependencies lie in `node_modules/.vite`, which checkouts can share through a linked
+  // `node_modules`: a server that starts from another checkout empties it, and this one then answers `504` for them,
+  // without a reload.
+  const cacheDir = await mkdtemp(join(tmpdir(), "transcript-moves-vite-"));
+  const removeCache = () => rm(cacheDir, { recursive: true, force: true });
+  // Each cleanup is tried however the one before it ended, and the first failure stands (#5628).
+  await withCleanup(async () => {
+    const server = await fixtureServer(cacheDir);
+    const close = () => server.close();
+    await withCleanup(async () => {
+      await server.listen();
+      await playMoves(cdp, server.httpServer.address().port);
+    }, close);
+  }, removeCache);
 }
