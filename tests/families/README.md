@@ -486,8 +486,8 @@ cannot look up, absent or otherwise, is not checked; the queue's `--data` limits
 set in 16 shards and every area above, each in the shards its sizing or its base baseline's PLAN gives; the replay
 steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's inputs, in order:
 
-- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store] [--fill] | --two-trees]
-  [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
+- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store] [--fill] | --baseline --computed |
+  --two-trees] [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
   wherever the base has a store of the sizes asked; `--baseline` is refused where it has none, unless `--fill` has the
   queue fill one (#7764).
   It queues `<prefix>-plan` (with `--baseline`, after `<prefix>-head-seed`), then `<prefix>-set` and
@@ -503,13 +503,22 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     `sx-fill adopt`: capped (#5829, `run.mjs --capped`), up to `SIZE_CAP`, none of `copies`' heap shards, whose jobs
     it does not queue, and none of the runs `daily-runs.json` names (#7282), into a capped store (below), its jobs
     needing a store of either kind (`--needs-baseline …
-    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, the daily full run, which needs
-    the full store. `--store`, a landing's (`--capped`) or the daily run, queues every job at the queue's level
+    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, which needs
+    the full store. `--store`, a landing's (`--capped`), queues every job at the queue's level
     `landing` unless `--priority` names another.
   - The set runs the head alone in each shard whose base an earlier run of the last 40 hours holds, a landing's or
-    another owner's too (`base-records.mjs`, #7779), and both trees elsewhere, with `--two-trees` or with `--store`; a
-    line says how many shards read which campaigns, and `collect` which shard read which job. A base outside `main`
+    another owner's too (`base-records.mjs`, #7779), and both trees elsewhere, with `--two-trees`, `--store` or
+    `--computed`; a line says how many shards read which campaigns, and `collect` which shard read which job. A base outside `main`
     whose `baseline-inputs.txt` is stale reads neither a store nor a record, as its key may name another build.
+  - `--baseline --computed`, the daily full run, compares two finished full stores, the base's and the head's, and runs
+    no area again (`run.mjs --computed`): there is no head seed and nothing to adopt, each area job reads both stores and ends in
+    seconds, and only the set computes, at the level `background` unless `--priority` names another. A store that is
+    missing, incomplete or capped is refused with its reason, by `submit` and again by each job. `collect` says first
+    that the areas come from two stores, and which. The rows are those a run of the head would give, but for what no
+    store keeps: milliseconds, peak heaps, so no note on a run near its memory cap, a stops run's places, which run a
+    crash cut, the work of a run the safety net ended, and whether a source ran twice, so a `retried` of 0 says nothing there. Two
+    commits whose stores share a folder name, apart only in their lockfile or oracle library, are refused: a worker
+    holds one of the two at a time.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
   - Each area and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is

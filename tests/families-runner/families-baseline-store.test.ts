@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -27,6 +27,7 @@ import {
   SRC,
   stalls,
   storable,
+  unitsLibrary,
   writeSrc,
   writeLibrary,
 } from "../helpers/families-runner/families-runner-stand-ins.js";
@@ -497,6 +498,113 @@ test("the corpus runner stores a tree in the baseline of its src/ tree, verified
     assert.equal(state(base).status, 1);
     assert.match(into(alias, "0/2").stdout, /"skipped":"stored"/);
     assert.equal(state(base).status, 0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("two finished stores compare as the head's run against the base's store does, each line a store keeps, and name themselves in the record; a store missing, incomplete, capped or of another tree is refused, nothing compared (--computed)", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "families-runner-"));
+  try {
+    const { identityOf } = await import(pathToFileURL(baselineKey).href);
+    const node = (...args: string[]) =>
+      new Promise<{ status: number; stdout: string; stderr: string }>((ended) => {
+        execFile(process.execPath, args, (error, stdout, stderr) => {
+          ended({ status: error === null ? 0 : Number(error.code), stdout, stderr });
+        });
+      });
+    // (what a store does not keep: a run's milliseconds and peaks, and the run a crash cut)
+    const kept = ({ runs, nearCap: _near, at, ...row }: ReturnType<typeof JSON.parse>) => ({
+      ...row,
+      ...(row.stalled?.head === "exit 3" ? {} : { at }),
+      runs: runs
+        ?.filter(({ running }: { running?: number }) => !(running && row.stalled.head === "exit 3"))
+        .map(({ ms: _ms, peak: _peak, ...run }: Record<string, unknown>) => run),
+    });
+    const compared = async (
+      kind: string,
+      library: (head: boolean) => string,
+      cases: string[],
+      status: number,
+    ) => {
+      const at = (...parts: string[]) => join(directory, kind, ...parts);
+      const tree = (name: string) => {
+        const built = at(name);
+        for (const part of ["dist/src/type-inference/core", "dist/tests/helpers"])
+          mkdirSync(join(built, part), { recursive: true });
+        writeFileSync(join(built, "dist/src/type-inference/core/budget.js"), LEDGER);
+        writeFileSync(join(built, "package.json"), '{ "type": "module" }\n');
+        writeFileSync(join(built, "package-lock.json"), "{}\n");
+        writeLibrary(built, library(name === "head"));
+        writeFileSync(join(built, ".sha"), `${(name === "head" ? "4" : "1").repeat(40)}\n`);
+        writeSrc(built, `${name}\n`);
+        mkdirSync(join(built, "tests", "families", "area"), { recursive: true });
+        writeFileSync(
+          join(built, "tests", "families", "area", "g.mjs"),
+          `export const cases = ${JSON.stringify(cases.map((name) => [name, name]))};\n`,
+        );
+        return built;
+      };
+      const [base, head] = [tree("base"), tree("head")];
+      const baseSrc: string = identityOf(base).src;
+      const headSrc: string = identityOf(head).src;
+      const area = join(head, "tests", "families", "area");
+      await Promise.all(
+        [base, head].map((built) =>
+          node(runner, area, built, "--store", at("stores"), "--shard", "0/1"),
+        ),
+      );
+      const against = async (name: string, ...more: string[]) => {
+        const args = [runner, area, head, "--baseline", at("stores", baseSrc, "area"), ...more];
+        args.push("--work", at(`${name}.work.jsonl`), "--out", at(`${name}.jsonl`));
+        const run = await node(...args);
+        return {
+          status: run.status,
+          stderr: run.stderr,
+          ...framedRecord(at(`${name}.work.jsonl`)),
+        };
+      };
+      const [ran, read] = await Promise.all([
+        against("ran"),
+        against("read", "--computed", at("stores", headSrc, "area")),
+      ]);
+      assert.deepEqual([ran.status, read.status], [status, status], read.stderr);
+      assert.deepEqual(read.rows.map(kept), ran.rows.map(kept));
+      assert.deepEqual(read.sidecar!.map(kept), ran.sidecar!.map(kept));
+      const { computed: ofRan, ...closed } = read.closing;
+      assert.deepEqual(closed, ran.closing);
+      assert.deepEqual(ofRan, { base: baseSrc, head: headSrc });
+      assert.deepEqual(read.header.computed, ofRan);
+      return { at, area, base, head, baseSrc, headSrc };
+    };
+    const [{ at, area, base, head, baseSrc, headSrc }] = await Promise.all([
+      compared("ends", storable, ["same", "changed", "throws", "stopped", "ends", "alike"], 1),
+      // (a run past the unit limit, which its line names as cut, on the head alone and on both trees)
+      compared("units", unitsLibrary, ["same", "over", "both", "budget"], 1),
+    ]);
+    const refused = async (store: string, status: number, why: RegExp, tree = head) => {
+      const against = ["--baseline", at("stores", baseSrc, "area"), "--computed", store];
+      const run = await node(runner, area, tree, ...against);
+      assert.equal(run.status, status, run.stderr);
+      assert.match(run.stderr, why);
+      assert.equal(run.stdout, "");
+    };
+    // (a head apart from its store in the lockfile alone, whose store would have the same folder name)
+    const relocked = at("relocked");
+    cpSync(head, relocked, { recursive: true, verbatimSymlinks: true });
+    writeFileSync(join(relocked, "package-lock.json"), '{"other":1}\n');
+    await Promise.all([
+      refused(at("none", headSrc, "area"), 2, /has no MANIFEST of this tool/u),
+      refused(at("stores", baseSrc, "area"), 2, /holds runs of another src, oracles than/u),
+      refused(at("stores", headSrc, "area"), 2, /holds runs of another lock than/u, relocked),
+      refused(at("stores", baseSrc, "area"), 2, /are one store/u, base),
+      node(runner, area, head, "--store", at("half"), "--shard", "0/2").then(() =>
+        refused(at("half", headSrc, "area"), 1, /is no complete area: 1of2.* is absent/u),
+      ),
+      node(runner, area, head, "--store", at("capped"), "--shard", "0/1", "--capped").then(() =>
+        refused(at("capped", headSrc, "area"), 2, /compares two full stores/u),
+      ),
+    ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

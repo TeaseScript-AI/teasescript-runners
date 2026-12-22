@@ -184,6 +184,10 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
   const stored = scriptOf(job.record)?.includes('--store "$SX_OUT/head-store"')
     ? { seed: job.record.in_result?.seed, shards: { [area]: countIn(job.name) } }
     : undefined;
+  // (`submit --computed`'s: the head's store read again)
+  const computed = scriptOf(job.record)?.includes(" --computed ")
+    ? baselineNameOf(head)
+    : undefined;
   // (a capped replay's rerun reads this checkout's areas as `submit` did, and its kept shards: no rerun of an apart one,
   // #5829)
   if (stored !== undefined && capped) familiesAtHead(head);
@@ -217,8 +221,9 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
       prefix,
       baseline: options.baseline,
       baseSrc: options.baseline ? baselineNameOf(base) : null,
+      computed,
       split,
-      stored,
+      stored: computed === undefined ? stored : { shards: { [area]: countIn(job.name) } },
       cases: job.kind === "set" ? casesFile() : undefined,
     }),
     `${prefix}-${job.kind}`,

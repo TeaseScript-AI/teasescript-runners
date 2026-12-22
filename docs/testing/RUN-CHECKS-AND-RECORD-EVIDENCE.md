@@ -229,12 +229,13 @@ generator, size and check (#7282: 17 `copies` generators at 256, and `landing-ch
 and 128; a generator no row names runs whole); the set, the packages and the checks run as before. Their jobs need the
 base's store of either kind, the landing stores a capped one (`tests/families/README.md`), and `collect`'s first line
 names the cap and how many runs the daily run owes the replay, a line for each row after it. The daily run on `main`
-(from 03:00Z, at background priority) runs what they leave out: every size and the heap shards, against the previous
-day's full store, writing the full store (`submit <a commit of that store> <main> --baseline --store --priority
-background`, then `collect --full-sizes`, whose exit 1, `apart`, is a
-difference). Its read-out names first, under `newly at a limit:`, each run the store answered whose head now
-meets the cost limit (`TSC012`) or fails for memory, which is a difference, or comes near its memory cap, which is
-advisory: the store keeps no peak of its base. A replay against the store reads the areas' generators in the checkout
+(from 03:00Z) covers what they leave out: every size and the heap shards. It has `main`'s full store filled, then
+compares it with the previous day's, running no area again (`submit <a commit of that store> <main> --baseline
+--computed`, then `collect --full-sizes`, whose exit 1, `apart`, is a difference). Its read-out says first that the
+areas come from two stores, and which, then names, under `newly at a limit:`, each run the store answered whose head
+now meets the cost limit (`TSC012`) or fails for memory, which is a difference. A replay that runs its head's areas
+itself also names a run that comes near its memory cap, which is advisory; no store keeps a peak, so the daily run
+names none. A replay against the store reads the areas' generators in the checkout
 that submits it, which must be the head's (`tests/families/`, untracked and ignored files too): a landing whose batch
 changes a file under `tests/families/` submits from a checkout of the batch. So a size above 256 runs nowhere
 before a change lands: a change to the type checker's work ledger (`src/type-inference/core/budget.ts`), or one whose

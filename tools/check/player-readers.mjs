@@ -153,6 +153,7 @@ const SITES = [
       "import(pathToFileURL(baselineKey).href)",
       "import(pathToFileURL(baselineKey).href)",
       "import(pathToFileURL(baselineKey).href)",
+      "import(pathToFileURL(baselineKey).href)",
       "import(pathToFileURL(baselines).href)",
       "import(pathToFileURL(sources).href)",
       'readdirSync(at("fresh"))',

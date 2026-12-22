@@ -18,6 +18,8 @@
 // scope run against a store, under `newly at a limit:` each run the store answered and whose head now meets the cost limit
 // (`TSC012`) or fails for memory, which fails the verdict, or comes near its memory cap, advisory as the store keeps no
 // peak (`atLimitOf`), each with its work and peak heap on each tree.
+// Before all of them, of a replay that compared two finished stores (`submit --computed`): that no area was run again,
+// and both stores by their trees. Neither keeps a peak, so nothing there reads as near its memory cap.
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -244,6 +246,8 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
   const records = [];
   const unread = [];
   const stored = new Map();
+  // (the two stores a record's rows come from, `run.mjs --computed`, each pair once)
+  const computed = new Map();
   const facts = new Map();
   // (of a part of full scope run against a store, each run that now meets a limit where the store answered it, #5829)
   const atLimit = [];
@@ -256,6 +260,8 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
       factsBeside(facts, area, file);
       const [base] = record.header.configuration.trees;
       if (base.stored !== undefined) stored.set(area, base.stored);
+      const { computed: stores } = record.header;
+      if (stores !== undefined) computed.set(JSON.stringify(stores), stores);
       for (const key of Object.keys(row))
         if (key !== "shards" && key !== "memoryCut") row[key] += record.closing[key] ?? 0;
       for (const cut of record.rows.filter(cutByMemory))
@@ -346,6 +352,7 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
     plan: digest,
     planFile,
     stored,
+    computed: [...computed.values()],
     coverage,
     capped: cappedOf(plan),
     atLimit,
@@ -587,6 +594,10 @@ export function collect({ positional: [prefix], options }) {
   const r = report(prefix, results, options.replace);
   const fullSizes = options["full-sizes"] === true;
   const { status, reasons } = verdict(r, fullSizes);
+  for (const { base, head } of r.computed)
+    process.stdout.write(
+      `areas compared from two finished stores, no source run again: base ${base}, head ${head}\n`,
+    );
   // (first: a capped replay's cap, then what now meets a limit, apart from every other difference, #5829)
   if (r.capped !== null)
     process.stdout.write(`${[cappedText(r.capped), ...dailyLines(r.capped)].join("\n")}\n`);
