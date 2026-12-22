@@ -127,8 +127,7 @@ export function filesAtOnce({ cores = coreBudget() - 1, limitMib = jobMemoryMib(
 /**
  * `filesAtOnce` for the full suite's run of `files` test files. Where `SX_CORES` makes its files at once fewer than they
  * are without it, it creates the file `SX_CORES_BOUND` names, as the queue's runner reads it: the queue then learns no
- * cores from the job, whose use only echoes the cap (#6673). `TEST_FILES_AT_ONCE` (a positive whole number) makes it
- * that number, whatever the job has, for a machine that runs nothing else (`tools/check/github-job.mjs`).
+ * cores from the job, whose use only echoes the cap (#6673).
  */
 export function runFilesAtOnce({
   files,
@@ -137,12 +136,6 @@ export function runFilesAtOnce({
   cpus = availableParallelism(),
   quota = cpuQuotaCores({ env }),
 }) {
-  const given = env.TEST_FILES_AT_ONCE;
-  if (given !== undefined) {
-    if (!/^[1-9][0-9]*$/u.test(given))
-      throw new Error(`TEST_FILES_AT_ONCE is not a positive whole number: ${JSON.stringify(given)}`);
-    return Number(given);
-  }
   const atOnce = (queue) =>
     filesAtOnce({ cores: coreBudget({ cpus, quota, queue }) - 1, limitMib });
   const capped = atOnce(queueCores(env));
