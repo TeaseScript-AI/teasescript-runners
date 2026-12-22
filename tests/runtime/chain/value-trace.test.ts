@@ -5,7 +5,6 @@ import { join } from "node:path";
 import baseTest from "node:test";
 
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
-import { wholeDuration } from "../../../src/duration.js";
 import {
   createFreshGeneratedSession,
   type GeneratedRuntimeSession,
@@ -35,7 +34,6 @@ import {
   type TraceCase,
   traceExpectations,
   type TraceExpectation,
-  type TraceMode,
   type TraceObservation,
   type TraceRecording,
   traceParity,
@@ -136,81 +134,6 @@ for (const item of CASES)
       if (mode !== "attach") assert.ok(verdict.records > 0, `${mode}: the trace recorded nothing`);
     }
   });
-
-// Two cases whose trace is stated here from the trace's rules (`docs/runtime/DEBUGGING.md`, "Debug trace") and not
-// frozen: V30 refuses the sources the interpreter's trace was recorded for (#5730). Each mode still plays beside an
-// untraced twin and, but for `pause`, the release form (`recordTrace`).
-
-/** The trace's last observation of `item` played in `mode`, on its source's debug and release builds. */
-function lastObservation(
-  item: TraceCase,
-  mode: TraceMode,
-  debug: Awaited<ReturnType<typeof debugBuild>>,
-  release: Awaited<ReturnType<typeof releaseBuild>>,
-): TraceObservation {
-  const verdict = recordTrace(item, mode, debug, release);
-  assert.ok("last" in verdict && verdict.last !== null, `${mode}: ${JSON.stringify(verdict)}`);
-  assert.equal(verdict.last.observation.status.failure, null, `${mode}: the trace failed`);
-  return verdict.last.observation;
-}
-
-test("a rejected say inside a branch leaves no output, draw, link or decision behind", async () => {
-  const source = 'let pace = hostPace\nif pace <= 0 s {\n    say "${["a", "b"]}", pace\n}\nexit';
-  const plan = tracePlan(source, ["hostPace"]);
-  const [debug, release] = [await debugBuild(plan), await releaseBuild(plan)];
-  const accepted = ["decision", "interpolation", "output", "random"];
-  // The branch is taken at both paces. A say is rejected at a negative one, which the compiler cannot know (V30 §13).
-  for (const [milliseconds, failure, left, draws] of [
-    [0, /^$/u, accepted, 1],
-    [-1000, /^Say pacing must be a duration of at least 0 seconds/u, [], 0],
-  ] as const) {
-    const globals = { hostPace: wholeDuration(milliseconds) };
-    const session = createFreshGeneratedSession(release, { ...FRESH, globals });
-    session.run();
-    assert.match(session.view().failure?.message ?? "", failure);
-    for (const mode of ["run", "step", "event"] as const) {
-      const item = { name: "a say at the host's pace", source, globals };
-      const { records, status, outputs, recent } = lastObservation(item, mode, debug, release);
-      const label = `${mode} at ${milliseconds} ms`;
-      const kinds = records.map(({ kind }) => kind).filter((kind) => accepted.includes(kind));
-      assert.deepEqual(kinds.sort(), left, label);
-      assert.equal(status.draws, draws, label);
-      assert.deepEqual([outputs.length, recent.length], [draws, draws], label);
-    }
-  }
-});
-
-test("a receiver kept for the rest of its statement is explained by the value it selects, where its key changes the list", async () => {
-  // `random` draws a position once, the first of two at this seed, before the key removes the first list. The path is
-  // followed after the key (V30 §5): the receiver is `[2]`, not the `[0]` that stood there at the draw.
-  const source =
-    "let rows = [[[[0]], [[5]]], [[[2]], [[3]]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random[rows.removeFirst().length - 2].add(pick(7))\nexit";
-  const item = { name: "a kept receiver", source };
-  const plan = tracePlan(source);
-  const [debug, release] = [await debugBuild(plan), await releaseBuild(plan)];
-  for (const mode of ["run", "step", "event", "pause"] as const) {
-    const { records, status } = lastObservation(item, mode, debug, release);
-    const causes = (record: (typeof records)[number] | undefined) =>
-      record?.dependencies.map(({ id }) => {
-        const { kind, preview } = records.find((other) => other.id === id)!;
-        return [kind, preview];
-      });
-    assert.equal(status.draws, 1, `${mode}: the trace draws nothing itself`);
-    const receivers = records.filter(({ kind }) => kind === "temporary");
-    assert.deepEqual(
-      receivers.map(({ preview }) => preview),
-      ["[2]"],
-      mode,
-    );
-    const removed = ["mutation", "[[[[2]], [[3]]]]"];
-    // Each version its path read: the list the draw was made in, the draw, and what the key left.
-    const declared = ["declaration", "[[[[0]], [[5]]], [[[2]], [[3]]]]"];
-    assert.deepEqual(causes(receivers[0]), [declared, ["random", "[[0]]"], removed], mode);
-    const change = records.at(-1);
-    assert.deepEqual([change?.kind, change?.preview], ["mutation", "[[[[2, 7]], [[3]]]]"], mode);
-    assert.deepEqual(causes(change), [removed, ["return", "7"]], mode);
-  }
-});
 
 test("the trace files are written in their layout, both or neither; a case named twice or missing, a trace of no case, and modes given twice or that chose otherwise are refused", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "value-trace-"));

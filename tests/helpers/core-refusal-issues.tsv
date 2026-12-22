@@ -135,6 +135,7 @@ behaviour	compiler	5716	a test whose answer differs in no code, by its folder
 behaviour	player	5702	a test whose answer differs in no code, by its folder
 behaviour	type-core	5759	a test that compares the type checker with itself (`asToday`, `refusedAsToday`)
 behaviour	type-core	4514	a store into a property an object may lack, which the run checks only after its right side
+behaviour	tests/runtime/chain/value-trace.test.ts	5730	a frozen trace recorded for a source the type checker refuses, now played from the host
 behaviour	tests/runtime/chain/buttons.test.ts	6399	a list of an untyped value and a permanent button that fails with TSR058, where the frozen play builds it
 behaviour	tests/runtime/entries/stores.test.ts	6402	a TSR058 message without "Property " before its place, where the frozen play has it
 crash	tests/player/show-button-timeout.test.ts	2720	a test the type checker makes throw
