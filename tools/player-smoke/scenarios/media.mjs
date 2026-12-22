@@ -1,6 +1,6 @@
 // The Playroom browser smoke's media and camera scenarios: photo colours and the vignette, the camera and its view,
 // each taking the driver's `cdp`.
-import { writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import Color from "colorjs.io";
@@ -26,8 +26,22 @@ import {
   waitUntil,
 } from "../driver.mjs";
 import { layoutWindow } from "../layout-shift.mjs";
+import { FIXTURE_PACKAGES } from "../server.mjs";
 
 const capturedImages = `[...document.querySelectorAll('img')].filter((image) => image.src.startsWith('blob:') && image.complete && image.naturalWidth > 0).length`;
+
+// Presses the foreground button labelled `label` once it is offered.
+async function pressForeground(cdp, label) {
+  await waitFor(
+    cdp,
+    `[...document.querySelectorAll('[data-foreground-controls] button')].some((button) => button.textContent.trim() === ${JSON.stringify(label)})`,
+  );
+  await clickLabelled(cdp, label, "[data-foreground-controls] button");
+}
+
+// Whether the Stage shows the photo whose source ends with `/name`: loaded, not broken, and visible.
+const stageShows = (name) =>
+  `(() => { const image = document.querySelector('img.stage-media'); return !!image && image.complete && image.naturalWidth > 0 && image.checkVisibility() && image.dataset.stageSource.endsWith(${JSON.stringify(`/${name}`)}); })()`;
 // Chooses the option `optionValue` of the `<select>` `selector`, once it is visible and enabled.
 async function chooseOption(cdp, selector, optionValue) {
   await pressPoint(cdp, `document.querySelector(${JSON.stringify(selector)})`, selector);
@@ -108,13 +122,7 @@ export async function photoColourScenario(cdp, origin, profile) {
     await physicalClick(cdp, `[aria-label="Switch to ${mode} theme"]`);
     await waitFor(cdp, `document.documentElement.dataset.playerTheme === '${mode}'`);
   };
-  const press = async (label) => {
-    await waitFor(
-      cdp,
-      `[...document.querySelectorAll('[data-foreground-controls] button')].some((button) => button.textContent.trim() === ${JSON.stringify(label)})`,
-    );
-    await clickLabelled(cdp, label, "[data-foreground-controls] button");
-  };
+  const press = (label) => pressForeground(cdp, label);
   await navigate(cdp, `${origin}/player/?package=photo-colour`);
   await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
   // A Playroom opened without the parent page has no hallway, so no Exit (#6159).
@@ -203,12 +211,7 @@ export async function photoColourScenario(cdp, origin, profile) {
   await setInputFiles(cdp, "[data-composer-file]", [chosen]);
   await useImage(cdp);
   await press("Next");
-  await waitFor(
-    cdp,
-    `(() => { const image = document.querySelector('img.stage-media'); return !!image && image.complete && image.dataset.stageSource.endsWith('/red.svg'); })()`,
-    5_000,
-    "The next photo did not show",
-  );
+  await waitFor(cdp, stageShows("red.svg"), 5_000, "The next photo did not show");
   await readable("The next photo");
   await switchMode("light");
   await readable("Light mode, High contrast");
@@ -218,12 +221,7 @@ export async function photoColourScenario(cdp, origin, profile) {
   await waitFor(cdp, `!${fading}`, 3_000);
   const nextBackground = await value(cdp, background);
   await press("Back");
-  await waitFor(
-    cdp,
-    `(() => { const image = document.querySelector('img.stage-media'); return !!image && image.complete && image.dataset.stageSource.endsWith('/green.jpg'); })()`,
-    5_000,
-    "The first photo did not show again",
-  );
+  await waitFor(cdp, stageShows("green.jpg"), 5_000, "The first photo did not show again");
   await waitFor(
     cdp,
     `!${fading} && ${background} !== ${JSON.stringify(nextBackground)}`,
@@ -246,6 +244,63 @@ export async function photoColourScenario(cdp, origin, profile) {
     JSON.stringify([JSON.parse(rootTheme), themeBackground]),
     "The empty Stage's colours are not the theme's",
   );
+}
+
+/**
+ * Photo formats (#7727): the next Stage photo the script names is decoded ahead whatever its type, an animated GIF
+ * included, and then shows with no read of its file in its turn. A decode is told by its file's length, which differs
+ * for each of the package's images.
+ */
+export async function photoFormatsScenario(cdp, origin) {
+  const images = join(FIXTURE_PACKAGES, "photo-formats", "images");
+  const lengths = Object.fromEntries(
+    await Promise.all(
+      ["still.png", "still.jpg", "still.avif", "frames.gif"].map(async (name) => [
+        name,
+        (await stat(join(images, name))).size,
+      ]),
+    ),
+  );
+  const notes = await addInitScript(
+    cdp,
+    `(() => {
+      const notes = (window.__photoNotes = { reads: [], decoded: [] });
+      const lengths = new Map();
+      const objectURL = URL.createObjectURL;
+      URL.createObjectURL = function (object) { const url = objectURL.call(this, object); lengths.set(url, object.size); return url; };
+      const match = Cache.prototype.match;
+      Cache.prototype.match = function (request, options) { notes.reads.push(String(typeof request === "string" ? request : request.url).split("/").at(-1)); return match.call(this, request, options); };
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () { const length = lengths.get(this.src); return decode.call(this).then(() => { notes.decoded.push(length); }); };
+    })()`,
+  );
+  try {
+    await navigate(cdp, `${origin}/player/?package=photo-formats`);
+    await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+    await physicalClick(cdp, "[data-session-activation] button");
+    await waitFor(cdp, stageShows("still.webp"), 8_000, "The first photo did not show");
+    for (const name of ["still.png", "still.jpg", "still.avif", "frames.gif"]) {
+      await waitFor(
+        cdp,
+        `window.__photoNotes.decoded.includes(${lengths[name]})`,
+        5_000,
+        `${name} was not decoded ahead`,
+      );
+      const reads = await value(cdp, `window.__photoNotes.reads.length`);
+      await pressForeground(cdp, "Next");
+      await waitFor(cdp, stageShows(name), 5_000, `${name} did not show`);
+      assertEqual(
+        await value(
+          cdp,
+          `window.__photoNotes.reads.slice(${reads}).includes(${JSON.stringify(name)})`,
+        ),
+        false,
+        `${name} was read in its turn instead of shown from its decode ahead`,
+      );
+    }
+  } finally {
+    await removeInitScript(cdp, notes);
+  }
 }
 
 /**
@@ -376,6 +431,8 @@ export async function photoVignetteScenario(cdp, origin) {
   // half-faded background for good (#2031); the colours must settle readable even then.
   await switchMode("dark", 250);
   await readable("Dark, Standard, after a late frame", false);
+  // The mode is a stored preference: the scenarios after this one load at the default.
+  await evaluate(cdp, `localStorage.removeItem("player-theme-mode");`);
 }
 
 // The colour of one point of the page as the screen shows it, from a one-pixel screenshot: the first pixel of a PNG's

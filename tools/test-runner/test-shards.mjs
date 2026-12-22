@@ -17,6 +17,13 @@ const MEASURED = {
   testFilesAtOnce,
 };
 
+/**
+ * The weights of shards that all start their tests at once (`--shard=i/N:even`): the pre-test checks run elsewhere, on
+ * GitHub's runners of four cores in a job of their own (`tools/check/github-job.mjs`). Four files at once keep those cores
+ * 95 to 99% busy, three 81 to 91%, and five gain nothing (2026-12-22).
+ */
+export const EVEN = { ...MEASURED, pretestSeconds: 0, testFilesAtOnce: 4 };
+
 const secondsOf = (weights) => (file) =>
   weights.costlyTestSeconds[file] ?? weights.otherTestSeconds;
 
@@ -218,12 +225,15 @@ export function isTypeCoreTestFile(name) {
   return name.split("/").at(-1).startsWith("type-core-");
 }
 
-/** `--shard=i/N`'s shard, or `null` for any other argument; a malformed one throws. */
+/**
+ * `--shard=i/N`'s shard, or `null` for any other argument; a malformed one throws. `--shard=i/N:even` is a shard of N
+ * without the pre-test checks before the last one's tests (`EVEN`).
+ */
 export function shardOption(argument) {
   if (!argument.startsWith("--shard")) return null;
-  const found = /^--shard=(\d+)\/(\d+)$/.exec(argument);
+  const found = /^--shard=(\d+)\/(\d+)(:even)?$/.exec(argument);
   const [index, count] = found === null ? [0, 0] : [Number(found[1]), Number(found[2])];
   if (count < 1 || index < 1 || index > count)
     throw new Error(`'${argument}' is not --shard=i/N with 1 <= i <= N`);
-  return { index, count };
+  return { index, count, ...(found[3] === undefined ? {} : { even: true }) };
 }

@@ -35,10 +35,9 @@ const errorsOf = (answer: string | string[]): string | string[] =>
 
 test("representative members of the closed list give today's errors where every value misfits, the sentence from the value", () => {
   for (const body of [
-    // `takePhoto`'s `tags:` (V30 §41): a number, `null`, in dead code, a kind a type test proves, written texts
+    // `takePhoto`'s `tags:` (V30 §41): a number, `null`, a kind a type test proves, written texts
     "takePhoto(tags: 3)",
     "takePhoto(tags: null)",
-    "if false {\n  takePhoto(tags: 3)\n}",
     "let v = hostValue\nif v is integer {\n  takePhoto(tags: v)\n}",
     'takePhoto(tags: ["a: 1", "b", "a: 2"])',
     'takePhoto(tags: ["bad!", "a: 1", "a: 2"])',
@@ -100,13 +99,12 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     // (a conversion's value beside a `default:` that may be outside data, whose `null` #3791 leaves open: today's error,
     // decision 55284 on #4943)
     ["let n = toInteger(true, default: hostValue)", `${ARGUMENT}: true`],
-    // (a parameter's place, judged per call; a filter list of a form the row does not take, a `null` element beside a
-    // text, the second after today's error at `allowCamera:`: a later operand the route refuses keeps the source refused)
+    // (a parameter's place, judged per call)
     ["function f(p = true) {\n  let r = sqrt(p)\n}\nf()", `${ARGUMENT}: p`],
-    ['let p = askImage("Q", types: ["jpg", null])', `${ARGUMENT}: ["jpg", null]`],
+    // (after today's error at `allowCamera:`: a later operand the route refuses keeps the source refused)
     [
-      'let p = askImage("Q", allowCamera: 1, mime: ["text/plain", null])',
-      `${ARGUMENT}: ["text/plain", null]`,
+      'let f = true\nif hostValue == 1 {\n  f = null\n}\nlet p = askImage("Q", allowCamera: 1, allowFile: f)',
+      `${ARGUMENT}: f`,
     ],
     // (an ask's position outside the closed list: a question)
     ['let r = askText([1], prefill: "a")', `${OPERAND}: [1]`],

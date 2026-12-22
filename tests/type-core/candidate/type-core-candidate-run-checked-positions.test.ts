@@ -302,6 +302,21 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       [null, "TSR058"],
     ],
   },
+  // (V30 §4 "Weighted choice": the name of the property that holds each element's weight)
+  "callExpression randomWeighted.weight": {
+    domain: "a text, a property of each element",
+    source: `say randomWeighted([{ w: 1 }], weight: ${UNSETTLED}).w\nexit\n`,
+    valid: '"w"',
+    outside: "3",
+    gate: ARGUMENT,
+    faultAt: "randomWeighted(",
+    runs: [
+      ["w", ["1"]],
+      ["v", "TSV043"],
+      [3, "TSV043"],
+      [null, "TSV043"],
+    ],
+  },
   // (V30 §41 "Image tags": a list or set of tags, checked before the photo is taken)
   "callExpression takePhoto.tags": {
     domain: "a list or set of tags",
@@ -323,7 +338,7 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     domain: "a list of file extensions such as `.png`",
     source: `let image = askImage(types: ${UNSETTLED})\nexit\n`,
     valid: '[".png"]',
-    outside: '["png"]',
+    outside: "[1]",
     gate: ARGUMENT,
     faultAt: "askImage(",
     opens: true,

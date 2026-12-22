@@ -41,15 +41,16 @@ test("the flow graph agrees with the lowering on every program of the corpus", (
   assert.equal(failing, 0, `${failing} programs differ\n${report.join("\n")}`);
 });
 
-test("no marker that the flow graph finds dead runs", () => {
+test("no marker that the flow graph finds dead, or that cannot run by ADR 0021 rule 1.11, runs", () => {
   // The graph's dead code is a claim about every run (X1), the refinements of literal facts included: each program
   // with a marker the graph finds dead and without host values runs every way its stored knobs allow, its permanent
-  // buttons pressed.
+  // buttons pressed. What cannot run is that claim too.
   let checked = 0;
   for (const program of FLOW_PROGRAMS) {
     const files = filesOf(program);
-    const live = markerLiveness(program);
-    if (program.endless === true || ![...live.values()].includes(false)) continue;
+    const markers = markerLiveness(program);
+    const found = [...markers.values()];
+    if (program.endless === true || found.every(({ live, mayRun }) => live && mayRun)) continue;
     if (files.some((file) => HOST_GLOBALS.some((name) => file.source.includes(name)))) continue;
     const knobs: FlowKnob[] = [
       ...new Set(
@@ -64,9 +65,15 @@ test("no marker that the flow graph finds dead runs", () => {
       assert.notEqual(run.executed.size, 0, `${program.name} stops at a statement`);
       for (const said of run.says)
         assert.notEqual(
-          live.get(said),
+          markers.get(said)?.live,
           false,
           `${program.name}: ${said} runs, but the graph finds it dead`,
+        );
+      for (const said of run.says)
+        assert.notEqual(
+          markers.get(said)?.mayRun,
+          false,
+          `${program.name}: ${said} runs, but cannot run`,
         );
     }
     checked += 1;

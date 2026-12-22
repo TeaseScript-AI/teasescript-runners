@@ -3,7 +3,7 @@ import baseTest, { after, before } from "node:test";
 
 import { playerRuntimeStageImages } from "../../player/runtime/plan-metadata.js";
 import { compilePlayerProject } from "../../player/runtime/compile-project.js";
-import type { PhotoSwatches } from "../../player/theme/node-vibrant/swatches.js";
+import { photoSwatches, type PhotoSwatches } from "../../player/theme/node-vibrant/swatches.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -21,14 +21,34 @@ let stagePhotoCacheReadsOnly: (held: () => boolean) => () => void;
 // The page this module runs in: downloads, Cache Storage, object URLs, images that decode, a canvas whose pixels are one
 // green, and a worker that answers each photo with `page.worker`; by default it cannot measure it, as for SVG, so the
 // page does, after the answers it owes.
-type WorkerAnswer = (swatches: PhotoSwatches | null) => void;
-const cannotMeasure = (_request: unknown, answer: WorkerAnswer): void => {
+type WorkerAnswer = (swatches: PhotoSwatches | null, pixels?: number) => void;
+type WorkerRequest = { readonly data: ArrayBuffer };
+const cannotMeasure = (_request: WorkerRequest, answer: WorkerAnswer): void => {
   page.answers++;
   setTimeout(() => {
     page.answers--;
     answer(null);
   });
 };
+/** A JPEG whose first byte `measuring` reads as its colour. */
+const jpeg = (colour: number) =>
+  new Blob([new Uint8Array([colour, 0, 0, 0])], { type: "image/jpeg" });
+/** The swatches of a photo of one colour, told apart by `colour`. */
+const swatch = (colour: number) =>
+  photoSwatches(
+    new Uint8ClampedArray(64 * 4).map((_, i) => [colour * 60, 200 - colour * 40, 90, 255][i % 4]!),
+  );
+/** A worker that measures a JPEG: its first byte as its colour, and its pixel count from `pixels`, else 100. */
+const measuring =
+  (pixels: ReadonlyMap<number, number> = new Map()) =>
+  (request: WorkerRequest, answer: WorkerAnswer): void => {
+    const colour = new Uint8Array(request.data)[0]!;
+    page.answers++;
+    setTimeout(() => {
+      page.answers--;
+      answer(swatch(colour), pixels.get(colour) ?? 100);
+    });
+  };
 const BASE = "https://player.example/";
 const absolute = (url: string) => new URL(url, BASE).href;
 // A download or cached file whose content reads as a promise reaction, where Node's own response reads it over later
@@ -77,7 +97,13 @@ const page = {
   worker: cannotMeasure,
   /** The worker answers that `cannotMeasure` still owes. */
   answers: 0,
+  /** The files downloads give, by address; any other is a small PNG. */
+  files: new Map<string, Blob>(),
+  decodes: 0,
+  measures: 0,
 };
+/** While set, every decode waits for it. */
+let decoding: Promise<unknown> | null = null;
 const downloadsOf = (source: string) => page.downloads.filter((url) => url === source).length;
 /**
  * Waits until the photos have done what they can, such as the preloader's downloads and measuring: turns of the event
@@ -99,7 +125,9 @@ before(async () => {
       throw new TypeError("Failed to fetch");
     page.downloads.push(String(input));
     if (heldDownload?.url === String(input)) await heldDownload.until;
-    return fileResponse(new Blob([new Uint8Array(16)], { type: "image/png" }));
+    return fileResponse(
+      page.files.get(String(input)) ?? new Blob([new Uint8Array(16)], { type: "image/png" }),
+    );
   };
   // A file left from an earlier visit, which the Playroom's first use of its cache removes.
   await (
@@ -123,15 +151,21 @@ before(async () => {
       addEventListener(kind: string, listener: (event: { data: unknown }) => void) {
         if (kind === "message") this.#listener = listener;
       }
-      postMessage(request: { readonly id: number }) {
-        page.worker(request, (swatches) => this.#listener({ data: { id: request.id, swatches } }));
+      postMessage(request: WorkerRequest & { readonly id: number }) {
+        page.measures++;
+        page.worker(request, (swatches, pixels = 0) =>
+          this.#listener({ data: { id: request.id, pixels, swatches } }),
+        );
       }
     },
     Image: class {
       src = "";
       naturalWidth = 4;
       naturalHeight = 2;
-      decode = async () => undefined;
+      decode = async () => {
+        page.decodes++;
+        await decoding;
+      };
     },
     document: {
       baseURI: BASE,
@@ -236,19 +270,27 @@ test("a photo shown while the preloader downloads it shares that download", asyn
   release();
 });
 
-test("without Cache Storage, a photo the preloader measured is downloaded again when it shows", async () => {
+test("without Cache Storage, a photo the preloader measured is downloaded and measured again when it shows", async () => {
   Reflect.deleteProperty(globalThis, "caches");
+  page.worker = measuring();
   try {
+    page.files.set("/files/pond.jpg", jpeg(1));
     const release = preloadStagePhotos(["/files/pond.jpg"]);
     await preloaded();
+    page.files.set("/files/pond.jpg", jpeg(2));
     const shown = prepareStagePhoto("/files/pond.jpg");
     assert.equal(page.created.has(await shown.shown), true);
-    assert.notEqual(await shown.swatches, null);
+    assert.deepEqual(
+      await shown.swatches,
+      swatch(2),
+      "its colours are those of the file downloaded to show it",
+    );
     assert.equal(downloadsOf("/files/pond.jpg"), 2);
     shown.release();
     release();
   } finally {
     Object.assign(globalThis, { caches });
+    page.worker = cannotMeasure;
   }
 });
 
@@ -407,6 +449,221 @@ test("a photo given up while the worker tries it gets no object URL", async () =
   await preloaded();
   page.worker = cannotMeasure;
   assert.equal(page.created.size, created);
+});
+
+test("the next photo the script names is decoded ahead, and the ones shown before stay decoded, two within 16 MiB", async () => {
+  page.worker = measuring(new Map([[3, 5_000_000]]));
+  for (const [colour, name] of ["a", "b", "c", "d"].entries())
+    page.files.set(`/files/next-${name}.jpg`, jpeg(colour + 1));
+  const release = preloadStagePhotos([
+    "/files/next-a.jpg",
+    "/files/next-b.jpg",
+    "/files/next-c.jpg",
+    "/files/next-d.jpg",
+  ]);
+  await preloaded();
+  const a = prepareStagePhoto("/files/next-a.jpg");
+  await a.shown;
+  await preloaded();
+  let before = new Set(page.created);
+  const decodes = page.decodes;
+  const b = prepareStagePhoto("/files/next-b.jpg");
+  const kept = await b.shown;
+  assert.equal(before.has(kept), true, "the photo after it was decoded before it was asked for");
+  assert.equal(
+    page.decodes,
+    decodes + 1,
+    "and is decoded again, as the browser may have let that decode go",
+  );
+  a.release();
+  await preloaded();
+  before = new Set(page.created);
+  const again = prepareStagePhoto("/files/next-a.jpg");
+  assert.equal(before.has(await again.shown), true, "the photo shown before is still decoded");
+  assert.deepEqual(await again.swatches, swatch(1));
+  b.release();
+  const c = prepareStagePhoto("/files/next-c.jpg");
+  assert.equal(before.has(await c.shown), false, "a photo of 20 MB decoded is not decoded ahead");
+  await preloaded();
+  again.release();
+  assert.equal(
+    page.revoked.has(kept),
+    true,
+    "the oldest of the photos kept goes when a third would stay",
+  );
+  c.release();
+  release();
+  page.worker = cannotMeasure;
+});
+
+test("decoding ahead waits until the photo the Stage waits for is decoded", async () => {
+  page.worker = measuring();
+  for (const [colour, name] of ["d", "e", "f"].entries())
+    page.files.set(`/files/wait-${name}.jpg`, jpeg(colour + 1));
+  const release = preloadStagePhotos([
+    "/files/wait-d.jpg",
+    "/files/wait-e.jpg",
+    "/files/wait-f.jpg",
+  ]);
+  await preloaded();
+  let decoded!: () => void;
+  decoding = new Promise<void>((resolve) => (decoded = resolve));
+  const e = prepareStagePhoto("/files/wait-e.jpg");
+  try {
+    await preloaded();
+    const created = page.created.size;
+    decoding = null;
+    decoded();
+    await e.shown;
+    await preloaded();
+    assert.equal(page.created.size, created + 1, "the photo after it is decoded ahead only then");
+  } finally {
+    decoding = null;
+    decoded();
+    e.release();
+    release();
+    page.worker = cannotMeasure;
+  }
+});
+
+test("a decode ahead does not start while the Stage waits for another photo", async () => {
+  page.worker = measuring();
+  for (const [colour, name] of ["j", "k", "l"].entries())
+    page.files.set(`/files/race-${name}.jpg`, jpeg(colour + 1));
+  let read!: () => void;
+  heldDownload = {
+    url: "/files/race-k.jpg",
+    until: new Promise<void>((resolve) => (read = resolve)),
+  };
+  const release = preloadStagePhotos([
+    "/files/race-j.jpg",
+    "/files/race-k.jpg",
+    "/files/race-l.jpg",
+  ]);
+  const j = prepareStagePhoto("/files/race-j.jpg");
+  let decoded!: () => void;
+  let l: PreparedPhoto | undefined;
+  try {
+    await j.shown;
+    // The photo after it is read ahead, slowly; meanwhile the Stage asks for another, whose decode is slow.
+    await preloaded();
+    decoding = new Promise<void>((resolve) => (decoded = resolve));
+    l = prepareStagePhoto("/files/race-l.jpg");
+    await preloaded();
+    const created = page.created.size;
+    heldDownload = null;
+    read();
+    await preloaded();
+    assert.equal(
+      page.created.size,
+      created,
+      "the photo read ahead is not decoded while the Stage waits",
+    );
+  } finally {
+    decoding = null;
+    decoded?.();
+    heldDownload = null;
+    read();
+    j.release();
+    l?.release();
+    release();
+    page.worker = cannotMeasure;
+  }
+});
+
+test("photos kept decoded fit within 16 MiB together", async () => {
+  page.worker = measuring(
+    new Map([
+      [1, 2_300_000],
+      [2, 2_300_000],
+      [3, 2_300_000],
+    ]),
+  );
+  for (const [colour, name] of ["g", "h", "i"].entries())
+    page.files.set(`/files/sum-${name}.jpg`, jpeg(colour + 1));
+  const release = preloadStagePhotos(["/files/sum-g.jpg", "/files/sum-h.jpg", "/files/sum-i.jpg"]);
+  await preloaded();
+  const before = new Set(page.created);
+  const g = prepareStagePhoto("/files/sum-g.jpg");
+  await g.shown;
+  await preloaded();
+  const ahead = [...page.created].filter((url) => !before.has(url));
+  assert.equal(ahead.length, 1, "the next photo is decoded ahead");
+  const i = prepareStagePhoto("/files/sum-i.jpg");
+  await i.shown;
+  g.release();
+  await preloaded();
+  assert.equal(
+    page.revoked.has(ahead[0]!),
+    true,
+    "two photos of 9.2 MB decoded are not kept together",
+  );
+  i.release();
+  release();
+  page.worker = cannotMeasure;
+});
+
+test("a photo of a script that names more than 32 is not measured again when it shows", async () => {
+  page.worker = measuring();
+  const sources = Array.from({ length: 34 }, (_, n) => `/files/long-${n}.jpg`);
+  for (const source of sources) page.files.set(source, jpeg(1));
+  const release = preloadStagePhotos(sources);
+  await preloaded();
+  const measures = page.measures;
+  // The 32 measurements kept by address are those of the last photos read; the second's is no longer among them.
+  const shown = prepareStagePhoto(sources[1]!);
+  assert.deepEqual(await shown.swatches, swatch(1));
+  assert.equal(page.measures, measures);
+  shown.release();
+  release();
+  page.worker = cannotMeasure;
+});
+
+test("a file another script leaves out of the cache is not kept decoded, also while the Stage shows it", async () => {
+  page.worker = measuring();
+  page.files.set("/files/dune.jpg", jpeg(1));
+  let release = preloadStagePhotos(["/files/dune.jpg"]);
+  await preloaded();
+  const shown = prepareStagePhoto("/files/dune.jpg");
+  assert.deepEqual(await shown.swatches, swatch(1));
+  const other = preloadStagePhotos([]);
+  release();
+  await preloaded();
+  page.files.set("/files/dune.jpg", jpeg(2));
+  release = preloadStagePhotos(["/files/dune.jpg"]);
+  other();
+  await preloaded();
+  shown.release();
+  const again = prepareStagePhoto("/files/dune.jpg");
+  assert.deepEqual(await again.swatches, swatch(2));
+  again.release();
+  release();
+  page.worker = cannotMeasure;
+});
+
+test("a photo's colours are its file's: a file the cache gets anew is measured anew", async () => {
+  page.worker = measuring();
+  page.files.set("/files/lake.jpg", jpeg(1));
+  const release = preloadStagePhotos(["/files/lake.jpg"]);
+  await preloaded();
+  const first = prepareStagePhoto("/files/lake.jpg");
+  assert.deepEqual(await first.swatches, swatch(1));
+  first.release();
+  release();
+  // Another script leaves it out of the cache, and the file at its address changes.
+  preloadStagePhotos([])();
+  await preloaded();
+  page.files.set("/files/lake.jpg", jpeg(2));
+  const again = prepareStagePhoto("/files/lake.jpg");
+  assert.deepEqual(await again.swatches, swatch(2));
+  again.release();
+  // The browser removes it from the cache, and the file at its address changes again.
+  photoCache()!.files.delete(absolute("/files/lake.jpg"));
+  page.files.set("/files/lake.jpg", jpeg(3));
+  const third = prepareStagePhoto("/files/lake.jpg");
+  assert.deepEqual(await third.swatches, swatch(3));
+  third.release();
+  page.worker = cannotMeasure;
 });
 
 test("the Stage images to load ahead are the script's image paths and its tag queries' candidates", () => {

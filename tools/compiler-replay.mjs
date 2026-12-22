@@ -1,12 +1,21 @@
 // A compiler pull request's replay of its base against its head, through the queue, in these steps:
 //
 //   node tools/compiler-replay.mjs submit <base> <head> --owner <owner> [--campaign <prefix>]
-//     [--baseline [--store] [--capped]] [--full-sizes] [--costs <results folder>] [--target <seconds>] [--priority <level>]
-//     [--dry]
-//     (--baseline stores the head's runs for sx-fill adopt, capped: up to 256, none of copies' heap shards, #5829, nor
+//     [--baseline [--store] [--capped] [--fill] | --baseline --computed | --two-trees] [--full-sizes]
+//     [--costs <results folder>]
+//     [--target <seconds>] [--priority <level>] [--dry]
+//     (it reads the base's store where one holds the sizes asked, as --baseline does, and says so first; with
+//     --two-trees, or where the base has no store, it runs both trees; --baseline is refused there, as the queue would
+//     fill a full store for it, unless given --fill, #7764;
+//     its set reads the base from an earlier run's results where they fit, but with --two-trees, --store or --computed,
+//     #7779;
+//     --baseline stores the head's runs for sx-fill adopt, capped: up to 256, none of copies' heap shards, #5829, nor
 //     of the runs tests/families/daily-runs.json names, #7282;
-//     every size with --full-sizes, or with --store without --capped, the daily full run; --store, a landing's or the
-//     daily run, queues at the queue's level landing unless --priority names another)
+//     every size with --full-sizes, or with --store without --capped; --store, a landing's, queues at the queue's
+//     level landing unless --priority names another;
+//     --computed, the daily full run, compares the base's full store with the head's, every size, and runs no area
+//     again: refused where either store is not complete; its set runs both trees, at the queue's level background
+//     unless --priority names another)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs submit main 9f3c2e1 --owner o4-i4321 --campaign i4321-replay --dry
 //   node tools/compiler-replay.mjs collect <prefix> --owner <owner> [--results <folder>] [--json <file>] [--full-sizes]
 //     [--replace <job>=<job>]...
@@ -20,7 +29,9 @@
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs aside i4321-replay main 9f3c2e1 --owner o4-i4321 --declare /path/to/aside.json
 //   node tools/compiler-replay.mjs plan-checks <plan.json>...
 //     e.g. node tools/compiler-replay.mjs plan-checks /path/to/plan.json
-//   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]... …
+//   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]...
+//     [--two-trees] …
+//     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>]
 //     reads a campaign `evidence` queued
@@ -34,8 +45,8 @@
 //     e.g. node tools/compiler-replay.mjs sources i4321-replay --owner o4-i4321 --part joins --class "base plan | head compile error"
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]
-//     (from a checkout whose tests/families/ is the batch's; elsewhere refused with the commands that make one; it
-//     prints the sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED)
+//     (where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
+//     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs landing-submit /path/to/list.json --owner o4-227 --out ~/work/evidence/o4-227/landing --remote forgejo --dry
 //   node tools/compiler-replay.mjs landing-read <folder> [--ledger '#N'=<owner>/<prefix>|<collect.json>]...
 //     [--packages-ledger '#N'=<owner>/<prefix>|<evidence-report.json>]... [--notes '#N'=<markdown ledger>]...
@@ -55,8 +66,9 @@
 // A usage error prints its step's lines above, the `e.g.` line included.
 //
 // Sizes: a source named `…@<n>` runs only up to n = 256 (`tests/families/run.mjs`), except in `submit --full-sizes`,
-// `submit --baseline --store` without `--capped` (every size), and in a `rerun-shard` of a job that ran every size and
-// a `rerun-stalls` of a plan that did; `collect --full-sizes` refuses a part run short of them. A `submit --baseline`
+// `submit --baseline` with `--computed`, or with `--store` without `--capped` (every size), and in a `rerun-shard` of
+// a job that ran every size and a `rerun-stalls` of a plan that did; `collect --full-sizes` refuses a part run short
+// of them. A `submit --baseline`
 // otherwise, `landing-submit`'s too, runs capped (#5829): no case of copies' heap shards either, whose jobs it does not
 // queue, nor the runs `tests/families/daily-runs.json` leaves to the daily run (#7282), its head stored as a capped
 // store; `collect` names the cap and those runs in its first lines. Shards: `submit` shares
@@ -119,14 +131,24 @@ import { landingCleanup, landingRead, landingSubmit } from "./compiler-replay/la
 
 /** The options that may be given more than once, each a list. */
 const REPEATED = ["--packages", "--ledger", "--packages-ledger", "--notes", "--voided"];
+/** The options that take no value. */
+const FLAGS = [
+  "--dry",
+  "--baseline",
+  "--two-trees",
+  "--fill",
+  "--store",
+  "--computed",
+  "--full-sizes",
+  "--capped",
+];
 
 function parse(step, argv) {
   const positional = [];
   const options = { replace: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const argument = argv[i];
-    if (["--dry", "--baseline", "--store", "--full-sizes", "--capped"].includes(argument))
-      options[argument.slice(2)] = true;
+    if (FLAGS.includes(argument)) options[argument.slice(2)] = true;
     else if (argument.startsWith("--")) {
       if (i + 1 >= argv.length || argv[i + 1].startsWith("--"))
         throw usage(step, `${argument} needs a value`);

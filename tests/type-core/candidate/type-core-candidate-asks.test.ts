@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject } from "../../../src/compiler.js";
+import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../src/choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../src/interaction-limits.js";
 import { parse } from "../../../src/parser.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -313,44 +314,6 @@ test("a computed prefill today's checker refuses: today's error where every valu
       ],
       { refused: NOT_TAKEN, at: "prefill: «s»" },
     ],
-    // (arithmetic on `askText`, and known blank text)
-    [
-      'let t = "A"\nlet r = askText("q", prefill: t + "x")',
-      [
-        tsv039(
-          't + "x"',
-          "The prefill of askText must be text, not text (string). Write it as text with interpolation: 'prefill: \"${...}\"'.",
-        ),
-      ],
-      { refused: NOT_TAKEN, at: 't + "x"' },
-    ],
-    // (arithmetic on text by its form: a sign, an operator other than `+`)
-    ...(
-      [
-        ["-t", "'-' cannot combine text (string) and a value."],
-        ["t * 2", "'*' cannot combine text (string) and a whole number (integer)."],
-      ] as const
-    ).map(([prefill, sentence]): PrefillRow => [
-      `let t = "a"\nlet r = askText("q", prefill: ${prefill})`,
-      [
-        ["error", "TSV043", prefill, sentence],
-        tsv039(
-          prefill,
-          "The prefill of askText must be text. Write it as text with interpolation: 'prefill: \"${...}\"'.",
-        ),
-      ],
-      { refused: NOT_TAKEN, at: prefill },
-    ]),
-    [
-      'let r = askText("q", prefill: "${"  "}")',
-      [
-        tsv039(
-          '"${"  "}"',
-          "The prefill of askText must contain a non-whitespace character. Remove 'prefill:' to start with an empty field.",
-        ),
-      ],
-      { refused: NOT_TAKEN, at: '"${"  "}"' },
-    ],
     // (a known whole number past the safe range, computed or signed: the lowering would put it into the request)
     ...["9007199254740991 + 1", "-9007199254740993"].map((prefill): PrefillRow => [
       `let r = askInteger("q", prefill: ${prefill})`,
@@ -627,7 +590,7 @@ test("literal and computed prefills run with their stated warnings", () => {
   runAsk('let r = askText("q", prefill: "${hostValue}")\nexit\n', ["warning TSV042"]);
 });
 
-// V30 §20 requires one warning for an empty literal prefill. It assigns no code.
+// V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank prefill warns, and the field opens empty
 for (const [name, source] of [
   ["askText warns on a null prefill", 'let r = askText("q", prefill: null)\nexit\n'],
   ["askDate warns on a null prefill", 'let r = askDate "q", prefill: null\nexit\n'],
@@ -635,12 +598,22 @@ for (const [name, source] of [
   ["askBoolean warns on a null prefill", 'let r = askBoolean("q", prefill: null)\nexit\n'],
 ] as const)
   test(name, () => {
-    const current = today(source);
-    assert.ok(current.plan !== null);
     assert.deepEqual(
-      current.diagnostics.map(({ severity }) => severity),
-      ["warning"],
+      today(source).diagnostics.map(({ severity, code }) => `${severity} ${code}`),
+      ["warning TSV039"],
     );
+    for (const mode of HELD_MODES) {
+      const found = route(source, mode);
+      assert.ok("plan" in found && found.plan !== null, mode.name);
+      const action = firstStop(found.plan, {}).session.view().foregroundAction;
+      assert.ok(action?.kind === "interaction", mode.name);
+      const { ui } = action;
+      const shown = [
+        ("prefill" in ui ? ui.prefill : null) ?? null,
+        ("preselected" in ui ? ui.preselected : null) ?? null,
+      ];
+      assert.deepEqual(shown, [null, null], mode.name);
+    }
   });
 
 test("the prefill list, decided on syntax alone: each token on its side", () => {
@@ -820,26 +793,38 @@ test("choice button counts up to the limit run as today's for seven option origi
   for (const [prelude, option, warnings] of counted)
     for (const length of [0, max - 2, max - 1])
       runAsk(`${prelude}let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings);
+  // (an option whose buttons the source does not show counts none: unknown, `null`, or a computed list)
   for (const option of ["null", "hostValue"])
     for (const length of [0, max - 2, max - 1, max])
       runAsk(`let r = askChoice ${list(length)}, ${option}\nexit\n`);
+  for (const length of [0, max]) runAsk(`let r = askChoice ${list(length)}, [1].take(0)\nexit\n`);
+  // (a set holds each value once, V30 §16, so more members than the limit, all one value, give one button)
+  runAsk(`let r = askChoice set[${Array.from({ length: max + 1 }, () => 1).join(", ")}]\nexit\n`);
 });
 
-test("a choice's buttons, counted as today's checker counts them, for an option of seven origins: more than a request shows, or none, is today's TSV029 and the route's refusal", () => {
-  const tooMany = "a choice of more buttons than it shows";
-  for (const [prelude, buttons, what] of [
-    ["", "[]", "a choice without buttons"],
-    ["", "[], []", "a choice without buttons"],
-    ["", list(max + 1), tooMany],
-    ...counted.map(([prelude, option]) => [prelude, `${list(max)}, ${option}`, tooMany] as const),
+test("a choice's buttons, for an option of seven origins: none, or more than a choice shows, is TSV029 at the ask in every mode (V30 §19)", () => {
+  for (const [prelude, buttons, message] of [
+    ["", "[]", EMPTY_CHOICE_MESSAGE],
+    ["", "[], []", EMPTY_CHOICE_MESSAGE],
+    ["", list(max + 1), TOO_MANY_CHOICES_MESSAGE],
+    ...counted.map(
+      ([prelude, option]) =>
+        [prelude, `${list(max)}, ${option}`, TOO_MANY_CHOICES_MESSAGE] as const,
+    ),
+    // (a set with members gives a button, also where none of them is known)
+    ["", `${list(max)}, set[hostValue]`, TOO_MANY_CHOICES_MESSAGE],
   ] as const) {
     const ask = `askChoice ${buttons}`;
     const source = `${prelude}let r = ${ask}\nexit\n`;
-    const current = today(source);
-    assert.equal(current.plan, null, source.slice(0, 60));
-    assert.deepEqual(current.errors, ["TSV029"], source.slice(0, 60));
-    for (const mode of HELD_MODES)
-      assert.deepEqual(route(source, mode), { refused: `${what}: ${ask}` }, mode.name);
+    const start = source.indexOf(ask);
+    assert.deepEqual(
+      today(source)
+        .diagnostics.filter(({ severity }) => severity === "error")
+        .map(({ code, span, message }) => [code, span.start.offset, span.end.offset, message]),
+      [["TSV029", start, start + ask.length, message]],
+      source.slice(0, 60),
+    );
+    errorsAsToday(source);
   }
 });
 

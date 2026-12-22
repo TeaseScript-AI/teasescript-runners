@@ -104,7 +104,6 @@ let useAnswerSubmission: (host: {
   readonly publish: (session: PlayerSession) => void;
   readonly unansweredMessage: () => string;
   readonly submitLock: (password: string) => void;
-  readonly nextFrame: () => Promise<void>;
 }) => AnswerSubmission;
 let useFormUpdates: (host: {
   readonly composer: ComposerState;
@@ -173,14 +172,17 @@ function browser(context: TestContext) {
   context.after(() => void (console.error = log));
 }
 
-/** The painted frame before an answer is sent, which a row may hold to act while the answer is only accepted. */
-function frames() {
+/**
+ * The answer's preparation (`prepareInput`, as for a state Debug's rewind restored), which a row may hold to act while
+ * the answer is only accepted.
+ */
+function preparations() {
   let held = false;
   const waiting: (() => void)[] = [];
   return {
     hold: () => void (held = true),
-    next: () =>
-      held ? new Promise<void>((resolve) => void waiting.push(resolve)) : Promise.resolve(),
+    prepare: (prepare: () => true | Promise<boolean>): true | Promise<boolean> =>
+      held ? new Promise<void>((resolve) => void waiting.push(resolve)).then(prepare) : prepare(),
     waiting: () => waiting.length,
     release() {
       held = false;
@@ -202,7 +204,7 @@ async function page(context: TestContext, topology: Topology, script: string) {
   serveScripts(script, OTHER);
   const connections = await topologyConnections(context, topology);
   const connection = connections.first;
-  const frame = frames();
+  const preparation = preparations();
   // The input section the answers use: what each run returned, and an act a row runs in the same task just before the
   // section decides on the answer (`beforeBody`, ahead of its admission), just before its op is sent (`beforeSend`), or
   // as the section returns (`afterReturn`).
@@ -294,11 +296,10 @@ async function page(context: TestContext, topology: Topology, script: string) {
         return level;
       },
       inputSection: () => section,
-      prepareInput: () => player.prepareInput(),
+      prepareInput: () => preparation.prepare(() => player.prepareInput()),
       publish: (session) => player.update(session),
       unansweredMessage: () => "Nothing answers that.",
       submitLock: () => {},
-      nextFrame: frame.next,
     });
     const forms: FormUpdates = useFormUpdates({
       composer,
@@ -337,7 +338,16 @@ async function page(context: TestContext, topology: Topology, script: string) {
   player.prepare(await sourceStart(player.bridge, script, () => ({ wallClockMs: 0 })));
   await player.activate();
   await until(() => activeAction(player) !== undefined, "the question", "host");
-  return { ...made, connection, connections, frame, scope, sections, terminalReads, epochWork };
+  return {
+    ...made,
+    connection,
+    connections,
+    preparation,
+    scope,
+    sections,
+    terminalReads,
+    epochWork,
+  };
 }
 
 const activeAction = (player: SessionHost) =>
@@ -354,7 +364,7 @@ const CHOICE = 'let pick = askChoice "Go"\nsay "after", instant\nexit';
 const PASSWORD = 'let code = askPassword "Code?"\nsay "after", instant\nexit';
 const ANSWER_OP = "submitComposer";
 
-type Stage = "accepted" | "fenced" | "posted";
+type Stage = "accepted" | "posted";
 type Event = "stop" | "loss" | "start" | "unmount";
 
 const CASES = {
@@ -362,23 +372,19 @@ const CASES = {
   "accepted, loss": TOPOLOGIES,
   "accepted, start": TOPOLOGIES,
   "accepted, unmount": TOPOLOGIES,
-  "fenced, stop": TOPOLOGIES,
-  "fenced, loss": TOPOLOGIES,
-  "fenced, start": TOPOLOGIES,
-  "fenced, unmount": TOPOLOGIES,
   "posted, stop": TOPOLOGIES,
   "posted, loss": TOPOLOGIES,
   "posted, start": TOPOLOGIES,
   "posted, unmount": TOPOLOGIES,
   "rowless, posted, stop": TOPOLOGIES,
   "posted, stop, still presented": TOPOLOGIES,
-  "fenced, stop, then a preparation": TOPOLOGIES,
+  "accepted, stop, then a preparation": TOPOLOGIES,
   "posted, stop, then a preparation": TOPOLOGIES,
   "a script failure after the answer": TOPOLOGIES,
   "the origin gone after the yield": TOPOLOGIES,
-  "fenced, a stop and a preparation in one task": TOPOLOGIES,
+  "accepted, a stop and a preparation in one task": TOPOLOGIES,
   "posted, a stop and a preparation in one task": TOPOLOGIES,
-  "fenced, a stop and a Start in one task": TOPOLOGIES,
+  "accepted, a stop and a Start in one task": TOPOLOGIES,
   "posted, a stop and a Start in one task": TOPOLOGIES,
   "a chat change before the admission": TOPOLOGIES,
   "a retired outcome while freezing": TOPOLOGIES,
@@ -396,18 +402,17 @@ const RERUN = rerunRegistry(CASES);
 /** What the event leaves: the answer undone into the chat, released with its line, or dropped. */
 const EXPECTED: Record<Stage, Record<Event, "undone" | "released" | "dropped">> = {
   accepted: { stop: "undone", loss: "undone", start: "dropped", unmount: "dropped" },
-  fenced: { stop: "undone", loss: "undone", start: "dropped", unmount: "dropped" },
   // The host ran the posted answer before the stop: the final publication no longer presents it.
   posted: { stop: "released", loss: "undone", start: "dropped", unmount: "dropped" },
 };
 
-for (const stage of ["accepted", "fenced", "posted"] as const)
+for (const stage of ["accepted", "posted"] as const)
   for (const event of ["stop", "loss", "start", "unmount"] as const)
     RERUN.rows(
       `${stage}, ${event}`,
       `an answer ${stage} at a ${event} is ${EXPECTED[stage][event]}`,
       async (context, topology, end) => {
-        const { player, composer, submission, connection, frame, scope } = await page(
+        const { player, composer, submission, connection, preparation, scope } = await page(
           context,
           topology,
           CHOICE,
@@ -419,13 +424,14 @@ for (const stage of ["accepted", "fenced", "posted"] as const)
             ? await sourceStart(player.bridge, OTHER, () => ({ wallClockMs: 0 }))
             : null;
         type(composer, "Go");
-        if (stage === "accepted") frame.hold();
-        else connection.hold(stage === "fenced" ? "observeInput" : ANSWER_OP);
+        if (stage === "accepted") preparation.hold();
+        else connection.hold(ANSWER_OP);
         submission.send("input");
         const record = submission.pending.value;
         assert.ok(record, "the answer is pending");
         assert.equal(composer.chatText.value, "", "the sent text left the chat");
-        if (stage === "accepted") await until(() => frame.waiting() === 1, "the frame", "step");
+        if (stage === "accepted")
+          await until(() => preparation.waiting() === 1, "the preparation", "step");
         else await connection.held();
         assert.equal(record.stage, stage);
         const chatBefore = player.chat.value;
@@ -440,7 +446,7 @@ for (const stage of ["accepted", "fenced", "posted"] as const)
           player.prepare(other!);
           started = player.activate();
         } else scope.stop();
-        frame.release();
+        preparation.release();
         connection.release();
         await started;
         const expected = EXPECTED[stage][event];
@@ -528,34 +534,36 @@ async function otherStart(player: SessionHost) {
 }
 
 RERUN.rows(
-  "fenced, stop, then a preparation",
+  "accepted, stop, then a preparation",
   "an answer a stop undid before it was sent is never sent when another Start's preparation retires that stop",
   async (context, topology, end) => {
-    const { player, composer, submission, connection, sections } = await page(
+    const { player, composer, submission, connection, preparation, sections } = await page(
       context,
       topology,
       CHOICE,
     );
     const other = await otherStart(player);
+    const halted = holdHalt(context, connection);
     type(composer, "Go");
-    connection.hold("observeInput");
+    preparation.hold();
     submission.send("input");
     const record = submission.pending.value!;
-    await connection.held();
-    assert.equal(record.stage, "fenced");
+    await until(() => preparation.waiting() === 1, "the preparation", "step");
+    assert.equal(record.stage, "accepted");
     player.reportHostError(new TypeError("a component failed"));
     await until(() => record.stage === "settled", "undone at the stop", "step");
     assert.equal(composer.chatText.value, "Go");
-    // The held observation comes back once the stop is retired, while the stopped session still shows.
+    // The held preparation ends once the freezing stop is retired, while the stopped session still shows.
     player.prepare(other);
     assert.equal(player.terminal.value, null);
-    connection.release();
+    preparation.release();
     await until(() => sections.returned.length === 1, "the answer's section returned", "host");
     assert.equal(sections.returned[0], "retired");
     assert.equal(composer.chatText.value, "Go", "undone once");
     assert.equal(connection.posts.filter((post) => post.op === ANSWER_OP).length, 0, "never sent");
     assert.equal(submission.notice.value, "");
     assert.equal(submission.pending.value, null);
+    halted();
     return end();
   },
 );
@@ -633,24 +641,24 @@ RERUN.rows(
 
 RERUN.rows(
   "the origin gone after the yield",
-  "a block that takes the screen during the answer's painted frame refuses it before it is sent: it is undone, without a notice",
+  "a block that takes the screen while the answer waits for its preparation refuses it before it is sent: it is undone, without a notice",
   async (context, topology, end) => {
-    const { player, composer, submission, connection, frame } = await page(
+    const { player, composer, submission, connection, preparation } = await page(
       context,
       topology,
       'timer async 60 s {\n  showButton "Back"\n}\nlet pick = askChoice "Go"\nsay "after", instant\nexit',
     );
     type(composer, "Go");
-    frame.hold();
+    preparation.hold();
     submission.send("input");
     const record = submission.pending.value!;
-    await until(() => frame.waiting() === 1, "the frame", "step");
-    // The scene clock's wake runs the due block while the answer waits for its frame.
+    await until(() => preparation.waiting() === 1, "the preparation", "step");
+    // The scene clock's wake runs the due block while the answer waits for its preparation.
     const now = performance.now() + 61_000;
     context.mock.method(performance, "now", () => now);
     await player.observe();
     assert.equal(record.stage, "accepted");
-    frame.release();
+    preparation.release();
     await until(() => record.stage === "settled", "the answer settled", "host");
     assert.equal(composer.chatText.value, "Go");
     assert.equal(submission.notice.value, "");
@@ -677,7 +685,7 @@ function holdHalt(context: TestContext, connection: { readonly bridge: PlayerBri
 const answerPosts = (connection: { readonly posts: readonly { readonly op: string }[] }) =>
   connection.posts.filter((post) => post.op === ANSWER_OP).length;
 
-for (const stage of ["fenced", "posted"] as const)
+for (const stage of ["accepted", "posted"] as const)
   for (const then of ["preparation", "Start"] as const)
     RERUN.rows(
       `${stage}, a stop and a ${then} in one task`,
@@ -698,7 +706,7 @@ for (const stage of ["fenced", "posted"] as const)
         };
         type(composer, "Go");
         // Never posted: the stop and its replacement come as the section decides, ahead of the admission.
-        if (stage === "fenced") sections.beforeBody = replace;
+        if (stage === "accepted") sections.beforeBody = replace;
         else connection.hold(ANSWER_OP);
         submission.send("input");
         const record = submission.pending.value!;
@@ -714,7 +722,7 @@ for (const stage of ["fenced", "posted"] as const)
           await started;
         }
         await until(() => sections.returned.length === 1, "the answer's section returned", "host");
-        if (stage === "fenced")
+        if (stage === "accepted")
           assert.equal(sections.returned[0], "retired", "refused at admission");
         assert.equal(
           answerPosts(connection),

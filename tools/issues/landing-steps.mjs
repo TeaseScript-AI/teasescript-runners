@@ -257,7 +257,7 @@ export function sxFill(env, args) {
   return { status: ran.error ? -1 : ran.status, said: ran.error ? ran.error.message : said };
 }
 
-/** How long check waits for its quick checks' queue jobs, all at once: a part of land-chain's 55 minutes. */
+/** How long check waits for its queue jobs, all at once, unless told otherwise; land-chain gives it no less. */
 export const QUICK_MINUTES = 15;
 const ENDED = ["done", "failed", "cancelled"];
 const JOB = /^[0-9a-z]{6,40}$/u;
@@ -269,12 +269,12 @@ const NOT_ENDED = /^sx-job wait: NOT ENDED: (.+?)(?:; to wait on: .*)?$/mu;
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
 /**
- * Per `{ name, commit, files }`, the campaign's job of its name, main, command and commit tree (check rebuilds
- * commits) that passed, else one not ended, or a new queue job of `check-changed --quick` on `main`; others of the
- * name not ended get a stop request. One wait, QUICK_MINUTES at most; a job not ended stays queued. Per request `{ job,
- * status, stdout, said }` or `{ unable }`.
+ * Per `{ name, commit, files }`, the campaign's job of its name, main, command and commit tree that passed, else one
+ * not ended, or a new job of `check-changed --quick` on `main`; others of the name get a stop request. One wait of at
+ * most `minutes`, for these and `beside` (`{ job, name }`), each named on `ctx.errors`; a job not ended stays queued.
+ * Per request `{ job, status, stdout, said }` or `{ unable }`.
  */
-export function queueQuickChecks(ctx, main, campaign, requests) {
+export function queueQuickChecks(ctx, main, campaign, requests, { minutes, beside }) {
   const queue = (args, timeout) =>
     spawnSync(ctx.env.SX_JOB || "sx-job", args, {
       cwd: ctx.cwd,
@@ -357,12 +357,22 @@ export function queueQuickChecks(ctx, main, campaign, requests) {
       ? { job }
       : { unable: `sx-job submit refused (exit ${submitted.status}): ${lastLine(submitted)}` };
   });
-  const waiting = jobs
-    .filter(({ job, passed }) => job !== undefined && !passed)
-    .map(({ job }) => job);
+  const waiting = [
+    ...jobs
+      .map(({ job, passed }, at) => ({ job, passed, name: requests[at].name }))
+      .filter(({ job, passed }) => job !== undefined && !passed),
+    ...beside,
+  ];
+  if (waiting.length > 0)
+    ctx.errors.write(
+      `check waits at most ${minutes} min for its queue jobs: ${waiting.map(({ job, name }) => `${job} (${name})`).join(", ")}\n`,
+    );
   const waited =
     waiting.length > 0
-      ? queue(["wait", ...waiting, "--max", `${QUICK_MINUTES}m`], (QUICK_MINUTES + 5) * 60_000)
+      ? queue(
+          ["wait", ...waiting.map(({ job }) => job), "--max", `${minutes}m`],
+          (minutes + 5) * 60_000,
+        )
       : undefined;
   // (only the queue's NOT ENDED, exit 3, is the deadline, with its reason: the bound, the cap or the command's spent
   // budget; any other failure of the wait is its own reason)

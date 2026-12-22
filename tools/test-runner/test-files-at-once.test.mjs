@@ -197,3 +197,17 @@ test("SX_CORES_BOUND is created only where SX_CORES lowers the files a run start
   assert.deepEqual(run("three files", { files: 3, limitMib: null }), [3, false]);
   assert.deepEqual(run("memory", { files: 20, limitMib: 5248 }), [2, false]);
 });
+
+test("TEST_FILES_AT_ONCE sets the files at once, whatever the cores and the memory", () => {
+  const run = (value) =>
+    runFilesAtOnce({
+      files: 20,
+      cpus: 4,
+      quota: null,
+      limitMib: 5248,
+      env: { TEST_FILES_AT_ONCE: value },
+    });
+  assert.equal(run("4"), 4);
+  for (const value of ["0", "", "2.5", "four"])
+    assert.throws(() => run(value), /TEST_FILES_AT_ONCE is not a positive whole number/u);
+});

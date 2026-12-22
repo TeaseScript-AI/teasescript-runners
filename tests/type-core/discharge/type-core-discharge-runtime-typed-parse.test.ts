@@ -536,9 +536,10 @@ test("a literal wider than a native call takes compiles and keeps its checks, in
   );
   assert.ok(seen.plan !== null, `no plan (${seen.codes.join(", ")})`);
   assert.deepEqual(seen.plan.errors, []);
+  // (the literal reserves the host value's cell, #4551: its check alone covers the store, left unchecked)
   assert.deepEqual(
     seen.plan.stores.map((check) => `${check.place} ${typeText(check.type)}`),
-    ["'p' list<integer>"],
+    [],
   );
   const [fits, misfits] = seen.plan.runs.map(({ status, events }) => summary(events, status));
   assert.deepEqual(fits, halted(["1", "AFTER"]));

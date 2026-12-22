@@ -2,6 +2,7 @@ import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type {
   Expression,
   Identifier,
+  NumberLiteral,
   ObjectLiteral,
   ObjectProperty,
   ParenthesizedExpression,
@@ -18,8 +19,23 @@ import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { amountLiteral } from "./finite-literals.js";
 import { copySpan, isWord, spanFrom } from "./tokens.js";
 import { allowCalendarDuration } from "./units.js";
+
+/** The number that `token`, a number literal's, writes. */
+export function numberLiteral(parser: Parser, token: Token): NumberLiteral {
+  return amountLiteral(
+    parser,
+    Object.freeze({
+      kind: "numberLiteral",
+      raw: token.lexeme,
+      value: Number(token.lexeme),
+      numericType: /[.eE]/u.test(token.lexeme) ? "number" : "integer",
+      span: copySpan(token.span),
+    }),
+  );
+}
 
 export function* parseParenthesized(
   parser: Parser,

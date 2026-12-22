@@ -8,6 +8,10 @@ says which runtime document decides each question.
 
 AST and validated plan are compile-time inputs; execution uses their generated module, with explicit versioned state at [ADR 0028](../decisions/0028-generated-javascript-execution.md)'s stops. At every stop, event sequence numbers, RNG state, scopes, speakers, each waiting function's place and live values, prepared references, and structured failure information are serializable without a suspended JavaScript call stack.
 
+One runtime executes a Tease. A faster form replaces it and never runs beside it as a second one, with a fallback or on
+a shared core: a slip in one of the two would give different results (owner, 2026-11-03, #827; no hybrid: 2026-12-08,
+#5653).
+
 ADR 0016 accepts the resumable pending-action contract for waits, timers, choices, input, buttons, media completion, and future typed Playroom capabilities.
 
 ## Implemented runtime ownership
@@ -157,14 +161,13 @@ reach it before the join (`src/compiler/javascript/README.md`).
 `main.tease` once and give every file a unique package-root path that separates folders with `/` and names a `.tease`
 file; other paths are `TSC009` diagnostics. For each file, the compiler:
 
-1. parses source text into a `Program`;
-2. runs AST-level validation for parsed non-finite numeric literals;
-3. runs semantic validation when parsing and finite-literal checking produced no errors, with the globals, global
-   functions, and speakers of every parsed file;
-4. includes the core runtime built-ins plus configured global and builtin names in validation;
-5. checks types once no file has an error, for all files together;
-6. lowers the program only when no error diagnostics remain in any file;
-7. completely validates and deeply freezes an instruction plan before returning it.
+1. parses source text into a `Program`, which also refuses number and duration literals that are not finite;
+2. runs semantic validation when parsing produced no errors, with the globals, global functions, and speakers of every
+   parsed file;
+3. includes the core runtime built-ins plus configured global and builtin names in validation;
+4. checks types once no file has an error, for all files together;
+5. lowers the program only when no error diagnostics remain in any file;
+6. completely validates and deeply freezes an instruction plan before returning it.
 
 Each file has its own top-level names and functions; globals, global functions, and speakers belong to the whole
 project (see [Globals, global functions, and speakers](VALUES-AND-STORAGE.md#globals-global-functions-and-speakers)). The plan holds all files: `main.tease` first, then the others by
@@ -183,9 +186,8 @@ host-dependent recursive paths are recorded in [`RESOURCE-LIMITS.md`](../RESOURC
 
 `compileSource(...)` rejects numeric literals such as `1e999` and `-1e999` with error diagnostic `TSC001`. It does not return an instruction plan for those inputs. Large finite values such as `1e308` remain valid. The normal compilation route therefore cannot return a plan containing literal `Infinity`, `-Infinity`, or `NaN`, and instruction-plan validation independently rejects any non-finite number in plan data.
 
-`compileSource(...)` performs the `TSC001` AST-level validation once and includes the diagnostics in its
-parser-diagnostic boundary. The lower-level `parse(...)` result may still expose the raw JavaScript number produced
-while parsing, so callers must not treat parsing alone as successful compilation.
+The parser reports `TSC001` where it reads the literal, so the lower-level `parse(...)` gives it too. Its program still
+holds the raw JavaScript number, so callers must not treat parsing alone as successful compilation.
 
 ### String interpolation
 
@@ -238,6 +240,47 @@ the program it is given: it checks that the table is that plan's and this runtim
 generated code, whose envelope, code identity and checksum its reader checks ([Formats](FORMATS.md#save-of-generated-code)).
 Its operations, results, failures, forks and saves are in
 [the frame chain's README](../../src/runtime/chain/README.md).
+
+### Playing on without playback
+
+`playOn(session, host, { capturedMedia }?)` (`src/runtime/chain/session.ts`) plays a session on through its waits in one
+operation (#7751). It is for a host that shows nothing and plays no sound, an autoplayer: it gives no events, and
+since nothing can stall there, it works out itself how far each sound has come. A host with playback uses `run` and the
+single operations and [reports measured progress](TIME-AND-MEDIA.md#stage-image-and-media-playback). The
+Playroom does not import it.
+
+- **The loop.** The session runs to its next stop and `host(point)` gives a move, which is done, and so on until the host
+  gives `null`. The session then stands as after `run` and the single operation for each move, its save the same.
+  The host is asked at every stop, also at one it cannot answer, and also once the script ended. A host that keeps
+  letting time pass where nothing comes due keeps the call going for ever.
+- **The moves.** `observe` lets time pass until `nowMs`: `observeTime`, with every loaded media that runs reported as
+  playing on at its normal speed from its last sample, at most to its end. `load` is `reportMediaLoad`. `complete` is
+  `completeAction`, with `capturedMedia` as its admission.
+- **The point** is detached like all a session gives ([ADR 0025](../decisions/0025-engine-owned-runtime-sessions.md))
+  and holds what a move is chosen by: the session view's `status`, `failure`, `currentSessionTimeMs`,
+  `foregroundAction` and `forcedRandomChoices`; `timedWork`, the view's `runtimeTimedWork`; `buttons`, the session's
+  `permanentButtonProjection`; and `sounds`, the media that play or are paused. No work is ever left to run at a stop:
+  the session waits or has ended.
+- **A sound's end**, `endsAtMs`, is an offer for the next move from this stop, worked out anew at each: the first whole
+  millisecond, from the observed time on, at which an observation covers all that is left to play if the playback goes
+  on unchanged. The sound settles once scene time reaches it: a storage write with a block queued behind it holds scene
+  time until the host answers it, and repeating the same observation does not settle the sound. The offer is `null` for
+  media that is paused, not loaded or repeats for ever, in a failed session, and where the session's largest time comes
+  first.
+- **A storage write** in a session with persistent storage is a stop like any other: `playOn` stores and acknowledges
+  nothing by itself, time that passes does not end it, and the script goes on once the host completes it as `stored` or
+  `failed`, in this call or, where the host ends the call there, by `completeAction` or a later one. A file store and a
+  lock are the same.
+- **A refused move** changes nothing and ends the call: `refusal` is the outcome the single operation gives, and the
+  session plays on in a next call. `refusal` is `null` where the host ended the call.
+- **A host that throws** ends the session, as anything thrown in an operation does. An operation of the session called
+  inside the host throws, and so does the host unless it catches it.
+- **What it takes.** A `TypeError` that changes nothing refuses a session of a debug build, which could stop at a
+  statement, an event hold or an author's draw, and one whose random control has `mayPause`. Any other control answers
+  its draws at once, and the result lists the choices of the whole call in `randomChoices`. A session already paused at
+  a draw asks no host and gives `randomDrawPending` as its `refusal`.
+- **Memory.** Records nothing can reach any more are dropped when the call ends, not at each stop, so a call that plays
+  very long keeps them until then: about 0.1 MiB after 400 waits, 2.6 MiB after 3,200, with ten records a wait.
 
 ## Runtime defaults and limits
 

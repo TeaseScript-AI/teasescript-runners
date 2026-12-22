@@ -97,6 +97,21 @@ test("requires exact block marker spelling and separates adjacent block kinds", 
   );
 });
 
+test("recognizes a delimiter form or a bare link on a line that holds nothing else of markup", () => {
+  const forms: [source: string, visibleText: string, spans: MessageMarkupSpan["kind"][]][] = [
+    ["an *x* here", "an x here", ["italic"]],
+    ["an ~~x~~ here", "an x here", ["strikethrough"]],
+    ["an `x` here", "an x here", ["code"]],
+    ["see http://example.com here", "see http://example.com here", ["link"]],
+    ["see HTTPS://example.com here", "see HTTPS://example.com here", ["link"]],
+  ];
+  for (const [source, visibleText, spans] of forms) {
+    const markup = parseMessageMarkup(source);
+    assert.equal(markup.visibleText, visibleText, source);
+    assert.deepEqual(spanKinds(markup), spans, source);
+  }
+});
+
 test("parses inline styles, recursive nesting, and triple asterisk runs deterministically", () => {
   const markup = parseMessageMarkup(
     "*italic* **bold [u]under[/u]** ~~strike~~ ***both*** [spoiler]secret[/spoiler]",

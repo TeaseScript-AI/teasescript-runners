@@ -4,9 +4,9 @@ import { stripVTControlCharacters } from "node:util";
 import { GAP_MS, headRunsPage, pacedGet } from "./ci-durations.mjs";
 import { forgeFromEnvironment, ForgeError, redactingOutput, withoutToken } from "./forge.mjs";
 
-// What failed in a pull request's newest ci.yml run, so that a builder repairs without reading whole job logs. The
-// runner's host-mode log marks no step (#3645): a failed step's lines are those stamped within its start and stop
-// seconds (`GET /actions/jobs/ID`) after the last failed step's "RUN exit status" line, up to its own; a passed step's
+// What failed in a pull request's newest ci.yml run, or a named one, without its whole job logs. The runner's host-mode
+// log marks no step (#3645): a failed step's lines are those stamped within its start and stop seconds
+// (`GET /actions/jobs/ID`) after the last failed step's "RUN exit status" line, up to its own; a passed step's
 // lines of its start second may show at its start.
 const RUN = "node tools/issues/ci-failures.mjs";
 const LINE_CHARS = 240;
@@ -14,9 +14,12 @@ const TEST_LINES = 12;
 const JOB_LINES = 80;
 const TAIL_LINES = 15;
 const USAGE = `usage: ${RUN} '#N'
+       ${RUN} --run R
 
 Prints what failed in the newest ci.yml run on pull request #N's head ("#N", quoted, or "N"): first how many requests
-it sends, then "#N head SHA, run R: STATUS", with "; no job failed" when none did. For each failed job, each failed
+it sends, then "#N head SHA, run R: STATUS", with "; no job failed" when none did; or, with --run, in run R, the number
+that line and the run's web address give (…/actions/runs/R), such as the run of a head a push has replaced (#7713). For
+each failed job, each failed
 step as "JOB failed at step "STEP"", and below it the step's failures:
 - node:test's spec reporter's "✖ failing tests:" block: each failing test's "test at FILE:L:C", its "✖ NAME" line,
   its message, the lines its diff marks "+" or "-", its first stack line and its "actual:" and "expected:" lines, at
@@ -26,14 +29,17 @@ step as "JOB failed at step "STEP"", and below it the step's failures:
 - otherwise the step's last ${TAIL_LINES} lines before its exit.
 Lines are cut at ${LINE_CHARS} characters, and at most ${JOB_LINES} print for a job, then one line with how many more and
 the job's web address, whose log holds the rest; the API serves it at GET .../actions/jobs/JOB_ID/logs.
-Reads GET /pulls/N, the head's newest run (GET /actions/runs?head_sha=SHA&workflow_id=ci.yml), its jobs (GET
+Reads GET /pulls/N, the head's newest run (GET /actions/runs?head_sha=SHA&workflow_id=ci.yml), or run R (GET
+/actions/runs?run_number=R) alone, its jobs (GET
 /actions/runs/ID/jobs), and for each failed job its steps (GET /actions/jobs/ID) and log (GET
 /actions/jobs/ID/logs), at least ${GAP_MS} ms apart.
 
-Exit status: 0 the report printed; 1 the head has no ci.yml run; 2 a refused argument or a failed request.
+Exit status: 0 the report printed; 1 the head has no ci.yml run, or the forge no ci.yml run R; 2 a refused argument or
+a failed request.
 `;
 
 const PULL = /^#?([1-9]\d{0,8})$/u;
+const RUN_NUMBER = /^([1-9]\d{0,8})$/u;
 const SHA = /^[0-9a-f]{40}$/u;
 // a log line: its time to the second, the fraction, and the text after one space
 const STAMPED = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z ?(.*)$/u;
@@ -187,8 +193,10 @@ export async function run({
     return 0;
   }
   const number = argv.length === 1 ? PULL.exec(argv[0])?.[1] : undefined;
-  if (number === undefined) {
-    stderr.write(`give one pull request, "#N"\n${USAGE}`);
+  const named =
+    argv.length === 2 && argv[0] === "--run" ? RUN_NUMBER.exec(argv[1])?.[1] : undefined;
+  if (number === undefined && named === undefined) {
+    stderr.write(`give one pull request, "#N", or one run alone, --run R\n${USAGE}`);
     return 2;
   }
   let forge;
@@ -198,14 +206,25 @@ export async function run({
     stderr.write(`${error.message}\n`);
     return 2;
   }
-  stdout.write("requests: 3, then 2 for each failed job\n");
+  stdout.write(`requests: ${named === undefined ? 3 : 2}, then 2 for each failed job\n`);
   const get = pacedGet(forge, fetch, now, sleep);
   try {
-    const sha = (await get(`/pulls/${number}`))?.head?.sha;
-    if (!SHA.test(sha ?? ""))
-      throw new ForgeError(`GET /pulls/${number}: the forge gave no head SHA`);
-    const head = `#${number} head ${sha.slice(0, 10)}`;
-    const ci = (await headRunsPage(get, sha, 1)).runs[0];
+    let ci;
+    let head;
+    if (named === undefined) {
+      const sha = (await get(`/pulls/${number}`))?.head?.sha;
+      if (!SHA.test(sha ?? ""))
+        throw new ForgeError(`GET /pulls/${number}: the forge gave no head SHA`);
+      head = `#${number} head ${sha.slice(0, 10)}`;
+      ci = (await headRunsPage(get, sha, 1)).runs[0];
+    } else {
+      const runs = (await get(`/actions/runs?run_number=${named}`))?.workflow_runs;
+      if (!Array.isArray(runs))
+        throw new ForgeError(`GET /actions/runs: the forge did not answer with a list of runs`);
+      ci = runs.find((run) => String(run.index_in_repo) === named && run.workflow_id === "ci.yml");
+      head =
+        ci === undefined ? `run ${named}` : `${ci.prettyref} head ${ci.commit_sha.slice(0, 10)}`;
+    }
     if (ci === undefined) {
       stdout.write(`${head}: no ci.yml run\n`);
       return 1;
@@ -227,9 +246,9 @@ export async function run({
       const lines = logLines(log ?? "");
       // Forgejo's own last step fails with any other; it is shown only when it failed alone
       const stepsFailed = steps.filter((step) => step.status === "failure");
-      const named = stepsFailed.filter((step) => step.name !== "Complete job");
+      const own = stepsFailed.filter((step) => step.name !== "Complete job");
       const report = [];
-      const shownSteps = named.length > 0 ? named : stepsFailed;
+      const shownSteps = own.length > 0 ? own : stepsFailed;
       const texts = stepsTexts(lines, shownSteps);
       shownSteps.forEach((step, index) => {
         report.push(`${job.name} failed at step "${step.name}"`);

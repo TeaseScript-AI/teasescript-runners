@@ -157,10 +157,14 @@ function runsInto(branch) {
 const runJobs = (runId) =>
   JSON.parse(gh("api", `repos/{owner}/{repo}/actions/runs/${runId}/jobs`, "-q", ".jobs"));
 
-/** The steps that stand for check-3's shard on CI's narrower paths (`.github/workflows/ci.yml`), by path. */
+/**
+ * The steps that stand for the shards where none ran on our runners, by path: check-2's on CI's narrower paths
+ * (`.github/workflows/ci.yml`), and on GitHub's free runners the job `github`'s (`.forgejo/workflows/ci.yml`).
+ */
 const NARROWER_STEPS = new Map([
   ["Build and run the tests that read documents", "short"],
   ["Build and run the player path's tests", "player"],
+  ["GitHub's runners did this run", "github"],
 ]);
 
 /** The narrower path a run took, which runs no shard (`--base-branch` and `--from-forgejo` pass over it), or null. */

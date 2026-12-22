@@ -17,7 +17,7 @@ import {
   unwrap,
 } from "../../../expression-children.js";
 import { createSourceSpan } from "../../../source.js";
-import { caseValueKey } from "../../../switch-cases.js";
+import { caseValueKey, scalarKey } from "../../../switch-cases.js";
 import type { BuildNode, FlowGraphBuilder, WalkContext } from "../flow-graph.js";
 import { expressionTask } from "./expressions.js";
 import { siteKey } from "./keys.js";
@@ -267,33 +267,34 @@ function* ifTask(
     branches,
   });
   const value = literalTruth(statement.condition, builder.truths);
+  const listed = builder.listedTruth(statement.condition);
   const join = builder.node("join", region, file, null, loops);
   const thenStart = builder.node("branch", region, file, null, loops);
   branches.push(thenStart);
-  builder.link(condition, thenStart, value === false);
+  builder.choose(condition, thenStart, value === false, listed === false);
   const thenEnd = yield* compileChild(
     blockTask(builder, statement.thenBlock.statements, context, thenStart),
   );
-  builder.link(thenEnd, join, value === false);
+  builder.choose(thenEnd, join, value === false, listed === false);
   if (statement.elseBlock !== null) {
     const elseStart = builder.node("branch", region, file, null, loops);
     branches.push(elseStart);
-    builder.link(condition, elseStart, value === true);
+    builder.choose(condition, elseStart, value === true, listed === true);
     const elseEnd =
       statement.elseBlock.kind === "ifStatement"
         ? yield* compileChild(statementTask(builder, statement.elseBlock, context, elseStart))
         : yield* compileChild(
             blockTask(builder, statement.elseBlock.statements, context, elseStart),
           );
-    builder.link(elseEnd, join, value === true);
+    builder.choose(elseEnd, join, value === true, listed === true);
   } else {
     // the way past an `if` without `else` is a branch of its test too, so the code after a branch that always
     // leaves is under the test's negation (the way past dominates it;
     // docs/specifications/type-inference-accepted-record/contract.md#section-3-2-guarded).
     const skip = builder.node("branch", region, file, null, loops);
     branches.push(skip);
-    builder.link(condition, skip, value === true);
-    builder.link(skip, join, value === true);
+    builder.choose(condition, skip, value === true, listed === true);
+    builder.choose(skip, join, value === true, listed === true);
   }
   return join;
 }
@@ -320,15 +321,16 @@ function* whileTask(
     falseExit: true,
   });
   const value = literalTruth(statement.condition, builder.truths);
+  const listed = builder.listedTruth(statement.condition);
   const body = builder.node("loop-body", region, file, null, inner.loops);
   branches.push(body);
   // The way out past a false condition is a branch of its test, where its falsity is defined (V30 §13); a `break`
   // joins the exit beyond it, so the code after a loop a `break` leaves is not under that falsity.
   const past = builder.node("branch", region, file, null, loops);
   branches.push(past);
-  builder.link(condition, body, value === false);
-  builder.link(condition, past, value === true);
-  builder.link(past, exit, value === true);
+  builder.choose(condition, body, value === false, listed === false);
+  builder.choose(condition, past, value === true, listed === true);
+  builder.choose(past, exit, value === true, listed === true);
   builder.loops.push({ statement, head, body, exit });
   const bodyEnd = yield* compileChild(blockTask(builder, statement.body.statements, inner, body));
   builder.link(bodyEnd, head);
@@ -358,6 +360,9 @@ function* repeatOrForTask(
   const rounds = isRepeat
     ? literalRounds(statement.count)
     : literalCollectionRounds(statement.iterable);
+  // (rule 1.11's list reads the source: where it does not write the count or collection with literals and switch names
+  // alone, the list keeps both ways, the body's and the way past the loop)
+  const listed = builder.admitted(isRepeat ? statement.count : statement.iterable);
   const head = builder.node("loop-head", region, file, statement.span, loops);
   const exit = builder.node("loop-exit", region, file, null, loops);
   const inner = { ...context, loops: [...loops, head], loop: { head, exit } };
@@ -377,7 +382,7 @@ function* repeatOrForTask(
   if (rounds === "none") {
     // P7: the body never runs.
     builder.link(counted, exit);
-    builder.link(counted, head, true);
+    builder.choose(counted, head, true, listed);
     builder.link(head, body);
     const bodyEnd = yield* compileChild(blockTask(builder, statement.body.statements, inner, body));
     builder.link(bodyEnd, head);
@@ -388,12 +393,13 @@ function* repeatOrForTask(
     builder.link(counted, body);
     const bodyEnd = yield* compileChild(blockTask(builder, statement.body.statements, inner, body));
     builder.link(bodyEnd, exit);
-    builder.link(counted, head, true);
+    builder.choose(counted, head, true, listed);
     builder.link(head, exit);
     return exit;
   }
   // P7: a literal count of one or more, or a non-empty literal collection, runs the body before the loop can be left.
   builder.link(counted, rounds === "some" ? body : head);
+  if (rounds === "some" && !listed) builder.choose(counted, head, true, listed);
   builder.link(head, exit);
   builder.link(head, body);
   const bodyEnd = yield* compileChild(blockTask(builder, statement.body.statements, inner, body));
@@ -423,33 +429,60 @@ function* switchTask(
   const join = builder.node("join", region, file, null, loops);
   // P7: a literal subject with literal case values decides the case that runs.
   const subject = caseValueKey(statement.subject);
+  // (rule 1.11's list reads a literal subject the source writes, and the value of one of literals and switch names, by
+  // the same key)
+  const switched = subject === undefined ? builder.listedTruth(statement.subject) : null;
+  const listed =
+    subject !== undefined
+      ? builder.admitted(statement.subject)
+        ? subject
+        : undefined
+      : switched === null
+        ? undefined
+        : scalarKey(switched).key;
+  const live = decidedCases(statement, subject);
+  const list = listed === subject ? live : decidedCases(statement, listed);
+  for (const [index, switchCase] of statement.cases.entries()) {
+    const start = builder.node("branch", region, file, null, loops);
+    branches.push(start);
+    builder.choose(cursor, start, live.dead[index]!, list.dead[index]!);
+    const end = yield* compileChild(blockTask(builder, switchCase.body.statements, context, start));
+    builder.choose(end, join, live.dead[index]!, list.dead[index]!);
+  }
+  const start = builder.node("branch", region, file, null, loops);
+  branches.push(start);
+  builder.choose(cursor, start, live.noCase, list.noCase);
+  const end =
+    statement.defaultBlock === null
+      ? start
+      : yield* compileChild(blockTask(builder, statement.defaultBlock.statements, context, start));
+  builder.choose(end, join, live.noCase, list.noCase);
+  return join;
+}
+
+/**
+ * Which cases of a `switch` never run, and whether the way of no case never runs, when `subject` is the subject's key
+ * (`caseValueKey`, P7): the first case whose values hold it runs; a case of a type test or of a value without a key
+ * decides nothing.
+ */
+function decidedCases(
+  statement: SwitchStatement,
+  subject: string | undefined,
+): { readonly dead: readonly boolean[]; readonly noCase: boolean } {
   let decided = false;
   let allKnown = subject !== undefined;
-  for (const switchCase of statement.cases) {
+  const dead = statement.cases.map((switchCase) => {
     const values = switchCase.values.map(caseValueKey);
     const known =
       subject !== undefined &&
       switchCase.typeTest === null &&
       values.every((value) => value !== undefined);
     if (!known) allKnown = false;
-    const dead = known && (decided || !values.includes(subject));
+    const never = known && (decided || !values.includes(subject));
     if (known && !decided && values.includes(subject)) decided = true;
-    const start = builder.node("branch", region, file, null, loops);
-    branches.push(start);
-    builder.link(cursor, start, dead);
-    const end = yield* compileChild(blockTask(builder, switchCase.body.statements, context, start));
-    builder.link(end, join, dead);
-  }
-  const noCase = allKnown && decided;
-  const start = builder.node("branch", region, file, null, loops);
-  branches.push(start);
-  builder.link(cursor, start, noCase);
-  const end =
-    statement.defaultBlock === null
-      ? start
-      : yield* compileChild(blockTask(builder, statement.defaultBlock.statements, context, start));
-  builder.link(end, join, noCase);
-  return join;
+    return never;
+  });
+  return { dead, noCase: allKnown && decided };
 }
 
 function* transferTask(

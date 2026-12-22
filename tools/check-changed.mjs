@@ -26,6 +26,7 @@ try {
     import("./test-runner/focused-run-route.mjs"),
     import("./player-texts/inputs.mjs"),
     import("./check/steps-at-once.mjs"),
+    import("./moves/test-reach.mjs"),
   ]);
 } catch (error) {
   if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
@@ -38,16 +39,27 @@ try {
 const [
   { costlyTestSeconds },
   { summaryLine },
-  { HELD_LISTS, isSuiteTestPath, isTypeCoreTestFile, leftOutTestFiles },
+  {
+    HELD_LISTS,
+    isSuiteTestPath,
+    isTypeCoreTestFile,
+    leftOutTestFiles,
+    refusalEntries,
+    suiteTestFiles,
+  },
   { installMismatch },
-  { checkChangedRoute, handOff },
+  { checkChangedRoute, handOff, queuedLine },
 ] = siblings;
 const { jobGate, stepEnv } = siblings[6];
+const { testsReaching } = siblings[7];
 
 // Runs before a push the checks CI fails on for what changed since a base (`check` lists them, last the compiled tests
 // `test-runner/` selects); exit 0 passed, 1 failed, 2 cannot run. Run `--quick` before the first queue job: each check
 // CI runs that is fast on the changed files (`quick`, type checks and `KEPT_TEST` included), then a line with its command
 // for each it leaves: the other compiled tests, test:lint, test:verification, test:build:typescript, comment forecasts.
+
+// Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
+// request has no CI run of its own, so what nobody runs fails first in the landing's (#7791).
 
 // On the LXC a `--quick` run whose change has no code file runs here, not on the queue: the document checks alone
 // (`DOCUMENT_CHECKS`), light scripts that read files (#6862). A code file is a path another quick check reads: any path
@@ -149,18 +161,18 @@ export function checksOf(projects) {
   return [...new Set([...projects].flatMap((project) => PROJECTS[project].checks))];
 }
 
-/** What it never runs, named in its last line. */
-export const NEVER_RUN = "the compiled test suite (CI runs it)";
+/** What it never runs, named in its last line: no CI run comes before the landing's (#7791). */
+export const NEVER_RUN = "the compiled test suite (CI runs it only at the landing)";
 /** What it does not run, named in its last line, when it ran the tool tests (`tools/test-runner/tool-tests.mjs`). */
-export const REST_NOT_RUN = "the rest of the compiled test suite (CI runs it)";
+export const REST_NOT_RUN = "the rest of the compiled test suite (CI runs it only at the landing)";
 /** What it does not run, named in its last line, when it ran the core's inventory tests too. */
 export const CORE_REST_NOT_RUN =
-  "the rest of the compiled test suite, the type core's other tests included (CI runs it)";
+  "the rest of the compiled test suite, the type core's other tests included (CI runs it only at the landing)";
 
 /** What its last line also names as not run when a changed path is one `PLAYER_PATH` matches (#2484). */
 export const PLAYER_BROWSER_SMOKE =
-  "the Playroom's browser smoke (owed and run by nobody here or in CI: pnpm run test:player:browser " +
-  "through the queue on a worker with browsers: sx-job submit --host desktop)";
+  "the Playroom's browser smoke (owed and run by nobody here or in CI: " +
+  "node tools/player-smoke/queue-smoke.mjs --owner O --campaign C <a pushed commit>)";
 
 /**
  * The paths whose change `docs/testing/VERIFY-PLAYROOM-AND-BRIDGE.md` says needs the Playroom's browser smoke: the Playroom and
@@ -260,7 +272,10 @@ export function strayMerges(from, head, base, baseName, queueHint = false) {
       }
       const onBase = holds(base, parent, baseName);
       if (onBase === true) {
-        why.push(`merges ${short}, which the base already holds: rebase onto ${baseName} instead`);
+        why.push(
+          `merges ${short}, which the base already holds: a branch takes its own base's new commits by a rebase, not ` +
+            `a merge: git rebase ${baseName} drops this merge (only main merged into a branch of another base passes)`,
+        );
         continue;
       }
       const onTrunk = holds(TRUNK, parent);
@@ -843,6 +858,29 @@ const COMMENT_FORECASTS = {
  */
 const QUICK_RUNS = ["tsc", "typecheck:player", "test:lint:design", "test:families"];
 const QUICK_COVERS = new Set(["lint:design", "format:check"]);
+/**
+ * The tool tests `--quick` names instead of running, those of 20 s or more on a loaded worker (2026-12-22): they took
+ * 1,177 of the 1,426 seconds of all 144 files, and the rest 2 s each. A new slow one runs until it is listed here.
+ */
+const SLOW_TOOL_TESTS = new Set([
+  "tools/archive-replaced-heads.test.mjs",
+  "tools/check-changed-tool-tests.test.mjs",
+  "tools/check-changed.test.mjs",
+  "tools/check/run-check.test.mjs",
+  "tools/compiler-replay/submit.test.mjs",
+  "tools/issues/integration.test.mjs",
+  "tools/issues/land-chain.test.mjs",
+  "tools/moves/pure-move-check-bindings.test.mjs",
+  "tools/moves/pure-move-check.test.mjs",
+  "tools/moves/reconstruct-move.test.mjs",
+  "tools/moves/split-write.test.mjs",
+  "tools/player-texts/cli.test.mjs",
+  "tools/repository-checks/imports.test.mjs",
+  "tools/repository-checks/regression-cases.test.mjs",
+  "tools/run-mutants.test.mjs",
+  "tools/same-code.test.mjs",
+  "tools/slice-conditions.test.mjs",
+]);
 /** The exit statuses that are a finding, not a failure to run, of a check whose tool does not exit 1 alone for one. */
 const FINDING_STATUSES = { "diff --check": [1, 2], tsc: [1, 2], "typecheck:player": [1, 2] };
 /** A failed check prints this many of its own output's non-blank lines. */
@@ -862,10 +900,9 @@ const DOCUMENT_CHECKS = new Set([
 const quickProgress = { ok: 0, skipped: [], failed: [], notRun: [], done: false };
 
 /**
- * The compiled tests `touched` selects: this tool's tool tests for a change but documents, and from the checked
- * tree's lists, where it has them, the core's inventory tests for a change to the core, the source-reader tests that
- * read a changed path, and the frozen subset for a change to what decides the retained-state instrument's refusals.
- * `name` says which, `core` whether the inventories are among them; `say` prints how many the type core's list leaves out.
+ * The compiled tests `touched` selects: the tool tests, the families runner's, and by the checked tree's lists, where
+ * it has them, the core's inventories, the source readers and the frozen subset. `name` says which, `core` whether
+ * the inventories are among them; `say` prints how many the type core's list leaves out.
  */
 async function compiledTests(touched, say = (line) => process.stdout.write(line)) {
   const read = touched.filter((path) => !isDocument(path));
@@ -908,16 +945,29 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
     subsetList,
     async (list) => list.frozenSubsetTestFiles((await import("ts-morph")).ts, read),
   );
+  const runnerTests =
+    existsSync("tests/families-runner") && read.some(RUNNER_TESTS_READ)
+      ? suiteTestFiles("tests", ".test.ts")
+          .filter((test) => test.startsWith(RUNNER_TESTS))
+          .map((test) => `dist/tests/${test.replace(/\.ts$/u, ".js")}`)
+      : [];
   const name = [
     ...(toolTests.length > 0 ? ["tool tests"] : []),
     ...(coreInventories.length > 0 ? ["core inventory tests"] : []),
     ...(sourceReaders.length > 0 ? ["source-reader tests"] : []),
     ...(frozenSubset.length > 0 ? ["the frozen subset"] : []),
+    ...(runnerTests.length > 0 ? ["the families runner's tests"] : []),
   ]
     .join(", ")
     .replace(/, (?=[^,]+$)/u, " and ");
   const chosen = [
-    ...new Set([...toolTests, ...coreInventories, ...sourceReaders, ...frozenSubset]),
+    ...new Set([
+      ...toolTests,
+      ...coreInventories,
+      ...sourceReaders,
+      ...frozenSubset,
+      ...runnerTests,
+    ]),
   ].sort();
   let leftOut;
   // (a file the type core's list leaves out whole is left out here too, as the suite leaves it out, #5692)
@@ -943,7 +993,77 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
 function compiledCommand(files) {
   // (a name the shell would split or expand is quoted, so the command runs exactly these files)
   const quoted = (file) => (/^[\w./-]+$/u.test(file) ? file : `'${file.replaceAll("'", "'\\''")}'`);
-  return `pnpm run --silent build:focused && node tools/test-output-filter.mjs ${files.map(quoted).join(" ")}`;
+  return [
+    "pnpm run --silent build:focused && node tools/test-output-filter.mjs",
+    ...files.map(quoted),
+  ].join(" ");
+}
+
+/** The folder of the compiled tests of the families' runner, and the paths that decide them: its code and theirs. */
+const RUNNER_TESTS = "families-runner/";
+const RUNNER_TESTS_READ = (path) =>
+  /^tests\/(?:families\/[^/]+\.(?:mjs|json|sh)|(?:helpers\/)?families-runner\/.+)$/u.test(path);
+
+/**
+ * The suites `touched` can fail that neither mode runs, for their cost, each with its command; the whole one is `rest`.
+ * A change to `src/` or a held file can free held tests, whose entries then fail (#7711): two queue shards of 5 to 23
+ * minutes. One that another file frees, the whole suite finds, but for a file held whole.
+ */
+function suitesLeft(touched, rest) {
+  if (touched.every(isDocument)) return [{ name: rest }];
+  const held = new Set([...HELD_LISTS, ...(refusalEntries("tests") ?? []).map(({ file }) => file)]);
+  return [
+    ...(touched.some((path) => path.startsWith("src/") || held.has(path))
+      ? [
+          {
+            name: "held tests the change frees",
+            detail:
+              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job",
+            command:
+              'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',
+          },
+        ]
+      : []),
+    ...(touched.some((path) => path.startsWith(CORE))
+      ? [
+          {
+            name: "the type core's suite",
+            command: compiledCommand(["dist/tests/type-core", "dist/tests/type-core-production"]),
+          },
+        ]
+      : []),
+    { name: rest, command: compiledCommand([]) },
+  ];
+}
+
+/** The line that names a suite or check left out, with the command that runs it. */
+const notRunLine = ({ name, detail, command }) =>
+  `not run ${name}${detail ? ` (${detail})` : ""}: ${command}\n`;
+
+/**
+ * The tool tests (`test:verification`'s files) that load a `touched` module of `tools/`, a deleted one too, over any
+ * number of modules (`testsReaching`'s `loads`), but those that another quick check runs for this change.
+ */
+function toolTestsLoading(touched) {
+  const changed = touched.filter((path) => path.startsWith("tools/") && CODE.test(path));
+  if (changed.length === 0) return [];
+  const tools = new Set([...namesFrom("ls-files", "-z", "tools"), ...changed]);
+  const own = [
+    [PIN_RULES, PIN_RULES_READ],
+    [TEST_LISTS, TEST_LISTS_READS],
+    [CORE_REFUSAL_ISSUES, (path) => CORE_REFUSAL_ISSUES_READS.includes(path)],
+  ]
+    .filter(([, reads]) => touched.some(reads))
+    .map(([test]) => test);
+  return testsReaching(".", changed, tools, { loads: true })
+    .map(({ test }) => test)
+    .filter(
+      (test) =>
+        test.endsWith(".test.mjs") &&
+        !test.startsWith("tools/oxlint/") &&
+        !own.includes(test) &&
+        existsSync(test),
+    );
 }
 
 /**
@@ -975,10 +1095,26 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
   const compiled = await compiledTests(touched, say);
   const kept = await quickRunsKept(compiled.files);
   const left = compiled.files.filter((file) => !kept || file !== KEPT_TEST);
+  const { fast: toolTests = [], slow: slowToolTests = [] } = Object.groupBy(
+    toolTestsLoading(touched),
+    (test) => (SLOW_TOOL_TESTS.has(test) ? "slow" : "fast"),
+  );
   const notRun = [];
+  if (slowToolTests.length > 0)
+    notRun.push({
+      name: "changed tools' slow tests",
+      command: `node tools/test-runner/node-test.mjs ${slowToolTests.join(" ")}`,
+    });
   for (const check of selected)
     if (!QUICK_RUNS.includes(check) && !QUICK_COVERS.has(check))
-      notRun.push({ name: check, command: `pnpm run ${check}` });
+      notRun.push({
+        name: check,
+        detail:
+          check === "test:verification" && toolTests.length > 0
+            ? "all but the changed tools' tests that ran"
+            : undefined,
+        command: `pnpm run ${check}`,
+      });
   // (CI's check that the build drops a removed test's output, which builds twice: neither mode runs it)
   notRun.push({ name: "test:build:typescript", command: "pnpm run test:build:typescript" });
   if (left.length > 0)
@@ -987,11 +1123,17 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
       detail: `${left.length} files`,
       command: compiledCommand(left),
     });
-  if (!lintAll) notRun.push(COMMENT_FORECASTS);
-  notRun.push({
-    name:
+  if (!lintAll)
+    notRun.push({
+      ...COMMENT_FORECASTS,
+      command: queuedLine(COMMENT_FORECASTS.command, mergeBase),
+    });
+  notRun.push(
+    ...suitesLeft(
+      touched,
       compiled.files.length === 0 ? NEVER_RUN : compiled.core ? CORE_REST_NOT_RUN : REST_NOT_RUN,
-  });
+    ),
+  );
   if (touches((path) => PLAYER_PATH.test(path))) notRun.push({ name: PLAYER_BROWSER_SMOKE });
   const designSource = /^player\/vue\/src\/.*\.(?:vue|ts)$/u;
   // (and wherever the full run selects `lint:design`, which `QUICK_COVERS` leaves to this line)
@@ -1166,6 +1308,17 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
           : `this tree has no ${CORE_REFUSAL_ISSUES}`,
     ],
     [
+      "changed tools' tests",
+      toolTests.length > 0
+        ? node(
+            relative(process.cwd(), join(import.meta.dirname, "test-runner/node-test.mjs")),
+            ...toolTests,
+          )
+        : slowToolTests.length > 0
+          ? "only slow ones load a changed file: their line names them"
+          : "no test under tools/ loads a changed file",
+    ],
+    [
       "type-core-kept",
       kept
         ? node("tools/test-output-filter.mjs", KEPT_TEST)
@@ -1229,7 +1382,10 @@ const documentChecksAlone = ({ checks }) =>
  * left to the full run, or `approved`'s plan (`documentsOnlyQuick`'s). `--fix` writes Prettier first. Named files narrow
  * the change.
  */
-async function quick({ mergeBase, touched, changed, untracked, fix, texts }, approved = null) {
+async function quick(
+  { mergeBase, touched, changed, untracked, fix, texts, commit = null },
+  approved = null,
+) {
   for (const text of texts) if (!existsSync(text)) cannotRun(`--text ${text}: no such file`);
   const plan =
     approved ??
@@ -1299,7 +1455,8 @@ async function quick({ mergeBase, touched, changed, untracked, fix, texts }, app
     const finding = FINDING_STATUSES[name] ?? [1];
     const why = unable ?? (code === null ? "no exit status" : `exit ${code}`);
     if (!finding.includes(code)) unableToRun = true;
-    const lines = output.split("\n").filter((line) => line.trim() !== "");
+    // (without the passing tests a test run prints before what failed)
+    const lines = output.split("\n").filter((line) => !/^\s*(?:✔.*)?$/u.test(line));
     const command = [how[0] === process.execPath ? "node" : how[0], ...how[1]].join(" ");
     process.stdout.write(
       [
@@ -1312,9 +1469,9 @@ async function quick({ mergeBase, touched, changed, untracked, fix, texts }, app
       ].join("\n") + "\n",
     );
   }
-  for (const { name, detail, command } of notRun)
-    if (command !== undefined)
-      process.stdout.write(`not run ${name}${detail ? ` (${detail})` : ""}: ${command}\n`);
+  if (commit !== null && notRun.some(({ command }) => command !== undefined))
+    process.stdout.write(`run the commands below in a checkout of ${commit}, not in this one\n`);
+  for (const left of notRun) if (left.command !== undefined) process.stdout.write(notRunLine(left));
   quickProgress.done = true;
   const after = installMismatch();
   if (after !== null) {
@@ -1381,7 +1538,13 @@ async function check(cleanups, approved) {
   const touched = touchedSince(mergeBase, !merged && commit === null);
   const changed = touched.filter((path) => existsSync(path));
   if (isQuick)
-    return quick({ mergeBase, ...quickChange(touched, files, ref, mergeBase), fix, texts });
+    return quick({
+      mergeBase,
+      ...quickChange(touched, files, ref, mergeBase),
+      fix,
+      texts,
+      commit: commit === null ? null : git("rev-parse", "HEAD"),
+    });
   progress.smokeOwed = touched.some((path) => PLAYER_PATH.test(path));
   const projects = projectsFor(touched);
   process.stdout.write(
@@ -1532,6 +1695,8 @@ async function check(cleanups, approved) {
       report(results.at(-1));
     }
   }
+  for (const left of suitesLeft(touched, progress.notRun))
+    if (left.command !== undefined) process.stdout.write(notRunLine(left));
   // (an install, or the one a `node_modules` link leads to, can change while the checks run)
   const after = installMismatch();
   if (after !== null) {

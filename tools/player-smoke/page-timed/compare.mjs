@@ -1,14 +1,17 @@
 // The baseline's comparison (`baseline.mjs compare`), apart from the phone: a measurement's figures against the baseline
-// file's limits, and the verdict of one call from its measurements. The baseline file (`baseline.json`) holds, for each
-// kind (`figures.mjs`) and figure (`reaction`, `effect`), its `median` over the sittings' medians, its `spread` between
-// them (greatest − least) and its `margin`; a figure's limit is median + margin. A measurement is `{ failure, browser,
+// file's limits, the verdict of one call from its measurements, and the figures of a renewed baseline. The baseline file
+// (`baseline.json`) holds, for each kind (`figures.mjs`) and figure (`reaction`, `effect`), its `median` over the
+// sittings' medians, its `spread` between them (greatest − least) and its `margin`; a figure's limit is median + margin.
+// `keptFrom` names the commit of a figure that an earlier baseline measured. A measurement is `{ failure, browser,
 // battery, kinds }`, `kinds` as `figures.mjs`' `byKind`.
-import { KINDS } from "./figures.mjs";
+import { KINDS, spread } from "./figures.mjs";
 
 /** Each verdict's exit status; 1 is the tool's own fault and 2 a usage error. */
 export const STATUS = { within: 0, above: 3, "browser-changed": 4, failed: 5 };
 const FIGURES = ["reaction", "effect"];
 const major = (version) => /^(\d+)\./u.exec(version ?? "")?.[1] ?? null;
+const tenth = (ms) => Math.round(ms * 10) / 10;
+const limitOf = ({ median, margin }) => tenth(median + margin);
 
 /** Why `baseline` is not a baseline file's content, or null: its figures name exactly the fixture's kinds (`KINDS`). */
 export function malformedBaseline(baseline) {
@@ -40,7 +43,7 @@ export function judged(measurement, baseline) {
     const own = measurement.kinds?.[kind];
     kinds[kind] = { count: own?.count ?? 0 };
     for (const figure of FIGURES) {
-      const limit = Math.round((limits[figure].median + limits[figure].margin) * 10) / 10;
+      const limit = limitOf(limits[figure]);
       const spread = own?.[figure] ?? null;
       const over = spread !== null && spread.median > limit;
       above ||= over;
@@ -82,4 +85,30 @@ export async function compare(baseline, measure) {
     if (!measurement.above) return verdict("within");
   }
   return verdict(confirmed(measurements[0], measurements[1]) ? "above" : "within");
+}
+
+/**
+ * The figures that renew `baseline` by `sittings`, each a list of its plays' measurements: a sitting's median is that of
+ * its plays' medians, and a margin is the spread between the sittings' medians, at least `least`. A figure whose median
+ * or limit would rise stays `baseline`'s, with `keptFrom`.
+ */
+export function renewedFigures(baseline, sittings, least) {
+  const figures = {};
+  for (const [kind, earlier] of Object.entries(baseline.figures)) {
+    figures[kind] = {};
+    for (const figure of FIGURES) {
+      const medians = sittings.map(
+        (plays) => spread(plays.map((play) => play.kinds[kind][figure].median)).median,
+      );
+      const { median, min, max } = spread(medians);
+      const between = tenth(max - min);
+      const measured = { median, spread: between, margin: Math.max(between, least) };
+      const old = earlier[figure];
+      figures[kind][figure] =
+        median > old.median || limitOf(measured) > limitOf(old)
+          ? { ...old, keptFrom: old.keptFrom ?? baseline.commit }
+          : measured;
+    }
+  }
+  return figures;
 }

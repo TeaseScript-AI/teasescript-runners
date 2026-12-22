@@ -29,6 +29,7 @@ import {
   queue,
 } from "./common.mjs";
 import { APART } from "../../tests/families/baselines.mjs";
+import { BASE_RECORD } from "./base-records.mjs";
 import { FACTS_BUDGET, familiesAtHead, keptOf, shardOf, submissions } from "./submit.mjs";
 import {
   REPLACES,
@@ -183,6 +184,10 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
   const stored = scriptOf(job.record)?.includes('--store "$SX_OUT/head-store"')
     ? { seed: job.record.in_result?.seed, shards: { [area]: countIn(job.name) } }
     : undefined;
+  // (`submit --computed`'s: the head's store read again)
+  const computed = scriptOf(job.record)?.includes(" --computed ")
+    ? baselineNameOf(head)
+    : undefined;
   // (a capped replay's rerun reads this checkout's areas as `submit` did, and its kept shards: no rerun of an apart one,
   // #5829)
   if (stored !== undefined && capped) familiesAtHead(head);
@@ -216,8 +221,9 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
       prefix,
       baseline: options.baseline,
       baseSrc: options.baseline ? baselineNameOf(base) : null,
+      computed,
       split,
-      stored,
+      stored: computed === undefined ? stored : { shards: { [area]: countIn(job.name) } },
       cases: job.kind === "set" ? casesFile() : undefined,
     }),
     `${prefix}-${job.kind}`,
@@ -227,7 +233,9 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
   );
   // (the job it replaces, itself perhaps a rerun, ran this same script on these trees: else the rerun is of another
   // shard, trees or baseline)
-  const bare = (text) => text?.replace(REPLACES, "").replace(FACTS_BUDGET, "");
+  // (a shard that read its base from a record is the same shard, which its rerun runs on both trees)
+  const bare = (text) =>
+    text?.replace(REPLACES, "").replace(FACTS_BUDGET, "").replace(BASE_RECORD, "");
   const trees = { base, head };
   const commits = Object.entries(recorded);
   if (

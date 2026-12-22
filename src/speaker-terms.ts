@@ -66,8 +66,8 @@ export const SPEAKER_TEXT_PROPERTIES: ReadonlySet<string> = new Set([
 
 /**
  * A speaker's built-in properties (V30 §37), which the runtime checks where they are set
- * ({@link SPEAKER_FIELD_TAKES}), except `color`, which it drops where it cannot read it, and `gender` (#2819); any
- * other property is a custom one, which keeps its type unless a store reaches it unchecked.
+ * ({@link SPEAKER_FIELD_TAKES}), except `color`, which it drops where it cannot read it; any other property is a custom
+ * one, which keeps its type unless a store reaches it unchecked.
  */
 export const BUILT_IN_SPEAKER_PROPERTIES: ReadonlySet<string> = new Set([
   ...SPEAKER_TEXT_PROPERTIES,
@@ -86,25 +86,19 @@ export const BUILT_IN_SPEAKER_PROPERTIES: ReadonlySet<string> = new Set([
 export const PLAYER = "player";
 
 /**
- * What a store through a speaker's name may put into a built-in field (#2819); a property without one is custom.
- * `text field`: a name or title, no typed place (V30 §16). `takes`: these kinds; where `checked`, a value the compiler
- * cannot know is left to the runtime's check where it is set. `fixed`: a term's text, or with `list` a name list's
- * `string[]`, also before a profile copy (V30 §37). `open`: undecided (`speakerFieldVerdict`). `refused`: not modelled yet.
+ * What a built-in field takes (#2819), which the runtime checks where it is set ({@link SPEAKER_FIELD_TAKES}): a name
+ * or title, no typed place (V30 §16); listed kinds; a term's or `gender`'s text, or a name list's `string[]` (V30 §37,
+ * #7690); or any value, a colour, which falls back where the runtime cannot read it ("Authored colours").
  */
 export type SpeakerFieldDomain =
   | { readonly kind: "text field" }
-  | { readonly kind: "takes"; readonly kinds: readonly ValueKind[]; readonly checked: boolean }
+  | { readonly kind: "takes"; readonly kinds: readonly ValueKind[] }
   | { readonly kind: "fixed"; readonly list: boolean }
-  | { readonly kind: "open" }
-  | { readonly kind: "refused"; readonly why: string };
+  | { readonly kind: "falls back" };
 
 const TEXT_FIELD: SpeakerFieldDomain = { kind: "text field" };
-const TEXT_OR_NULL: SpeakerFieldDomain = {
-  kind: "takes",
-  kinds: ["string", "null"],
-  checked: false,
-};
-const OPEN: SpeakerFieldDomain = { kind: "open" };
+const TEXT_OR_NULL: SpeakerFieldDomain = { kind: "takes", kinds: ["string", "null"] };
+const OPTIONS: SpeakerFieldDomain = { kind: "takes", kinds: ["object", "null"] };
 
 /** The domain of each built-in field, term, and name list (see `SpeakerFieldDomain`). */
 export const SPEAKER_FIELD_DOMAINS: ReadonlyMap<string, SpeakerFieldDomain> = new Map<
@@ -112,16 +106,15 @@ export const SPEAKER_FIELD_DOMAINS: ReadonlyMap<string, SpeakerFieldDomain> = ne
   SpeakerFieldDomain
 >([
   ...[...SPEAKER_TEXT_PROPERTIES].map((name): [string, SpeakerFieldDomain] => [name, TEXT_FIELD]),
-  // (V30 §37 and #4299: `alias` is always text; the runtime checks a store, but the candidate route still refuses one it
-  // cannot know, #2819)
-  ["alias", { kind: "takes", kinds: ["string"], checked: false }],
-  ["color", TEXT_OR_NULL],
+  // (V30 §37 and #4299: `alias` is always text)
+  ["alias", { kind: "takes", kinds: ["string"] }],
+  ["color", { kind: "falls back" }],
   ["font", TEXT_OR_NULL],
   ["avatar", TEXT_OR_NULL],
   ["presentation", TEXT_OR_NULL],
-  // (ADR 0018: a boolean, which the runtime checks where it is set)
-  ["defaultSaySkippable", { kind: "takes", kinds: ["boolean"], checked: true }],
-  ["gender", OPEN],
+  // (ADR 0018: a boolean)
+  ["defaultSaySkippable", { kind: "takes", kinds: ["boolean"] }],
+  ["gender", { kind: "fixed", list: false }],
   ...[...GENDER_TERMS.keys()].map((name): [string, SpeakerFieldDomain] => [
     name,
     { kind: "fixed", list: false },
@@ -130,8 +123,9 @@ export const SPEAKER_FIELD_DOMAINS: ReadonlyMap<string, SpeakerFieldDomain> = ne
     name,
     { kind: "fixed", list: true },
   ]),
-  ["bubble", { kind: "refused", why: "a store into a speaker's presentation options" }],
-  ["prose", { kind: "refused", why: "a store into a speaker's presentation options" }],
+  // (V30 §37: their options are checked at each message that uses them, `resolveMessagePresentation`)
+  ["bubble", OPTIONS],
+  ["prose", OPTIONS],
 ]);
 
 /** The kinds a name or title takes: every kind text shows (V30 §16, "Other text fields"). */
@@ -141,26 +135,28 @@ const TEXT_FIELD_KINDS: readonly ValueKind[] = VALUE_KIND_NAMES.filter(
 
 /**
  * The kinds each built-in field, term and name list takes at run time, checked as {@link speakerFieldMismatch} says
- * (V30 §37, §12): a name or title every kind text shows, a field of `SPEAKER_FIELD_DOMAINS` that `takes` its kinds,
- * `bubble` and `prose` their options or null, a term text, a name list a list. `color`, which the runtime drops where
- * it cannot read it, and `gender` (#2819) have none.
+ * (V30 §37, §12), by its domain: a name or title every kind text shows, a field that `takes` its kinds, a term text, a
+ * `gender` text, a name list a list. `color`, which falls back, has none.
  */
 export const SPEAKER_FIELD_TAKES: ReadonlyMap<string, readonly ValueKind[]> = new Map<
   string,
   readonly ValueKind[]
->([
-  ...[...SPEAKER_FIELD_DOMAINS].flatMap(([name, domain]): [string, readonly ValueKind[]][] =>
-    domain.kind === "text field"
-      ? [[name, TEXT_FIELD_KINDS]]
-      : domain.kind === "takes" && name !== "color"
-        ? [[name, domain.kinds]]
-        : [],
-  ),
-  ["bubble", ["object", "null"]],
-  ["prose", ["object", "null"]],
-  ...[...GENDER_TERMS.keys()].map((name): [string, readonly ValueKind[]] => [name, ["string"]]),
-  ...[...SPEAKER_NAME_LISTS].map((name): [string, readonly ValueKind[]] => [name, ["list"]]),
-]);
+>(
+  [...SPEAKER_FIELD_DOMAINS].flatMap(([name, domain]): [string, readonly ValueKind[]][] => {
+    switch (domain.kind) {
+      case "text field":
+        return [[name, TEXT_FIELD_KINDS]];
+      case "takes":
+        return [[name, domain.kinds]];
+      case "fixed":
+        return [[name, [domain.list ? "list" : "string"]]];
+      case "falls back":
+        return [];
+      default:
+        return domain satisfies never;
+    }
+  }),
+);
 
 /**
  * How `value` fails the field `name` where the runtime sets it or reads a save (V30 §37): `kind`, a kind the field does
@@ -193,40 +189,24 @@ export function nameListAddedMismatch(name: string, added: readonly unknown[]): 
   return SPEAKER_NAME_LISTS.has(name) ? added.findIndex((item) => typeof item !== "string") : -1;
 }
 
-/** Why a store into a term or a name list is refused: a value the compiler cannot know, which owes a check at the store. */
-export const FIXED_UNKNOWN =
-  "a store into a speaker's term or name list of a value the compiler cannot know";
-/**
- * Why a store into a term or a name list that may hold `null` is refused: `null` is no text (V30 §37), so the run stops
- * at the store.
- */
-export const FIXED_NULL =
-  "a store of null into a speaker's term or name list, which no accepted text decides";
-/** Why a store into a term or a name list only some of whose kinds fit is refused: it owes a check at the store. */
-export const FIXED_SOME =
-  "a store into a speaker's term or name list of a value only some of whose kinds fit";
-/** Why a store into a term or a name list of a guarded value none of whose kinds fits is refused: no consumer errs there. */
-export const FIXED_GUARDED =
-  "a store into a speaker's term or name list of a guarded value that it may not take";
-
 /** What `defaultSaySkippable` takes, as a message about a store of another value names it (ADR 0018). */
 export const SKIP_DEFAULT_RULE = "defaultSaySkippable is true or false (boolean)";
 
 /**
  * What a store of a value of `kinds` into a built-in field with `domain` is: it `fits`; it is `unknown`, a value the
- * domain may not take that the runtime checks where the field is set (a text field, or one where `checked`); it is
- * `outside`, no value of it fits; or it is `refused`, which no route publishes. A kind that is no value kind (`unknown`,
- * a stop's) is a value the compiler cannot know. `elements`: a list's element kinds, which a name list judges.
+ * domain may not take, which the runtime checks where the field is set; it is `outside`, no value of it fits. A kind
+ * that is no value kind (`unknown`, a stop's) is a value the compiler cannot know.
+ * `elements`: a list's element kinds, which a name list judges.
  */
 export function speakerFieldVerdict(
   domain: SpeakerFieldDomain,
   kinds: readonly string[],
   elements: readonly string[] = [],
-): "fits" | "unknown" | "outside" | { readonly refused: string } {
+): "fits" | "unknown" | "outside" {
   const known = kinds.filter((kind): kind is ValueKind => Object.hasOwn(VALUE_KINDS, kind));
   const unknown = known.length < kinds.length;
-  // (a store of no value, as in code no run reaches, decides nothing; a refused field is refused whatever it holds)
-  if (kinds.length === 0 && domain.kind !== "refused") return "fits";
+  // (a store of no value, as in code no run reaches, decides nothing)
+  if (kinds.length === 0) return "fits";
   switch (domain.kind) {
     case "text field": {
       const shown = known.filter((kind) => TEXT_FIELD_KINDS.includes(kind));
@@ -239,32 +219,20 @@ export function speakerFieldVerdict(
     case "takes": {
       const taken = known.filter((kind) => domain.kinds.includes(kind));
       if (!unknown && taken.length === known.length) return "fits";
-      if (!domain.checked)
-        return { refused: "a store into a speaker's field that it may not take" };
       return unknown || taken.length > 0 ? "unknown" : "outside";
     }
     // A fixed field's store fits where it is known text, or a list of known text, and is `outside` where every kind (a
-    // list's: every element's) is known and none fits. One that may hold `null` is refused (`null` is no text, so the
-    // run stops at the store), and so is one with an unknown kind or only some kinds that fit.
+    // list's: every element's) is known and none fits, `null` alone included (V30 §37: `null` is no text).
     case "fixed": {
       const values =
         domain.list && !unknown && known.every((kind) => kind === "list") ? elements : kinds;
       const fitting = domain.list && values === kinds ? "list" : "string";
-      if (values.some((kind) => !Object.hasOwn(VALUE_KINDS, kind)))
-        return { refused: FIXED_UNKNOWN };
-      if (values.includes("null")) return { refused: FIXED_NULL };
-      if (values.every((kind) => kind === fitting)) return "fits";
-      return values.includes(fitting) ? { refused: FIXED_SOME } : "outside";
+      const open = values.some((kind) => !Object.hasOwn(VALUE_KINDS, kind));
+      if (!open && values.every((kind) => kind === fitting)) return "fits";
+      return open || values.includes(fitting) ? "unknown" : "outside";
     }
-    // `gender` waits for the owner's decision whether its stores before a profile copy take text alone or follow
-    // first-assignment inference (#2819). Known text fits under both, with no check; every other store is refused, so a
-    // program with a plan has known text in every store into the field.
-    case "open":
-      return !unknown && known.every((kind) => kind === "string")
-        ? "fits"
-        : { refused: "a store into a speaker's gender that is not known text (#2819)" };
-    case "refused":
-      return { refused: domain.why };
+    case "falls back":
+      return "fits";
     default:
       return domain satisfies never;
   }

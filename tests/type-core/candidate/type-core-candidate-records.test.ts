@@ -13,6 +13,7 @@ import { type SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { reportedDiagnostics } from "../../../src/type-inference/core/check-result/check-result.js";
+import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { readChecksItself } from "../../../src/type-inference/core/result.js";
 import { VALUE_KIND_NAMES } from "../../../src/values/value-kinds.js";
 import { someNode } from "../../../src/project-globals.js";
@@ -24,6 +25,7 @@ import {
   Underivable,
 } from "../../helpers/type-core/derived/type-core-derived.js";
 import { derive } from "../../helpers/type-core/derived/type-core-derived-checks.js";
+import { reservedAsWritten } from "../../helpers/type-core/derived/reserved-written.js";
 import {
   cellAt,
   cellSites,
@@ -317,6 +319,14 @@ const RECORD_CODES: Readonly<Record<string, readonly string[]>> = {
   // fallback never used)
   static: ["TSV011", "TSV043", "TSV046", "TSV062"],
 };
+/**
+ * The records whose errors stand where code cannot run (ADR 0021 rule 1.11), each with the sites that error is
+ * published at as its warning instead, as start:end.
+ */
+const PARKED: ReadonlyMap<string, readonly string[]> = new Map([
+  ["cp9-cells/s4/s6b/dead-code/e3/literal/dead", ["22:27"]],
+  ["cp9-cells/s4/s6b/dead-code/e3/named/dead", ["40:41"]],
+]);
 
 /**
  * The codes the route publishes for a dict literal and its written type that no record kind holds: a key shown twice
@@ -449,6 +459,7 @@ test("reached positive-list records plan as derived and run as derived where the
   let projects = 0;
   let runs = 0;
   let compared = 0;
+  const parkedSeen = new Map<string, string[]>();
   const projectsOf = projectRecords();
   for (const record of [...readFixture(), ...projectsOf]) {
     if (heldBack(record) !== null) continue;
@@ -465,7 +476,7 @@ test("reached positive-list records plan as derived and run as derived where the
     accepted.push(record.name);
     if (record.files.length > 1) projects += 1;
     // records: the diagnostics at their whole sites, each with a code of its kind's rules (D2, D3), the obligations
-    // exactly, alike on the one-file route
+    // exactly, alike on the one-file route; an error `PARKED` names as its warning
     const reported = (compiled: Pick<CompilationResult, "diagnostics">) =>
       compiled.diagnostics.filter((diagnostic) => routed.has(diagnostic.code));
     const diagnosed = (compiled: Pick<CompilationResult, "diagnostics">): string[] =>
@@ -481,12 +492,16 @@ test("reached positive-list records plan as derived and run as derived where the
     // the project's files in project order: the session starts in the first, its runs follow a `goto` to another
     // (`unrunTransfer`), and the stores and content are each file's own
     const source = request.files[0]!.source;
+    // (#4551, ruling 138457: a reserved cell reads as its written twin: the plan's diagnostics, stores and content are
+    // the twin's, beside the cell's own check and warning; its runs are the record's)
+    const twin = reservedAsWritten(request);
+    const shownRecord = twin === null ? record.expected : compactAnalysis(twin.written);
     // (a warning on a line that never runs is the record's, but the compiler reports the line instead, #1195; a
     // selection's, whose read checks itself, the route publishes nowhere, #4145)
-    const analysis = analyseCore(request);
+    const analysis = analyseCore(twin === null ? request : twin.written);
     const shown = new Set(reportedDiagnostics(analysis).filter((each) => !readChecksItself(each)));
     const silent = analysis.diagnostics.filter((diagnostic) => !shown.has(diagnostic));
-    const expected = [...record.expected.diagnostics];
+    const expected = [...shownRecord.diagnostics];
     for (const quiet of silent) {
       const at = expected.findIndex(
         (wanted) =>
@@ -522,6 +537,27 @@ test("reached positive-list records plan as derived and run as derived where the
       assert.ok(at >= 0, record.name);
       expected.splice(at, 1);
     }
+    // (a record's error where code cannot run, published as its warning, ADR 0021 rule 1.11: one to one with an
+    // expected error, a warning of a code of its kind's rules; which records and sites, `PARKED` says)
+    const parked = reported(result).filter((diagnostic) =>
+      diagnostic.message.endsWith(PARKED_SENTENCE),
+    );
+    for (const each of parked) {
+      const at = expected.findIndex(
+        (wanted) =>
+          wanted.class === "compile-error" &&
+          RECORD_CODES[wanted.kind]?.includes(each.code) === true &&
+          (!("path" in each) || each.path === wanted.site.file) &&
+          wanted.site.offset === each.span.start.offset &&
+          wanted.site.end === each.span.end.offset,
+      );
+      assert.ok(each.severity === "warning" && at >= 0, `${record.name}: parked`);
+      expected.splice(at, 1);
+      const sites = parkedSeen.get(record.name) ?? [];
+      sites.push(`${each.span.start.offset}:${each.span.end.offset}`);
+      parkedSeen.set(record.name, sites);
+    }
+    const erring = expected.some((wanted) => wanted.class === "compile-error");
     // (a literal cell's own warning, at a cell the plan checks, which the analysis's record does not hold: r4-509)
     // (once a plan: the warnings below and the runs)
     const cells = result.plan === null ? new Set<string>() : cellSites(result.plan);
@@ -544,7 +580,10 @@ test("reached positive-list records plan as derived and run as derived where the
     assert.deepEqual(
       unmatchedDiagnostics(
         reported(result).filter(
-          (diagnostic) => !ruled(diagnostic) && !flowErrors.some((error) => error === diagnostic),
+          (diagnostic) =>
+            !ruled(diagnostic) &&
+            !flowErrors.some((error) => error === diagnostic) &&
+            !parked.includes(diagnostic),
         ),
         expected,
       ),
@@ -568,7 +607,8 @@ test("reached positive-list records plan as derived and run as derived where the
       );
     assert.equal(
       result.plan === null,
-      record.expected.outcome === "compile-error" || flowAt !== undefined,
+      (record.expected.outcome === "compile-error" && (parked.length === 0 || erring)) ||
+        flowAt !== undefined,
       record.name,
     );
     // a record of one file compiles alike on the one-file route
@@ -595,9 +635,19 @@ test("reached positive-list records plan as derived and run as derived where the
         throw error;
       }
     });
-    const [syntax, { stores, discharges, content }] = derivedFiles[0]!;
+    const [syntax, { stores, discharges }] = derivedFiles[0]!;
+    const shownFiles =
+      twin === null
+        ? derivedFiles.map(([, derived]) => derived)
+        : twin.written.files.map((file) =>
+            derive(
+              syntaxOf(file.source),
+              recordOfFile(shownRecord, file.path),
+              twin.written.files.map((each) => syntaxOf(each.source)),
+            ),
+          );
     for (const [index, file] of request.files.entries()) {
-      const fileDerived = derivedFiles[index]![1];
+      const fileDerived = shownFiles[index]!;
       const filePlan = planOfFile(result.plan, file.path);
       assert.deepEqual(
         plannedContent(filePlan, file.source),
@@ -613,12 +663,12 @@ test("reached positive-list records plan as derived and run as derived where the
     if (single !== null) {
       assert.deepEqual(
         plannedContent(single.plan!, source),
-        derivedContent(content, source),
+        derivedContent(shownFiles[0]!.content, source),
         `${record.name}: one-file S7 content`,
       );
       assert.deepEqual(
-        plannedStores(single.plan!, stores),
-        derivedStores(stores),
+        plannedStores(single.plan!, shownFiles[0]!.stores),
+        derivedStores(shownFiles[0]!.stores),
         `${record.name}: the one-file route's`,
       );
     }
@@ -716,19 +766,32 @@ test("reached positive-list records plan as derived and run as derived where the
       const at = `${record.name}, companion ${companion.label}`;
       assert.ok(compiled !== null, `${at}: inside the slice`);
       assert.ok(compiled.plan !== null, `${at}: a plan`);
-      assert.deepEqual(
-        plannedStores(compiled.plan, stores),
-        derivedStores(stores),
-        `${at}: the checked stores`,
-      );
       const companionSyntax = syntaxOf(companion.source);
       const companionContent = derive(
         companionSyntax,
         recordOfFile(record.expected, record.files[0]!.path),
       ).content;
+      // (#4551, ruling 138457: a reserved cell's plan stores and content as its written twin's, its runs the record's)
+      const companionRequest = coreRequest(
+        [{ path: record.files[0]!.path, source: companion.source }],
+        [...companion.globals],
+      );
+      const twin = companionRequest === null ? null : reservedAsWritten(companionRequest);
+      const shown =
+        twin === null
+          ? { stores, content: companionContent }
+          : derive(
+              syntaxOf(twin.written.files[0]!.source),
+              recordOfFile(compactAnalysis(twin.written), twin.written.files[0]!.path),
+            );
+      assert.deepEqual(
+        plannedStores(compiled.plan, shown.stores),
+        derivedStores(shown.stores),
+        `${at}: the checked stores`,
+      );
       assert.deepEqual(
         plannedContent(compiled.plan, companion.source),
-        derivedContent(companionContent, companion.source),
+        derivedContent(shown.content, companion.source),
         `${at}: S7 content`,
       );
       const companionCells = cellSites(compiled.plan);
@@ -878,6 +941,11 @@ test("reached positive-list records plan as derived and run as derived where the
     [...heldCompanions].sort(),
     [...COMPANIONS_HELD.keys()].sort(),
     "each held companion is met",
+  );
+  assert.deepEqual(
+    [...parkedSeen].sort(),
+    [...PARKED].map(([name, sites]) => [name, [...sites]]).sort(),
+    "each parked error is one PARKED names",
   );
 });
 

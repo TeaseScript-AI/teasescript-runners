@@ -271,8 +271,9 @@ equals `terminalProgressMs` exactly, also for fractional ranges.
 As for timers, catch-up pauses whenever the script or a cue block can execute, so both behave as if every sample had
 arrived on time, and every media settlement records the scene time at which it happened.
 
-**Script operations.** Handle reads use the progress interpolated at current scene time, capped at the next
-uncommitted arrival. Before `pause()`, `resume()`, `stop()`, a seek, or a Stage replacement changes a segment, the
+**Script operations.** Handle reads, `pause()`, seeks, and stops use the progress interpolated at current scene time,
+capped at the next uncommitted arrival; at the scene time of an event they use that event's own progress, before and
+after it commits. Before `pause()`, `resume()`, `stop()`, a seek, or a Stage replacement changes a segment, the
 media's events due strictly before current scene time are committed; events due exactly now keep their global
 catch-up order. While paused, an already-reached arrival at a range end or repeat-duration limit still commits and can
 wrap or finish; other uncommitted cues at the pause position wait until playback proceeds. After a seek, a pass that

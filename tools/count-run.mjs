@@ -5,8 +5,9 @@
 //
 // `run` queues N shard jobs (`--shards`, default 8; `--timeout` each, default 60m) of campaign C: each counts shard i of
 // N of DIR's packages (`count --shard`) on the base's tree and then on the head's, both with the head's tool, and
-// writes the rows and `shard.json` (the submission's random token, its shard and N, each side's row count) once both
-// counts have ended with status 0. Then one merge job (`merge` below, from this checkout through `--in`) takes the
+// writes the rows and `shard.json` (the submission's random token, its shard and N, each side's row count, and whether
+// it counted the base or reuses a kept one, below) once both counts have ended with status 0 (`shardJob`, run from this
+// checkout through `--in`). Then one merge job (`merge` below, from this checkout through `--in`) takes the
 // shards' results (`--in-result`): it refuses, with exit 3 and no comparison, unless each shard 0 to N-1 is there once,
 // of this token and N, with as many rows on each side as `shard.json` gives; else it runs the head tool's `compare` over
 // both sides' rows and keeps its output, its stderr and its exit status. A shard job that fails, or ends cut short at
@@ -14,7 +15,8 @@
 // ids and the `report` command on stderr, then reports. `report` waits once on the merge job (`sx-job wait --max 55m`,
 // the queue's most for one wait, as `pull-request.mjs landed` waits: a background command with a timeout over an hour,
 // #6909) and prints the comparison on stdout, the compare's stderr on stderr, and the wall time from the first
-// submit to the merge's end. Its exit status is the compare's (0, 1 or 2 as the tool's header gives it); 3 where the
+// submit to the merge's end, the jobs' CPU time and the most memory one used. Its exit status is the compare's (0, 1
+// or 2 as the tool's header gives it); 3 where the
 // merge job did not end done (a shard failed or was cut short, or the merge refused the shards: their jobs named) or
 // the wait ran out, which names the merge job that still runs and the `report` command, which waits for it again; `run`
 // exits 2 on a usage error or a refused submit.
@@ -22,12 +24,16 @@
 // `--head-patch FILE` HEAD's checkout with FILE applied and built (`--checkout`, `--patch`). The rows go back with the
 // shards' results, where the corpus's own names are; only counts, sentences, forms and labels are printed, as the
 // tool's `compare` prints them without `--names`.
+// A shard reuses a kept base, counting the head alone, where `count-run-kept.mjs` (its header) finds it holds, and
+// `run --fresh-base` offers none; `run` and `report` say whether and where the base was reused or kept, and why not.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   writeFileSync,
@@ -35,8 +41,22 @@ import {
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  keptEntry,
+  keptKey,
+  keptReport,
+  keptStore,
+  loadsManifest,
+  manifestDiffers,
+  recorderEnv,
+  shardInputs,
+} from "./count-run-kept.mjs";
 
-const HERE = fileURLToPath(import.meta.url);
+/** This module and the one it imports, which a job takes through `--in`. */
+const MODULES = ["count-run.mjs", "count-run-kept.mjs"].flatMap((name) => [
+  "--in",
+  fileURLToPath(new URL(name, import.meta.url)),
+]);
 export const JOB_ID = /^[0-9a-f]{14}$/u;
 const MERGE_STATUS = 3;
 /** `report`'s wait: the queue's most for one wait, where sx-job's own default is 25 minutes. */
@@ -73,8 +93,10 @@ export function runOptions(tool, args) {
     ...(tool.compareValued ?? []),
   ]);
   const flags = [];
+  let fresh = false;
   for (let at = 0; at < args.length; at += 1) {
     if (tool.flags.includes(args[at])) flags.push(args[at]);
+    else if (args[at] === "--fresh-base") fresh = true;
     else if (known.has(args[at])) at += 1;
     else throw new RunUsage(`run does not take ${args[at]}`);
   }
@@ -86,10 +108,11 @@ export function runOptions(tool, args) {
   const shards = options.shards ?? "8";
   if (!/^[1-9]\d*$/u.test(shards))
     throw new RunUsage(`--shards takes a whole number from 1, not ${shards}`);
-  const counted = [...flags];
+  // (sorted, so that one count's options give one key)
+  const counted = [...new Set(flags)].sort();
   // (`--deadline` as the count reads it, refused before any submit)
-  const deadline = Number(options.deadline ?? "120") * 1000;
-  if (!(deadline > 0 && deadline <= 2 ** 31 - 1))
+  const deadline = Number(options.deadline) * 1000;
+  if (options.deadline !== undefined && !(deadline > 0 && deadline <= 2 ** 31 - 1))
     throw new RunUsage("--deadline is seconds above 0, at most 2147483");
   for (const name of tool.valued)
     if (options[name.slice(2)] !== undefined) counted.push(name, options[name.slice(2)]);
@@ -97,6 +120,7 @@ export function runOptions(tool, args) {
     ...options,
     shards,
     timeout: options.timeout ?? "60m",
+    fresh,
     packages: path.resolve(options.packages),
     ...(options["head-patch"] === undefined
       ? {}
@@ -126,12 +150,79 @@ export function treesOf(
   };
 }
 
-/** `sx-job submit`'s arguments for the shard jobs of `run`. */
-export function shardArgs(tool, options, token) {
+/**
+ * The shard job's command, `HEAD_ROOT TOOL_FILE TOKEN SHARD SHARDS PACKAGES KEPT [COUNT_ARGS...]` in a job, KEPT
+ * `offered` (a kept base's manifest in `$SX_IN/kept-manifest`) or `-`: the base's count, unless the kept base
+ * holds here (`manifestDiffers`), recording its loads, then the head's, then `shard.json`. Its exit status: the first
+ * count's that failed, else 0; 2 outside a job.
+ */
+export function shardJob([headRoot, file, token, shard, shards, packages, kept, ...counted]) {
+  const { SX_OUT: out, SX_TREE_base: baseRoot, SX_IN: inputs } = process.env;
+  if (out === undefined || baseRoot === undefined || !["offered", "-"].includes(kept)) {
+    console.error(
+      "count-run: a shard takes HEAD_ROOT TOOL_FILE TOKEN SHARD SHARDS PACKAGES KEPT [COUNT_ARGS...] in a job",
+    );
+    return 2;
+  }
+  const count = (tree, side, env = {}) => {
+    const fd = openSync(path.join(out, `${side}.jsonl`), "w");
+    try {
+      const args = [
+        "count",
+        "--packages",
+        packages,
+        "--shard",
+        `${shard}/${shards}`,
+        "--tree",
+        tree,
+      ];
+      const ran = spawnSync(process.execPath, [path.join(headRoot, file), ...args, ...counted], {
+        stdio: ["ignore", fd, "inherit"],
+        env: { ...process.env, ...env },
+      });
+      return ran.status ?? 1;
+    } finally {
+      closeSync(fd);
+    }
+  };
+  const record = { run: token, shard: Number(shard), shards: Number(shards), rows: {} };
+  const now = shardInputs(headRoot, packages);
+  const differs =
+    kept === "-"
+      ? "-"
+      : manifestDiffers(
+          JSON.parse(readFileSync(path.join(inputs, "kept-manifest"), "utf8")),
+          headRoot,
+          now,
+        );
+  if (differs === null) record.base = "kept";
+  else {
+    const log = path.join(process.env.TMPDIR ?? out, "count-run-loads.log");
+    writeFileSync(log, "");
+    const status = count(baseRoot, "base", recorderEnv(log));
+    if (status !== 0) return status;
+    record.base = "counted";
+    if (differs !== "-") record.why = differs;
+    record.rows.base = rowCount(out, "base");
+    const manifest = loadsManifest(readFileSync(log, "utf8"), headRoot, baseRoot);
+    writeFileSync(path.join(out, "loads.json"), `${JSON.stringify({ ...now, ...manifest })}\n`);
+  }
+  const status = count(headRoot, "head");
+  if (status !== 0) return status;
+  record.rows.head = rowCount(out, "head");
+  writeFileSync(path.join(out, "shard.json"), `${JSON.stringify(record)}\n`);
+  return 0;
+}
+
+/** A command of a job that runs `name` of this module, copied in through `--in`, with `args` (bash words). */
+const moduleCommand = (name, args) =>
+  // (a module that runs nothing of itself, `tools/README.md`'s support entry: its function started through `-e`, with
+  // no text `tools/entrypoint.test.mjs` takes for an entrypoint check)
+  `node --input-type=module -e 'const [file, ...args] = process.argv.slice(1); process.exitCode = (await import(file)).${name}(args)' "$SX_IN/count-run.mjs" ${args}`;
+
+/** `sx-job submit`'s arguments for the shard jobs of `run`, offering the kept base's entry `kept` where not `null`. */
+export function shardArgs(tool, options, token, kept = null) {
   const { trees, headTree } = treesOf(options);
-  const counter = `${headTree}/${tool.file}`;
-  const count = (tree, side) =>
-    `node ${counter} count --packages "$0" --shard "$2/$3" --tree ${tree} "\${@:4}" > "$SX_OUT/${side}.jsonl"`;
   return [
     "submit",
     "--owner",
@@ -147,24 +238,33 @@ export function shardArgs(tool, options, token) {
     ...trees,
     "--data",
     options.packages,
+    ...MODULES,
+    ...(kept === null ? [] : ["--in", `kept-manifest=${path.join(kept.folder, "manifest.json")}`]),
     "--",
     "bash",
     "-c",
-    [
-      count('"$SX_TREE_base"', "base"),
-      count(headTree, "head"),
-      `printf '{"run":"%s","shard":%d,"shards":%d,"rows":{"base":%d,"head":%d}}\\n' "$1" "$2" "$3" "$(wc -l < "$SX_OUT/base.jsonl")" "$(wc -l < "$SX_OUT/head.jsonl")" > "$SX_OUT/shard.json"`,
-    ].join(" &&\n  "),
+    moduleCommand("shardJob", `${headTree} ${tool.file} "$1" "$2" "$3" "$0" "$4" "\${@:5}"`),
     options.packages,
     token,
     "{i}",
     "{n}",
+    kept === null ? "-" : "offered",
     ...options.counted,
   ];
 }
 
-/** `sx-job submit`'s arguments for the merge job of `run` over the shard jobs `ids`. */
-export function mergeArgs(tool, options, token, ids) {
+/**
+ * `sx-job submit`'s arguments for the merge job of `run` over the shard jobs `ids`, with the run's kept-base key `key`
+ * and packages' digest `packages` (or `null`s) and the entry `kept` offered (or `null`).
+ */
+export function mergeArgs(
+  tool,
+  options,
+  token,
+  ids,
+  { key = null, packages = null } = {},
+  kept = null,
+) {
   const { trees, headTree } = treesOf(options);
   return [
     "submit",
@@ -179,31 +279,32 @@ export function mergeArgs(tool, options, token, ids) {
     ...trees,
     "--data",
     options.packages,
-    "--in",
-    HERE,
+    ...MODULES,
+    ...(kept === null ? [] : ["--in", `kept-rows=${path.join(kept.folder, "rows.jsonl")}`]),
     ...ids.flatMap((id, at) => ["--in-result", `s${at}=${id}`]),
     "--",
     "bash",
     "-c",
-    // (a module that runs nothing of itself, `tools/README.md`'s support entry: its merge started through `-e`, with no
-    // text `tools/entrypoint.test.mjs` takes for an entrypoint check)
-    `node --input-type=module -e 'const [file, ...args] = process.argv.slice(1); process.exitCode = (await import(file)).mergeJob(args)' "$SX_IN/count-run.mjs" ${headTree}/${tool.file} "$1" "$2" "$0" "\${@:3}"`,
+    moduleCommand("mergeJob", `${headTree}/${tool.file} "$1" "$2" "$0" "\${@:3}"`),
     options.packages,
     token,
     options.shards,
+    JSON.stringify({ key, packages, entry: kept?.name ?? null }),
     ...options.compared,
   ];
 }
 
-const rowCount = (folder, side) => {
+/** The rows of a side's file in `folder`, or -1 where its last ends within a row. */
+function rowCount(folder, side) {
   const text = readFileSync(path.join(folder, `${side}.jsonl`), "utf8");
   // (a row cut within, its newline missing, is no row: `wc -l` counted only the whole ones)
   return text === "" || text.endsWith("\n") ? text.split("\n").length - 1 : -1;
-};
+}
 
 /**
  * The shards' folders below `inputs` (each `s<i>/out`) checked as one run's: `null`, or why they are not, where a shard
- * is missing, twice, of another run or N, or holds another count of rows than its `shard.json` gives.
+ * is missing, twice, of another run or N, or holds another count of rows than its `shard.json` gives (no base rows
+ * where it reuses the kept base).
  */
 export function shardsRefused(inputs, token, shards) {
   const seen = new Map();
@@ -218,7 +319,9 @@ export function shardsRefused(inputs, token, shards) {
     }
     if (record.run !== token || record.shards !== shards)
       return `${entry} is of another run or another number of shards`;
-    for (const side of ["base", "head"]) {
+    if (!["kept", "counted"].includes(record.base))
+      return `${entry} neither counted the base nor reused a kept one`;
+    for (const side of record.base === "kept" ? ["head"] : ["base", "head"]) {
       let rows;
       try {
         rows = rowCount(folder, side);
@@ -229,7 +332,7 @@ export function shardsRefused(inputs, token, shards) {
       if (rows !== record.rows?.[side])
         return `${entry} holds ${rows} ${side} rows, not the ${record.rows?.[side]} it counted`;
     }
-    if (record.rows.base !== record.rows.head)
+    if (record.base === "counted" && record.rows.base !== record.rows.head)
       return `${entry} counted ${record.rows.base} base rows and ${record.rows.head} head rows`;
     seen.set(record.shard, [...(seen.get(record.shard) ?? []), folder]);
   }
@@ -243,13 +346,62 @@ export function shardsRefused(inputs, token, shards) {
 }
 
 /**
- * The merge job: the shards below `inputs` checked (`shardsRefused`), each side's rows put in a folder of `scratch`,
- * and `tool`'s compare run over them with `compared`; its output, stderr and status kept in `out`. Returns the job's
- * exit status: 0 once the compare ran, whatever its own status; 3 where the shards are refused, which writes nothing.
+ * Each shard's base rows below `inputs` (`entries` its folders' names), by its folder's name: its own, or where it
+ * reuses the kept base, the rows of `keptRows` (a file's path, or `undefined`) of its head rows' names, in their order;
+ * or `{ refused }` where those lack a name's row or hold one twice.
  */
-export function merge({ tool, token, shards, packages, compared, inputs, scratch, out }) {
-  const refused = shardsRefused(inputs, token, shards);
-  if (refused !== null) {
+function baseRowsOf(inputs, entries, keptRows) {
+  const kept = new Map();
+  for (const line of keptRows === undefined
+    ? []
+    : readFileSync(keptRows, "utf8").split("\n").slice(0, -1)) {
+    const { name } = JSON.parse(line);
+    if (kept.has(name)) return { refused: "the kept base holds a package's row twice" };
+    kept.set(name, `${line}\n`);
+  }
+  const rows = new Map();
+  for (const entry of entries) {
+    const read = (file) => readFileSync(path.join(inputs, entry, "out", file), "utf8");
+    if (JSON.parse(read("shard.json")).base === "counted") {
+      rows.set(entry, read("base.jsonl"));
+      continue;
+    }
+    const names = read("head.jsonl")
+      .split("\n")
+      .slice(0, -1)
+      .map((line) => JSON.parse(line).name);
+    if (!names.every((name) => kept.has(name)))
+      return { refused: `the kept base lacks a row of a package ${entry} counted` };
+    rows.set(entry, names.map((name) => kept.get(name)).join(""));
+  }
+  return { rows };
+}
+
+/**
+ * The merge job: the shards below `inputs` checked (`shardsRefused`), each side's rows put in a folder of `scratch`
+ * (the base's by `baseRowsOf`), `tool`'s compare run over them with `compared`, its output, stderr and status kept in
+ * `out` with `kept` (`mergeJob`'s). Returns the job's exit status: 0 once the compare ran, whatever its own status; 3
+ * where the shards or the kept rows are refused, which writes nothing.
+ */
+export function merge({
+  tool,
+  token,
+  shards,
+  packages,
+  kept = { key: null, entry: null },
+  keptRows,
+  compared,
+  inputs,
+  scratch,
+  out,
+}) {
+  const entries = (existsSync(inputs) ? readdirSync(inputs) : []).filter((name) =>
+    /^s\d+$/u.test(name),
+  );
+  const refusal = shardsRefused(inputs, token, shards);
+  const { rows, refused } =
+    refusal === null ? baseRowsOf(inputs, entries, keptRows) : { refused: refusal };
+  if (refused !== undefined) {
     console.error(`count-run: the shards are refused, no comparison: ${refused}`);
     return MERGE_STATUS;
   }
@@ -257,11 +409,13 @@ export function merge({ tool, token, shards, packages, compared, inputs, scratch
   for (const side of ["base", "head"]) {
     sides[side] = path.join(scratch, side);
     mkdirSync(sides[side], { recursive: true });
-    for (const entry of readdirSync(inputs).filter((name) => /^s\d+$/u.test(name)))
-      copyFileSync(
-        path.join(inputs, entry, "out", `${side}.jsonl`),
-        path.join(sides[side], `${entry}.jsonl`),
-      );
+    for (const entry of entries)
+      if (side === "head")
+        copyFileSync(
+          path.join(inputs, entry, "out", "head.jsonl"),
+          path.join(sides.head, `${entry}.jsonl`),
+        );
+      else writeFileSync(path.join(sides.base, `${entry}.jsonl`), rows.get(entry));
   }
   const args = compared.map((arg) => (arg === "{packages}" ? packages : arg));
   const compare = spawnSync(process.execPath, [tool, "compare", ...args, sides.base, sides.head], {
@@ -272,7 +426,7 @@ export function merge({ tool, token, shards, packages, compared, inputs, scratch
   writeFileSync(path.join(out, "compare.err"), compare.stderr ?? String(compare.error));
   writeFileSync(
     path.join(out, "merged.json"),
-    `${JSON.stringify({ status: compare.status ?? 2 })}\n`,
+    `${JSON.stringify({ status: compare.status ?? 2, ...kept })}\n`,
   );
   return 0;
 }
@@ -287,9 +441,30 @@ export function resultOf(results, id) {
 
 const metaOf = (folder) => JSON.parse(readFileSync(path.join(folder, "meta.json"), "utf8"));
 
+/** The CPU seconds of a job's `consumed` (as `5min 2.5s CPU time, …`), or 0 where it gives none. */
+function cpuSeconds(consumed) {
+  const time = /^(?:(\d+)h )?(?:(\d+)min )?(?:([\d.]+)s|(\d+)ms) CPU time/u.exec(consumed ?? "");
+  if (time === null) return 0;
+  const [, hours = 0, minutes = 0, seconds = 0, ms = 0] = time;
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds) + Number(ms) / 1000;
+}
+
+/** The shard jobs of the merge job's `meta` below `results`: each `{ folder, meta, record }`, by shard. */
+const shardJobsOf = (results, meta) =>
+  Object.values(meta.in_result ?? {})
+    .map((id) => resultOf(results, id))
+    .filter((folder) => folder !== undefined)
+    .map((folder) => {
+      const file = path.join(folder, "out", "shard.json");
+      const record = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+      return { folder, meta: metaOf(folder), record };
+    })
+    .sort((a, b) => (a.record?.shard ?? 0) - (b.record?.shard ?? 0));
+
 /**
  * The report of the merge job `id` from the results below `results`: `{ out, err, status }`, the text for stdout and
- * stderr and the exit status (see the header).
+ * stderr and the exit status (see the header), and, where the comparison ran, `merged` (its `merged.json`), `shards`
+ * (`shardJobsOf`, those whose results are still there) and how many it `expected`.
  */
 export function reportOf(results, id) {
   const folder = resultOf(results, id);
@@ -303,20 +478,25 @@ export function reportOf(results, id) {
   const meta = metaOf(folder);
   const own = path.join(folder, "out");
   if (meta.outcome === "done" && meta.exit === 0 && existsSync(path.join(own, "merged.json"))) {
-    const { status } = JSON.parse(readFileSync(path.join(own, "merged.json"), "utf8"));
-    const first = Math.min(
-      meta.submitted,
-      ...Object.values(meta.in_result ?? {}).map((shard) => {
-        const shardFolder = resultOf(results, shard);
-        return shardFolder === undefined ? Infinity : metaOf(shardFolder).submitted;
-      }),
-    );
+    const merged = JSON.parse(readFileSync(path.join(own, "merged.json"), "utf8"));
+    const shards = shardJobsOf(results, meta);
+    const first = Math.min(meta.submitted, ...shards.map((shard) => shard.meta.submitted));
     // (`run_ended` in seconds since the epoch, `ended` a date's text)
     const wall = Math.round((meta.run_ended ?? Date.parse(meta.ended) / 1000) - first);
+    const cpu = Math.round(shards.reduce((sum, shard) => sum + cpuSeconds(shard.meta.consumed), 0));
+    const peak = Math.max(
+      0,
+      ...[meta, ...shards.map((shard) => shard.meta)].map((job) => job.peak_mib ?? 0),
+    );
     return {
       out: readFileSync(path.join(own, "compare.txt"), "utf8"),
-      err: `${readFileSync(path.join(own, "compare.err"), "utf8")}count-run: wall time from the first submit to the merge's end: ${Math.floor(wall / 60)}m ${wall % 60}s\n`,
-      status,
+      err:
+        `${readFileSync(path.join(own, "compare.err"), "utf8")}count-run: wall time from the first submit to the merge's end: ${Math.floor(wall / 60)}m ${wall % 60}s\n` +
+        `count-run: CPU time: the ${shards.length} shards' ${cpu} s, the merge's ${Math.round(cpuSeconds(meta.consumed))} s; the most memory a job used: ${peak} MiB\n`,
+      status: merged.status,
+      merged,
+      shards,
+      expected: Object.keys(meta.in_result ?? {}).length,
     };
   }
   const shards = Object.values(meta.in_result ?? {}).map((shard) => {
@@ -345,9 +525,16 @@ export function report(tool, owner, id) {
     );
     return 3;
   }
-  const { out, err, status } = reportOf(path.join(homedir(), "jobs", "results", owner), id);
+  const reported = reportOf(path.join(homedir(), "jobs", "results", owner), id);
+  const { out, err, status } = reported;
   process.stdout.write(out);
   process.stderr.write(err);
+  if (reported.merged !== undefined)
+    try {
+      process.stderr.write(keptReport(keptStore(tool), reported));
+    } catch (error) {
+      process.stderr.write(`count-run: the base: not kept: ${error.message}\n`);
+    }
   if (status === 3 && out === "")
     process.stderr.write(spawnSync("sx-job", ["status", id], { encoding: "utf8" }).stdout ?? "");
   return status;
@@ -368,8 +555,17 @@ export function queuedIds(submitted, count) {
 export function run(tool, args) {
   const options = runOptions(tool, args);
   const token = randomBytes(8).toString("hex");
+  const { key = null, packages = null, why } = keptKey(tool, options);
+  const kept = key === null || options.fresh ? null : keptEntry(keptStore(tool), key);
+  console.error(
+    key === null
+      ? `count-run: the shards count the base, which this run does not keep: ${why}`
+      : kept === null
+        ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no kept base of this base, packages and options"}; the run keeps it`
+        : `count-run: the kept base ${kept.name} of ${new Date(kept.kept).toISOString()} is offered: each shard reuses it where its head's count loads the same files on the same Node, else counts the base`,
+  );
   const shardIds = queuedIds(
-    spawnSync("sx-job", shardArgs(tool, options, token), { encoding: "utf8" }),
+    spawnSync("sx-job", shardArgs(tool, options, token, kept), { encoding: "utf8" }),
     Number(options.shards),
   );
   if (shardIds === null) {
@@ -377,7 +573,9 @@ export function run(tool, args) {
     return 2;
   }
   const mergeIds = queuedIds(
-    spawnSync("sx-job", mergeArgs(tool, options, token, shardIds), { encoding: "utf8" }),
+    spawnSync("sx-job", mergeArgs(tool, options, token, shardIds, { key, packages }, kept), {
+      encoding: "utf8",
+    }),
     1,
   );
   if (mergeIds === null) {
@@ -385,7 +583,9 @@ export function run(tool, args) {
     return 2;
   }
   console.error(`queued shards ${shardIds.join(" ")} and the merge ${mergeIds[0]}`);
-  console.error(`report: node ${tool.file} report --owner ${options.owner} ${mergeIds[0]}`);
+  console.error(
+    `waiting; where this command is cut off, the jobs go on, and this gives the result: node ${tool.file} report --owner ${options.owner} ${mergeIds[0]}`,
+  );
   return report(tool, options.owner, mergeIds[0]);
 }
 
@@ -401,11 +601,25 @@ export function runMode(tool, mode, args, usage) {
   }
 }
 
-/** The merge job's command, `TOOL TOKEN SHARDS PACKAGES [COMPARE_ARGS...]` in the job: `merge`'s exit status, or 2. */
-export function mergeJob([tool, token, shards, packages, ...compared]) {
-  if (!/^[1-9]\d*$/u.test(shards ?? "") || process.env.SX_OUT === undefined) {
+/**
+ * The merge job's command, `TOOL TOKEN SHARDS PACKAGES KEPT [COMPARE_ARGS...]` in the job, KEPT the run's key and the
+ * packages' digest and the kept entry offered (`{ key, packages, entry }` as JSON, each `null` where there is none; the
+ * entry's rows in `$SX_IN/kept-rows`):
+ * `merge`'s exit status, or 2.
+ */
+export function mergeJob([tool, token, shards, packages, keptText, ...compared]) {
+  let kept;
+  try {
+    kept = JSON.parse(keptText ?? "");
+  } catch {}
+  if (
+    !/^[1-9]\d*$/u.test(shards ?? "") ||
+    process.env.SX_OUT === undefined ||
+    typeof kept !== "object" ||
+    kept === null
+  ) {
     console.error(
-      "count-run: the merge takes TOOL TOKEN SHARDS PACKAGES [COMPARE_ARGS...] in a job",
+      "count-run: the merge takes TOOL TOKEN SHARDS PACKAGES KEPT [COMPARE_ARGS...] in a job",
     );
     return 2;
   }
@@ -414,6 +628,8 @@ export function mergeJob([tool, token, shards, packages, ...compared]) {
     token,
     shards: Number(shards),
     packages,
+    kept,
+    keptRows: kept.entry === null ? undefined : path.join(process.env.SX_IN ?? "", "kept-rows"),
     compared,
     inputs: process.env.SX_IN ?? "",
     scratch: process.env.TMPDIR ?? process.env.SX_OUT,

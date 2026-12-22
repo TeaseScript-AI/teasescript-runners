@@ -540,6 +540,38 @@ const isMediaReport = (value: unknown): boolean =>
   typeof value.segment === "number" &&
   typeof value.progressMs === "number";
 
+/** A time observation: the scene time `atMs` and the media progress played, as `observeTime` takes them. */
+export interface Observation {
+  readonly atMs: number;
+  readonly media: readonly MediaProgressReport[];
+}
+
+const isObservation = (value: unknown): value is Observation =>
+  isRecord(value) &&
+  exactly(value, ["atMs", "media"]) &&
+  isTime(value.atMs) &&
+  everyItem(value.media, isMediaReport);
+
+/**
+ * Whether `args` has exactly `keys`, and at most the time observation the page made at the op's section turn
+ * (`observe`): the one check an op that carries it (`CARRIES_OBSERVATION`) admits it by (#6970).
+ */
+export const admitsObservation = (args: Record<string, unknown>, keys: readonly string[]) =>
+  exactly(args, keys, ["observe"]) && absentOr(args, "observe", isObservation);
+
+/**
+ * The session an op that carries an observation runs on: with `observe`, the held session after it, which ends a
+ * catch-up in flight as `observeTime` does and is published only with the op's own outcome; else the held session.
+ */
+export function observedForOperation(
+  held: HeldSession,
+  observe: Observation | undefined,
+): PlayerRuntimeSession {
+  if (observe === undefined) return held.sessionForOperation();
+  held.endCatchUp();
+  return observePlayerRuntimeTime(held.sessionForOperation(), observe.atMs, observe.media).session;
+}
+
 /** What a session op works on: the session the request names, as the host holds it. */
 function heldOf(session: { readonly value: HostSession } | null): HeldSession {
   // EVIDENCE: validation: every session the Playroom's ops add is a HeldSession, and the host passes an existing one.
@@ -585,11 +617,7 @@ export function sessionOp<A, R, Sent extends A = A>(
  */
 /** A time observation at `atMs`, with the media progress played; a basis an op since replaced refuses it. */
 const observeTime = sessionOp(
-  (args): args is { readonly atMs: number; readonly media: readonly MediaProgressReport[] } =>
-    isRecord(args) &&
-    exactly(args, ["atMs", "media"]) &&
-    isTime(args.atMs) &&
-    everyItem(args.media, isMediaReport),
+  (args): args is Observation => isObservation(args),
   (held, args) => {
     const { atMs, media } = args;
     held.endCatchUp();
@@ -776,17 +804,20 @@ function sessionInputOps() {
       },
     ),
     skipPacing: sessionOp(
-      (args): args is { readonly actionId: number } =>
-        isRecord(args) && exactly(args, ["actionId"]) && typeof args.actionId === "number",
+      (args): args is { readonly actionId: number; readonly observe?: Observation } =>
+        isRecord(args) &&
+        admitsObservation(args, ["actionId"]) &&
+        typeof args.actionId === "number",
       (held, args): OpOutcome<PlayerCompletionOutcome | null> => {
-        const { actionId } = args;
-        // The gate the caller saw: input never targets another action.
-        if (playerRuntimePacingGate(held.sessionForOperation())?.actionId !== actionId)
-          return { result: null, view: null };
+        const { actionId, observe } = args;
+        const session = observedForOperation(held, observe);
+        // The gate the caller saw, after the observation it carries: input never targets another action.
+        if (playerRuntimePacingGate(session)?.actionId !== actionId)
+          return publishing(held, session, null);
         held.endCatchUp();
-        const result = skipPlayerRuntimePacing(held.sessionForOperation());
+        const result = skipPlayerRuntimePacing(session);
         return result === null
-          ? { result: null, view: null }
+          ? publishing(held, session, null)
           : publishing(held, result.session, result.outcome);
       },
       // Input: its staleness is the gate's action ID, checked above, not a basis, as for the input ops.

@@ -24,12 +24,13 @@ const job = (id, name, status, steps = [], lines = []) => ({
   log: log(lines),
 });
 
-/** The tool's run for '#7', head A, whose newest ci.yml run holds `jobs`. */
+/** The tool's run for '#7', head A, whose newest ci.yml run holds `jobs`, or with `argv`. */
 async function failures(
   jobs,
   runs = [
     { id: 30, commit_sha: A, index_in_repo: 12, workflow_id: "ci.yml", status: "failure", jobs },
   ],
+  argv = ["#7"],
 ) {
   const forge = fakeForge({
     pulls: [{ number: 7, title: "Say a", head: { ref: "tools/a", sha: A } }],
@@ -38,7 +39,7 @@ async function failures(
   const stdout = output();
   const stderr = output();
   const status = await run({
-    argv: ["#7"],
+    argv,
     env: FORGE_ENV,
     fetch: forge.fetch,
     stdout,
@@ -304,4 +305,44 @@ test("a run where nothing failed is one line; a head with no ci.yml run exits 1"
     none.stdout,
     "requests: 3, then 2 for each failed job\n#7 head aaaaaaaaaa: no ci.yml run\n",
   );
+});
+
+test("--run reads the run of that number, such as one whose head a push has replaced; no such ci.yml run exits 1, and a pull request beside it is refused (#7713)", async () => {
+  const run = (number, sha, workflow = "ci.yml", jobs = []) => ({
+    id: number + 90,
+    commit_sha: sha,
+    index_in_repo: number,
+    workflow_id: workflow,
+    prettyref: "#7",
+    status: jobs.length === 0 ? "success" : "failure",
+    jobs,
+  });
+  const failed = job(
+    1,
+    "check-1",
+    "failure",
+    [step("Build", "failure", 1, 3)],
+    [
+      [2, "it broke"],
+      [3, EXIT],
+    ],
+  );
+  const runs = [run(11, "b".repeat(40), "ci.yml", [failed]), run(12, A), run(13, A, "labels.yml")];
+  const named = await failures([], runs, ["--run", "11"]);
+  assert.equal(named.status, 0, named.stderr);
+  assert.equal(
+    named.stdout,
+    "requests: 2, then 2 for each failed job\n#7 head bbbbbbbbbb, run 11: failure\n" +
+      'check-1 failed at step "Build"\n  it broke\n',
+  );
+  for (const number of ["13", "14"]) {
+    const none = await failures([], runs, ["--run", number]);
+    assert.equal(none.status, 1, none.stderr);
+    assert.match(none.stdout, new RegExp(`\\nrun ${number}: no ci\\.yml run\\n$`, "u"));
+  }
+  for (const argv of [["#7", "--run", "11"], ["--run"], ["--run", "#7"]]) {
+    const refused = await failures([], runs, argv);
+    assert.deepEqual([refused.status, refused.stdout], [2, ""]);
+    assert.match(refused.stderr, /^give one pull request, "#N", or one run alone, --run R\n/u);
+  }
 });

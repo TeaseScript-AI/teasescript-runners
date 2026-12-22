@@ -28,7 +28,14 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { exactly, isRecord } from "../argument-checks.js";
 import { admissionOf, isHeldMedia, type HeldMedia } from "../held-media.js";
 import type { OpOutcome } from "../worker-host.js";
-import { sessionOp, type HeldSession } from "./session.js";
+import {
+  admitsObservation,
+  observedForOperation,
+  publishing,
+  sessionOp,
+  type HeldSession,
+  type Observation,
+} from "./session.js";
 
 /*
  * The input ops (the engine's move into its Worker): the player's answers to the presented
@@ -77,7 +84,8 @@ function answered<T>(held: HeldSession, result: Answer<T>): OpOutcome<T | null> 
 /**
  * An answer to the presented interaction `args.actionId`, with the further arguments `fields` checks. Another presented
  * action is refused as `staleAction` without effect; `input` is checked, changes no state, and a recording keeps it
- * with the answer.
+ * with the answer. An answer may carry the page's time observation (`observe`): the op observes it first, checks the
+ * action and answers on the observed session, and publishes the observation whatever the answer gives (#6970).
  */
 function interactionOp<
   T,
@@ -91,22 +99,20 @@ function interactionOp<
 ) {
   const keys = ["actionId", ...fields, ...(answers ? ["input"] : [])];
   return sessionOp(
-    (args): args is InteractionArguments<Answers> & F =>
+    (args): args is InteractionArguments<Answers> & F & { readonly observe?: Observation } =>
       isRecord(args) &&
-      exactly(args, keys) &&
+      admitsObservation(args, keys) &&
       typeof args.actionId === "number" &&
       (!answers || isInput(args.input)) &&
       checkFields(args),
     (held, args): OpOutcome<T | null | StaleAction> => {
       const { actionId } = args;
-      if (activePlayerRuntimeInteraction(held.sessionForOperation().state)?.actionId !== actionId)
-        return { result: { kind: "staleAction", actionId }, view: null };
-      const session = held.sessionForOperation();
+      const session = observedForOperation(held, args.observe);
+      if (activePlayerRuntimeInteraction(session.state)?.actionId !== actionId)
+        return publishing(held, session, { kind: "staleAction", actionId } as const);
       const input = isRecord(args) && isInput(args.input) ? args.input : null;
-      return answered(
-        held,
-        session.engine.answeredBy(input, () => run(session, args)),
-      );
+      const result = session.engine.answeredBy(input, () => run(session, args));
+      return result === null ? publishing(held, session, null) : answered(held, result);
     },
     false,
   );

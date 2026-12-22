@@ -2,9 +2,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-// Whose turn it is at CI, as the temporary Forgejo's `turn.sh` keeps it (one pull request in CI at a time), for the
-// issue tools that start a check: the line that queues for the turn is printed to run as it stands, and the wait for
-// the check started, `ci-wait.py` beside `turn.sh`, ends in the turn's release where it is given `--release`.
+// Whose turn it is at CI, as the forge's `turn.sh` keeps it (one pull request at a time), for the tools that start a
+// check; the wait for a check is `ci-wait.py` beside it. A tool waits for, holds and releases the turn as `turnName`,
+// its caller's name with the pull request, so that a caller's waits for two pull requests each keep a place and
+// neither takes the other's turn for its own (#7466).
 
 // turn.sh's holder for an unassigned turn.
 const NO_HOLDER = "none";
@@ -15,6 +16,16 @@ const NO_HOLDER = "none";
  * (#6932).
  */
 export const BUDGET_MINUTES = 55;
+/** The most minutes of them a check is waited for. */
+export const CHECK_MINUTES = 30;
+/**
+ * The minutes kept for the check while a command still waits for its quick checks or the turn: CI's 219 whole runs of
+ * 19 to 21 December 2026 took under 23 each, `ci-wait.py`'s reads stop 2 before its bound, and RELEASE_MINUTES come
+ * off it; the rest of CHECK_MINUTES goes to those waits (#7677).
+ */
+export const CHECK_RESERVE = 26;
+/** The minutes of them left after a check's wait, to release the turn in: `turn.sh` reads main for up to 30 s. */
+const RELEASE_MINUTES = 1;
 /** What a tool says when the command it runs in has no minute left for it. */
 export const NEW_COMMAND = "run it again in a new command";
 
@@ -41,6 +52,9 @@ export function commandStart(pid = process.pid, read = (path) => readFileSync(pa
 
 /** The minutes left of the command's 55 at `now` for a command started at `start` (both in ms). */
 export const minutesLeft = (start, now) => BUDGET_MINUTES - (now - start) / 60_000;
+
+/** `ci-wait.py`'s MINUTES, at most `most`, for a command with `left` minutes, its release of the turn included. */
+export const waitMinutes = (most, left) => Math.min(most, Math.floor(left - RELEASE_MINUTES));
 
 /**
  * `turn.sh join NAME MINUTES`: keeps NAME's place in the line, or takes one last, while the caller runs its checks
@@ -71,6 +85,20 @@ export function leaveLine(env, name) {
 /** Whether `name` can hold the turn: a name such as O2 or tooling, never the unassigned `none`. */
 export const isHolderName = (name) =>
   /^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(name) && name !== NO_HOLDER;
+
+/** The name `by` waits for and holds the turn under for #`number`: its own place in the line (#7466). */
+export const turnName = (by, number) => `${by}#${number}`;
+
+/**
+ * Whether this command runs under `turn.sh take|wait NAME -- …`, by the push option that gives its command: only there
+ * is a turn held as NAME alone its own, and not another command's of the same name (#7466).
+ */
+export const runsInTurnOf = (env, name) =>
+  Array.from({ length: Number(env.GIT_CONFIG_COUNT) || 0 }).some(
+    (_, at) =>
+      env[`GIT_CONFIG_KEY_${at}`] === "push.pushOption" &&
+      env[`GIT_CONFIG_VALUE_${at}`] === `turn=${name}`,
+  );
 
 /** The script that keeps whose turn it is at CI: FORGEJO_TURN, by default the temporary Forgejo's `turn.sh`. */
 export const turnScript = (env) => env.FORGEJO_TURN || "/opt/apps/forgejo/turn.sh";
@@ -114,33 +142,30 @@ export function ciWait(env, args, stdout, stderr, signal) {
 }
 
 /**
- * Waits with `ci-wait.py SHA MINUTES --release BY` for `sha`'s check to end and returns its exit status where the turn
- * is read afterwards as no longer `by`'s: 0 green, 1 red or no run within its bound, 3 still running at its bound; at
- * that 1 it calls `onRed()` first. Otherwise it says the turn is still held and returns 1.
+ * Releases `name`'s turn after a `ciWait` that ended `{ status, why }`, and returns that status where turn.sh released
+ * it: 0 green, 1 red or no run within its bound, 3 still running at its bound. At any other end, or where the turn is
+ * still held, it says so and returns 1.
  */
-export async function waitForCheck(env, sha, minutes, by, stdout, stderr, onRed = () => {}) {
-  const { status, why } = await ciWait(
-    env,
-    [sha, String(minutes), "--release", by],
-    stdout,
-    stderr,
-  );
+export function releaseAfterCheck(env, name, { status, why }, stderr) {
   let held = `ci-wait.py ${why}`;
-  if ([0, 1, 3].includes(status))
-    try {
-      if (turnOf(env).holder !== by) {
-        if (status === 1) onRed();
-        return status;
-      }
-      held = `ci-wait.py ended (${status}) without releasing the turn`;
-    } catch (error) {
-      held = `ci-wait.py ended (${status}); ${error.message}`;
-    }
+  if ([0, 1, 3].includes(status)) {
+    // (by its exit status, judged under turn.sh's lock, 3 where the turn was no longer `name`'s: read afterwards, the
+    // turn can be `name`'s again, taken by its next command in the line)
+    const released = releaseTurn(env, name);
+    if (released.status === 0 || released.status === 3) return status;
+    const said = (released.stderr || released.error?.message || "").trim();
+    held = `ci-wait.py ended (${status}) and turn.sh did not release the turn (${said})`;
+  }
   stderr.write(
-    `${held}: the turn stays ${by}'s; once the check has ended: ` +
-      `${quote(turnScript(env))} release ${by}\n`,
+    `${held}: the turn stays ${name}'s; once the check has ended: ` +
+      `${quote(turnScript(env))} release ${quote(name)}\n`,
   );
   return 1;
+}
+
+/** `turn.sh release NAME`, which writes only while NAME holds the turn: how it ended; best effort. */
+export function releaseTurn(env, name) {
+  return spawnSync(turnScript(env), ["release", name], { encoding: "utf8", env });
 }
 
 /** The turn's line as `turn.sh` prints it first, and its holder; throws when it cannot be read. */
@@ -160,16 +185,20 @@ function turnOf(env) {
 export const quote = (word) =>
   /^[\w./-]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 
+/** Who holds the turn now; throws when it cannot be read. */
+export const turnHolder = (env) => turnOf(env).holder;
+
 /**
  * Why `by` may not start #`number`'s check now, ending in the line that runs `pull-request.mjs` with `then` (by default
- * `ready`) again, which queues for the turn; undefined while `by` holds the turn. Throws when the turn cannot be read.
+ * `ready`) again, which queues for the turn; undefined while the turn is held as `name`. Throws when the turn cannot be
+ * read.
  */
-export function turnRefusal(env, number, by, then = `ready '#${number}' --by ${by}`) {
+export function turnRefusal(env, number, by, name, then = `ready '#${number}' --by ${by}`) {
   const turn = turnOf(env);
-  if (turn.holder === by) return undefined;
+  if (turn.holder === name) return undefined;
   const override = env.FORGEJO_TURN ? `FORGEJO_TURN=${quote(turn.script)} ` : "";
   return (
-    `#${number}: ${by} does not hold the CI turn (${turn.line}); run this again, which queues for it:\n` +
+    `#${number}: ${by} does not hold the CI turn for it (${turn.line}); run this again, which queues for it:\n` +
     `  ${override}node tools/issues/pull-request.mjs ${then}\n`
   );
 }

@@ -99,9 +99,10 @@ export function repository({
     );
   }
   if (toolTests) {
-    // (two suite tests, one naming a `tools/` path, a helper naming one, and a stand-in build and test filter that
-    // record their runs, the filter's arguments too, in the file `TOOL_TESTS_CALLS` names)
+    // (two suite tests, one naming a `tools/` path, a helper naming one, a test of the families runner, and a stand-in
+    // build and test filter that record their runs, the filter's arguments too, in the file `TOOL_TESTS_CALLS` names)
     write("tests/runs-tool.test.ts", 'const tool = new URL("../tools/x.mjs", import.meta.url);\n');
+    write("tests/families-runner/run.test.ts", "\n");
     write("tests/imports-tool.test.ts", 'import { a } from "../tools/a.mjs";\n');
     write("tests/helpers/names-tool.ts", 'export const tool = "tools/x.mjs";\n');
     write(

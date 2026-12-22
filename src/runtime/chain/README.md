@@ -36,6 +36,8 @@ after the startup, which runs once and has no resume place.
   (`capabilities.builtins`), admitted by `admittedCapabilityBuiltins` (
   `../host-data/capabilities.ts`);
   `rt.host` calls them. A save holds none: a restored session has the ones it is given.
+- `play-on.ts`: what `playOn` (`session.ts`) does to play a session on through its waits in one operation, for a host
+  without playback ([contract](../../../docs/runtime/EXECUTION.md#playing-on-without-playback)).
 - `variable-previews.ts`: Debug's Variables view of a session (`variables`): previews of the globals, each
   frame's scopes and the scopes only creators keep, with each call's frame identity, a key per owner that a fork's copy
   shares. A restore makes new owners with new keys. A key is local to its realm: a session restored on a fresh Worker
@@ -162,7 +164,7 @@ holds**).
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
 but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
 code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
-(`mayStartBlockWithoutWaitingAt(i)`), generated code runs
+(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
 `repeat`'s or a `for`'s head, the boundary is the chosen way's place (`wayPlaces`: `2(i + 1)`, the round taken, or the
 false way's `2 · target`, past a loop it leaves), whose due code and `case` stand

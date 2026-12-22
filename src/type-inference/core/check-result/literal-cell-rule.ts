@@ -5,11 +5,12 @@ import { listMethod, onlyReadsList } from "../../../list-methods.js";
 import type { TypeCheckPlan, TypePlan } from "../../../plan/model.js";
 import type { Answers } from "../answers.js";
 import { ContractDescriptors, type LevelProof } from "../contract-descriptors.js";
-import { REASON } from "../items.js";
+import { REASON, type ItemTag } from "../items.js";
 import { propertyStep } from "../program.js";
 import type { StaticDiagnostic } from "../result.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
-import { CARRIED } from "./literal-cell-checks.js";
+import { CARRIED } from "./literal-cell-forms.js";
+import type { ReservedCell } from "./reserved-cells.js";
 import {
   declarations,
   nodeOf,
@@ -26,6 +27,9 @@ const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLit
 const COMPARING = new Set(["==", "!="]);
 /** What a method that only reads its receiver gives that holds none of its cells but at most one, read. */
 const READ_RESULTS = new Set(["boolean", "integer", "integer?", "string", "element", "value"]);
+
+/** The kinds a literal cell's warning names alone (`literalCellMessage`). */
+const NAMED_KINDS: readonly ItemTag[] = ["integer", "number", "string", "boolean"];
 
 /** What the cell rule adds: each cell's check, and the warnings that go with them. */
 export interface LiteralCellRule {
@@ -69,6 +73,8 @@ export function literalCellRule(
   taken: ReadonlyMap<Expression, TypeCheckPlan>,
   /** Whether the base's check of a store admits no more than `type` does. */
   stored: (store: Store, type: TypePlan) => boolean = () => false,
+  /** #4551: the cells reserved before the pass (`reservedCells`): each host value's check is its reservation's. */
+  reserved: ReadonlyMap<Expression, ReservedCell> = new Map(),
 ): LiteralCellRule {
   const parents = new Map<Expression, Parent>();
   const literals: Expression[] = [];
@@ -378,6 +384,7 @@ export function literalCellRule(
       }
       if (
         type === null ||
+        reserved.has(expression) ||
         !CARRIED.has(expression.kind) ||
         // (a load's plan, `storageLoad`, takes no `cellCheck`: plan validation keeps its exact fields)
         expression.kind === "loadExpression" ||
@@ -437,7 +444,14 @@ export function literalCellRule(
       tops.set(value, top);
     }
   }
-  return { checks, warnings: warningsOf(answers, index, parents, checks, tops) };
+  for (const [cell, { check }] of reserved) {
+    if (check === null) continue;
+    let top = cell;
+    for (let up = above(top); isMember(up); up = above(top)) top = up.parent;
+    checks.set(cell, check);
+    tops.set(cell, top);
+  }
+  return { checks, warnings: warningsOf(answers, index, parents, checks, tops, reserved) };
 }
 
 /**
@@ -450,6 +464,7 @@ function warningsOf(
   parents: ReadonlyMap<Expression, Parent>,
   checks: ReadonlyMap<Expression, TypeCheckPlan>,
   tops: ReadonlyMap<Expression, Expression>,
+  reserved: ReadonlyMap<Expression, ReservedCell>,
 ): LiteralCellRule["warnings"] {
   const holders = new Map<Expression, Expression[]>();
   const holding = new Set<Expression>();
@@ -467,6 +482,12 @@ function warningsOf(
     if (holding.has(cell)) continue;
     const value = wholeRead(answers, index, cell);
     const file = index.fileOf(cell);
+    const type = checks.get(cell)!.type;
+    // (a reserved cell's warning names its value, kind and source; any other keeps the general sentence, ruling 140490)
+    const own = reserved.get(cell);
+    let up = parents.get(cell);
+    while (up?.parent.kind === "parenthesizedExpression") up = parents.get(up.parent);
+    const holder = up?.parent.kind;
     warnings.push({
       warning: {
         class: "warning",
@@ -475,10 +496,17 @@ function warningsOf(
         site: { file, start: cell.span.start.offset, end: cell.span.end.offset },
         rule: {
           rule: "literal-cell",
-          // (a written place's cell has the analysis's own warning, at it or around it, which this one leaves to it)
-          message:
-            "This value may be of another type than its collection holds here, so it is checked when the " +
-            "script runs. Write the collection's type, with a union to keep both, or give this value a type.",
+          name: own !== undefined && cell.kind === "identifier" ? cell.name : null,
+          literal:
+            holder === "setLiteral"
+              ? "set"
+              : holder === "dictLiteral"
+                ? "dict"
+                : holder === "objectLiteral"
+                  ? "object"
+                  : "list",
+          kind: NAMED_KINDS.find((kind) => kind === type.kind) ?? null,
+          host: own?.host ?? null,
         },
       },
       cell,

@@ -90,13 +90,14 @@ const latest = (at: Host, session: PlayerSession) => at.bridge.latest(session) ?
 const start = (at: Host) => at.bridge.start(at.token, OPTIONS, false, { owner: at.owner });
 const observe = (at: Host, session: PlayerSession, atMs: number) =>
   at.bridge.request(session, "observeTime", { atMs, media: [] });
-const answer = (at: Host, session: PlayerSession, text: string) => {
+const answer = (at: Host, session: PlayerSession, text: string, observeAtMs?: number) => {
   const action = latest(at, session).state.foregroundAction;
   assert.ok(action !== null);
   return answeringBridge(at.bridge).request(session, "submitComposer", {
     actionId: action.actionId,
     text,
     input: "enter",
+    ...(observeAtMs === undefined ? {} : { observe: { atMs: observeAtMs, media: [] } }),
   });
 };
 const randomIntent = (at: Host) => ({
@@ -346,6 +347,20 @@ test("a recording begins at Start's fresh state, keeps the answer's input, and r
       );
     },
   ));
+
+test("an answer that carries its time observation records the observation, then the answer, and replays to the save shown (#6970)", () =>
+  withHost(host(lines('let n = askText "Name?"', 'say "hi ${n}", instant', "exit")), async (at) => {
+    const session = await start(at);
+    await answer(at, session, "Ann", 400);
+    assert.equal(latest(at, session).state.status, "halted");
+    const recording = await assertReplaysShown(at, session);
+    const recorded = kinds(recording);
+    assert.ok(
+      recorded.indexOf("observeTime") >= 0 &&
+        recorded.indexOf("observeTime") < recorded.indexOf("completeAction"),
+      recorded.join(", "),
+    );
+  }));
 
 test("a catch-up copy's recording is the session's once adopted; Choose outcomes moves it into the debug form, and each draw's resolution extends the call that paused", () =>
   withHost(host(TWO_DRAWS), async (at) => {

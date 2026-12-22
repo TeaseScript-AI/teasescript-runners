@@ -1,7 +1,6 @@
 /**
  * How long a message's pacing gate holds by default (docs/runtime/INTERACTIONS.md "Smart-autoplay session settings"): a
- * base delay plus the longer of a delay per word and a delay per character of its visible text. The runtime paces with
- * a session's settings; the compiler measures with the defaults.
+ * base delay plus the longer of a delay per word and a delay per character of its visible text.
  */
 export interface ChatPacingSettings {
   readonly baseDelayMs: number;

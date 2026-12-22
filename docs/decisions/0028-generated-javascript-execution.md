@@ -126,6 +126,11 @@ The removal of the interpreter (point 10) makes these amendments; until then the
 interpreter described the routes it still ran, and ordinary play followed this ADR.
 [ADR 0027](0027-generated-javascript-runtime-choices.md) names the places its own decisions amend.
 
+**Point 7, 2026-12-21 (#7745).** The same generator also emits a counted form for a test host, added for the
+autoplayer: the release program telling a host object which instruction and which way of a condition ran. It holds no
+state of its own (point 2), and the host ends a run that does not stop (point 8). The release and the debug form are
+unchanged.
+
 **`CURRENT-DESIGN.md`, "Deterministic execution boundary", first two paragraphs.** Today:
 
 > TeaseScript source is parsed and validated before being compiled into an explicit versioned JSON-safe instruction

@@ -715,12 +715,14 @@ test("every literal send or request of an answering op under player/ goes throug
     // `pressPermanentButton`, in an input section.
     "vue/src/session/usePlayerSession.ts: send pressPermanentButton",
   ]);
-  // `inputSection` and `serviceSection`, each in the send it hands the answer ledger (`trackAnswer`), and
-  // `heardSection`, which forwards every op of a Playroom section, answers included, as it is.
+  // `inputSection` and `serviceSection`, each in the send it hands the answer ledger (`trackAnswer`); `heardSection`,
+  // which forwards every op of a Playroom section, answers included, as it is; the clock's `carrying`, which forwards
+  // an input section's ops, the first with the observation it carries.
   assert.deepEqual(widened, [
     "vue/src/session/usePlayerSession.ts",
     "vue/src/session/usePlayerSession.ts",
     "vue/src/session/usePlayerSession.ts",
+    "vue/src/session/useRuntimeSceneClock.ts",
   ]);
   // The press moved, in its own file, to a direct request of the bridge, which counts nothing, is another row.
   const moved = session.replace(

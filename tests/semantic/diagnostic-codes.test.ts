@@ -26,7 +26,7 @@ const registry: Readonly<Record<string, DiagnosticCodeInfo>> = DIAGNOSTIC_CODES;
 /** The source files of each owner, from `src/`: a file, or a directory ending in `/`. */
 const OWNER_SOURCES: Readonly<Record<DiagnosticOwner, readonly string[]>> = {
   lexer: ["lexer.ts"],
-  parser: ["parser.ts", "parser/", "script-header.ts", "ast-validation.ts"],
+  parser: ["parser.ts", "parser/", "script-header.ts"],
   "name pass": ["semantic.ts", "semantic/", "switch-cases.ts"],
   "type checker": [
     "prefill-rules.ts",

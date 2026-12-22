@@ -275,7 +275,7 @@ speaker vera { displayName: "Vera"
 }
 speaker vera
 say bubble(color: invalid, background: invalid) "first", instant
-vera.color = 123
+vera.color = load("number", default: 123)
 vera.bubble = { background: invalid }
 say "second", instant
 say "[color=\${invalid}]third[/color]", instant

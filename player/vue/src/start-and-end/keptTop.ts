@@ -100,7 +100,7 @@ export function useKeptTop(page: Ref<HTMLElement | null>) {
           alignContent: "start",
           alignItems: "start",
           paddingTop: `${top.value}px`,
-          minHeight: `calc(100% + ${room.value}px)`,
+          minHeight: `calc(100cqh + ${room.value}px)`,
         },
   );
   return { keep, style };

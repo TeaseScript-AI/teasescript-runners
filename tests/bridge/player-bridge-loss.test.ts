@@ -282,7 +282,7 @@ interface LossHost {
   activate(): Promise<void>;
   demandCallView(): { release(): void };
   inputSection<T>(
-    work: "inputAnswer" | "inputDraft",
+    work: "permanentPress" | "inputDraft",
     body: (section: Pick<InputSection, "send">, observed: PlayerSession | null) => Promise<T>,
   ): Promise<T | null>;
 }
@@ -311,7 +311,11 @@ interface PreloadConnection {
   };
 }
 let usePlanPhotoPreload: (
-  shown: () => { readonly connection: PreloadConnection; readonly planToken: string } | null,
+  shown: () => {
+    readonly connection: PreloadConnection;
+    readonly planToken: string;
+    readonly state: { readonly status: string };
+  } | null,
   resolveAsset: (path: string) => string | null,
   preload: (sources: readonly string[]) => () => void,
 ) => void;
@@ -460,7 +464,7 @@ for (const [consumer, id, run] of [
   [
     "an input section's observation",
     "input-section observation in flight",
-    (player: LossHost) => player.inputSection("inputAnswer", async (_s, observed) => observed),
+    (player: LossHost) => player.inputSection("permanentPress", async (_s, observed) => observed),
   ],
   [
     "an input section's op",
@@ -521,7 +525,7 @@ for (const [consumer, id, run] of [
   [
     "an observation still queued in the client",
     "observation queued in the client",
-    (player: LossHost) => player.inputSection("inputAnswer", async (_s, observed) => observed),
+    (player: LossHost) => player.inputSection("permanentPress", async (_s, observed) => observed),
   ],
   [
     "an op still queued in the client",
@@ -986,7 +990,7 @@ test("control: a Stage photo preload whose metadata the Worker's loss ends prelo
   const unhandled = await unhandledDuring(async () => {
     scope.run(() =>
       usePlanPhotoPreload(
-        () => ({ connection, planToken: "p1" }),
+        () => ({ connection, planToken: "p1", state: { status: "waiting" } }),
         (path) => path,
         (sources) => {
           preloaded.push(...sources);

@@ -62,6 +62,7 @@ interface InputHost {
   readonly hostError: Readonly<Ref<string | null>>;
   readonly bridge: Promise<PlayerBridge>;
   readonly inputSection: unknown;
+  observe(): Promise<PlayerSession | null>;
   prepare(create: PlanStart): void;
   prepareRestore(restored: PlayerSession): void;
   activate(): Promise<void>;
@@ -308,9 +309,7 @@ test("every control answers with its op and how the player answered", async (con
   ] as const)
     assert.equal((await answer(host, intent)).kind, "answered", name);
   assert.deepEqual(
-    posted.posts
-      .filter((post) => post.op !== "observeInput")
-      .map((post) => [post.op, post.args.input ?? null]),
+    posted.posts.map((post) => [post.op, post.args.input ?? null]),
     [
       ["submitComposer", "enter"],
       ["selectChoice", "button"],
@@ -329,11 +328,16 @@ test("every control answers with its op and how the player answered", async (con
       ["openUrl", "button"],
     ],
   );
+  // Each answer carries its observation, one message (#6970); the draft, under a row that observes nothing, none.
+  assert.deepEqual(
+    posted.posts.filter((post) => !("observe" in post.args)).map((post) => post.op),
+    ["draftForm"],
+  );
   assert.equal(host.session.value?.state.status, "halted");
   assert.ok(said(host).includes("hi Ann") && said(host).includes("end"), said(host).join(" | "));
 });
 
-test("the composer's text is the one of the click, also when the player types while the observation is in flight", async (context) => {
+test("the composer's text is the one of the click, also when the player types before the answer's section runs", async (context) => {
   const { host, posted } = await mount(context);
   await start(
     host,
@@ -353,18 +357,18 @@ test("an input to an action no longer presented posts no op", async (context) =>
   const presented = presentedAction(host.session.value!)!;
   const result = await answer(host, input.intents.choice(null, "button"), presented + 1);
   assert.equal(result.kind, "unavailable");
-  assert.deepEqual(posted.ops(), ["observeInput"]);
+  assert.deepEqual(posted.ops(), []);
 });
 
 for (const gate of ["shown", "ended"] as const)
-  test(`a pacing skip ${gate === "shown" ? "posts skipPacing with the shown gate's action ID" : "whose own observation ended the gate posts no skipPacing"}`, async (context) => {
+  test(`a pacing skip ${gate === "shown" ? "posts skipPacing with the shown gate's action ID and its observation" : "whose own observation ends the gate skips nothing, and the gate ends by its time"}`, async (context) => {
     let now = 1_000;
     context.mock.method(performance, "now", () => now);
     const { host, posted } = await mount(context, { delayMs: null });
     await start(host, 'say "paced"\nshowButton "Next"\nexit');
     const presented = playerRuntimePacingGate(host.session.value!);
     assert.ok(presented?.skippable);
-    // The input's observation reads the clock first: past the gate's deadline, it ends the gate itself.
+    // The skip carries the clock's now, which the host observes first: past the gate's deadline, it ends the gate.
     if (gate === "ended") now += 60_000;
     const result = await input.runInput(
       host.inputSection,
@@ -373,11 +377,12 @@ for (const gate of ["shown", "ended"] as const)
       input.intents.pacing,
     );
     const skips = posted.posts.filter((post) => post.op === "skipPacing");
-    assert.equal(result.kind, gate === "shown" ? "answered" : "unavailable");
+    assert.equal(result.kind, gate === "shown" ? "answered" : "unanswered");
     assert.deepEqual(
-      skips.map((post) => post.args.actionId),
-      gate === "shown" ? [presented.actionId] : [],
+      skips.map((post) => [post.args.actionId, "observe" in post.args]),
+      [[presented.actionId, true]],
     );
+    assert.deepEqual(posted.ops(), ["skipPacing"], "one message");
     assert.equal(
       host.session.value!.state.foregroundAction?.kind,
       "interaction",
@@ -385,40 +390,45 @@ for (const gate of ["shown", "ended"] as const)
     );
   });
 
-for (const interference of ["a replacement", "a stop", "an unmount"] as const)
-  test(`${interference} while the observation's reply is in transit opens no tab and posts no answer`, async (context) => {
-    const { host, scope, posted } = await mount(context);
-    const replacement = await startOf(host, 'say "replacement", instant\nshowButton "New"\nexit');
-    await start(host, 'openUrl("https://example.com")\nsay "after", instant\nexit');
-    let opened = 0;
-    const answering = answer(
-      host,
-      input.intents.url(() => {
-        opened += 1;
-        return true;
-      }, "button"),
-    );
-    const reported: unknown[] = [];
-    reportsInto(context, reported);
-    const failure = new TypeError("a component failed");
-    if (interference === "a replacement") {
-      host.prepare(replacement);
-      await host.activate();
-    } else if (interference === "a stop") host.reportHostError(failure);
-    else scope.stop();
-    const result = await answering;
-    await settle();
-    endCapture();
-    assert.deepEqual(reported, interference === "a stop" ? [failure] : []);
-    assert.equal(result.kind, "retired");
-    assert.equal(opened, 0, "no tab opened");
-    assert.equal(posted.ops().includes("openUrl"), false, "no answer posted");
-  });
+test("a pacing skip whose own observation passes its gate on to the next message skips nothing: the next message keeps its reading time", async (context) => {
+  let now = 1_000;
+  context.mock.method(performance, "now", () => now);
+  const { host } = await mount(context, { delayMs: null });
+  await start(host, 'say "paced"\nsay "the next paced message, longer than the first"\nexit');
+  const first = playerRuntimePacingGate(host.session.value!);
+  assert.ok(first?.skippable);
+  // The press lands just past the first gate's deadline, before any wake observed it.
+  now += first.deadlineMs - host.session.value!.state.observedSessionTimeMs + 1;
+  const result = await input.runInput(
+    host.inputSection,
+    first.actionId,
+    (session) => playerRuntimePacingGate(session)?.actionId,
+    input.intents.pacing,
+  );
+  assert.equal(result.kind, "unanswered");
+  const next = playerRuntimePacingGate(host.session.value!);
+  assert.ok(next !== null && next.actionId !== first.actionId, "the next message's gate shows");
+});
+
+test("an answer whose time limit ran out before the clock observed it is stale by the observation it carries: the limit's branch shows", async (context) => {
+  let now = 1_000;
+  context.mock.method(performance, "now", () => now);
+  const { host, posted } = await mount(context, { delayMs: null });
+  await start(host, 'showButton "Go", timeout: 1 s\nsay "after", instant\nshowButton "End"\nexit');
+  const presented = presentedAction(host.session.value!);
+  // The tap comes after the limit and before any wake observed it: the host observes first, in the answer's op.
+  now += 1_500;
+  const result = await answer(host, input.intents.choice(null, "button"), presented);
+  assert.deepEqual([result.kind, result.outcome?.kind], ["answered", "staleAction"]);
+  assert.deepEqual(posted.ops(), ["activateButton"]);
+  assert.deepEqual(said(host), ["after"]);
+  assert.notEqual(presentedAction(host.session.value!), presented);
+});
 
 test("a request still queued in the host at a stop is refused without effect, and the chain retires", async (context) => {
   const { bridge, host, posted } = await mount(context);
   await start(host, 'let pick = askChoice "A", "B"\nexit');
-  // The host awaits a `prepare`, so the observation waits behind it in the host.
+  // The host awaits a `prepare`, so the answer, which carries its observation, waits behind it in the host.
   const compiling = bridge.client.request("prepare", { source: scriptSource("exit") });
   const answering = answer(host, input.intents.choice(null, "button"));
   const reported: unknown[] = [];
@@ -430,7 +440,7 @@ test("a request still queued in the host at a stop is refused without effect, an
   await compiling;
   const result = await answering;
   assert.equal(result.kind, "retired");
-  assert.deepEqual(posted.ops(), ["observeInput"]);
+  assert.deepEqual(posted.ops(), ["activateButton"]);
   assert.equal(host.hostError.value, "TypeError");
   assert.equal(host.session.value?.state.status, "waiting");
 });
@@ -498,7 +508,7 @@ for (const interference of ["a replacement", "an unmount"] as const)
     else assert.deepEqual(said(host), ["replacement"]);
   });
 
-test("a blocked tab posts no answer, so its button stays; a tab opens only after the observation's reply", async (context) => {
+test("a blocked tab posts no answer, so its button stays; a tab opens before its answer is posted, which carries the observation", async (context) => {
   const { host, posted } = await mount(context);
   await start(host, 'openUrl("https://example.com")\nsay "after", instant\nexit');
   const blocked = await answer(
@@ -517,10 +527,8 @@ test("a blocked tab posts no answer, so its button stays; a tab opens only after
     }, "button"),
   );
   assert.equal(opened.kind, "answered");
-  assert.deepEqual(order, [
-    "effect after observeInput,observeInput; posted observeInput,observeInput",
-  ]);
-  assert.deepEqual(posted.ops(), ["observeInput", "observeInput", "openUrl"]);
+  assert.deepEqual(order, ["effect after ; posted "]);
+  assert.deepEqual(posted.ops(), ["openUrl"]);
 });
 
 for (const target of ["an answer", "the pacing skip"] as const)
@@ -678,12 +686,12 @@ test("a storage write is stored and acknowledged once, also when a publication s
   );
   assert.equal((await answer(host, input.intents.choice(null, "button"))).kind, "answered");
   assert.deepEqual(store.writes, ["kept"]);
-  // An input's observation, half a second later, holds the session's section when the write is stored: the
+  // The clock's observation, half a second later, holds the session's section when the write is stored: the
   // acknowledgement waits behind it, and the observation's publication still shows the write pending.
   const now = performance.now() + 500;
   context.mock.method(performance, "now", () => now);
   const before = host.session.value!;
-  const observing = answer(host, input.intents.choice(null, "button"), undefined);
+  const observing = host.observe();
   stored();
   await observing;
   assert.notEqual(host.session.value?.revision, before.revision, "the observation published");

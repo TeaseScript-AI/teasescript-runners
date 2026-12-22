@@ -222,7 +222,7 @@ export function targetCode(
 /**
  * Whether something that may change a value in place, an author call or an expression `mayChangeValue` finds, stands
  * between the current value prepared at `at` into `id` and its join. In a plan with a block, a stop counts too: a block
- * may run at a wait or right after an instruction that makes one due. For a reference no call and no block changes
+ * may run at a wait or once an instruction made one due. For a reference no call and no block changes
  * (`callFixedReferences`), neither an author call nor a stop counts.
  */
 function changesBeforeJoin(generation: Generation, at: number, id: number): boolean {

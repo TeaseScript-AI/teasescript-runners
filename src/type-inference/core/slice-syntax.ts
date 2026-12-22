@@ -30,13 +30,18 @@ import {
   staticText,
   unwrap,
 } from "../../expression-children.js";
-import { copiesPlayerProfile, sessionDeclarations } from "../../project-globals.js";
+import {
+  copiesPlayerProfile,
+  projectSpeakerNames,
+  sessionDeclarations,
+  speakerStoreTarget,
+} from "../../project-globals.js";
 import {
   BUILT_IN_VALUES,
   CORE_RUNTIME_BUILTINS,
   PLATFORM_STANDARD_LIBRARY_PRELUDE,
 } from "../../language-facts.js";
-import { PERSON_FIELDS, PLAYER, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
+import { PERSON_FIELDS, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import { SLICE_DEPTH } from "./contract-descriptors.js";
 import { ungroupedCall } from "./program-syntax.js";
 import { FORM_FIELD_PROPERTIES, isFormFieldKind } from "../../form-fields.js";
@@ -51,8 +56,8 @@ import {
   askPrefill,
   computedPrefill,
   computedImportPrefill,
+  emptyLiteralPrefill,
   importPrefill,
-  visibleLiteralText,
 } from "./slice-syntax/operand-rules.js";
 import {
   rootLevel,
@@ -64,7 +69,7 @@ import {
   unionReadRefused,
   UNION_NAMES,
   LET_UNION_NAMES,
-  numberBesideOneFamily,
+  numberBesideFamilies,
   authorCallee,
 } from "./slice-syntax/union-reads.js";
 
@@ -266,7 +271,7 @@ export function namesOnly(annotation: TypeAnnotation, root = true): boolean {
 
 /**
  * A type test's written type outside the slice: of `LET_UNION_NAMES`' unions, without a declaration's root union or
- * `numberBesideOneFamily`; one only `null` fills as a whole (`is null`, `is not null`, V30 §13) is taken, since a test
+ * `numberBesideFamilies`; one only `null` fills as a whole (`is null`, `is not null`, V30 §13) is taken, since a test
  * declares no place a value is read from (#6445).
  */
 export function testedTypeOutside(type: TypeAnnotation): TypeAnnotation | null {
@@ -431,7 +436,7 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
               true,
               context.reached.has(node),
             );
-      return written !== null && !numberBesideOneFamily(node.typeAnnotation!)
+      return written !== null && !numberBesideFamilies(node.typeAnnotation!)
         ? refuse(written.span, "this written type")
         : walk([node.initializer]);
     },
@@ -460,8 +465,6 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
           return walk([node.value]);
         case "own property":
           return refuse(node.target.span, "a store into a speaker's own property");
-        case "compound":
-          return refuse(node.span, "a compound store into a speaker's field");
         case null:
           return walk([node.target.object, node.value]);
       }
@@ -494,22 +497,18 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   continueStatement: modelled(),
   functionDeclaration: {
     row: "modelled",
-    // (its written types are the slice's as a `let`'s, a union's names `UNION_NAMES`; its parameters' defaults, then its
-    // body)
+    // (its written types are the slice's as a `let`'s, a union's names `UNION_NAMES`, its result's also of
+    // `numberBesideFamilies`'s forms, #6140; its parameters' defaults, then its body)
     visit: (node, context) => {
       for (const written of [
         ...node.parameters.map((parameter) => parameter.typeAnnotation),
         node.returnTypeAnnotation,
       ]) {
+        const result = written === node.returnTypeAnnotation;
         const outside =
-          written === null
+          written === null || (result && numberBesideFamilies(written))
             ? null
-            : annotationOutside(
-                written,
-                UNION_NAMES,
-                written === node.returnTypeAnnotation,
-                context.reached.has(node),
-              );
+            : annotationOutside(written, UNION_NAMES, result, context.reached.has(node));
         if (outside !== null) return refuse(outside.span, "this written type");
       }
       return walk([...node.parameters.map((parameter) => parameter.defaultValue), node.body]);
@@ -586,13 +585,13 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   rangeExpression: modelled((node) => expressionChildren(node)),
   interactionExpression: {
     row: "modelled",
-    // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits, an `askBooleans`' lists and an `askForm`'s
-    // fields as their checks admit; its parts in evaluation order, `askParts`: options, presentation, question, `hint:`
-    // and `prefill:` as written, or the named arguments; `as` names its speaker by an identifier, not walked)
+    // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits and an `askForm`'s fields as their check
+    // admits; its parts in evaluation order, `askParts`: options, presentation, question, `hint:` and `prefill:` as
+    // written, or the named arguments; `as` names its speaker by an identifier, not walked)
     visit: (node) =>
       !SLICE_ASKS.has(node.interactionKind) || !askPrefillAdmitted(node)
         ? refuse(node.span, "this ask")
-        : (booleansLengthRefusal(node) ?? formRefusal(node) ?? walk([...askParts(node)])),
+        : (formRefusal(node) ?? walk([...askParts(node)])),
   },
   // (a say value's operands as the statement's; its value, the message handle, the analysis takes only where the route
   // answers it, `HANDLE_POSITIONS`)
@@ -635,14 +634,9 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   },
 };
 
-/** The speakers' names of a project: `player` and each one it declares, wherever (V30 §37, `sessionDeclarations`). */
+/** The speakers' names of a project: `player` and each one it declares, wherever (V30 §37). */
 export function speakerNames(files: readonly CoreFile[]): ReadonlySet<string> {
-  return new Set([
-    PLAYER,
-    ...sessionDeclarations(files.map(({ program }) => program)).flatMap(({ declaration }) =>
-      declaration.kind === "speakerDeclaration" ? [declaration.name.name] : [],
-    ),
-  ]);
+  return projectSpeakerNames(files.map(({ program }) => program));
 }
 
 /**
@@ -658,20 +652,18 @@ function globalNames(files: readonly CoreFile[]): ReadonlySet<string> {
 }
 
 /**
- * A store through a speaker's name as written (#2819): `field`, `=` into a built-in field, judged by its domain;
- * `own property`; `compound` into a built-in field; `null` otherwise (a receiver in parentheses too), which the row
- * walks. The gate publishes a `speakerField` operand diagnostic only of a `field` store (`outsideAnswers`). No variable
- * or parameter bears a speaker's name: today's checker refuses that first, TSV001.
+ * A store through a speaker's name, in parentheses too (`speakerStoreTarget`, #2819): `field`, into a built-in field,
+ * `=` or compound, judged by its domain; `own property`; `null` otherwise, which the row walks. The gate publishes a
+ * `speakerField` operand diagnostic only of a `field` store (`outsideAnswers`). No variable or parameter bears a
+ * speaker's name: today's checker refuses that first, TSV001.
  */
 export function speakerStore(
   store: AssignmentStatement,
   speakers: ReadonlySet<string>,
-): "field" | "own property" | "compound" | null {
-  if (store.target.kind !== "propertyAccessExpression") return null;
-  const { object, property } = store.target;
-  if (object.kind !== "identifier" || !speakers.has(object.name)) return null;
-  if (!SPEAKER_FIELD_DOMAINS.has(property.name)) return "own property";
-  return store.operator === "=" ? "field" : "compound";
+): "field" | "own property" | null {
+  const target = speakerStoreTarget(store, speakers);
+  if (target === null) return null;
+  return SPEAKER_FIELD_DOMAINS.has(target.property.name) ? "field" : "own property";
 }
 
 /**
@@ -915,8 +907,8 @@ const SLICE_ASKS: ReadonlySet<InteractionExpression["interactionKind"]> = new Se
 
 /**
  * The prefills of an ask the slice holds (V30 §19, §20): none, any on `askChoice` or `askBooleans` (judged at its
- * position), a computed one of `PREFILL_RULES` (`computedPrefill`), or a scalar literal the request takes as written.
- * Held: but on `askPassword`, a literal `null` or blank text, V30's warning (#5696); any other literal, and any prefill
+ * position), a computed one of `PREFILL_RULES` (`computedPrefill`), a literal `null` or blank text, which warns
+ * (`emptyLiteralPrefill`), or a scalar literal the request takes as written. Held: any other literal, and any prefill
  * on `askPassword`, V30's error (TSV039, TSV043).
  */
 function askPrefillAdmitted(ask: InteractionExpression): boolean {
@@ -926,11 +918,11 @@ function askPrefillAdmitted(ask: InteractionExpression): boolean {
   if (written === null || ask.interactionKind === "booleans" || ask.interactionKind === "choice")
     return true;
   if (ask.interactionKind === "password") return false;
-  if (computedPrefill(ask) !== null) return true;
+  if (computedPrefill(ask) !== null || emptyLiteralPrefill(ask) !== null) return true;
   const prefill = unwrapped(written);
   switch (prefill.kind) {
     case "stringLiteral":
-      return ask.interactionKind === "text" && visibleLiteralText(prefill);
+      return ask.interactionKind === "text";
     case "numberLiteral":
       return (
         ask.interactionKind === "number" ||
@@ -946,38 +938,19 @@ function askPrefillAdmitted(ask: InteractionExpression): boolean {
 }
 
 /**
- * `importText`'s prefill, held as `askText`'s (`askPrefillAdmitted`, V30 §31): none, a computed one, or literal text
- * with a non-whitespace character.
+ * `importText`'s prefill, held as `askText`'s (`askPrefillAdmitted`, V30 §31): none, a computed one, a literal `null`
+ * or blank text, which warns (`emptyLiteralPrefill`), or literal text.
  */
 function importPrefillAdmitted(node: ImportTextExpression): boolean {
   const written = importPrefill(node);
-  if (written === null || computedImportPrefill(node) !== null) return true;
-  const prefill = unwrapped(written);
-  return prefill.kind === "stringLiteral" && visibleLiteralText(prefill);
-}
-
-/**
- * An `askBooleans` whose lists, written in place, have lengths it does not take (V30 §20: one non-zero length), refused
- * at the list: `texts:` when it is empty, else `prefill:` when empty or of another length; `null` for any other ask.
- */
-function booleansLengthRefusal(ask: InteractionExpression): Visit | null {
-  if (ask.interactionKind !== "booleans") return null;
-  const list = (name: string) => {
-    const value = ask.formArguments.find((argument) => argument.name.name === name)?.value;
-    const written = value === undefined ? undefined : unwrapped(value);
-    return written?.kind === "listLiteral" ? written : null;
-  };
-  const texts = list("texts");
-  const prefill = list("prefill");
-  if (texts !== null && texts.elements.length === 0)
-    return refuse(texts.span, "this list, of a length askBooleans does not take");
   if (
-    prefill !== null &&
-    (prefill.elements.length === 0 ||
-      (texts !== null && prefill.elements.length !== texts.elements.length))
+    written === null ||
+    computedImportPrefill(node) !== null ||
+    emptyLiteralPrefill(node) !== null
   )
-    return refuse(prefill.span, "this list, of a length askBooleans does not take");
-  return null;
+    return true;
+  const prefill = unwrapped(written);
+  return prefill.kind === "stringLiteral";
 }
 
 /**

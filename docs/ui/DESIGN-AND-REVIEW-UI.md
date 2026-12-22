@@ -40,13 +40,14 @@ that thinking, not its aim (owner, 2026-12-02). They are well known and likely i
 the guide names them and their question rather than copying them. Where a source's familiarity is in doubt, ask a fresh
 model what it knows without looking it up and check its answer against the source (owner, 2026-12-04).
 
-**Which perspectives apply.** Start with the person, the task they must finish and what getting it wrong costs. For a
-changed interaction, use Nielsen. Add a perspective when it judges a distinct consequence of the change, such
-as a false comparison, an accidental disclosure or a blocked keyboard task. For a purely visual change, start with the
-visual or accessibility role it changes. For work no row names, such as an admin page, a profile or a statistics page,
-use the people or schools whose vision fits that work, in the table or not, and name what each judges. Judge each
-perspective on the flow under review, built or before the build the prototype or the design, including the changed
-states that bear on it.
+**Which perspectives apply.** Start with the person, the task they must finish and what getting it wrong costs. A player
+is the average Facebook or Instagram user, not a developer: a design made for another audience, such as T3 Code's, can
+be the basis, but adapt it to ours instead of copying it one to one (owner, 2026-12-16). For a changed interaction, use
+Nielsen. Add a perspective when it judges a distinct consequence of the change, such as a false comparison, an
+accidental disclosure or a blocked keyboard task. For a purely visual change, start with the visual or accessibility
+role it changes. For work no row names, such as an admin page, a profile or a statistics page, use the people or schools
+whose vision fits that work, in the table or not, and name what each judges. Judge each perspective on the flow under
+review, built or before the build the prototype or the design, including the changed states that bear on it.
 
 **Jobs on an expert screen.** On an expert screen, such as Debug in use, judge repeat work by its own task: a first-use
 view alone can favour removing state, controls or shortcuts that experts need, as Final Cut Pro X's 2011 redesign showed
@@ -160,6 +161,12 @@ A surface's approved appearance and behavior govern its own components.
 
 ## Supported sizes and capability
 
+TeaseScript is not built for a phone: "Het is gewoon een website die werkt op desktop en telefoon … Dit moet gewoon op
+ieder scherm goed werken. En we hebben toevallig een telefoon waar je kunt testen." ("It is simply a website that works
+on desktop and phone … This simply has to work well on every screen. And we happen to have a phone you can test on.")
+Desktop, tablet and all kinds of phones (owner, 2026-12-21). The test phone is the device there is to test on, not the
+device the product is made for.
+
 Every device with a browser and a screen at or above the minimum works well, whatever its input: touch, mouse and
 keyboard, pen, or tablet-like use. A device's or a browser's strength is used where it exists, while the same Tease
 stays acceptable elsewhere. This is decided by capability, such as the space and the input, never by detecting a
@@ -179,6 +186,18 @@ They are the smallest mainstream screens, about 95 % of internet users; raising 
 double the share left out. Like a game's minimum requirements, they may rise. Where review shows that 280 px is too
 little, it may advise raising it, weighed against the devices players have. Nothing smaller is a test case. The extra
 room of larger screens is used; not everything is designed for the smallest one.
+
+**Storage.** Enough free browser storage is a minimum requirement, like the minimum screen size (owner, 2026-12-08,
+[87535 on #5653](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5653#issuecomment-87535)).
+When storage is full or the browser refuses it, the Playroom builds no complex workaround for a full disk and tests
+nothing below the requirement but the message itself (2026-12-08). On 2026-12-21 he added
+([140607 on #7708](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7708#issuecomment-140607)):
+"We hebben gewoon een eis dat er altijd wat ruimte beschikbaar is voor onze playroom." ("We simply have a requirement
+that some room is always available for our Playroom.") The Playroom only says that storage is full: "Je mag alleen
+melden dat de opslag vol is." ("You may only report that the storage is full.") Its own leftovers it does clear, after
+a Tease is played or when the next one opens: "Of je moet gewoon wel ons eigen rotzooi opruimen" ("Or you just have to
+clean up our own mess"). Where the message is still missing:
+[#6046](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/6046).
 
 These sizes hold at the browser's default text size (100 %, 16 px), for which the design is made: 100 % at these sizes
 is the goal. At larger text, such as 125 or 150 %, a screen that still looks good, or at least practical, is welcome,
@@ -224,6 +243,12 @@ may add shortcuts shown with their commands, leaving the browser's and the syste
 
 The touch experience is not carried one to one to the desktop, where swiping and drag handles work badly: each form is
 designed for touch and for mouse and keyboard, and a design shows both (owner, 2026-12-02).
+
+**A tap is meant** (owner, 2026-12-21): "Ga ervan uit dat wanneer iemand op het scherm tikt, de bedoeling is dat die op
+het scherm tikt." ("Assume that when someone taps the screen, they meant to tap the screen.") He said it of a guard
+against a quick second tap, which lands but solved a problem nobody had. So a guard against a person's own input is
+built for a fault a person has met, not for one that can only be constructed (the runtime and Playroom coordinator's
+reading of his intent in [Filling builder places](../ORCHESTRATION.md#filling-builder-places)).
 
 Detect features, not browsers, with `@supports` or an API check, and handle a refusal, a denial or a cancel: offer
 native Share and keep a copyable link; offer fullscreen with an exit and keep normal use if the request fails. When a
@@ -282,12 +307,18 @@ Between two equally good designs, the better-performing one wins. A much better 
 cannot be optimized loses to a slightly lesser one that is still very good. Efficiency must not overshoot into a worse
 experience (owner, 2026-12-04). Check the person's task again after an optimization.
 
-**Input to output without waiting.** A person's input shows its effect as fast as possible. The goal is the next frame
-(about 16 ms), in the Playroom when the script asks for no delay; an animation should start within it, not finish. This
-is a goal, not a requirement, on every surface: missing it is no reason for a review round. Keep work that need not be
-between input and output, such as storage, checks and maintenance, off that path, in parallel or while the interface
+**Input to output without waiting.** A person's input shows its effect as fast as possible. The goal is that our own
+code costs no extra frame, in the Playroom when the script asks for no delay; for an animation that counts for its
+start, not its end. So count frames of latency, not 16 ms from tap to screen: the touchscreen, the phone and the browser
+take longer than that even when our code takes no time, and the owner expects about 30 ms to be reachable (2026-12-19).
+This is a goal, not a requirement, on every surface: missing it is no reason for a review round. Keep work that need not
+be between input and output, such as storage, checks and maintenance, off that path, in parallel or while the interface
 waits, where practical. Work that must run in sequence to stay correct, for example to avoid race conditions, stays in
-sequence (owner, 2026-12-04).
+sequence (owner, 2026-12-04). A gain on that path of less than a frame counts too: "ik wil goede performance dus een
+halve frame is ook goed" ("I want good performance, so half a frame is good too"; owner, 2026-12-21). Read a gain after
+a tap at the reply row's frame callback, counted from when the page handles the tap's release, against `main` in the
+same sitting: a row that enters the page sooner and then waits for the same style work has saved nothing (the runtime
+and Playroom coordinator's measure, 2026-12-21).
 
 **No pointless work in the Playroom.** Useful work is done; pointless work is not. Useful work done once is not done
 again while its result still holds, because the second and third time are pointless: the Playroom once took about
@@ -315,8 +346,8 @@ power with twenty CSS timers updating 60 times a second, and a later SVG design 
 **Performance in a UI pull request, a trial.** Its body carries one fixed scenario of the touched surface, such as Start
 of a pinned Tease in the Playroom, with a row for each figure the change can affect (transfer, requests, time to the
 result, query cost) and columns for `main`, the pull request, the delta and a dated reference, measured the same way on
-both. It has no ceilings and no bot until the trial has shown sensible budgets, and the 16 ms goal is no budget (owner,
-2026-12-04).
+both. It has no ceilings and no bot until the trial has shown sensible budgets, and the goal of no extra frame is no
+budget (owner, 2026-12-04).
 
 ## Writing
 
@@ -332,12 +363,16 @@ replaces or loses (owner, 2026-12-10).
 - Explain a setting by what changes when it is on, who sees the change, and what it keeps, where the label and its
   options leave those unclear; show a visual change in place where words cannot. A switch or checkbox names what
   happens when it is on, never a negative such as "Disable hints".
+- Help that a creator opens for something advanced is written for a beginner who has never programmed: first the idea in
+  everyday words, then why the feature exists and what it does, then what each control does. In the Random draw dialog,
+  for someone who debugs a script for the first time, three sentences were too short (owner, 2026-12-19).
 - Present tense for a current state, past tense for a finished event, a verb on a control that acts. One meaning per
   verb across the product: **Delete** removes for good, **Remove** takes out of a list or a link, **Clear** empties
   stored values, **Cancel** stops an action, **Close** shuts a dialog or panel.
 - Ordinary words, short active sentences, sentence case, a calm and direct tone; say a thing once. In prose, whole
   sentences that address the reader as you and your, with everyday contractions (can't, won't, you'll), no filler such
-  as "Please", "Successfully" or "Note:", and numbers as digits (3 values); read it aloud.
+  as "Please", "Successfully" or "Note:", no bold words in the middle of a text, which read as AI slop (owner,
+  2026-12-19), and numbers as digits (3 values); read it aloud.
 - Write a screen's heading, body, button labels and feedback together, with what a screen reader announces. Show a
   message only when there is something to know or do, where it is needed. In instructions, name a control the reader
   still has to find.
@@ -484,11 +519,15 @@ messages, including those only a screen reader hears: the words, when each comes
 doubtful screens or messages go to the owner with that list (owner, 2026-12-06).
 
 Every revision of a design the owner judges comes with the links of a working prototype he can try himself and with
-labelled contact sheets that show every variant at least once (the phone, the keyboard up, the dark theme, each state
-that changes the layout, the laptop, the desktop, and the compared options side by side), so that he sees the whole at a
-glance; trying it finds what no picture shows (owner, 2026-12-02). Two recordings shown side by side run in sync, from
-the same input and at the same speed, so that a difference he sees is the product's and not the recording's (owner,
-2026-12-18).
+a small set of labelled pictures that shows every variant, the compared options side by side; it need not show every
+combination: the phone in light and the desktop in dark, for example, already show both sizes and both themes. It says
+when there are more pictures. Trying it finds what no picture shows (owner, 2026-12-02, 2026-12-08). Two recordings
+shown side by side run in sync, from the same input and at the same speed, so that a difference he sees is the product's
+and not the recording's (owner, 2026-12-18). To judge whether something moves well, the owner gets a recording of the
+variations, one movement at a time, long enough to look at, at normal speed and slowed down: four at once could not be
+judged. With it comes something to try by hand that suits the case, such as #7425's page, where one picks the version
+and the screen, plays it slower and moves through it with a finger; the two strengthen each other. The link to try it
+stands at the top (owner, 2026-12-19, 2026-12-20).
 
 How a new design reaches him. These are means to his intent in [the workflow](../DEVELOPMENT-WORKFLOW.md#normal-flow);
 the coordinators change them where another way serves it better (owner, 2026-12-19):
@@ -518,7 +557,7 @@ On a surface with an approved design, start from it and reuse its patterns and c
 
 For design work where the owner's taste decides, such as a screen, a piece of UI or an animation, a maker builds a working prototype and spars about it with a partner, before the owner looks at it and before production. The partner takes the owner's role: it looks at the work as the relevant visionaries would, drawing on all it knows of their work, not only the one question the UI guide gives each (it reads the guide's perspectives and his decisions for that screen before it starts, and asks itself, for instance, whether Jobs would find this beautiful), and judges the whole and each element, so a good whole does not carry a weak element. The lenses give it the right mindset; they are not there to produce a report. The maker thinks through the same perspectives while it builds, not only when the partner asks. The partner also opens the running prototype itself, uses it as a player would, tries things out and looks for anything odd, and talks from that feeling; pictures the maker sends help, but looking at them and answering is a review, not sparring, because pictures show what the maker chose to show and a player meets everything else (owner, 2026-12-19).
 
-They start broad. First they look at what already exists for this kind of thing: how well-made apps and design systems solve it (for a message's motion, for instance, Telegram, iMessage and Material Design), as inspiration and as a yardstick. From that and their own ideas the maker quickly makes several rough mocks, so different that each shows another direction; the partner picks two or three worth trying, asks for more if none convinces it, or adds ideas of its own ("try one where ..."). Only those few are worked out further, each as a quick working version, so they can feel how it moves and responds; together they choose one to work out as the prototype the owner sees. The few working versions go to him too, in his demo beside the finished one, so he sees what else was tried. For a small touch, such as a word or a colour, this step is not needed.
+They start broad. First they look at what already exists for this kind of thing: how well-made apps and design systems solve it (for a message's motion, for instance, Telegram, iMessage and Material Design), as inspiration and as a yardstick. From that and their own ideas the maker quickly makes several rough mocks, so different that each shows another direction; the partner picks two or three worth trying, asks for more if none convinces it, or adds ideas of its own ("try one where ..."). Only those few are worked out further, each as a quick working version, so they can feel how it moves and responds; together they choose one to work out as the prototype the owner sees. The few working versions go to him too, in his demo with the finished one, so he sees what else was tried. For a small touch, such as a word or a colour, this step is not needed.
 
 Sparring is a conversation: short messages back and forth about what one sees, what feels wrong and what could work instead, a little longer when the intent needs it. For example, the maker asked "Any objection in one or two sentences?", and the partner answered in two: no objection, but painting the press at once flashes the button when a scroll starts on it, so clear it when the touch is cancelled. The partner is free in how it spars. A grade is fine, but not a table of every element, perspective and grade each time, and not the long report of a final review or audit. So brief it as a sparring partner, not as a reviewer with a review to deliver. Both look at the same working prototype, push back with arguments and try real alternatives. Each says when the other's way of working does not suit it, and together they find one that suits both.
 
@@ -546,7 +585,7 @@ compare a familiar composition with one deliberate choice of hierarchy, typograp
 the product, and name the improvement that would justify keeping it. Keep familiar controls, access to the task, a
 stable layout and recovery. Ask which part of the composition comes from the real Tease, community or creator workflow,
 and whether it keeps its identity without decorative gradients, glows and stock art. Do not trade one fashionable
-default for another merely to look distinctive. The owner judges the result through the prototype and contact sheets of
+default for another merely to look distinctive. The owner judges the result through the prototype and pictures of
 [Design from the function](#design-from-the-function).
 
 ## Creator experience
@@ -564,12 +603,14 @@ exact cause, with Victor's and the Whyline's questions in [Perspectives and scor
 The UI work bullet in [Self-review and assigned review](../review-and-audit/IMPLEMENTATION-AND-REVIEW.md#self-review-and-assigned-review)
 sets who reviews and when. The reviewer exercises the task and its changed states in the built flow, or before the
 build in the prototype or the design, at the supported sizes and inputs the change touches, and has pictures of the real
-page, or of the prototype or the design. The reviewer first lays the pictures beside the design the owner approved
-for that screen and says whether it is still that design. Only after that does it give scores (owner, 2026-12-19). It
-scores the change as a whole and each screen, dialog or feature on its own ([Scores](#perspectives-and-scores)).
-Findings follow the normal finding classes.
-An existing screen or text is judged as a new one would be: being on `main` does not make it right, and what looks
-wrong is reported (owner, 2026-12-07).
+page, or of the prototype or the design. Where the change moves something, the reviewer also
+[records it in use](../testing/VERIFY-PLAYROOM-AND-BRIDGE.md#local-browser-smoke-and-future-host-e2e-gate) and watches
+that as a video, or has a model watch it that can: pictures and single frames do not show whether it moves well (owner,
+2026-12-16, 2026-12-18, 2026-12-19). Where that failed, the review says what was tried. The reviewer first lays the
+pictures beside the design the owner approved for that screen and says whether it is still that design. Only after that
+does it give scores (owner, 2026-12-19). It scores the change as a whole and each screen, dialog or feature on its own
+([Scores](#perspectives-and-scores)). Findings follow the normal finding classes. An existing screen or text is judged
+as a new one would be: being on `main` does not make it right, and what looks wrong is reported (owner, 2026-12-07).
 
 The review follows the person's whole journey through the changed flow, from where it starts through completion or
 recovery, across the screens that already exist, and uses each working control on the way to check that it does what

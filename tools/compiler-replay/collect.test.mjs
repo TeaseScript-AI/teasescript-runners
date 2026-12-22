@@ -37,16 +37,47 @@ import {
 } from "./test-fixtures.mjs";
 
 test("collect: every shard ran and nothing differs is equal; a shard with no summary is not run, never equal", () => {
+  // (three set shards given a record of the base: two read it, one could not, `base-record.mjs`)
+  const read = (i) =>
+    ({ 0: { job: "j", side: "head" }, 1: { job: "j", side: "head" }, 2: { refused: "why" } })[i];
+  const based = results("p", (i) => (i < 3 ? { set: { header: { read: read(i) } } } : {}));
   const equal = results("p", () => ({}));
   const missing = results("p", (i) => (i === 5 ? { area: { ran: false } } : {}));
   try {
     assert.deepEqual(verdict(report("p", equal)), { status: 0, reasons: [] });
+    assert.equal(report("p", equal).set.bases, undefined);
+    assert.deepEqual(verdict(report("p", based)), { status: 0, reasons: [] });
+    const { stdout } = spawnSync(process.execPath, [tool, "collect", "p", "--results", based], {
+      encoding: "utf8",
+    });
+    assert.match(
+      stdout,
+      /^set shard 0\/16's base: read from j, its head\n.*1\/16.*\nset shard 2\/16's base: why$/mu,
+    );
     const { status, reasons } = verdict(report("p", missing));
     assert.equal(status, 3);
     assert.deepEqual(reasons, ["rings: incomplete: slots missing 5/16; 2 places missing"]);
   } finally {
     rmSync(equal, { recursive: true, force: true });
     rmSync(missing, { recursive: true, force: true });
+    rmSync(based, { recursive: true, force: true });
+  }
+});
+
+test("collect says first that a replay's areas come from two finished stores, and which (--computed)", () => {
+  const computed = { base: "a".repeat(40), head: "b".repeat(40) };
+  const root = results("p", () => ({ area: { header: { computed } } }));
+  try {
+    const printed = spawnSync(process.execPath, [tool, "collect", "p", "--results", root], {
+      encoding: "utf8",
+    });
+    assert.equal(printed.status, 0, printed.stderr);
+    assert.equal(
+      printed.stdout.split("\n")[0],
+      `areas compared from two finished stores, no source run again: base ${computed.base}, head ${computed.head}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

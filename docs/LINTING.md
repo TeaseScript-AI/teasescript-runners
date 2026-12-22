@@ -123,7 +123,7 @@ or a class's, its name bare, quoted or a string in brackets). Of a title or valu
 template's text (not its `${}` expressions), either side of a `+`, parentheses, what TypeScript erases (an `as` or
 angle-bracket assertion, `satisfies`, a non-null assertion) and an arrow function's expression body, with escapes
 resolved; a variable, a call or a helper's result is not read. The names `V30`, `V8` and `RE2` are no glossary labels.
-An issue-rule citation such as `#1072 R26` is not a glossary label. Review references do not exempt adjacent labels.
+An issue-rule citation such as `#2417 R26` is not a glossary label. Review references do not exempt adjacent labels.
 Other comments, strings and code are not read for glossary labels, and a row proves the label is defined, not that
 the text uses it in that sense.
 
@@ -141,7 +141,7 @@ The check knows Codex, Astra, Sol, Fable and Opus; add a new reviewer name to `R
 A plan reference the repository does not hold is refused in the same places, wherever it stands: `session split
 S2`, `HEAD 0`, an owner question's answer such as `Q1 B` (its letter alone; `Q1 Budget` passes), or a step named by a
 letter and a number after an issue or after `slice`, `stage`, `step`, `decision` or `limit` (`#1963 L4`, `decision D7`;
-an issue's rule such as `#1072 R26` passes). Say what the line relies on instead; a sentence that means something else
+an issue's rule such as `#2417 R26` passes). Say what the line relies on instead; a sentence that means something else
 is reworded.
 `comment-citations.json` holds each file's exact counts in comments of its other forms (a
 bare `r4.N`, read as the revision rule reads it, and the record's name with another id), which may only fall.
@@ -154,7 +154,7 @@ bare `r4.N`, read as the revision rule reads it, and the record's name with anot
 a change adds or edits: `--base REV` reads those against the merge base of `HEAD` and `REV`, uncommitted and untracked
 files included; `--all` reads every comment. It reads comments through `ts-morph`, so it needs an install: in a worktree
 without `node_modules`, run `install-worktree` (on the LXC) or `pnpm install --frozen-lockfile`. It needs a base, so `pnpm run lint` does not run it: `check-changed` runs it
-against its merge base, and CI's `check-3` against a pull request's base. Once the sweeps of the existing comments are
+against its merge base, and CI's `check-2` against a pull request's base. Once the sweeps of the existing comments are
 done and `--all` refuses nothing, it reads every comment.
 
 With `--base` it also reads, by the same cases, the comments of each unit the change touches, the cleanup
@@ -230,6 +230,9 @@ declares or reads: it proves only that the name exists somewhere, not that it na
 `pnpm run check:em-dashes` (`tools/repository-checks/em-dashes.mjs`, in `check:pretest`) refuses each line that holds an
 em dash (U+2014) in every text file Git lists: product text, comments and documents. Its message: "No em dashes. Use a
 period, comma, colon, or parentheses instead." A test that needs the character as data writes it as an escape (`\u2014`).
+It also refuses a path in a person's home folder (`/home/…`, `C:\Users\…`), since the files are published and it
+holds a name: write `~/`, or `homedir()` in code. The tool's `HOME` lists the made-up names a test or an example may
+use. A pull request's body, which the tool is given by an absolute path, may hold such a path.
 
 ## Type evidence
 
@@ -252,10 +255,10 @@ bypass ordinary typed property access or invocation. Type inference is the excep
 
 `tools/oxlint/type-core/check-retained-state.mjs` holds the code side of the frozen retained-state regime (docs/TESTING.md,
 "Frozen retained state"), which catches a write to retained state that the type core makes by ordinary code, across
-runs, in test mode; it does not claim to resist code written to get around it (#1072 R33).
+runs, in test mode; it does not claim to resist code written to get around it (#2417 R33).
 
 Its widest rule closes the meta-object layer: in every file of `src/type-inference/`, the core files its other lines
-leave out included, a property changes only by assignment or by a kind's own method (#1072 R30, R34). Refused there:
+leave out included, a property changes only by assignment or by a kind's own method (#2417 R30, R34). Refused there:
 
 - `Object`, but as `Object.freeze`, `hasOwn`, `keys`, `values`, `entries`, `fromEntries`, `assign` or `is`: another
   member, an alias (`const O = Object`) and a computed member (`Object[name]`) are refused;
@@ -269,23 +272,23 @@ The retained API's own folder (`core/retained/`), which makes the makers' copy, 
 
 The check reads the program `tsconfig.json` defines: each file of `src/type-inference/` and `tests/helpers/` it compiles,
 a module reached only through another included. A `Retained` call is the one the checker resolves to the API's
-declaration, however it is spelled (#1072 Amendment 4). Its other lines:
+declaration, however it is spelled (#2417 Amendment 4). Its other lines:
 
 - a native `Map`, `Set`, `WeakMap` or `WeakSet`, found by the constructor the checker resolves, is not kept where the
   instrument cannot reach it (a class field, a module's mutable variable, a parameter property);
 - a private field is `readonly` and either made by a maker or given by its class's `hidden` (`Retained.owner`, or
   `Retained.programPart` in the program's own files);
-- a `Retained.closure` registration stands right below its comment naming what the function captures (#1072 R26);
-- a `catch` handles only type inference's own errors, and a `finally` completes normally (#1072 R60). Each `instanceof`
+- a `Retained.closure` registration stands right below its comment naming what the function captures (#2417 R26);
+- a `catch` handles only type inference's own errors, and a `finally` completes normally (#2417 R60). Each `instanceof`
   test of a `catch` binding names a class declared under `src/type-inference/` that extends `Error` directly. The block
   ends in `throw <binding>`, or returns, yields, breaks, continues or throws another error only inside such a test's
-  consequent or after a top-level guard `if (!(<binding> instanceof C …)) throw <binding>;` (#1072 R67: a consumer that
+  consequent or after a top-level guard `if (!(<binding> instanceof C …)) throw <binding>;` (#2417 R67: a consumer that
   stops at a `yield` closes the generator before its rethrow). A `finally` holds no `yield`, `return`, `break`,
   `continue` or `throw`. The solver's step catch and the budget's forward their error, as `yield*` does, and are listed
   by name. So V8's error at a write to frozen data is never handled in type inference while it leaves as the pending
   error; a later error can replace it, which no line here sees (R68; docs/TESTING.md, "Frozen retained state", what is
   not covered). The instrument's own refusals are counted where they are raised;
-- an `accessor` field is refused (#1072 R67): its value sits in a private slot that neither the private-field line nor
+- an `accessor` field is refused (#2417 R67): its value sits in a private slot that neither the private-field line nor
   the instrument's lock of an owner sees.
 
 What these reach (a descriptor, a prototype, an integrity level, a deletion) could change a locked owner's field or a
@@ -311,7 +314,7 @@ Walk with an explicit work list instead, or name what bounds the depth on a `// 
 the function's declaration (a `const` holding an arrow, an overload's implementation). A limit id the line begins with
 must be a row of `docs/RESOURCE-LIMITS.md` (`compiler.core-read-depth`); other words are review's to judge. A `// DEPTH:`
 line anywhere else is refused. A marked function breaks the cycles through it, not another cycle beside it. Recursion
-with no bound found on `main` is in the check's `FILED` list (#3074); an entry is refused once its
+with no bound found on `main` is in the check's `FILED` list (#3513); an entry is refused once its
 function stops recursing or has a `DEPTH:` line.
 
 It cannot see, and review covers: recursion between two roots (two functions or methods that call each other, such as

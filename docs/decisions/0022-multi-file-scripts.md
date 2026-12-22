@@ -60,7 +60,10 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    the file's top level, in a function that a call which can run reaches, or in a block started where code can run. A
    call in such a statement counts, even in an operand that a constant `and` or `or` skips, or in a parameter default
    that every call supplies. Globals and speakers are not variables of a file: they have their values from the start of
-   the session (§6). Other early uses, such as in a function called before the `let`, are runtime errors when they run;
+   the session (§6).
+   ([ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
+   rule is for `global speaker`, and a `let speaker` lives as any `let`.)
+   Other early uses, such as in a function called before the `let`, are runtime errors when they run;
    a use the compiler can prove runs before the `let` is a compile error.
 5. A `global function` is callable from every file, without an import:
 
@@ -78,11 +81,16 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    the label belongs in a file of its own, which the function may `goto`, or in a function that does the work and
    returns.
 
-6. Speakers are always global: `speaker vera { … }`, declared anywhere in any file, is known in every file and is set up
-   at session start under the rules for globals (§6). There is no `global speaker`. `speaker vera`, which sets the
-   default speaker, stays an ordinary statement.
+6. `global speaker vera { … }`, declared anywhere in any file, is known in every file and is set up at session start under
+   the rules for globals (§6). The older bare `speaker vera { … }` means the same. `speaker vera`, which sets the default
+   speaker, stays an ordinary statement.
+   [ADR 0032](0032-speakers-as-objects.md) decision 2 brought `global speaker`. Its decisions 2 and 3 replace the bare
+   declaration and the statement that sets the default speaker when #7203 builds them; a `let speaker` lives as any
+   `let`.
 7. Globals, global functions, and speakers are unique across the project. A regular function, `let`, parameter, or
    host-provided global with the same name anywhere is a compile error.
+   [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
+   rule is for `global speaker`, and a `let speaker` lives as any `let`.
 
 ### 4. Endings
 
@@ -94,6 +102,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    message. Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
    declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own,
    so it needs no ending; a `goto` into such a file is a compile error.
+   [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
+   rule is for `global speaker`, and a `let speaker` lives as any `let`.
    The compiler follows the statements, with constant conditions, loops that certainly run once or never,
    `while true`, and branches that all end; a call counts as returning, also of a function that always ends the
    session, so the ending after such a call is still written out.
@@ -130,6 +140,8 @@ global level = load "level", default: 1
 3. Globals and speakers are initialized once at session start, before the story runs, in a deterministic order:
    `main.tease` first, then the other files in path order, each in source order. An initializer that reads a global
    initialized after it is a compile error.
+   [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
+   rule is for `global speaker`, and a `let speaker` lives as any `let`.
 4. Initializers, including speaker properties, may use literals, earlier globals, side-effect-free operators, and
    `load … , default:`; a `script(...)` reference counts as a literal, with arguments under the same rules. They may
    not use local values, interactions, other calls, or random numbers, including the random element that `.random` or
@@ -137,6 +149,7 @@ global level = load "level", default: 1
    `global level: integer = hostLevel`, with the usual warning for outside data and a check against the global's type
    when the session starts (owner decision, 2026-12-07, #5938). Nested and lazy parts, such as a `load` default, follow
    the same rules.
+   [ADR 0032](0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
 
 5. With `default:`, the global gets the `default:` value at session start, and the declaration assigns its initializer,
    which may be any expression, each time it runs:

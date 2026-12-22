@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { STATUS, compare, malformedBaseline } from "./compare.mjs";
+import { STATUS, compare, malformedBaseline, renewedFigures } from "./compare.mjs";
 
 // Margins of half a frame, as the first baseline's: choice effect's limit 120 + 8.3 = 128.3, photo effect's 218.3.
 const HALF = 8.3;
@@ -86,4 +86,23 @@ test("a baseline without a kind of the fixture, with another, or without a figur
     /choice\.effect\.margin/u,
   );
   assert.deepEqual(STATUS, { within: 0, above: 3, "browser-changed": 4, failed: 5 });
+});
+
+test("a renewed baseline only goes down: a figure whose median or limit would rise keeps its earlier commit's", () => {
+  // The choice effect's sittings read 100, 102 and 101, each the median of its plays.
+  const sittings = [[90, 100, 130], [102], [101, 99, 103]].map((plays, sitting) =>
+    plays.map((choice) => played(choice, [180, 200, 209][sitting])),
+  );
+  const figures = renewedFigures(BASELINE, sittings, HALF);
+  assert.deepEqual(figures.choice.effect, { median: 101, spread: 2, margin: HALF });
+  // Its median falls to 200, its limit would rise to 229.
+  assert.deepEqual(figures.photo.effect, { median: 210, margin: HALF, keptFrom: BASELINE.commit });
+  // Renewed again from a later commit: a kept figure still names its first, and one whose median would rise from 100 to
+  // 101 stays, though its limit would fall from 120.
+  const later = { ...BASELINE, commit: "1".repeat(40), figures };
+  figures.choice.effect = { median: 100, margin: 20 };
+  assert.deepEqual(renewedFigures(later, sittings, HALF), {
+    ...figures,
+    choice: { ...figures.choice, effect: { ...figures.choice.effect, keptFrom: later.commit } },
+  });
 });

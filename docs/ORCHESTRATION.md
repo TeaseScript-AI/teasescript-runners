@@ -3,7 +3,8 @@
 Practical guidance on the coordinator's role ([Roles](DEVELOPMENT-WORKFLOW.md#roles)) across any part of the TeaseScript
 platform, written for a coordinator starting without prior context. These are rules of
 thumb, not requirements, except [Repository ownership](#repository-ownership), which records an owner's decision, the
-two rules on rulings and figures in [Messages](#messages), and [Filling builder places](#filling-builder-places). The
+two rules on rulings and figures in [Messages](#messages), [Filling builder places](#filling-builder-places), and the
+owner's order in [The owner](#the-owner) that a correction from him is fixed where the wrong idea came from. The
 accepted workflow is [`DEVELOPMENT-WORKFLOW.md`](DEVELOPMENT-WORKFLOW.md), which this document does not repeat and which
 wins where the two differ. Practice specific to one machine or tool belongs in that environment's documentation, and
 live state in the coordinators' repository. Coordinators keep no rule files of their own: their content goes into the
@@ -131,6 +132,16 @@ Each builder place does the most valuable work that can start now (owner, 2026-1
   worth doing can start; the coordinator then says why.
 - **The source is all open work.** A list of the coordinator's own may help it remember; it is never the pool.
 
+**Main things first** (owner, 2026-12-21). "Ik wil dat de hoofdzaken eerst op orde zijn en daarna de subzaken." ("I
+want the main things in order first, and the details after.") For the Playroom the main thing is that he can playtest
+real Teases in it himself and feel how it works: "simpel beginnen … en dat we dan langzamerhand complexere teases doen"
+("start simple … and then gradually do more complex Teases"). He waits for word that it is far enough along for him to
+start. Speed work counts, because he needs it to test well. "Er zijn gewoon bugs, die mogen best opgelost worden, maar
+nitpicks, er moet wel een mens last van hebben." ("There are simply bugs, and they may well be fixed, but nitpicks: a
+person must actually be bothered by them.") A small visual bug, such as digits that touch a ring, may be fixed without
+him; the nitpicks he goes through with the coordinator once, later, as one list, when he can feel the Playroom himself.
+This is his intent for how work is chosen and judged, not a rule.
+
 A coordinator adds an issue to one of the owner's milestones, or takes one out, as the issue fits that milestone's
 goal; the goal itself is the owner's.
 
@@ -211,15 +222,21 @@ premise, correct it in the open.
 
 - Keep messages short, with the owner's action first.
 - Never present your own conclusion as the owner's.
-- Appearance and other product choices, and policy, are the owner's ([Roles](DEVELOPMENT-WORKFLOW.md#roles)). A choice
-  that keeps today's behavior is the coordinator's; a builder labelling it an owner decision is corrected, not
-  forwarded.
+- Appearance and other product choices, and policy, are the owner's ([Roles](DEVELOPMENT-WORKFLOW.md#roles)): he wants
+  close control of what creators and players experience, the language and the Playroom. How it works under the hood is
+  the coordinator's, also where a change makes the compiler or the runtime do what the accepted language rules already
+  say (owner, 2026-11-17, 2026-12-22, #7611), and so is a choice that keeps today's behavior; a builder labelling either
+  an owner decision is corrected, not forwarded. Architecture, security and compatibility decisions stay his
+  (`AGENTS.md`).
 - Development tooling and mechanical checks, and the procedures coordinators run with them (checklists, triage), are
   the coordinators' to decide (owner, 2026-11-07; `AGENTS.md`). Before one lands, get feedback from the
   other coordinator, if there is one, and from the builders who will use it, and weigh it critically. The owner wants
   them well built, worded so they are not misread, and neither too strict nor too loose, and to be told in plain
   words what each one changes. A disagreement between coordinators goes to the owner.
 - Show the exact wording of any persistent change.
+- A report or comment outside our own project, such as at T3 Code, a browser or a library, needs the owner's yes, never
+  an agent's own initiative (owner, 2026-09-29). His order to report it is that yes: do not ask again (owner,
+  2026-12-21).
 - Questions for the owner go to the owner's assistant (owner, 2026-11-15).
 - A correction from the owner is fixed where the wrong idea came from. In the turn it arrives, find what led you to
   it, such as a document, a plan, your notes or a brief, and change that to his whole meaning, not its narrowest
@@ -233,11 +250,12 @@ premise, correct it in the open.
   Do not start work that cannot succeed because something it needs is missing; it only burns the budget. This is his
   intent, not a rule to satisfy to the letter: he does not always have the exact words (owner, 2026-12-21: six
   attempts failed on one missing piece of the type checker in two days while new ones kept starting).
-- When the owner gives an order without a timing, the coordinator plans it where it fits best, at its own pace: it may
-  be the next item, or come after several others or a day later, but not as far off as next week. It stays on the plan
-  instead of disappearing into the open issue list. 'Immediately' means now; 'at the first moment' means next, without
-  needlessly disturbing work already running. How it stays on the plan, through a milestone or otherwise, is the
-  coordinator's choice (owner, 2026-12-19).
+- When the owner gives an order without a timing, the coordinator plans the work where it fits best, at its own pace:
+  it may be the next item, or come after several others or a day later, but not as far off as next week. It stays on
+  the plan instead of disappearing into the open issue list. 'Immediately' means now; 'at the first moment' means next,
+  without needlessly disturbing work already running. How it stays on the plan, through a milestone or otherwise, is
+  the coordinator's choice (owner, 2026-12-19). A correction the order carries is not planned: it is fixed at its
+  source in the turn it arrives, as above.
 
 ## Between coordinators
 
@@ -289,7 +307,7 @@ request's body names the file and what changes, and that coordinator corrects it
   `tests/generated-play/`, `tests/playground/`, `playground/`, `examples/`, `benchmarks/`, and the top-level
   grouping of `tests/` and `src/` (see the folder-move refinement). Also the importer from SexScript to TeaseScript
   (sexscript-importer/, on the side branch poc/sexscript-importer), the playtester, and the catalog of converted
-  Teases, which is deployed outside this repository (owner, 2026-12-06).
+  Teases, which is deployed outside this repository (owner, 2026-12-06). Also `autoplayer/` with `tests/autoplayer/`.
 - **The tooling orchestrator's:** `tools/` as repository-wide tooling, `tools/oxlint/` and `tools/repository-checks/`
   included, except the tools the two scopes above name, and the top-level grouping of `tools/`; the forge's CI
   (`.forgejo/workflows/`, `.github/workflows/`); the lock file `pnpm-lock.yaml` and `pnpm-workspace.yaml` (#3066);

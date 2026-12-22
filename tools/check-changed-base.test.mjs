@@ -7,6 +7,11 @@ import { CannotRun, branchedFrom, strayMerges } from "./check-changed.mjs";
 import { runSync } from "./runner-test-support.mjs";
 import { cli, environment, repository, tool } from "./check-changed-test-support.mjs";
 
+/** What a merge of a commit that `base` holds fails with. */
+const heldBy = (base) =>
+  "which the base already holds: a branch takes its own base's new commits by a rebase, not a merge: " +
+  `git rebase ${base} drops this merge (only main merged into a branch of another base passes)`;
+
 /**
  * One repository for the merge-commit tests: from one base, `other` (another lane's branch) and `main` grow a commit,
  * then `main` another, `origin/main` at its tip. `lane(base, merges)` makes `lane` off `base~1` with a commit and a merge
@@ -62,7 +67,7 @@ test("strayMerges fails a merge commit unless it merges main into a branch of an
   try {
     for (const [base, merges, failure, tweak] of [
       // [the branch's base, what its merge commit merges, the reason it fails, or null when it passes]
-      ["main", "main", "which the base already holds: rebase onto main instead"],
+      ["main", "main", heldBy("main")],
       [
         "main",
         "other",
@@ -70,7 +75,7 @@ test("strayMerges fails a merge commit unless it merges main into a branch of an
           "fetch, fetch main, origin/main and run again",
       ],
       ["other", "main", null],
-      ["other", "other", "which the base already holds: rebase onto other instead"],
+      ["other", "other", heldBy("other")],
       ["main", null, null],
       // a ref the clone lacks: unproven, so it fails, with the advice to fetch
       [
@@ -248,7 +253,7 @@ test("`merge commits` runs in every run, plain, merged and in a merged checkout,
       "merged checkout, its own base merged",
       ["--merged-checkout", own, "--base", "main"],
       1,
-      [mergeLine(own, "main", "which the base already holds: rebase onto main instead")],
+      [mergeLine(own, "main", heldBy("main"))],
     );
     // main merged into a lane of other, checked as the queue merges it with other
     const stacked = graph.lane("other", "main");

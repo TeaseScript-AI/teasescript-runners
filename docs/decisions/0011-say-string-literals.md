@@ -13,6 +13,8 @@ CRLF endings normalize to `\n`. The accepted syntax specification defines the co
 
 `say` accepts strings through the general expression model. It uses the current default speaker;
 `say as <speakerIdentifier>` overrides the speaker for one message.
+[ADR 0032](0032-speakers-as-objects.md) decision 5 puts a `speak as` block before the default speaker when #7203 builds
+it.
 
 ## Rationale and consequences
 

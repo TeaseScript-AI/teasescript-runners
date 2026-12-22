@@ -21,7 +21,7 @@ export interface FieldDecision {
   readonly numeric: FormNumericKind | null;
   /** The answer's kinds (`null` among them where it may be absent); `null` where the form decides from values. */
   readonly answer: readonly FieldAnswerKind[] | null;
-  /** Whether the field may start as a number of no proved kind, which the ask's refusal holds (#5696). */
+  /** Whether the field may start as a number of no proved kind, which the ask's refusal holds (#5775). */
   readonly unproved: boolean;
 }
 

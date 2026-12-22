@@ -441,7 +441,10 @@ applied to its own read of the set), or read of the corpus's bytes, is not the r
 and the run ends with exit 2; a resumed file's header is not what it is compared with. Across runs nothing of the header
 is compared: given its `--out` again, a run counts the sources it holds, by name and key, as recorded without running
 them again, whatever run wrote them (which run a resumed row came from is #3366's, an open set). A record holding a row
-of no source of the selection, or more rows of a source than the selection holds it, is refused. Of a record cut short
+of no source of the selection, or more rows of a source than the selection holds it, is refused. `--base-record <file>`
+reads the base's runs from an earlier run's record instead, whole or not at all, never a resumed one's: it fits by the
+built compiler, the baseline key, the test helpers, the runner and the shard's own settings and sources
+(`base-record.mjs`), and the header's `read` says which job it was, or why it did not fit and both trees ran. Of a record cut short
 exactly this is dropped: a last line without its line end, then a whole last summary line with no end line after it; any
 other line of no form at its place, or a record that ends but does not read whole, is refused. A run refused before its
 first source writes nothing.
@@ -483,8 +486,10 @@ cannot look up, absent or otherwise, is not checked; the queue's `--data` limits
 set in 16 shards and every area above, each in the shards its sizing or its base baseline's PLAN gives; the replay
 steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's inputs, in order:
 
-- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store]] [--full-sizes]
-  [--priority <level>] [--dry]`:** the two commits.
+- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store] [--fill] | --baseline --computed |
+  --two-trees] [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
+  wherever the base has a store of the sizes asked; `--baseline` is refused where it has none, unless `--fill` has the
+  queue fill one (#7764).
   It queues `<prefix>-plan` (with `--baseline`, after `<prefix>-head-seed`), then `<prefix>-set` and
   `<prefix>-areas`, each of whose jobs reads the plan job's result (`--in-result plan`), and prints each job's id.
   - The areas are those `baselines.mjs` takes: the folders here that hold a generator, and the fixture folder
@@ -498,9 +503,22 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     `sx-fill adopt`: capped (#5829, `run.mjs --capped`), up to `SIZE_CAP`, none of `copies`' heap shards, whose jobs
     it does not queue, and none of the runs `daily-runs.json` names (#7282), into a capped store (below), its jobs
     needing a store of either kind (`--needs-baseline …
-    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, the daily full run, which needs
-    the full store. `--store`, a landing's (`--capped`) or the daily run, queues every job at the queue's level
-    `landing` unless `--priority` names another. The set always runs two trees.
+    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, which needs
+    the full store. `--store`, a landing's (`--capped`), queues every job at the queue's level
+    `landing` unless `--priority` names another.
+  - The set runs the head alone in each shard whose base an earlier run of the last 40 hours holds, a landing's or
+    another owner's too (`base-records.mjs`, #7779), and both trees elsewhere, with `--two-trees`, `--store` or
+    `--computed`; a line says how many shards read which campaigns, and `collect` which shard read which job. A base outside `main`
+    whose `baseline-inputs.txt` is stale reads neither a store nor a record, as its key may name another build.
+  - `--baseline --computed`, the daily full run, compares two finished full stores, the base's and the head's, and runs
+    no area again (`run.mjs --computed`): there is no head seed and nothing to adopt, each area job reads both stores and ends in
+    seconds, and only the set computes, at the level `background` unless `--priority` names another. A store that is
+    missing, incomplete or capped is refused with its reason, by `submit` and again by each job. `collect` says first
+    that the areas come from two stores, and which. The rows are those a run of the head would give, but for what no
+    store keeps: milliseconds, peak heaps, so no note on a run near its memory cap, a stops run's places, which run a
+    crash cut, the work of a run the safety net ended, and whether a source ran twice, so a `retried` of 0 says nothing there. Two
+    commits whose stores share a folder name, apart only in their lockfile or oracle library, are refused: a worker
+    holds one of the two at a time.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
   - Each area and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is

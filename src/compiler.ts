@@ -1,5 +1,4 @@
 import type { Block, FileTarget, InteractionExpression, Program } from "./ast.js";
-import { findNonFiniteNumericLiteralDiagnosticsInStableProgram } from "./ast-validation.js";
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
 import { shortCircuitWarnings } from "./short-circuit-warnings.js";
@@ -17,7 +16,7 @@ import {
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
 import type { ScriptHeader } from "./script-header.js";
-import { runsOnItsOwn } from "./project-globals.js";
+import { projectSpeakerNames, runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
 import { validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
@@ -400,12 +399,12 @@ function parseFile(path: string, source: string): CompiledProjectFile {
     if (!isNativeStackExhaustion(error)) throw error;
     return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };
   }
-  // A declaration with a protected name, which the parser reports where it reads the name, is a problem of the names
-  // that leaves the syntax whole, so the names of the file are still validated.
-  const parserDiagnostics = Object.freeze([
-    ...parsed.diagnostics.filter((diagnostic) => diagnostic.code !== PROTECTED_NAME_CODE),
-    ...findNonFiniteNumericLiteralDiagnosticsInStableProgram(parsed.program),
-  ]);
+  // The parser reports a protected declaration name where it reads it, since the name pass skips a file that does not
+  // parse (`let timer = 5` before an unparsable `${timer}`). It is a problem of the names that leaves the syntax
+  // whole, so it goes with them and the names of the file are still validated; the name pass's own report is dropped.
+  const parserDiagnostics = Object.freeze(
+    parsed.diagnostics.filter((diagnostic) => diagnostic.code !== PROTECTED_NAME_CODE),
+  );
   const semanticDiagnostics = Object.freeze(
     parsed.diagnostics.filter((diagnostic) => diagnostic.code === PROTECTED_NAME_CODE),
   );
@@ -487,6 +486,7 @@ function checkProject(
     ).checked;
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
+    const speakers = projectSpeakerNames(files.map((file) => file.result.program));
     const typed = types.diagnostics.map((diagnostics, index) => {
       const program = files[index]!.result.program;
       // A presentation value the compiler knows is checked as its literal is (V30 §37). The type check reports the
@@ -494,7 +494,7 @@ function checkProject(
       const reported = new Set(diagnostics.map(diagnosticKey));
       return [
         ...diagnostics,
-        ...knownPresentationDiagnostics(program, types.known).filter(
+        ...knownPresentationDiagnostics(program, types.known, speakers).filter(
           (diagnostic) => !reported.has(diagnosticKey(diagnostic)),
         ),
         ...dayWaitWarnings(program, files[index]!.source),

@@ -70,6 +70,11 @@ export function staticVisibleText(expression: Expression): string | undefined {
   return known === undefined ? undefined : scalarText(known.value);
 }
 
+/** The value of an expression written with literals alone, as the runtime computes it (`staticScalar`), or `undefined`. */
+export function literalScalar(expression: Expression): StaticScalar | undefined {
+  return staticScalar(expression)?.value;
+}
+
 /** The visible text of a known scalar, as `staticVisibleText` gives it; `undefined` for any other value. */
 export function knownVisibleText(value: KnownValue | undefined): string | undefined {
   return isShownScalar(value) ? scalarText(value) : undefined;
@@ -305,18 +310,6 @@ export interface VisibleOverflow {
 }
 
 const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(["+", "-", "*", "/", "%"]);
-
-/**
- * A unary operation (`-`, `+`, `not`) or a binary `+`, `-`, `*`, `/` or `%`, text concatenation among them: the forms
- * today's checker refuses as an `askText` prefill whatever their operands (TSV039).
- */
-export function isArithmetic(expression: Expression): boolean {
-  const node = unwrapParentheses(expression);
-  return (
-    node.kind === "unaryExpression" ||
-    (node.kind === "binaryExpression" && ARITHMETIC_OPERATORS.has(node.operator))
-  );
-}
 
 /**
  * Every arithmetic step in the program whose operands are known (see `KnownValues`) and finite but whose result is not,

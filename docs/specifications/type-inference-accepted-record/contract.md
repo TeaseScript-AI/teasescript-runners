@@ -77,9 +77,9 @@ conversion's outside default, #4189's plan (decision 66107) and ruling 66346.
 
 **Bounded by:** V30 §12 and ADR 0021 rule 1.10 make a `number` where a whole number is required a compile error also
 where the variable stands in a comparison or after an early exit, and for the `relay` example above, whose result has
-its parameter's written `number`: the warning there is a known deviation (#3853). V30 §12 also decides the place that
+its parameter's written `number`: the warning there is a known deviation (#3079). V30 §12 also decides the place that
 a copy of a tested outside value lands in, so a later store of outside data into it is checked: leaving that place
-undecided is a known deviation (#3844). The language text holds for both, and this entry is authority for neither
+undecided is a known deviation (#4611). The language text holds for both, and this entry is authority for neither
 outcome.
 
 ## Rules of the port's designs
@@ -278,7 +278,7 @@ a stopped ingress read keeps its provenance.
 **Reason.** A type test proves a kind, never an ingress; a reaching assignment after the test must not be hidden by the
 earlier narrowing.
 
-**Source.** The lead's ruling (a), applied by merged PR #1770 for #1073 PR 2 phase 1, 2026-11-05.
+**Source.** The lead's ruling (a), applied by merged PR #1770, 2026-11-05.
 
 ### r4-444
 
@@ -306,7 +306,7 @@ its left side's own witness, or a `load` whose literal default a run selects.
 program default prevents those false required-check errors. An unavailable stopped input cannot justify promotion to an
 error.
 
-**Source.** Merged PR #1937 for #1073 PR 4, including the lead's F2 rulings and the final three-outcome `#infeasible`
+**Source.** Merged PR #1937, including the lead's F2 rulings and the final three-outcome `#infeasible`
 repair, 2026-11-07; the program default's fence from merged PR #2270 (#1938 cut A).
 
 ### r4-450
@@ -396,7 +396,7 @@ run code that changes the path; an identity call runs its argument and nothing e
 **Source.** The lead's rulings R22 to R26 on #2493's plan (AST view; the predicate; the widening a named gap; narrowing
 kept), R34 (a guarded argument's mark through such a call), R41, R42, R45 and R49 (a call in a place slot stays a call,
 parentheses read through; a test is no place slot), applied by #2493's pull request, 2026-11-12; the refusal of a test
-of the call's result, the coordinator's ruling on #3844, 2026-11-23.
+of the call's result, the coordinator's ruling that #4001 built, 2026-11-23.
 
 **Bounded by:** V30 §11 widens a parameter by every call of its function, which the view does not model: a known
 deviation (#3856). The language text holds.
@@ -508,8 +508,9 @@ rule 1.10's closing sentence that the required-check rules stay): a runtime type
 same external value is not one. The straight run keeps the certificate to routes on which no check of the value stands
 that the compiler could miss, and the warning, with its check, everywhere else (rules 1.10 and 5.6). A written parameter
 used in code no run reaches has no live argument or default and keeps rule 1.8's warning.
-[ADR 0021](../../decisions/0021-static-types.md) rule 1.11 says which code cannot run, and rule 1.8 the warning there,
-when #7492 builds them.
+[ADR 0021](../../decisions/0021-static-types.md) rule 1.11 says which code cannot run, and rule 1.8 makes a fault there a
+warning; that this entry's code no run reaches becomes code that cannot run comes when #7492 builds what decides running
+types.
 
 **Source.** ADR 0021 rules 1.9 (`docs/decisions/0021-static-types.md`, lines 122–125), 1.10 (lines 140–141), 5.6
 (lines 231–235) and 1.8 (lines 111–112); #2888, where the gap was found.
@@ -531,8 +532,7 @@ so no label, loop, branch, call, block's registration or start of the unreached 
 There is no such route in a program that holds a block (a timer's, a media's or a permanent button's, reached or not).
 
 **What it proves, and what it does not.** This proves the error where the unreached code's own run stores the `null`.
-[ADR 0021](../../decisions/0021-static-types.md) rules 1.8 and 1.11 make this error a warning in code that cannot run
-when #7492 builds them.
+[ADR 0021](../../decisions/0021-static-types.md) rules 1.8 and 1.11 make this error a warning in code that cannot run.
 Not yet proved (#2920), each still a warning with its check and not recorded here as accepted behaviour: a use whose
 variable is stored only in code a run reaches; a use behind a branch, a loop or a label in the unreached code; and any
 use in a program that holds a block, which may run at a `wait` or an interaction between the store and the use and test,
@@ -569,16 +569,15 @@ here:
 - a call's value only on the single-site, nonrecursive route, where every call that reaches it carries the proof; a
   written destination keeps its own contract.
 
-A test of a call's result proves no kind (V30 §13: a call is no path), and the route declines a test of an identity
-call's result, which the analysis would read as its argument's ([r4-452](#r4-452)). A null test or a negative test
-proves no kind either. Each leaves the kinds the type test of the path around it proved, filtering them: after
+A test of a call's result proves no kind (V30 §13: a call is no path). A null test or a negative test proves no kind
+either. Each leaves the kinds the type test of the path around it proved, filtering them: after
 `s is number?`, `s != null` removes `null`; on the paths above, so does each such test still holding at a read the
 proof passes on the chain the query walks. On the #4006 transport path a proof decides only where what it carries at
 the read is one family (ADR 0021 rule 2.1) and holds no `null`, and so does a selection's own proof (`a[0]`, `a["k"]`
 under its own test); any other proves nothing. A binding's own read keeps its proof, an optional one included. Two
 families settle no one kind (V30 §12), and a null test the chain misses (an `and`'s earlier operand, a test naming a
 held selector later reassigned its value, #4903; a compound fact, #3977) may leave the value only `null`, which
-settles none. A copy decided by its proof still refuses a later store of a value a null test makes `null` (#4917).
+settles none.
 A copied written domain keeps ADR 0021 rule 1.3; a copy of an unwritten place that inherits one takes the one scalar
 kind its own read's test gives where the domain admits it, before a union's member, at the read itself, a record
 literal's named cell and an element through its path; a proof carried to that read along copies decides nothing
@@ -589,16 +588,16 @@ V30 §12's source order governs: the declaration's start, or the first settling 
 unknown value or an empty element supplies no deciding kind, and r4-377's external values decide nothing while their
 type remains unknown. A proved store into a place without a written type widens its kind by ADR 0021 rule 2, as a
 literal of that kind does, for the store's own check: a `number` proof into a place an `integer` decided needs no check.
-That `number` proof does not yet widen the place for later reads (#4040). A read a null test leaves only `null`, alone
+That `number` proof does not yet widen the place for later reads (#4849). A read a null test leaves only `null`, alone
 or with the tests around it, is known `null` (V30 §13): its store makes an unwritten place optional (ADR 0021 rule 1.2)
 and, as `null`, decides no kind (#4917). After an assignment under such a chain of null tests, a read whose items name
 their kinds is what it holds there (ADR 0021 rule 5.2): its store copies that member, and a later store of outside data
 is checked against it (#4951). A read whose items hold an `unknown` keeps the answer it had before, so a `null` its
 source admits still reaches the copy. Not yet: an untyped replacement can leave the destination optional, so a later
-outside `null` still passes (#5071); a read that holds an `integer` where its place holds `number` keeps the answer it
+outside `null` still passes (#4712); a read that holds an `integer` where its place holds `number` keeps the answer it
 had before (#5060); a read after a join of such assignments (#5040), a test that leaves a non-null outcome or an `or`
 with another test (#5041), a fixed index or a property proved through a whole-object copy (#5042), a store with no test
-(#4712), and a typed read's integer (#5043).
+(#4712), and a typed read's integer (#4397).
 
 A guard whose proof cannot be kept, as at a written type, keeps the applicable use warning and check. Ingress, presence
 and current-value certainty stay separate: a proved kind of outside data still owes its ingress boundary. A place's
@@ -612,7 +611,7 @@ written on a record literal read through its cell, found by the literal's own ke
 and on through each further such copy), a later store of another proved kind is refused where it stands, and each
 store of outside data, an earlier one included, is checked where it lands, read or not (#4007, #3986, #4029). Not
 followed, keeping `main`'s answer: a copy out of a collection's element or an index's selection (#5037), through
-`otherwise` or a `load`'s default (#5038) or unary `+` (#5053); a property `length`, `first`, `last` or `random`,
+`otherwise` or a `load`'s default (#5038); a property `length`, `first`, `last` or `random`,
 `element` after a selected cell, or a step's name in a selected cell's destination path (#5054); and a literal's
 selection through an unwritten `let`'s sole initializer (#5058). Along one walk from a test's path,
 discovery declines by name, at the closing store, where the same steps are put before the path at the same place on
@@ -628,8 +627,8 @@ presence requirement or a candidate refusal, so its later store gets no runtime 
 its written type gives stays); none of it is recorded here as accepted behaviour:
 
 - a place that whole copies lead into a cycle of copies (#4078);
-- an untyped parameter's or result's own place, a default and a result summary (#3844's transfer cut, with #3868 and
-  #3856 part 1);
+- an untyped parameter's or result's own place, a default and a result summary (#2768, with #3868 and #3856
+  part 1);
 - a store into a fixed or held selection of a tested value's copy (#4848);
 - two whole copies under nested tests of a number and a text, in either order: the later store's refusal stands at the
   earlier store (#4957);
@@ -646,9 +645,12 @@ its written type gives stays); none of it is recorded here as accepted behaviour
 type, and its later outside store owes a check. Without the contribution that place stayed undecided, and the store went
 unchecked.
 
-**Source.** #3844's design rounds 1 and 2 and plan rounds 1 to 5b, with the coordinator's rulings of 2026-11-23; the
+**Source.** The design rounds (comments 33323 and 35319) and #4001's plan rounds 1 to 5b, with the coordinator's
+rulings of 2026-11-23; the
 receiving decision, #4006's design report 53475 with rulings 54759 and 55271 (2026-11-30); the inherited copy, #4136's
 decisions 64697 and 64723 (2026-12-02).
+
+**Changed by [r4-520](#r4-520)** for a test of an identity call's result: the route no longer declines it.
 
 ### r4-463
 
@@ -734,7 +736,7 @@ function answered, each actual of an unwritten formal it reads is a number, text
 source type at its own occurrence where its answer there agrees (rulings 50673 and 52099; a bare read's integer answer
 within a number type too) and each read inside it answers its own source type, each answer one scalar kind, definite,
 with no reason, outside data or failed test, an identity call read as its argument; an actual that does neither may
-keep F21's offer. A source type takes no kind from a type test (#4784): a literal's; an interpolation's, where each
+keep F21's offer. A source type takes no kind from a type test (#7214): a literal's; an interpolation's, where each
 interpolated expression proves one; a group's, that of what it holds; a unary `-`'s, arithmetic's or an ordered
 comparison's by the operator rows over proved operands; a written scalar's; or an unwritten binding's or formal's whose
 initializer, stores, arguments and default are each proved and agree (an integer beside a number agreeing as a
@@ -745,8 +747,8 @@ several source calls, those of each analysis of the copies that hold the call, i
 where an analysis in which the actual's own answer has no value adds none, though one whose arm a test of another
 variable rules out still adds its own, and one in which only a read inside the actual has none proves nothing; either
 may refuse the function (#4777) (a callee's one call is answered in its caller's copy); a
-call that never runs proves only its literals (#4491), and where a call that runs has an actual of an unwritten formal
-it reads that is no literal, one whose tuple no analysis of the function holds keeps F21's offer: none checks it (#4395,
+call that never runs proves only its literals (#7492), and where a call that runs has an actual of an unwritten formal
+it reads that is no literal, one whose tuple no analysis of the function holds keeps F21's offer: none checks it (#7492,
 ruling 52417). Its distinct
 tuples of kinds, omissions included, one in each
 of its caller's analyses, and the obligations its default adds stay within its calls and default, none omitting a
@@ -787,7 +789,7 @@ or under any other test, keeps the base's answer.
 Then each live call (its result node live: a call whose callee cannot return is not) outside a block, directly or
 through calls each made at such a top level of a function that pass the parameters on unchanged, binds each parameter's
 kind: an argument's source type (above), a list literal's from its elements' kinds where they agree (an integer beside
-a number a number, a list's level by level; an empty list none, #7351), a left-out one's default's.
+a number a number, a list's level by level; an empty list none, #7015), a left-out one's default's.
 Where those kinds give the place one type (a part: its list's element type) and the value one V30 §12 does not admit
 beside it (a `null` start, a stored `null` and an integer beside a number are admitted, in a list's elements too), the
 outermost call of the chain that binds one of them from its own argument gets the store's compile error (`TSV041`),
@@ -814,7 +816,7 @@ and a read of it passed on holds one of those too.
 **Source.** The owner's decisions of 2026-11-15 and 2026-11-25; the coordinator's rulings on #2686's first pull request
 (comments 41968 and 42077, of plan rounds 7 and 8, and comments 42387 and 42531 on #4389), and on its second (comment
 43056 on #2686, of plan round 1, and comment 43276 on #4435, of its final review); for a store per call, the decision
-128515 on #7245, and its next rows (#7351, #7352; the brief of 19 December, rulings 133128 and, for #7414's store under
+128515 on #7245, and its next rows (#7454; the brief of 19 December, rulings 133128 and, for #7414's store under
 a type test, 133357 on #7454); for a store in a tested branch, the design report 133964 and decision 133971 on #7414,
 and ruling 134372 on #7494 (its facts, the allowance); for its check, decision 134518 and ruling 134666 on #7414.
 
@@ -860,7 +862,8 @@ way out of a collection beside a selection and a loop, and gives what it removes
 
 **A closed producer's written type is its fallback's requirement.**
 
-**Rule.** This bounds C10 and the lead's #1073 refinement of it (the bound of [r4-106](stops-and-finishing.md#r4-106)).
+**Rule.** This bounds C10 and the lead's refinement of it (ruling 8168, the bound of
+[r4-106](stops-and-finishing.md#r4-106)).
 In a program with no condition, switch or short-circuit logical use, and no call of an identity function read as its
 argument ([r4-452](#r4-452)), an `otherwise` fallback and a `get` default whose producer fixes its whole
 contract are judged against that contract's written type, its top-level `null` removed, compared by type (a fraction
@@ -1025,7 +1028,7 @@ or a set, its elements the receiver's and the argument's, list or set, and its t
 as `+`'s are.
 
 **Reason.** V30 §§12, 16: a join's element type is its operands' joined type, whole numbers beside fractions numbers
-(such an element read where a whole number is owed is checked when it runs, as a literal's is: #3067).
+(such an element read where a whole number is owed is checked when it runs, as a literal's is: #1173).
 Every kind of a join of two contributing operands was made possible, so a join of decided operands decided nothing, and
 `[["x"], [1] + [2]]` and its reads through a variable, a property, an index and a `load`'s default ran a list of two
 kinds unchecked (#2266); a `union`'s result was unknown, and gave nothing.
@@ -1159,7 +1162,7 @@ kind as admission checks them. Each store above the key reserves the check at th
 the check's label): `publish` makes it at the store, where the record's own check may leave the field open (a later copy
 of an unrestricted `object`), and a plan whose store does not hold the key's part to that kind is refused
 (`runtimeChecks`, a lost check). Each condition above is tested more widely than the decision it stands for, so a read
-the rule could take may stay raw, never the reverse. Any other read, an `integer` or `number` one (#5445) and one that
+the rule could take may stay raw, never the reverse. Any other read, an `integer` or `number` one (#4862) and one that
 may find no element included, keeps the raw store view with its checks. A concrete kind beside the unknown stays.
 
 **Reason.** V30 §12 and ADR 0021 rules 1.1, 1.2 and 1.7: outside data decides nothing, and its store is checked
@@ -1169,7 +1172,7 @@ narrow that unknown to a kind the place cannot hold, a false compile error (#527
 **Source.** #5272 (decisions 69162 and 69282, design report 69294, rulings 69296, 69689, 71036, 71052 and 72201;
 round 2, 71164; round 4, 72193), 2026-12-04.
 
-**Bounded by:** a copy of an optional written result whose own later fraction is refused (#5437) and an unguarded
+**Bounded by:** a copy of an optional written result whose own later fraction is refused (#4767) and an unguarded
 member read of a maybe-null place that a store of outside data reaches (#5436) stay as at base. The reserved checks
 grow with a key's fields times the whole stores above them: each pair costs about 3 work units (2 in the proof, 1 in
 `publish`) and is one part check of about 75 bytes in the plan, which has no shared check description. In round 4's
@@ -1255,14 +1258,20 @@ holds no such copy, and outside a function body it has one type on every run (#5
 77540; round 77865, design round 77932, decision 77937), on #5691's rule; #5780 (page 78865, look 78966, decision
 78977), 2026-12-06.
 
-**Bounded by:** at a lift, an add to a copy, written or not, a parameter, a host value or a receiver captured by a
-function, and an `addAll` of a value that is no list, stay refused (#3706); so do an add of a typed parse or a load and one whose
-argument holds a form with no complete operand row (#5771), and an add with an inferred element type if the type holds
-a list, set or dict at any depth, or if the add stands inside a function body (#5780; one type over all calls, #2768);
-and an add to a receiver written as bare `list`, `set`, `list?` or `set?` (#5835).
+**Bounded by:** at a lift, an `addAll` of a value that is no list stays refused (#3706); so do an add whose argument
+holds a typed parse, a load or a form with no complete operand row (#5771), an add to a receiver written as bare `list`,
+`set`, `list?` or `set?` (#5835), and, unless [r4-513](#r4-513) proves the check from every item, an add with an
+inferred element type that holds a list, set or dict at any depth (#5822) or that the analysis does not settle over all
+calls (#2768).
 
 **Changed by [r4-499](#r4-499)** for a copy: an add to one whose element the analysis settles over all its writes passes
 the receiver gate; its check's publication may still refuse.
+
+**Changed by [r4-495](#r4-495), [r4-497](#r4-497), [r4-498](#r4-498), [r4-513](#r4-513), [r4-516](#r4-516) and
+[r4-526](#r4-526)**, each within its own rule: these no longer refuse an add in a function body, also where the function
+captures the receiver (r4-495, r4-497), an add whose whole argument is one load (r4-498), an add to an inferred element
+of different types in different calls, nested collections included (r4-513), an add to a parameter or another name with
+a written type (r4-516), and an add to a host global (r4-526).
 
 ### r4-496
 
@@ -1455,7 +1464,7 @@ is of the element's type, or this rule declines such an argument.
 **Rule.** A `return` into a result without a written type, in a function none of whose parameters lacks a written type,
 publishes the check a variable holding the result takes (the result's contract, its stores the function's returns),
 where no part of the returned value, itself included, answers `unknown` or has no answer, and that check is for a
-scalar (V30 §13), `null`, or a union of those. Every other check at such a return keeps #2667's refusal.
+scalar (V30 §13), `null`, or a union of those. Every other check at such a return keeps its refusal (#2768).
 
 **Reason.** ADR 0021 rule 5: a function's result type comes from its `return` values as a variable's from its stores.
 No environment answers a call of such a function apart, so one check serves every call. An `unknown` part may be one
@@ -1493,8 +1502,8 @@ only where its object is written let the same object through a variable plan and
 **Source.** #5749 (page 96891, look 96938, decision 96940; #6311's decisions 97199 and 97663), #6307, 2026-12-11.
 
 **Bounded by:** `askBooleans`' message has no run check: an unsettled one stays held, and a host value read directly is
-shown (#6308). A host value read directly at `outro:`, `texts:` or a tag list plans without TSV078, and the run's check
-stops it (#6309). A label only its route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's
+shown (#1111). A host value read directly at `outro:`, `texts:` or a tag list plans without TSV078, and the run's check
+stops it (#5754). A label only its route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's
 check stops at the ask, naming the option; a tag list's at its operand.
 ### r4-508
 
@@ -1725,7 +1734,7 @@ that stood in for V30's answer refused valid scripts. Leaving the call a call in
 **Source.** #3856 part 1: design round 1 (comment 111309) and the coordinator's rulings 111328 and, on #6758, 111638,
 2026-12-15.
 
-**Bounded by:** a guard of an ordered comparison still marks a read of a direct path (#6751); V30 §11's widening of the
+**Bounded by:** a guard of an ordered comparison still marks a read of a direct path (#3079); V30 §11's widening of the
 parameter by every call is still not modelled (#3856); a null check inside an ask, a `say` or a button's text within an
 outer `and`/`or` checks nothing after it (#6762).
 
@@ -1859,7 +1868,7 @@ alone reaches, with no test after that store proving the read (a test the store 
 parameter's contract brought by the store or by those host reads alone; every call's argument and the default matched
 both ways with the analysis's definitions (a call that never runs keeps the refusal where this walk meets it; a value
 from a store in the function meets no such walk, and its script plans as any script with such a call does, without
-the widening that call owes, #4491); each value a
+the widening that call owes, #7492); each value a
 literal of one scalar type, grouped, negated or joined by `+ - * / % < <= > >=` or interpolated, of reads of a `let`
 of a written scalar type or of whole stores of such values alone, or of a written scalar global, each read untested
 where nothing tests its variable or proved by its own test of one integer, text or boolean type with no store after
@@ -1875,10 +1884,25 @@ format moves, and a value of no listed family stops before the store rather than
 
 **Source.** #2768: the design report (comment 124958), decision 124969 (one write form first), 2026-12-18; #7245's
 first rows (decision 128515, ruling 129738): the test a later store ends and the default; the call that never runs
-keeps the refusal where a supplier walk meets it (#4491, review 129959 on #7400), and a value from a store in the
+keeps the refusal where a supplier walk meets it (#7492, review 129959 on #7400), and a value from a store in the
 function plans without its widening (ruling 131283 on #7400).
 
 **Bounded by:** a copy of the parameter, a list of it and `fresh`, an add to such a list, a store in a block the
 function registers, the edited parameter passed back to its own function, a load as a value, a cycle among the deciding
 sources of untyped lets, and every value, test or use outside the list keep the refusal (#2768); an identity call
 widened by its other calls is #3856's.
+
+### r4-546
+
+**A selected fallback's check takes each level's collections from the kinds that reach it.**
+
+**Rule.** This completes [r4-484](#r4-484) for a value without a written type: at each level above a part that owes a
+check, the check takes the collections the fallback rule requires there, or, where it requires none, those the
+fallback's own values have there: a list, a set or a dict. Where neither names one, a list and a set are both taken, so a
+deeper check is never dropped. A collection no deeper step assembles is checked whole. How the fallback is written, its
+first cell or an index into its literal decides nothing.
+
+**Reason.** Read from the literal's first cell, the check of `[h, [1]]` took a set where that of `[[1], h]` did not, so a
+set was kept in a list's place, and the check of a list of dicts refused every dict.
+
+**Source.** #7438, 2026-12-22.

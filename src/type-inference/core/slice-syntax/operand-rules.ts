@@ -29,7 +29,7 @@ import {
   valueConversionTakesKind,
 } from "../../../conversions.js";
 import { dictMethod } from "../../../dict-operations.js";
-import { IMAGE_REQUEST_OPTIONS, imageFilterTextProblem } from "../../../image-input.js";
+import { IMAGE_REQUEST_OPTIONS } from "../../../image-input.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import { CONVERSION_FUNCTIONS, type ConversionName } from "../../../language-facts.js";
 import {
@@ -42,11 +42,10 @@ import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
-import { isArithmetic, staticVisibleText } from "../../../static-evaluation.js";
+import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../random-functions.js";
-import { addTag, readTagText, type Tag } from "../../../tags.js";
 import { canonicalWebUrl } from "../../../web-url.js";
 import type { ItemTag } from "../items.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
@@ -291,53 +290,23 @@ const prefillRule = (
   check: { file: INTERACTION, function: check },
 });
 /**
- * The computed prefills of the slice's asks, by kind (#3102). A literal `null` is held at the screen
- * (`askPrefillAdmitted`). A date or time row admits a value of its kind that may be `null` (`unknowns: "none"`), and the
- * text row (`askText`'s and `importText`'s) text that may be (`opensEmpty`); a `null` leaves the prefill empty.
+ * The computed prefills of the slice's asks, by kind (#3102). A literal `null` or blank text holds no position: it warns
+ * (`emptyLiteralPrefill`). A date or time row admits a value of its kind that may be `null` (`unknowns: "none"`), and
+ * the text row (`askText`'s and `importText`'s) text that may be (`opensEmpty`); a `null` leaves the prefill empty.
  */
 const PREFILL_RULES = {
-  // (today's checker refuses arithmetic as a text prefill by its form, `isArithmetic`, whatever its operands)
-  text: {
-    ...prefillRule(
-      ["string"],
-      "interactionPrefill",
-      (operand) =>
-        !isArithmetic(operand) && knownVisible((text) => !isBlankTextAnswer(text))(operand),
-    ),
-    opensEmpty: true,
-  },
+  text: { ...prefillRule(["string"], "interactionPrefill"), opensEmpty: true },
   number: prefillRule(["integer", "number"], "interactionPrefill"),
   integer: prefillRule(["integer"], "interactionPrefill", (operand) => {
     const value = staticNumber(operand);
     return value === undefined || Number.isSafeInteger(value);
   }),
   boolean: prefillRule(["boolean"], "materializeInteractionUi"),
-  // (an unknown held, as at a cue's position and `onTimeout:`: a known date or time, or `null`, only, #5696)
+  // (an unknown held, as at a cue's position and `onTimeout:`: a known date or time, or `null`, only, #5691)
   date: { ...prefillRule(["date"], "temporalPrefill"), unknowns: "none" },
   time: { ...prefillRule(["time"], "temporalPrefill"), unknowns: "none" },
   datetime: { ...prefillRule(["datetime"], "temporalPrefill"), unknowns: "none" },
 } satisfies Partial<Record<InteractionExpression["interactionKind"], OperandRule>>;
-
-/**
- * The texts of a list written in place, each a text written without interpolation or parentheses, as today's checker
- * reads them; `[]` for any other operand.
- */
-function writtenTexts(operand: Expression): readonly string[] {
-  const list = unwrapped(operand);
-  if (list.kind !== "listLiteral") return [];
-  return list.elements.flatMap((element) =>
-    element.kind === "stringLiteral" ? (staticText(element) ?? []) : [],
-  );
-}
-
-/** V30 §41 "Image tags": each written text of a written list is a tag, and no tag has two numbers. */
-function writtenTags(operand: Expression): boolean {
-  const seen = new Map<string, Tag>();
-  return writtenTexts(operand).every((text) => {
-    const tag = readTagText(text);
-    return tag !== null && addTag(seen, tag) !== "conflict";
-  });
-}
 
 /** The decrypt calls, each with its value's position (V30 §33). */
 const DECRYPT_PARAMETERS = [
@@ -346,21 +315,13 @@ const DECRYPT_PARAMETERS = [
 ] as const;
 
 const IMAGE_CHECK: OperandCheck = { file: INTERACTION, function: "imageInteractionUi" };
-/** `askImage`'s `types:` or `mime:` (V30 §20): a list of texts; one written in place not empty, each written text valid. */
-const imageFilter = (option: "types" | "mime"): OperandRule => ({
+/** `askImage`'s `types:` or `mime:` (V30 §20): a list of texts, its known values judged by `argument-values.ts`. */
+const IMAGE_FILTER: OperandRule = {
   takes: ["list"],
   elements: ["string"],
-  form: (operand) => {
-    const list = unwrapped(operand);
-    return (
-      list.kind !== "listLiteral" ||
-      (list.elements.length > 0 &&
-        writtenTexts(list).every((text) => imageFilterTextProblem(option, text) === null))
-    );
-  },
   today: ["TSV043"],
   check: { file: INTERACTION, function: "imageFilterTexts" },
-});
+};
 /** `askImage`'s arguments by name, its message the one it may also take first without a name (V30 §20). */
 const IMAGE_OPERANDS: Readonly<Record<string, OperandRule>> = {
   message: shown(SHOWN_TEXT),
@@ -368,8 +329,8 @@ const IMAGE_OPERANDS: Readonly<Record<string, OperandRule>> = {
   allowCamera: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
   allowFile: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
   allowSkip: { takes: ["boolean"], today: ["TSV043"], check: IMAGE_CHECK },
-  types: imageFilter("types"),
-  mime: imageFilter("mime"),
+  types: IMAGE_FILTER,
+  mime: IMAGE_FILTER,
 };
 
 /**
@@ -480,11 +441,10 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
       Object.hasOwn(IMAGE_OPERANDS, name) ? [[`askImage.${name}`, IMAGE_OPERANDS[name]!]] : [],
     ),
   ),
-  // (V30 §41 "Image tags": a list of tags, read before the photo is taken)
+  // (V30 §41 "Image tags": a list of tags, read before the photo is taken, its known ones judged by `argument-values.ts`)
   "takePhoto.tags": {
     takes: ["list", "set"],
     elements: ["string"],
-    form: writtenTags,
     today: ["TSV043", "TST004", "TST005"],
     check: { file: "src/runtime/statement-rules/camera.ts", function: "captureTags" },
   },
@@ -603,7 +563,7 @@ const PLAY_ARGUMENTS = {
 /** A play's arguments and its cue positions (V30 §22). */
 const PLAY = {
   ...PLAY_ARGUMENTS,
-  // (a cue's position, V30 §22: a non-negative exact duration; an unknown held, #5696)
+  // (a cue's position, V30 §22: a non-negative exact duration; an unknown held, #5691)
   at: {
     takes: ["duration"],
     unknowns: "none",
@@ -872,10 +832,8 @@ const RUN_CHECKED_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The built-ins' arguments `runCheckedPosition` lifts (#5691, decision 106085 point 5), each by its row's cited check,
- * which refuses as the call runs every kind V30 does not take there: `script(...)`'s path (`scriptReference`, TSR058),
- * `takePhoto`'s `tags:` (`captureTags`), `askImage`'s `types:` (`imageFilterTexts`), `encryptText`'s `password:` (the
- * lock's check) and the stored file `fileToBase64` and `hashFile` read (`startFileStore`, TSV043 for any value not text).
+ * The built-ins' arguments `runCheckedPosition` lifts (#5691, decision 106085 point 5), each because its row's cited
+ * check refuses, as the call runs, every kind V30 does not take there.
  */
 const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "script.path",
@@ -884,6 +842,7 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "encryptText.password",
   "fileToBase64.file",
   "hashFile.file",
+  "randomWeighted.weight",
 ]);
 
 /**
@@ -1728,17 +1687,16 @@ export function kindedCall(name: string, call: CallExpression): KindedCallShape 
   return property === undefined ? null : { name, compared: ["element", propertyStep(property)] };
 }
 
-/** A call of `weightedOrLineCall`: its name, and the property step of each named argument by its name. */
+/** A call of `weightedOrLineCall`: its name, and by its name each argument that names a property. */
 export interface WeightedOrLineShape {
   readonly name: "randomWeighted" | "linearRegression" | "predict";
-  readonly steps: Readonly<Partial<Record<"weight" | "x" | "y", string>>>;
+  readonly selectors: Readonly<Partial<Record<"weight" | "x" | "y", Expression>>>;
 }
 
 /**
  * The shape of a call of `randomWeighted`, `linearRegression` or `predict` whose result `weightedOrLineItems` gives
- * (#5779): one argument, or `predict`'s line and x, with only its own named ones written as a text without
- * interpolation, `x:` only beside `y:` (V30 §4, §16). `null` for one of the three in another shape; `undefined` for
- * another name.
+ * (#5779): one argument, or `predict`'s line and x, with only its own named ones, `x:` only beside `y:` (V30 §4, §16).
+ * `null` for one of the three in another shape; `undefined` for another name.
  */
 export function weightedOrLineCall(
   name: string,
@@ -1757,15 +1715,21 @@ export function weightedOrLineCall(
           names: LIST_FUNCTION_CONTRACTS[name].named,
         };
   if (call.arguments.length - named.length !== count) return null;
-  const steps: Partial<Record<"weight" | "x" | "y", string>> = {};
+  const selectors: Partial<Record<"weight" | "x" | "y", Expression>> = {};
   for (const argument of named) {
-    const text = staticText(argument.value);
     const key = argument.name.name;
     if (key !== "weight" && key !== "x" && key !== "y") return null;
-    if (!names.includes(key) || text === undefined) return null;
-    steps[key] = propertyStep(text);
+    if (!names.includes(key)) return null;
+    selectors[key] = argument.value;
   }
-  return steps.x !== undefined && steps.y === undefined ? null : { name, steps };
+  return selectors.x !== undefined && selectors.y === undefined ? null : { name, selectors };
+}
+
+/** The properties a call of `linearRegression` names, by its `y:` and `x:`. */
+export function lineSelectors(call: CallExpression): readonly Expression[] {
+  if (call.callee.kind !== "identifier") return [];
+  const { x, y } = weightedOrLineCall(call.callee.name, call)?.selectors ?? {};
+  return [y, x].filter((selector) => selector !== undefined);
 }
 
 /** An ask's `prefill:`, a basic ask's or a choice's own, or `askBoolean`'s named argument. */
@@ -1823,10 +1787,48 @@ const SCALAR_PREFILLS: ReadonlySet<Expression["kind"]> = new Set([
 ]);
 
 /** Whether a text literal's own parts, its interpolations aside, hold a visible character (V30 §20's blank prefill). */
-export function visibleLiteralText(literal: StringLiteral): boolean {
+function visibleLiteralText(literal: StringLiteral): boolean {
   return !isBlankTextAnswer(
     literal.parts.map((part) => (part.kind === "stringText" ? part.value : "")).join(""),
   );
+}
+
+/**
+ * A literal `null` or blank text prefill of an ask of `PREFILL_RULES` or of `importText`, as written and as the literal
+ * in its parentheses, with its call's name and which it is, else `null`: V30 §20 plans it with a warning and opens the
+ * field empty (owner, 2026-11-29, #4794).
+ */
+export function emptyLiteralPrefill(
+  node: InteractionExpression | ImportTextExpression,
+): {
+  readonly written: Expression;
+  readonly literal: Expression;
+  readonly name: string;
+  readonly empty: "null" | "blank text";
+} | null {
+  const asks = node.kind === "interactionExpression";
+  const written = !asks
+    ? importPrefill(node)
+    : Object.hasOwn(PREFILL_RULES, node.interactionKind)
+      ? askPrefill(node)
+      : null;
+  if (written === null) return null;
+  const prefill = unwrapped(written);
+  const empty =
+    prefill.kind === "nullLiteral"
+      ? "null"
+      : prefill.kind === "stringLiteral" &&
+          prefill.parts.every((part) => part.kind === "stringText") &&
+          !visibleLiteralText(prefill)
+        ? "blank text"
+        : null;
+  if (empty === null) return null;
+  return {
+    written,
+    literal: prefill,
+    name: asks ? ASK_NAMES[node.interactionKind] : "importText",
+    empty,
+  };
 }
 
 /**

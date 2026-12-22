@@ -113,6 +113,11 @@ export function missingEntries<T>(
   return absent.length > 0 ? `${absent.length} not recorded, as ${absent[0]}` : null;
 }
 
+/** Why a record run keeps the file whose held tests `titles` have no frozen rows, and how those rows get there. */
+export const heldUnfrozen = (titles: readonly string[]): string =>
+  `held, with no frozen rows: ${titles.map((title) => `'${title}'`).join(", ")}; a record run skips a held test, so ` +
+  "no run gives its rows: write them into the file by hand, as V30 gives them, then record again, which keeps them";
+
 /**
  * Puts in `recorded`, for each key of `keys` that is `held` (its test the list of #5692, `core-refusals.ts`, holds and
  * the record run skipped), its value as `frozen()` gives it from the checked-in file, whatever the run recorded for it,
@@ -129,8 +134,7 @@ export function keepHeld<T>(
   if (kept.length === 0) return null;
   const values = frozen();
   const absent = kept.filter((key) => !Object.hasOwn(values, key));
-  if (absent.length > 0)
-    return `held, with no frozen rows: ${absent.map((key) => `'${key}'`).join(", ")}`;
+  if (absent.length > 0) return heldUnfrozen(absent);
   for (const key of kept) recorded.set(key, values[key]!);
   return null;
 }

@@ -6,7 +6,8 @@ import type { NumericFunctionName } from "../../../src/language-facts.js";
 import { NUMERIC_CONTRACTS, numericResult } from "../../../src/numeric-functions.js";
 import { RANDOM_CONTRACTS } from "../../../src/random-functions.js";
 import { cubeRoot } from "../../../src/deterministic-math.js";
-import { playContinued, playValid } from "../../helpers/runtime/emitted-play.js";
+import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
+import { playContinued, playValid, type PlayOptions } from "../../helpers/runtime/emitted-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -25,13 +26,18 @@ function diagnostics(source: string): [string, string, string][] {
   ]);
 }
 
-function failure(source: string): [string | undefined, string | undefined] {
-  const failed = playValid(source).failure;
+function failure(
+  source: string,
+  options: PlayOptions = {},
+): [string | undefined, string | undefined] {
+  const failed = playValid(source, options).failure;
   return [failed?.code, failed?.message];
 }
 
-/** Hides a value's type from the compiler, as host data or untyped storage would. */
+/** The checker sees through this function to its argument; `HOST` gives an unknown value. */
 const DYNAMIC = "function dynamic(value) {\n    return value\n}\n";
+// A host function that gives back its argument, so `dynamic(...)` gives a value the compiler cannot know.
+const HOST = { dynamic: (call: RuntimeCapabilityCall) => call.positional[0]! };
 
 /**
  * The result of a numeric function, or of an angle function with its angles in degrees: an argument of `sin`, `cos`, or
@@ -120,11 +126,13 @@ test("random distributions draw from the session generator", () => {
   assert.deepEqual(diagnostics("say randomNormal(1, -1)\nexit"), [
     ["TSV043", "randomNormal(...) needs a spread of at least 0, not -1.", "-1"],
   ]);
-  assert.deepEqual(failure(`${DYNAMIC}say randomBeta(dynamic(0), 1)\nexit`), [
+  // (a value from the host is checked when the run reads it: TSV078)
+  const hosted = { builtins: HOST, warnings: ["TSV078"] };
+  assert.deepEqual(failure("say randomBeta(dynamic(0), 1)\nexit", hosted), [
     "TSR039",
     "randomBeta(...) needs an alpha above 0, not 0.",
   ]);
-  assert.deepEqual(failure(`${DYNAMIC}say randomPert(dynamic(5), 1, 2)\nexit`), [
+  assert.deepEqual(failure("say randomPert(dynamic(5), 1, 2)\nexit", hosted), [
     "TSR039",
     "randomPert(...) needs min <= mostLikely <= max, but min 5 is above max 2.",
   ]);

@@ -102,11 +102,13 @@ the property tool's own tests.
 
 ### Sampled sweeps
 
-CI runs `pnpm run check` as three jobs side by side, `check-1` to `check-3`, each meant to stay at least 3 minutes under
-its 15-minute limit at the slow end of runner variance (#1638, #1978): each builds and runs one third of the compiled
-tests (`pnpm test --shard=i/3`), `check-3` also the checks before them (`pnpm run check:pretest`); a pull request of
-documents only runs `check-3` alone, with the tests that read documents, and one of the Playroom's files with the
-Playroom's tests ([CI's paths](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#cis-paths)). Every type-core test
+CI runs `pnpm run check` as two jobs side by side, `check-1` and `check-2`, one for each runner, each meant to stay at
+least 3 minutes under its 15-minute limit at the slow end of runner variance (#1638, #1978): each builds and runs half of
+the compiled tests (`pnpm test --shard=i/2`; `check-1` builds without the Playroom's type check, which `check-2` runs),
+`check-2` also the checks before them (`pnpm run check:pretest`); a pull request of
+documents only runs `check-2` alone, with the tests that read documents, and one of the Playroom's files with the
+Playroom's tests ([CI's paths](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#cis-paths)); GitHub's free runners do a full run
+in place of both where they can ([CI on GitHub](testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md#ci-on-github)). Every type-core test
 file and every other of 10 s or more is listed, costliest first, with its median seconds over three CI runs or more in
 `tools/test-runner/costly-test-files.mjs`, beside the seconds of `check:pretest`: each test job keeps its files' seconds as an
 artifact for 7 days, and `node tools/test-runner/measure-test-files.mjs --write --from-ci RUN ...` regenerates the module from them
@@ -115,7 +117,7 @@ each test job on its own: only those at the runs' largest files-at-once value, t
 (`--from-ci --base-branch BRANCH` takes the first three matches among CI's latest hundred passed pull-request runs into BRANCH, which may be of one pull request or one head and may predate BRANCH's tip, while the current checkout supplies the file set; a refusal says how to find runs to give instead; its header names the runs; seconds measured on a worker do not predict CI's). A new type-core test file runs in full
 before it has an entry, at the other files' seconds; `check-changed` and the shard test name it, and the coordinator
 lands its entry from the merge's CI runs in a light pull request. The full suite starts the listed files
-first, and `tools/test-runner/test-shards.mjs` shares the files out so that the jobs end together, `check-3`'s after its checks
+first, and `tools/test-runner/test-shards.mjs` shares the files out so that the jobs end together, `check-2`'s after its checks
 before the tests. Their costliest sweeps
 that claim something at every member of a list visit of each list the first, the last and two evenly between
 (`sampled`, `tests/helpers/sweep.ts`), and `type-core-sharing-differential` runs its fixture and matrix programs in the source order
@@ -128,7 +130,7 @@ a type-core review round, beside the generator areas above.
 
 In the type-core suites, a test-mode instrument (`tests/helpers/retained-instrument.ts`, installed by its preload
 through `tools/test-output-filter.mjs`) checks the state the type core keeps between solver runs where it is stored and
-at each run switch, and freezes what an ended run stored (#1072). It counts each refusal it throws, wherever it is
+at each run switch, and freezes what an ended run stored (#2417). It counts each refusal it throws, wherever it is
 caught, and the preload fails the file at its exit when it threw any. It catches a write that the type core makes by
 ordinary code, across runs, in test mode; it does not claim to resist code written to get around it.
 

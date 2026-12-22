@@ -165,8 +165,9 @@ reopen the room. Back before the room is ready cancels the press, and nothing of
 An ordinary end opens the end dialog by itself: **The end**, a review placeholder, and **Close**, which takes focus. The
 review is a placeholder that sends and stores nothing: a 1 to 5 star rating, a radio group of 44px stars chosen by click
 or arrow keys, an empty "Write a review (optional)", and **Send review**, unavailable, with the note "Sending reviews
-will be possible once TeaseScript has its website.". An end Debug's [rewind](../../DEBUGGER.md#rewind) restores, where
-rewind runs, does not open it again. While the dialog is open the session stays behind it, so its last messages remain visible; closing it,
+will be possible once TeaseScript has its website.". The last message gets a frame before the dialog opens (#7822). An
+end Debug's [rewind](../../DEBUGGER.md#rewind) restores, where rewind runs, does not open it again. While the dialog is
+open the session stays behind it, so its last messages remain visible; closing it,
 with Close or Escape, returns to the [start page](#session-start-and-user-activation), whose Start begins a new session
 and takes focus. In a hosted room its button is **Exit**, and closing it returns to the [hallway](#the-hallway) (owner,
 89198 on #5853).
@@ -283,6 +284,14 @@ player's press. An export larger than an issue attachment allows is not offered.
 scrolls, and its rows and buttons are at least 44px tall.
 
 ## One tab per Tease
+
+More than one tab of the same Tease is not supported; different Teases may be open at the same time (owner,
+2026-12-21): "We ondersteunen niet meerdere tabbladen … we hebben gewoon een simpele check die kijkt van, is er al een
+tab open? En dan meldt hij dat … dat is niet iets waar tijd aan besteed moet worden." ("We do not support multiple tabs
+… we just have a simple check that looks: is a tab already open? And then it says so … that is not something to spend
+time on.") That check works reliably: "his simple one-tab model must work reliably" (owner, 2026-12-08,
+[87535 on #5653](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/5653#issuecomment-87535)).
+For a second tab of the same Tease, only the check and its message are supported, and no time goes to more.
 
 A hosted Playroom plays a Tease in one tab of the player's browser ([the parent's
 port](../../DATA-AND-API.md#the-parents-port)). Another tab of the same Tease shows no Playroom, and never takes the

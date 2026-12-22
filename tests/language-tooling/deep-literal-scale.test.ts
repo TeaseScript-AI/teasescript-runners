@@ -199,10 +199,9 @@ test("8,192 and 10,000 nested defaults around a host value are analysed or refus
 });
 
 /**
- * A read 3,000 index steps deep of a one-element list (`value[0][0]…`): each step is read by a generator inside
- * the one before, and the native stack overflowed (`RangeError`) at about 2,450 levels. The core's read-depth guard
- * refuses it cleanly (#2801); on the candidate route and in the core, in a child with the same heap, it must end with a
- * result.
+ * A read 3,000 index steps deep of a one-element list (`value[0][0]…`), past the depth at which steps read by generators
+ * one inside the other overflow the native stack (`RangeError`, about 2,450 levels). The core's read-depth guard refuses
+ * it cleanly (#2801); on the candidate route and in the core, in a child with the same heap, it must end with a result.
  */
 test("a read 3,000 index steps deep is refused cleanly, never overflowing the native stack", async () => {
   const depths = [3_000];

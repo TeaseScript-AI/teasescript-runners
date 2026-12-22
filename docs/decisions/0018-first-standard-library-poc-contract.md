@@ -108,6 +108,8 @@ showButton as mistress "Ready"
 ```
 
 Without `as`, the form uses the current contextual or default speaker. When no speaker is available, narrator/system provenance is represented without inventing a speaker.
+[ADR 0032](0032-speakers-as-objects.md) decisions 4 and 5 replace this when #7203 builds them: a `speak as` block goes
+before the default speaker, and a built-in speaker stands for "nobody chosen".
 
 The speaker identifies who requested the answer or acknowledgement, and says the question of a basic ask
 ([questions and hints](#ask-questions-and-hints)). Other control text is not automatically emitted as a speaker chat
@@ -238,6 +240,8 @@ let day = askDate hint: "Pick a day"
   in the order they are written. A prefill that asks itself therefore asks first. Then the question is said and the
   field opens. The question and the field have the same speaker; a nested ask without `as` uses the default speaker,
   as before.
+  [ADR 0032](0032-speakers-as-objects.md) decision 5 replaces this last rule when #7203 builds it: a `speak as` block
+  goes before the default speaker.
 - The question is said as by `say`, with its markup and interpolation but with no reading time of its own (owner
   decision on #829, 2026-10-11): like any statement it waits for the reading time of earlier paced output, and the
   field opens together with it. It accepts the values a field text accepts, so a list is an error

@@ -967,16 +967,7 @@ export class DefinitionIndex {
     // (asked before any argument, so a call of no function is refused even with none)
     site.callee();
     const region = program.functionRegion(constraint.fn);
-    // (each argument's value as written, its parentheses included: the view's identity call keeps the call's span; the
-    // positional ones in order and the named ones by name, gathered once a call)
-    const written = call?.expression?.kind === "callExpression" ? call.expression.arguments : [];
-    const positional: Expression[] = [];
-    const byName = new Map<string, Expression>();
-    for (const argument of written) {
-      program.work.charge("indexSteps");
-      if (argument.kind === "positionalArgument") positional.push(argument.value);
-      else if (!byName.has(argument.name.name)) byName.set(argument.name.name, argument.value);
-    }
+    // (each argument's value as written, its parentheses included: the view's identity call keeps the call's span)
     const bind = (
       kind: "positional" | "named",
       parameter: PlaceId | undefined,
@@ -1015,11 +1006,7 @@ export class DefinitionIndex {
       if (dead === null) this.transferDefs.push(d);
       else append(this.deadArguments, d.key, d);
     };
-    constraint.arguments.forEach((argument, index) =>
-      bind("positional", site.formalOf(index), argument, positional[index]),
-    );
-    for (const named of constraint.named)
-      bind("named", site.formalOf(named.name), named.value, byName.get(named.name));
+    site.eachArgument(bind, () => program.work.charge("indexSteps"));
   }
 
   #removal(receiver: PlaceId, name: string, effect: "clears" | "removes", site: SourceSite): void {

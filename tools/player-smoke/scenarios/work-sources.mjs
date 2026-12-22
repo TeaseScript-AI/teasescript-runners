@@ -8,6 +8,8 @@ import { SourceMap } from "node:module";
 import {
   addInitScript,
   delay,
+  insertText,
+  key,
   navigate,
   pressPoint,
   removeInitScript,
@@ -49,6 +51,8 @@ const timerDisplay = (n) => ({
 });
 const RESTING = {
   question: {},
+  // A refused typed answer's notice, left showing at rest (#5847).
+  notice: {},
   timer: {
     // The ring's steps, one timeout and one frame each: 60 s at 90 px steps every 236 ms, 24 in six seconds (#7512).
     "timer session/useRuntimeSceneClock.ts": 30,
@@ -123,6 +127,7 @@ const PROBED = {
 // next question and the answer's and the reply's rows.
 const RESTING_LEAST = {
   question: PROBED,
+  notice: PROBED,
   timer: { ...PROBED, "update interaction/TimerDisplay.vue": 12 },
   sound: { ...PROBED, "update interaction/TimerDisplay.vue": 12 },
 };
@@ -525,15 +530,36 @@ async function rest(cdp, origin, name, expected) {
 }
 
 /**
- * The Playroom at rest for six seconds with a question open; a choice touched at a phone's size with touch emulated,
- * from the touch to `AFTER_REPLY_MS` after the next question shows; then at rest for six seconds each with a timer
- * showing and with a looping sound playing beside the timer. Each window's work keeps to its list in `RESTING` or `TAP`.
+ * The Playroom at rest for six seconds with a question open, and again with a refused typed answer's notice showing; a
+ * choice touched at a phone's size with touch emulated, from the touch to `AFTER_REPLY_MS` after the next question
+ * shows; then at rest for six seconds each with a timer showing and with a looping sound playing beside the timer. Each
+ * window's work keeps to its list in `RESTING` or `TAP`.
  */
 export async function playroomWorkScenario(cdp, origin) {
   return started(cdp, origin, async () => {
     const windows = {};
     const question = { question: ["Left", "Right"], timer: false, sound: false };
     windows.question = await rest(cdp, origin, "question", question);
+    const field = "document.querySelector('[data-composer-input]')";
+    const notice = "!!document.querySelector('.composer-notice')";
+    await touch(cdp, await pressPoint(cdp, field));
+    await insertText(cdp, "Up");
+    await touch(cdp, await pressPoint(cdp, "document.querySelector('.composer-send')"));
+    await waitFor(cdp, notice, 5_000, "No notice for a typed answer that matches no choice");
+    await delay(1_500);
+    windows.notice = await rest(cdp, origin, "notice", question);
+    if (!(await value(cdp, notice))) throw new Error("notice: the notice went during the window");
+    // Back as before: the text gone, the notice gone with a touch on the Stage, which also takes the focus away.
+    await key(cdp, "a", { modifiers: 2, commands: ["selectAll"] });
+    await key(cdp, "Backspace");
+    await touch(cdp, { x: 196, y: 160 });
+    await waitFor(
+      cdp,
+      `!${notice} && ${field}.value === ''`,
+      5_000,
+      "The notice or the text stayed",
+    );
+    await delay(1_500);
     // Found before the window: finding it waits for animation frames of the smoke's own.
     const point = await pressPoint(cdp, choice("Left"));
     windows.tap = await measured(cdp, origin, async () => {

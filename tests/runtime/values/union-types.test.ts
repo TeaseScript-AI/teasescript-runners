@@ -219,10 +219,11 @@ test("a union receiver checks element stores, property writes, compound assignme
 });
 
 test("display, choice, and speaker text checks look at every member of a union", () => {
-  // A union whose known members cannot be shown at all is an error, as is a mix that needs a test first.
+  // A union whose known members cannot be shown at all is an error, as is a mix that needs a test first; a whole
+  // collection beside `object` is the written type's own error (V30 §13).
   for (const [source, code] of [
-    ["function f(x: integer[] | object) {\n    showButton x\n}\nexit", "TSV040"],
-    ['function f(x: object | integer set) {\n    say "${x}"\n}\nexit', "TSV042"],
+    ["function f(x: integer[] | object) {\n    showButton x\n}\nexit", "TSV075"],
+    ['function f(x: object | integer set) {\n    say "${x}"\n}\nexit', "TSV075"],
     ['function f(x: string | object) {\n    say "${[x]}"\n}\nexit', "TSV043"],
     [
       'function f(x: string | integer[]) {\n    let answer = askChoice { text: "go", value: x }\n}\nexit',

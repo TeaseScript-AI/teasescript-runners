@@ -56,6 +56,7 @@ import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
 import { warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
+import { literalCellMessage } from "./messages/literal-cells.js";
 import { startValueMessage } from "../../start-value-rules.js";
 import { unusedFallbackMessage } from "./check-result/otherwise.js";
 export type { Landing, MessageSource } from "./messages/site.js";
@@ -573,7 +574,9 @@ export function staticCode(rule: StaticRule): CoreCode {
       return rule.code;
     case "media":
       return "TSV036";
-    case "query-from":
+    case "from-path":
+    case "from-list":
+    case "from-transfer":
       return "TST006";
     case "empty-pick":
       return "TST002";
@@ -585,6 +588,8 @@ export function staticCode(rule: StaticRule): CoreCode {
       return "TSV046";
     case "unused-fallback":
       return "TSV062";
+    case "empty-prefill":
+      return "TSV039";
     case "calendar-offset":
       return "TSV043";
     case "storage-declared":
@@ -608,7 +613,7 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     case "changed-copy":
       return rule.message;
     case "literal-cell":
-      return rule.message;
+      return literalCellMessage(rule);
     case "repeat-count":
       return repeatCountMessage("this", describeShownValue(rule.value), repeatCountFix(rule.value));
     case "negative-index":
@@ -620,12 +625,13 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     }
     case "calendar-offset":
       return localCalendarOffsetMessage(rule.target, rule.duration);
-    case "query-from":
-      return rule.reason === "malformed"
-        ? `from: '${rule.pattern}' is not a package file path or glob: ${rule.problem}.`
-        : rule.reason === "no file"
-          ? `from: '${rule.pattern}' matches no file of the project.`
-          : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
+    case "from-path":
+      return `from: '${rule.pattern}' is not a package file path or glob: ${rule.problem}.`;
+    case "from-list":
+    case "from-transfer":
+      return rule.reason === "no file"
+        ? `from: '${rule.pattern}' matches no file of the project.`
+        : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
     case "empty-pick":
       return rule.none
         ? "The package has no images to pick from."
@@ -654,6 +660,10 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     }
     case "unused-fallback":
       return unusedFallbackMessage(rule);
+    case "empty-prefill":
+      return `The prefill of ${rule.name} is ${rule.empty}, so ${
+        rule.name === "askBoolean" ? "no button is preselected" : "the field starts empty"
+      }, as without 'prefill:'. Remove 'prefill:', or fill it in.`;
     case "storage-declared":
     case "storage-null-default":
     case "storage-agreement":

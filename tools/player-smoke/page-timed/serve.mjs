@@ -72,9 +72,25 @@ export function servePageTiming(request, response, playerApp, onNote, script = P
 }
 
 /**
+ * The playground server's module of TREE, which must be a built checkout with its `node_modules`; throws where a module
+ * is missing, naming it and the command that lays such a tree.
+ */
+export async function treeServer(tree) {
+  try {
+    return await import(pathToFileURL(join(resolve(tree), "dist/playground/server.js")).href);
+  } catch (error) {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    throw new Error(
+      `${tree} cannot be played: ${error.message}. A tree is a built checkout with its node_modules, as \`sx-job lay COMMIT DIR\` makes one.`,
+      { cause: error },
+    );
+  }
+}
+
+/**
  * TREE's playground server over `packagesRoot` (the fixtures by default), with the page script and `onNote` as
- * `servePageTiming` says (`script` as there), listening on a free port of 127.0.0.1. TREE is a built checkout; its own
- * server and build are served, whatever checkout this module is in.
+ * `servePageTiming` says (`script` as there), listening on a free port of 127.0.0.1. TREE is as `treeServer` says; its
+ * own server and build are served, whatever checkout this module is in.
  */
 export async function startPageTimedServer(
   tree,
@@ -83,9 +99,7 @@ export async function startPageTimedServer(
   script = PAGE_SCRIPT,
 ) {
   const root = resolve(tree);
-  const { createPlaygroundServer } = await import(
-    pathToFileURL(join(root, "dist/playground/server.js")).href
-  );
+  const { createPlaygroundServer } = await treeServer(root);
   const server = createPlaygroundServer({ projectRoot: root, packagesRoot });
   const [playground] = server.listeners("request");
   server.removeAllListeners("request");

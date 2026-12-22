@@ -25,6 +25,11 @@
 // in a comment (which loads nothing). Every other reference only adds test files: a type-only import, a folder listed
 // but never read.
 //
+// `testsReaching` with `loads` follows a narrower relation, for a caller that runs what it finds (`check-changed`): only
+// a literal relative path, a query or fragment dropped, in an import, a re-export, an `import()` or a `new URL("…")`
+// (`LOADS`). It misses a tool started by a path from the top folder, and what a folder's reader reads; one of these
+// written in a comment or a string counts too, which only adds test files.
+//
 // Output: `test files reaching: N`, then each test file with one chain of files by which it reaches a MODULE. Exit
 // status: 0; 2 when it cannot run (usage, DIR not a Git checkout, a MODULE DIR does not track).
 import { execFileSync } from "node:child_process";
@@ -35,6 +40,9 @@ const USAGE = "usage: node tools/moves/test-reach.mjs MODULE… [--tree DIR]";
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const LISTS =
   /\b(?:readdirSync|readdir|opendirSync|opendir|globSync|glob)\s*\(|["'`]ls-files["'`]/u;
+/** A relative path that code loads a module by, or makes a URL of, without its query or fragment. */
+const LOADS =
+  /\b(?:from\s*|import\s*\(?\s*|new URL\(\s*)(["'`])(\.{1,2}\/[^"'`\n?#]+)(?:[?#][^"'`\n]*)?\1/gu;
 /** The source extensions a built or written extension names. */
 const SOURCES = new Map([
   [".js", [".ts", ".tsx", ".js", ".jsx"]],
@@ -160,9 +168,9 @@ export function trackedFiles(tree) {
 
 /**
  * The test files that reach `modules` in the Git checkout `tree` (its files `tracked`): a sorted list of `{ test, chain
- * }`, `chain` the files from the test file to a module.
+ * }`, `chain` the files from the test file to a module; with `loads`, only by the paths `LOADS` finds.
  */
-export function testsReaching(tree, modules, tracked = trackedFiles(tree)) {
+export function testsReaching(tree, modules, tracked = trackedFiles(tree), { loads = false } = {}) {
   for (const module of modules)
     if (!tracked.has(module)) throw new CannotRun(`${tree} does not track ${module}`);
   const folders = new Set();
@@ -197,12 +205,18 @@ export function testsReaching(tree, modules, tracked = trackedFiles(tree)) {
     } catch {
       continue;
     }
-    const lists = LISTS.test(text);
-    const strings = stringsOf(text);
     const reads = (candidate) => {
       if (!readers.has(candidate)) readers.set(candidate, new Set());
       readers.get(candidate).add(file);
     };
+    if (loads) {
+      for (const [, , named] of text.matchAll(LOADS))
+        for (const candidate of namedBy(file, named))
+          if (tracked.has(candidate) && candidate !== file) reads(candidate);
+      continue;
+    }
+    const lists = LISTS.test(text);
+    const strings = stringsOf(text);
     // (the folders the file's strings name, and its strings that end in a code extension: a path joined from the two)
     const named = new Set();
     for (const value of strings)

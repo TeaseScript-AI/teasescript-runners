@@ -8,8 +8,9 @@ import type {
   InteractionUiPayload,
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
+import { preparedInteractionOperands } from "../../plan/temporary-uses.js";
 import { requestKey } from "../../ask-options.js";
-import { numberAnswerText } from "../../interaction-answers.js";
+import { isBlankTextAnswer, numberAnswerText } from "../../interaction-answers.js";
 import { staticChoiceValue, staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import { askOperands, namedAskArguments, unwrap } from "../../expression-children.js";
@@ -27,9 +28,8 @@ import { planSpan } from "./expression-plans.js";
 /**
  * A basic ask says its question, then opens its field; `askChoice` opens its buttons, and `askBoolean` says its
  * question, then opens its two buttons. The question and the options are evaluated once, in written order, before
- * the question is said, so a prefill that asks itself comes first. The question is said by the requesting speaker,
- * captured before any operand. It is said `instant`, so its field or buttons appear with it (owner decision on #829,
- * 2026-10-11).
+ * the question is said, so a prefill that asks itself comes first. It is said `instant`, so its field or buttons
+ * appear with it (owner decision on #829, 2026-10-11).
  */
 export function* lowerInteractionTask(
   compiler: InstructionCompiler,
@@ -92,14 +92,11 @@ export function* lowerInteractionTask(
     expression.asSpan ?? expression.commandSpan,
   );
   let preparedUi: PreparedInteractionUiPayload;
-  const preparedTemporaryIds: number[] = [speakerTemporary];
 
   if (expression.interactionKind !== "choice") {
     const { hint, prefill } = yield* compileChild(
       lowerAskQuestionTask(compiler, expression, speakerTemporary),
     );
-    if (hint !== null) preparedTemporaryIds.push(hint.temporaryId);
-    if (prefill !== null) preparedTemporaryIds.push(prefill.temporaryId);
     preparedUi =
       expression.interactionKind === "password"
         ? {
@@ -150,7 +147,6 @@ export function* lowerInteractionTask(
       expectBoolean: false,
       span: planSpan(expression.span),
     });
-    preparedTemporaryIds.push(optionsTemporary);
     let prefillTemporary: number | undefined;
     if (expression.prefill !== null) {
       prefillTemporary = compiler.allocateTemporary();
@@ -161,7 +157,6 @@ export function* lowerInteractionTask(
         expectBoolean: false,
         span: planSpan(expression.prefill.span),
       });
-      preparedTemporaryIds.push(prefillTemporary);
     }
     compiler.emitTemporaryCleanup(
       loweredValues.flatMap((item) => item.temporaryIds),
@@ -186,7 +181,10 @@ export function* lowerInteractionTask(
     preparedUi,
     expression.span,
   );
-  compiler.emitTemporaryCleanup(preparedTemporaryIds, expression.span);
+  compiler.emitTemporaryCleanup(
+    [speakerTemporary, ...preparedInteractionOperands(preparedUi)],
+    expression.span,
+  );
   return lowered;
 }
 
@@ -623,7 +621,7 @@ function authoredChoiceValue(
 /**
  * The prefill text of a literal `prefill:` answer, or `undefined` when the prefill is evaluated at runtime, where
  * arithmetic, also inside an interpolation, keeps its ordinary runtime errors. Semantic validation has already rejected
- * literals of the wrong type.
+ * literals of the wrong type; blank text, which opens the field empty (V30 §20), is evaluated at runtime too.
  */
 function staticInteractionPrefill(expression: InteractionExpression): string | undefined {
   const kind = expression.interactionKind;
@@ -646,10 +644,11 @@ function staticInteractionPrefill(expression: InteractionExpression): string | u
     return literal.kind === "numberLiteral"
       ? numberAnswerText(negative ? -literal.value : literal.value)
       : undefined;
-  return literal.kind === "stringLiteral" &&
-    literal.parts.every((part) => part.kind === "stringText")
-    ? staticVisibleText(literal)
-    : undefined;
+  const text =
+    literal.kind === "stringLiteral" && literal.parts.every((part) => part.kind === "stringText")
+      ? staticVisibleText(literal)
+      : undefined;
+  return text === undefined || isBlankTextAnswer(text) ? undefined : text;
 }
 
 /** The texts of the `askBoolean` buttons without `yesText:` or `noText:` (V30 §20). */

@@ -13,6 +13,7 @@ import {
 } from "../player-pictures/approved.mjs";
 import {
   compareRun,
+  headRun,
   jobOf,
   landingPage,
   outstanding,
@@ -60,7 +61,7 @@ import {
   worktreesOf,
 } from "./landing-steps.mjs";
 import { run as pullRequest } from "./pull-request.mjs";
-import { quote, turnScript } from "./turn.mjs";
+import { BUDGET_MINUTES, quote, turnScript } from "./turn.mjs";
 
 // Several approved changes land through one integration pull request, those that share a path as a stack: one CI
 // run, `main` moves once, and each change stays one commit on it (docs/DEVELOPMENT-WORKFLOW.md#merge).
@@ -74,6 +75,18 @@ const HEADINGS = ["Problem", "Change", "Scope", "Verification"];
 // 170 passed runs into main of 2026-11-24 to 2026-11-28 with 20 before them, 8 (4.7%) ran more than 40% over the
 // median of those 20 (13 over 30%, 19 over 25%), the documents-only short path's runs included.
 const CI_REFERENCE_RUNS = 20;
+// What can change the Playroom's screens: the Playroom, its journeys' packages, the picturing, its dependencies; of
+// these only what `mayChangePictures` counts. Only a landing with such a change or a changed approved row is judged;
+// a compiler, runtime, document or tool change is not (the owner, 2026-12-21: the comparison with the approved
+// screens belongs to the review of a change that changes a screen, not to every landing).
+const SCREEN = [
+  /^player\//u,
+  /^tests\/fixtures\/packages\//u,
+  /^tools\/player-pictures\//u,
+  /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/u,
+];
+const changesScreens = (path) =>
+  mayChangePictures(path) && SCREEN.some((pattern) => pattern.test(path));
 const CI_RISE = 0.4;
 // The pages of a head's runs `check` reads for its pull request's run: 150 runs.
 const CI_HEAD_PAGES = 3;
@@ -81,20 +94,21 @@ const BRANCH = /^integration\/[A-Za-z0-9]+-[1-9][0-9]*$/u;
 const SHA = /^[0-9a-f]{40}$/u;
 const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b/giu;
 const SAME_CODE = fileURLToPath(new URL("../same-code.mjs", import.meta.url));
+// An evidence folder's log of commands, which grows until the landing, so no manifest lists it (docs/agents/BUILDER.md).
+const LOG = "commands.md";
 // What an install is made from: a landing commit that changes one does not match this repository's install, which
 // check-changed then refuses, so CI runs its quick checks
 const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/u;
 // A failed fetch is tried this often, this long apart: right after a merge the forge can refuse a fetch it takes later.
 const FETCH_TRIES = 3;
 const FETCH_PAUSE_MS = 3000;
-// The numbers a change moves for its own new contract: two changes that move one to the same value merge cleanly,
-// as both write the same line, and `main` would keep one number for two contracts (#6019).
-const COUNTERS = [
-  { path: "src/runtime/entries/abi.ts", name: "RUNTIME_ABI" },
-  { path: "src/compiler/javascript/model.ts", name: "GENERATOR_VERSION" },
-];
+// The numbers a change moves for its own new contract, each stored or exchanged format's by its name: two changes that
+// move one to the same value merge cleanly, as both write the same line, and `main` would keep one number for two
+// contracts (#6019, #8139).
+const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
+const NUMBERED = ["src", "player", "playground"];
 const USAGE = `usage:
-  node tools/issues/integration.mjs check LIST
+  node tools/issues/integration.mjs check LIST [--wait M]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
   … integration.mjs drop LIST '#N' [--dry-run]
   … integration.mjs land LIST --holder none|O2|O4|tooling --by NAME [--dry-run] [--fill-after]
@@ -126,7 +140,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           review on its pull request written or edited since the order comment, with its time, author and first
           line, to read for an owner's hold (it judges none: one account writes them all), whether its "evidence"
           manifest verifies (sha256sum --strict -c SHA256SUMS in that folder; a file missing or differing fails the
-          item) and, on the commit it would land as, the merge checklist's
+          item; it lists no commands.md, a log that grows until the landing) and, on the commit it would land as, the
+          merge checklist's
           items a tool can judge: head and base, the merge, git diff --check,
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
@@ -140,7 +155,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           hex digits or more (#7503; the tool checks that a line is there, not which one fits; a missing one fails
           the item), check-changed --quick's checks against
           the commit below it, as queue jobs (SX_JOB, default sx-job; owner landing-check, campaign landing-<branch>)
-          submitted together and waited for once, up to ${QUICK_MINUTES} minutes (an earlier check's job of the same
+          submitted together and waited for once, named on standard error, with the pictures' job below, up to M
+          minutes (--wait, by default ${QUICK_MINUTES}, at most ${BUDGET_MINUTES}; an earlier check's job of the same
           name, main tip, command and commit tree that passed or has not ended stands in for a new one, and the
           change's other jobs not ended get a stop request): each checks out main's tip with
           that commit as its patch (--checkout, --patch-from-commit), unbuilt (--no-build: the quick checks read no
@@ -160,14 +176,19 @@ check     before the approval, writing nothing; a change may list no "approval" 
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
           ${CI_RISE * 100}% marked); then that median, the other open pull requests that change its files, and what
-          it leaves to whoever lands; where a change of LIST changes an approved row or a file a picture may show
-          (tools/player-pictures/approved.mjs), the screens of what lands: the pictures of the top commit, which
+          it leaves to whoever lands; where a change of LIST changes an approved row or the Playroom (player/, the
+          journeys' packages under tests/fixtures/packages/, tools/player-pictures/, the dependency files: SCREEN
+          in this file; a compiler, runtime, document or tool change takes no pictures, owner 2026-12-21), the
+          screens of what lands: the pictures of the top commit, which
           tools/player-pictures/screens.mjs compares in the store from a whole set of a tree with the same picture
           inputs, every state pictured and each picture its approved row's there within rendering noise, and their
           page against main's approved set holding each approved picture it shows a change of (else the item
-          fails); where none is in the store, or its set left a state unpictured, it asks the queue for them (owner
+          fails); where none is, and one change of LIST is such a change, the pictures of its review (screens.mjs
+          run on its head) stand if each is an approved row of the top commit; where neither is in the store, or
+          the set left a state unpictured, it asks the queue for them (owner
           landing-check, campaign landing-screens-<owner>-<n>, desktop) once, takes that job's set once it has ended
-          (again where it is cut short or leaves a state unpictured) and otherwise says to check again; with "adopt"
+          (again where it is cut short or leaves a state unpictured), waiting for it beside the quick checks (#7677),
+          and says to check again where it has not ended by then; with "adopt"
           and a landing that moves
           main's baseline key, how many of that
           campaign's jobs (SX_JOB, default sx-job,
@@ -177,7 +198,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds), push the branch, open the pull request
-          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them)
+          (refused, but with --dry-run or --local, where the screens of what lands do not hold as check judges them;
+          pictures that are only not there yet, as where main moved since check, refuse nothing: it asks the queue for
+          them as check does, or takes the job that runs, names it on its last line and goes on, and land judges them)
           A rerun of the list after a red CI run takes over its open pull request, whose head is the branch's tip and
           whose commits beyond main are the ones its body records, each of a change of LIST: it rebuilds the branch on
           main's tip, pushes it with a lease on that head and rewrites the pull request's title and body, so that the
@@ -241,6 +264,7 @@ const OPTIONS = {
   "dry-run": { type: "boolean", default: false },
   local: { type: "boolean", default: false },
   "fill-after": { type: "boolean", default: false },
+  wait: { type: "string" },
   help: { type: "boolean", default: false },
 };
 
@@ -430,12 +454,21 @@ async function readChange(ctx, change) {
   return undefined;
 }
 
-/** COUNTERS' `name` in `path` at the commit `rev`, or undefined where the file or the line is not there. */
-function counterAt(ctx, rev, { path, name }) {
-  const shown = ctx.spawn(["show", `${rev}:${path}`]);
-  if (shown.status !== 0) return undefined;
-  const value = new RegExp(`^export const ${name} = (\\d+);$`, "mu").exec(shown.stdout)?.[1];
-  return value === undefined ? undefined : Number(value);
+/** The NUMBERS below NUMBERED at the commit `rev`, each `{ path, name, value }`. */
+function numbersAt(ctx, rev) {
+  // (what a person's Git settings can add to a line, off)
+  const plain = ["--no-line-number", "--no-column", "--no-color"];
+  const args = ["grep", "-zE", ...plain, NUMBERS, rev, "--", ...NUMBERED];
+  const found = ctx.spawn(args);
+  // (1: none)
+  if (found.status !== 0 && found.status !== 1)
+    throw new GitError(`git ${args.join(" ")}: ${(found.stderr ?? "").trim()}`);
+  const line = /^[^:]+:([^\0]+)\0(?:export )?const (\w+) = (\d+);$/gmu;
+  return [...found.stdout.matchAll(line)].map(([, path, name, value]) => ({
+    path,
+    name,
+    value: Number(value),
+  }));
 }
 
 /**
@@ -504,17 +537,22 @@ async function inspect(ctx, changes, main) {
     change.overLimit = stack.refusal === undefined ? roundsOverLimit(data.body, own) : null;
     // (against the change's own base, as build squashes it: a stacked change builds on the number below it)
     const ownBase = stack.base ?? base;
-    for (const counter of COUNTERS) {
-      if (!own.includes(counter.path)) continue;
-      const [from, to, now] = [ownBase, head, main].map((rev) => counterAt(ctx, rev, counter));
-      if (to === from || to === undefined) continue;
-      // a counter only rises: past main's value, and past the one it builds on
+    const numbered = own.some((path) => NUMBERED.some((folder) => path.startsWith(`${folder}/`)));
+    const [before, atHead, onMain] = numbered
+      ? [ownBase, head, main].map((rev) => numbersAt(ctx, rev))
+      : [[], [], []];
+    for (const { path, name, value: to } of atHead) {
+      const [from, now] = [before, onMain].map(
+        (numbers) => numbers.find((each) => each.path === path && each.name === name)?.value,
+      );
+      if (to === from || !own.includes(path)) continue;
+      // a number only rises: past main's value, and past the one it builds on
       if ((now !== undefined && now >= to) || (from !== undefined && to < from))
         refusals.push(
-          `${key} ${from === undefined ? "introduces" : `moves ${counter.name} from ${from} to`} ` +
-            `${from === undefined ? `${counter.name} at ${to}` : to}, but main has ${now ?? "none"}` +
+          `${key} ${from === undefined ? "introduces" : `moves ${name} from ${from} to`} ` +
+            `${from === undefined ? `${name} at ${to}` : to}, but main has ${now ?? "none"}` +
             `${from === undefined ? "" : ` and it builds on ${from}`}: ` +
-            `move it to ${Math.max(now ?? 0, from ?? 0) + 1}`,
+            `move it to ${Math.max(now ?? 0, from ?? 0) + 1} (${path})`,
         );
     }
     for (const path of paths) {
@@ -648,8 +686,8 @@ const oneLineOf = (text) => {
 
 /**
  * The screens of a landing (#7503; `commits` on `main`, in order), as USAGE's check describes them; with `submit`,
- * missing pictures are asked of the queue. `{ lines, landing, refusals, kinds, page }`: a line per change and one for
- * the landing, and per change the kind of its line where its rows change.
+ * missing pictures are asked of the queue. `lines` and `kinds` (where its rows change) go per change; `job` takes
+ * missing pictures, `coming` is the refusal that says only that, `parted` that of the pictures there that differ.
  */
 async function screensOf(ctx, list, changes, commits, main, submit) {
   const git = (args, input) => ctx.git(args, {}, input);
@@ -658,17 +696,18 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
   const lines = [];
   const kinds = [];
   const rows = commits.map((sha) => changedRows(listAt(git, `${sha}^`), listAt(git, sha)));
-  const touches = commits.some(
+  const touched = commits.map(
     (sha, index) =>
       rows[index].length > 0 ||
       git(["diff", "--name-only", "--no-renames", "-z", `${sha}^`, sha])
         .split("\0")
-        .some((path) => path !== "" && mayChangePictures(path)),
+        .some((path) => path !== "" && changesScreens(path)),
   );
+  const touches = touched.includes(true);
   if (!touches || (listAt(git, main) === null && listAt(git, tip) === null)) {
     const why = touches
       ? "not judged: main has no approved set"
-      : "no file a picture shows changes";
+      : "no Playroom file changes, so no pictures (the owner, 2026-12-21)";
     return {
       lines: changes.map(() => `screens: ${why}`),
       landing: `screens: ${why}`,
@@ -677,12 +716,38 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
     };
   }
   const inputs = inputKey(git, tip);
+  const whole = (run) => run !== undefined && !Object.values(run.pictures).includes(null);
   let result = readResult(ctx.screens, inputs);
-  if (submit && (result === undefined || Object.values(result.pictures).includes(null)))
-    result = picturesOf(ctx, list, main, tip, inputs);
+  // (the owner, 2026-12-21: where one change of the list is judged, its review's run stands for what lands while each
+  // of its pictures is an approved row that lands, rather than picturing again because main moved since)
+  let reviewed;
+  if (!whole(result) && touched.filter(Boolean).length === 1) {
+    const change = changes[touched.indexOf(true)];
+    const run = headRun(git, ctx.screens, change.head);
+    const parts = whole(run) ? outstanding(ctx.screens, run, listAt(git, tip)) : undefined;
+    if (parts?.names.length === 0) [result, reviewed] = [run, change];
+  }
+  if (!whole(result)) result = picturesOf(ctx, list, main, tip, inputs, submit) ?? result;
+  const differing = (names, page) =>
+    `what lands: ${names.length} pictures differ from its approved rows (${names.join(", ")}): ` +
+    `${page}; the change that alters them records them: screens.mjs run --pull N, then record --pull N ` +
+    `in a checkout of its head, or each change of the list alone where they differ only together`;
   let page;
-  if (typeof result === "string") refusals.push(`what lands: ${result}`);
-  else if (result === undefined)
+  let job;
+  let coming;
+  let parted;
+  if (result?.why !== undefined) {
+    refusals.push(`what lands: ${result.why}`);
+    job = result.job;
+    if (job !== undefined) {
+      coming = `what lands: ${result.why}`;
+      // (a set that lacks a state, which the queue takes again)
+      const some = readResult(ctx.screens, inputs);
+      const { names } = some ? outstanding(ctx.screens, some, listAt(git, tip)) : { names: [] };
+      if (names.length > 0) parted = differing(names, some.page);
+    }
+    result = undefined;
+  } else if (result === undefined)
     refusals.push(
       `what lands has no pictures (picture inputs ${inputs.slice(0, 12)}): integration.mjs check LIST asks them of the queue`,
     );
@@ -695,12 +760,7 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       refusals.push(
         `what lands: ${failed.length} states not pictured (${failed.join(", ")}): ${page}; check LIST takes them again`,
       );
-    if (names.length > 0)
-      refusals.push(
-        `what lands: ${names.length} pictures differ from its approved rows (${names.join(", ")}): ` +
-          `${page}; the change that alters them records them: screens.mjs run --pull N, then record --pull N ` +
-          `in a checkout of its head, or each change of the list alone where they differ only together`,
-      );
+    if (names.length > 0) refusals.push(differing(names, page));
     if (shown.missing.length > 0)
       refusals.push(
         `what lands: the page lacks main's approved pictures of ${shown.missing.join(", ")}, not kept on this host: ${page}`,
@@ -742,19 +802,20 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       );
   }
   const landing =
-    typeof result === "object"
-      ? `screens of what lands: pictured by queue job ${result.job}, against main ${short(main)}: ${page}`
+    result !== undefined
+      ? `screens of what lands: ${reviewed === undefined ? "pictured" : `the pictures of ${reviewed.key}'s review at ${short(reviewed.head)}, taken`} ` +
+        `by queue job ${result.job}, against main ${short(main)}: ${page}`
       : "screens of what lands: none taken";
-  return { lines, landing, refusals, kinds, page };
+  return { lines, landing, refusals, kinds, page, job, coming, parted };
 }
 
 /**
- * The result of the pictures of `tip` (picture inputs `inputs`): that of the newest queue job of this landing check,
- * by submission (the queue lists by state, not age: #7589), that has ended with every state pictured. A newer job
- * that pictured fewer (a timeout) is no reading of the screens, so an older whole set of the same inputs stands.
- * Else why there is none yet, after asking the queue for one where none runs (again where the newest ended without).
+ * The pictures' result for `tip` (inputs `inputs`): the newest queue job of this landing check, by submission (the
+ * queue lists by state: #7589), that ended with every state pictured; a newer one that pictured fewer (a timeout)
+ * is no reading, so an older whole set stands. Else `{ why, job }`: why there is none yet and the job that takes them,
+ * newly queued where none runs; without `submit`, undefined there, or only why where one that ended took none.
  */
-function picturesOf(ctx, list, main, tip, inputs) {
+function picturesOf(ctx, list, main, tip, inputs, submit) {
   const campaign = `landing-screens-${list.branch.replace(/^integration\//u, "")}`;
   const name = `screens-${inputs.slice(0, 12)}`;
   const listed = spawnSync(
@@ -817,16 +878,26 @@ function picturesOf(ctx, list, main, tip, inputs) {
     }
   }
   if (running !== undefined)
-    return `${again}its pictures, queue job ${running}, have not ended: check again once they have`;
+    return {
+      why: `${again}its pictures, queue job ${running}, have not ended: check again once they have`,
+      job: running,
+    };
+  if (!submit)
+    return again === ""
+      ? undefined
+      : { why: `${again}integration.mjs check LIST asks the queue for them again` };
   try {
     const id = submitPictures(
       ctx.env,
       { owner: "landing-check", campaign, name, main, commit: tip },
       ctx.cwd,
     );
-    return `${again || "no pictures yet: "}queue job ${id} takes them; check again once it has ended`;
+    return {
+      why: `${again || "no pictures yet: "}queue job ${id} takes them; check again once it has ended`,
+      job: id,
+    };
   } catch (error) {
-    return `${again || "no pictures, and "}the queue took no job: ${error.message}`;
+    return { why: `${again || "no pictures, and "}the queue took no job: ${error.message}` };
   }
 }
 
@@ -1134,6 +1205,34 @@ function heldChain(ctx, changes, commits) {
   return same ? commits : undefined;
 }
 
+/** The line of `assemble` that names the queue job of the pictures land will judge. */
+const picturesAsked = (job) =>
+  `the pictures of what lands, queue job ${job}, have not ended: land judges them\n`;
+/** That job, in what `assemble` said. */
+export const askedPictures = (said) =>
+  /^the pictures of what lands, queue job (\S+), have not ended/mu.exec(said)?.[1];
+
+/**
+ * What the screens of `commits`, which assemble pushes or has pushed, refuse, and the line it ends with, `asked`, where
+ * their pictures are only not there yet: main can move between check, which asks the queue for them, and the turn.
+ */
+async function screensBeforePush(ctx, list, changes, commits, main) {
+  // (not --dry-run, which land-chain runs before check, whose run asks the queue for the pictures)
+  if (ctx.dryRun) return { refusals: [], asked: "" };
+  const { refusals, job, coming, parted } = await screensOf(
+    ctx,
+    list,
+    changes,
+    commits,
+    main,
+    true,
+  );
+  return {
+    refusals: refusals.flatMap((why) => (why === coming ? (parted ?? []) : why)),
+    asked: coming === undefined ? "" : picturesAsked(job),
+  };
+}
+
 async function assemble(ctx, list, changes) {
   const main = fetchMain(ctx);
   const refusals = await inspect(ctx, changes, main);
@@ -1144,9 +1243,12 @@ async function assemble(ctx, list, changes) {
   if (refusals.length > 0) return { refusals };
   if (earlier.held !== undefined) {
     const unadopted = unadoptable(ctx, list, main, earlier.tip);
-    return unadopted === undefined
-      ? rewriteBody(ctx, list, changes, earlier)
-      : { refusals: [unadopted] };
+    if (unadopted !== undefined) return { refusals: [unadopted] };
+    const { refusals, asked } = await screensBeforePush(ctx, list, changes, earlier.held, main);
+    if (refusals.length > 0) return { refusals };
+    const rewritten = await rewriteBody(ctx, list, changes, earlier);
+    ctx.out.write(asked);
+    return rewritten;
   }
   const built = build(ctx, changes, main);
   if (built.refusal !== undefined) return { refusals: [built.refusal] };
@@ -1159,12 +1261,9 @@ async function assemble(ctx, list, changes) {
   // (after --local, which builds the landing replay's head before any head store can exist)
   const unadopted = unadoptable(ctx, list, main, built.tip);
   if (unadopted !== undefined) return { refusals: [unadopted] };
-  // (not --dry-run, which land-chain runs before check, whose run asks the queue for the pictures)
-  if (!ctx.dryRun) {
-    const commits = built.commits.map(({ sha }) => sha);
-    const screens = await screensOf(ctx, list, changes, commits, main, false);
-    if (screens.refusals.length > 0) return { refusals: screens.refusals };
-  }
+  const shas = built.commits.map(({ sha }) => sha);
+  const screens = await screensBeforePush(ctx, list, changes, shas, main);
+  if (screens.refusals.length > 0) return { refusals: screens.refusals };
   const { pull, tip } = earlier;
   const body = pullBody(list, built.commits);
   if (ctx.dryRun) {
@@ -1196,7 +1295,7 @@ async function assemble(ctx, list, changes) {
     });
   ctx.out.write(
     `${describe(built.commits)}#${shown.number} ${shown.html_url ?? `${repositoryUrl(ctx.forge)}/pulls/${shown.number}`}` +
-      `${pull === undefined ? "" : `, rebuilt from ${tip}`}\n`,
+      `${pull === undefined ? "" : `, rebuilt from ${tip}`}\n${screens.asked}`,
   );
   return {};
 }
@@ -1595,18 +1694,13 @@ async function check(ctx, list, changes) {
   ];
   let failed = refusals.length > 0;
   const files = new Set();
-  const screens =
-    built.tip === undefined
-      ? undefined
-      : await screensOf(
-          ctx,
-          list,
-          changes,
-          built.commits.map(({ sha }) => sha),
-          main,
-          true,
-        );
-  const quick = quickRuns(ctx, changes, built.commits, main, list.branch);
+  const shas = built.commits.map(({ sha }) => sha);
+  const pictured = () => screensOf(ctx, list, changes, shas, main, true);
+  let screens = built.tip === undefined ? undefined : await pictured();
+  const beside = screens?.job === undefined ? [] : [{ job: screens.job, name: "pictures" }];
+  const quick = quickRuns(ctx, changes, built.commits, main, list.branch, beside);
+  // (the wait for the quick checks was for the pictures' job too)
+  if (beside.length > 0) screens = await pictured();
   for (const [index, change] of changes.entries()) {
     const title = change.title === undefined ? "" : ` "${change.title}"`;
     // the forge's run of the listed head, whatever git or the trial merge make of it; what came since the order; its
@@ -1760,7 +1854,10 @@ async function check(ctx, list, changes) {
   return { status: failed ? 2 : 0 };
 }
 
-/** Whether `folder`'s SHA256SUMS verifies there, every file it lists present and equal: `{ line, failed }`. */
+/**
+ * Whether `folder`'s SHA256SUMS verifies there, every file it lists present and equal: `{ line, failed }`. One that
+ * lists LOG is told to leave it out (#7523).
+ */
 function manifest(folder) {
   if (!existsSync(folder)) return { line: `${folder}: no such folder`, failed: true };
   const run = spawnSync("sha256sum", ["--strict", "-c", "SHA256SUMS"], {
@@ -1775,8 +1872,13 @@ function manifest(folder) {
     return { line: `${folder}: ${count(verified, "file")} verify`, failed: false };
   const failing = lines.filter((line) => !line.endsWith(": OK"));
   const said = run.stderr.split("\n").find((line) => line.trim() !== "");
+  const log = failing.some((line) =>
+    [`${LOG}: `, `./${LOG}: `].some((row) => line.startsWith(row)),
+  );
   return {
-    line: `${folder}: fails: ${some([...failing, ...(said === undefined ? [] : [said])], "; ")}`,
+    line:
+      `${folder}: fails: ${some([...failing, ...(said === undefined ? [] : [said])], "; ")}` +
+      `${log ? `; write SHA256SUMS again without ${LOG}, a log that grows until the landing` : ""}`,
     failed: true,
   };
 }
@@ -1891,11 +1993,11 @@ function replayStands(ctx, compare, replayed, commit) {
 
 /**
  * Each built commit's quick checks (USAGE, check) as queue jobs on main's tip: per index `{ top, label, result }`. A
- * stack's top runs them over the whole stack, which lands as one (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3); a later
- * change names its own files that differ from main, which no change it is not stacked on shares (assemble refuses
- * that). A commit changing an install input against main runs nothing (main's install), nor one with no own file.
+ * stack's top runs them over the whole stack (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3); a later change names its
+ * own files that differ from main. A commit that changes an install input (main's install) or has no own file runs
+ * nothing. Their wait is also the one for the jobs `beside` (queueQuickChecks).
  */
-function quickRuns(ctx, changes, commits, main, branch) {
+function quickRuns(ctx, changes, commits, main, branch, beside) {
   const upper = (at) =>
     changes.findIndex(
       (_, later) => later > at && headBelow(ctx, changes, later) === changes[at].head,
@@ -1937,13 +2039,14 @@ function quickRuns(ctx, changes, commits, main, branch) {
       });
   }
   const results =
-    requests.length === 0
+    requests.length + beside.length === 0
       ? []
       : queueQuickChecks(
           { ...ctx, env: { ...ctx.env, ...AS_STORED } },
           main,
           `landing-${branch.replaceAll("/", "-")}`,
           requests,
+          { minutes: ctx.waitMinutes, beside },
         );
   for (const [at, { index }] of requests.entries()) runs[index].result = results[at];
   return runs;
@@ -2327,6 +2430,16 @@ export async function run({
     stderr.write(`--fill-after goes with assemble and land\n${USAGE}`);
     return 2;
   }
+  const waitMinutes = Number(values.wait ?? QUICK_MINUTES);
+  if (
+    values.wait !== undefined &&
+    (step !== "check" || !/^[1-9]\d*$/u.test(values.wait) || waitMinutes > BUDGET_MINUTES)
+  ) {
+    stderr.write(
+      `--wait goes with check, a whole number of minutes from 1 to ${BUDGET_MINUTES}\n${USAGE}`,
+    );
+    return 2;
+  }
   const { list, changes, refusals } = readList(listPath, readFile, step);
   if (refusals.length > 0) {
     stderr.write(`${refusals.join("\n")}\n`);
@@ -2344,6 +2457,8 @@ export async function run({
     fetch,
     env,
     out: stdout,
+    errors: stderr,
+    waitMinutes,
     remote: values.remote,
     dryRun: values["dry-run"],
     local: values.local,

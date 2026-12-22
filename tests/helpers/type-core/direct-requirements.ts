@@ -554,15 +554,20 @@ export function storeRows(): Row[] {
           `${header}\n${body}\n}\n` +
           (row === "written-return" ? `say f(${actual})\nexit\n` : `f(${actual})\nexit\n`);
         const name = `stores/${row}/${storeName}/${place}`;
+        // (a store after a `return` cannot run, so its own fault is a warning, ADR 0021 rule 1.11)
+        const parked = row === "written-return" && place === "after the use";
         // (another kind stored, or a non-whole number where the use needs a whole one: a compile error)
-        if (after === null || (storeName === "compound, non-whole" && !kinds.includes("number"))) {
+        if (
+          (after === null && !parked) ||
+          (storeName === "compound, non-whole" && !kinds.includes("number"))
+        ) {
           rows.push({ name, files: main(source), hosts: [0], v30: ERRORS });
           continue;
         }
         let said: string[];
-        if (place === "before the use") said = says(after(value));
+        if (place === "before the use") said = says(after!(value));
         else if (place === "after the use") said = says(value);
-        else said = [...says(value), ...says(after(value))];
+        else said = [...says(value), ...says(after!(value))];
         rows.push({ name, files: main(source), hosts: [0], v30: plan(said) });
       }
     }

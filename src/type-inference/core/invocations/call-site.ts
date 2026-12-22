@@ -52,7 +52,7 @@ export class CallSite {
    */
   public actuals(): ReadonlyMap<PlaceId, PlaceId> {
     const bound = new Map<PlaceId, PlaceId>();
-    this.#each((formal, value) => {
+    this.eachArgument((_, formal, value) => {
       if (formal !== undefined) bound.set(formal, value);
     });
     return bound;
@@ -66,7 +66,7 @@ export class CallSite {
     const found: CallBinding[] = [];
     const formals = new Set<PlaceId>();
     let valid = true;
-    this.#each((formal, value, written) => {
+    this.eachArgument((_, formal, value, written) => {
       if (formal === undefined || formals.has(formal)) valid = false;
       else {
         formals.add(formal);
@@ -76,21 +76,32 @@ export class CallSite {
     return valid ? found : null;
   }
 
-  /** The one walk of the call's arguments: each one's parameter, value and expression as written. */
-  #each(
-    visit: (formal: PlaceId | undefined, value: PlaceId, written: Expression | undefined) => void,
+  /**
+   * The one walk of the call's arguments: each one's kind, parameter, value and expression as written, the positional
+   * ones in order, then the named. `step` runs once per argument the call writes, all before the first visit.
+   */
+  public eachArgument(
+    visit: (
+      kind: "positional" | "named",
+      formal: PlaceId | undefined,
+      value: PlaceId,
+      written: Expression | undefined,
+    ) => void,
+    step?: () => void,
   ): void {
     const call =
       this.node?.expression?.kind === "callExpression" ? this.node.expression : undefined;
     const positional: Expression[] = [];
     const byName = new Map<string, Expression>();
-    for (const argument of call?.arguments ?? [])
+    for (const argument of call?.arguments ?? []) {
+      step?.();
       if (argument.kind === "positionalArgument") positional.push(argument.value);
       else if (!byName.has(argument.name.name)) byName.set(argument.name.name, argument.value);
+    }
     this.call.arguments.forEach((value, index) =>
-      visit(this.formalOf(index), value, positional[index]),
+      visit("positional", this.formalOf(index), value, positional[index]),
     );
     for (const { name, value } of this.call.named)
-      visit(this.formalOf(name), value, byName.get(name));
+      visit("named", this.formalOf(name), value, byName.get(name));
   }
 }

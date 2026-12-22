@@ -60,6 +60,7 @@ const RECORDER = `
   window.__rowMarks = marks;
   window.__nextMark ??= 0;
   const recorded = (window.__frames = []);
+  window.__recorderStopped = null;
   window.__entered = [];
   window.__inputAt = null;
   // The row's opacity, and its drawn top less its laid-out top (its parent's place, and a \`translateY\` of its own).
@@ -88,8 +89,7 @@ const RECORDER = `
   };
   const gradual = (samples) => samples?.every(({ opacity, offset }, index) => opacity > 0 && opacity < 1 && offset > 0 && (index === 0 || (opacity > samples[index - 1].opacity && offset < samples[index - 1].offset))) === true;
   const seen = new WeakSet();
-  const frame = () => {
-    if (window.__frames !== recorded) return;
+  const record = () => {
     const rows = [...document.querySelectorAll('.transcript-entry')].map((row) => {
       if (!marks.has(row)) marks.set(row, ++window.__nextMark);
       const { opacity, offset } = look(row);
@@ -105,6 +105,15 @@ const RECORDER = `
     const field = document.querySelector('[data-composer-input]');
     const send = document.querySelector('.composer-container button[type=submit]');
     recorded.push({ at: window.__now(), rows, buttons, field: field ? { disabled: field.disabled, value: field.value } : null, send: send ? send.disabled : null });
+  };
+  const frame = () => {
+    if (window.__frames !== recorded) return;
+    try {
+      record();
+    } catch (error) {
+      window.__recorderStopped = String(error);
+      return;
+    }
     if (recorded.length < 240) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -120,14 +129,17 @@ const top = (key) => `(() => {
   return row ? Math.round(row.getBoundingClientRect().top - view.top) : null;
 })()`;
 
-/** The frames since the recorder started, once the page settled. */
+/** The frames since the recorder started, once the page settled, which end with this read. */
 async function frames(cdp) {
   await delay(1_200);
-  return {
-    frames: await value(cdp, "window.__frames"),
-    entered: await value(cdp, "window.__entered"),
-    inputAt: await value(cdp, "window.__inputAt"),
-  };
+  const { stopped, ...recording } = await evaluate(
+    cdp,
+    `const recording = { stopped: window.__recorderStopped, frames: window.__frames, entered: window.__entered, inputAt: window.__inputAt };
+    window.__frames = null;
+    return recording;`,
+  );
+  if (stopped !== null) throw new Error(`The recorder of the page's frames stopped: ${stopped}`);
+  return recording;
 }
 
 /**

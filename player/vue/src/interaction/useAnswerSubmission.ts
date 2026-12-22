@@ -59,8 +59,8 @@ type AnswerOrigin =
   | "import"
   | "url";
 
-/** How far an answer went: accepted locally, past its painted frame, handed to the session, settled. */
-type AnswerStage = "accepted" | "fenced" | "posted" | "settled";
+/** How far an answer went: accepted locally, handed to the session, settled. */
+type AnswerStage = "accepted" | "posted" | "settled";
 
 /** The answer's line in the chat as the shared rule predicts it, until the runtime's own replaces it. */
 interface PredictedAnswer {
@@ -89,7 +89,7 @@ export interface PendingAnswer {
   readonly stage: AnswerStage;
 }
 
-const STAGES: readonly AnswerStage[] = ["accepted", "fenced", "posted", "settled"];
+const STAGES: readonly AnswerStage[] = ["accepted", "posted", "settled"];
 
 /** Moves `record` forward to `stage`, the one writer of a stage: never back, and nothing after `settled`. */
 function advance(record: PendingAnswer, stage: AnswerStage): boolean {
@@ -105,15 +105,6 @@ export type SessionTerminal = "freezing" | "stopped" | "lost" | null;
 /** Whether undoing `record` puts typed text back in the composer: only the chat's own text comes back. */
 const returnsText = (record: PendingAnswer): record is PendingAnswer & { readonly sent: string } =>
   record.origin === "chat" && record.sent !== null;
-
-/** One painted frame: the answer's predicted line is painted before its input section observes the session and posts it. */
-function paintedFrame(): Promise<void> {
-  return new Promise((resolve) =>
-    requestAnimationFrame(() => {
-      setTimeout(resolve, 0);
-    }),
-  );
-}
 
 export function useAnswerSubmission(host: {
   readonly composer: ComposerState;
@@ -140,25 +131,18 @@ export function useAnswerSubmission(host: {
   readonly submitLock: (password: string) => void;
   /** After a refusal or the session's end put an answer back (`RuntimeInteraction`'s focus). */
   readonly undone?: (record: PendingAnswer) => void;
-  readonly nextFrame?: () => Promise<void>;
 }) {
-  const nextFrame = host.nextFrame ?? paintedFrame;
   const pending = shallowRef<PendingAnswer | null>(null);
   const notice = ref("");
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   /** Whether an `openUrl` request waits for the pending answer to settle; those already tried are `linkTried`'s. */
   let urlWaiting = false;
 
+  // No delay clears it (owner, 2026-12-04; docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md).
   function showNotice(message: string) {
-    clearNotice();
-    if (!message) return;
     notice.value = message;
-    noticeTimer = setTimeout(clearNotice, 6000);
   }
   function clearNotice() {
-    clearTimeout(noticeTimer);
-    noticeTimer = undefined;
     notice.value = "";
   }
 
@@ -171,9 +155,9 @@ export function useAnswerSubmission(host: {
    */
   const closed = () => host.terminal() !== null || host.epoch() !== host.inputEpoch();
 
-  // As the token moves (a stop, a lost connection, a replacement), at once: the secrets go, and the notice goes with its
-  // timer. The chat's text stays: a stop never changes what was typed. A form draft waiting to be stored is refused when
-  // its timer asks (`closed`).
+  // As the token moves (a stop, a lost connection, a replacement), at once: the secrets go, and so does the notice. The
+  // chat's text stays: a stop never changes what was typed. A form draft waiting to be stored is refused when its timer
+  // asks (`closed`).
   const offEpoch = host.onEpoch(() => {
     host.composer.eraseSecrets();
     clearNotice();
@@ -206,13 +190,13 @@ export function useAnswerSubmission(host: {
    * change of the level but `freezing` → `stopped` comes with a new epoch, so a level that left and came back still
    * shows in the token:
    *
-   * | now                                       | accepted, fenced | posted                                               |
-   * | ----------------------------------------- | ---------------- | ---------------------------------------------------- |
-   * | another chat, or unmounted                | dropped          | dropped                                              |
-   * | its token holds, the session runs         | waits: its outcome decides                              |
-   * | `freezing`                                | undone           | waits for the final publication                      |
-   * | `stopped`                                 | undone           | undone if the final publication still presents its action, else released |
-   * | anything else: lost, or another epoch     | undone           | undone: the outcome is unknown, never sent again     |
+   * | now                                       | accepted | posted                                               |
+   * | ----------------------------------------- | -------- | ---------------------------------------------------- |
+   * | another chat, or unmounted                | dropped  | dropped                                              |
+   * | its token holds, the session runs         | waits: its outcome decides                      |
+   * | `freezing`                                | undone   | waits for the final publication                      |
+   * | `stopped`                                 | undone   | undone if the final publication still presents its action, else released |
+   * | anything else: lost, or another epoch     | undone   | undone: the outcome is unknown, never sent again     |
    *
    * `freezing` needs no timer of its own: it ends when the stop's halt settles, acknowledged or rejected
    * (`PlayerBridge.halt`, `stopAt`), or sooner with a loss, a later activation or an unmount.
@@ -250,11 +234,11 @@ export function useAnswerSubmission(host: {
     },
   );
 
-  /** Begins `record`: one painted frame, then the input section, which posts it only while its token holds. */
+  /**
+   * Begins `record` in the task that accepted it: the input section, which posts it only while its token holds. No
+   * frame is waited for: the predicted line is in the page before any reply can come, which is a later task (#6970).
+   */
   async function dispatch(record: PendingAnswer, intent: InputIntent) {
-    await nextFrame();
-    if (record.stage === "settled") return;
-    advance(record, "fenced");
     let result: InputResult;
     try {
       // A record settled meanwhile, or whose session stopped or was replaced, is never posted.

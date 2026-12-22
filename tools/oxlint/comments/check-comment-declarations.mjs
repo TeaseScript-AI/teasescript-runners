@@ -57,7 +57,10 @@ const LITERALS = new Set([
   ts.SyntaxKind.TemplateTail,
 ]);
 
-/** The names a parsed script declares or reads, added to `names`. */
+/**
+ * The names a parsed script declares or reads, added to `names`: of every node `getChildren` reaches but its tokens,
+ * which name nothing, walked by `ts.forEachChild` and each node's JSDoc so that no token is built.
+ */
 export function addNames(source, names) {
   for (const nodes = [source]; nodes.length > 0;) {
     const node = nodes.pop();
@@ -77,7 +80,8 @@ export function addNames(source, names) {
       names.add(node.propertyName.text);
     if (LITERALS.has(node.kind))
       for (const word of node.text.matchAll(/[A-Za-z_$][\w$]*/gu)) names.add(word[0]);
-    nodes.push(...node.getChildren(source));
+    for (const doc of node.jsDoc ?? []) nodes.push(doc);
+    ts.forEachChild(node, (child) => void nodes.push(child));
   }
 }
 
@@ -89,12 +93,7 @@ function libraryNames(root) {
     ...globSync("node_modules/@types/node/**/*.d.ts", { cwd: root }),
   ])
     addNames(
-      ts.createSourceFile(
-        file,
-        readFileSync(resolve(root, file), "utf8"),
-        ts.ScriptTarget.Latest,
-        true,
-      ),
+      ts.createSourceFile(file, readFileSync(resolve(root, file), "utf8"), ts.ScriptTarget.Latest),
       names,
     );
   return names;
@@ -102,32 +101,36 @@ function libraryNames(root) {
 
 /**
  * Every backticked name that names nothing the repository declares or reads, unless `comment-external-names.json`
- * declares it.
+ * declares it. Each file is parsed and read once, alone: its names and the names its comments cite are kept, not its
+ * syntax tree.
  * @returns {{ fileName: string, line: number, column: number, message: string }[]}
  */
 export function checkCommentDeclarations(root) {
   const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
   const external = new Set(read("./comment-external-names.json").map(({ name }) => name));
-  const files = checkedFiles().map((file) => {
-    const text = readFileSync(resolve(root, file), "utf8");
-    return { file, scripts: scriptsOf(file, text) };
-  });
   const names = libraryNames(root);
-  for (const { scripts } of files) for (const { source } of scripts) addNames(source, names);
-  const diagnostics = [];
-  for (const { file, scripts } of files)
-    for (const { source, text, lineOffset } of scripts)
+  const cited = [];
+  for (const file of checkedFiles(root))
+    for (const { source, text, lineOffset } of scriptsOf(
+      file,
+      readFileSync(resolve(root, file), "utf8"),
+    )) {
+      addNames(source, names);
       for (const range of commentRanges(source, text)) {
         const comment = text.slice(range.pos, range.end);
         const line = source.getLineAndCharacterOfPosition(range.pos).line + 1 + lineOffset;
         for (const match of comment.matchAll(/`([^`\n]+)`/gu))
-          if (citedNames(match[1]).some((name) => !names.has(name) && !external.has(name)))
-            diagnostics.push({
-              fileName: file,
-              line,
-              column: 1,
-              message: `\`${match[1]}\` names nothing the repository declares or reads`,
-            });
+          cited.push({ fileName: file, line, backticked: match[1] });
       }
-  return diagnostics;
+    }
+  return cited
+    .filter(({ backticked }) =>
+      citedNames(backticked).some((name) => !names.has(name) && !external.has(name)),
+    )
+    .map(({ fileName, line, backticked }) => ({
+      fileName,
+      line,
+      column: 1,
+      message: `\`${backticked}\` names nothing the repository declares or reads`,
+    }));
 }

@@ -758,7 +758,7 @@ export function propertyNames(
   };
   // (the identities of the visits on the chain)
   const onChain = new Set<string>();
-  const checksBefore = recording === null ? 0 : (work.counts().get("checks") ?? 0);
+  const checksBefore = recording === null ? 0 : work.count("checks");
   const unitsBefore = recording === null ? 0 : work.total + work.finishing;
   const ownBefore = recording === null ? 0 : work.own;
   // (the pass's listings, none where every listing schedules all its sources)
@@ -1102,7 +1102,7 @@ export function propertyNames(
       });
   }
   if (recording !== null) {
-    recording.checks += (work.counts().get("checks") ?? 0) - checksBefore;
+    recording.checks += work.count("checks") - checksBefore;
     recording.units += work.total + work.finishing - unitsBefore;
     recording.own += work.own - ownBefore;
   }

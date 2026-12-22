@@ -25,7 +25,7 @@ export const DURATION_UNIT_MILLISECONDS: Readonly<Record<DurationUnit, number>> 
 });
 
 /** What each calendar unit counts (ADR 0026): whole days or whole months, how many per unit, and its words. */
-const CALENDAR_UNIT_FACTS: {
+export const CALENDAR_UNIT_FACTS: {
   readonly [U in CalendarDurationUnit]: {
     readonly part: "days" | "months";
     readonly count: number;

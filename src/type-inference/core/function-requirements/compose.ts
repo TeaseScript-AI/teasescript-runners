@@ -120,12 +120,7 @@ export function composeDirect(
       actuals.set(formal, list);
     }
   }
-  const defaults = new Map<PlaceId, PlaceId>();
-  for (const constraint of program.constraints) {
-    program.work.charge("indexSteps");
-    if (constraint.kind === "store" && constraint.how === "parameter default")
-      defaults.set(constraint.into, constraint.value);
-  }
+  const defaults: ReadonlyMap<PlaceId, PlaceId> = program.parameterDefaults;
   const judged = new Map<PlaceId, Judged>();
   const judgeOnce = (value: PlaceId): Judged => {
     let found = judged.get(value);

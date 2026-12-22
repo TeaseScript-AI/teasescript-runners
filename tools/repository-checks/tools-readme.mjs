@@ -47,6 +47,7 @@ export const SUPPORT = {
   "clean-compiled-tests.mjs": "build-typescript.mjs",
   "compiler-replay/": "compiler-replay.mjs, whose steps it holds",
   "count-run.mjs": "refusal-count.mjs and analysis-sites.mjs, whose run it holds",
+  "count-run-kept.mjs": "count-run.mjs, whose kept base it holds",
   "failure-artifacts.mjs": "the Playroom's browser tools",
   "find-chromium.mjs": "the Playroom's browser smoke run",
   "fixture-git.mjs": "the tools' tests",
@@ -55,12 +56,15 @@ export const SUPPORT = {
   "pnpm-install.mjs": "check-changed.mjs",
   "player-texts/": "player-texts.mjs, whose extractor it holds",
   "probe-route.mjs": "probe.mjs, whose --route mode it holds",
-  "probe/": "probe.mjs, whose --time, --summary, --compare-route and --judge modes it holds",
+  "probe/":
+    "probe.mjs, whose --time, --summary, --compare-route and --judge modes it holds, and refusal-count.mjs (its cases)",
   "refusal-count-gates.mjs": "refusal-count.mjs, whose --gates counts it holds",
+  "refusal-count-hashed.mjs": "refusal-count.mjs, whose --hash-names rows it holds",
   "refusal-count-modes.mjs":
     "refusal-count.mjs, whose --modes comparison it holds, and form-count.mjs (hashOf)",
   "refusal-count-packages.mjs":
     "refusal-count.mjs, analysis-sites.mjs and form-count.mjs, the packages they read and their children",
+  "refusal-count-uses.mjs": "refusal-count.mjs, whose --uses it holds",
   "runner-test-support.mjs": "the tests of tools that start processes",
   "session-work-census.mjs": "the Playroom's session-work census test",
 };

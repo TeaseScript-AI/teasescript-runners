@@ -4,7 +4,13 @@ import baseTest from "node:test";
 import { compileProject, compileSource } from "../../src/compiler.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
-import type { PreparedInteractionUiPayload } from "../../src/plan/model.js";
+import { validateInteractionInstruction } from "../../src/plan/validation/interaction.js";
+import {
+  INTERACTION_KINDS,
+  type InstructionPlan,
+  type PreparedInteractionInstruction,
+  type PreparedInteractionUiPayload,
+} from "../../src/plan/model.js";
 import {
   numberedPreparedInteraction,
   preparedInteractionOperands,
@@ -156,7 +162,7 @@ test("a descriptor holds each operand's position in its field, its other fields 
       [9, 4],
     ],
     [
-      "a null and an absent field take no position",
+      "a null hint takes no position",
       { kind: "text", prefillTemporary: 5, hintTemporary: null, accessibleName: NAME },
       { kind: "text", prefillTemporary: 0, hintTemporary: null, accessibleName: NAME },
       [5],
@@ -214,7 +220,8 @@ test("a descriptor holds each operand's position in its field, its other fields 
   }
 });
 
-test("a compiled prepared ask of every kind reads its speaker, then its operands in the table's order", () => {
+/** A plan with a prepared ask of every kind. */
+function everyKindPlan(): InstructionPlan {
   const source = [
     'let h = "hint"',
     "let a = askText(h, hint: h, prefill: h)",
@@ -226,7 +233,7 @@ test("a compiled prepared ask of every kind reads its speaker, then its operands
     "showPopup(message: h, buttonText: h)",
     'openUrl("https://example.com", buttonText: h, alwaysButton: true)',
     'exportText(h, title: h, fileName: "a.txt")',
-    "let k = importText(title: h)",
+    "let k = importText(title: h, prefill: h)",
     "let i = askImage(h, allowSkip: true)",
     'let j = askForm(fields: { name: "" })',
     "exit",
@@ -236,8 +243,13 @@ test("a compiled prepared ask of every kind reads its speaker, then its operands
     result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
     [],
   );
+  return result.plan!;
+}
+
+test("a compiled prepared ask of every kind reads its speaker, then its operands in the table's order", () => {
+  const plan = everyKindPlan();
   const kinds = new Set<string>();
-  for (const instruction of result.plan!.instructions) {
+  for (const instruction of plan.instructions) {
     if (instruction.kind !== "interaction" || !("preparedUi" in instruction)) continue;
     kinds.add(instruction.preparedUi.kind);
     assert.deepEqual(
@@ -246,20 +258,106 @@ test("a compiled prepared ask of every kind reads its speaker, then its operands
       instruction.preparedUi.kind,
     );
   }
-  assert.deepEqual([...kinds].sort(), [
-    "button",
-    "choice",
-    "export",
-    "form",
-    "image",
-    "import",
-    "number",
-    "password",
-    "popup",
-    "temporal",
-    "text",
-    "url",
-  ]);
+  assert.deepEqual([...kinds].sort(), [...INTERACTION_KINDS].sort());
+});
+
+/** The fields of `kind`'s row in the operand table, in its order: those its operand reader reads. */
+function operandRow(kind: PreparedInteractionUiPayload["kind"]): readonly string[] {
+  const read: string[] = [];
+  // (the table is private to its module: a UI that records each field read stands for it)
+  const recording = new Proxy(
+    { kind },
+    {
+      get(_target, field) {
+        if (field !== "kind" && typeof field === "string") read.push(field);
+        return field === "kind" ? kind : undefined;
+      },
+    },
+  );
+  // EVIDENCE: invariant: the reader reads `kind` and then the row's fields, each absent here.
+  preparedInteractionOperands(recording as PreparedInteractionUiPayload);
+  return read;
+}
+
+/** The fields of `ask`'s prepared UI that the validator reads or asks for, with the UI as compiled. */
+function validatorReads(ask: PreparedInteractionInstruction, temporaryCount: number) {
+  const read = new Set<string>();
+  const recording = new Proxy(Object.fromEntries(Object.entries(ask.preparedUi)), {
+    get(target, field) {
+      if (typeof field !== "string") return undefined;
+      read.add(field);
+      return target[field];
+    },
+    has(target, field) {
+      if (typeof field === "string") read.add(field);
+      return field in target;
+    },
+  });
+  validateInteractionInstruction({ ...ask, preparedUi: recording }, "$", temporaryCount, []);
+  return read;
+}
+
+const OUT_OF_RANGE = "Temporary reference is outside the plan's temporary range.";
+const REPEATED = "Prepared interaction temporaries must be pairwise distinct.";
+const UNSUPPORTED = "Prepared interaction UI payload contains unsupported fields.";
+/** Fields the validator refuses for a kind and still holds to the temporary range: a password takes no prefill. */
+const REFUSED_FIELDS: Partial<Record<string, readonly string[]>> = {
+  password: ["prefillTemporary"],
+};
+
+// The validator's temporary checks are a copy of the operand table at the plan boundary: an operand it misses would
+// carry an unchecked temporary into the runtime. A field the validator holds to the temporary range must be in the
+// row, unless the validator refuses it for the kind (`REFUSED_FIELDS`).
+test("the plan validator holds each operand of the table's rows, and no other field, to the temporaries' rules", () => {
+  const plan = everyKindPlan();
+  const asks = plan.instructions.flatMap((instruction, index) =>
+    instruction.kind === "interaction" && "preparedUi" in instruction
+      ? [{ index, ask: instruction, row: operandRow(instruction.preparedUi.kind) }]
+      : [],
+  );
+  const fields = new Set(
+    asks.flatMap(({ ask, row }) => [
+      ...row,
+      ...Object.keys(ask.preparedUi),
+      ...validatorReads(ask, plan.temporaryCount),
+    ]),
+  );
+  fields.delete("kind");
+  /** The messages validation gives at `field` of the ask at `index` with `value` there, and whether it refuses the UI. */
+  const validated = ({ index, ask }: (typeof asks)[number], field: string, value: number) => {
+    const path = `$.instructions[${index}].preparedUi`;
+    const preparedUi = { ...ask.preparedUi, [field]: value };
+    const instructions = plan.instructions.with(index, { ...ask, preparedUi });
+    const errors = validateInstructionPlan({ ...plan, instructions }).errors;
+    return {
+      at: errors.filter((error) => error.path === `${path}.${field}`).map((e) => e.message),
+      refused: errors.some((error) => error.path === path && error.message === UNSUPPORTED),
+    };
+  };
+  assert.deepEqual(
+    asks.map(({ ask }) => ask.preparedUi.kind).sort(),
+    [...INTERACTION_KINDS].sort(),
+  );
+  for (const each of asks) {
+    const { ask, row } = each;
+    const kind = ask.preparedUi.kind;
+    assert.notEqual(row.length, 0, kind);
+    for (const field of fields) {
+      const outside = validated(each, field, plan.temporaryCount + 1);
+      if (row.includes(field)) {
+        assert.ok(outside.at.includes(OUT_OF_RANGE), `${kind}.${field}: out of range, not refused`);
+        const repeated = validated(each, field, ask.speakerTemporary);
+        assert.ok(repeated.at.includes(REPEATED), `${kind}.${field}: the speaker's, not refused`);
+      } else if (REFUSED_FIELDS[kind]?.includes(field)) {
+        assert.ok(
+          validated(each, field, plan.temporaryCount).refused,
+          `${kind}.${field}: accepted`,
+        );
+      } else {
+        assert.ok(!outside.at.includes(OUT_OF_RANGE), `${kind}.${field}: checked, not in the row`);
+      }
+    }
+  }
 });
 
 function compiled(source: string, options: Parameters<typeof compileSource>[1] = {}) {
@@ -268,35 +366,9 @@ function compiled(source: string, options: Parameters<typeof compileSource>[1] =
   return plan;
 }
 
-test("prepared-plan validation rejects malformed prepared interaction shapes", () => {
-  const plan = structuredClone(compiled("showButton payload\nexit", { globals: ["payload"] }));
-  const interaction = plan.instructions.find((instruction) => instruction.kind === "interaction");
-  assert.ok(
-    interaction?.kind === "interaction" &&
-      "preparedUi" in interaction &&
-      interaction.preparedUi.kind === "button",
-  );
-  // EVIDENCE: fixture mutates only the prepared button-label temporary to an out-of-range ID.
-  (interaction.preparedUi as { buttonLabelTemporary: number }).buttonLabelTemporary =
-    plan.temporaryCount + 1;
-  assert.equal(validateInstructionPlan(plan).valid, false);
-
+test("prepared-plan validation refuses a prepared UI of a kind no row of the operand table has", () => {
   const asked = compiled("let answer = askText hint\nexit", { globals: ["hint"] });
-  const aliased = structuredClone(asked);
-  const aliasedInteraction = aliased.instructions.find(
-    (instruction) => instruction.kind === "interaction",
-  );
-  assert.ok(
-    aliasedInteraction?.kind === "interaction" &&
-      "preparedUi" in aliasedInteraction &&
-      aliasedInteraction.preparedUi.kind === "text",
-  );
-  // EVIDENCE: fixture aliases the prepared text hint and speaker temporaries for plan rejection.
-  (aliasedInteraction.preparedUi as { hintTemporary: number | null }).hintTemporary =
-    aliasedInteraction.speakerTemporary;
-  assert.equal(validateInstructionPlan(aliased).valid, false);
-
-  // A kind no row of the operand table has is refused, not thrown on: an inherited name, or not a string at all.
+  // Refused, not thrown on: an inherited name, or not a string at all.
   for (const kind of ["unknown", "constructor", { toString: null }, ["text"]]) {
     const unknown = structuredClone(asked);
     const ask = unknown.instructions.find((instruction) => instruction.kind === "interaction");

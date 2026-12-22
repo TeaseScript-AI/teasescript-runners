@@ -3,7 +3,7 @@ import { Admission } from "./admission.js";
 import { admittedLevel } from "./admission/admitted.js";
 import type { CorePass } from "./answers.js";
 import type { DecisionWork, ReadWork } from "./answers.js";
-import { BudgetExhausted, demandAllowanceFor, joinSteps, keptSlice } from "./budget.js";
+import { BudgetExhausted, demandAllowanceFor, joinSteps, keptSlice, workRecord } from "./budget.js";
 import { keptKeyAt, type CanonicalKey, type Rest } from "./contract/key-ids.js";
 import type { Label } from "./contract/labels.js";
 import { termAt, writtenOf } from "./contract.js";
@@ -33,8 +33,6 @@ import { siteKey } from "./program.js";
 import { propertyNames } from "./property-names.js";
 import type { CoreDiagnostic, Obligation } from "./result.js";
 import type { Work } from "./solver.js";
-export { leftOutWarning, withoutRecords } from "./consumers/reports/left-out.js";
-export type { Omission } from "./consumers/reports/left-out.js";
 
 /*
  * The consumers of the type core: every use that needs a kind asks its operand's items. As a rule: all items definite
@@ -98,8 +96,8 @@ export class Consumers {
   readonly admission: Admission;
   /** The values a consumer answered by the quiet path. */
   readonly quiet = new Set<PlaceId>();
-  /** Each consumer read's demand and the work it was the first to compute (counted here only). */
-  readonly reads: ReadWork[] = [];
+  /** Each consumer read's demand and the work it was the first to compute; `null` outside `withWorkRecords`. */
+  readonly reads: ReadWork[] | null = workRecord();
   /** Each admission decision's demand: its work, its allowance, whether it stopped. */
   readonly decisions: DecisionWork[] = [];
   #readingNode: FlowNode | null = null;
@@ -234,15 +232,17 @@ export class Consumers {
     return this.solve(work);
   }
 
-  /** A demand of the solver, its work counted to the read that asked it. */
+  /** A demand of the solver, its work recorded to the read that asked it (`reads`). */
   public solve<T>(work: Work<T>): T {
+    const { reads } = this;
+    if (reads === null) return this.pass.solver.run(work);
     const ledger = this.pass.program.work;
     const before = ledger.own;
     try {
       return this.pass.solver.run(work);
     } finally {
       if (this.reading !== null && ledger.own > before)
-        this.reads.push({
+        reads.push({
           node: this.reading.id,
           units: ledger.own - before,
           allowance: this.#demandAllowance(this.reading),

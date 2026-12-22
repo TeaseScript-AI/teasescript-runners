@@ -60,7 +60,7 @@ defineExpose({ focusIfIdle });
 
 <template>
   <div class="session-activation" data-session-activation>
-    <ScrollArea class="size-full" content-class="h-full">
+    <ScrollArea class="size-full">
       <div ref="page" class="session-activation-page" :style="kept.style.value">
         <div v-if="title || author" class="mb-12 grid justify-items-center gap-2 text-center">
           <p v-if="title" class="text-3xl font-semibold text-balance" data-start-title>
@@ -127,24 +127,23 @@ defineExpose({ focusIfIdle });
 <style scoped>
 /* Below the top bar, as the page of a Tease that cannot start, and centred in the window as the bottom padding keeps
    it; a page taller than the space, such as one with the card on a phone held sideways, scrolls there with the overlay
-   scroll bar, which takes no width from it (#6992). */
+   scroll bar, which takes no width from it (#6992), also from the empty room around its content (#7007). Its least
+   height is its region's, as on that page. */
 .session-activation {
   position: absolute;
   z-index: 30;
   inset: var(--player-header-size) 0 0;
-  pointer-events: none;
+  container-type: size;
+  /* Its own value: a closing modal dialog leaves the body without presses for a moment (#6502). */
+  pointer-events: auto;
 }
 .session-activation-page {
   display: grid;
-  min-height: 100%;
+  min-height: 100cqh;
   place-content: safe center;
   gap: 8px;
   justify-items: center;
   padding: var(--player-edge-space) var(--player-edge-space)
     calc(var(--player-header-size) + var(--player-edge-space));
-}
-.session-activation-page > *,
-.session-activation :deep([data-slot="scroll-area-scrollbar"]) {
-  pointer-events: auto;
 }
 </style>

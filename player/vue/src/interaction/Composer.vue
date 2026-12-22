@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="Request">
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from "vue";
-import { useTextareaAutosize } from "@vueuse/core";
+import { computed, nextTick, onMounted, ref, useId, watch } from "vue";
+import { useEventListener, useResizeObserver, useTextareaAutosize } from "@vueuse/core";
 import { ArrowLeft, Eye, EyeOff, Paperclip } from "@lucide/vue";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -126,14 +126,13 @@ onMounted(() => {
 });
 /**
  * Where the notice floats, in its positioned ancestor (the session's area): over the composer's width, 8px above the
- * field, whatever it covers there. Placed each frame while it shows, as the composer moves with the viewport.
+ * field, whatever it covers there. Placed when it shows, when the composer or a box from it up to that area changes
+ * size (the viewport, the window, a panel, a line more) and when the screen turns, so nothing wakes meanwhile.
  */
 const noticePlace = ref<Record<string, string>>({});
-let noticeFrame = 0;
 function placeNotice() {
   const shell = container.value?.getBoundingClientRect();
   const base = (composition.value ?? container.value)?.getBoundingClientRect();
-  noticeFrame = noticeSlot.value ? requestAnimationFrame(placeNotice) : 0;
   if (!noticeSlot.value || !shell || !base) return;
   noticePlace.value = {
     left: `${shell.left - base.left}px`,
@@ -141,15 +140,28 @@ function placeNotice() {
     bottom: `${base.bottom - shell.top + 8}px`,
   };
 }
-watch(
-  () => props.feedback,
+watch(noticeSlot, placeNotice, { flush: "post" });
+// A padding's change shows in its box's content size, a margin's in its parent's: both sizes are watched.
+const noticeAnchors = computed(() => {
+  const anchors: HTMLElement[] = [];
+  if (!noticeSlot.value) return anchors;
+  for (let element = container.value; element; element = element.parentElement) {
+    anchors.push(element);
+    if (element === composition.value) break;
+  }
+  return anchors;
+});
+useResizeObserver(noticeAnchors, placeNotice);
+useResizeObserver(noticeAnchors, placeNotice, { box: "border-box" });
+// A half turn swaps unequal side insets and resizes nothing; the next frame has the new insets laid out.
+useEventListener(
+  () => (noticeSlot.value && typeof screen !== "undefined" ? screen.orientation : null),
+  "change",
   () => {
-    cancelAnimationFrame(noticeFrame);
     placeNotice();
+    requestAnimationFrame(placeNotice);
   },
-  { flush: "post" },
 );
-onUnmounted(() => cancelAnimationFrame(noticeFrame));
 const capsLockId = useId();
 useTextareaAutosize({ element: textareaElement, input: value });
 const conditions = usePlayerConditions();

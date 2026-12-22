@@ -293,6 +293,33 @@ test("a form module given by path: its own levels and hits over the cases with t
   assert.deepEqual(counted.last.counts, { assign: 1 });
   assert.deepEqual(levelsByUnit(counted.hits), ["two: assign"]);
   assert.equal(counted.hits.length, 2);
+  // (a form that reads one source alone says what it cannot see; one that reads `programs` finds another file's
+  // declaration, and that of no other case)
+  const ALONE = /^each source read alone: /m;
+  assert.match(counted.stdout, ALONE);
+  const files = (...sources: readonly string[]) =>
+    sources.map((source, index) => ({ path: `${index}.tease`, source }));
+  const split = join(made, "split.json");
+  write(
+    split,
+    JSON.stringify([
+      { name: "both", files: files("say x\nexit\n", "global x = 1\nexit\n") },
+      { name: "read alone", files: files("say x\nexit\n") },
+    ]),
+  );
+  const across = resultOf([
+    module({
+      hits: "(program, _, { nodes, isName, programs }) => programs.some((one) => [...nodes(one)].some(({ node }) => node.kind === 'globalStatement')) ? [...nodes(program)].filter(({ node, parent }) => isName(node, 'x') && parent.kind === 'sayStatement').map(({ node }) => ({ level: 'assign', at: node })) : []",
+    }),
+    "--cases",
+    split,
+    "--names",
+  ]);
+  assert.deepEqual(
+    across.hits.map(({ unit, place }) => `${unit} ${place}`),
+    ["both 0.tease:1:5"],
+  );
+  assert.doesNotMatch(across.stdout, ALONE);
   const shape = /default export needs issue, describe, levels and hits/;
   const refusals: readonly (readonly [string, RegExp])[] = [
     [join(made, "absent.mjs"), /form module .*absent\.mjs does not load/],

@@ -54,11 +54,6 @@ const ROWS: readonly (readonly [
     [["main.tease", "use(", 'id("t")', TAKES_TEXT("use", "n") + BOTH("n")]],
   ],
   [
-    "a dead call's argument",
-    'function use(n: integer) {\n  say n\n}\nif false {\n  use("t")\n}\nexit\n',
-    [["main.tease", "use(", '"t"', TAKES_TEXT("use", "n") + BOTH("n")]],
-  ],
-  [
     "another file's function, its argument and its returned value",
     [
       { path: "main.tease", source: 'use("t")\nlet r = read()\nexit\n' },

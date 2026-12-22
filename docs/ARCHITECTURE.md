@@ -115,7 +115,9 @@ snapshot for comparing two analyses of the same sources. Where each question is 
     `TypeCheckResult` that lowering consumes.
 
 - **The switch** (#5692, owner, 2026-12-05): the constraint backend replaced the legacy checker, which is removed. A
-  script it does not cover yet gets `TSC014` until the issue that opens its construct lands.
+  script it does not cover yet gets `TSC014` until the issue that opens its construct lands. A plan does not prove that
+  every form in the script is covered: some compile errors V30 asks for are not given yet, as open issues record
+  (among them those labelled `type-checker:phase-2`).
 
 ## Performance boundary
 

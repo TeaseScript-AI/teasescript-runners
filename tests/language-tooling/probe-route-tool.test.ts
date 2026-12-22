@@ -34,6 +34,11 @@ const EVENT_KINDS = {
   runtimeFailure: true,
   scriptStorageEdited: true,
 } satisfies Record<GeneratedEvent["kind"], true>;
+/** A case the route refuses whose creator also reads an error found before the type analysis. */
+const BESIDE = {
+  name: "beside",
+  source: 'let chosen = "Vera"\nspeaker vera { firstName: chosen }\nsay vera.firstName\nexit\n',
+};
 
 /** A run, an answer and a line as the probe prints them (`tools/probe-route.mjs`'s header). */
 interface Run {
@@ -142,7 +147,7 @@ function placeOf(files: Files, path: string, offset: number): string {
 
 /**
  * The answer the probe prints for a compile, items and runs aside, from the compiler's own result; a refusal's reason
- * is the syntax screen's, the only refusal of the cases it is given.
+ * is the syntax screen's, the only refusal of the cases it is given, and no other diagnostic stands beside one.
  */
 function expected(files: Files, compile: () => ReturnType<typeof compileProjectWithBackend>) {
   let compiled;
@@ -160,6 +165,7 @@ function expected(files: Files, compile: () => ReturnType<typeof compileProjectW
         limit: error.limit,
         because: "(the syntax screen)",
       },
+      shown: [],
     };
   }
   const diagnostics = compiled.diagnostics.map((d) => ({
@@ -280,17 +286,20 @@ test("probe --route prints each case's answers in each of the route's modes, and
   assert.match(malformed.stderr, /^--cases: a case file is a JSON array of cases\./);
 });
 
-test("probe --route gives each refusal's reason, the syntax screen's, its gate's or none named, in its record and its line", () => {
+test("probe --route gives each refusal's reason, the syntax screen's, its gate's or none named, and the errors a creator also reads, in its record and its line (#7834)", () => {
   const cases = [
     { name: "screen", source: `let a = ${refusedExpression()}\nexit\n` },
     { name: "gate", source: 'let s = "a"\ns += hostValue\nexit\n' },
-    { name: "none named", source: "let x = askChoice set[]\nexit\n" },
+    { name: "none named", source: 'let x = askText(askChoice [1, "a"])\nexit\n' },
+    BESIDE,
   ];
   const reasons = {
     screen: "(the syntax screen)",
     gate: "an operation with an operand neither host data nor an unmarked integer (compound into let binding)",
     "none named": "(none named)",
+    beside: "(none named)",
   };
+  const found = { severity: "error", code: "TSV055", at: "main.tease:2:27", text: "chosen" };
   const lines = probeLines(cases, ["--globals", "hostValue"]);
   assert.deepEqual(
     lines.map((line) => line.name),
@@ -303,13 +312,19 @@ test("probe --route gives each refusal's reason, the syntax screen's, its gate's
       const answer = line.route[mode.name];
       assert.equal(answer?.outcome, "refused", `${line.name}, ${mode.name}`);
       assert.partialDeepStrictEqual(answer.refusal, { because }, `${line.name}, ${mode.name}`);
+      if (line.name === "beside") assert.partialDeepStrictEqual(answer.shown, [found]);
+      else assert.deepEqual(answer.shown, [], line.name);
     }
   const summary = spawnRoute(cases, ["--globals", "hostValue", "--summary"]);
   assert.equal(summary.status, 0, summary.stderr);
   for (const [name, because] of Object.entries(reasons))
     assert.match(
       summary.stdout,
-      new RegExp(`^"${name}" \\| .*», because ${RegExp.escape(because)}$`, "mu"),
+      new RegExp(
+        `^"${name}" \\| .*», because ${RegExp.escape(because)}` +
+          `${name === "beside" ? "; shown beside it error TSV055 main\\.tease:2:27" : ""}$`,
+        "mu",
+      ),
     );
 });
 
@@ -322,13 +337,18 @@ test("probe --route --at names the compile errors and warnings outside its place
     },
     // (the same problem at the place itself is no problem elsewhere)
     { name: "at the place", files: [{ path: "main.tease", source: "say hostValue\nexit\n" }] },
+    // (what stands beside a refusal counts, the refusal itself does not)
+    BESIDE,
   ];
   const child = spawnRoute(cases, ["--at", "main.tease:1:5"]);
   assert.equal(child.status, 0, child.stderr);
-  assert.equal(child.stderr, '"undeclared host value": elsewhere: 1 error (TSV002)\n');
-  assert.equal(child.stdout.trim().split("\n").length, 3);
+  assert.equal(
+    child.stderr,
+    '"undeclared host value": elsewhere: 1 error (TSV002)\n"beside": elsewhere: 1 error (TSV055)\n',
+  );
+  assert.equal(child.stdout.trim().split("\n").length, 4);
   // (a span ends before its end place: `hostValue` ends at 1:14)
-  const end = spawnRoute(cases.slice(2), ["--at", "main.tease:1:14"]);
+  const end = spawnRoute(cases.slice(2, 3), ["--at", "main.tease:1:14"]);
   assert.equal(end.stderr, '"at the place": elsewhere: 1 error (TSV002)\n');
 });
 

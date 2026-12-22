@@ -5,18 +5,21 @@
 //   flock -n -o ~/opt/phone-bench/phone.lock node tools/player-smoke/page-timed/baseline.mjs compare TREE BASELINE OUT
 //     measures TREE and prints one JSON object, its verdict's exit status: 0 within, 3 above, 4 browser-changed, 5 failed.
 //   flock -o ~/opt/phone-bench/phone.lock node tools/player-smoke/page-timed/baseline.mjs measure TREE OUT
-//     one measurement, a sitting of a new baseline: prints it as JSON; 0 when it played, 5 when it failed.
-//   node tools/player-smoke/page-timed/baseline.mjs baseline TREE SITTING...
-//     prints a baseline file of TREE from its sittings (each a `measure` OUT/1 or `side-by-side.mjs` OUT/page folder);
-//     at least three. The baseline changes only by a pull request with its numbers, and only downward (111514).
+//     one measurement, a play of a new baseline's sitting: prints it as JSON; 0 when it played, 5 when it failed.
+//   node tools/player-smoke/page-timed/baseline.mjs baseline TREE BASELINE SITTING...
+//     prints the baseline file that renews BASELINE by the sittings of TREE, at least three. A sitting is one play or
+//     several, `PLAY[,PLAY]...` (each a `measure` OUT/1 or `side-by-side.mjs` OUT/page folder), and its median the
+//     median of its plays' medians. The baseline changes only by a pull request with its numbers, and only downward
+//     (111514): a figure whose median or limit would rise stays BASELINE's, `keptFrom` naming its commit.
+//     Print into another file than BASELINE: a redirection empties its file before this reads it.
 //   node tools/player-smoke/page-timed/baseline.mjs hash TREE
 //     prints `loaded`, what a player's browser loads, hashed; no phone.
 //
-// Run from any checkout holding this tool; it serves TREE's build, never its own. TREE is a built Git checkout: `pnpm
-// install --frozen-lockfile` and `pnpm run build:tree` ran in it (it has `dist/playground/server.js`, and
-// `stalePlayroomBuild` finds its Playroom build current). The lock
-// is the caller's. A measurement is one `phone-run.mjs` run of `pass.mjs` into OUT/<n> (at most 10 minutes), so the bench's
-// rules hold as in every phone run; OUT must not exist yet. `compare` measures once, and once more where a figure is
+// Run from any checkout holding this tool; it serves TREE's build, never its own. TREE is a built Git checkout with its
+// `node_modules`, as `sx-job lay COMMIT DIR` makes one, or `pnpm install --frozen-lockfile` and `pnpm run build:tree` in
+// a checkout; its Playroom build must be current (`stalePlayroomBuild`). The lock is the caller's. A measurement is one
+// `phone-run.mjs` run of `pass.mjs` into OUT/<n> (at most 10 minutes), so the bench's rules hold as in every phone run;
+// OUT must not exist yet. `compare` measures once, and once more where a figure is
 // above its limit (`compare.mjs`), and writes its JSON to OUT/result.json as well. Exit status 2 for a usage error (the
 // arguments, TREE, BASELINE, OUT), 1 for the tool's own fault, with nothing on standard output.
 // `loaded` and a measurement are `measurement.mjs`'s.
@@ -29,63 +32,66 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stalePlayroomBuild } from "../playroom-build.mjs";
-import { STATUS, compare, malformedBaseline } from "./compare.mjs";
-import { spread } from "./figures.mjs";
+import { STATUS, compare, malformedBaseline, renewedFigures } from "./compare.mjs";
 import { loadedHash, measure, readMeasurement } from "./measurement.mjs";
+import { treeServer } from "./serve.mjs";
 
 const USAGE =
   "usage: node tools/player-smoke/page-timed/baseline.mjs compare TREE BASELINE OUT\n" +
   "       node tools/player-smoke/page-timed/baseline.mjs measure TREE OUT\n" +
-  "       node tools/player-smoke/page-timed/baseline.mjs baseline TREE SITTING...\n" +
+  "       node tools/player-smoke/page-timed/baseline.mjs baseline TREE BASELINE SITTING...\n" +
   "       node tools/player-smoke/page-timed/baseline.mjs hash TREE\n";
 const HALF_FRAME = Math.round((1000 / 120) * 10) / 10;
 
 /** A usage error: its message, exit 2. */
 class Usage extends Error {}
 
-/** TREE's HEAD, after checking that TREE is a built Git checkout: its playground server and a current Playroom build. */
-function treeCommit(tree) {
+/** TREE's HEAD, after checking that TREE is a Git checkout whose server loads and whose Playroom build is current. */
+async function treeCommit(tree) {
   const head = spawnSync("git", ["-C", tree, "rev-parse", "HEAD"], { encoding: "utf8" });
   if (head.status !== 0) throw new Usage(`${tree} is not a Git checkout`);
-  if (!existsSync(join(tree, "dist/playground/server.js")))
-    throw new Usage(`${tree} has no dist/playground/server.js: run \`pnpm run build:tree\``);
+  await treeServer(tree).catch((error) => {
+    throw new Usage(error.message);
+  });
   const stale = stalePlayroomBuild(tree);
   if (stale !== null) throw new Usage(`${tree}: ${stale}`);
   return head.stdout.trim();
 }
 
-/** A baseline file's content from the sittings of TREE at `commit`, the `measure` folders `dirs`, named as given. */
-async function baselineOf(tree, commit, dirs) {
-  const sittings = dirs.map((dir) => ({ dir, ...readMeasurement(resolve(dir), 0) }));
-  const failed = sittings.find((sitting) => sitting.failure !== null);
+/** The baseline file that renews `baseline` by the sittings `given` of TREE at `commit` (the header's), named as given. */
+async function baselineOf(tree, commit, baseline, given) {
+  const sittings = given.map((sitting) =>
+    sitting.split(",").map((dir) => ({ dir, ...readMeasurement(resolve(dir), 0) })),
+  );
+  const failed = sittings.flat().find((play) => play.failure !== null);
   if (failed !== undefined)
-    throw new Usage(`the sitting ${failed.dir} failed: ${failed.failure.reason}`);
-  const browsers = new Set(sittings.map((sitting) => sitting.browser));
+    throw new Usage(`the play ${failed.dir} failed: ${failed.failure.reason}`);
+  const browsers = new Set(sittings.flat().map((play) => play.browser));
   if (browsers.size !== 1)
     throw new Usage(`the sittings ran on different browsers: ${[...browsers].join(", ")}`);
-  const figures = {};
-  for (const kind of Object.keys(sittings[0].kinds)) {
-    figures[kind] = {};
-    for (const figure of ["reaction", "effect"]) {
-      const medians = sittings.map((sitting) => sitting.kinds[kind][figure].median);
-      const { median, min, max } = spread(medians);
-      const between = Math.round((max - min) * 10) / 10;
-      figures[kind][figure] = { median, spread: between, margin: Math.max(between, HALF_FRAME) };
-    }
-  }
   return {
     commit,
     loaded: await loadedHash(tree, commit),
     browser: [...browsers][0],
     margin: `each figure's spread between the sittings' medians, at least half a 60 Hz frame (${HALF_FRAME} ms), so that a one-frame slowdown lies above the limit`,
-    figures,
-    sittings: sittings.map(({ dir, browser, battery, kinds }) => ({
-      dir,
-      browser,
-      battery,
-      kinds,
-    })),
+    figures: renewedFigures(baseline, sittings, HALF_FRAME),
+    sittings: sittings.map((plays) =>
+      plays.map(({ dir, browser, battery, kinds }) => ({ dir, browser, battery, kinds })),
+    ),
   };
+}
+
+/** The baseline file at `path`, read and checked. */
+function readBaseline(path) {
+  let baseline;
+  try {
+    baseline = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    throw new Usage(`BASELINE ${path}: ${error.message}`);
+  }
+  const malformed = malformedBaseline(baseline);
+  if (malformed !== null) throw new Usage(`BASELINE ${path}: ${malformed}`);
+  return baseline;
 }
 
 function freshOut(out) {
@@ -96,11 +102,11 @@ function freshOut(out) {
 async function main(args) {
   const [mode, ...rest] = args;
   const arity = { compare: 3, measure: 2, hash: 1 }[mode];
-  if (!(rest.length === arity || (mode === "baseline" && rest.length >= 4))) throw new Usage("");
+  if (!(rest.length === arity || (mode === "baseline" && rest.length >= 5))) throw new Usage("");
   const tree = resolve(rest[0]);
-  const commit = treeCommit(tree);
+  const commit = await treeCommit(tree);
   if (mode === "baseline") {
-    const baseline = await baselineOf(tree, commit, rest.slice(1));
+    const baseline = await baselineOf(tree, commit, readBaseline(rest[1]), rest.slice(2));
     const malformed = malformedBaseline(baseline);
     if (malformed !== null) throw new Usage(`the sittings give no baseline: ${malformed}`);
     process.stdout.write(`${JSON.stringify(baseline, null, 2)}\n`);
@@ -115,14 +121,7 @@ async function main(args) {
     process.stdout.write(`${JSON.stringify(measurement)}\n`);
     return measurement.failure === null ? 0 : STATUS.failed;
   }
-  let baseline;
-  try {
-    baseline = JSON.parse(readFileSync(rest[1], "utf8"));
-  } catch (error) {
-    throw new Usage(`BASELINE ${rest[1]}: ${error.message}`);
-  }
-  const malformed = malformedBaseline(baseline);
-  if (malformed !== null) throw new Usage(`BASELINE ${rest[1]}: ${malformed}`);
+  const baseline = readBaseline(rest[1]);
   const out = freshOut(resolve(rest[2]));
   const loaded = await loadedHash(tree, commit);
   const result = await compare(baseline, (n) => measure(tree, join(out, String(n))));

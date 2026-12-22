@@ -44,6 +44,19 @@ test("add and addAll of an import plan for a list of text that takes `null` (V30
   );
 });
 
+test("a literal `null` or blank prefill on the import warns and plans (V30 §20, §31; owner, 2026-11-29, #4794)", () => {
+  // (the warning stands at the literal, also inside its parentheses)
+  for (const [prefill, at] of [
+    ["null", "null"],
+    ['"  "', '"  "'],
+    ["((null))", "null"],
+  ])
+    assert.equal(
+      answer(`let b = importText(prefill: ${prefill})\nexit\n`),
+      `warning TSV039@${at} | plan`,
+    );
+});
+
 test("a text prefill that may be `null` plans, on the import and on askText; a computed number errs and outside data warns (V30 §20, §31)", () => {
   assert.equal(answer("let a = importText()\nlet b = importText(prefill: a)\nexit\n"), "plan");
   assert.equal(

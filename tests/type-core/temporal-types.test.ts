@@ -35,7 +35,9 @@ test("absoluteDateTime is a type name for annotations and type tests, and a prot
     [],
   );
   assert.deepEqual(
-    diagnostics('function f(at: absoluteDateTime) {\n    at = "2026-10-04T12:30:00Z"\n}\nexit'),
+    diagnostics(
+      'function f(at: absoluteDateTime) {\n    at = "2026-10-04T12:30:00Z"\n}\nf(getAbsoluteDateTime())\nexit',
+    ),
     [
       [
         "TSV041",

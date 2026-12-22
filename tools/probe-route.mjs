@@ -36,7 +36,10 @@
 // - `route`, with an entry per mode by its name, each an answer: `outcome` `plan` or `errors`, with
 //   `diagnostics` (`severity`, `code`, `message`, `at` its file:line:column, `text` its span's source) and, for a plan,
 //   `checks` (`planCheckList`'s entries); or `refused`, with `refusal` (`what`, the route's sentence, `at`, `text`,
-//   `limit`, `because`); or `threw`, with `error`, the class and message of anything else thrown. An answer with errors
+//   `limit`, `because`) and `shown`, the diagnostics a creator reads beside that refusal's own `TSC014` (`[]` for
+//   none), from the same compile without the probe's backend: those found before the type analysis, such as `TSV055`;
+//   an error of the analysis itself is in neither, as the refusal ended it (#7834, #7989);
+//   or `threw`, with `error`, the class and message of anything else thrown. An answer with errors
 //   in its diagnostics is `errors` whether or not a plan came with them. `because` is why, read in that mode:
 //   `(the syntax screen)` for a refusal of the route's syntax screen, else its held gate's reason as the listed run and
 //   `refusal-count.mjs --gates` read it (`refusalPlaces`: `(none named)` where the gate names none), or `(no reason
@@ -66,6 +69,7 @@
 // Standard output stays the records (or `--summary`'s lines) alone.
 import { join } from "node:path";
 
+import { caseList, compileOptionsFor, domainInputs } from "./probe/cases.mjs";
 import { builtModule as load, namedExports } from "./probe/tree.mjs";
 import { refusalPlaces } from "./refusal-count.mjs";
 
@@ -165,8 +169,19 @@ export async function probeRoute({
     const inputs = each.inputs ?? domainList ?? [{}];
     const compileOptions = compileOptionsFor(each, inputs, globals, workLimit);
 
-    // An answer, and the plan it gives where its outcome is `plan`.
-    const answerOf = (compile, reasons) => {
+    const listed = (diagnostics) =>
+      diagnostics.map((d) => {
+        const source = sourceOf(each.files, d.path);
+        return {
+          severity: d.severity,
+          code: d.code,
+          message: d.message,
+          at: place(d.path, source, d.span?.start?.offset),
+          text: d.span ? (source?.slice(d.span.start.offset, d.span.end.offset) ?? null) : null,
+        };
+      });
+    // An answer, and the plan it gives where its outcome is `plan`; `beside` a refusal's `shown`.
+    const answerOf = (compile, reasons, beside) => {
       let compiled;
       try {
         compiled = compile();
@@ -184,22 +199,14 @@ export async function probeRoute({
                 limit: error.limit,
                 ...(reason === undefined ? {} : { because: reason }),
               },
+              shown: listed(beside()),
             },
             null,
           ];
         }
         return [{ outcome: "threw", error: `${error?.name}: ${error?.message}` }, null];
       }
-      const diagnostics = compiled.diagnostics.map((d) => {
-        const source = sourceOf(each.files, d.path);
-        return {
-          severity: d.severity,
-          code: d.code,
-          message: d.message,
-          at: place(d.path, source, d.span?.start?.offset),
-          text: d.span ? (source?.slice(d.span.start.offset, d.span.end.offset) ?? null) : null,
-        };
-      });
+      const diagnostics = listed(compiled.diagnostics);
       if (compiled.plan === null || diagnostics.some((d) => d.severity === "error"))
         return [{ outcome: "errors", diagnostics }, null];
       return [
@@ -232,7 +239,7 @@ export async function probeRoute({
     const played = async ([answer, plan]) =>
       play === null || plan === null ? answer : { ...answer, runs: await runsOf(plan) };
 
-    // (the first mode's diagnostics, for --at's line; none where it refused or threw)
+    // (the first mode's diagnostics, a refusal's `shown` among them, for --at's line; none where it threw)
     let shown = null;
     const route = {};
     for (const mode of HELD_MODES) {
@@ -260,6 +267,13 @@ export async function probeRoute({
             return compiled;
           }),
         reasons,
+        () =>
+          mode.run(() => {
+            const { diagnostics } = compileProjectWithBackend(each.files, compileOptions);
+            const beside = diagnostics.filter((d) => d.code !== "TSC014");
+            if (mode === HELD_MODES[0]) shown = beside;
+            return beside;
+          }),
       );
       const withItems =
         at === undefined ? answer : { ...answer, items: mode.run(() => itemsAt(request)) };
@@ -279,36 +293,6 @@ export async function probeRoute({
     if (outside !== null) process.stderr.write(`${JSON.stringify(each.name)}: ${outside}\n`);
   }
 }
-
-/**
- * The options each compile of the case `each` is given, with its `inputs`, `--globals`' names `globals` and
- * `--work-limit`'s `workLimit` (the header): the host globals and functions it declares, its images and its work limit.
- */
-export function compileOptionsFor(each, inputs, globals, workLimit) {
-  const declared = [
-    ...new Set([
-      ...globals,
-      ...(each.globals ?? []),
-      ...inputs.flatMap((input) => Object.keys(input.globals ?? {})),
-    ]),
-  ];
-  const functions = [
-    ...new Set([
-      ...Object.keys(each.hostFunctions ?? {}),
-      ...inputs.flatMap((input) => Object.keys(input.hostFunctions ?? {})),
-    ]),
-  ];
-  const limit = each.workLimit ?? workLimit;
-  return {
-    globals: declared,
-    ...(functions.length === 0 ? {} : { builtins: functions }),
-    ...(each.images === undefined ? {} : { images: each.images }),
-    ...(limit === undefined ? {} : { typeAnalysisWorkLimit: limit }),
-  };
-}
-
-/** Whether `value` is a work limit, a whole number from 1. */
-const isWorkLimit = (value) => Number.isSafeInteger(value) && value > 0;
 
 /**
  * The errors and warnings of `diagnostics` whose span does not hold the place `at` (`path:line:column`, counted from 1)
@@ -356,41 +340,6 @@ function place(path, source, offset) {
   return `${path}:${before.length}:${before.at(-1).length + 1}`;
 }
 
-/** The inputs of a domain file's `text`, read for `option`, or `fail`'s end where it has another form. */
-export function domainInputs(text, option, fail) {
-  return inputsOf(parsed(text, option, fail), option, fail);
-}
-
-/** The cases of a case file's `text`, read for `--cases`, or `fail`'s end where it has another form. */
-export function caseList(text, fail) {
-  return casesOf(parsed(text, "--cases", fail), fail);
-}
-
-function parsed(text, option, fail) {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    fail(`${option}: ${error.message}`);
-  }
-}
-
-const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-
-/** Whether `value` is a `hostFunctions` field: each name `"argument"`, or `{ "value": value }` alone. */
-const isHostFunctions = (value) =>
-  isRecord(value) &&
-  Object.values(value).every(
-    (each) =>
-      each === "argument" || (isRecord(each) && Object.keys(each).length === 1 && "value" in each),
-  );
-
-/** Whether `value` is an `axes` field: each name non-empty, without `,` or `:`, to a string. */
-const isAxes = (value) =>
-  isRecord(value) &&
-  Object.entries(value).every(
-    ([name, place]) => /^[^,:]+$/u.test(name) && typeof place === "string",
-  );
-
 /** The session's host builtins for a run's `hostFunctions` (the header's), `undefined` where it has none. */
 export function hostBuiltins(hostFunctions) {
   if (hostFunctions === undefined) return undefined;
@@ -400,67 +349,6 @@ export function hostBuiltins(hostFunctions) {
       gives === "argument" ? (call) => call.positional[0] ?? null : () => gives.value,
     ]),
   );
-}
-
-function casesOf(value, fail) {
-  if (!Array.isArray(value)) fail("--cases: a case file is a JSON array of cases.");
-  return value.map((each, index) => {
-    const at = `--cases: case ${index}`;
-    if (!isRecord(each) || typeof each.name !== "string") fail(`${at} has no name.`);
-    if (each.images !== undefined && !Array.isArray(each.images))
-      fail(`${at}: images are a JSON array.`);
-    if (
-      each.globals !== undefined &&
-      !(Array.isArray(each.globals) && each.globals.every((name) => typeof name === "string"))
-    )
-      fail(`${at}: globals are a JSON array of names.`);
-    if (each.hostFunctions !== undefined && !isHostFunctions(each.hostFunctions))
-      fail(
-        `${at}: hostFunctions are a JSON object of names, each "argument" or { "value": value }.`,
-      );
-    if (each.axes !== undefined && !isAxes(each.axes))
-      fail(`${at}: axes are a JSON object of names without "," or ":", each to a string.`);
-    if (each.workLimit !== undefined && !isWorkLimit(each.workLimit))
-      fail(`${at}: workLimit is a whole number from 1.`);
-    const files =
-      typeof each.source === "string" && each.files === undefined
-        ? [{ path: "main.tease", source: each.source }]
-        : Array.isArray(each.files) &&
-            each.source === undefined &&
-            each.files.every(
-              (file) =>
-                isRecord(file) && typeof file.path === "string" && typeof file.source === "string",
-            )
-          ? each.files.map(({ path, source }) => ({ path, source }))
-          : fail(`${at} has not exactly one of a source and files of { path, source }.`);
-    return {
-      name: each.name,
-      files,
-      ...(each.images === undefined ? {} : { images: each.images }),
-      ...(each.globals === undefined ? {} : { globals: each.globals }),
-      ...(each.hostFunctions === undefined ? {} : { hostFunctions: each.hostFunctions }),
-      ...(each.inputs === undefined ? {} : { inputs: inputsOf(each.inputs, at, fail) }),
-      ...(each.workLimit === undefined ? {} : { workLimit: each.workLimit }),
-      ...(each.axes === undefined ? {} : { axes: each.axes }),
-    };
-  });
-}
-
-function inputsOf(value, at, fail) {
-  if (!Array.isArray(value)) fail(`${at}: inputs are a JSON array.`);
-  for (const [index, input] of value.entries())
-    if (
-      !isRecord(input) ||
-      (input.label !== undefined && typeof input.label !== "string") ||
-      (input.globals !== undefined && !isRecord(input.globals)) ||
-      (input.storage !== undefined && !Array.isArray(input.storage)) ||
-      (input.answers !== undefined && !Array.isArray(input.answers)) ||
-      (input.hostFunctions !== undefined && !isHostFunctions(input.hostFunctions))
-    )
-      fail(
-        `${at}: input ${index} is no { label?: string, globals?: object, storage?: array, answers?: array, hostFunctions?: { NAME: "argument" | { value } } }.`,
-      );
-  return value;
 }
 
 /** The paths `--every-path` plays each input on (the header), today's single run's first. */

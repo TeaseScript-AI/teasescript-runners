@@ -8,12 +8,21 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import {
+  keptEntry,
+  keptKey,
+  keptReport,
+  manifestDiffers,
+  packagesDigest,
+} from "./count-run-kept.mjs";
 import { merge, reportOf } from "./count-run.mjs";
 
 /** A stand-in tool whose `compare` prints every row of both sides' folders, sorted, after its arguments. */
@@ -30,26 +39,41 @@ test("count-run: the merge compares every shard's rows, and refuses a shard that
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const tool = path.join(root, "tool.mjs");
   writeFileSync(tool, COMPARE);
-  const rows = (shard) => [`{"name":"p${shard}a"}`, `{"name":"p${shard}b"}`];
-  /** A merge job's inputs: per shard, its result as a shard job writes it, changed by `change`. */
-  const merged = (name, change = () => {}) => {
+  const rows = (shard, side = "base") => [
+    `{"name":"p${shard}a","side":"${side}"}`,
+    `{"name":"p${shard}b","side":"${side}"}`,
+  ];
+  /**
+   * A merge job's inputs: per shard, its result as a shard job writes it, changed by `change`; `kept` the kept base's
+   * rows, where given.
+   */
+  const merged = (name, change = () => {}, kept = undefined) => {
     const inputs = path.join(root, name, "in");
     const out = path.join(root, name, "out");
     mkdirSync(out, { recursive: true });
     for (const shard of [0, 1]) {
       const folder = path.join(inputs, `s${shard}`, "out");
       mkdirSync(folder, { recursive: true });
-      const record = { run: "token", shard, shards: 2, rows: { base: 2, head: 2 } };
+      const record = {
+        run: "token",
+        shard,
+        shards: 2,
+        rows: { base: 2, head: 2 },
+        base: "counted",
+      };
       for (const side of ["base", "head"])
-        writeFileSync(path.join(folder, `${side}.jsonl`), `${rows(shard).join("\n")}\n`);
+        writeFileSync(path.join(folder, `${side}.jsonl`), `${rows(shard, side).join("\n")}\n`);
       writeFileSync(path.join(folder, "shard.json"), JSON.stringify(record));
       change(shard, folder, record);
     }
+    const keptRows = kept === undefined ? undefined : path.join(root, name, "kept.jsonl");
+    if (kept !== undefined) writeFileSync(keptRows, kept.map((row) => `${row}\n`).join(""));
     const status = merge({
       tool,
       token: "token",
       shards: 2,
       packages: "/packages",
+      keptRows,
       compared: ["--modes", "--packages", "{packages}"],
       inputs,
       scratch: path.join(root, name, "scratch"),
@@ -58,10 +82,23 @@ test("count-run: the merge compares every shard's rows, and refuses a shard that
     const compared = path.join(out, "compare.txt");
     return { status, compared: existsSync(compared) ? readFileSync(compared, "utf8") : null };
   };
-  const whole = [...rows(0), ...rows(1)].sort();
+  const whole = (side) => [...rows(0, side), ...rows(1, side)].sort();
   assert.deepEqual(merged("whole"), {
     status: 0,
-    compared: `${JSON.stringify({ args: ["--modes", "--packages", "/packages"], base: whole, head: whole })}\n`,
+    compared: `${JSON.stringify({ args: ["--modes", "--packages", "/packages"], base: whole("base"), head: whole("head") })}\n`,
+  });
+  // (shard 1 reuses the kept base: its base rows are the kept rows of its head rows' names)
+  const reuses = (shard, folder, record) => {
+    if (shard !== 1) return;
+    rmSync(path.join(folder, "base.jsonl"));
+    writeFileSync(
+      path.join(folder, "shard.json"),
+      JSON.stringify({ ...record, base: "kept", rows: { head: 2 } }),
+    );
+  };
+  assert.deepEqual(merged("kept", reuses, [...rows(1), '{"name":"p9"}', rows(0, "kept")[0]]), {
+    status: 0,
+    compared: `${JSON.stringify({ args: ["--modes", "--packages", "/packages"], base: whole("base"), head: whole("head") })}\n`,
   });
   const cases = {
     // (a shard job that failed or was cut short at its timeout fails the merge job unrun; one whose result is there
@@ -87,10 +124,20 @@ test("count-run: the merge compares every shard's rows, and refuses a shard that
     "a shard outside the run's": (shard, folder, record) =>
       shard === 1 &&
       writeFileSync(path.join(folder, "shard.json"), JSON.stringify({ ...record, shard: 2 })),
+    "a shard that reuses a kept base the merge was not given": reuses,
   };
   for (const [name, change] of Object.entries(cases))
     assert.deepEqual(
       merged(name.replaceAll(" ", "-"), change),
+      { status: 3, compared: null },
+      name,
+    );
+  for (const [name, kept] of Object.entries({
+    "kept rows that lack one of the head's": [rows(1)[0]],
+    "kept rows that hold one twice": [...rows(1), rows(1)[0]],
+  }))
+    assert.deepEqual(
+      merged(name.replaceAll(" ", "-"), reuses, kept),
       { status: 3, compared: null },
       name,
     );
@@ -115,6 +162,187 @@ test("count-run: the merge compares every shard's rows, and refuses a shard that
     [reportOf(results, "aaaaaaaaaaaaa3").out, reportOf(results, "aaaaaaaaaaaaa3").status],
     ["", 3],
   );
+});
+
+/** `shardJob` run in a job's variables (`SX_OUT`, `SX_TREE_base`, `SX_IN`, `TMPDIR`) with `args`: its status. */
+const shardJobIn = (env, args) =>
+  spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `process.exitCode = (await import(${JSON.stringify(new URL("count-run.mjs", import.meta.url).href)})).shardJob(${JSON.stringify(args)})`,
+    ],
+    { encoding: "utf8", env: { ...process.env, ...env } },
+  );
+
+test("count-run: a shard reuses the kept base only where every file its count loaded, a child's too, is the same", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "count-run-shard-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // (a stand-in tool whose count prints one package's row from a child that loads a module of the head's tree)
+  const head = path.join(root, "head");
+  mkdirSync(path.join(head, "tools"), { recursive: true });
+  writeFileSync(path.join(head, "helper.mjs"), "export const mark = 1;\n");
+  writeFileSync(
+    path.join(head, "tools", "tool.mjs"),
+    `import { fork } from "node:child_process";
+if (process.argv[2] === "child") {
+  const { mark } = await import("../helper.mjs");
+  process.send({ mark });
+} else {
+  const tree = process.argv[process.argv.indexOf("--tree") + 1];
+  const child = fork(new URL(import.meta.url).pathname, ["child"]);
+  const { mark } = await new Promise((done) => child.once("message", done));
+  child.kill();
+  console.log(JSON.stringify({ name: "a", mark, tree }));
+}
+`,
+  );
+  const base = path.join(root, "base");
+  mkdirSync(base);
+  const packages = path.join(root, "packages");
+  mkdirSync(path.join(packages, "one"), { recursive: true });
+  writeFileSync(path.join(packages, "one", "main.tease"), 'say "a"\n');
+  const run = (name, kept) => {
+    const out = path.join(root, name);
+    mkdirSync(out);
+    const env = { SX_OUT: out, SX_TREE_base: base, SX_IN: root, TMPDIR: out };
+    const ran = shardJobIn(env, [head, "tools/tool.mjs", "token", "0", "1", packages, kept, "--x"]);
+    assert.equal(ran.status, 0, ran.stderr);
+    const read = (file) =>
+      existsSync(path.join(out, file)) ? readFileSync(path.join(out, file), "utf8") : null;
+    return {
+      shard: JSON.parse(read("shard.json")),
+      loads: JSON.parse(read("loads.json")),
+      base: read("base.jsonl"),
+    };
+  };
+  const first = run("first", "-");
+  assert.deepEqual(first.shard, {
+    run: "token",
+    shard: 0,
+    shards: 1,
+    rows: { base: 1, head: 1 },
+    base: "counted",
+  });
+  assert.equal(first.base, `{"name":"a","mark":1,"tree":"${base}"}\n`);
+  assert.deepEqual(
+    first.loads.files.map(([where, name]) => `${where} ${name}`),
+    ["head helper.mjs", "head tools/tool.mjs"],
+  );
+  assert.equal(first.loads.processes, 2);
+  writeFileSync(path.join(root, "kept-manifest"), JSON.stringify(first.loads));
+  assert.deepEqual(run("same", "offered"), {
+    shard: { run: "token", shard: 0, shards: 1, rows: { head: 1 }, base: "kept" },
+    loads: null,
+    base: null,
+  });
+  // (a module only the counts' children load, changed: the shard counts the base itself, and says why)
+  writeFileSync(path.join(head, "helper.mjs"), "export const mark = 2;\n");
+  const changed = run("changed", "offered");
+  assert.equal(changed.shard.base, "counted");
+  assert.equal(changed.shard.why, "helper.mjs, which the kept base's count loaded, differs here");
+  // (each other input the manifest names, changed alone: the packages here, the head's install, the Node)
+  writeFileSync(path.join(packages, "one", "main.tease"), 'say "b"\n');
+  const repackaged = run("repackaged", "offered");
+  assert.equal(repackaged.shard.why, "the packages here differ from those the kept base counted");
+  // (the install pnpm records in the head's tree, as a patched checkout keeps its commit's, changed alone)
+  writeFileSync(path.join(root, "kept-manifest"), JSON.stringify(repackaged.loads));
+  mkdirSync(path.join(head, "node_modules", ".pnpm"), { recursive: true });
+  writeFileSync(path.join(head, "node_modules", ".pnpm", "lock.yaml"), "lockfileVersion: '9.0'\n");
+  assert.match(run("reinstalled", "offered").shard.why, /^the head's install/u);
+  const now = { node: changed.loads.node, packages: "p", install: "i" };
+  assert.match(
+    manifestDiffers({ ...changed.loads, ...now, node: "x" }, head, now),
+    /^the kept base was counted on Node x, this shard runs v/u,
+  );
+});
+
+test("count-run: report keeps the base every shard counted, under a key that any change of base, packages or options moves", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "count-run-keep-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const packages = path.join(root, "packages");
+  mkdirSync(path.join(packages, "one"), { recursive: true });
+  writeFileSync(path.join(packages, "one", "main.tease"), 'say "a"\n');
+  const tool = { name: "tool", valued: ["--deadline"] };
+  const options = { base: "a".repeat(40), packages, counted: ["--modes"] };
+  const { key, packages: digest } = keptKey(tool, options);
+  for (const [change, other] of [
+    ["another base", { ...options, base: "b".repeat(40) }],
+    ["other options", { ...options, counted: ["--modes", "--deadline", "60"] }],
+  ])
+    assert.notEqual(keptKey(tool, other).key, key, change);
+  writeFileSync(path.join(packages, "one", "main.tease"), 'say "b"\n');
+  const changed = keptKey(tool, options).key;
+  assert.notEqual(changed, key, "a package's file changed");
+  mkdirSync(path.join(packages, "two"));
+  assert.notEqual(keptKey(tool, options).key, changed, "an empty package added");
+  assert.deepEqual(keptKey(tool, { ...options, base: "main" }), {
+    why: "--base is no full commit SHA",
+  });
+  cpSync(path.join(packages, "one"), path.join(root, "outside"), { recursive: true });
+  symlinkSync(path.join(root, "outside"), path.join(packages, "link"));
+  assert.equal(packagesDigest(packages), null);
+
+  // the shards' results, each having counted the base and recorded its loads
+  const shards = [0, 1].map((shard) => {
+    const folder = path.join(root, "results", `s${shard}`);
+    mkdirSync(path.join(folder, "out"), { recursive: true });
+    writeFileSync(path.join(folder, "out", "base.jsonl"), `{"name":"p${shard}"}\n`);
+    const loads = {
+      node: "v1",
+      packages: digest,
+      install: "i",
+      processes: 2,
+      files: [["head", "tools/tool.mjs", "f".repeat(64)]],
+    };
+    writeFileSync(path.join(folder, "out", "loads.json"), JSON.stringify(loads));
+    return { folder, record: { shard, base: "counted", rows: { base: 1, head: 1 } } };
+  });
+  const store = path.join(root, "store");
+  const merged = { key, packages: digest };
+  // (a shard whose results the queue removed, or one that counted other packages than the key's: nothing kept)
+  assert.match(
+    keptReport(store, { merged, shards: shards.slice(1), expected: 2 }),
+    /not kept: a shard's results are gone/u,
+  );
+  assert.match(
+    keptReport(store, { merged: { ...merged, packages: "other" }, shards, expected: 2 }),
+    /not kept: shard 0 counted other packages than the run's key names/u,
+  );
+  const kept = keptReport(store, { merged, shards, expected: 2 });
+  const entry = keptEntry(store, key);
+  assert.equal(kept, `count-run: the base: counted by every shard; kept as entry ${entry.name}\n`);
+  assert.equal(
+    readFileSync(path.join(entry.folder, "rows.jsonl"), "utf8"),
+    '{"name":"p0"}\n{"name":"p1"}\n',
+  );
+  assert.deepEqual(JSON.parse(readFileSync(path.join(entry.folder, "manifest.json"), "utf8")), {
+    node: "v1",
+    packages: digest,
+    install: "i",
+    files: [["head", "tools/tool.mjs", "f".repeat(64)]],
+  });
+  assert.equal(keptEntry(store, "other"), null);
+  const reused = shards.map((shard) => ({ ...shard, record: { ...shard.record, base: "kept" } }));
+  assert.equal(
+    keptReport(store, { merged: { ...merged, entry: entry.name }, shards: reused, expected: 2 }),
+    `count-run: the base: reused from the kept entry ${entry.name} by every shard\n`,
+  );
+  // (a shard whose children did not record their loads: nothing kept)
+  writeFileSync(
+    path.join(shards[1].folder, "out", "loads.json"),
+    '{"node":"v1","processes":1,"files":[]}',
+  );
+  assert.match(
+    keptReport(store, { merged: { ...merged, key: "k2" }, shards, expected: 2 }),
+    /not kept: shard 1 recorded the loads of fewer processes/u,
+  );
+  // (an entry unused for more than its days is removed)
+  const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  utimesSync(entry.folder, old, old);
+  assert.equal(keptEntry(store, key), null);
+  assert.equal(existsSync(path.join(store, key)), false);
 });
 
 test("count-run: report waits the queue's most, and where that wait reaches its limit names the merge job that still runs and the report that waits again", (t) => {
@@ -179,6 +407,11 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
     "sexscriptLegacy*",
   );
   assert.equal(queued.status, 3, queued.stderr);
+  // (said before the wait, which a bound on the command may cut off)
+  assert.match(
+    queued.stderr,
+    /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*still runs/u,
+  );
   const [shards, merge] = readFileSync(calls, "utf8").split("\n@@\n");
   assert.match(shards, / --modes --deadline 1800$/u);
   assert.doesNotMatch(shards, /work-factor|--function/u);

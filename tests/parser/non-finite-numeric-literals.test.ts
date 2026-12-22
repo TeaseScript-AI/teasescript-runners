@@ -19,6 +19,22 @@ for (const source of ["let value = 1e999\nexit", "let value = -1e999\nexit"]) {
   });
 }
 
+test("reports a literal once that a speculation reads too, and none that recovery drops", () => {
+  const refused = (source: string) =>
+    compileSource(source)
+      .diagnostics.filter(({ code }) => code === "TSC001")
+      .map(({ span }) => source.slice(span.start.offset, span.end.offset));
+
+  assert.deepEqual(refused('say "a ${1e999} ${1e306 h}", instantly\nexit'), ["1e999", "1e306 h"]);
+  assert.deepEqual(refused("let a = 1e999 +\nexit"), []);
+});
+
+test("a fix for the unit of a literal that is not finite is still offered", () => {
+  const { diagnostics } = compileSource("wait 1e999 m\nexit");
+
+  assert.match(diagnostics[0]!.message, /write '1e999 min'/);
+});
+
 test("preserves large finite scientific notation", () => {
   const result = compileSource("let value = 1e308\nexit");
 

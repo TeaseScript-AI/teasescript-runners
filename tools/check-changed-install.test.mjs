@@ -119,7 +119,7 @@ test("an install that changes while the checks run voids their verdicts: exit 2,
     assert.ok(after !== undefined, output);
     assert.match(
       after,
-      /^[^\n]*\n\ncheck-changed: ran: [^\n]*; failed: none; not run: [^\n]*the compiled test suite \(CI runs it\)\n$/u,
+      /^[^\n]*\n\ncheck-changed: ran: [^\n]*; failed: none; not run: [^\n]*the compiled test suite \(CI runs it only at the landing\)\n$/u,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

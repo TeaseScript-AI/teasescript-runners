@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { compileSourceWithBackend } from "../../../src/compiler.js";
+import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
+import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-index.js";
 import { planCheckList } from "../../helpers/plan-checks.js";
 import { sampled } from "../../helpers/sweep.js";
+import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { runGlobals } from "../../helpers/type-core-route.js";
 import {
   judge,
@@ -25,20 +28,31 @@ const HELD: Readonly<Record<string, readonly [string, string]>> = JSON.parse(
   ),
 );
 
+const GLOBALS = ["raw", "rawPick", "hostValue"];
+
 function compiled(source: string): Compiled {
   try {
     return {
-      result: compileSourceWithBackend(
-        source,
-        { globals: ["raw", "rawPick", "hostValue"] },
-        CORE_BACKEND,
-      ),
+      result: compileSourceWithBackend(source, { globals: GLOBALS }, CORE_BACKEND),
       refusal: null,
     };
   } catch (error) {
     if (error instanceof CandidateOutsideSlice) return { result: null, refusal: error.what };
     throw error;
   }
+}
+
+/**
+ * #4551: whether the analysis reserves any literal cell of the source (a row holds one host value's literal), which is
+ * then checked as its literal is built: the read takes a checked value (V30 §12), so the row plays whatever the model
+ * states, a misfit stopping at the cell.
+ */
+function reserves(source: string): boolean {
+  const request = coreRequest([{ path: "main.tease", source }], GLOBALS);
+  if (request === null) return false;
+  // (with the index the candidate route gives the analysis, where literal cells may be reserved)
+  const index = new SliceIndex(request.files.map((file) => file.program));
+  return analyseCore(request, true, 0, undefined, true, index).reservesCells;
 }
 
 const verdictOf = (c: ProductCase): Verdict =>
@@ -66,6 +80,10 @@ function wrongOf(
   held: readonly [string, string] | undefined,
 ): string | null {
   if (verdict.through) return `${c.name}: lets a value through`;
+  if (reserves(c.source))
+    return verdict.summary === "plan unchecked"
+      ? null
+      : `${c.name}: ${verdict.summary}, stated plan unchecked (its cell reserved, #4551)`;
   if (held !== undefined ? verdict.summary === held[1] : verdict.meets) return null;
   return `${c.name}: ${verdict.summary}, stated ${held === undefined ? c.expected.kind : `${held[1]} (${held[0]})`}`;
 }

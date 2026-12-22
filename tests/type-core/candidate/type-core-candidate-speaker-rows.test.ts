@@ -144,8 +144,11 @@ test("a built-in field's value the route does not take is refused at the value, 
       const start = files[0]!.source.indexOf(value, source.indexOf(field));
       assert.deepEqual(outside.site, { file: 0, start, end: start + value.length }, source);
     }
-  // (each built-in field refuses some kind, and a custom property none)
-  assert.deepEqual([...refusedFields].sort(), [...BUILT_IN_SPEAKER_PROPERTIES].sort());
+  // (each built-in field refuses some kind but a colour, which falls back, "Authored colours", and a custom property none)
+  assert.deepEqual(
+    [...refusedFields].sort(),
+    [...BUILT_IN_SPEAKER_PROPERTIES].filter((field) => field !== "color").sort(),
+  );
 });
 
 /** A literal each built-in field takes: the stop family's fitting control. */
@@ -167,16 +170,19 @@ const FITTING: Readonly<Record<string, string>> = {
 };
 
 /** The analysis without a stop, stopped by the program's allowance, and stopped by a demand's. */
-test("a built-in field's computed misfit is refused and its fitting and external values publish as today's", () => {
+test("a built-in field's computed misfit is refused and its fitting and external values publish as today's, every value of a colour", () => {
   assert.deepEqual(Object.keys(FITTING).sort(), [...BUILT_IN_SPEAKER_PROPERTIES].sort());
   for (const field of BUILT_IN_SPEAKER_PROPERTIES) {
     const cited = SPEAKER_FIELD_KINDS.get(field)?.check !== null;
-    // (the value, whether the route publishes it: a misfit computed by `otherwise`, which no row takes; a literal the
-    // row takes; the host global, an unknown of an external origin, admitted beside a cited check only)
+    // (a colour the runtime cannot read falls back, V30 §37 "Authored colours": no value of it is a misfit)
+    const any = SPEAKER_FIELD_KINDS.get(field)?.takes === "any";
+    // (the value, whether the route publishes it: a misfit computed by `otherwise`, which no row but a colour's takes;
+    // a literal the row takes; the host global, an unknown of an external origin, admitted with a cited check or for a
+    // colour)
     const values: readonly (readonly [string, boolean])[] = [
-      ["null otherwise [1]", false],
+      ["null otherwise [1]", any],
       [FITTING[field]!, true],
-      ["hostValue", cited],
+      ["hostValue", cited || any],
     ];
     for (const [value, published] of values) {
       const files = main(`speaker boss {\n  ${field}: ${value}\n}\nsay as boss "a"`);

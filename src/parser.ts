@@ -6,6 +6,7 @@ import type {
   Block,
   CallArgument,
   CallExpression,
+  DurationLiteral,
   Expression,
   ExpressionStatement,
   Identifier,
@@ -42,6 +43,7 @@ import { readMisplacedHeader, readScriptHeader, type ScriptHeader } from "./scri
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { TokenKind, type Token } from "./token.js";
 import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
+import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import {
   copySpan,
   delimiterClosers,
@@ -101,6 +103,7 @@ import {
 } from "./parser/declarations.js";
 import { parseTypeTask, typeName } from "./parser/types.js";
 import {
+  numberLiteral,
   parseCollectionLiteralElements,
   parseDictLiteral,
   parseObjectLiteral,
@@ -211,6 +214,8 @@ interface SharedParse {
    * range next to it. An operator around one adds no second error (see `Parser.#reportOtherwiseOperand`).
    */
   readonly faultyOtherwise: WeakSet<Expression>;
+  /** The literals read that are an error if the program keeps them: not finite themselves (see `nonFiniteDiagnostics`). */
+  readonly nonFiniteLiterals: Set<NumberLiteral | DurationLiteral>;
   /**
    * For each newline token, the index of the first newline of its run and of the token after the run, so that skipping
    * a run, or giving it back after a missing closer, costs the same at every level of nesting.
@@ -371,6 +376,8 @@ function parseSource(source: string, offers: boolean): ParseResult {
         ...parser.diagnostics
           .toArray()
           .filter((diagnostic) => !parser.shared.followUps.has(diagnostic)),
+        // (a parse that proves a fix leaves them out: the literal is the author's, and the source's parse reports it)
+        ...(offers ? nonFiniteDiagnostics(program, parser.shared.nonFiniteLiterals) : []),
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
@@ -451,6 +458,7 @@ export class Parser {
       parsedParts: new Map(),
       recoveredStrings: new WeakSet(),
       faultyOtherwise: new WeakSet(),
+      nonFiniteLiterals: new Set(),
       newlineRuns: newlineRuns(tokens),
       followUps: new WeakSet(),
       source: null,
@@ -2048,14 +2056,7 @@ export class Parser {
       return parts === null ? null : Object.freeze({ kind: "sayExpression", ...parts });
     }
     if (this.match(TokenKind.NumberLiteral)) {
-      const amount: NumberLiteral = Object.freeze({
-        kind: "numberLiteral",
-        raw: token.lexeme,
-        value: Number(token.lexeme),
-        numericType: /[.eE]/u.test(token.lexeme) ? "number" : "integer",
-        span: copySpan(token.span),
-      });
-      return parseDurationUnit(this, amount, this.current - 1);
+      return parseDurationUnit(this, numberLiteral(this, token), this.current - 1);
     }
     if (this.match(TokenKind.KeywordTrue)) {
       return Object.freeze({ kind: "booleanLiteral", value: true, span: copySpan(token.span) });

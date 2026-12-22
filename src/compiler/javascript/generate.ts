@@ -1,16 +1,12 @@
 import {
   argumentOpen,
   argumentPark,
-  defaultVisit,
   type OwnerCode,
-  roundVisit,
   scopeOpening,
   slotOwner,
   suppliedParameter,
-  tracedBranch,
   tracedLoopValue,
   tracedWrite,
-  visit,
 } from "./trace-hooks.js";
 import type { TraceSite } from "./trace-declarations.js";
 import { compiledStatements, isCompiledPlan } from "../../compiler.js";
@@ -83,6 +79,7 @@ import {
 } from "./resume-dispatch.js";
 import { GenerationRefused, UncompiledPlan } from "./refusal.js";
 import { debugStops, type DebugStops } from "./debug-stops.js";
+import { defaultVisitCode, roundCode, visitCode, wayCode } from "./visits.js";
 import { statementMarks } from "./statement-marks.js";
 import { type EventEdges, eventEdges } from "./event-edges.js";
 import {
@@ -175,6 +172,8 @@ export interface Generation {
   readonly dispatches: boolean;
   /** The scale of the region's `case` labels and dispatch: the places, or the debug form's positions. */
   readonly positions: Positions;
+  /** Whether the code is the counted form's, which tells its host's meter what runs (`meter.ts`). */
+  readonly counted: boolean;
   /** In the debug form, each mark's index in `debug.marks` by its position; else `null`. */
   readonly marks: ReadonlyMap<number, number> | null;
   /** In the debug form, each unit row's index in `debug.units` by its position, a mark's (`drawUnits`); else `null`. */
@@ -269,11 +268,11 @@ export interface GenerationOptions {
    */
   readonly unadmitted?: "stop";
   /**
-   * `"debug"`: the debug form: `program(rt, d)`, whose regions stop at each mark (`GeneratedTable.debug`) that `d`
-   * asks for, from the statements the plan's compilation recorded (`compiledStatements`). Its refusals come after the
-   * release form's. Not with `unadmitted`.
+   * `"debug"`: `program(rt, d)`, whose regions stop at each mark (`GeneratedTable.debug`) `d` asks for, from the
+   * statements the plan's compilation recorded; its refusals come after the release form's; not with `unadmitted`.
+   * `"counted"`: the release form's code and table, whose `program(rt, m)` tells `m` what runs (`Meter`).
    */
-  readonly form?: "debug";
+  readonly form?: "debug" | "counted";
 }
 
 /**
@@ -288,12 +287,17 @@ export function generateJavaScript(
 ): GeneratedProgram {
   if (!isCompiledPlan(plan)) throw new UncompiledPlan();
   if (options.form === "debug" && options.unadmitted !== undefined)
-    throw new TypeError(
-      "The debug form is not generated under unadmitted: only the release form is.",
-    );
+    throw new TypeError("The debug form is not generated under unadmitted.");
   const analyses = planAnalyses(plan);
   if (options.form !== "debug")
-    return generated(plan, analyses, options.unadmitted === "stop", null, null).program;
+    return generated(
+      plan,
+      analyses,
+      options.unadmitted === "stop",
+      null,
+      null,
+      options.form === "counted",
+    ).program;
   // The release form's refusals first: the marks give the debug walk held shapes of its own, which could admit more.
   const release = generated(plan, analyses, false, null, null);
   return generated(
@@ -305,7 +309,7 @@ export function generateJavaScript(
   ).program;
 }
 
-/** The analyses of a plan that both forms read alike, worked out once for both. */
+/** The analyses of a plan that every form reads alike, worked out once for the forms one call generates. */
 interface PlanAnalyses {
   readonly flow: PlanControlFlow;
   readonly names: PlanNames;
@@ -335,10 +339,10 @@ interface ReleaseNumbering {
 }
 
 /**
- * The program of `plan` in the release form, under the option where `stop`, or with `stops` in the debug form: each
- * mark an entered position of its region (`POSITIONS`), with its enter path and continue case (`ControlHooks.mark`,
- * and `ControlHooks.inside` for a `while`'s test and a round), and so each unit row, at `mark`'s; the debug form
- * numbered after `release`. Gives the program and its constant pool.
+ * The program of `plan` in the release form, under the option where `stop`; where `counted`, in the counted form; or
+ * with `stops` in the debug form: each mark an entered position of its region (`POSITIONS`), with its enter path and
+ * continue case (`ControlHooks.mark`, and `ControlHooks.inside` for a `while`'s test and a round), and so each unit
+ * row, at `mark`'s; the debug form numbered after `release`. Gives the program and its constant pool.
  */
 function generated(
   plan: InstructionPlan,
@@ -346,6 +350,7 @@ function generated(
   stop: boolean,
   stops: DebugStops | null,
   release: ReleaseNumbering | null,
+  counted = false,
 ): { readonly program: GeneratedProgram; readonly constants: readonly unknown[] } {
   const positions = stops === null ? PLACES : POSITIONS;
   const speakers = new Set(
@@ -484,6 +489,7 @@ function generated(
       handoffs: new Map(),
       dispatches: ranges.some(({ nested }) => nested),
       positions,
+      counted,
       marks: stops?.markIndex ?? null,
       units: stops?.unitIndex ?? null,
       pool: (value) => constantCode(generation, value),
@@ -588,6 +594,7 @@ function generated(
         };
   const program: GeneratedProgram = {
     module: programModule(table, constants, {
+      counted,
       files: roots.map(({ generation: region, slots, cases, dispatches }, at) =>
         regionCode({
           name: `file${at}`,
@@ -700,7 +707,7 @@ const LEAVES: ReadonlySet<string> = new Set(["returnVoid", "exit", "end", "goto"
 function destinationPlaces(plan: InstructionPlan, waits: PlanWaits): ReadonlySet<ResumePlace> {
   const places = new Set<ResumePlace>();
   plan.instructions.forEach((instruction, index) => {
-    const start = blockStartAfter(instruction, index, waits);
+    const start = blockStartAfter(plan.instructions, index, waits);
     if (start === "way") for (const place of wayPlaces(instruction, index)) places.add(place);
     if (start === "boundary" && instruction.kind === "bindDefaultParameter")
       places.add(beforePlace(index + 1));
@@ -721,9 +728,9 @@ function wayDue(
   readonly whenTrue: readonly string[];
   readonly whenFalse: readonly string[];
 } | null {
-  const instruction = generation.plan.instructions[index]!;
-  if (blockStartAfter(instruction, index, generation.waits) !== "way") return null;
-  const [whenTrue, whenFalse] = wayPlaces(instruction, index);
+  const { instructions } = generation.plan;
+  if (blockStartAfter(instructions, index, generation.waits) !== "way") return null;
+  const [whenTrue, whenFalse] = wayPlaces(instructions[index]!, index);
   return {
     selected: wayDueCode(value, whenTrue, whenFalse),
     whenTrue: dueCode(whenTrue),
@@ -835,19 +842,18 @@ function rootCode(
         let due: string[] | null = null;
         if (
           boundary === undefined &&
-          blockStartAfter(instructions[index]!, index, generation.waits) === "boundary"
+          blockStartAfter(instructions, index, generation.waits) === "boundary"
         ) {
           if (generation.destinations.has(place)) due = [];
           else if (!switched || LEAVES.has(kind))
             throw new GenerationRefused(`instruction:${kind}:due`, index);
           else due = resumeCase(generation, place);
         }
-        // The debug form's visit of each run instruction (#3027); a file conversion's or a lock's
-        // is its re-entry's, after `case R:` (`reentryCode`).
+        // A file conversion's or a lock's visit is its re-entry's, after `case R:` (`reentryCode`).
         const code = [
-          ...(generation.marks === null || kind === "fileStore" || kind === "lock"
+          ...(kind === "fileStore" || kind === "lock"
             ? []
-            : [visit(RUN_VISIT, generation.table.place(index))]),
+            : visitCode(generation, RUN_VISIT, index)),
           ...instructionCode(generation, instructions[index]!, index, depth),
         ];
         if (boundary !== undefined)
@@ -868,12 +874,8 @@ function rootCode(
           index,
         ).unset;
       },
-      defaultVisit: (index) =>
-        generation.marks === null
-          ? []
-          : [defaultVisit(DEFAULT_VISIT, generation.table.place(index))],
-      visit: (index, site) =>
-        generation.marks === null ? [] : [visit(site, generation.table.place(index))],
+      defaultVisit: (index) => defaultVisitCode(generation, index),
+      visit: (index, site) => visitCode(generation, site, index),
       opens: (index) => openedCode(generation, index),
       condition: (index, depth) => conditionCode(generation, index, depth),
       ways: (index, value) => wayDue(generation, index, value),
@@ -1360,9 +1362,7 @@ function reentryCode(
   return [
     ...resumeCase(generation, resume),
     // Each re-entry visits: the driver enters at `case R:` with each host answer (#3027 step 7).
-    ...(generation.marks === null
-      ? []
-      : [visit(instructionSite(generation, index, "re-entry"), place)]),
+    ...visitCode(generation, instructionSite(generation, index, "re-entry"), index),
     ...(statements.length === 0 ? entry : ["{", ...entry.map((line) => `  ${line}`), "}"]),
     ...reentryYieldCode(result, resume),
     taken,
@@ -2065,7 +2065,6 @@ function referenceHandles(
 }
 
 const RUN_VISIT: TraceSite = { of: "construct", kind: "run", variant: "instruction" };
-const DEFAULT_VISIT: TraceSite = { of: "construct", kind: "default", variant: "fresh guard" };
 
 /** The release of the handle in temporary `id`, where the plan clears it, and the unset of its slot. */
 function releaseLines(generation: Generation, id: number, index: number): string[] {
@@ -2097,25 +2096,20 @@ function conditionCode(
     generation.table.place(index, condition.span),
     code.value,
   );
-  // The condition's visit, and its decision once checked (#3027).
-  if (generation.marks !== null) {
-    const place = generation.table.place(index);
-    const site = instructionSite(
-      generation,
-      index,
-      instruction.kind === "loopStart" ? "while test" : "test",
-    );
-    return {
-      statements: [
-        visit(site, place),
-        ...code.statements,
-        check,
-        tracedBranch(site, place, code.value),
-      ],
-      value: code.value,
-    };
-  }
-  return { statements: [...code.statements, check], value: code.value };
+  const site = instructionSite(
+    generation,
+    index,
+    instruction.kind === "loopStart" ? "while test" : "test",
+  );
+  return {
+    statements: [
+      ...visitCode(generation, site, index),
+      ...code.statements,
+      check,
+      ...wayCode(generation, site, index, code.value),
+    ],
+    value: code.value,
+  };
 }
 
 /**
@@ -2139,7 +2133,7 @@ function loopCode(
   const ended = endedCode(generation, index, instruction.target);
   // A due check follows each `loopStart`; only the first round's evaluates the expression, which may make one due.
   const ways =
-    blockStartAfter(instruction, index, generation.waits) === "way"
+    blockStartAfter(generation.plan.instructions, index, generation.waits) === "way"
       ? wayPlaces(instruction, index)
       : null;
   const whenTrue = ways === null ? [] : dueCode(ways[0]);
@@ -2155,20 +2149,21 @@ function loopCode(
   // The loop's entry visits its `loopStart`; each round asks to visit it again (`t.round`).
   const traced = generation.marks !== null;
   const visitPlace = traced ? generation.table.place(index) : -1;
-  const evaluation = traced
-    ? [visit(instructionSite(generation, index, "entry"), visitPlace), ...code.statements]
-    : code.statements;
-  const round = traced ? [roundVisit(instructionSite(generation, index, "round"), visitPlace)] : [];
+  const evaluation = [
+    ...visitCode(generation, instructionSite(generation, index, "entry"), index),
+    ...code.statements,
+  ];
   if (instruction.loopKind === "repeat") {
     const remaining = state("remaining");
+    const over = `${remaining} === 0`;
     return {
       entry: [
         ...evaluation,
         `${remaining} = ${entryCode(generation.pool, "repeatCount", { label: subject }, place, code.value)};`,
       ],
       round: [
-        ...round,
-        ...exitCode(`${remaining} === 0`, label, [...ended, ...whenFalse]),
+        ...roundCode(generation, index, over),
+        ...exitCode(over, label, [...ended, ...whenFalse]),
         `${remaining} -= 1;`,
         ...openedCode(generation, index),
         ...whenTrue,
@@ -2185,6 +2180,7 @@ function loopCode(
   const bind = (name: string, value: string): string => access(name).store(value);
   const source = state("source");
   const position = state("position");
+  const over = `${position} >= ${source}.length`;
   const facts = { label: subject, variable, valueVariable: valueVariable ?? null };
   const loopValues: string[] = traced
     ? [variable, ...(valueVariable === undefined ? [] : [valueVariable])].map((name) => {
@@ -2209,8 +2205,8 @@ function loopCode(
     ],
     // Each bind's loop value, key then value, read back from its variable, before the round clears its cells.
     round: [
-      ...round,
-      ...exitCode(`${position} >= ${source}.length`, label, [...ended, ...whenFalse]),
+      ...roundCode(generation, index, over),
+      ...exitCode(over, label, [...ended, ...whenFalse]),
       ...openedCode(generation, index),
       // Once bound, the round's cells are set to `null`, so the source references no value a round took. A single
       // variable's number keeps its cell: it references nothing, and one `null` in a list of non-integer numbers makes

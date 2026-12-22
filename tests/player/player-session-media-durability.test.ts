@@ -29,7 +29,7 @@ import { importStorage } from "../helpers/player/import-storage.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
-import { inProcessBackend } from "../helpers/player/worker-topology.js";
+import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
 
 // A kept session or saved value names captured media only once its bytes are in the current destination (#1861): a
 // photo its store refused keeps the session kept before, a valid duplicate counts as stored, and a read that settles
@@ -283,9 +283,9 @@ async function opened(
 }
 
 async function until(condition: () => boolean | Promise<boolean>, message: string) {
-  const deadline = Date.now() + 2_000;
+  const within = withinHostTime();
   while (!(await condition())) {
-    assert.ok(Date.now() < deadline, message);
+    assert.ok(within(), message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

@@ -390,8 +390,8 @@ const CONDITIONS: readonly Condition[] = [
   {
     row: "callExpression",
     condition: "one of `sliceCall`'s shapes",
-    source: "let n = randomWeighted(hostValue, weight: hostValue)",
-    at: "randomWeighted(hostValue, weight: hostValue)",
+    source: "let n = linearRegression(hostValue, x: hostValue)",
+    at: "linearRegression(hostValue, x: hostValue)",
     what: "this call expression",
   },
   {
@@ -605,35 +605,6 @@ const CONDITIONS: readonly Condition[] = [
       },
     ];
   }),
-  // (`askBooleans`' lists written in place, of lengths V30 §20 does not take: one non-zero length)
-  {
-    row: "interactionExpression",
-    condition: "askBooleans' texts written empty",
-    source: 'let r = askBooleans "q", texts: [], prefill: [true]',
-    at: "[]",
-    what: "this list, of a length askBooleans does not take",
-  },
-  {
-    row: "interactionExpression",
-    condition: "askBooleans' texts written empty in parentheses",
-    source: 'let r = askBooleans "q", texts: ([]), prefill: [true]',
-    at: "[]",
-    what: "this list, of a length askBooleans does not take",
-  },
-  {
-    row: "interactionExpression",
-    condition: "askBooleans' prefill written empty beside computed texts",
-    source: 'let ts = ["a"]\nlet r = askBooleans "q", texts: ts, prefill: []',
-    at: "[]",
-    what: "this list, of a length askBooleans does not take",
-  },
-  {
-    row: "interactionExpression",
-    condition: "askBooleans' two written lists of other lengths",
-    source: 'let r = askBooleans "q", texts: ["a"], prefill: [true, false]',
-    at: "[true, false]",
-    what: "this list, of a length askBooleans does not take",
-  },
   // (`askForm`'s refusals at the ask, `formRefusal`, #5696: each condition that refuses it)
   {
     row: "interactionExpression",
@@ -666,8 +637,8 @@ const CONDITIONS: readonly Condition[] = [
   {
     row: "interactionExpression",
     condition: "a literal prefill in parentheses is read as the literal",
-    source: 'let r = askText("q", prefill: (null))',
-    at: 'askText("q", prefill: (null))',
+    source: 'let r = askText("q", prefill: (2))',
+    at: 'askText("q", prefill: (2))',
     what: "this ask",
   },
   {
@@ -675,13 +646,6 @@ const CONDITIONS: readonly Condition[] = [
     condition: "a text literal prefill only on `askText`",
     source: 'let r = askNumber("q", prefill: "2")',
     at: 'askNumber("q", prefill: "2")',
-    what: "this ask",
-  },
-  {
-    row: "interactionExpression",
-    condition: "a text literal prefill that is not blank",
-    source: 'let r = askText("q", prefill: "  ")',
-    at: 'askText("q", prefill: "  ")',
     what: "this ask",
   },
   {
@@ -701,16 +665,9 @@ const CONDITIONS: readonly Condition[] = [
   },
   {
     row: "importTextExpression",
-    condition: "an import's literal text prefill that is not blank",
-    source: 'let r = importText(title: "t", prefill: "  ")',
-    at: 'importText(title: "t", prefill: "  ")',
-    what: "this import text expression",
-  },
-  {
-    row: "importTextExpression",
     condition: "an import's literal prefill in parentheses is read as the literal",
-    source: "let r = importText(prefill: (null))",
-    at: "importText(prefill: (null))",
+    source: "let r = importText(prefill: (2))",
+    at: "importText(prefill: (2))",
     what: "this import text expression",
   },
 
@@ -912,11 +869,12 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     open: ["^global & = @, default: @", "^global & = @"],
   },
   assignmentStatement: {
-    refused: [
-      "speaker s~ {\n  mood: 1\n}¦^s~.own = @",
+    refused: ["speaker s~ {\n  mood: 1\n}¦^s~.own = @"],
+    open: [
+      "^(@)[@] = @",
+      "speaker r~ {\n  mood: 1\n}¦^r~.alias = @",
       "speaker u~ {\n  mood: 1\n}¦^u~.alias += @",
     ],
-    open: ["^(@)[@] = @", "speaker r~ {\n  mood: 1\n}¦^r~.alias = @"],
   },
   ifStatement: { open: ["^if @ #\nelse if @ #\nelse #"] },
   switchStatement: {

@@ -37,6 +37,8 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 - `event-edges.ts`: the debug form's event rows, where Debug's "Step to event" can hold.
 - `trace-hooks.ts`: the debug form's value-trace hooks, and which operands it hands an entry raw (`HANDED`);
   `trace-declarations.ts`: the hooks each kind of instruction, expression and construct emits, by variant.
+- `meter.ts`: what the counted form tells its host, and the one writer of those calls.
+- `visits.ts`: what each form writes where an instruction runs or a condition takes its way; every such place asks it.
 
 To find a form's code, follow one chain. An instruction kind is an arm of `instructionCode` (`generate.ts`), which names
 the function that writes it; a construct is `constructCode`'s (`control.ts`). The entry the form calls is `rt.<entry>`,
@@ -205,7 +207,9 @@ destination's slot when it is a value. Its block is a region `b<id>` of the modu
 a name it shares with its creator is `fr.captures[k]`'s field, bound before the block was created. After an instruction
 that may make a block due at its boundary (`blockStartAfter` gives `"boundary"`, `src/plan/resume-rows.ts`), the
 boundary `Q = 2(i + 1)` is `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and `case Q:`, in a default's body or a
-`while`'s head too, which then dispatch. After an author call, a value return or a computed file `call` or `goto` there
+`while`'s head too, which then dispatch. Where the statement binds or assigns the handle of the timer it starts, the
+boundary stands after that store instead, past the clears of the timer's operands, so the timer's block reads the new
+timer by its name, field or element (#7873). After an author call, a value return or a computed file `call` or `goto` there
 is no boundary, only the instruction's own code: where the driver runs the queue after the transition, the block starts
 above the destination it installs, before the next instruction there (the callee's entry, the caller's completed call,
 the file's root); a running block delays it, and a `goto` that leaves the file entry drops
@@ -557,6 +561,12 @@ So a form's code compiles only on a tree whose library has its entry. A slice th
 on such a tree and merges only when its stated plays pass there; none is skipped because an entry is
 missing. A slice ahead of its entry refuses the form by name, and emits it once the entry exists.
 
+`generateJavaScript(plan, { form: "counted" })` is the counted form (#7745), for a host that plays a script to test it
+and wants to know which code ran. It is `program(rt, m)`: the release form's code and table, and beside them
+`m.at(index)` where each instruction of the plan runs, by its index there, and `m.way(index, holds)` where a condition or
+a loop's round takes its way (`Meter`, `meter.ts`). The host makes `m` and keeps the counts, so the module still holds no
+state. No player's session runs this form: the host gives `loadBuild` a program that passes `m`.
+
 ## The contract
 
 - **Input.** The stage reads the plan a compilation returned and marked, that object itself (`isCompiledPlan`,
@@ -575,7 +585,7 @@ missing. A slice ahead of its entry refuses the form by name, and emits it once 
   throws `GenerationRefused`, naming the form; `form: "debug"` with `unadmitted` throws a `TypeError`; any other
   exception is a defect.
 - **The module.** An ordinary ES module: a header line naming the generator version and the plan's digest, the
-  constant pool `K` as JSON text, and `export default function program(rt)` (the debug form's `program(rt, d)`), which
+  constant pool `K` as JSON text, and `export default function program(rt)` (the debug form's `program(rt, d)`, the counted form's `program(rt, m)`), which
   returns the program's files, functions and blocks as function expressions. `rt` is one session's library; generated code changes no constant, and nothing outside
   `program(rt)` holds state, so two sessions share none. Each region is a function `f(fr)` in the waiting form
   (`src/runtime/chain/README.md`, "A region in the waiting form"; `region.ts`): `a = fr.activation`, the activation

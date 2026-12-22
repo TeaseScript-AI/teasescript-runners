@@ -194,7 +194,7 @@ test("askChoice takes prefill: once, after its options, and askBoolean's prefill
   ]);
   assert.equal(parse(`${grouped}\nexit`).program.statements.length, 3);
   assert.deepEqual(errors('let a = askBoolean "Q", prefill: null'), [
-    "The prefill of askBoolean must be true or false, not null. Remove 'prefill:' to preselect no button.",
+    "The prefill of askBoolean is null, so no button is preselected, as without 'prefill:'. Remove 'prefill:', or fill it in.",
   ]);
   assert.deepEqual(errors('let a = askBoolean "Q", prefill: "yes"'), [
     "The prefill of askBoolean must be true or false, not text (string).",

@@ -54,7 +54,8 @@ const props = defineProps<{
    */
   pending?: PlayerTranscriptEntryPresentation | null;
 }>();
-const emit = defineEmits<{ space: [event: KeyboardEvent]; returned: [] }>();
+// `moved`: a conversation key moved the view, as the player's own scrolling.
+const emit = defineEmits<{ space: [event: KeyboardEvent]; returned: []; moved: [] }>();
 type Entry = PlayerTranscriptEntryPresentation;
 // The rows the conversation shows: the entries, then the pending answer until its entry arrives (`displayedList`).
 const listed = displayedList();
@@ -266,6 +267,9 @@ const ENTERING_AT_MOST = 8;
 const LIVE_UPDATE_MS = 250;
 // How long after its last scroll event the view counts as scrolling: Return to latest waits for it.
 const SCROLLING_MS = 150;
+// How many frames a wheel that can still move the view is waited for (`hold`): on a busy machine its travel showed by the
+// second frame, now and then later (#7698).
+const LATE_WHEEL_FRAMES = 6;
 const reducedMotion = usePreferredReducedMotion();
 const entrances = new ConversationEntrances(() => performance.now());
 const glide = new ConversationGlide(
@@ -939,26 +943,33 @@ function onScroll() {
   requestReport();
 }
 // A wheel's travel, or the browser's scroll to what keyboard focus reaches (WebKit's, #7060), shows a frame later at the
-// earliest. Until the second frame, a placement waits for it (`place`), so the player's move wins where it shows by
-// then; the end asks for the report that catches up; no input extends a wait or starts one while a placement waits.
-function hold() {
+// earliest. For `frames` frames, a placement waits for it (`place`), so the player's move wins where it shows by
+// then; the end asks for the report that catches up. Once a placement waits, no input extends the wait or starts one.
+function hold(frames = 2) {
   if (holdFrame !== 0 || deferring.value) return;
-  holdFrame = requestAnimationFrame(() => {
+  const wait = (left: number) => {
     holdFrame = requestAnimationFrame(() => {
+      if (left > 1) return wait(left - 1);
       holdFrame = 0;
       requestReport();
     });
-  });
+  };
+  wait(frames);
 }
 function endHold() {
   cancelAnimationFrame(holdFrame);
   holdFrame = 0;
 }
 // Not passive: the browser scrolls for a wheel only after this has run, so a key's move lands before the wheel moves.
-function onWheel() {
+function onWheel({ deltaY, deltaMode }: WheelEvent) {
   interrupt();
   wheelEnd = end;
-  hold();
+  // A guess: a turn of less than half a pixel moves nothing by itself, though a stream of them can add up to a pixel.
+  const turned = deltaMode === WheelEvent.DOM_DELTA_PIXEL ? travelled(0, deltaY) : deltaY !== 0;
+  const travels = turned && (deltaY < 0 ? knownTop > 0 : knownTop < end);
+  // Each such turn gets its whole wait, also in the wait of one before it that moved nothing.
+  if (travels && !deferring.value) endHold();
+  hold(travels ? LATE_WHEEL_FRAMES : undefined);
 }
 // Keyboard focus moved into the conversation; a pointer's focus, as on an answer's choice, holds nothing.
 function onFocusIn(event: FocusEvent) {
@@ -1045,10 +1056,12 @@ useEventListener(document, "keydown", (event: KeyboardEvent) => {
     syncWindow();
     // The first message is the text read now, which its measurement keeps at the top; not the rows left behind.
     if (rowsWindow.count > 0) anchors = [{ key: keyAt(0), top: listTop, text: false }];
+    if (travelled(knownTop, clamp(listTop))) emit("moved");
     travel(listTop);
     return;
   }
   if (key === "end") {
+    if (travelled(knownTop, end)) emit("moved");
     toLatest();
     return;
   }
@@ -1077,6 +1090,7 @@ useEventListener(document, "keydown", (event: KeyboardEvent) => {
     requestReport();
     return;
   }
+  emit("moved");
   askKeyMove(keyMove!);
 });
 function returnToLatest() {

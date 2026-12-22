@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  appendFileSync,
   chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -29,11 +31,12 @@ after(() => rmSync(TEMP, { recursive: true, force: true }));
 // A stand-in sx-job ending a job at once (done, exit 0, or QUICK_TOOL's run in `--checkout`, the patch staged), but
 // pending with QUEUE_NEVER, running with QUEUE_RUNNING, which QUEUE_ENDS's wait ends; QUEUE_SPENT's wait ends on a
 // spent budget, QUEUE_WAIT_FAILS's fails (exit 2); QUEUE_LOST's status loses each job. Calls: "$SX_JOB.queue".
+// With QUEUE_PICTURES, a folder, a landing's pictures job is pending until a wait ends it with that folder as its out/.
 const FAKE_QUEUE = join(TEMP, "fake-sx-job.mjs");
 writeFileSync(
   FAKE_QUEUE,
   `import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const [command, ...rest] = process.argv.slice(2);
 const env = process.env;
@@ -44,6 +47,7 @@ const stateOf = (id) => JSON.parse(readFileSync(join(jobs, id, "state.json"), "u
 const write = (id, state) =>
   writeFileSync(join(jobs, id, "state.json"), JSON.stringify({ ...stateOf(id), ...state }));
 const open = (id) => !["done", "failed", "cancelled"].includes(stateOf(id).state);
+const takesPictures = (id) => env.QUEUE_PICTURES && stateOf(id).campaign.startsWith("landing-screens-");
 const git = (cwd, ...args) => spawnSync("git", args, { cwd, env, encoding: "utf8" });
 if (command === "submit") {
   const value = (name) => rest[rest.indexOf(name) + 1];
@@ -60,7 +64,7 @@ if (command === "submit") {
     patch_from_commit: { "": value("--patch-from-commit") },
     command: rest.slice(rest.indexOf("--") + 1),
   }));
-  if (env.QUEUE_NEVER) write(id, { state: "pending" });
+  if (env.QUEUE_NEVER || takesPictures(id)) write(id, { state: "pending" });
   else if (env.QUEUE_RUNNING) write(id, { state: "running" });
   else if (!env.QUICK_TOOL) write(id, { state: "done", exit: 0, result_dir: folder });
   else {
@@ -81,6 +85,10 @@ if (command === "submit") {
   console.log(id);
 } else if (command === "wait") {
   const ids = rest.slice(0, rest.indexOf("--max"));
+  for (const id of ids.filter((each) => open(each) && takesPictures(each))) {
+    cpSync(env.QUEUE_PICTURES, join(jobs, id, "out"), { recursive: true });
+    write(id, { state: "done", exit: 0, result_dir: join(jobs, id) });
+  }
   if (env.QUEUE_ENDS)
     for (const id of ids.filter(open)) write(id, { state: "done", exit: 0, result_dir: join(jobs, id) });
   const left = ids.filter(open);
@@ -132,6 +140,10 @@ const BODY =
 
 const git = (cwd, ...args) =>
   execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" }).trim();
+
+/** What check says before it waits for the quick checks of #101 and #102. */
+const WAITS =
+  "check waits at most 15 min for its queue jobs: fake0001 (quick-101), fake0002 (quick-102)\n";
 
 /** Where a case's cleanup keeps and finds things, all in its folder: no case reaches the home's. */
 const placesOf = (repo) => ({
@@ -451,6 +463,12 @@ const asReview =
     ];
   };
 
+/** Two files that hold the numbers of a snapshot, a save and a browser store. */
+const FORMATS_AT = (snapshot, save, database) => ({
+  "src/format.ts": `export const SNAPSHOT_FORMAT = "s";\nexport const SNAPSHOT_VERSION = ${snapshot};\nexport const SAVE_VERSION = ${save};\n`,
+  "player/kept.ts": `const DATABASE_VERSION = ${database};\n`,
+});
+
 const REFUSALS = [
   [
     "a change whose body has no Rounds line",
@@ -478,7 +496,7 @@ const REFUSALS = [
       git(repo.work, "commit", "-q", "-am", "Another contract");
       git(repo.work, "push", "-q", "origin", "main");
     },
-    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18$/mu,
+    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
   ],
   [
     "a stacked change that moves the engine interface number back below the one it builds on (#6019)",
@@ -503,7 +521,30 @@ const REFUSALS = [
       for (const comment of repo.forge.comments)
         comment.body = comment.body.replaceAll(before, head);
     },
-    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18$/mu,
+    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
+  ],
+  [
+    "a change that moves two of a file's formats and a store's own number to those main took since its base (#8139)",
+    { start: FORMATS_AT(99, 9, 2), extra: FORMATS_AT(100, 10, 3) },
+    (repo) => {
+      for (const [path, text] of Object.entries(FORMATS_AT(100, 10, 3)))
+        writeFileSync(join(repo.work, path), text);
+      git(repo.work, "commit", "-q", "-am", "Another contract");
+      git(repo.work, "push", "-q", "origin", "main");
+      // (settings that change what `git grep` prints)
+      for (const [setting, value] of [
+        ["grep.lineNumber", "true"],
+        ["grep.column", "true"],
+        ["color.ui", "always"],
+      ])
+        git(repo.work, "config", setting, value);
+    },
+    new RegExp(
+      "^#102 moves DATABASE_VERSION from 2 to 3, but main has 3 and it builds on 2: move it to 4 \\(player/kept\\.ts\\)\\n" +
+        "#102 moves SNAPSHOT_VERSION from 99 to 100, .*: move it to 101 \\(src/format\\.ts\\)\\n" +
+        "#102 moves SAVE_VERSION from 9 to 10, .*: move it to 11 \\(src/format\\.ts\\)$",
+      "mu",
+    ),
   ],
   [
     "an approval that names another head",
@@ -1292,45 +1333,58 @@ test("a change to approved screens lands only once its pull request carries a li
   assert.deepEqual(landedSince(store, stamp), []);
 });
 
+/** A folder a pictures job leaves as its out/: the one state's picture, main's approved one, with this `outcome`. */
+function taken(repo, outcome) {
+  const folder = join(repo.root, `taken-${outcome}`);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "start-page-360x667.png"), grey(10).bytes);
+  writeFileSync(
+    join(folder, "pictures.json"),
+    JSON.stringify({
+      expected: ["start-page-360x667"],
+      whole: true,
+      outcomes: [{ state: "start-page", size: "360x667", outcome, error: "timeout" }],
+    }),
+  );
+  return folder;
+}
+
 // the newest job decides, whichever order the queue lists them in (#7589)
 for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
-  test(`check asks the queue once for the pictures of what lands, again where a state was not pictured, and judges them once their job has ended${order.QUEUE_OLDEST_FIRST ? " (the queue lists oldest first)" : ""}`, async () => {
+  test(`check asks the queue once for the pictures of what lands, again where a state was not pictured, and waits for them beside its quick checks, naming the job, before it judges them (#7677); a job not ended by then is refused${order.QUEUE_OLDEST_FIRST ? " (the queue lists oldest first)" : ""}`, async () => {
     const screen = await screened({ before: 10 });
     const { repo, forge, listFile } = screen;
-    const env = { ...screen.env, ...order };
     rmSync(join(repo.root, "screens"), { recursive: true });
-    // the job a check asks for, its whole set written once it has run: the approved picture again, or none
-    const asked = async (outcome) => {
-      const checked = await integration(repo, forge, ["check", listFile], env);
-      assert.equal(checked.status, 2, checked.stdout);
-      const [, job] =
-        /queue job (fake\d+) takes them; check again once it has ended/u.exec(checked.stdout) ?? [];
-      assert.ok(job, checked.stdout);
-      const out = join(placesOf(repo).SX_JOB + ".jobs", job, "out");
-      mkdirSync(out, { recursive: true });
-      writeFileSync(join(out, "start-page-360x667.png"), grey(10).bytes);
-      writeFileSync(
-        join(out, "pictures.json"),
-        JSON.stringify({
-          expected: ["start-page-360x667"],
-          whole: true,
-          outcomes: [{ state: "start-page", size: "360x667", outcome, error: "timeout" }],
-        }),
-      );
-      return { checked, job };
-    };
-    const { job: failed } = await asked("failed");
-    const { checked, job } = await asked("pictured");
+    const check = (env) =>
+      integration(repo, forge, ["check", listFile], { ...screen.env, ...order, ...env });
+    const waiting = await check({ QUEUE_NEVER: "1" });
+    const [, first] =
+      /refused: what lands: its pictures, queue job (fake\d+), have not ended: check again once they have/u.exec(
+        waiting.stdout,
+      ) ?? [];
+    assert.ok(first, waiting.stdout);
+    assert.equal(waiting.status, 2);
     assert.match(
-      checked.stdout,
-      new RegExp(`queue job ${failed} did not picture start-page-360x667; `, "u"),
+      waiting.stderr,
+      new RegExp(
+        `^check waits at most 15 min for its queue jobs: .+, ${first} \\(pictures\\)$`,
+        "mu",
+      ),
     );
-    const second = await integration(repo, forge, ["check", listFile], env);
+    const failed = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "failed") });
+    const [, second] =
+      new RegExp(
+        `queue job ${first} did not picture start-page-360x667; queue job (fake\\d+) takes them; check again once`,
+        "u",
+      ).exec(failed.stdout) ?? [];
+    assert.ok(second, failed.stdout);
+    assert.equal(failed.status, 2);
+    const judged = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "pictured") });
     assert.match(
-      second.stdout,
-      new RegExp(`^screens of what lands: pictured by queue job ${job}, `, "mu"),
+      judged.stdout,
+      new RegExp(`^screens of what lands: pictured by queue job ${second}, `, "mu"),
     );
-    assert.doesNotMatch(second.stdout, /refused: what lands/u);
+    assert.doesNotMatch(judged.stdout, /refused: what lands/u);
     const submits = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
       .split("\n")
       .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
@@ -1340,24 +1394,14 @@ for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
 test("check judges the newest whole set of pictures where a newer job of the same inputs pictured fewer (a timeout), and asks the queue for none (#7589)", async () => {
   const { repo, forge, env, listFile } = await screened({ before: 10 });
   rmSync(join(repo.root, "screens"), { recursive: true });
-  const first = await integration(repo, forge, ["check", listFile], env);
-  const [, whole] = /queue job (fake\d+) takes them/u.exec(first.stdout) ?? [];
+  const first = await integration(repo, forge, ["check", listFile], {
+    ...env,
+    QUEUE_PICTURES: taken(repo, "pictured"),
+  });
+  const [, whole] = /pictured by queue job (fake\d+), /u.exec(first.stdout) ?? [];
   assert.ok(whole, first.stdout);
+  rmSync(join(repo.root, "screens", "results"), { recursive: true });
   const jobs = placesOf(repo).SX_JOB + ".jobs";
-  const pictures = (job, outcome) => {
-    const out = join(jobs, job, "out");
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, "start-page-360x667.png"), grey(10).bytes);
-    writeFileSync(
-      join(out, "pictures.json"),
-      JSON.stringify({
-        expected: ["start-page-360x667"],
-        whole: true,
-        outcomes: [{ state: "start-page", size: "360x667", outcome, error: "timeout" }],
-      }),
-    );
-  };
-  pictures(whole, "pictured");
   // a later job of the same name and inputs that timed out
   const later = "fake9999";
   cpSync(join(jobs, whole), join(jobs, later), { recursive: true });
@@ -1372,7 +1416,7 @@ test("check judges the newest whole set of pictures where a newer job of the sam
       result_dir: join(jobs, later),
     }),
   );
-  pictures(later, "failed");
+  cpSync(taken(repo, "failed"), join(jobs, later, "out"), { recursive: true });
   const second = await integration(repo, forge, ["check", listFile], env);
   assert.match(
     second.stdout,
@@ -1382,6 +1426,126 @@ test("check judges the newest whole set of pictures where a newer job of the sam
     .split("\n")
     .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
   assert.equal(submits.length, 1);
+});
+
+test("check takes no pictures for a landing that changes no Playroom file, such as a compiler change, though main has an approved set (the owner, 2026-12-21)", async () => {
+  for (const second of ["src/x.ts", "player/README.md"]) {
+    const { repo, forge, env, listFile } = await landable({
+      start: { [second]: "x\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
+      second,
+    });
+    const check = await integration(repo, forge, ["check", listFile], env);
+    assert.match(
+      check.stdout,
+      /^screens: no Playroom file changes, so no pictures \(the owner, 2026-12-21\)$/mu,
+    );
+    assert.doesNotMatch(check.stdout, /screens of what lands|takes them/u);
+    const queue = `${placesOf(repo).SX_JOB}.queue`;
+    const submits = existsSync(queue)
+      ? readFileSync(queue, "utf8")
+          .split("\n")
+          .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"))
+      : [];
+    assert.equal(submits.length, 0);
+  }
+});
+
+test("a landing that changes a dependency file wants pictures (a Vue or Tailwind update may change a screen)", async () => {
+  const repo = setup({
+    start: { "package.json": "{}\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
+    second: "package.json",
+  });
+  const result = await integration(repo, fakeForge(repo.forge), ["assemble", "LIST"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^the pictures of what lands, queue job fake0001, have not ended/mu);
+});
+
+test("assemble pushes where main moved since check and what lands has no pictures yet: it asks the queue for them once and names the job, whose pictures land judges; pictures that differ still refuse before the push", async () => {
+  const { repo, forge, listFile, ...screen } = await screened({ before: 10 });
+  const run = (argv, env) => integration(repo, forge, argv, { ...screen.env, ...env });
+  const head = () => git(repo.bare, "rev-parse", "integration/o4-1");
+  const pushed = head();
+  screen.pictured(99);
+  const differs = await run(["assemble", listFile]);
+  assert.equal(differs.status, 2);
+  assert.match(differs.stderr, /^what lands: 1 pictures differ from its approved rows/mu);
+  assert.equal(head(), pushed);
+  // (also where the set lacks another state, which the queue takes again)
+  const results = join(repo.root, "screens", "results");
+  const [stored] = readdirSync(results);
+  const partial = JSON.parse(readFileSync(join(results, stored), "utf8"));
+  partial.pictures["start-page-720x1280"] = null;
+  writeFileSync(join(results, stored), JSON.stringify(partial));
+  const lacks = await run(["assemble", listFile], { QUEUE_NEVER: "1" });
+  assert.equal(lacks.status, 2, lacks.stdout);
+  assert.match(lacks.stderr, /^what lands: 1 pictures differ .+\(start-page-360x667\)/mu);
+  assert.equal(head(), pushed);
+  rmSync(join(repo.root, "screens"), { recursive: true });
+  const queued = { QUEUE_NEVER: "1" };
+  for (const time of ["asked", "taken over"]) {
+    const built = await run(["assemble", listFile], queued);
+    assert.equal(built.status, 0, `${time}: ${built.stderr}`);
+    assert.match(
+      built.stdout,
+      /\nthe pictures of what lands, queue job fake0001, have not ended: land judges them\n$/u,
+    );
+  }
+  forge.state.statuses[head()] = [{ context: "CI / check (pull_request)", status: "success" }];
+  const early = await run(LAND(listFile), queued);
+  assert.equal(early.status, 2);
+  assert.match(early.stderr, /^what lands: its pictures, queue job fake0001, have not ended/mu);
+  const queue = placesOf(repo);
+  execFileSync(queue.SX_JOB, ["wait", "fake0001", "--max", "1m"], {
+    env: { ...process.env, SX_JOB: queue.SX_JOB, QUEUE_PICTURES: taken(repo, "pictured") },
+  });
+  const landed = await run(LAND(listFile));
+  assert.equal(landed.status, 0, landed.stderr);
+  assert.ok(writes(forge).includes("POST /pulls/103/merge"));
+});
+
+// (the owner, 2026-12-21: the comparison belongs to the review; main may move after it by a change no picture shows)
+test("check takes the pictures of the review of the list's one Playroom change where each is an approved row of what lands, and asks the queue where one is not", async () => {
+  // #102's review pictured its head on an earlier main
+  const reviewed = (repo, value) => {
+    const folder = join(repo.root, "screens");
+    mkdirSync(join(folder, "runs", "review1"), { recursive: true });
+    mkdirSync(join(folder, "heads"), { recursive: true });
+    mkdirSync(join(folder, "pictures"), { recursive: true });
+    for (const kept of [10, value])
+      writeFileSync(join(folder, "pictures", `${grey(kept).hash}.png`), grey(kept).bytes);
+    writeFileSync(
+      join(folder, "runs", "review1", "result.json"),
+      JSON.stringify({
+        job: "review1",
+        inputs: "reviewed-tree",
+        main: repo.a,
+        head: repo.b,
+        page: "http://pictures.test/runs/review1/",
+        pictures: { "start-page-360x667": grey(value).hash },
+        missing: [],
+      }),
+    );
+    writeFileSync(
+      join(folder, "heads", `${inputKey(gitIn(repo.work), repo.b)}.json`),
+      JSON.stringify({ job: "review1" }),
+    );
+  };
+  const { repo, forge, env, listFile } = await landable(
+    {
+      start: { "player/x.css": "x\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
+      second: "player/x.css",
+    },
+    (repo) => reviewed(repo, 10),
+  );
+  const check = await integration(repo, forge, ["check", listFile], env);
+  assert.match(
+    check.stdout,
+    /^screens of what lands: the pictures of #102's review at \w+, taken by queue job review1, against main \w+: http:\/\/pictures\.test\/pairs\/\w{32}\/$/mu,
+  );
+  assert.doesNotMatch(check.stdout, /takes them|refused: what lands/u);
+  reviewed(repo, 99);
+  const again = await integration(repo, forge, ["check", listFile], env);
+  assert.match(again.stdout, /queue job fake\d+ takes them/u);
 });
 
 const index = (store) => readFileSync(join(store.folder, "index.html"), "utf8");
@@ -1440,7 +1604,7 @@ test("check prints each change's checklist items and the other pull requests on 
   git(repo.checkout, "fetch", "-q", "origin", "refs/pull/101/head");
   const held = readFileSync(join(repo.checkout, ".git/FETCH_HEAD"), "utf8");
   const result = await integration(repo, forge, ["check", "LIST"]);
-  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  assert.deepEqual([result.status, result.stderr], [0, WAITS]);
   assert.equal(readFileSync(join(repo.checkout, ".git/FETCH_HEAD"), "utf8"), held);
   const main = git(repo.bare, "rev-parse", "main");
   const before = git(repo.bare, "rev-parse", "main~1");
@@ -1489,6 +1653,8 @@ test("check verifies each listed evidence folder's manifest, and fails a file mi
     return path;
   };
   const good = folder("good", { "a.txt": "a\n", "b.txt": "b\n" });
+  // (a log of commands no manifest lists may grow; one listed is said to be left out: #7523)
+  writeFileSync(join(good, "commands.md"), "- one\n");
   const bad = folder("bad", { "a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n" });
   writeFileSync(join(bad, "a.txt"), "a, changed\n");
   rmSync(join(bad, "b.txt"));
@@ -1513,6 +1679,17 @@ test("check verifies each listed evidence folder's manifest, and fails a file mi
     /^left to whoever lands, .*\(what came since the order is listed above\)$/mu,
   );
   rmSync(join(good, "SHA256SUMS"));
+  const logged = folder("logged", { "commands.md": "- one\n" });
+  appendFileSync(join(logged, "commands.md"), "- two\n");
+  repo.list.changes[1].evidence = logged;
+  const grown = await integration(repo, forge, ["check", "LIST"]);
+  assert.ok(
+    blockOf(grown.stdout, "#102").includes(
+      `  evidence: ${logged}: fails: commands.md: FAILED; sha256sum: WARNING: 1 computed checksum did NOT match; ` +
+        "write SHA256SUMS again without commands.md, a log that grows until the landing\n",
+    ),
+    grown.stdout,
+  );
   repo.list.changes[1].evidence = join(repo.root, "none");
   const missing = await integration(repo, forge, ["check", "LIST"]);
   assert.equal(missing.status, 2, missing.stderr);
@@ -1769,12 +1946,16 @@ test("check runs a stack's quick checks at its top over the whole stack, a lower
 test("check leaves a quick-checks job the queue has not ended in time queued, and fails the item as could not run, naming it and the wait's own reason; the next check waits on it; a failed wait or a lost job is not the deadline", async () => {
   const repo = setup();
   repo.list.changes = [repo.list.changes[0]];
-  const quick = async (env) => {
-    const result = await integration(repo, fakeForge(repo.forge), ["check", "LIST"], {
+  const quick = async (env, options = []) => {
+    const result = await integration(repo, fakeForge(repo.forge), ["check", "LIST", ...options], {
       QUEUE_NEVER: "1",
       ...env,
     });
     assert.equal(result.status, 2, `${result.stdout}${result.stderr}`);
+    assert.match(
+      result.stderr,
+      /^check waits at most \d+ min for its queue jobs: fake\d{4} \(quick-101\)$/mu,
+    );
     return blockOf(result.stdout, "#101").match(/^ {2}quick checks: .*$/mu)?.[0];
   };
   const kept =
@@ -1783,6 +1964,22 @@ test("check leaves a quick-checks job the queue has not ended in time queued, an
     await quick({}),
     `  quick checks: could not run: queue job fake0001 not ended: the 15m bound ended this wait, not the jobs: ${kept}`,
   );
+  // (land-chain gives it what its command has left, #7677; a wait past the 55 minutes any command has is refused)
+  assert.equal(
+    await quick({}, ["--wait", "28"]),
+    `  quick checks: could not run: queue job fake0001 not ended: the 28m bound ended this wait, not the jobs: ${kept}`,
+  );
+  for (const argv of [
+    ["check", "LIST", "--wait", "56"],
+    ["assemble", "LIST", "--wait", "5"],
+  ]) {
+    const refused = await integration(repo, fakeForge(repo.forge), argv);
+    assert.equal(refused.status, 2);
+    assert.match(
+      refused.stderr,
+      /^--wait goes with check, a whole number of minutes from 1 to 55\n/u,
+    );
+  }
   // (a loop of checks in one command shares sx-job's 55 minutes of waits)
   assert.equal(
     await quick({ QUEUE_SPENT: "1" }),
@@ -1913,7 +2110,7 @@ test("a failed fetch is tried again after a pause, and one that keeps failing gi
   git(repo.checkout, "config", "remote.origin.uploadpack", uploadPack);
   writeFileSync(`${uploadPack}.down`, "1");
   const once = await integration(repo, forge, ["check", "LIST"]);
-  assert.deepEqual([once.status, once.stderr, repo.pauses], [0, "", 1]);
+  assert.deepEqual([once.status, once.stderr, repo.pauses], [0, WAITS, 1]);
   writeFileSync(`${uploadPack}.down`, "99");
   const down = await integration(repo, forge, ["check", "LIST"]);
   assert.equal(down.status, 1);

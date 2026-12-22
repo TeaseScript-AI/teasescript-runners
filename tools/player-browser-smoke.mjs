@@ -17,6 +17,10 @@
 // stays, so a later failure can be its consequence. PLAYER_SMOKE_STOP_AT_FIRST=1, for a builder working on one
 // scenario, stops the run at its first failure with that error; any value but 1 or nothing is refused.
 //
+// PLAYER_SMOKE_PART=i/n runs part i of n, from 1, of what the run would play; the n parts together hold each scenario
+// once. In a queue job a part records what it played in `smoke-part.json`. `player-smoke/queue-smoke.mjs` queues every
+// part of a commit and judges the whole.
+//
 // PLAYER_SMOKE_EXTRA=<module> adds the scenarios of a module, outside the checkout or in it, after the smoke's own. Its
 // export `scenarios` is an object of scenarios by name, each name a letter followed by letters and digits. A scenario
 // is an async function that is no generator, as Node classifies it; anything else, a bound or proxied function

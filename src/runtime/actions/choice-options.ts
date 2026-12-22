@@ -8,6 +8,7 @@ import {
   choicePropertyMessage,
   EMPTY_CHOICE_MESSAGE,
   isChoiceObjectProperty,
+  TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
 import { normalizeOpaqueColor } from "../../color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../interaction-limits.js";
@@ -45,11 +46,7 @@ export function expandChoiceOptions(
   const buttons: InteractionChoiceOption[] = [];
   const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
-      throw fault(
-        "TSR052",
-        `A choice can show at most ${MAX_INTERACTION_OPTION_ENTRIES} buttons.`,
-        span,
-      );
+      throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);
     buttons.push(choiceButton(option, value, context, span));
   };
   options.forEach((option, index) => {

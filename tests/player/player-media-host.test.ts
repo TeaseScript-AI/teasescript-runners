@@ -28,7 +28,10 @@ import {
 interface PlanPhotoSource {
   readonly connection: { readonly client: Pick<BridgeClient, "request"> };
   readonly planToken: string;
+  readonly state: { readonly status: string };
 }
+const playing = { status: "waiting" };
+const ended = { status: "halted" };
 
 interface MediaHost {
   readonly session: Readonly<Ref<PlayerSession | null>>;
@@ -284,11 +287,15 @@ function preloadHost() {
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test("a Stage preload whose reply comes after an unmount or another plan preloads nothing", async () => {
+test("a Stage preload whose reply comes after an unmount or another plan preloads nothing, and an end releases it", async () => {
   const { replies, connection, log, preload } = preloadHost();
   const a = connection("A");
   const b = connection("B");
-  const shown = shallowRef<PlanPhotoSource | null>({ connection: a, planToken: "p1" });
+  const shown = shallowRef<PlanPhotoSource | null>({
+    connection: a,
+    planToken: "p1",
+    state: playing,
+  });
   const scope = effectScope();
   scope.run(() =>
     usePlanPhotoPreload(
@@ -302,11 +309,11 @@ test("a Stage preload whose reply comes after an unmount or another plan preload
     ["A:p1"],
   );
   // Another session of the same plan on the same connection asks nothing again.
-  shown.value = { connection: a, planToken: "p1" };
+  shown.value = { connection: a, planToken: "p1", state: playing };
   await flush();
   assert.equal(replies.length, 1);
   // Tokens restart per connection: B's p1 is another plan. A's late reply preloads nothing.
-  shown.value = { connection: b, planToken: "p1" };
+  shown.value = { connection: b, planToken: "p1", state: playing };
   await flush();
   replies[0]!.reply(["a.jpg"]);
   await flush();
@@ -315,27 +322,42 @@ test("a Stage preload whose reply comes after an unmount or another plan preload
   await flush();
   assert.deepEqual(log, ["preload /b.jpg"]);
   // A newer plan preloads before the previous preload is released.
-  shown.value = { connection: b, planToken: "p2" };
+  shown.value = { connection: b, planToken: "p2", state: playing };
   await flush();
   replies[2]!.reply(["c.jpg"]);
   await flush();
   assert.deepEqual(log, ["preload /b.jpg", "preload /c.jpg", "release /b.jpg"]);
-  // An unmount while a reply is awaited: it preloads nothing, and the current preload is released.
-  shown.value = { connection: b, planToken: "p3" };
-  await flush();
-  scope.stop();
-  replies[3]!.reply(["d.jpg"]);
+  // The session's end releases its preload.
+  shown.value = { connection: b, planToken: "p2", state: ended };
   await flush();
   assert.deepEqual(log, ["preload /b.jpg", "preload /c.jpg", "release /b.jpg", "release /c.jpg"]);
+  // An unmount while a reply is awaited: it preloads nothing, and the current preload is released.
+  shown.value = { connection: b, planToken: "p3", state: playing };
+  await flush();
+  replies[3]!.reply(["d.jpg"]);
+  await flush();
+  shown.value = { connection: b, planToken: "p4", state: playing };
+  await flush();
+  scope.stop();
+  replies[4]!.reply(["e.jpg"]);
+  await flush();
+  assert.deepEqual(log, [
+    "preload /b.jpg",
+    "preload /c.jpg",
+    "release /b.jpg",
+    "release /c.jpg",
+    "preload /d.jpg",
+    "release /d.jpg",
+  ]);
 });
 
 /*
  * The preload's reply identity, over a declared family: a reply settles before or after the watcher's next run, and
- * meanwhile the shown session moves to another connection, to another plan on the same connection, or the scope ends.
- * In every case the obsolete reply preloads nothing.
+ * meanwhile the shown session moves to another connection, to another plan on the same connection, or ends, or the scope
+ * ends. In every case the obsolete reply preloads nothing.
  */
 const SETTLES = ["before the watcher runs", "after the watcher runs"] as const;
-const CHANGES = ["another connection", "another plan", "an unmount"] as const;
+const CHANGES = ["another connection", "another plan", "the session's end", "an unmount"] as const;
 const REPLY_CASES = SETTLES.flatMap((settles) =>
   CHANGES.map((change) => ({ settles, change, name: `${settles}, ${change}` })),
 );
@@ -351,7 +373,11 @@ for (const { settles, change, name } of REPLY_CASES)
   test(`an obsolete preload reply preloads nothing: ${name}`, async () => {
     const { replies, connection, log, preload } = preloadHost();
     const a = connection("A");
-    const shown = shallowRef<PlanPhotoSource | null>({ connection: a, planToken: "p1" });
+    const shown = shallowRef<PlanPhotoSource | null>({
+      connection: a,
+      planToken: "p1",
+      state: playing,
+    });
     const scope = effectScope();
     scope.run(() =>
       usePlanPhotoPreload(
@@ -363,8 +389,11 @@ for (const { settles, change, name } of REPLY_CASES)
     assert.equal(replies.length, 1);
     const move = () => {
       if (change === "another connection")
-        shown.value = { connection: connection("B"), planToken: "p1" };
-      else if (change === "another plan") shown.value = { connection: a, planToken: "p2" };
+        shown.value = { connection: connection("B"), planToken: "p1", state: playing };
+      else if (change === "another plan")
+        shown.value = { connection: a, planToken: "p2", state: playing };
+      else if (change === "the session's end")
+        shown.value = { connection: a, planToken: "p1", state: ended };
       else scope.stop();
     };
     if (settles === "before the watcher runs") {

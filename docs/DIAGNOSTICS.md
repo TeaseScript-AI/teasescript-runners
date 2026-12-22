@@ -35,11 +35,13 @@ decision, 2026-10-27). A sentence that authors read uses no implementation terms
 "store", unless they help the author fix the problem, and says "type", never "kind" (owner decision, 2026-10-27). Where
 a whole number is required, a value of type `number` is "a number that can have decimals", and the message names the
 line that brings them; elsewhere "a number" stays the general word (owner decision, 2026-10-27). A warning says its
-consequence, true for the case it reports, and how to fix it (owner decision, 2026-10-27, #1195). A warning of a check
-the run makes states the rule, then what the value may be and what follows, as in `contains() needs text (string) or a
-regex for 'part', but 'v' may be a whole number (integer) here. If it is, the Tease stops with an error at this line.`
-(`may hold` and `If it does` for what a value holds), then its fix. A warning about failing a required test says `If it
-does not, the Tease stops` (2026-10-28, #1213). For arguments, keys, iterables, and button values, a generic
+consequence, true for the case it reports, and how to fix it (owner decision, 2026-10-27, #1195). Give a warning only
+where the creator can write something that avoids it (owner, 2026-11-28); those that stand only because the type checker
+still lacks a rule are lowered in [phase 2](review-and-audit/TYPE-CHECKER.md#two-phases). A warning of a check the run
+makes states the rule, then what the value may be and what follows, as in `contains() needs text (string) or a regex for
+'part', but 'v' may be a whole number (integer) here. If it is, the Tease stops with an error at this line.` (`may
+hold` and `If it does` for what a value holds), then its fix. A warning about failing a required test says
+`If it does not, the Tease stops` (2026-10-28, #1213). For arguments, keys, iterables, and button values, a generic
 unknown-type warning is omitted when the same check already warns about a rejected known type (owner review of #1437,
 2026-10-29).
 
@@ -278,7 +280,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV036` | Invalid media file, option, or cue | error | type checker |
 | `TSV037` | Invalid media handle member | error | type checker, runtime |
 | `TSV038` | Invalid storage key | error | type checker |
-| `TSV039` | Invalid prefill | error | type checker |
+| `TSV039` | Invalid prefill | error or warning | type checker |
 | `TSV040` | List where text is shown | error | type checker |
 | `TSV041` | Type mismatch | error or warning | type checker, runtime |
 | `TSV042` | Value that cannot be shown | error or warning | type checker, runtime |

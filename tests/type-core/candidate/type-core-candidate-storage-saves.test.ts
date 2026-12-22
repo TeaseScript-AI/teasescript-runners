@@ -222,11 +222,11 @@ test('1.7, a store "rejects at compile time a value none of whose possible types
   }
 });
 
-test('6.4, "A saved value of known type fits the type of every load of its key, or the save is an error that names the load it does not fit": before or after the load, in a function no one calls, and against the narrower of two loads that agree', () => {
+test('6.4, "A saved value of known type fits the type of every load of its key, or the save is an error that names the load it does not fit": before or after the load, in a called function, and against the narrower of two loads that agree', () => {
   const misfits: readonly (readonly [string, number, number])[] = [
     // [source, the save's line, the line of the load the error names]
     ['save "wrong" as "k"\nlet v = load("k", default: 0)\nexit\n', 1, 2],
-    ['function f {\n  save "wrong" as "k"\n}\nlet v = load("k", default: 0)\nexit\n', 2, 4],
+    ['function f {\n  save "wrong" as "k"\n}\nf()\nlet v = load("k", default: 0)\nexit\n', 2, 5],
     // (`number` and `integer` agree, rule 6.3; `2.5` fits the first load only)
     [
       'let a = load("k", default: 1.5)\nlet b = load("k", default: 0)\nsave 2.5 as "k"\nexit\n',

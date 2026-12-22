@@ -42,7 +42,7 @@ const reports = new Set();
 // measured in the frame it shows in (putOff: a row its observer has not measured by the second frame start it is
 // connected at, or a report the browser puts off to the next frame, the "ResizeObserver loop" error, while a mounted
 // row is still unmeasured).
-const rules = { reads: [], late: [], putOff: [] };
+const rules = { reads: [], late: [], putOff: [], stopped: null };
 {
   Error.stackTraceLimit = 40;
   let reporting = 0;
@@ -103,7 +103,7 @@ const rules = { reads: [], late: [], putOff: [] };
   document.addEventListener("scroll", (event) => {
     if (event.target instanceof Element && event.target.matches(".transcript-scroll")) scrolledAt ??= performance.now();
   }, { capture: true, passive: true });
-  const frame = () => {
+  const look = () => {
     if (scrolledAt !== null && scrolledAt < frameAt && rules.late.length < 20) {
       rules.late.push("a scroll at " + Math.round(scrolledAt) + " ms, unreported at " + Math.round(performance.now()) + " ms");
       scrolledAt = null;
@@ -115,6 +115,14 @@ const rules = { reads: [], late: [], putOff: [] };
         rules.putOff.push("unmeasured a frame: " + row.dataset.messageId);
     connected = now;
     frameAt = performance.now();
+  };
+  const frame = () => {
+    try {
+      look();
+    } catch (error) {
+      rules.stopped = String(error);
+      return;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -508,7 +516,13 @@ async function removalRegroups(view, key, mode) {
 async function runSettled(view, key, position, plan) {
   const { mounted, appended, setup } = plan;
   async function check(phase, group, at, { offset = 0, overflow = true, thumb = "hidden" } = {}) {
+    // The thumb shows for 700 ms at the least and hides again, which on a slow machine is before the view has settled
+    // (#7698): so it is looked at in every frame since the move, just before this.
+    const moved = performance.now();
+    const seen = { thumbShown: false, hidEarly: false };
     const state = await settled(view, () => {
+      if (position().thumb === "visible") seen.thumbShown = true;
+      else if (seen.thumbShown && performance.now() - moved < 700) seen.hidEarly = true;
       const listSizes = new Set();
       const heights = [];
       let firstTop = null;
@@ -555,13 +569,14 @@ async function runSettled(view, key, position, plan) {
       misses.push("expected the " + description + " rows to fit in the viewport");
     if (misses.length) throw new Error(phase + ": " + misses.join("; ") + ": " + JSON.stringify(state));
 
+    const thumbAs = { visible: seen.thumbShown && !seen.hidEarly, hidden: !seen.thumbShown && state.thumb === "hidden" };
     const positions = {
       // The view's own moves show no thumb, the reader's do (owner, 2026-12-16): End from away is the reader's.
-      end: [state.end && !state.shown && state.thumb === thumb, "be at the end with Return to latest hidden and the thumb " + thumb],
-      away: [!state.end && state.shown && state.thumb === "visible", "show Return to latest and the thumb away from the end"],
+      end: [state.end && !state.shown && thumbAs[thumb], "be at the end with Return to latest hidden and the thumb " + thumb],
+      away: [!state.end && state.shown && thumbAs.visible, "show Return to latest and the thumb away from the end"],
     };
     const [matches, expected] = positions[at];
-    if (!matches) throw new Error(phase + ": expected to " + expected + ": " + JSON.stringify(state));
+    if (!matches) throw new Error(phase + ": expected to " + expected + ": " + JSON.stringify({ ...state, ...seen }));
   }
 
   if (setup === "mount") {
@@ -851,7 +866,7 @@ window.fixture = {
   },
   // A reachable destination: six Page Ups from the end pass the top, and a Page Down during that move goes one page
   // from the top. A committed end: a Page Down past the end, whose last row grows by 200 px at its first scroll
-  // event, goes one page from where it started once the end has grown.
+  // event, goes down though the end moves, and the next Page Up goes back up.
   async keyLimits() {
     const view = document.querySelector(".transcript-scroll");
     const key = (name) => view.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
@@ -869,12 +884,16 @@ window.fixture = {
     // From the first message, a view below the leading space, one Page Down leaves less than a page to the end.
     key("PageDown");
     const from = await still("a Page Down");
+    const oldEnd = Math.round(view.scrollHeight - view.clientHeight);
     const grow = document.createElement("style");
     grow.textContent = '.transcript-entry[data-message-id="row-40"] { height: 220px !important }';
     view.addEventListener("scroll", () => document.head.append(grow), { once: true });
     key("PageDown");
     const grown = await still("the Page Down past the end");
-    return { clamped, step: Math.round(view.clientHeight * 0.875), from, grown, end: Math.round(view.scrollHeight - view.clientHeight) };
+    const end = Math.round(view.scrollHeight - view.clientHeight);
+    key("PageUp");
+    const back = await still("the Page Up after it");
+    return { clamped, step: Math.round(view.clientHeight * 0.875), from, grown, back, oldEnd, end };
   },
   // A select-all, then the view moved page by page through the whole conversation to its top (#6920): the rows mounted.
   async selectionBound() {
@@ -1017,16 +1036,42 @@ window.fixture = {
     await frames(2);
     return Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
   },
-  // A trackpad brushed without moving the conversation, a wheel event each frame, the first met by four messages: the
-  // distance to the end four frames later, as more brushes extend no wait (#6920).
-  async brushes() {
+  // A turn of the wheel whose scroll, in whole pixels, shows four frames after its event, as on a busy machine, four
+  // messages arriving at the event (#7698): back from the end, or past it from 80 px before it; a second one comes five
+  // frames after a turn that moved nothing. How far the view then rests from where the turn back alone leads, or from
+  // the end.
+  async lateWheel(deltaY, second) {
+    const view = document.querySelector(".transcript-scroll");
+    const top = () => Math.round(view.scrollTop);
+    const end = () => Math.round(view.scrollHeight - view.clientHeight);
+    await settled(view, top, "the end");
+    if (deltaY > 0) view.scrollTop -= 80;
+    const from = await settled(view, top, "the start");
+    if (Math.abs(end() - from - (deltaY > 0 ? 80 : 0)) > 1) throw new Error("a late wheel from " + from + " of " + end());
+    const turn = () => view.querySelector(".transcript-entry:last-child").dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }));
+    if (second) {
+      turn();
+      await frames(5);
+    }
+    turn();
+    entries.value.push(...history(4, "late-"));
+    revision.value += 1;
+    await frames(4);
+    const turned = Math.round(deltaY);
+    view.scrollTop += turned;
+    const rest = await settled(view, top, "after the late notch");
+    return Math.abs(rest - (deltaY < 0 ? from + turned : end()));
+  },
+  // Wheel events that do not move the conversation, one each frame, the first met by four messages: the distance to the
+  // end at the last, as more of them extend no wait (#6920).
+  async brushes(deltaY, count) {
     const view = document.querySelector(".transcript-scroll");
     await settled(view, () => Math.round(view.scrollTop), "the start");
     const row = view.querySelector(".transcript-entry:last-child");
-    for (let count = 0; count < 5; count += 1) {
+    for (let frame = 0; frame < count; frame += 1) {
       await frames(1);
-      row.dispatchEvent(new WheelEvent("wheel", { deltaY: -0.25, bubbles: true }));
-      if (count === 0) {
+      row.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }));
+      if (frame === 0) {
         entries.value.push(...history(4, "brushed-"));
         revision.value += 1;
       }

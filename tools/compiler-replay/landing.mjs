@@ -5,11 +5,10 @@
 //
 // `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip; refused (2) unless `sx-fill
 // baseline-status <main> --capped` says complete (a store of either kind, #5829), or when the record already holds the
-// prefix or the remote already has its branch (`--campaign` names another). It runs from a checkout whose
-// `tests/families/` is the batch's, which `submit --baseline` reads (`familiesDiffer`): a checkout of `main` where the
-// batch changes nothing there, else of the batch's tree, which `assemble` builds again on the same `main` under another
-// commit. From any other it is refused (2) before it pushes, `--dry` too, and prints the commands that make that
-// checkout from the batch it built and run it there (#7079). The
+// prefix or the remote already has its branch (`--campaign` names another). `submit --baseline` reads its checkout's
+// `tests/families/`, which must be the batch's: where this checkout's is not (`familiesDiffer`), it makes a checkout of
+// the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
+// that is there with other files than the batch's is refused (2) and left as it is. The
 // prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
 // a branch it creates, then queues `submit <main> <batch> --baseline --store --capped` (capped: up to 256, none of
 // copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the rest,
@@ -20,11 +19,12 @@
 // `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
 // `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
 // can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
-// command's waits share those 55 minutes. `--dry`: submit's and evidence's `--dry`, nothing pushed or written.
+// command's waits share those 55 minutes. `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
 //
 // `landing-read`: refused (3) while a job of the last submission has not ended. Collects it, and each `--ledger` (a
 // change's own replay, collected again, or its saved `collect --json`) and `--packages-ledger` (`evidence-report`'s)
-// the same way, into the folder, and writes `reading.txt`, which it prints, and `reading.json`; its second line names a
+// the same way, into the folder, and writes `reading.txt`, which it prints, and `reading.json`, the files of another
+// replay's earlier reading moved to a folder of its prefix there; its second line names a
 // capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
 // then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282). A change given a
 // `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
@@ -51,21 +51,23 @@
 //
 // `landing-cleanup`: once main holds the commit the last change's "Landed in #M as <commit>" names, deletes on the
 // forge each recorded replay branch at its batch with no open pull request on it, after bundling what main lacks into
-// LANDING_SALVAGE (~/work/salvage); and in the clone `integration.mjs cleanup` names (LANDING_CLONE) each change's
+// LANDING_SALVAGE (~/work/salvage), and removes the checkout `landing-submit` made for it, where it holds the batch's
+// files alone;
+// and in the clone `integration.mjs cleanup` names (LANDING_CLONE) each change's
 // branch it leaves, at the landed head, while refs/pull/N/head holds that head and no worktree is on it. Deletions are
 // logged as `integration.mjs` logs its own. Each item is done, already, left (why) or failed; then the landed commit
 // and its `sx-fill key`. With `--voided <prefix>`, each a recorded replay that is voided (its list assembled again on a
-// newer main) or whose submit failed, it needs no landing and does the replay branch step for those replays alone,
+// newer main) or whose submit failed, it needs no landing and does the replay's own steps for those replays alone,
 // and nothing for the other replays or the clone; without it, before the landing, it refuses. Exit 1 when an item
 // failed. `--dry`: what it would do. It needs no `CASES_JSON`.
 //
 // Exit 2: a usage error or a refusal.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { ROOT, Usage, casesFile, quoted, usage } from "./common.mjs";
+import { ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { familiesDiffer } from "./submit.mjs";
 import {
@@ -113,6 +115,14 @@ function git(ctx, args) {
 
 const ancestor = (ctx, commit, of) =>
   ctx.run("git", ["-C", ctx.cwd, "merge-base", "--is-ancestor", commit, of]).status === 0;
+
+/** What the worktree `checkout` holds beside the files of `batch`, as "has …" or "is …", or undefined. */
+function otherThan(ctx, checkout, batch) {
+  const at = { ...ctx, cwd: checkout };
+  if (git(at, ["status", "--porcelain"]) !== "") return "has changed or new files";
+  const [here, tree] = ["HEAD", batch].map((of) => git(at, ["rev-parse", `${of}^{tree}`]));
+  return here === tree ? undefined : `is at other files than the batch ${batch}`;
+}
 
 /** The SHA `ref` has on `remote`, or undefined. */
 const remoteAt = (ctx, remote, ref) =>
@@ -231,7 +241,10 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   ctx.out.write(`batch ${batch} on main ${main}\n`);
   const stored = sxFill(ctx.env, ["baseline-status", main, "--capped"]);
   if (stored.status !== 0 || !/: complete\b/u.test(stored.said.split("\n").at(-1))) {
-    ctx.out.write(`refused: main's stored baseline is not complete:\n    ${stored.said}\n`);
+    ctx.out.write(
+      `refused: main's stored baseline is not complete:\n    ${stored.said}\n` +
+        `wait for it with this one command, then run landing-submit again: sx-fill wait ${main} --capped\n`,
+    );
     return 2;
   }
   const prefix =
@@ -251,9 +264,30 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     return 2;
   }
   const differs = familiesDiffer(batch, ctx.root);
+  let tool = REPLAY;
+  let checkout;
   if (differs !== undefined) {
-    ctx.out.write(refusedCheckout(ctx, { list, options, cases, batch, main, prefix, differs }));
-    return 2;
+    checkout = path.join(path.dirname(path.resolve(ctx.root)), `replay-${prefix}`);
+    ctx.out.write(
+      `this checkout's tests/families/ is not the batch's (${differs}): submitting from ${checkout}, a checkout of ` +
+        "the batch, which landing-cleanup removes\n",
+    );
+    if (!existsSync(checkout)) git(ctx, ["worktree", "add", "-q", "--detach", checkout, batch]);
+    const holds = otherThan(ctx, checkout, batch);
+    if (holds !== undefined) {
+      ctx.out.write(
+        `refused: ${checkout} ${holds}, nothing pushed: keep what you need of it, remove it with git worktree ` +
+          `remove ${checkout}, and run this again\n`,
+      );
+      return 2;
+    }
+    const installed = ctx.run("install-worktree", [checkout]);
+    if (installed.status !== 0) {
+      const why = installed.error?.message ?? lastLines(`${installed.stdout}${installed.stderr}`);
+      ctx.out.write(`stopped: install-worktree ${checkout} failed, nothing pushed:\n${why}\n`);
+      return 1;
+    }
+    tool = path.join(checkout, "tools", "compiler-replay.mjs");
   }
   const replay = {
     main,
@@ -264,6 +298,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     cases,
     digest,
     at: new Date().toISOString(),
+    ...(checkout === undefined ? {} : { checkout }),
   };
   // (the log of a branch a failed step deletes again; `assemble` above needs the forge's settings too)
   const log = dry ? undefined : cleanupPlaces(ctx.env, forgeOf(ctx.env).repository).log;
@@ -312,13 +347,14 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               replay.evidence,
               "--areas",
               "",
+              "--two-trees",
               ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],
         ]),
   ];
   for (const [step, args] of queue) {
-    const ran = node(ctx, REPLAY, [...args, ...(dry ? ["--dry"] : [])]);
+    const ran = node(ctx, tool, [...args, ...(dry ? ["--dry"] : [])]);
     const said = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
     if (!dry) writeFileSync(path.join(options.out, `${prefix}-${step}.txt`), said);
     ctx.out.write(`${step} exit ${ran.status}:\n${lastLines(said)}\n`);
@@ -346,37 +382,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
       `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
   );
   return 0;
-}
-
-/**
- * The refusal of a checkout whose `tests/families/` is not the batch's: the commands that make a checkout of the batch,
- * beside this one, and run this submission there again.
- */
-function refusedCheckout(ctx, { list, options, cases, batch, main, prefix, differs }) {
-  const word = (text) => (/^[\w@%+=:,./-]+$/u.test(text) ? text : quoted(text));
-  const there = path.join(path.dirname(path.resolve(ctx.root)), `replay-${prefix}`);
-  const again = [
-    "node",
-    "tools/compiler-replay.mjs",
-    "landing-submit",
-    path.resolve(list),
-    "--owner",
-    options.owner,
-    "--out",
-    path.resolve(options.out),
-    ...(options.packages ?? []).flatMap((folder) => ["--packages", path.resolve(folder)]),
-    ...(options.campaign === undefined ? [] : ["--campaign", options.campaign]),
-    ...(options.remote === undefined ? [] : ["--remote", options.remote]),
-    ...(options.dry === true ? ["--dry"] : []),
-  ];
-  return (
-    `refused: this checkout's tests/families/ is not the batch's (${differs}), and the replay's submit reads it ` +
-    `here; nothing pushed. Run it from a checkout of the batch's tree, which assemble builds again on main ` +
-    `${main.slice(0, 10)}:\n` +
-    `    git worktree add --detach ${word(there)} ${batch}\n` +
-    `    install-worktree ${word(there)}\n` +
-    `    cd ${word(there)} && CASES_JSON=${word(path.resolve(cases))} ${again.map(word).join(" ")}\n`
-  );
 }
 
 /** A failed submission's undoing, where the queue holds none of its jobs: its branch deleted, then its record. */
@@ -437,6 +442,19 @@ function reportOf(ctx, step, source, into) {
   return readJson(into, "the report");
 }
 
+/** Moves the files of an earlier reading of another replay than `prefix` from `folder` to a folder of its prefix there. */
+function keepEarlier(folder, prefix) {
+  const at = (name, ...into) => path.join(folder, ...into, name);
+  if (!existsSync(at("reading.txt"))) return;
+  const earlier = /^Landing replay (\S+):/u.exec(readFileSync(at("reading.txt"), "utf8"))?.[1];
+  if (earlier === undefined || earlier === prefix) return;
+  let into = earlier;
+  for (let n = 2; existsSync(path.join(folder, into)); n += 1) into = `${earlier}-${n}`;
+  mkdirSync(path.join(folder, into));
+  for (const name of ["collect.json", "evidence-report.json", "reading.json", "reading.txt"])
+    if (existsSync(at(name))) renameSync(at(name), at(name, into));
+}
+
 export async function landingRead({ positional: [folder], options }, given = context()) {
   if (folder === undefined) throw usage("landing-read");
   const record = readRecord(folder);
@@ -481,6 +499,7 @@ export async function landingRead({ positional: [folder], options }, given = con
     );
     return 3;
   }
+  keepEarlier(folder, replay.prefix);
   const batch = reportOf(
     ctx,
     "collect",
@@ -988,6 +1007,15 @@ export async function landingCleanup({ positional: [folder], options }, ctx = co
           git(ctx, ["bundle", "verify", "-q", bundle]);
         }
         return deleteBranch(ctx, remote, branch, tip, places.log);
+      });
+  }
+  for (const { checkout, batch } of replays) {
+    if (checkout === undefined || !existsSync(checkout)) continue;
+    const holds = otherThan(ctx, checkout, batch);
+    if (holds !== undefined) say("left", `checkout ${checkout} ${holds}`);
+    else
+      step(`checkout ${checkout} removed`, () => {
+        git(ctx, ["worktree", "remove", checkout]);
       });
   }
   if (landed === undefined) return failed > 0 ? 1 : 0;

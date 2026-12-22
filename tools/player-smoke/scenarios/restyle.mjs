@@ -61,7 +61,8 @@ export async function traced(cdp, act) {
 
 /**
  * A choice touched at a phone's size with touch emulated: every style recalculation from the release (the page's
- * `pointerup`) to the Playroom's first request to the engine restyles at most `MOST_ELEMENTS` elements.
+ * `pointerup`) to the Playroom's first request to the engine restyles at most `MOST_ELEMENTS` elements, and the click,
+ * which removes the choice, makes the page lay nothing out before its frame (#7130).
  */
 export async function tapRestyleScenario(cdp, origin) {
   const marks = await addInitScript(cdp, MARK_REQUESTS);
@@ -106,6 +107,19 @@ export async function tapRestyleScenario(cdp, origin) {
       throw new Error(
         `A style recalculation of the choice's tap restyled more than ${MOST_ELEMENTS} elements: ${counts.join(", ")}`,
       );
+    const click = events.find(
+      (e) =>
+        e.name === "EventDispatch" &&
+        e.args?.data?.type === "click" &&
+        thread(e) &&
+        e.ts >= release.ts,
+    );
+    if (!click) throw new Error("The trace holds no click of the choice");
+    const layouts = events.filter(
+      (e) => e.name === "Layout" && thread(e) && e.ts >= click.ts && e.ts < click.ts + click.dur,
+    );
+    if (layouts.length > 0)
+      throw new Error(`The choice's click laid the page out ${layouts.length} times`);
     return { elements: counts };
   } finally {
     await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: false });

@@ -1442,13 +1442,10 @@ export class Reachability {
   }
 
   /**
-   * The code of a file that no `goto` or `call` which can run starts never runs (TSV065, #595): the session starts
-   * `main.tease`, and the ways that can run lead on from there, by a target written out or a glob into each file it
-   * names, and by any other target into each file that `targets` gives it (see {@link #computedWays}). The warning
-   * stands on the file's first statement that runs where it stands; a file of declarations only runs nothing, so it gets
-   * none. A file the host could not load is not in the plan, so when `unreadable` asks, `referencesRun` tells whether a
-   * computed target other than a tagged pick or a `script(...)` of a path written out can run, which may start such a
-   * file too.
+   * The code of a file that no `goto` or `call` which can run from `main.tease` starts never runs (TSV065, #595), on
+   * its first statement that runs where it stands; a file of declarations only gets none. A file the host could not
+   * load is not in the plan: `referencesRun` tells whether a computed target other than a tagged pick or a `script(...)`
+   * of a path written out can run, which may start it.
    */
   public unstartedFileWarnings(
     targets: () => ReadonlyMap<number, ComputedTarget>,
@@ -1460,10 +1457,18 @@ export class Reachability {
     const count = this.plan.instructions.length;
     const computed = targets();
     const ways = this.#waysOf(computed);
+    // (no way leads on from a statement rule 1.11's list says cannot run, `WayFacts.cannotRun`)
+    const parked = new Set<number>();
+    for (const [statement, range] of this.trace.statements)
+      if (
+        range.start < range.end &&
+        this.ways.cannotRun(this.#flow.fileOf(range.start), statement.span)
+      )
+        parked.add(range.start);
     const states = solveForward<true, string>(
       {
         nodeCount: count + ways.hubs.length,
-        successors: (node) => this.#computedSuccessors(ways, node),
+        successors: (node) => (parked.has(node) ? [] : this.#computedSuccessors(ways, node)),
         join: () => true,
         equals: () => true,
         transfer: () => true,
@@ -1522,9 +1527,16 @@ export class Reachability {
       (statement) => this.#runs(statement),
       this.ways,
     );
+    // (a statement rule 1.11's list says cannot run never runs for this warning, also where the plan's ways reach it)
+    const runs =
+      (file: number) =>
+      (statement: Statement): boolean | null => {
+        const own = this.#runs(statement);
+        return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
+      };
     this.programs.forEach((program, file) =>
       new UnreachableCode(
-        (statement) => this.#runs(statement),
+        runs(file),
         (statements) => this.#regionRuns(statements),
         closed,
         [...(constantTests[file] ?? [])].sort(

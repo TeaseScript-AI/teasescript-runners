@@ -31,9 +31,15 @@ export function decideDefaults(builder: FlowGraphBuilder): void {
     const count = supplied(choice.function).get(choice.name) ?? 0;
     if (count === sites) {
       for (const next of builder.built(choice.before).successors)
-        if (next !== choice.binding) builder.deadEdges.add(edgeKey(choice.before, next));
-    } else if (count === 0) builder.deadEdges.add(edgeKey(choice.before, choice.binding));
+        if (next !== choice.binding) kill(builder, edgeKey(choice.before, next));
+    } else if (count === 0) kill(builder, edgeKey(choice.before, choice.binding));
   }
+}
+
+/** An edge liveness drops and rule 1.11's list keeps: a default's choice is checked at its function (`decideMayRun`). */
+function kill(builder: FlowGraphBuilder, key: number): void {
+  builder.deadEdges.add(key);
+  builder.passedEdges.add(key);
 }
 
 /**

@@ -61,6 +61,11 @@
       iframe[data-room="opening"] {
         visibility: hidden;
       }
+      /* While a room stands, a finger that moves down in it does not load the page again (#7965): the browser asks this
+         page, not the frame's. In the hallway a reload costs nothing, and the browser's own gesture stays. */
+      :root:has(iframe) {
+        overscroll-behavior-y: contain;
+      }
       /* The hallway (hallway.ts): one column, the Tease's title, "by" its author, then its choices or what stops them. */
       .hallway {
         position: fixed;
@@ -178,6 +183,10 @@
         border: 1px solid var(--hallway-control-border);
         background: var(--hallway-control);
         color: inherit;
+        /* As in the Playroom (player/vue/src/style.css): a held finger selects no label (#7906). The prefixed name is for
+           older Safari: the build adds it to the Playroom's stylesheet, not to this page's own. */
+        -webkit-user-select: none;
+        user-select: none;
       }
       /* The one primary action, in the hallway's accent. */
       .hallway button.primary {

@@ -52,20 +52,23 @@ acting on the media element
 ([`runtime/TIME-AND-MEDIA.md`](../../runtime/TIME-AND-MEDIA.md#stage-image-and-media-playback)).
 
 The trusted host resolves authored package-relative references, such as `sounds/bell.mp3`, to playable sources; the
-runtime keeps them opaque, and arbitrary external URLs are not resolved. An audio reference the host cannot resolve, or
-that the browser cannot load, is reported as a failed load; a Stage image that does not resolve, or that the browser
-cannot load or decode, leaves the Stage empty. The Playroom plays audio; a `playVideo` request is reported as a failed
-load ("Video playback is not supported by this Playroom yet."), so the script continues with the runtime's warning. Each
-such package file is a warning [Playroom notice](START-RESUME-AND-END-A-SESSION.md#playroom-notices), once per session and authored path,
-in one short line the player cannot act on: "An image could not be shown.", "A sound could not be played." or "A video
-could not be played." (#5823). Its Technical details name the path and the problem, and for audio and video the file
-and line of the play that started them, for example "images/hall.jpg: not found" or "sounds/bell.wav: could not be
+runtime keeps them opaque, and arbitrary external URLs are not resolved. The development package folder holds every
+image type that a current browser shows (`PACKAGE_IMAGE_TYPES` in `playground/package-folder.ts`); a file of another
+type is left out. The owner would like every image format a browser shows to work and be fast, the modern ones included,
+unless a format brings a real problem (2026-12-21, #7727). An audio reference the host cannot resolve, or that the
+browser cannot load, is reported as a failed load; a Stage image that does not resolve, or that the browser cannot load
+or decode, leaves the Stage empty. The Playroom plays audio; a `playVideo` request is reported as a failed load ("Video
+playback is not supported by this Playroom yet."), so the script continues with the runtime's warning. Each such package
+file is a warning [Playroom notice](START-RESUME-AND-END-A-SESSION.md#playroom-notices), once per session and authored
+path, in one short line the player cannot act on: "An image could not be shown.", "A sound could not be played." or "A
+video could not be played." (#5823). Its Technical details name the path and the problem, and for audio and video the
+file and line of the play that started them, for example "images/hall.jpg: not found" or "sounds/bell.wav: could not be
 loaded (main.tease, line 4)". Audio that loaded and then fails while it plays, as when the browser's audio output
 errors, has "could not be played" there instead, and the script goes on as after a failed load: a source that loaded and
 then could not be played is a different event from one that never loaded (the owner's decision of 2026-11-09). A video
-that does resolve gets no notice, since only video playback itself is missing;
-captured photos, chosen images, and stored files are no package files and are never reported. A stored file that is not
-an image, such as SVG or HTML from `fileFromBase64`, is never shown, and stored audio and video are not played
+that does resolve gets no notice, since only video playback itself is missing; captured photos, chosen images, and
+stored files are no package files and are never reported. A stored file that is not an image, such as SVG or HTML from
+`fileFromBase64`, is never shown, and stored audio and video are not played
 ([stored files](../../runtime/VALUES-AND-STORAGE.md#stored-files)). An authored Stage image has no alternative text yet.
 Explicit transitions and custom stage rendering are not yet implemented in the Playroom; the development preview's Stage
 media picker can override the Stage for layout comparison.
@@ -111,12 +114,20 @@ colour appear together: while the photo is downloaded once, decoded, and measure
 stay, and then the photo and the colour change at once. If the colour is not ready shortly after the photo is, the
 photo shows with the previous colour, and its own colour follows. After Start, the Playroom downloads every Stage image
 the script names, by its path or as a candidate of `showImage tagged`, into its Cache Storage and measures it, in the
-background, one at a time and after any photo the Stage waits for; such a photo then shows from that copy without a new
-download and only needs decoding. An image path the script computes while it runs is downloaded into the cache when it
-shows. In memory the Playroom keeps each photo's colours, and the file only of the photo the Stage shows or prepares. The
-Playroom empties its cache when a newly opened page loads a script, so a later visit downloads changed files again, and
-keeps only the images a script names when another script starts. Without Cache Storage, as outside a secure context, a
-photo is downloaded again each time it shows. When the browser does not let the Playroom read an image's pixels,
+background, one at a time and starting none while the Stage waits for a photo; such a photo then shows from that copy
+without a new download, and where its colours are still kept it only needs decoding. An image path the script computes
+while it runs is downloaded into the cache when it shows. Of the images the script names, in the order it first names
+them, the one after the photo shown is also decoded ahead, after any photo the Stage waits for. It and the photos shown
+before are kept decoded, as far as the browser keeps the decode, while the script names them and until the session ends:
+at most two within 16 MiB (a file's length and 4 bytes a pixel), the oldest let go first, and files from the cache only,
+whose size the measuring gives: from the JPEG header where it can be read, otherwise from a decode at full size in the
+measuring worker. An animated image is priced by its first frame, the one a decode ahead makes ready. An image the
+worker cannot decode, such as SVG or any image in a browser without WebCodecs' `ImageDecoder`, decodes when it shows.
+Otherwise the Playroom keeps in memory the file only of the photo the Stage shows or prepares, and the colours of recent
+photos. A file the cache takes anew after another script left it out is measured anew. The Playroom empties its cache
+when a newly opened page loads a script, so a later visit downloads changed files again, and keeps only the images a
+script names when another script starts. Without Cache Storage, as outside a secure context, a photo is downloaded and
+measured again each time it shows. When the browser does not let the Playroom read an image's pixels,
 the previous photo's colour stays; a camera view or an image request's preview over the Stage does not change it. The
 Playroom reuses recent image measurements, also when the photo colour family or its share changes. Whenever the photo
 colour changes (to the first photo's colour, from one photo's colour to the next, back to the theme's colours, and with
@@ -127,6 +138,11 @@ once with a mode or contrast change, and the Photo accent's A switches the accen
 more A/B test sets the fade, its B as in Milovana's player: Photo colour fade time, 0.6 s (A), 0.3 s (B, the default)
 or Off (C). Off and reduced motion remove the fade. The colours are measured as node-vibrant measures its swatches
 (`player/theme/node-vibrant/`).
+
+The owner's idea for loading images, still to be worked out: first what is needed now, then the predicted next image, or
+every one that can come next where an `if` branches, then the rest at low priority in the background, so that play goes
+on when the connection drops. Loading every image the script uses is the choice for now. Videos should load in the
+background too, probably as an option for the player; that is not decided (owner, 2026-10-14; #1125).
 
 Accepted future background/foreground/overlay media, canvas, and custom stage rendering should replace stage content
 without changing the surrounding Standard Playroom geometry. Per-asset fit/background/transition metadata may be needed

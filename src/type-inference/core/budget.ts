@@ -601,7 +601,12 @@ export class WorkLedger {
 
   /** Whether `counts` holds units of this counter, excluding finishing work. */
   public charged(counter: WorkCounter): boolean {
-    return (this.#counts.get(counter) ?? 0) > 0;
+    return this.count(counter) > 0;
+  }
+
+  /** The units charged to one counter, finishing work not among them. */
+  public count(counter: WorkCounter): number {
+    return this.#counts.get(counter) ?? 0;
   }
 
   /** The charged counters with their units, in the order they were first charged. */
@@ -621,19 +626,37 @@ export function countApart(work: WorkLedger, counter: WorkCounter, units = 1): v
 }
 
 /**
- * The levels of a read chain the analysis follows in one run of native calls: a read's projections (`value[0][0]…`,
- * `value.x.y…`, `value.first.first…`), each read by a generator inside the one before, so a deeper chain needs a deeper
- * native stack; an operation's answer at a path runs on its frame's own stack, its read chain new (`inline`, #1572).
- * Past it the analysis stops (`read-depth`) and is refused instead of overflowing that stack. A technical bound, not a
- * language limit: on Node 26.13.0's default stack (984 KiB) such a chain overflowed at 2,448 levels for index, property
- * and `.first` reads, as on 24.18.0 with the same build; 1,024 is about 40 % of that, leaving the stack a compile is
- * called from and a heavier level their room. `docs/RESOURCE-LIMITS.md` records it (`compiler.core-read-depth`).
+ * The levels of a read chain one run of native calls follows, past which the analysis stops (`read-depth`): a read's
+ * projections, a level each whether read nested or walked in one loop (`Values.#chainRead`, `chainAt`); an operation's
+ * answer at a path starts a new chain (`inline`, #1572). Its technical ground: `docs/RESOURCE-LIMITS.md`,
+ * `compiler.core-read-depth`.
  */
 export const READ_DEPTH_LIMIT = 1_024;
 
 /** Throws `BudgetExhausted` when a read chain `depth` levels deep exceeds the read-depth limit. */
 export function checkReadDepth(depth: number): void {
   if (depth > READ_DEPTH_LIMIT) throw new BudgetExhausted("read-depth");
+}
+
+let workRecords = false;
+
+/**
+ * Test-only: runs `callback` with every solver and consumers' walk made inside it recording the work of each demand
+ * (`Solver.demandWork`, `Consumers.reads`); a compile records none. What is charged is the same either way.
+ */
+export function withWorkRecords<T>(callback: () => T): T {
+  const outer = workRecords;
+  workRecords = true;
+  try {
+    return callback();
+  } finally {
+    workRecords = outer;
+  }
+}
+
+/** An empty record inside `withWorkRecords`, else `null`: nothing is recorded. */
+export function workRecord<T>(): T[] | null {
+  return workRecords ? [] : null;
 }
 
 /** The allowance a test imposes on every analysis started inside `withTestAllowance`, or `null`. */

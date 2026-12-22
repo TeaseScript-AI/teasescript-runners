@@ -33,6 +33,7 @@ let first = askChoice "Stop timer"
 pulse.stop()
 showImage "images/Red.svg"
 let done = askChoice "Finish"
+say "The last message.", instant
 exit
 `,
 };
@@ -65,6 +66,17 @@ const WATCH = `
     sample('toast', document.querySelector('[data-sonner-toast][data-removed=true]'));
     sample('popover', document.querySelector('[data-player-notification-panel][data-state=closed]')?.parentElement);
   }).observe(document.body, {subtree: true, attributes: true, attributeFilter: ['class', 'data-state', 'data-removed']});
+`;
+
+// Whether the first frame that holds the last message holds no end dialog yet.
+const LAST_FRAME = `
+  window.__lastAlone = null;
+  const look = () => {
+    if (![...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes('The last message.')))
+      return requestAnimationFrame(look);
+    window.__lastAlone = !document.querySelector('[data-session-end-dialog]');
+  };
+  requestAnimationFrame(look);
 `;
 
 async function finishExit(cdp) {
@@ -153,8 +165,14 @@ async function reportedPresses(cdp, input, press, play) {
   await waitFor(cdp, visible(".timer-display"));
   await finishExit(cdp);
   await play();
+  await evaluate(cdp, LAST_FRAME);
   await clickLabelled(cdp, "Finish");
   await waitFor(cdp, visible("[data-session-end-close]"));
+  assertEqual(
+    await value(cdp, "window.__lastAlone"),
+    true,
+    "The last message has a frame before the end dialog's",
+  );
   // Keep the new Start waiting behind a transaction until the bell has had the press.
   await evaluate(
     cdp,

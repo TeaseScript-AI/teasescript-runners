@@ -1,10 +1,10 @@
-// `submit` queues the set (`tests/families/plans.mjs corpus`, 16 shards, two trees) as `<prefix>-set` and every area
+// `submit` queues the set (`tests/families/plans.mjs corpus`, 16 shards) as `<prefix>-set` and every area
 // (`tests/families/run.mjs`) as `<prefix>-areas`: the areas are the folders of `tests/families` that hold a generator
 // and the fixture folder `tools/corpus/fixture`, as `baselines.mjs` takes them, each passed by its folder; copies at
 // `--memory 6144` on both trees. `--baseline` runs the areas against the base's stored runs (`--needs-baseline`,
-// `~/work/baselines/<base's baseline name, baselineNameOf>/<area>`, at the baseline's heap); the set always runs two
-// trees. With `--baseline` it also stores the head's runs in `$SX_OUT/head-store` (`run.mjs --baseline --store`), as
-// the replay runs them (capped or full, below; `--store` marks a landing's or the daily replay), for `sx-fill adopt`
+// `~/work/baselines/<base's baseline name, baselineNameOf>/<area>`, at the baseline's heap), never the set.
+// With `--baseline` it also stores the head's runs in `$SX_OUT/head-store` (`run.mjs --baseline --store`), as
+// the replay runs them (capped or full, below; `--store` marks a landing's replay), for `sx-fill adopt`
 // (the queue's side) to take as a baseline at a landing: first one job
 // (`<prefix>-head-seed`) seeds the head's baseline (`baselines.mjs seed`: its MANIFEST naming the build, every area's
 // PLAN), and each area job adopts that seed (`--in-result seed=<its id>`, `import`, `compiled`) before it stores its
@@ -37,8 +37,19 @@
 // A `--baseline` replay runs capped (#5829: `run.mjs --capped`, up to 256, no case of `copies`' heap shards, whose
 // jobs are not queued, and none of the runs `tests/families/daily-runs.json` names, #7282), its head stored as a capped
 // store and its jobs needing the base's store of either kind
-// (`--needs-baseline … --capped`), unless it is given `--full-sizes`, or `--store` without `--capped`: the daily full
-// run, which needs the full store and stores one.
+// (`--needs-baseline … --capped`), unless it is given `--full-sizes`, or `--store` without `--capped`: it then needs
+// the full store and stores one. Without `--baseline`, `submit` is that replay where the base has a
+// store that holds the sizes asked (`storeOf`; #7764), and is refused where `--baseline` is: a `rerun-shard` of it takes
+// `--baseline`. It runs both trees where no such store is confirmed, or with `--two-trees`. Its first line, on stderr,
+// says which of the two it took and why (`firstLine`). `--baseline` itself is refused there, a dry run aside, as its
+// area jobs would make the queue fill a full store; `--fill` with it queues them all the same. `--dry` prints the
+// areas' counts of shards, then each campaign's count of jobs, one command, and the file with every one (`printDry`).
+// The set's shards read their base from an earlier run's record where one fits (`base-records.mjs`, #7779), which a line
+// says too; none does with `--two-trees`, or with `--store` or `--computed`, on whose verdict a landing or `main` rests.
+// A base that is no commit of `main` and whose list of baseline inputs is stale (`staleList`) reads neither a store nor
+// a record; with `--computed` such a head is refused too.
+// `--baseline --computed`, the daily full run, compares the base's full store with the head's (`submitComputed`,
+// `run.mjs --computed`): no head seed, no seconds to estimate, and only the set computes.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -62,7 +73,9 @@ import {
   shardsOf,
 } from "../../tests/families/baselines.mjs";
 import { SIZE_CAP, generatorsOf, placeOf, placesOf } from "../../tests/families/sources.mjs";
+import { sxFill } from "../issues/landing-steps.mjs";
 import { campaignRecords } from "./campaign-records.mjs";
+import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import {
   FIRST_RUN_MEM,
   ROOT,
@@ -76,9 +89,8 @@ import {
   baselineNameOf,
   casesExport,
   casesFile,
-  inTemporaryFolder,
+  printDry,
   queue,
-  quoted,
 } from "./common.mjs";
 
 /** The seconds an area's shard is sized for where its sources' seconds are recorded (#2272). */
@@ -162,12 +174,12 @@ export function familiesDiffer(head, root = ROOT) {
  * Refuses (a `Usage`) where this checkout's `tests/families/` is not the head's (`familiesDiffer`): a stored replay's
  * submission and its reruns read the areas' generators here, its plan and seed jobs at the head (#5829).
  */
-export function familiesAtHead(head) {
+export function familiesAtHead(head, instead = "") {
   const differs = familiesDiffer(head);
   if (differs !== undefined)
     throw new Usage(
       `a stored replay reads this checkout's tests/families/, which is not ${head}'s (${differs}): run from a ` +
-        `checkout whose tests/families/ is the head's`,
+        `checkout whose tests/families/ is the head's${instead}`,
     );
 }
 
@@ -242,6 +254,7 @@ export function submissions(
     prefix,
     baseline,
     baseSrc,
+    computed,
     split,
     stored,
     cases,
@@ -298,15 +311,16 @@ export function submissions(
     const kept = keptFor(name, split, stored);
     const of = capped && APART.has(name) ? String(count) : "{n}";
     // (with `--baseline`, the base baseline's PLAN shards, `stored.shards`, which a store publishes whole, into the
-    // head seed `stored.seed` (`seedSubmission`) adopted first)
+    // head seed `stored.seed` (`seedSubmission`) adopted first; with `computed`, the head's store, nothing is stored)
     const sized = stored === undefined && split?.areas[name] !== undefined;
-    const seeded =
-      stored === undefined
-        ? ""
-        : 'node tests/families/baselines.mjs import "$SX_OUT/head-store" "$SX_IN/seed/out" > "$SX_OUT/head-seed.log" 2>&1 && ' +
-          'node tests/families/baselines.mjs compiled "$SX_TREE_head" "$SX_OUT/head-store" >> "$SX_OUT/head-seed.log" 2>&1 && ';
+    const stores = stored !== undefined && computed === undefined;
+    const seeded = !stores
+      ? ""
+      : 'node tests/families/baselines.mjs import "$SX_OUT/head-store" "$SX_IN/seed/out" > "$SX_OUT/head-seed.log" 2>&1 && ' +
+        'node tests/families/baselines.mjs compiled "$SX_TREE_head" "$SX_OUT/head-store" >> "$SX_OUT/head-seed.log" 2>&1 && ';
     const trees = baseline
-      ? `"$SX_TREE_head" --baseline "$HOME/work/baselines/${baseSrc}/${name}"${stored === undefined ? "" : ' --store "$SX_OUT/head-store"'}`
+      ? `"$SX_TREE_head" --baseline "$HOME/work/baselines/${baseSrc}/${name}"${stores ? ' --store "$SX_OUT/head-store"' : ""}` +
+        `${computed === undefined ? "" : ` --computed "$HOME/work/baselines/${computed}/${name}"`}`
       : `"$SX_TREE_base" "$SX_TREE_head"`;
     return [
       "--name",
@@ -320,7 +334,7 @@ export function submissions(
       ...(baseline
         ? ["--needs-baseline", base, ...(capped ? ["--capped"] : [])]
         : ["--commit", `base=${base}`]),
-      ...(stored === undefined ? [] : ["--in-result", `seed=${stored.seed}`]),
+      ...(stores ? ["--in-result", `seed=${stored.seed}`] : []),
       ...planned,
       ...(sized ? ["--in", `costs.json=${split.file}`] : []),
       "--commit",
@@ -386,10 +400,11 @@ export function shardOf(args, i) {
  * `submit`'s batch: every shard of `all` (`submissions`) as its own submission, the areas' shards that `split` sizes
  * longest first by `countOf`'s estimate, then the others in `all`'s order. The estimate comes from the costs file, not
  * the shards the head fills, so a tie can order two shards the other way; the equality verdict never depends on order.
+ * An area's name ends `-{i}of{n}`, or `-{i}of64` where a capped replay writes its count out.
  */
 export function batchOf(all, split) {
   const shards = all.flatMap((args) => {
-    const area = args[args.indexOf("--name") + 1].replace(/-\{i\}of\{n\}$/u, "");
+    const area = args[args.indexOf("--name") + 1].replace(/-\{i\}of(?:\{n\}|\d+)$/u, "");
     const n = Number(args[args.indexOf("--shards") + 1]);
     const isArea = args[args.indexOf("--campaign") + 1].endsWith("-areas");
     const seconds = isArea ? split?.areas[area]?.seconds : undefined;
@@ -629,10 +644,61 @@ export function areasApart(root, head) {
   return apart.length === 0 ? undefined : apart.join(", ");
 }
 
+/**
+ * The store of the commit `base` that a replay reads, by `sx-fill baseline-status`' exit status alone, its words being
+ * for people: `{ kind }`, the full store or, unless every size is asked, the capped one; else `{ why }`.
+ */
+function storeOf(base, every) {
+  const ask = (...need) => sxFill(process.env, ["baseline-status", base, ...need]);
+  let answer = ask();
+  if (answer.status === 0) return { kind: "full" };
+  if (!every) answer = ask("--capped");
+  if (answer.status === 0) return { kind: "capped" };
+  const ended = answer.status > 0 ? `exit ${answer.status} of` : "no answer from";
+  return { why: `${ended} sx-fill baseline-status: ${answer.said.split("\n")[0]}` };
+}
+
+/**
+ * `submit`'s first line: which replay it queues and why, by the base's store (`storeOf`). Where no store is confirmed,
+ * a replay with `--baseline` (`baseline`) is refused unless `fill`; a `dry` one's line says so.
+ */
+function firstLine({ kind, why }, baseSrc, every, { baseline, fill, dry }) {
+  if (why !== undefined) {
+    const none = `no ${every ? "full store" : "store"} of the base is confirmed (${why})`;
+    if (!baseline) return `running both trees for the areas: ${none}\n`;
+    const shards = areasOf(ROOT).reduce((count, { name }) => count + shardsOf(name), 0);
+    const cost = `the area jobs wait for a full fill, ${shards} shards of the base, which the queue starts unless one runs`;
+    if (fill) return `${none}: ${cost}\n`;
+    const refusal = `${none}: with --baseline ${cost}. Nothing queued: give --two-trees instead, or --fill beside --baseline`;
+    if (dry) return `refused without --dry: ${refusal}\n`;
+    throw new Usage(refusal);
+  }
+  if (kind === undefined) return "running both trees: --two-trees\n";
+  const left = every
+    ? "nothing to the daily run"
+    : "copies' heap shards and the runs tests/families/daily-runs.json names to the daily run, and, as --two-trees " +
+      `does, sizes above ${SIZE_CAP}`;
+  return (
+    `reading the base's ${kind} store (${baseSrc}) instead of running the base's areas again; --two-trees runs both ` +
+    `trees. It leaves ${left}\n`
+  );
+}
+
+/** The full SHA of `given`, or undefined where this clone has no such commit. */
+function commitOf(given) {
+  try {
+    return git("rev-parse", "--verify", `${given}^{commit}`);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function submit({ positional: [given, head], options }) {
   if (head === undefined || options.owner === undefined) throw usage("submit");
-  // (a stored base's facts step names its commit, as `rerun-shard`'s submission does: a full SHA)
-  const base = options.baseline ? git("rev-parse", "--verify", `${given}^{commit}`) : given;
+  if (options["two-trees"] && options.baseline)
+    throw usage("submit", "--two-trees runs the base, --baseline reads its store: give one");
+  if (options.fill && !options.baseline)
+    throw usage("submit", "--fill has a store filled for a replay against it: give --baseline");
   if (options.store && !options.baseline)
     throw usage("submit", "--store stores a replay against a baseline: give --baseline");
   if (options.capped && (!options.baseline || options["full-sizes"]))
@@ -640,25 +706,68 @@ export async function submit({ positional: [given, head], options }) {
       "submit",
       "--capped runs against a baseline up to its cap: give --baseline, not --full-sizes",
     );
-  // (a replay against a baseline stores its head, as landing replays need for `sx-fill adopt`: capped unless it asks
-  // for every size, `--full-sizes`, or is the daily full run, `--store` without `--capped`, #5829)
-  const stored = options.baseline === true;
-  const capped =
-    stored && !options["full-sizes"] && (options.store !== true || options.capped === true);
-  const full = (stored && !capped) || options["full-sizes"] === true;
+  if (
+    options.computed &&
+    (!options.baseline || options.store || options.capped || options.fill || options.costs)
+  )
+    throw usage(
+      "submit",
+      "--computed compares two full stores and runs no area: give --baseline, not --store, --capped, --fill or --costs",
+    );
   const prefix = options.campaign ?? `replay-${head.slice(0, 9)}`;
-  const baseSrc = options.baseline ? baselineNameOf(base) : null;
   const cases = casesFile();
   const apart = areasApart(ROOT, head);
   if (apart !== undefined)
     throw new Usage(`submit queues this checkout's areas, which must be the head's: ${apart}`);
+  if (options.computed) {
+    submitComputed(given, head, { options, prefix, cases });
+    return;
+  }
+  // (a replay against a baseline stores its head, as landing replays need for `sx-fill adopt`: capped unless it asks
+  // for every size, `--full-sizes`, or `--store` without `--capped`, #5829)
+  const full = options["full-sizes"] === true || (options.store === true && !options.capped);
+  const commit = options.baseline
+    ? git("rev-parse", "--verify", `${given}^{commit}`)
+    : commitOf(given);
+  const stale = options["two-trees"] || commit === undefined ? undefined : staleList(commit);
+  if (stale !== undefined && options.baseline)
+    throw new Usage(`${stale}. Nothing queued: give --two-trees instead of --baseline`);
+  // (a list that names a file its commit lacks gives no key, which the areas' costs need: refused before any line)
+  if (stale !== undefined) baselineNameOf(commit);
+  const store = options["two-trees"]
+    ? {}
+    : commit === undefined
+      ? { why: `this clone has no commit ${given}` }
+      : stale !== undefined
+        ? { why: stale }
+        : storeOf(commit, full);
+  const stored = options.baseline === true || store.kind !== undefined;
+  // (a stored base's facts step names its commit, as `rerun-shard`'s submission does: a full SHA)
+  const base = stored ? commit : given;
+  const baseSrc = stored ? baselineNameOf(base) : null;
+  const records =
+    options["two-trees"] || options.store || commit === undefined || stale !== undefined
+      ? undefined
+      : baseRecords("set", SHARDS, {
+          base: commit,
+          head: git("rev-parse", `${head}^{commit}`),
+          cases,
+        });
+  const line =
+    stale !== undefined
+      ? `running both trees: ${stale}\n`
+      : firstLine(store, baseSrc, full, options) +
+        (records === undefined ? "" : recordsLine("set", SHARDS, records));
   if (stored) {
-    await submitStored(base, head, { options, prefix, baseSrc, cases, capped });
+    const instead = options.baseline ? "" : ", or give --two-trees to run both trees";
+    const how = { options, prefix, baseSrc, cases, capped: !full, line, instead, records };
+    await submitStored(base, head, how);
     return;
   }
   const target = Number(options.target ?? TARGET);
   if (!(target > 0))
     throw usage("submit", `--target ${options.target} is no positive count of seconds`);
+  process.stderr.write(line);
   const split = splitOf(base, { costs: options.costs, full });
   // (the places of the areas the costs hold, by which they are sized: an area run by index loads none)
   const places = await placesIn(Object.keys(split.costs ?? {}), full ? null : SIZE_CAP);
@@ -697,14 +806,17 @@ export async function submit({ positional: [given, head], options }) {
     cases,
     full,
   };
-  const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), sized, options, prefix);
+  const dry = [];
+  const plan = queuePlan(base, head, settings, options, dry);
+  const jobs = submissions(base, head, { ...settings, plan });
+  queueAll(jobs, sized, options, prefix, { records, dry });
 }
 
-function queuePlan(base, head, settings, options) {
+/** Queues the plan's job and returns its id; with `--dry`, adds its arguments to `dry`. */
+function queuePlan(base, head, settings, options, dry) {
   const args = [...levelOf(options), ...planSubmission(base, head, settings)];
   if (options.dry) {
-    process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+    dry.push(args);
     return "<plan id>";
   }
   const [plan] = queue(["submit", ...args]);
@@ -714,27 +826,31 @@ function queuePlan(base, head, settings, options) {
   return plan;
 }
 
-/** `sx-job submit`'s level: `--priority`'s, else `landing` for `--store`, else none given (the campaign's). */
-function levelOf(options) {
-  const level = options.priority ?? (options.store === true ? "landing" : undefined);
+/**
+ * `sx-job submit`'s level: `--priority`'s, else `landing` for `--store`, else `background` for the set of `--computed`,
+ * whose areas take seconds, else none given (the campaign's).
+ */
+function levelOf(options, isSet = false) {
+  const own = options.computed && isSet ? "background" : undefined;
+  const level = options.priority ?? (options.store === true ? "landing" : own);
   return level === undefined ? [] : ["--priority", level];
 }
 
-/** The submissions' shards, in one batch (`--dry`: printed), each at `levelOf`'s level. */
-function queueAll(all, sized, options, prefix) {
+/**
+ * The submissions' shards, in one batch, each at `levelOf`'s level, the set's with their `records`; with `--dry`,
+ * printed after the jobs of `dry`.
+ */
+function queueAll(all, sized, options, prefix, { records, dry }) {
   // (one batch, one process: the queue keeps its lines' order among one owner's jobs)
-  const level = levelOf(options);
-  const shards = batchOf(all, sized).map((args) => [...level, ...args]);
+  const shards = batchOf(all, sized).map((args) => [
+    ...levelOf(options, args[args.indexOf("--campaign") + 1] === `${prefix}-set`),
+    ...withRecord(args, records),
+  ]);
   process.stdout.write(`jobs: ${shards.length} in one batch\n`);
-  if (options.dry)
-    for (const args of shards) process.stdout.write(`${JSON.stringify(["submit", ...args])}\n`);
+  if (options.dry) printDry([...dry, ...shards]);
   else
-    // (`sx-job submit-batch` reads the file whole before it returns)
-    inTemporaryFolder((folder) => {
-      const file = path.join(folder, "batch.txt");
-      writeFileSync(file, shards.map((args) => `${args.map(quoted).join(" ")}\n`).join(""));
-      for (const id of queue(["submit-batch", file])) process.stdout.write(`${id}\n`);
-    });
+    for (const id of queueBatch(shards, (text) => process.stderr.write(text)))
+      process.stdout.write(`${id}\n`);
   process.stdout.write(`campaigns: ${prefix}-plan, ${prefix}-set, ${prefix}-areas\n`);
 }
 
@@ -743,20 +859,75 @@ function queueAll(all, sized, options, prefix) {
  * (`~/work/baselines/<base>`, read as every reader reads one, `areaShards`), else the count a baseline first plans it in
  * (`shardsOf`); a store that does not read is refused.
  */
-function planShards(baseSrc, name) {
+function planShards(baseSrc, name, instead) {
   const read = areaShards(path.join(homedir(), "work", "baselines", baseSrc), name);
-  if (read.refused !== undefined) throw new Usage(`the base baseline: ${read.refused}`);
+  if (read.refused !== undefined) throw new Usage(`the base baseline: ${read.refused}${instead}`);
   return read.shards ?? shardsOf(name);
+}
+
+/**
+ * `submit --baseline --computed`: each area's jobs compare the base's full store with the head's, by the base
+ * baseline's PLAN shards, and run no source; the set runs both trees, as always. Refused where either store is not
+ * confirmed. The queue holds an area job for the base's store alone (`--needs-baseline`); on a worker without the
+ * head's, `run.mjs` refuses it.
+ */
+function submitComputed(given, givenHead, { options, prefix, cases }) {
+  const [base, head] = [given, givenHead].map((ref) =>
+    git("rev-parse", "--verify", `${ref}^{commit}`),
+  );
+  familiesAtHead(head);
+  for (const commit of new Set([base, head])) {
+    const stale = staleList(commit);
+    if (stale !== undefined) throw new Usage(`${stale}. Nothing queued`);
+  }
+  for (const [tree, commit] of Object.entries({ base, head })) {
+    const { why } = storeOf(commit, true);
+    if (why === undefined) continue;
+    const refusal = `no full store of the ${tree} is confirmed (${why}): \`sx-fill want ${commit}\` asks for one. Nothing queued`;
+    if (!options.dry) throw new Usage(refusal);
+    process.stderr.write(`refused without --dry: ${refusal}\n`);
+  }
+  const [baseSrc, computed] = [base, head].map(baselineNameOf);
+  // (the folder is named by the listed inputs alone: commits apart in their lockfile or oracle library share it)
+  if (baseSrc === computed)
+    throw new Usage(
+      `the stores of ${base} and ${head} are one folder on a worker (${baseSrc}), which holds one of them at a time: ` +
+        `compare with a base of other inputs, or run the head's areas (--baseline --full-sizes)`,
+    );
+  const settings = {
+    owner: options.owner,
+    prefix,
+    baseline: true,
+    baseSrc,
+    computed,
+    stored: {
+      shards: Object.fromEntries(
+        areasOf(ROOT).map(({ name }) => [name, planShards(baseSrc, name, "")]),
+      ),
+    },
+    cases,
+    full: true,
+  };
+  process.stdout.write(`areas: two finished stores compared, base ${baseSrc}, head ${computed}\n`);
+  const dry = [];
+  const plan = queuePlan(base, head, settings, options, dry);
+  const jobs = submissions(base, head, { ...settings, plan });
+  queueAll(jobs, undefined, options, prefix, { dry });
 }
 
 /**
  * `submit --baseline`: each area by `planShards`' count, a source to its shard as the store's PLAN shares them
  * (`planBins`), so that each job's head side is one PLAN shard a store publishes whole. Each shard's seconds on one tree are estimated from
  * the recorded costs (`splitOf`'s; an area whose sources need a build here, its total recorded seconds) and printed; a
- * shard past each job's limit is refused, nothing queued.
+ * shard past each job's limit is refused, nothing queued. `line` is printed first; `instead` ends each refusal.
  */
-async function submitStored(base, head, { options, prefix, baseSrc, cases, capped }) {
-  familiesAtHead(head);
+async function submitStored(
+  base,
+  head,
+  { options, prefix, baseSrc, cases, capped, line, instead, records },
+) {
+  familiesAtHead(head, instead);
+  process.stderr.write(line);
   // (a capped replay's places, each area's up to the cap, in no apart shard and with a run it does not leave to the
   // daily comparison: its costs time those alone, #5829, #7282)
   const admitted = new Map();
@@ -780,8 +951,10 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
   const kept = {};
   const over = [];
   const unlike = [];
+  // (each area's shard seconds, for `batchOf`'s order: the longest start first, #7710)
+  const sized = { areas: {} };
   for (const { name, folder } of areasOf(ROOT)) {
-    const count = planShards(baseSrc, name);
+    const count = planShards(baseSrc, name, instead);
     shards[name] = count;
     // (a capped replay runs none of an area's apart shards, its last)
     if (capped && APART.has(name)) kept[name] = await keptOf(name, folder, count, head);
@@ -801,6 +974,7 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
         (Object.values(area.sources).reduce((a, b) => a + b, 0) + area.rest.count * area.rest.ms) /
         1000;
       if (all > LIMIT.seconds) over.push(`${name} (about ${Math.round(all)} s in all)`);
+      sized.areas[name] = { count, seconds: Array(count).fill(all / count) };
       process.stdout.write(
         `${name}: ${count} PLAN shards, about ${Math.round(all)} s in all${unmeasured(null)}\n`,
       );
@@ -818,6 +992,7 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
       each > LIMIT.seconds ? [`${shard}/${count} (about ${Math.round(each)} s)`] : [],
     );
     if (late.length > 0) over.push(`${name} ${late.join(", ")}`);
+    sized.areas[name] = { count, seconds };
     process.stdout.write(
       `${name}: ${count} PLAN shards, about ${seconds.map((each) => Math.round(each)).join(", ")} s` +
         `${unmeasured(held, recorded.measured.get(name))}\n`,
@@ -825,11 +1000,11 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
   }
   if (over.length > 0)
     throw new Usage(
-      `a PLAN shard of ${over.join("; ")} would pass each job's limit of ${LIMIT.text} (${LIMIT.seconds} s) by recorded seconds: nothing queued`,
+      `a PLAN shard of ${over.join("; ")} would pass each job's limit of ${LIMIT.text} (${LIMIT.seconds} s) by recorded seconds: nothing queued${instead}`,
     );
   if (unlike.length > 0)
     throw new Usage(
-      `the base baseline plans ${unlike.join(", ")} in another count of shards than the head seed: nothing queued`,
+      `the base baseline plans ${unlike.join(", ")} in another count of shards than the head seed: nothing queued${instead}`,
     );
   if (capped)
     process.stdout.write(
@@ -842,7 +1017,8 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
     ...seedSubmission(head, { owner: options.owner, prefix, capped }),
   ];
   let seed = "<head-seed id>";
-  if (options.dry) process.stdout.write(`${JSON.stringify(["submit", ...seeding])}\n`);
+  const dry = [];
+  if (options.dry) dry.push(seeding);
   else {
     [seed] = queue(["submit", ...seeding]);
     if (seed === undefined)
@@ -859,6 +1035,7 @@ async function submitStored(base, head, { options, prefix, baseSrc, cases, cappe
     full: !capped,
     capped,
   };
-  const plan = queuePlan(base, head, settings, options);
-  queueAll(submissions(base, head, { ...settings, plan }), undefined, options, prefix);
+  const plan = queuePlan(base, head, settings, options, dry);
+  const jobs = submissions(base, head, { ...settings, plan });
+  queueAll(jobs, sized, options, prefix, { records, dry });
 }

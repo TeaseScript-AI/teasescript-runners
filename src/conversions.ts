@@ -100,8 +100,8 @@ export type ValueConversion = Extract<Conversion, { readonly takes: "value" }>;
 
 /**
  * Whether a value of `kind` may convert (V30 §13): a kind `toString` shows as text, or one of a conversion's `kinds`, or
- * text, which converts where it reads as the result (`textProblem`). Today's checker classes an input's kinds by it, and
- * the type core's table its value rows.
+ * text, which converts where it reads as the result (`textProblem`). The check of a call's known values
+ * (`builtin-call-checks.ts`) and the type core class an input's kinds by it.
  */
 export function valueConversionTakesKind(conversion: ValueConversion, kind: ValueKind): boolean {
   if (kind === "string") return true;

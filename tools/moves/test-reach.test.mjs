@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { isolateGit } from "../fixture-git.mjs";
-import { stringsOf } from "./test-reach.mjs";
+import { stringsOf, testsReaching } from "./test-reach.mjs";
 
 isolateGit();
 
@@ -92,6 +92,17 @@ test("the test files reaching a module: by import, through another module, a rea
   const untracked = r.run("tests/helpers/none.ts");
   assert.equal(untracked.status, 2);
   assert.match(untracked.err, /does not track tests\/helpers\/none\.ts/u);
+  // (`loads`: by an import, a re-export, an `import()` or a `new URL` alone)
+  const loading = testsReaching(r.root, ["tests/helpers/moved.ts"], undefined, { loads: true });
+  assert.deepEqual(
+    loading.map(({ test }) => test),
+    [
+      "tests/a/compiled.test.ts",
+      "tests/a/direct.test.ts",
+      "tests/a/through.test.ts",
+      "tools/built.test.mjs",
+    ],
+  );
 });
 
 test("strings are read outside comments, a template's code included, and to the line's end when unclosed (#2583)", () => {

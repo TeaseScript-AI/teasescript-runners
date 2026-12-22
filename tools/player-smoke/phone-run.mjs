@@ -14,8 +14,10 @@
 //    with `PIXEL_SERIAL`, `PHONE_OUT` (OUT) and `PLAYWRIGHT_PACKAGE` (the bench's) set, its output and exit in
 //    `probe.log`; after N minutes (default 15) its process group gets SIGTERM, and SIGKILL once COMMAND has exited or
 //    10 s later;
-// 4. lists `/data/local/tmp` into `data-local-tmp.txt` and `adb reverse` into `reverse-after.txt`, and reads the
-//    battery again, with the same `LOW` and `NOT CHARGING` lines, whatever COMMAND did.
+// 4. removes each `adb reverse` COMMAND left behind, as a stopped one does, naming it in `probe.log`, or says there that
+//    it removed none because adb gave no list before or after COMMAND; lists `/data/local/tmp` into `data-local-tmp.txt`
+//    and `adb reverse` into `reverse-after.txt` (`not read` where adb gives no list), and reads the battery again, with
+//    the same `LOW` and `NOT CHARGING` lines, whatever COMMAND did.
 // It installs nothing and keeps no picture; what COMMAND writes is its own.
 // Exit status: 0 when COMMAND exited 0 in time; 1 when it failed or ran out of time, whatever its exit; 2 for usage;
 // 3 when the phone did not connect; 4 when the battery was under 25 % before the run; 5 when the battery could not be
@@ -112,6 +114,14 @@ if (!mayStart(before)) process.exit(4);
 adb("shell", "am", "start", "-n", "com.android.chrome/com.google.android.apps.chrome.Main");
 await new Promise((done) => setTimeout(done, 3000));
 adb("forward", "tcp:9222", "localabstract:chrome_devtools_remote");
+/** What `adb reverse` forwards now, a line `<transport> <phone's port> <host's port>` each; null where adb gives no list. */
+const reverseList = () => {
+  const { status, stdout } = adb("reverse", "--list");
+  return status === 0 ? stdout : null;
+};
+/** The phone's ports in `reverseList`'s text. */
+const reversed = (list) => list.split("\n").flatMap((line) => line.split(" ")[1] ?? []);
+const reverseBefore = reverseList();
 const log = openSync(join(out, "probe.log"), "a");
 const probe = spawn(command[0], command.slice(1), {
   stdio: ["ignore", log, log],
@@ -153,12 +163,28 @@ appendFileSync(
   join(out, "probe.log"),
   late ? `probe ended after ${minutes} min (exit ${ended})\n` : `probe exit ${ended}\n`,
 );
+const reverseAfter = reverseList();
+if (reverseBefore === null || reverseAfter === null)
+  appendFileSync(
+    join(out, "probe.log"),
+    "adb reverse gave no list: none that COMMAND left is removed\n",
+  );
+else {
+  const before = reversed(reverseBefore);
+  for (const port of reversed(reverseAfter).filter((each) => !before.includes(each))) {
+    const { status } = adb("reverse", "--remove", port);
+    appendFileSync(
+      join(out, "probe.log"),
+      `left by COMMAND: adb reverse ${port}, ${status === 0 ? "removed" : "not removed"}\n`,
+    );
+  }
+}
 
 writeFileSync(
   join(out, "data-local-tmp.txt"),
   adb("shell", "ls", "-la", "/data/local/tmp").stdout ?? "",
 );
-writeFileSync(join(out, "reverse-after.txt"), adb("reverse", "--list").stdout ?? "");
+writeFileSync(join(out, "reverse-after.txt"), reverseList() ?? "not read\n");
 try {
   battery("after");
 } catch (error) {

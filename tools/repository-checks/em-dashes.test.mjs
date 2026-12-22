@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { isolateGit } from "../fixture-git.mjs";
-import { MESSAGE } from "./em-dashes.mjs";
+import { HOME_MESSAGE, MESSAGE } from "./em-dashes.mjs";
 
 isolateGit();
 
@@ -36,7 +36,29 @@ test("each line of a listed text file that holds an em dash is refused with the 
       [1, `docs/notes.md:2: ${MESSAGE}\ndocs/notes.md:3: ${MESSAGE}\n`],
     );
 
-    writeFileSync(join(folder, "docs/notes.md"), "One.\nTwo (three).\n");
+    // (built here, as this file is read by the check too)
+    const paths = [
+      `See ${"/home"}/jane/notes.md`,
+      `at file://${"/home"}/a.smith/x`,
+      `C:${"\\Users"}\\Jane\\work`,
+      `{"path":"C:${"\\\\Users"}\\\\7jane"}`,
+      `{"path":"${"\\/home"}\\/émile\\/work"}`,
+    ];
+    writeFileSync(join(folder, "docs/notes.md"), paths.join("\n"));
+    const named = run(folder);
+    assert.deepEqual(
+      [named.status, named.stdout],
+      [1, paths.map((_, at) => `docs/notes.md:${at + 1}: ${HOME_MESSAGE}\n`).join("")],
+    );
+    // (a pull request's body, given by its absolute path)
+    const body = spawnSync(process.execPath, [tool, join(folder, "docs/notes.md")], {
+      cwd: folder,
+    });
+    assert.equal(body.status, 0);
+
+    const fine =
+      "One.\nTwo (three), /home/someone/x, /home/user.\n~/y, https://example.org/home/about\n";
+    writeFileSync(join(folder, "docs/notes.md"), fine);
     const clean = run(folder);
     assert.deepEqual([clean.status, clean.stdout], [0, ""]);
     assert.equal(run(outside).status, 2);

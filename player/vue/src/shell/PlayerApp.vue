@@ -158,12 +158,24 @@ provide(speakerAvatarFailure, props.player.avatarFailed);
 // Each mode starts from its own default palette; the contrast choice carries over.
 // Playroom Settings and the A/B tests panel persist in this browser. Contrast is part of the theme intent.
 const storedContrast = usePlayerPreference("player-contrast", ["standard", "high"], "standard");
+// The light/dark choice persists like contrast; a player who never chose gets the default mode.
+const storedMode = usePlayerPreference(
+  "player-theme-mode",
+  ["light", "dark"],
+  themeIntent.value.mode,
+);
 const contrast = computed({
   get: () => themeIntent.value.contrast,
   set: (value) => (themeIntent.value = { ...themeIntent.value, contrast: value }),
 });
-// Sync both ways: Settings and Theme Lab edit the intent; another tab edits storage.
-contrast.value = storedContrast.value;
+// One assignment: a bound model (the development preview) gives back its own intent until the next render.
+themeIntent.value = {
+  ...(storedMode.value === themeIntent.value.mode
+    ? themeIntent.value
+    : defaultPlayerThemeIntents[storedMode.value]),
+  contrast: storedContrast.value,
+};
+// Sync both ways: Settings, the mode control and Theme Lab edit the intent; another tab edits storage.
 watch(contrast, (value) => (storedContrast.value = value));
 watch(storedContrast, (value) => {
   if (contrast.value !== value) contrast.value = value;
@@ -197,12 +209,21 @@ const abTestsMenu = computed({
   get: () => storedAbTestsMenu.value === "on",
   set: (on) => (storedAbTestsMenu.value = on ? "on" : "off"),
 });
-function toggleThemeMode() {
-  themeIntent.value = {
-    ...defaultPlayerThemeIntents[themeIntent.value.mode === "dark" ? "light" : "dark"],
-    contrast: themeIntent.value.contrast,
-  };
+function showThemeMode(mode: PlayerThemeIntent["mode"]) {
+  if (themeIntent.value.mode !== mode)
+    themeIntent.value = {
+      ...defaultPlayerThemeIntents[mode],
+      contrast: themeIntent.value.contrast,
+    };
 }
+function toggleThemeMode() {
+  showThemeMode(themeIntent.value.mode === "dark" ? "light" : "dark");
+}
+watch(
+  () => themeIntent.value.mode,
+  (mode) => (storedMode.value = mode),
+);
+watch(storedMode, showThemeMode);
 // A hosted Playroom's parent shows its dialogs in this theme's mode.
 watch(
   () => themeIntent.value.mode,
@@ -327,10 +348,18 @@ const toolsShell = ref<InstanceType<typeof PlayerToolsShell> | null>(null);
 // so it stays above Settings or the notification panel.
 const endDialogOpen = ref(false);
 const endDialogOpening = ref(0);
+// Building the end dialog takes a phone about 100 ms, so it waits for the frame that shows the last message (#7822): the
+// timeout runs once that frame is drawn. A session started or stopped meanwhile gets no end dialog.
 watch(props.player.endings, () => {
   if (props.player.hostError.value !== null) return;
-  if (!endDialogOpen.value) endDialogOpening.value += 1;
-  endDialogOpen.value = true;
+  const ended = props.player.generation.value;
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (props.player.generation.value !== ended || props.player.hostError.value !== null) return;
+      if (!endDialogOpen.value) endDialogOpening.value += 1;
+      endDialogOpen.value = true;
+    }),
+  );
 });
 // The start page (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session start and user
 // activation") shows while no session is shown, or one waits for its
@@ -881,7 +910,9 @@ async function toggleFullscreen() {
             @reload="void player.rooms.reloadDebug()"
             @reset="void player.rooms.resetDebug()"
           />
+          <!-- A dialog whose openings are counted mounts at its first one: a start mounts none of them (#7694). -->
           <ConfirmDialog
+            v-if="overwriteOpening > 0"
             :key="overwriteOpening"
             :open="overwritingDebugSession"
             name="debug-session-overwrite"
@@ -893,11 +924,13 @@ async function toggleFullscreen() {
             @cancel="overwritingDebugSession = false"
           />
           <DebugExportDialog
+            v-if="debugExportOpening > 0"
             :key="debugExportOpening"
             :exporter="debugExport"
             :photo-url="player.resolveAsset"
           />
           <SessionEndDialog
+            v-if="endDialogOpening > 0"
             :key="endDialogOpening"
             v-model:open="endDialogOpen"
             :exit="roomExit === null ? null : { leave: () => roomExit?.exit() }"
@@ -907,6 +940,7 @@ async function toggleFullscreen() {
             :log="player.restartLog.value"
           />
           <SessionErrorDialog
+            v-if="errorDialogOpening > 0"
             :key="errorDialogOpening"
             v-model:open="errorDialogOpen"
             :failure="sessionFailure"

@@ -133,7 +133,9 @@ test("a list of two files is read as one: a name both declare, or `DISPOSITIONS`
   const table = `export const DISPOSITIONS = { identifier: { row: "modelled", visit: (node) => (named(node) ? walk([]) : refuse(node.span, "n")) } };\n${AMBIENT}import { named } from "./other.js";\n`;
   const files = {
     "t.ts": table,
-    "other.ts": 'export function named(node) { return node.name === "y"; }\n',
+    // (an overload's signatures, as `operand-rules.ts` has them, declare no name of their own)
+    "other.ts":
+      'function pair(name: "a"): string;\nfunction pair(name: string): string;\nfunction pair(name: string) { return name; }\nexport function named(node) { return pair(node.name) === "y"; }\n',
   };
   const both = project(files, ["t.ts", "other.ts"], "--rows");
   assert.equal(both.status, 0, both.stderr);

@@ -107,11 +107,11 @@ const ROWS: readonly (readonly [string, string, Answer])[] = [
     error("TSV043", 2),
   ],
   // a choice's set option, written in place or computed, judged as a list option is (V30 §19)
-  ["a choice of an empty set", "let x = askChoice set[]", refused("a choice without buttons")],
+  ["a choice of an empty set", "let x = askChoice set[]", error("TSV029", 1)],
   [
     "a choice of more members than it shows",
     `let x = askChoice set[${Array.from({ length: 4097 }, (_, at) => at + 1).join(", ")}]`,
-    refused("a choice of more buttons than it shows"),
+    error("TSV029", 1),
   ],
   [
     "a choice object without its text",

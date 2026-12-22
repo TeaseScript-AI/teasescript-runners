@@ -23,8 +23,11 @@ page and anchor; a comment that only restates a rule cites nothing.
   two pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
   it also keeps both sides of two edits of one line, so a change to this page's prose or labels is read again after it
   merges. After bringing `main` in, the builder reads the entries its change adds: two versions of one entry join into
-  one without a conflict. A stacked branch is rebased with `--onto`. Entries are added without changing the existing
-  ones; a change to a rule is a new entry that names the one it changes.
+  one without a conflict. A stacked branch is rebased with `--onto`.
+- **Changing an entry:** a changed rule is a new entry that names the one it changes; what an older entry decided is not
+  rewritten. A sentence of an older entry that no longer holds is taken out, and a line there that begins `Changed by`
+  links the newer entry and says in a few words what no longer holds. A sentence that was simply wrong is corrected in
+  place, and the pull request names it.
 
 Each entry gives the rule; the reason; the source (the review round or ruling, the issue or pull request, the date);
 and, where it applies, what superseded or bounded it.
@@ -67,7 +70,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `S6-CARRIERS` | the port plan's carrier design for step S6, historical: the rules of it the core keeps are the operand roles and ingress landings ([section-carriers-and-ingress](admission.md#section-carriers-and-ingress)), copy classes ([section-copy-classes](sharing.md#section-copy-classes)), the two unmerged copy costs ([section-unmerged-copy-costs](solver-and-work.md#section-unmerged-copy-costs)), and the independent carrier oracles and member and chain equivalence ([section-independent-carrier-oracles](oracles.md#section-independent-carrier-oracles), [section-member-and-chain-equivalence](oracles.md#section-member-and-chain-equivalence)), each bounded by the later entries it names |
 | `S6c` | the shared-source value work family using one sound class key across discovery paths ([r4-85](sharing.md#r4-85)) |
 | `S7` | historical port step adding runtime support for the discharge map’s new checks |
-| `S8` | the message and budget-fallback work family, including fresh finishing and warning-owned boundary requests ([r4-226](stops-and-finishing.md#r4-226)) |
+| `S8` | historical: the work family of messages and of the fallback past a budget ([r4-226](stops-and-finishing.md#r4-226)); a limit refuses the script instead ([r4-459](stops-and-finishing.md#r4-459)) |
 | `S9b` | historical port step: the consumer's completion (surviving checks, signatures, storage, side outputs); the label grants no capability: the candidate route's backend and syntax gate state what it takes, and V30 and the ADRs what it means |
 | `S10` | the port work family implementing narrowing, preserving loops, and required-check route errors |
 | `A1` | a written type decides the place’s domain and checks every store |
@@ -144,16 +147,16 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `W34` | the whole-copy chain and fan work family sharing source marks across demanded fields ([r4-38](sharing.md#r4-38)) |
 | `W44` | the work family for the width of one root's keys under projected copies, whose stores are found below each copy's path alone |
 | `W45` | the work family for a joined copy's sources, referenced once per destination and never flattened into it |
-| `B1` | per-demand and program work budgets defer unproved checks to runtime ([r4-23](sharing.md#r4-23)) |
+| `B1` | historical: a demand over its own allowance gave the reason `budget` ([r4-23](sharing.md#r4-23)); reads and admission decisions now share the analysis's work limit, and passing it refuses the script ([r4-459](stops-and-finishing.md#r4-459)) |
 | `B2` | rejected copies contribute no contents in the next pass, but retain their landings |
 | `D1` | diagnostic sentences name the consumer, its context, the problem, and the fix; also, in the receiving checks, that a receiving check validates the full destination contract and only ancestor shapes (a review finding's id) |
 | `D2` | diagnostic sites and names use the relevant expression’s source text |
 | `D3` | each diagnostic rule keeps one code across error and warning severities |
-| `D4` | exhaustion stops proving, preserves findings, and moves undecided checks to runtime |
+| `D4` | the answer of a stopped analysis, `unknown` for `budget`; none is published, since a limit refuses the script ([r4-459](stops-and-finishing.md#r4-459)) |
 | `R2` | each open landing record retains one earlier event per path text |
 | `R3` | a covered listing is skipped at its taker’s order and invalidates older open records |
 | `AD-1` | a proved unchecked nullable or written-union route makes the use a compile error ([r4-444](contract.md#r4-444)) |
-| `AD-3` | intrinsic known-type errors remain errors in unreachable code, with flow facts conservatively dropped |
+| `AD-3` | intrinsic known-type errors remain errors in the analysis of unreachable code, with flow facts conservatively dropped; ADR 0021 rule 1.11 publishes them as warnings |
 | `§N` | a section number names its document right before it (`V30 §13`, `ADR 0021 §6`); a comment that cited a section of the research design or the port plan states the fact or links its entry here instead |
 
 ## Index
@@ -344,3 +347,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-537](admission.md#r4-537) | admission | A `let`'s own `number` beside one other family is read where a use finishes it; a literal key loaded twice beside a union holds every such `let` but `number \| string`. |
 | [r4-540](contract.md#r4-540) | contract | A store `old = fresh` of outside data into a parameter without a written type checks `fresh` against the family `old` holds before the store. |
 | [r4-539](admission.md#r4-539) | admission | A literal key loaded twice holds a `let`'s own `number` beside one other family only where one of its loads has no written receiver. |
+| [r4-542](admission.md#r4-542) | admission | An outside value guard P reserves in a literal of written numbers is checked there as its peers' kind, and reads as a written whole number wherever the literal is taken. |
+| [r4-543](admission.md#r4-543) | admission | A function's result of `number` beside other families is read where a use finishes it, as `number` beside more than one family at a `let` is; a call statement drops a read. |
+| [r4-544](admission.md#r4-544) | admission | A `number` beside other families is read at an ordering where it is narrowed to one kind, and stored whole into an equal or wider such union. |
+| [r4-546](contract.md#r4-546) | contract | A selected fallback's check takes each level's collections from the kinds that reach it. |

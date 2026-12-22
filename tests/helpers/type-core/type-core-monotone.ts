@@ -1,6 +1,7 @@
 // The solver oracle of #2486: within one solve from bottom, each run of a component's member keeps what its previous run
 // gave, so a component settles once its inputs do. A transfer that loses an item, a reason or a word as what
 // it reads grows makes a component that alternates until the allowance stops it.
+import { withWorkRecords } from "../../../src/type-inference/core/budget.js";
 import { Contract } from "../../../src/type-inference/core/contract.js";
 import {
   firstContext,
@@ -126,9 +127,9 @@ export function judgeRun(
 
 /**
  * `run` with every member run of every solver made inside it judged (`judgeRun`), every finished demand's answer of
- * every solver that ran inside it judged by r4-457 (`unreasoned`; an acyclic answer is memoised without a member run),
+ * every such solver judged by r4-457 (`unreasoned`; an acyclic answer is memoised without a member run),
  * and what the oracle saw; with `reverseWorklist`, the members run in the reverse of the canonical order (one seam
- * carries both).
+ * carries both). A solver made before it and run inside it is refused.
  */
 export function withMonotoneOracle<T>(
   run: () => T,
@@ -168,32 +169,37 @@ export function withMonotoneOracle<T>(
   };
   let result: T;
   try {
-    result = withSolverSeam(
-      {
-        reverseWorklist,
-        onRerun: (key, before, after) => {
-          runs += 1;
-          const judged = [...unreasoned(key, after)];
-          if (before.length > 0) {
-            compared += 1;
-            judged.push(...judgeRun(key, before, after));
-          }
-          for (const violation of judged) {
-            violations += 1;
-            const at = `${violation.kind}|${violation.key}|${violation.tag}`;
-            if (!first.has(at)) first.set(at, violation);
-          }
+    result = withWorkRecords(() =>
+      withSolverSeam(
+        {
+          reverseWorklist,
+          onRerun: (key, before, after) => {
+            runs += 1;
+            const judged = [...unreasoned(key, after)];
+            if (before.length > 0) {
+              compared += 1;
+              judged.push(...judgeRun(key, before, after));
+            }
+            for (const violation of judged) {
+              violations += 1;
+              const at = `${violation.kind}|${violation.key}|${violation.tag}`;
+              if (!first.has(at)) first.set(at, violation);
+            }
+          },
         },
-      },
-      run,
+        run,
+      ),
     );
-    for (const solver of solvers)
-      for (const { key } of solver.demandWork()) {
+    for (const solver of solvers) {
+      const finished = solver.demandWork();
+      if (finished === null) throw new Error("A solver the oracle judges was made before it.");
+      for (const { key } of finished) {
         const items = solver.answer(key);
         if (items === undefined) continue;
         answers += 1;
         heard(key, items);
       }
+    }
   } finally {
     reads.contractRead = contractRead;
     reads.entered = entered;

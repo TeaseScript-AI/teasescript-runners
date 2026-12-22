@@ -217,15 +217,16 @@ test("a kind of work the clock's table does not hold throws, whatever the clock'
     }
 });
 
-// #1983: `clock.section` opens its section under a `SECTION_WORK` row and observes what that row needs at the turn,
-// before its body. Exclusions, decided where named: which row a sender names is visible at its call site and reviewed;
-// that `runInput`'s target check, intent and tab run after the observation's reply is `player-runtime-input.test.ts`
-// ("a blocked tab posts no answer…"); that a service's delivery settles its answer on a `null` observation is
-// `player-session-camera.test.ts` ("a capture whose section finds its session retired…").
+// #1983: `clock.section` observes what its `SECTION_WORK` row needs at the turn, before its body; that a `carried`
+// row's op carries it is `player-runtime-input.test.ts` ("every control answers…"). Which row a sender names is
+// reviewed at its call site; a service's delivery settling on a `null` observation is `player-session-camera.test.ts`
+// ("a capture whose section finds its session retired…").
 
 /** Each kind of section work, as the clock's table names it. */
 const SECTION_ROWS = [
   "inputAnswer",
+  "permanentPress",
+  "drawResolve",
   "inputDraft",
   "storageEdit",
   "storageWriteDone",
@@ -237,9 +238,16 @@ const SECTION_ROWS = [
   "developmentJump",
 ] as const;
 type SectionRow = (typeof SECTION_ROWS)[number];
-/** The oracle, stated here and not read from the clock: the op each row observes with, or none. */
-const ROW_OBSERVES: Readonly<Record<SectionRow, "observeInput" | "observeTime" | null>> = {
-  inputAnswer: "observeInput",
+/**
+ * The oracle, stated here and not read from the clock: the op each row observes with, `carried` where the body's own
+ * op carries the observation, or none.
+ */
+const ROW_OBSERVES: Readonly<
+  Record<SectionRow, "observeInput" | "observeTime" | "carried" | null>
+> = {
+  inputAnswer: "carried",
+  permanentPress: "observeInput",
+  drawResolve: "observeInput",
   inputDraft: null,
   storageEdit: null,
   storageWriteDone: null,
@@ -268,8 +276,8 @@ function sectionExpected(row: SectionRow, state: SectionState) {
   const op = ROW_OBSERVES[row];
   const observes = op !== null && (state === "owned" || state === "basis refused");
   return {
-    // A refused observation is attempted, but never reaches the host.
-    posts: observes && state === "owned" ? [op] : [],
+    // A refused observation is attempted, but never reaches the host; a carried one goes with the body's op.
+    posts: observes && state === "owned" && op !== "carried" ? [op] : [],
     samples: observes ? 1 : 0,
     // The refusal rejects the section before its body.
     body: !(observes && state === "basis refused"),
@@ -445,6 +453,29 @@ test("a kind of section work the clock's table does not hold throws, and opens n
     );
   await settle();
   assert.deepEqual(player.attempts.slice(from), []);
+});
+
+test("an answer that sends nothing drops a catch-up under way, and the clock observes the late time again (#6970)", async (context) => {
+  const player = await mount(context);
+  await enter(player, "catch-up begun");
+  // EVIDENCE: fixture: the session's own input section (`usePlayerSession`'s `inputSection`), which the test calls.
+  const { inputSection } = player.host as typeof player.host & {
+    inputSection(work: "inputAnswer", body: () => Promise<string>): Promise<string | null>;
+  };
+  const from = player.posts.length;
+  const answered = inputSection("inputAnswer", async () => "unanswered");
+  player.gate.release();
+  assert.equal(await answered, "unanswered");
+  // The wake is a timer of its own, armed for the overdue deadline.
+  await settle();
+  context.mock.timers.tick(1);
+  await settle();
+  const ops = player.posts
+    .slice(from)
+    .map((post) => post.op)
+    .filter((op) => op === "dropCatchUp" || op === "observeTime" || op === "beginCatchUp");
+  assert.equal(ops[0], "dropCatchUp", ops.join(", "));
+  assert.ok(ops.length > 1, `the clock observes again: ${ops.join(", ")}`);
 });
 
 for (const work of ["debugMode"] as const)

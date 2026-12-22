@@ -7,11 +7,13 @@ import type {
   FormArgument,
   InteractionExpression,
   InteractionChoiceOption,
+  NumberLiteral,
 } from "../ast.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { numberLiteral } from "./literals.js";
 import { copySpan, isExpressionStart, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 import {
@@ -571,18 +573,10 @@ export function* parseAskImageWithPresentation(parser: Parser): ParseTask<CallEx
   return Object.freeze({ ...call, presentation });
 }
 
-function interactionChoiceValue(
-  parser: Parser,
-  token: Token,
-): Identifier | import("../ast.js").NumberLiteral {
-  if (token.kind === TokenKind.Identifier) return parser.identifier(token);
-  return Object.freeze({
-    kind: "numberLiteral",
-    raw: token.lexeme,
-    value: Number(token.lexeme),
-    numericType: /[.eE]/u.test(token.lexeme) ? "number" : "integer",
-    span: copySpan(token.span),
-  });
+function interactionChoiceValue(parser: Parser, token: Token): Identifier | NumberLiteral {
+  return token.kind === TokenKind.Identifier
+    ? parser.identifier(token)
+    : numberLiteral(parser, token);
 }
 
 /** The mode a presentation object was written with: its first property, `kind`, holds `bubble` or `prose`. */

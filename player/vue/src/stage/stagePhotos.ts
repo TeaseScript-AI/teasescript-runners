@@ -3,17 +3,25 @@ import type { BridgeClient } from "../../../engine-bridge/client.js";
 import { photoSwatches, type PhotoSwatches } from "../../../theme/node-vibrant/swatches.js";
 import type { StagePhotoRequest, StagePhotoResponse } from "./stagePhotoWorker";
 
-// Stage photos (docs/ui/playroom-ui/STAGE-MEDIA-AND-TIMERS.md "Stage and media
-// presentation"), kept per source. Each is downloaded once into the
-// Playroom's Cache Storage, from which a later read comes without a new download; one read serves both the Stage, as an
-// object URL, and the measuring of its colours. A photo's swatches are kept while the Stage or the preloader holds the
-// photo; its file stays in memory only while the Stage shows it or waits for it.
+// Stage photos (docs/ui/playroom-ui/STAGE-MEDIA-AND-TIMERS.md "Stage and media presentation"), kept per source. Each is
+// downloaded once into the Playroom's Cache Storage, from which a later read comes without a new download; one read
+// serves both the Stage, as an object URL, and the measuring of its colours. Its file stays in memory while the Stage
+// shows it or waits for it, or while it is kept decoded (`reserve`).
 
 /** The photo is measured at this longest side: enough pixels for six swatches, few enough to stay cheap. */
 const MEASURE_SIDE = 128;
-/** The swatches of this many recent photos are kept, so a photo shown again is not measured again. */
+/** The measurements of this many recent files are kept, so a photo shown again is not measured again. */
 const CACHE_SIZE = 32;
-const measured = new Map<string, PhotoSwatches | null>();
+/** A file's swatches, and its pixel count as the worker gives it (`StagePhotoResponse`), 0 where it gives none. */
+interface Measurement {
+  readonly swatches: PhotoSwatches | null;
+  readonly pixels: number;
+}
+/**
+ * Recent measurements: of a cached file by its address, forgotten when the page writes that address anew, and of a file
+ * in the page's memory by its URL, whose content never changes. A download without the cache is measured each time.
+ */
+const measured = new Map<string, Measurement>();
 
 /** The Playroom's Cache Storage of Stage photo files. */
 const PHOTO_CACHE = "teasescript-stage-photos";
@@ -69,6 +77,14 @@ const writing = new Map<string, Promise<unknown>>();
 // it read since, such as from an image path it computes; `null` before the first preload.
 let used: Set<string> | null = null;
 
+/** A photo's file as read: whether it is the cache's, and found there, and the key its measurement is kept by, if any. */
+interface PhotoFile {
+  readonly blob: Blob;
+  readonly cached: boolean;
+  readonly found: boolean;
+  readonly key: string | null;
+}
+
 /**
  * Reads a photo's file: from the Playroom's cache, downloading it into the cache when it is not there yet, so the file
  * read is the cache's copy on disk rather than one in memory; `null` when it cannot be fetched. Without the cache, or
@@ -79,7 +95,7 @@ async function read(
   source: string,
   signal: AbortSignal,
   priority: RequestPriority,
-): Promise<Blob | null> {
+): Promise<PhotoFile | null> {
   try {
     const keeps = !readsOnly();
     const cacheableSource = cacheable(source);
@@ -88,11 +104,12 @@ async function read(
     if (cache) {
       await writing.get(source);
       const kept = await cache.match(source);
-      if (kept) return await kept.blob();
+      if (kept) return { blob: await kept.blob(), cached: true, found: true, key: address(source) };
     }
     if (cache && keeps && !readsOnly()) {
       const response = await fetch(source, { signal, priority });
       if (!response.ok) return null;
+      measured.delete(address(source));
       const written = cache.put(source, response).then(
         () => true,
         () => false,
@@ -101,10 +118,13 @@ async function read(
       const stored = await written;
       if (writing.get(source) === written) writing.delete(source);
       const copy = stored ? await cache.match(source) : undefined;
-      if (copy) return await copy.blob();
+      if (copy)
+        return { blob: await copy.blob(), cached: true, found: false, key: address(source) };
     }
     const response = await fetch(source, { signal, priority });
-    return response.ok ? await response.blob() : null;
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return { blob, cached: false, found: false, key: cacheableSource ? null : source };
   } catch {
     return null;
   }
@@ -129,19 +149,25 @@ interface Entry {
   shows: number;
   readonly download: AbortController;
   /**
-   * The photo's file while it is read or the Stage holds it, `null` otherwise; it resolves to `null` when the file could
-   * not be fetched.
+   * The photo's file while it is read, the Stage holds it or it is kept decoded (`spare`), `null` otherwise; it resolves
+   * to `null` when the file could not be fetched.
    */
   bytes: Promise<Blob | null> | null;
   /** Whether the file is being read, so that another hold takes this read instead of downloading it again. */
   reading: boolean;
   /** Whether the read failed, so that the Stage tries it again when it shows the photo. */
   failed: boolean;
-  /** The photo's swatches once measuring started; `null` before, and again after its file could not be read. */
+  /** Whether the file read last is the cache's and the page has not removed it since, so that it may be kept decoded. */
+  cached: boolean;
+  /** The estimate the spares are bounded by, in bytes: the file and 4 per pixel; 0 where its pixel count is not known. */
+  cost: number;
+  /** The measurement of the cached file read last, taken again while a read finds that file in the cache. */
+  measurement: Measurement | null;
+  /** The photo's swatches once measuring started, `null` before; they are `null` when its file could not be read. */
   swatches: Promise<PhotoSwatches | null> | null;
   /** The object URL of the file, while there is one. */
   url: string | null;
-  /** The photo decoded for showing, while the Stage needs it, or for measuring it on the page's canvas. */
+  /** The photo decoded for the Stage while it needs it or it is kept decoded, or for measuring on the page's canvas. */
   image: { readonly element: HTMLImageElement; readonly decoded: Promise<void> } | null;
 }
 const entries = new Map<string, Entry>();
@@ -156,6 +182,9 @@ function hold(source: string): Entry {
       bytes: null,
       reading: false,
       failed: false,
+      cached: false,
+      cost: 0,
+      measurement: null,
       swatches: null,
       url: null,
       image: null,
@@ -173,8 +202,9 @@ function forgetImage(source: string, entry: Entry) {
   entry.url = null;
 }
 
-/** Lets the photo's file go once it is read, and its decoded image; the cache keeps the file. */
+/** Lets go the photo's file, once it is read, and its decoded image, and no longer keeps it as a spare. */
 function forget(source: string, entry: Entry) {
+  spare.delete(source);
   if (!entry.reading) entry.bytes = null;
   forgetImage(source, entry);
 }
@@ -186,53 +216,73 @@ function drop(source: string, entry: Entry) {
   forget(source, entry);
 }
 
-/** Starts the read of a photo's file and the measuring of its colours, unless they have started or succeeded. */
+/**
+ * Starts the read of a photo's file and the measuring of its colours, or the taking of a measurement kept for that file,
+ * unless they have started or succeeded.
+ */
 function load(source: string, entry: Entry, priority: RequestPriority) {
   if (entry.bytes === null || entry.failed) {
     entry.failed = false;
     entry.reading = true;
+    const previous = entry.cached ? entry.measurement : null;
     // A failed download, such as from another origin that does not share the image, leaves the Stage to load the source.
-    entry.bytes = read(source, entry.download.signal, priority).then((blob) => {
+    const file = read(source, entry.download.signal, priority).then((file) => {
       entry.reading = false;
       if (entry.download.signal.aborted) return null;
-      entry.failed = blob === null;
-      // Only the Stage keeps the file in memory; the measuring has its own reference while it runs.
-      if (entry.shows === 0) entry.bytes = null;
-      return blob;
+      entry.failed = file === null;
+      entry.cached = file?.cached ?? false;
+      // A file the preloader read stays for `preloadNext` to keep decoded or let go; the Stage's, while the Stage holds it.
+      if (priority === "high" && entry.shows === 0) entry.bytes = null;
+      return file;
     });
+    const bytes = file.then((read) => read?.blob ?? null);
+    entry.bytes = bytes;
+    entry.swatches = file.then((read) => swatchesOf(source, entry, bytes, read, previous));
   }
-  entry.swatches ??= swatchesOf(source, entry, entry.bytes);
 }
 
-/** Measures the photo's swatches from its file, or takes those measured before. */
-function swatchesOf(source: string, entry: Entry, bytes: Promise<Blob | null>) {
-  const known = measured.get(source);
-  if (known !== undefined) return Promise.resolve(known);
-  const swatches: Promise<PhotoSwatches | null> = bytes.then(async (blob) => {
-    if (blob === null) {
-      // Measured again once the file can be read, such as when the Stage tries a failed download again.
-      if (entry.swatches === swatches) entry.swatches = null;
-      return null;
+/** Measures the photo's swatches from its file, or takes a measurement kept for it (`Entry.measurement`, `measured`). */
+async function swatchesOf(
+  source: string,
+  entry: Entry,
+  bytes: Promise<Blob | null>,
+  file: PhotoFile | null,
+  previous: Measurement | null,
+): Promise<PhotoSwatches | null> {
+  if (file === null || entry.bytes !== bytes) return null;
+  const known =
+    (file.found ? previous : null) ?? (file.key === null ? null : measured.get(file.key));
+  if (known) {
+    entry.cost = cost(known, file.blob);
+    entry.measurement = file.cached ? known : null;
+    return known.swatches;
+  }
+  let result: Measurement;
+  try {
+    const answer = await measureInWorker(file.blob);
+    result = { swatches: answer?.swatches ?? null, pixels: answer?.pixels ?? 0 };
+    entry.cost = cost(result, file.blob);
+    if (result.swatches === null) {
+      // A photo let go while the worker tried it is not decoded for the page's canvas, and its measurement is not kept.
+      if (entry.bytes !== bytes || entry.download.signal.aborted) return null;
+      const { element, decoded } = decode(source, entry, file.blob);
+      await decoded;
+      result = { swatches: measure(element), pixels: result.pixels };
+      if (entry.bytes === bytes && entry.shows === 0) forgetImage(source, entry);
     }
-    let result: PhotoSwatches | null;
-    try {
-      result = await measureInWorker(blob);
-      if (result === null) {
-        // A photo given up while the worker tried it is not decoded for the page's canvas any more.
-        if (entry.download.signal.aborted) return null;
-        const { element, decoded } = decode(source, entry, blob);
-        await decoded;
-        result = measure(element);
-        if (entry.shows === 0) forgetImage(source, entry);
-      }
-    } catch {
-      result = null;
-    }
-    measured.set(source, result);
+  } catch {
+    result = { swatches: null, pixels: 0 };
+  }
+  entry.measurement = file.cached ? result : null;
+  if (file.key !== null) {
+    measured.set(file.key, result);
     if (measured.size > CACHE_SIZE) measured.delete(measured.keys().next().value!);
-    return result;
-  });
-  return swatches;
+  }
+  return result.swatches;
+}
+
+function cost({ pixels }: Measurement, blob: Blob): number {
+  return pixels > 0 ? pixels * 4 + blob.size : 0;
 }
 
 /** The photo's image of its URL, decoding: a source in the page's memory, such as a captured photo, as it is. */
@@ -247,19 +297,61 @@ function decode(source: string, entry: Entry, blob: Blob) {
   return entry.image;
 }
 
-// The preloader's photos that wait for their download, in order, and whether one is downloaded or measured now. It waits
-// while the Stage waits for a photo.
-const queue: { readonly source: string; readonly entry: Entry }[] = [];
+// Decoding ahead: of the photos the script names, in the order it first names them (`playerRuntimeStageImages`), the one
+// after the photo the Stage shows is decoded ahead. It and photos the Stage let go stay decoded as spares while the
+// script names them, at most `SPARES` within `SPARE_BYTES`, the oldest let go first.
+type Candidate = { readonly source: string; readonly entry: Entry };
+const queue: Candidate[] = [];
+const spare = new Map<string, Entry>();
+const SPARES = 2;
+const SPARE_BYTES = 16 * 1024 * 1024;
+/** Each photo the current script names, with the one after it. */
+let plan = new Map<string, Candidate | undefined>();
+/** The photo the Stage asked for last outside Debug's hold, whether it showed or not. */
+let current: string | undefined;
+/** The photo to decode ahead next. */
+let ahead: Candidate | undefined;
+
+/** Keeps the photo's file and decoded image as a spare, letting the oldest go to make room; whether it may be kept. */
+function reserve(source: string, entry: Entry) {
+  if (readsOnly() || !plan.has(source) || !spareable(entry)) return false;
+  let total = entry.cost;
+  for (const other of spare.values()) total += other.cost;
+  for (const [key, other] of spare) {
+    if (spare.size < SPARES && total <= SPARE_BYTES) break;
+    total -= other.cost;
+    forget(key, other);
+  }
+  spare.set(source, entry);
+  return true;
+}
+
+/** Whether the photo's file is the cache's, and its estimated decoded size is known and fits. */
+function spareable(entry: Entry): boolean {
+  return entry.cached && entry.cost > 0 && entry.cost <= SPARE_BYTES;
+}
+
 let preloading = false;
+/** How many photos the Stage waits for: meanwhile no background read or decode starts; one under way can continue. */
 let waiting = 0;
 
 function preloadNext() {
-  while (!preloading && waiting === 0 && queue.length > 0) {
-    const { source, entry } = queue.shift()!;
-    if (entries.get(source) !== entry || entry.bytes !== null || entry.swatches !== null) continue;
+  while (!preloading && waiting === 0 && (ahead || queue.length > 0)) {
+    const warm = ahead !== undefined;
+    const { source, entry } = ahead ?? queue.shift()!;
+    ahead = undefined;
+    if (entries.get(source) !== entry || entry.bytes !== null || (!warm && entry.swatches !== null))
+      continue;
+    if (warm && entry.swatches && !spareable(entry)) continue;
     load(source, entry, "low");
     preloading = true;
-    void Promise.all([entry.bytes, entry.swatches]).then(() => {
+    const bytes = entry.bytes;
+    void Promise.all([bytes, entry.swatches]).then(async ([blob]) => {
+      if (entry.bytes === bytes && entry.shows === 0 && !entry.download.signal.aborted) {
+        if (warm && blob && waiting === 0 && reserve(source, entry))
+          await decode(source, entry, blob).decoded;
+        else forget(source, entry);
+      }
       preloading = false;
       preloadNext();
     });
@@ -270,6 +362,11 @@ function preloadNext() {
 export function prepareStagePhoto(source: string): PreparedPhoto {
   const entry = hold(source);
   entry.shows++;
+  spare.delete(source);
+  if (!readsOnly()) {
+    current = source;
+    ahead = plan.get(source);
+  }
   load(source, entry, "high");
   let held = true;
   let waited = true;
@@ -280,40 +377,53 @@ export function prepareStagePhoto(source: string): PreparedPhoto {
     waiting--;
     preloadNext();
   };
-  void Promise.all([entry.bytes, entry.swatches]).then(done);
+  const shown = entry.bytes!.then(async (blob) => {
+    if (blob === null || !held) return source;
+    const kept = entry.image !== null;
+    const { element, decoded } = decode(source, entry, blob);
+    await decoded;
+    // Chrome may have let a decode made ahead go; it then decoded the photo after the frame that showed it (#6749's traces).
+    if (kept) await element.decode().catch(() => undefined);
+    return entry.url ?? source;
+  });
+  // A new background read or decode, one ahead included, starts only once the photo the Stage waits for is decoded.
+  void Promise.all([shown, entry.swatches]).then(done);
   return {
-    shown: entry.bytes!.then(async (blob) => {
-      if (blob === null || !held) return source;
-      const { decoded } = decode(source, entry, blob);
-      await decoded;
-      return entry.url ?? source;
-    }),
+    shown,
     swatches: entry.swatches!,
     release() {
       if (!held) return;
       held = false;
       done();
-      if (--entry.shows === 0) forget(source, entry);
+      if (--entry.shows === 0 && !(entry.image && reserve(source, entry))) forget(source, entry);
       drop(source, entry);
     },
   };
 }
 
 /**
- * Downloads and measures these photos in the background into the Playroom's cache, one at a time and after any photo the
- * Stage waits for, so a later `prepareStagePhoto` of one finds its colours ready and its file without a new download.
- * From then on the cache keeps only the files of the photos this script uses: these and those it reads later. Returns a
- * function that gives the photos up again. While the cache only reads, it removes nothing.
+ * Downloads and measures these photos into the cache in the background, one at a time and after any photo the Stage
+ * waits for, and decodes ahead the one after the shown photo in this order (`reserve`). From then on the cache keeps only
+ * the files of the photos this script uses: these and those it reads later. Returns a function that gives the photos up
+ * again. While the cache only reads, it removes nothing.
  */
 export function preloadStagePhotos(sources: readonly string[]): () => void {
   if (!readsOnly()) void keepOnly(sources).catch(() => {});
   const held = sources.map((source) => ({ source, entry: hold(source) }));
+  const next = new Map(held.map(({ source }, i) => [source, held[i + 1]] as const));
+  plan = next;
+  ahead = current && next.has(current) ? next.get(current) : held[0];
+  for (const [key, other] of spare) if (!next.has(key)) forget(key, other);
   queue.push(...held);
   preloadNext();
   let released = false;
   return () => {
     if (released) return;
     released = true;
+    if (plan === next) {
+      plan.clear();
+      ahead = undefined;
+    }
     for (const { source, entry } of held) drop(source, entry);
   };
 }
@@ -325,6 +435,9 @@ export function preloadStagePhotos(sources: readonly string[]): () => void {
  */
 async function keepOnly(sources: readonly string[]) {
   used = new Set(sources.map(address));
+  // A file it removes is no longer kept as a spare, also one the Stage shows now.
+  for (const [source, entry] of entries)
+    if (cacheable(source) && !used.has(address(source))) entry.cached = false;
   const cache = await openPhotoCache();
   if (!cache) return;
   const remove = (source: string) => {
@@ -355,9 +468,9 @@ function measure(image: HTMLImageElement): PhotoSwatches | null {
 // One worker measures every photo, started with the first; `null` once it cannot run.
 let worker: Worker | null | undefined;
 let nextRequest = 0;
-const requests = new Map<number, (swatches: StagePhotoResponse["swatches"]) => void>();
+const requests = new Map<number, (answer: StagePhotoResponse | null) => void>();
 
-async function measureInWorker(blob: Blob): Promise<StagePhotoResponse["swatches"]> {
+async function measureInWorker(blob: Blob): Promise<StagePhotoResponse | null> {
   if (
     worker === undefined &&
     (typeof ImageDecoder === "undefined" || typeof OffscreenCanvas === "undefined")
@@ -367,7 +480,7 @@ async function measureInWorker(blob: Blob): Promise<StagePhotoResponse["swatches
     try {
       worker = new Worker(new URL("./stagePhotoWorker.ts", import.meta.url), { type: "module" });
       worker.addEventListener("message", ({ data }: MessageEvent<StagePhotoResponse>) => {
-        requests.get(data.id)?.(data.swatches);
+        requests.get(data.id)?.(data);
         requests.delete(data.id);
       });
       // A worker that cannot start or run leaves every photo to the page's canvas.
@@ -387,24 +500,31 @@ async function measureInWorker(blob: Blob): Promise<StagePhotoResponse["swatches
   const data = await blob.arrayBuffer();
   if (worker === null) return null;
   const id = nextRequest++;
-  const answer = new Promise<StagePhotoResponse["swatches"]>((resolve) =>
-    requests.set(id, resolve),
-  );
+  const answer = new Promise<StagePhotoResponse | null>((resolve) => requests.set(id, resolve));
   worker.postMessage({ id, type: blob.type, data } satisfies StagePhotoRequest, [data]);
   return answer;
 }
 
-/** What the preload reads of the shown session: the plan's token, and the connection whose host holds that plan. */
+/**
+ * What the preload reads of the shown session: the plan's token, the connection whose host holds that plan, and whether
+ * the session has ended.
+ */
 export interface PlanPhotoSource {
   readonly connection: { readonly client: Pick<BridgeClient, "request"> };
   readonly planToken: string;
+  readonly state: { readonly status: string };
+}
+
+/** Whether the session has ended, with `exit` or a script error, so that none of its photos is needed ahead any more. */
+function ended(source: PlanPhotoSource | null): boolean {
+  const status = source?.state.status;
+  return status === "halted" || status === "failed";
 }
 
 /**
- * Preloads every Stage image the shown session's script names, once its session runs, so such a photo and its colour
- * are ready when it shows; they stay between sessions of the same script. The images come from the plan's host by the
- * plan's token, which is unique only within its bridge connection. A reply preloads only while its connection and token
- * are still the shown ones and the scope lives. Call it in a component's or effect scope's setup.
+ * Preloads the Stage images of the shown session's plan while it plays. A plan token is unique only within its bridge
+ * connection, so a reply preloads only while its connection and token are still the shown ones, the session has not
+ * ended and the scope lives.
  */
 export function usePlanPhotoPreload(
   shown: () => PlanPhotoSource | null,
@@ -415,16 +535,22 @@ export function usePlanPhotoPreload(
   /** Set when the scope ends; it then preloads nothing more. */
   let disposed = false;
   watch(
-    [() => shown()?.connection ?? null, () => shown()?.planToken ?? null],
-    ([connection, plan]) => {
-      if (connection === null || plan === null) return;
+    [() => shown()?.connection ?? null, () => shown()?.planToken ?? null, () => ended(shown())],
+    ([connection, plan, over]) => {
+      if (connection === null || plan === null || over) {
+        release();
+        release = () => {};
+        current = undefined;
+        return;
+      }
       connection.client.request("planMetadata", { plan }).then(
         (reply) => {
           const metadata = reply.result;
           // The one acceptance: the reply is still for what shows now, read here from the live source, whatever the
           // order of this reply and the watcher's next run. Nothing is awaited between it and the preload.
           const now = shown();
-          if (disposed || now?.connection !== connection || now.planToken !== plan) return;
+          if (disposed || now?.connection !== connection || now.planToken !== plan || ended(now))
+            return;
           if (metadata === null) return;
           const previous = release;
           release = preload(metadata.stageImages.flatMap((path) => resolveAsset(path) ?? []));

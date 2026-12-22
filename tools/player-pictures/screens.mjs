@@ -40,7 +40,7 @@
 // Two pictures are the same screen when they are within rendering noise (`png.mjs`' `alike`), or by hash alone where
 // the store has not kept the approved one. Rendering noise is at most 64 pixels, each at most 8 off in a channel
 // (`png.mjs`' `NOISE`, over a measured 30 at 7): a real change that small, such as a faint one-pixel line under 64
-// pixels long, passes as the same screen. The store is SCREENS_STORE (default /home/agent/work/player-pictures),
+// pixels long, passes as the same screen. The store is SCREENS_STORE (default ~/work/player-pictures),
 // served at SCREENS_URL (default http://agents.home.arpa:8791), where the owner's machine opens the pages. Git runs in
 // this checkout's repository.
 import { spawnSync } from "node:child_process";
@@ -54,6 +54,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { forgeFromEnvironment, forgeRequest, repositoryUrl } from "../issues/forge.mjs";
@@ -81,7 +82,7 @@ export const PICTURES_COMMAND = [
 ];
 
 export const storeOf = (env = process.env) => ({
-  folder: env.SCREENS_STORE || "/home/agent/work/player-pictures",
+  folder: env.SCREENS_STORE || join(homedir(), "work/player-pictures"),
   url: (env.SCREENS_URL || "http://agents.home.arpa:8791").replace(/\/+$/u, ""),
 });
 
@@ -343,13 +344,18 @@ export function landingPage(store, result, before, main) {
   return { page, missing };
 }
 
+/** The result of the latest run of `head` (or of a commit with the same picture inputs), or undefined. */
+export function headRun(git, store, head) {
+  const pointer = readJson(join(store.folder, "heads", `${inputKey(git, head)}.json`));
+  return pointer && readJson(join(store.folder, "runs", pointer.job, "result.json"));
+}
+
 /**
  * The run whose pictures `head` records, `{ result, merged }`, `merged` the rows of `head` merged with the run's main;
  * refuses where that merge's picture inputs are not those the run pictured (another head with the same inputs).
  */
 export function runToRecord(git, store, head) {
-  const pointer = readJson(join(store.folder, "heads", `${inputKey(git, head)}.json`));
-  const result = pointer && readJson(join(store.folder, "runs", pointer.job, "result.json"));
+  const result = headRun(git, store, head);
   if (result === undefined)
     throw new Error(`no run of ${head} (or of a commit with the same picture inputs): run first`);
   const tree = mergedTree(git, result.main, head);

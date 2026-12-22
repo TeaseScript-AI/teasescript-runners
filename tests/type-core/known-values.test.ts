@@ -17,8 +17,6 @@ const test = skipping(baseTest, import.meta.url);
 // The compiler knows a value that every run gives an expression (`KnownValues`): its value checks then fail where the
 // run would, with the runtime's text (IMPLEMENTATION-AND-REVIEW.md, "One home for each language rule").
 
-const DYNAMIC = "function dynamic(value) {\n    return value\n}\n";
-
 /** The code, place, and message of each diagnostic of `source`. */
 function diagnostics(source: string): string[] {
   return compileSource(`${source}\nexit`).diagnostics.map(
@@ -190,6 +188,25 @@ test("a value check sees each known form and fails where the run would, with the
     ],
   ] as const)
     seesKnownForm(source, place, message, hidden, code, warnings);
+  // A known argument outside its built-in's domain is one error, the run's, also where its type gives another, past
+  // parentheses and a function that gives back its argument.
+  for (const [decimals, place] of [
+    ["1.5", "1:26"],
+    ["((1.5))", "1:26"],
+    ["same(1.5)", "4:26"],
+  ] as const)
+    assert.deepEqual(
+      diagnostics(
+        `${decimals.startsWith("same") ? "function same(v) {\n  return v\n}\n" : ""}say round(2.5, decimals: ${decimals})`,
+      ),
+      [`TSV043 ${place} round(...) needs decimals: to be a whole number of at least 0, not 1.5.`],
+      decimals,
+    );
+  // (another problem at the call itself keeps its own error)
+  assert.deepEqual(diagnostics("let t: string = pow(0, -1)"), [
+    "TSV041 1:17 't' is declared as text (string), so it cannot take a number. To show the value as text, put it in a text.",
+    "TSV043 1:17 pow(0, -1) has no result: it divides by zero.",
+  ]);
 });
 
 test("an arithmetic step whose operands are known has no result", () => {
@@ -346,9 +363,4 @@ test("a value that needs more work than the compiler gives is not known, which i
   const list = `let xs = "a".repeat(${KNOWN_VALUE_WORK / 20}).split("")`;
   const counts = diagnostics(`${list}\n${'say chance(xs.count("a"))\n'.repeat(20)}`).length;
   assert.ok(counts > 0 && counts < 20, `${counts} of 20 calls read the list`);
-  // The run still fails on the value.
-  assert.equal(
-    failure(`${DYNAMIC}${text.replace('"a"', 'dynamic("a")')}\nsay toNumber(t + "x")`)?.[0],
-    "TSR058",
-  );
 });

@@ -1,5 +1,7 @@
 // The browser smoke's Stage photos of another aspect (#7137), taking the driver's `cdp`, on a copy of `page-timed` with
 // `PHOTO_ASPECT_FILES` over it: one colour in a portrait and a landscape photo, so that a swap changes the aspect alone.
+// Each is too large to be kept decoded (4 bytes a pixel above 16 MiB, STAGE-MEDIA-AND-TIMERS.md), so it decodes when it
+// shows and the undecoded pass meets it incomplete.
 // The vignette's place and the Stage's aspect are written on their own elements (`usePhotoColour.ts`, `Stage.vue`);
 // written at the top, each swap restyled nearly the whole Playroom.
 import {
@@ -38,8 +40,8 @@ exit
 `;
 export const PHOTO_ASPECT_FILES = {
   "main.tease": SCRIPT,
-  "images/tall.png": solidPng(600, 900, [70, 110, 160]),
-  "images/wide.png": solidPng(900, 600, [70, 110, 160]),
+  "images/tall.png": solidPng(1680, 2520, [70, 110, 160]),
+  "images/wide.png": solidPng(2520, 1680, [70, 110, 160]),
 };
 const IMAGE = "img.stage-media:not([data-stage-preview])";
 // A mark at each change of the Stage image's `src` (the first photo's image comes with its own), with whether the image

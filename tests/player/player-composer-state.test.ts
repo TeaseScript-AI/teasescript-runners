@@ -110,11 +110,10 @@ type Modules = {
     readonly onEpoch: (work: () => void) => () => void;
     readonly terminal: () => SessionTerminal;
     readonly inputSection: () => InputSectionHost | undefined;
-    readonly prepareInput: () => true;
+    readonly prepareInput: () => true | Promise<boolean>;
     readonly publish: (session: PlayerSession) => void;
     readonly unansweredMessage: () => string;
     readonly submitLock: (password: string) => void;
-    readonly nextFrame: () => Promise<void>;
   }) => AnswerSubmission;
   useFormUpdates: (host: {
     readonly composer: ComposerState;
@@ -193,14 +192,14 @@ function browser(context: TestContext) {
     Object.defineProperty(globalThis, name, { configurable: true, value });
 }
 
-/** The painted frame before an answer is sent, which a row may hold to type while the answer is only accepted. */
-function frames() {
+/** The answer's preparation (`prepareInput`), which a row may hold to type while the answer is only accepted. */
+function preparations() {
   let held = false;
   const waiting: (() => void)[] = [];
   return {
     hold: () => void (held = true),
-    next: () =>
-      held ? new Promise<void>((resolve) => void waiting.push(resolve)) : Promise.resolve(),
+    prepare: (): true | Promise<boolean> =>
+      held ? new Promise<void>((resolve) => void waiting.push(resolve)).then(() => true) : true,
     waiting: () => waiting.length,
     release() {
       held = false;
@@ -220,7 +219,7 @@ async function page(context: TestContext, topology: Topology, script: string) {
   serveScripts(script);
   const connections = await topologyConnections(context, topology);
   const connection = connections.first;
-  const frame = frames();
+  const preparation = preparations();
   const drafts = { held: false };
   const scope = effectScope();
   const made = scope.run(() => {
@@ -249,11 +248,10 @@ async function page(context: TestContext, topology: Topology, script: string) {
       onEpoch: player.onEpoch,
       terminal: () => player.terminal.value,
       inputSection: () => player.inputSection,
-      prepareInput: () => true,
+      prepareInput: preparation.prepare,
       publish: (session) => player.update(session),
       unansweredMessage: () => "Nothing answers that.",
       submitLock: (password) => player.lock.submit({ password, timeLockMs: null }),
-      nextFrame: frame.next,
     });
     const forms: FormUpdates = modules.useFormUpdates({
       composer,
@@ -294,7 +292,7 @@ async function page(context: TestContext, topology: Topology, script: string) {
   await player.activate();
   await until(() => player.session.value !== null, "the session", "host");
   await settled();
-  return { ...made, connection, frame, drafts, scope };
+  return { ...made, connection, preparation, drafts, scope };
 }
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -676,8 +674,8 @@ RERUN.rows(
     assert.equal(p.composer.chatText.value, "SENT");
     assert.equal(
       ops(p, "submitComposer").length,
-      0,
-      "the observation refused it before it was sent",
+      1,
+      "sent once, with the observation that ended its action on the host",
     );
     return end();
   },
@@ -801,7 +799,7 @@ RERUN.rows(
     );
     assert.equal(p.composer.tenant.value.kind, "temporal");
     type(p.composer, "2026-11-12");
-    p.frame.hold();
+    p.preparation.hold();
     p.submission.send("input");
     const record = p.submission.pending.value!;
     await until(
@@ -812,7 +810,7 @@ RERUN.rows(
     assert.equal(record.stage, "accepted", "still under way");
     assert.equal(p.composer.chatText.value, "", "no prefill offered");
     type(p.composer, "x");
-    p.frame.release();
+    p.preparation.release();
     await until(() => record.stage === "settled", "the answer settled", "host");
     await until(
       () => p.composer.tenant.value.kind === "chat" && action(p) !== undefined,
@@ -833,7 +831,7 @@ RERUN.rows(
     const p = await page(context, topology, script(BUTTON_BLOCK, 'let name = askText "Name?"'));
     type(p.composer, "SENT");
     due(context);
-    p.frame.hold();
+    p.preparation.hold();
     p.submission.send("input");
     const record = p.submission.pending.value!;
     assert.equal(record.row?.text, "SENT", "the line shows at once");
@@ -845,7 +843,7 @@ RERUN.rows(
       "Enter while an answer is pending sends nothing",
     );
     assert.equal(p.composer.chatText.value, "TAIL", "and the text stays");
-    p.frame.release();
+    p.preparation.release();
     await until(() => record.stage === "settled", "the answer settled", "host");
     assert.equal(p.composer.chatText.value, "SENTTAIL");
     assert.equal(p.submission.consumed.value, null);
@@ -881,11 +879,11 @@ RERUN.rows(
     p.drafts.held = true;
     type(p.composer, "Bea");
     due(context);
-    p.frame.hold();
+    p.preparation.hold();
     p.submission.submitForm();
     assert.equal(p.submission.pending.value?.row?.responseKind, "form");
     await shows(p, "chat", "the chat while the answer is under way");
-    p.frame.release();
+    p.preparation.release();
     await until(() => p.submission.pending.value === null, "refused", "host");
     p.submission.choose(null);
     await shows(p, "form", "the editor again");
@@ -927,13 +925,13 @@ RERUN.rows(
   async (context, topology, end) => {
     const p = await page(context, topology, script(BUTTON_BLOCK, 'let pick = askChoice "A", "B"'));
     due(context);
-    p.frame.hold();
+    p.preparation.hold();
     const optionId = playerRuntimeForeground(p.player.session.value!)!;
     assert.equal(optionId.kind, "choose");
     const original = action(p)!.actionId;
     p.submission.choose(optionId.kind === "choose" ? optionId.options[0]!.id : null);
     assert.equal(p.submission.consumed.value, action(p)!.actionId, "its buttons go at once");
-    p.frame.release();
+    p.preparation.release();
     await until(() => p.submission.pending.value === null, "refused", "host");
     assert.equal(p.submission.consumed.value, null);
     p.submission.choose(null);
@@ -975,13 +973,13 @@ RERUN.rows(
     due(context);
     const original = action(p)!.actionId;
     const popup = playerRuntimeForeground(p.player.session.value!);
-    p.frame.hold();
+    p.preparation.hold();
     p.submission.closePopup();
     assert.equal(p.submission.consumed.value, action(p)!.actionId, "the dialog goes at once");
-    p.frame.release();
+    p.preparation.release();
     await until(() => p.submission.pending.value === null, "refused", "host");
     assert.equal(p.submission.consumed.value, null);
-    assert.equal(ops(p, "closePopup").length, 0);
+    assert.equal(ops(p, "closePopup").length, 1, "sent once, refused after its observation");
     p.submission.choose(null);
     await until(
       () => action(p)?.actionId === original && action(p)?.ui.kind === "popup",
@@ -1392,14 +1390,14 @@ RERUN.rows(
 const URL_BLOCK = 'timer async 60 s {\n  openUrl("https://example.com/block")\n}';
 
 /**
- * Sends `SENT` with its painted frame held, then lets the block's URL take the screen and asks for it at once, as
+ * Sends `SENT` with its preparation held, then lets the block's URL take the screen and asks for it at once, as
  * `RuntimeInteraction`'s watcher does: it waits behind the pending answer. Returns that answer and the tabs opened.
  */
 async function waitBehindAnswer(context: TestContext, p: Page) {
   const opened: string[] = [];
   const open = () => (opened.push("tab"), true);
   p.submission.urlOpener(open);
-  p.frame.hold();
+  p.preparation.hold();
   type(p.composer, "SENT");
   p.submission.send("input");
   const answer = p.submission.pending.value!;
@@ -1439,7 +1437,7 @@ RERUN.rows(
     assert.equal(action(p)?.actionId, waited, "the same number");
     p.submission.openUrl(() => (opened.push("own"), true), true);
     assert.equal(p.submission.pending.value, null, "its own URL is never opened by itself");
-    p.frame.release();
+    p.preparation.release();
     await settled();
     assert.equal(p.submission.pending.value, null);
     assert.deepEqual(opened, []);
@@ -1457,7 +1455,7 @@ RERUN.rows(
     p.scope.stop();
     assert.equal(answer.stage, "settled");
     assert.equal(p.submission.pending.value, null, "nothing admitted");
-    p.frame.release();
+    p.preparation.release();
     await settled();
     assert.equal(p.submission.pending.value, null);
     assert.deepEqual(opened, []);
@@ -1471,7 +1469,7 @@ RERUN.rows(
   async (context, topology, end) => {
     const p = await page(context, topology, script(URL_BLOCK, 'let a = askText "A?"'));
     const { answer, opened } = await waitBehindAnswer(context, p);
-    p.frame.release();
+    p.preparation.release();
     await until(() => answer.stage === "settled", "the answer refused", "host");
     assert.equal(p.composer.chatText.value, "SENT", "undone");
     await until(() => p.submission.pending.value === null, "the URL settled", "host");
@@ -1491,7 +1489,7 @@ RERUN.rows(
     await until(() => answer.stage === "settled", "the answer undone", "host");
     assert.equal(p.composer.chatText.value, "SENT");
     assert.equal(p.submission.pending.value, null, "nothing admitted");
-    p.frame.release();
+    p.preparation.release();
     await settled();
     assert.deepEqual(opened, []);
     return end();
@@ -1591,11 +1589,11 @@ RERUN.rows(
   },
 );
 
-// The notice: an edit, another field and another chat clear it, as its timer does.
+// The notice: an edit, another field and another chat clear it; time alone does not (owner, 2026-12-04).
 
 RERUN.rows(
   "notice clearers",
-  "the notice goes with an edit of the field, another field, another chat, and its timer",
+  "the notice goes with an edit of the field, another field and another chat, and stays while time passes",
   async (context, topology, end) => {
     const otherScript = script('let a = askText "A?"');
     serveScripts(otherScript);
@@ -1626,12 +1624,10 @@ RERUN.rows(
     await p.player.activate();
     await shows(p, "chat", "another chat");
     assert.equal(p.submission.notice.value, "", "another chat clears it");
-    context.mock.timers.enable({ apis: ["setTimeout"] });
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     p.submission.showNotice("shown");
-    context.mock.timers.tick(5_999);
-    assert.equal(p.submission.notice.value, "shown");
-    context.mock.timers.tick(1);
-    assert.equal(p.submission.notice.value, "", "its timer clears it");
+    context.mock.timers.tick(3_600_000);
+    assert.equal(p.submission.notice.value, "shown", "an hour later it still shows");
     context.mock.timers.reset();
     return end();
   },
