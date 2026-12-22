@@ -227,9 +227,9 @@ export function mixed(
 
 /**
  * ADR 0021 1.3, V30 §4 and §16: a list's `+` or a collection's `union` whose right operand's elements are of another
- * type than the left's (`Admission.joinElements`, #1272): an error at the join, a `+=`'s at its right operand, as the
- * current checker gives it. Its fix declares the variable whose start value the joined collection is, with its own
- * start value (#1268), and names the type in words elsewhere (`mixedJoinFix`).
+ * type than the left's (`Admission.joinElements`, #1272): an error at the join, a `+=`'s at its right operand. Its fix
+ * declares the variable whose start value the joined collection is, with its own start value (#1268), and names the
+ * type in words elsewhere (`mixedJoinFix`).
  */
 export function mixedJoin(
   walk: Consumers,
@@ -240,7 +240,7 @@ export function mixedJoin(
   const right = c.arguments[1]!;
   const place = program.place(c.result).kind;
   const compound = place.kind === "value" && place.node === "compound";
-  // (a collection's `union` worded as the current checker words it)
+  // (a collection's `union` has a sentence of its own)
   const united = c.contract.name === "union";
   const start = (walk.pass.definitions.byValue.get(found.value) ?? []).find(
     (d) =>
@@ -432,8 +432,7 @@ function mixedChoice(
   const stored = reachedUnion(walk, c.result);
   if (oneType(read.kinds)) return;
   const answer = read.kinds;
-  // (a list or set option whose elements mix is that literal's error already, as the current checker gives it; what
-  // the answer reaches is still recorded)
+  // (a list or set option whose elements mix is that literal's error already; what the answer reaches is recorded)
   if (stored !== null && !holdsMixed(walk, c.site))
     error(walk, "written-target", c.site, { rule: "mixed-choice", ...stored }, answer);
 }

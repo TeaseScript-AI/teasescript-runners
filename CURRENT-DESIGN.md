@@ -121,8 +121,10 @@ Where the generated route's runtime side lives:
 The compile side of V2 is two parts: the type core (`src/type-inference/core/`, mapped by its `README.md`) and the
 JavaScript generator (`src/compiler/javascript/`, described by its `README.md`). The type core is a constraint-based
 implementation of ADR 0021's type rules and the compiler's one checker (#5692) (`CORE_BACKEND`); a program outside
-the slice it covers gets `TSC014` and no plan. The generator, `generateJavaScript(plan)`, turns the plan a compilation returned and marked,
-that object itself, into an ES module and its table; it reads that plan alone, and its code calls the runtime library's
+the slice it covers gets `TSC014` and no plan. A plan is no proof the other way: some compile errors V30 asks for are
+not given yet ([`ARCHITECTURE.md`](docs/ARCHITECTURE.md), "The switch"). The generator, `generateJavaScript(plan)`,
+turns the plan a compilation returned and marked, that object itself, into an ES module and its table; it reads that
+plan alone, and its code calls the runtime library's
 entries (`src/runtime/entries/`). It admits a closed set of instructions and refuses every other plan by a named reason
 (`refusal.ts`; its README lists what it admits), and its tests state or freeze what each admitted play gives. The
 compiler does not call it; the development server builds each development package with it

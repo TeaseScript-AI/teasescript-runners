@@ -160,8 +160,8 @@ function mayHoldNull(
 /**
  * #1765: whether a value may be null as it is read at its node (at `steps` below it): its type allows null (its contract's items, which a
  * rejected store does not reach) and its items there, narrowed, hold null or an unknown no test guards (a typed host
- * value, #1819; under `!= null` its unknown is guarded). A written copy narrowed by its assignment or a
- * test holds none, as the current checker reads it.
+ * value, #1819; under `!= null` its unknown is guarded). A written copy narrowed by its assignment or a test holds
+ * none.
  */
 export function occurrenceNull(
   admission: Admission,
@@ -181,7 +181,7 @@ export function occurrenceNull(
 
 /**
  * #1765: whether an `otherwise`'s operand may be null at its node: its items there, narrowed as it is read (a written copy
- * narrowed by its assignment or a test never runs its fallback, as the current checker reads it); an operand that is
+ * narrowed by its assignment or a test never runs its fallback); an operand that is
  * itself an `otherwise`, only where its operand and its fallback both may be. Each node's answer once per pass and node
  * (`NARROWED`), an `otherwise` after its operand and fallback, so a chain is walked once.
  */

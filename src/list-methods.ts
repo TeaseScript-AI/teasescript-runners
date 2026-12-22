@@ -371,7 +371,7 @@ function setHasNo(name: string): string {
 /** What `sort()` orders, as the runtime's check and the analysis state it. */
 export const SORT_RULE = "sort() sorts numbers, text, durations, angles, or date and time values";
 
-/** Why a list or set of `kind` has no method `name`, from the compiler and the runtime (`TSR016`). */
+/** Why a list or set of `kind` has no method `name`: the runtime's error (`TSR016`). */
 export function missingListMethodMessage(kind: ListKind, name: string): string {
   const method = listMethod(name);
   if (kind === "set" && method?.notOnSet !== undefined) return method.notOnSet;
@@ -379,8 +379,8 @@ export function missingListMethodMessage(kind: ListKind, name: string): string {
 }
 
 /**
- * Why `name` cannot take `count`, a number, as the elements to take, or `undefined` when it can: a compile error when the
- * compiler can see it, and otherwise the same error (`TSV043`) at runtime.
+ * Why `name` cannot take `count`, a number, as the elements to take, or `undefined` when it can: the runtime's error
+ * (`TSV043`).
  */
 export function countProblem(name: string, count: number): string | undefined {
   return Number.isInteger(count) && count >= 0
@@ -390,7 +390,7 @@ export function countProblem(name: string, count: number): string | undefined {
 
 /**
  * Why an argument of the method `name` does not fit its parameter of `kind`, for a value described as `given`, which is
- * a `set`, a `range`, or another value: from the compiler and the runtime (`TSV043`).
+ * a `set`, a `range`, or another value: the runtime's error (`TSV043`); the type checker words its own.
  */
 export function listArgumentMessage(
   name: string,
@@ -512,7 +512,7 @@ export function listProperty(name: string): ListProperty | undefined {
   return isListProperty(name) ? LIST_PROPERTIES[name] : undefined;
 }
 
-/** Why a list or set of `kind` has no property `name`, from the compiler and the runtime (`TSR017`). */
+/** Why a list or set of `kind` has no property `name`: the runtime's error (`TSR017`); the checker words its own. */
 export function missingListPropertyMessage(kind: ListKind, name: string): string {
   const names = Object.keys(LIST_PROPERTIES);
   return `${kind === "list" ? "Lists" : "Sets"} have no property '${name}'. Use ${names.slice(0, -1).join(", ")}, or ${names.at(-1)}.`;

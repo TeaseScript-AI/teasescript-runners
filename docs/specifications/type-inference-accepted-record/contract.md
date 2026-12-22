@@ -569,16 +569,15 @@ here:
 - a call's value only on the single-site, nonrecursive route, where every call that reaches it carries the proof; a
   written destination keeps its own contract.
 
-A test of a call's result proves no kind (V30 §13: a call is no path), and the route declines a test of an identity
-call's result, which the analysis would read as its argument's ([r4-452](#r4-452)). A null test or a negative test
-proves no kind either. Each leaves the kinds the type test of the path around it proved, filtering them: after
+A test of a call's result proves no kind (V30 §13: a call is no path). A null test or a negative test proves no kind
+either. Each leaves the kinds the type test of the path around it proved, filtering them: after
 `s is number?`, `s != null` removes `null`; on the paths above, so does each such test still holding at a read the
 proof passes on the chain the query walks. On the #4006 transport path a proof decides only where what it carries at
 the read is one family (ADR 0021 rule 2.1) and holds no `null`, and so does a selection's own proof (`a[0]`, `a["k"]`
 under its own test); any other proves nothing. A binding's own read keeps its proof, an optional one included. Two
 families settle no one kind (V30 §12), and a null test the chain misses (an `and`'s earlier operand, a test naming a
 held selector later reassigned its value, #4903; a compound fact, #3977) may leave the value only `null`, which
-settles none. A copy decided by its proof still refuses a later store of a value a null test makes `null` (#4917).
+settles none.
 A copied written domain keeps ADR 0021 rule 1.3; a copy of an unwritten place that inherits one takes the one scalar
 kind its own read's test gives where the domain admits it, before a union's member, at the read itself, a record
 literal's named cell and an element through its path; a proof carried to that read along copies decides nothing
@@ -650,6 +649,8 @@ unchecked.
 rulings of 2026-11-23; the
 receiving decision, #4006's design report 53475 with rulings 54759 and 55271 (2026-11-30); the inherited copy, #4136's
 decisions 64697 and 64723 (2026-12-02).
+
+**Changed by [r4-520](#r4-520)** for a test of an identity call's result: the route no longer declines it.
 
 ### r4-463
 
@@ -1257,14 +1258,20 @@ holds no such copy, and outside a function body it has one type on every run (#5
 77540; round 77865, design round 77932, decision 77937), on #5691's rule; #5780 (page 78865, look 78966, decision
 78977), 2026-12-06.
 
-**Bounded by:** at a lift, an add to a copy, written or not, a parameter, a host value or a receiver captured by a
-function, and an `addAll` of a value that is no list, stay refused (#3706); so do an add of a typed parse or a load and one whose
-argument holds a form with no complete operand row (#5771), and an add with an inferred element type if the type holds
-a list, set or dict at any depth, or if the add stands inside a function body (#5780; one type over all calls, #2768);
-and an add to a receiver written as bare `list`, `set`, `list?` or `set?` (#5835).
+**Bounded by:** at a lift, an `addAll` of a value that is no list stays refused (#3706); so do an add whose argument
+holds a typed parse, a load or a form with no complete operand row (#5771), an add to a receiver written as bare `list`,
+`set`, `list?` or `set?` (#5835), and, unless [r4-513](#r4-513) proves the check from every item, an add with an
+inferred element type that holds a list, set or dict at any depth (#5822) or that the analysis does not settle over all
+calls (#2768).
 
 **Changed by [r4-499](#r4-499)** for a copy: an add to one whose element the analysis settles over all its writes passes
 the receiver gate; its check's publication may still refuse.
+
+**Changed by [r4-495](#r4-495), [r4-497](#r4-497), [r4-498](#r4-498), [r4-513](#r4-513), [r4-516](#r4-516) and
+[r4-526](#r4-526)**, each within its own rule: these no longer refuse an add in a function body, also where the function
+captures the receiver (r4-495, r4-497), an add whose whole argument is one load (r4-498), an add to an inferred element
+of different types in different calls, nested collections included (r4-513), an add to a parameter or another name with
+a written type (r4-516), and an add to a host global (r4-526).
 
 ### r4-496
 

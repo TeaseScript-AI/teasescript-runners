@@ -31,8 +31,10 @@ of `src/ast.ts`, with the parser's diagnostics.
   Parser-only recognition is in `src/parser/asks.ts`.
 - **Imports:** only top-level modules of `src/`, such as the AST, tokens, diagnostics, `src/language-facts.ts`,
   `src/static-number.ts` and `src/parse-continuation.ts`. A grammar routine suspends at a child parse
-  (`src/parse-continuation.ts`), so source nesting grows a heap stack, not the native one. It imports no compiler,
-  plan or runtime code directly, and not the constant evaluator, `src/static-evaluation.ts` (`check:imports`, B6).
+  (`src/parse-continuation.ts`), so source nesting grows a heap stack, not the native one, but where a routine calls
+  `parseExpression` or `parseRequiredExpression`: each starts a run of its own, so a block in such a value, as in
+  `let b = showPermanentButton "x" { … }` or a timer, nests on the native stack. It imports no compiler, plan or
+  runtime code directly, and not the constant evaluator, `src/static-evaluation.ts` (`check:imports`, B6).
 
 **Who changes it:** the compiler coordinator (`docs/ORCHESTRATION.md`, "Repository ownership"). A grammar change also
 breaks the language and editor tooling (`src/language-tooling.ts`, `src/language-tooling/`, `src/editor/`), which the

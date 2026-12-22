@@ -62,8 +62,8 @@ export function plural(kinds: readonly ItemTag[]): string {
 }
 
 /**
- * Kinds as a written type (V30 §13), as the current checker writes one: `integer`, `integer | string`, `integer?`;
- * `null` where a list, set or dict among them has no written element type.
+ * Kinds as a written type (V30 §13): `integer`, `integer | string`, `integer?`; `null` where a list, set or dict among
+ * them has no written element type.
  */
 export function typeText(kinds: readonly ItemTag[]): string | null {
   const found = named(kinds);

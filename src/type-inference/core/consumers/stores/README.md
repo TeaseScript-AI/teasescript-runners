@@ -15,5 +15,5 @@ It asks admission for each decision (`Admission.decide`; its own `decide` charge
 
 Rules: ADR 0021 rules 1.1 and 1.3; V30 §11, §13 and §19;
 [`admission.md#r4-154`](../../../../../docs/specifications/type-inference-accepted-record/admission.md#r4-154);
-[`stops-and-finishing.md#r4-180`](../../../../../docs/specifications/type-inference-accepted-record/stops-and-finishing.md#r4-180) and
-[`stops-and-finishing.md#r4-183`](../../../../../docs/specifications/type-inference-accepted-record/stops-and-finishing.md#r4-183).
+[`stops-and-finishing.md#r4-459`](../../../../../docs/specifications/type-inference-accepted-record/stops-and-finishing.md#r4-459),
+a limit refuses the whole analysis, which supersedes r4-180 and r4-183 on a stopped decision.

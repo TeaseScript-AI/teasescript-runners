@@ -1,6 +1,7 @@
 /**
- * The values that `${...}` and `join()` show as text, and the messages for one they cannot show, which the type checker
- * and the runtime both give. A value is named by its kind (`VALUE_KINDS`), which both know alike.
+ * The values that `${...}` and `join()` show as text, and the messages for one they cannot show, by its kind
+ * (`VALUE_KINDS`). Only the runtime gives `interpolatedDictMessage`, `interpolationMessage` and `joinElementMessage`;
+ * the type checker and the runtime both give the others.
  */
 
 import { VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";

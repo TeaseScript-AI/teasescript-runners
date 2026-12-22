@@ -1,7 +1,7 @@
 /**
  * A value that exists only in the current session, a speaker, a camera view, a permanent button, or a timer, media, or
- * message handle (`hasIdentity`), cannot be saved, also inside a list, set, dict, or object (V30 §25). The type checker
- * and the runtime give one message.
+ * message handle (`hasIdentity`), cannot be saved, also inside a list, set, dict, or object (V30 §25). The message is
+ * the runtime's; the type checker words its own.
  */
 
 import { thisValue, VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";

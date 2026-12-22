@@ -202,7 +202,7 @@ function sourced(walk: Consumers, value: PlaceId, written: boolean): boolean {
 
 /**
  * The kinds at a read, `rest` below it: its known items', and its contract's (a written type) below the read, or at it
- * for an unknown, as today's checker types a read by its value and a list's elements by their written type; `open`, an
+ * for an unknown, so a read is typed by its value and a list's elements by their written type; `open`, an
  * unknown with no contract naming kinds, or a stop left one unsettled; `borrowed` where an unknown or a kind its items
  * lack comes from the contract; `guarded`, an item restored under a test (of its path, another or a copied source).
  */
