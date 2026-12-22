@@ -21,7 +21,6 @@ import {
   redactingOutput,
   withoutToken,
 } from "./forge.mjs";
-import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
 import {
   BUDGET_MINUTES,
@@ -55,8 +54,6 @@ const RUN = "node tools/issues/pull-request.mjs";
 // minutes, so that it never goes cold); how often it reads the pull request; how long reads may fail in a row
 const LANDED_MINUTES = 55;
 const LANDED_POLL_MS = 30_000;
-// A read though the forge told of nothing: it sends each delivery once, and one can be lost.
-const LANDED_LOOK_MS = 10 * 60_000;
 const LANDED_UNREAD_MS = 5 * 60_000;
 const USAGE = `usage:
   ${RUN} open --head BRANCH --title TITLE --body-file FILE|- [--base BRANCH]
@@ -150,8 +147,7 @@ edit      replace its title, keeping a draft a draft, or making a ready one a dr
 comments  list its comments and reviews, oldest first, each with its number, author and first line, then, when there
           is any, a last line naming how to read one whole: node tools/issues/read-issue.mjs '#N' --id ID, ID a
           comment's number or the C of a review's "at #issuecomment-C"
-landed    wait until it is merged or closed, asleep until the forge tells of it (where nothing does, reading it every
-          30 s), for at most --minutes (by default and at most
+landed    wait until it is merged or closed, reading it every 30 s, for at most --minutes (by default and at most
           ${LANDED_MINUTES}); then print one line and exit 0 landed (merged itself, or closed with integration.mjs's
           "Landed in #M as <commit>"), 1 closed without landing, at the second answer in a row that finds it so
           (ready and rerun close and reopen it), or 4 when its reads failed for 5 minutes in a row (an answer ends
@@ -815,7 +811,6 @@ export async function run({
     turnAs = place;
     return undefined;
   };
-  let events;
   try {
     if (command === "landed") {
       const bound = now() + minutes * 60_000;
@@ -862,7 +857,6 @@ export async function run({
       };
       let unreadSince = null;
       let unreadError = "";
-      events = pullEvents(env, number);
       for (;;) {
         const started = now();
         let found;
@@ -894,10 +888,7 @@ export async function run({
         if (now() < bound) {
           const unreadLeft =
             unreadSince === null ? Infinity : unreadSince + LANDED_UNREAD_MS - now();
-          // (a closed answer and a failed read are read again soon, whatever the forge tells)
-          if (events?.listens() && last === "open" && unreadSince === null)
-            await events.told(Math.max(0, Math.min(LANDED_LOOK_MS, bound - now())));
-          else await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
+          await sleep(Math.max(0, Math.min(LANDED_POLL_MS, bound - now(), unreadLeft)));
         }
         // (no read at the bound itself, which would be cut off before the forge could answer)
         if (now() >= bound) {
@@ -1216,8 +1207,6 @@ export async function run({
   } catch (error) {
     stderr.write(`${error instanceof ForgeError ? error.message : error.stack}\n${stopped}`);
     return command === "touching" ? 2 : 1;
-  } finally {
-    events?.close();
   }
 }
 

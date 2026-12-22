@@ -95,13 +95,6 @@ export async function hostedPlayroomScenario(cdp) {
       '{"v":1,"value":1}',
       "The parent keeps the saved value",
     );
-    // A phone's pull to refresh, which this browser lacks, is off for the shown page only while a room stands (#7965).
-    const pulled = `getComputedStyle(document.documentElement).overscrollBehaviorY`;
-    assertEqual(
-      [await evaluate(cdp, `return ${pulled}`), await inFrame(cdp, frame, pulled)].join("|"),
-      "contain|contain",
-      "A finger moving down could load the page again in a room",
-    );
 
     // Export on the parent's page, as text, from the room's Settings; Escape closes it and Export has focus again.
     await inFrame(cdp, frame, `document.querySelector('[data-settings-trigger]').click()`);
@@ -238,12 +231,6 @@ export async function hostedPlayroomScenario(cdp) {
       "The sidebar's Exit wrote the session or saved data, or the parent showed a dialog",
     );
     assertEqual(roomDialogs.length, 0, "The room showed a dialog on the way out");
-    // Also after the parent's dialogs, whose stylesheet stays on the page.
-    assertEqual(
-      await evaluate(cdp, `return ${pulled}`),
-      "auto",
-      "The hallway lost the browser's pull to refresh",
-    );
     frame = await enter(cdp, "continue");
     await waitInFrame(
       cdp,

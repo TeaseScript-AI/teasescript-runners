@@ -314,6 +314,44 @@ test("a computed prefill today's checker refuses: today's error where every valu
       ],
       { refused: NOT_TAKEN, at: "prefill: «s»" },
     ],
+    // (arithmetic on `askText`, and known blank text)
+    [
+      'let t = "A"\nlet r = askText("q", prefill: t + "x")',
+      [
+        tsv039(
+          't + "x"',
+          "The prefill of askText must be text, not text (string). Write it as text with interpolation: 'prefill: \"${...}\"'.",
+        ),
+      ],
+      { refused: NOT_TAKEN, at: 't + "x"' },
+    ],
+    // (arithmetic on text by its form: a sign, an operator other than `+`)
+    ...(
+      [
+        ["-t", "'-' cannot combine text (string) and a value."],
+        ["t * 2", "'*' cannot combine text (string) and a whole number (integer)."],
+      ] as const
+    ).map(([prefill, sentence]): PrefillRow => [
+      `let t = "a"\nlet r = askText("q", prefill: ${prefill})`,
+      [
+        ["error", "TSV043", prefill, sentence],
+        tsv039(
+          prefill,
+          "The prefill of askText must be text. Write it as text with interpolation: 'prefill: \"${...}\"'.",
+        ),
+      ],
+      { refused: NOT_TAKEN, at: prefill },
+    ]),
+    [
+      'let r = askText("q", prefill: "${"  "}")',
+      [
+        tsv039(
+          '"${"  "}"',
+          "The prefill of askText must contain a non-whitespace character. Remove 'prefill:' to start with an empty field.",
+        ),
+      ],
+      { refused: NOT_TAKEN, at: '"${"  "}"' },
+    ],
     // (a known whole number past the safe range, computed or signed: the lowering would put it into the request)
     ...["9007199254740991 + 1", "-9007199254740993"].map((prefill): PrefillRow => [
       `let r = askInteger("q", prefill: ${prefill})`,

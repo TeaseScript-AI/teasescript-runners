@@ -186,7 +186,7 @@ export function eventEdges(
   let gotoTargets = false;
   let callExcluded: number | null = null;
   instructions.forEach((instruction, index) => {
-    if (blockStartAfter(instructions, index, waits) === "boundary")
+    if (blockStartAfter(instruction, index, waits) === "boundary")
       boundaries.set(index, add("boundary", beforePlace(index + 1)));
     if (settlesByTime(instruction)) awaits.set(index, add("await", startedPlace(index)));
     if (!instructionExpressions(instruction).some(emits)) return;

@@ -677,10 +677,10 @@ function compared(step: Capture) {
 }
 
 /*
- * The interpreter's steps at `847d5b028a`. Use the recorder in each file's `provenance` and certify the staged bytes
- * against the reference (its README). Never record generated code's run. Never edit by hand, but for the fields a decided
- * change of behaviour moves, each named in the record (`corrected`). After a rebase, recertify every case that reads a
- * file changed on main. A reader or format change requires recertifying every case and the codec forms.
+ * The interpreter's steps at `847d5b028a`. Use the recorder in each file's `provenance` and certify the staged
+ * bytes against the reference (its README). Never edit by hand or record generated code's run.
+ * After a rebase, recertify every case that reads a file changed on main. A reader or format change requires
+ * recertifying every case and the codec forms.
  */
 const RECORDS = "tests/bridge/expected/player-bridge-generated";
 

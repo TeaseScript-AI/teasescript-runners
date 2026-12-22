@@ -141,8 +141,6 @@ class SpeakerFlow {
   #declared = 0n;
   /** The instructions that store each `speaker.property`, and the copies of the player profile, in order. */
   readonly #storesOf = new Map<string, number[]>();
-  /** The place of each property store's target (`placeKey`), by its instruction: a compound store's read is there too. */
-  readonly #storeTargets = new Map<number, string>();
   readonly #copies: number[] = [];
   readonly #reads = new Map<number, Read[]>();
   /** The parameters each call supplies, as a bit per parameter index. */
@@ -213,9 +211,7 @@ class SpeakerFlow {
       const file = this.#flow.fileOf(index);
       let stores = 0n;
       if (instruction.kind === "assign" && instruction.target.kind === "property") {
-        const target = placeKey(file, instruction.target.span);
-        const store = this.#input.stores.get(target);
-        if (store !== undefined) this.#storeTargets.set(index, target);
+        const store = this.#input.stores.get(placeKey(file, instruction.target.span));
         // (one through a receiver treated as possibly any speaker may give each speaker the property, but is no
         // speaker's own assignment for the message to name)
         if (store !== undefined)
@@ -809,13 +805,13 @@ class SpeakerFlow {
         }
       }
     }
-    for (const [key, { info, node, file, runs, given }] of reads)
+    for (const { info, node, file, runs, given } of reads.values())
       if (runs && !given)
         result[file]!.push(
           createDiagnostic(
             DiagnosticSeverity.Error,
             "TSV043",
-            this.#tooEarly(info, node, file, key),
+            this.#tooEarly(info, node, file),
             info.span,
           ),
         );
@@ -937,24 +933,18 @@ class SpeakerFlow {
   /**
    * The message for a read that no way to it gives a source of the property first. Where a store exists, it names one:
    * a copy of the player profile for a person field of the player, else an assignment of a source, preferring one that
-   * runs, and says whether it comes later, runs only on a way that does not reach the read, or never runs. A compound
-   * store's own store, whose target is the read's place `at`, never names itself: it gives the read no value (#2819).
+   * runs, and says whether it comes later, runs only on a way that does not reach the read, or never runs.
    */
-  #tooEarly(read: SpeakerFlowRead, node: number, file: number, at: string): string {
+  #tooEarly(read: SpeakerFlowRead, node: number, file: number): string {
     const { speaker, name, field, sources } = read;
     const copy = speaker === PLAYER && PERSON_FIELDS.has(name) && this.#copies.length > 0;
-    const stores = (source: string) => this.#storesOf.get(`${speaker}.${source}`) ?? [];
-    const own = (index: number) => this.#storeTargets.get(index) === at;
-    const compound = !copy && sources.some((source) => stores(source).some(own));
-    const key = JSON.stringify([speaker, copy, sources, compound ? at : null]);
+    const key = JSON.stringify([speaker, copy, sources]);
     let store = this.#named.get(key);
     if (store === undefined) {
       const candidates = copy
         ? this.#copies.map((index) => ({ source: null, index }))
         : sources.flatMap((source) =>
-            stores(source)
-              .filter((index) => !own(index))
-              .map((index) => ({ source, index })),
+            (this.#storesOf.get(`${speaker}.${source}`) ?? []).map((index) => ({ source, index })),
           );
       const runs = (index: number): boolean => (this.#may[index] ?? null) !== null;
       candidates.sort(

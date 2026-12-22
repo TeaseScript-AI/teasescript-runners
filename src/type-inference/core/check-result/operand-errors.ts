@@ -26,13 +26,13 @@ import {
   valueKindOfType,
 } from "../../../static-types.js";
 import { describeKind, describeValue } from "../../../static-types/type-names.js";
+import { writtenTagProblems } from "../../../tags.js";
 import { textOperandMessage } from "../../../text-operand-rules.js";
 import type { SourceSite } from "../../graph.js";
 import type { ValueKind } from "../../../values/value-kinds.js";
 import type { Answers } from "../answers.js";
 import type { Item } from "../items.js";
 import { typeOfKinds } from "../contract-descriptors.js";
-import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
 import type { CoreCode } from "../result.js";
 import { SHOWS } from "../slice-builtins.js";
@@ -43,15 +43,16 @@ import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 /*
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
  * (`ASK_POSITIONS`), an import or a tag query's list each of whose kinds fails at its position, for every value or by
- * its type (ADR 0021 rules 1.8, 1.10: `fails`), in `ARGUMENT_KIND_RULES`' sentence where it has one, and the values its
- * own rule refuses where the call shows them (`argument-values.ts`).
+ * its type (ADR 0021 rules 1.8, 1.10: `fails`), in `ARGUMENT_KIND_RULES`' sentence where it has one, and a written tag
+ * that is none or gives a tag two numbers (V30 §41).
  */
 
-/** An operand's error: its code, its sentence and its site. */
+/** An operand's error: its code, its sentence and its site; `typed` where its kinds fail, not a written tag. */
 interface OperandError {
   readonly code: CoreCode;
   readonly message: string;
   readonly site: SourceSite;
+  readonly typed?: true;
 }
 
 /** The asks' positions that give an error: each prefill the table holds, and `askBooleans`' and `askForm`'s rules. */
@@ -73,21 +74,18 @@ const ERRORS = new WeakMap<Answers, ReadonlyMap<Expression, readonly OperandErro
 
 /**
  * The errors of each operand of the program's calls, asks, imports and tag queries that this module gives, by the
- * operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`, the values
- * the source shows.
+ * operand; `types`, the facts' type of each expression, asked only where an operand fails.
  */
 export function operandErrors(
   answers: Answers,
   index: SliceIndex,
   types: () => (expression: Expression) => StaticType,
-  shown: () => WrittenValue,
 ): ReadonlyMap<Expression, readonly OperandError[]> {
   let found = ERRORS.get(answers);
   if (found !== undefined) return found;
   const errors = new Map<Expression, readonly OperandError[]>();
   let typeOf: ((expression: Expression) => StaticType) | null = null;
   const typed = (): ((expression: Expression) => StaticType) => (typeOf ??= types());
-  const written = shown();
   const sites = diagnosticSites(answers);
   const imports = index.commands.filter((node) => node.kind === "importTextExpression");
   for (const node of [...index.calls, ...index.asks, ...index.tagQueries, ...imports]) {
@@ -103,9 +101,14 @@ export function operandErrors(
       if (node.kind === "tagQueryExpression" && position !== "list") continue;
       // (one problem, one diagnostic: an operand the analysis has an error starting in keeps its refusal)
       if (sites.erredStartingWithin(index.site(operand))) continue;
+      const tags = position === "takePhoto.tags" ? writtenTagErrors(index, operand) : null;
+      if (tags !== null) {
+        errors.set(operand, tags);
+        continue;
+      }
       const label = labelTextError(answers, index, position, operand);
       if (label !== null) {
-        errors.set(operand, [label]);
+        errors.set(operand, [{ ...label, typed: true }]);
         continue;
       }
       // (a conversion's value by its class, with the items of the kinds that reach it; any other by the base's rule)
@@ -119,17 +122,10 @@ export function operandErrors(
           : classed.class === "fails"
             ? classed.items
             : null;
-      if (items === null) {
-        const problems = argumentValueProblems(node, position, operand, written);
-        if (problems.length > 0)
-          errors.set(
-            operand,
-            problems.map(({ code, message, at }) => ({ code, message, site: index.site(at) })),
-          );
-        continue;
-      }
+      if (items === null) continue;
       const error = described(answers, index, node, position, operand, items, typed());
-      if (error !== null) errors.set(operand, [{ ...error, site: index.site(operand) }]);
+      if (error !== null)
+        errors.set(operand, [{ ...error, site: index.site(operand), typed: true }]);
     }
   }
   ERRORS.set(answers, (found = errors));
@@ -150,6 +146,27 @@ function givesDefault(call: CallExpression, position: string): boolean {
     position === `${callee}.default` ||
     (position === `${callee}.${CONVERSIONS[callee].parameter}` && conversionDefaulted(call))
   );
+}
+
+/**
+ * The errors of a tag list written in place whose every element is text written without interpolation, where one is
+ * no tag or gives a tag a second number (V30 §41: "a compile error where the compiler can prove it"); else `null`.
+ */
+function writtenTagErrors(index: SliceIndex, operand: Expression): OperandError[] | null {
+  const list = unwrap(operand);
+  if (
+    list.kind !== "listLiteral" ||
+    !list.elements.every(
+      (element) =>
+        element.kind === "stringLiteral" &&
+        element.parts.every((part) => part.kind === "stringText"),
+    )
+  )
+    return null;
+  const problems = writtenTagProblems(list.elements);
+  return problems.length === 0
+    ? null
+    : problems.map(({ element, code, message }) => ({ code, message, site: index.site(element) }));
 }
 
 /** The present items of an operand or its elements where each is definite, known and not brought by a call, else `null`. */

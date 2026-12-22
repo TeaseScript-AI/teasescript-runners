@@ -73,8 +73,6 @@ save points + 5 as "punishmentPoints", teaseId: "019a…"
 
 - `load` with `teaseId:` reads every key of another Tease of the same player; no sharing is needed. For a Tease or key
   that does not exist, it returns its `default:`, as `load` does for an absent key (O §2).
-- A photo reference that `load` with `teaseId:` gives can be shown in the running Tease: "look which photo the other
-  mistress sent me" can be part of a story (owner, 2026-12-04, 70129 on #5456).
 - `save` with `teaseId:` writes a key that is writable for the running Tease (decision 3; O §2). Writing includes
   removing: `save null as "punishmentPoints", teaseId: "019a…"` removes such a key (59242 point 11). `delete` takes no
   `teaseId:` (64036 point 3).

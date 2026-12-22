@@ -5,7 +5,6 @@ import { knownVisibleText, staticVisibleText, type KnownValue } from "./static-e
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import { rejectedColorTag } from "./message-markup.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
-import { speakerStoreTarget } from "./project-globals.js";
 import { messageText } from "./runtime/values/text-length.js";
 import { quotedText } from "./runtime/values/value-text.js";
 import { shownChoice } from "./runtime/values/value-types.js";
@@ -144,9 +143,9 @@ function storedColors(
   speakers: ReadonlySet<string>,
   known: Known,
 ): readonly Diagnostic[] {
-  const { value } = store;
-  const target = speakerStoreTarget(store, speakers);
-  if (store.operator !== "=" || target === null) return [];
+  const { target, value } = store;
+  if (store.operator !== "=" || target.kind !== "propertyAccessExpression") return [];
+  if (target.object.kind !== "identifier" || !speakers.has(target.object.name)) return [];
   const field = target.property.name;
   if (field === "color") return presentationPropertyDiagnostics(field, value, known);
   let options = value;

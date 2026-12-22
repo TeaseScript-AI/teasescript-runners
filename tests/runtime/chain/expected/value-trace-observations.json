@@ -1245,6 +1245,19 @@
   "storage": [],
   "variables": [["rows",7]]
 }},
+"today 6: a receiver kept for the rest of its statement is explained by the value it selects": {"mode": "run", "label": "operation 1", "observation": {
+  "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":2,"firstRecord":1,"lastRecord":2,"nextRecord":3,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
+  "records": [
+    {"id":1,"epoch":1,"kind":"declaration","target":"rows","location":{"path":"main.tease","line":1,"column":1,"endLine":1,"endColumn":75},"sceneTimeMs":0,"preview":"[{ random: [[0]] }, [[[2]], [[3]]]]","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"rows"},"control":null},
+    {"id":2,"epoch":1,"kind":"mutation","target":"rows","location":{"path":"main.tease","line":5,"column":25,"endLine":5,"endColumn":43},"sceneTimeMs":0,"preview":"[[[[2]], [[3]]]]","previewTruncated":false,"dependencies":[{"id":1,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"rows"},"control":null}
+  ],
+  "outputs": [],
+  "recent": [],
+  "image": null,
+  "byEvent": [[1,null]],
+  "storage": [],
+  "variables": [["rows",2]]
+}},
 "today 7: interpolation selection and shuffle record the draws that chose the text": {"mode": "run", "label": "operation 1", "observation": {
   "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":8,"firstRecord":1,"lastRecord":8,"nextRecord":9,"truncated":false,"draws":4,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
   "records": [
@@ -1634,6 +1647,36 @@
   "byEvent": [[1,12],[2,null],[3,null],[4,null],[5,18],[6,null]],
   "storage": [],
   "variables": [["nickname",4],["saved",8],["first",9],["second",10],["asked",14]]
+}},
+"today 24: a rejected say inside a branch leaves no decision behind": {"mode": "run", "label": "operation 1", "observation": {
+  "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":4,"firstRecord":1,"lastRecord":4,"nextRecord":5,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
+  "records": [
+    {"id":1,"epoch":1,"kind":"argument","target":"value","location":{"path":"main.tease","line":4,"column":12,"endLine":4,"endColumn":25},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":"value","defaulted":false},"variable":null,"control":null},
+    {"id":2,"epoch":1,"kind":"parameter","target":"value","location":{"path":"main.tease","line":1,"column":18,"endLine":1,"endColumn":23},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":1,"retained":true}],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":"value","defaulted":false},"variable":{"scope":"s1","name":"value"},"control":null},
+    {"id":3,"epoch":1,"kind":"return","target":null,"location":{"path":"main.tease","line":2,"column":5,"endLine":2,"endColumn":17},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":2,"retained":true}],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":null,"defaulted":false},"variable":null,"control":null},
+    {"id":4,"epoch":1,"kind":"declaration","target":"pace","location":{"path":"main.tease","line":4,"column":1,"endLine":4,"endColumn":25},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":3,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s2","name":"pace"},"control":null}
+  ],
+  "outputs": [],
+  "recent": [],
+  "image": null,
+  "byEvent": [[1,null]],
+  "storage": [],
+  "variables": [["pace",4]]
+}},
+"today 25: a rejected say leaves no output, draw, or link behind": {"mode": "run", "label": "operation 1", "observation": {
+  "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":4,"firstRecord":1,"lastRecord":4,"nextRecord":5,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
+  "records": [
+    {"id":1,"epoch":1,"kind":"argument","target":"value","location":{"path":"main.tease","line":4,"column":12,"endLine":4,"endColumn":25},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":"value","defaulted":false},"variable":null,"control":null},
+    {"id":2,"epoch":1,"kind":"parameter","target":"value","location":{"path":"main.tease","line":1,"column":18,"endLine":1,"endColumn":23},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":1,"retained":true}],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":"value","defaulted":false},"variable":{"scope":"s1","name":"value"},"control":null},
+    {"id":3,"epoch":1,"kind":"return","target":null,"location":{"path":"main.tease","line":2,"column":5,"endLine":2,"endColumn":17},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":2,"retained":true}],"omittedDependencies":0,"detail":{"kind":"call","functionName":"dynamic","parameter":null,"defaulted":false},"variable":null,"control":null},
+    {"id":4,"epoch":1,"kind":"declaration","target":"pace","location":{"path":"main.tease","line":4,"column":1,"endLine":4,"endColumn":25},"sceneTimeMs":0,"preview":"-1 second","previewTruncated":false,"dependencies":[{"id":3,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s2","name":"pace"},"control":null}
+  ],
+  "outputs": [],
+  "recent": [],
+  "image": null,
+  "byEvent": [[1,null]],
+  "storage": [],
+  "variables": [["pace",4]]
 }},
 "today 26: a message's text is state of its message: aliases share it, an append builds on it, a replacement does not": {"mode": "run", "label": "operation 1", "observation": {
   "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":11,"firstRecord":1,"lastRecord":11,"nextRecord":12,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},

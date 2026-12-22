@@ -8,7 +8,6 @@ import {
   keepText,
   READ_DEPTH_LIMIT,
   type WorkLedger,
-  workRecord,
 } from "./budget.js";
 import {
   activeFlowCheck,
@@ -505,7 +504,7 @@ export class Solver {
         names: readonly string[],
       ) => { readonly names: readonly string[]; readonly packet: unknown } | null)
     | null = null;
-  readonly #units: DemandWork[] | null = workRecord();
+  readonly #units: DemandWork[] = [];
   #counter = 0;
   #running = false;
   /** The ledger's total past which the running demand stops (`demand`), or `null`. */
@@ -805,8 +804,8 @@ export class Solver {
     return this.#running;
   }
 
-  /** The finished demands with the work each cost, in the order they finished; `null` outside `withWorkRecords`. */
-  public demandWork(): readonly DemandWork[] | null {
+  /** The finished demands with the work each cost, in the order they finished. */
+  public demandWork(): readonly DemandWork[] {
     return this.#units;
   }
 
@@ -1094,7 +1093,7 @@ export class Solver {
       this.#active.delete(node.demand.key);
       this.#finished(node);
       if (this.#forgettable.has(node.demand.key)) this.#keepReader(parent, node.demand.key);
-      this.#units?.push({ key: node.demand.key, units: this.#work.total - frame.started });
+      this.#units.push({ key: node.demand.key, units: this.#work.total - frame.started });
       parent.pending = node.value;
       return;
     }
@@ -1295,7 +1294,7 @@ export class Solver {
     const closing = solving.closing.node!;
     if (this.#forgettable.has(closing.demand.key))
       this.#keepReader(this.#frames.at(-1), closing.demand.key);
-    this.#units?.push({
+    this.#units.push({
       key: closing.demand.key,
       units: this.#work.total - solving.closing.started,
     });

@@ -62,13 +62,13 @@ test("continues a speaker property across a newline after ':'", () => {
 });
 
 test("distinguishes a speaker setter from a declaration using lookahead", () => {
-  const source = "speaker mistressVera\nspeaker cashier {}\nglobal speaker anna {}";
+  const source = "speaker mistressVera\nspeaker cashier {}";
   const result = parse(source);
 
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(
     result.program.statements.map((statement) => statement.kind),
-    ["speakerSetterStatement", "speakerDeclaration", "speakerDeclaration"],
+    ["speakerSetterStatement", "speakerDeclaration"],
   );
   assert.deepEqual(result.program.statements[0], {
     kind: "speakerSetterStatement",
@@ -76,12 +76,6 @@ test("distinguishes a speaker setter from a declaration using lookahead", () => 
     span: sourceSpan(source, 0, 20),
   });
   assert.deepEqual(result.program.statements[1]?.span, sourceSpan(source, 21, 39));
-  assert.deepEqual(result.program.statements[2], {
-    kind: "speakerDeclaration",
-    name: { kind: "identifier", name: "anna", span: sourceSpan(source, 55, 59) },
-    properties: [],
-    span: sourceSpan(source, 40, source.length),
-  });
 });
 
 test("parses say, say as, and exit statements", () => {

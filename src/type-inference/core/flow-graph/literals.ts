@@ -102,8 +102,8 @@ export function literalCollectionRounds(iterable: Expression): LiteralRounds {
 }
 
 /**
- * A literal list, set or dict of one element or entry, or a range of one number: equal bounds when inclusive, one apart
- * when exclusive. Bounds the run refuses, a fraction or past the whole numbers it counts, stop it before a round.
+ * A literal list, set or dict of one element or entry, or a range of one whole number: safe integer bounds, equal when
+ * inclusive, one apart when exclusive.
  */
 function isSingleLiteral(iterable: Expression): boolean {
   const node = unwrapParentheses(iterable);
@@ -113,5 +113,6 @@ function isSingleLiteral(iterable: Expression): boolean {
   const start = staticNumber(node.start);
   const end = staticNumber(node.end);
   if (start === undefined || end === undefined) return false;
-  return end - start === (node.inclusive ? 0 : 1);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return false;
+  return node.inclusive ? end === start : end === start + 1;
 }

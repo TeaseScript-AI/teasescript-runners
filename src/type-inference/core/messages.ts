@@ -574,9 +574,7 @@ export function staticCode(rule: StaticRule): CoreCode {
       return rule.code;
     case "media":
       return "TSV036";
-    case "from-path":
-    case "from-list":
-    case "from-transfer":
+    case "query-from":
       return "TST006";
     case "empty-pick":
       return "TST002";
@@ -625,13 +623,12 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     }
     case "calendar-offset":
       return localCalendarOffsetMessage(rule.target, rule.duration);
-    case "from-path":
-      return `from: '${rule.pattern}' is not a package file path or glob: ${rule.problem}.`;
-    case "from-list":
-    case "from-transfer":
-      return rule.reason === "no file"
-        ? `from: '${rule.pattern}' matches no file of the project.`
-        : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
+    case "query-from":
+      return rule.reason === "malformed"
+        ? `from: '${rule.pattern}' is not a package file path or glob: ${rule.problem}.`
+        : rule.reason === "no file"
+          ? `from: '${rule.pattern}' matches no file of the project.`
+          : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
     case "empty-pick":
       return rule.none
         ? "The package has no images to pick from."

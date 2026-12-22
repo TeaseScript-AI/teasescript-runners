@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"8ca8aa25a0cd7f2c6afeaab5cd064a0145636fcc","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a property store through a prepared reference stores a copy, as today's": [
 {"source": "let o = { x: 1 }\no.x = hostValue\nsay o, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2}}, "ending": "halted", "operations": [
@@ -23,18 +23,6 @@
 "failure": {"code":"TSR058","message":"Property 'o.x' holds a whole number (integer), so it cannot take text (string) \"text\".","path":"main.tease","span":{"start":{"offset":23,"line":1,"column":6},"end":{"offset":32,"line":1,"column":15}}}
 }}
 ], "variables": [{"name":"o","value":{"kind":"object","properties":[{"name":"x","value":1}]}}]}
-],
-"a property store into a global's value that has no such property fails and adds nothing (V30 §15)": [
-{"source": "hostValue.x = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"object","properties":[{"name":"y","value":1}]}}}, "ending": "failed", "operations": [
-{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR017","message":"'hostValue' has no property 'x'. Its only property is 'y'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}}
-], "changed": {
-"globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"y","value":1}]}}],
-"nextEventSequence": 2,
-"status": "failed",
-"failure": {"code":"TSR017","message":"'hostValue' has no property 'x'. Its only property is 'y'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":11,"line":0,"column":11}}}
-}}
-], "variables": []}
 ],
 "a property store into a global's value stores a copy of the value it reads, itself included": [
 {"source": "hostValue.x = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"object","properties":[{"name":"x","value":1}]}}}, "ending": "halted", "operations": [
@@ -114,6 +102,17 @@
 "nextEventSequence": 2,
 "status": "failed",
 "failure": {"code":"TSR006","message":"The plan uses the name 'hostValue' but does not declare it. This is a fault in the Playroom, not in the script. Report it with a debug export.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":9,"line":0,"column":9}}}
+}}
+], "variables": []}
+],
+"a property store into a global's value that has no such property adds it, as today's": [
+{"source": "hostValue.x = hostValue\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"object","properties":[{"name":"y","value":1}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":28,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"y","value":1},{"name":"x","value":{"kind":"object","properties":[{"name":"y","value":1}]}}]}}],
+"nextEventSequence": 2,
+"status": "halted"
 }}
 ], "variables": []}
 ],
@@ -1025,15 +1024,35 @@
 }}
 ], "variables": []}
 ],
-"a prepared path's property store into an element that has no such property fails and adds nothing (V30 §15)": [
-{"source": "hostValue[1].x = 2\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[]}]}}}, "ending": "failed", "operations": [
+"a prepared path's property store into an element that has no such property adds it, as today's": [
+{"source": "hostValue[1].x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR017","message":"This object has no properties, so it has no 'x'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":14,"line":0,"column":14}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":19,"line":1,"column":0},"end":{"offset":23,"line":1,"column":4}}}
 ], "changed": {
-"globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[]}]}}],
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[{"name":"x","value":2}]}]}}],
+"rng": {"algorithm":"xorshift32-v1","state":20260713},
 "nextEventSequence": 2,
-"status": "failed",
-"failure": {"code":"TSR017","message":"This object has no properties, so it has no 'x'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":14,"line":0,"column":14}}}
+"status": "halted"
+}}
+], "variables": []},
+{"source": "hostValue[1].x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[]}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":19,"line":1,"column":0},"end":{"offset":23,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[{"name":"x","value":2}]}]}}],
+"rng": {"algorithm":"xorshift32-v1","state":123456789},
+"nextEventSequence": 2,
+"status": "halted"
+}}
+], "variables": []},
+{"source": "hostValue[1].x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[]}]}}}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"exit","sequence":1,"span":{"start":{"offset":19,"line":1,"column":0},"end":{"offset":23,"line":1,"column":4}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[]},{"kind":"object","properties":[{"name":"x","value":2}]}]}}],
+"rng": {"algorithm":"xorshift32-v1","state":987654321},
+"nextEventSequence": 2,
+"status": "halted"
 }}
 ], "variables": []}
 ],

@@ -50,6 +50,7 @@ import {
   provesNonNull,
   unusedFallbackRule,
 } from "./otherwise.js";
+import { type FlowNode } from "../flow-graph.js";
 import { type ItemTag } from "../items.js";
 import { type CoreAnalysisRequest, siteKey as sourceKey } from "../program.js";
 import { type MessageSource, coreMessage, messageSource, staticCode } from "../messages.js";
@@ -60,7 +61,7 @@ import {
   outcomeOf,
   readChecksItself,
   type StaticDiagnostic,
-  type StaticErrorRule,
+  type StaticRule,
   type CoreDiagnostic,
 } from "../result.js";
 import {
@@ -76,7 +77,6 @@ import {
 } from "./slice-index.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
-import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
 import { ownHandleRefused } from "./own-handles.js";
@@ -99,7 +99,7 @@ import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
 import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
-import { liveNodes, reachedNodes } from "./reached.js";
+import { reachedNodes } from "./reached.js";
 import { PARKED_SENTENCE, parkedFault } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
 import { emptyListWays, ruledOutSelections } from "./ruled-out-selections.js";
@@ -331,7 +331,7 @@ export function coreCheckResult(
       ...ruleWarnings,
       ...queryFromProblems(index, request.options),
       ...emptyPicks(index, request.options),
-      ...knownOverflowErrors(answers, index),
+      ...knownOverflowErrors(answers),
       ...choiceButtonErrors(answers, index),
     ],
     knownArguments.errors,
@@ -665,22 +665,6 @@ function knownAsToday(
   };
 }
 
-/** The text `expression`'s known value is (`knownAsToday`), if any: the property a line's `y:` or `x:` names (V30 §16). */
-export function knownText(
-  answers: Answers,
-  index: SliceIndex,
-  expression: Expression,
-): string | undefined {
-  const value = knownAsToday(answers, index).known(expression);
-  return typeof value === "string" ? value : undefined;
-}
-
-/** A fold of what is written alone, for the arguments' own rules (`argument-values.ts`). */
-export function writtenValues(): WrittenValue {
-  const values = new KnownValues(undefined, undefined, undefined, readsJson);
-  return (expression) => values.known(expression);
-}
-
 /** The number `expression`'s known value is (`knownAsToday`), if any: as a `pow` base the compiler sees (V30 §12). */
 export function knownNumber(
   answers: Answers,
@@ -837,7 +821,7 @@ const OVERFLOW_MESSAGES = {
  * that reads no name's value (109019 on #6664): a step whose proof would need a name, its first value included, plans
  * and fails when it runs (#5796), since a branch's test, a comparison too, may exclude that value at the read.
  */
-function knownOverflowErrors(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
+function knownOverflowErrors(answers: Answers): StaticDiagnostic[] {
   const view = answers.identity;
   const values = new KnownValues(undefined, undefined, undefined, readsJson);
   const found: StaticDiagnostic[] = [];
@@ -845,13 +829,11 @@ function knownOverflowErrors(answers: Answers, index: SliceIndex): StaticDiagnos
     for (const [file, { program }] of view.source.files.entries())
       for (const { span, cause } of findVisibleOverflows(program, values)) {
         const message = OVERFLOW_MESSAGES[cause];
-        const site = { file, start: span.start.offset, end: span.end.offset };
         found.push({
           class: "compile-error",
           kind: "static",
           code: "TSV050",
-          site,
-          at: index.findExpressionAt(site),
+          site: { file, start: span.start.offset, end: span.end.offset },
           rule: { rule: "operand", code: "TSV050", message },
         });
       }
@@ -956,15 +938,19 @@ function siteOrder(a: SourceSite, b: SourceSite): number {
 /**
  * What `ask` makes of a finished analysis's answers, its questions spending the analysis's allowance: one past it
  * refuses the analysis (`TypeAnalysisRefused`, ADR 0021 rule 1.10, #2801), so nothing of it is published. The
- * backend's outcome and the test-only checked result (`checkedResult`) both ask so.
+ * backend's outcome and the test-only checked result (`checkedResult`) both ask so; the budget then counts the
+ * questions' work (`Answers.countQuestions`).
  */
 export function asked<T>(answers: Answers, ask: (answers: Answers) => T): T {
+  let value: T;
   try {
-    return ask(answers);
+    value = ask(answers);
   } catch (error) {
     if (!(error instanceof BudgetExhausted)) throw error;
     throw analysisRefusal(answers.graph, answers.work, error.limit, null);
   }
+  answers.countQuestions();
+  return value;
 }
 
 /**
@@ -1028,12 +1014,8 @@ function staticDiagnostics(
   for (const diagnostic of answers.diagnostics)
     sited.add(`${diagnostic.site.file}:${diagnostic.site.start}:${diagnostic.site.end}`);
   const found: StaticDiagnostic[] = [];
-  const report = (
-    at: Expression | Statement,
-    rule: StaticErrorRule,
-    site: SourceSite = index.site(at),
-  ): void => {
-    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, at, rule });
+  const report = (site: SourceSite, rule: StaticRule): void => {
+    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, rule });
   };
   for (const statement of index.statements)
     if (statement.kind === "repeatStatement") {
@@ -1041,11 +1023,11 @@ function staticDiagnostics(
       if (sited.has(siteKey(index.fileOf(statement), count.span))) continue;
       const value = known(statement.count);
       if (typeof value === "number" && !isRepeatCount(value))
-        report(statement.count, { rule: "repeat-count", value });
+        report(index.site(statement.count), { rule: "repeat-count", value });
     }
   for (const call of index.calls) {
     const conversion = knownConversionError(answers, index, call);
-    if (conversion !== null) report(conversion.value, conversion.rule);
+    if (conversion !== null) report(index.site(conversion.value), conversion.rule);
     // (V30 §16: a known negative position of `removeAt`, today's TSV045 at the index, unless the analysis diagnoses it,
     // a `number` there)
     if (
@@ -1061,7 +1043,7 @@ function staticDiagnostics(
         value < 0 &&
         !sited.has(siteKey(index.fileOf(position), unwrap(position).span))
       )
-        report(position, {
+        report(index.site(position), {
           rule: "negative-index",
           value,
           list: expressionLabel(call.callee.object),
@@ -1071,17 +1053,15 @@ function staticDiagnostics(
     const diagnosed = (argument: Expression): boolean =>
       sited.has(siteKey(index.fileOf(argument), unwrap(argument).span));
     for (const found of knownTextArguments(answers, index, call, known, diagnosed))
-      report(found.at, { rule: "text-argument", message: found.message });
+      report(index.site(found.at), { rule: "text-argument", message: found.message });
   }
-  for (const [operand, errors] of operandErrors(
-    answers,
-    index,
-    () => expressionTypes(answers, index),
-    writtenValues,
-  ))
-    for (const { site, code, message } of errors)
-      report(operand, { rule: "operand", code, message }, site);
-  for (const { at, key } of duplicateDictKeys(index)) report(at, { rule: "dict-key", key });
+  for (const errors of operandErrors(answers, index, () =>
+    expressionTypes(answers, index),
+  ).values())
+    for (const { site, code, message, typed } of errors)
+      report(site, { rule: "operand", code, message, ...(typed && { typed }) });
+  for (const { at, key } of duplicateDictKeys(index))
+    report(index.site(at), { rule: "dict-key", key });
   // V30 §37: a literal replacement text stored with `=` where only message handles receive it has its markup colours
   // checked like a say's text (#4478)
   for (const statement of index.statements) {
@@ -1089,16 +1069,15 @@ function staticDiagnostics(
     if (!messageReceived(answers, index, statement)) continue;
     for (const { message, span } of messageColorDiagnostics(statement.value))
       report(
-        statement,
-        { rule: "operand", code: "TSC008", message },
         { file: index.fileOf(statement), start: span.start.offset, end: span.end.offset },
+        { rule: "operand", code: "TSC008", message },
       );
   }
-  for (const { at, message } of changedCopies(answers, index).errors)
-    report(at, { rule: "changed-copy", message });
+  for (const { site, message } of changedCopies(answers, index).errors)
+    report(site, { rule: "changed-copy", message });
   const today = knownAsToday(answers, index);
   for (const { at, span, rule } of knownLengthProblems(answers, index, today))
-    report(at, rule, { file: index.fileOf(at), start: span.start.offset, end: span.end.offset });
+    report({ file: index.fileOf(at), start: span.start.offset, end: span.end.offset }, rule);
   // (V30 §§13, 16: no error at a selection that a check the core decides keeps from running, #7135; on the length
   // checks' fold, which nothing reads after them, and as work apart, so no check finds the fold's or the analysis's
   // allowance spent and no stop moves)
@@ -1109,7 +1088,7 @@ function staticDiagnostics(
   const withheld: ReadonlySet<Expression> =
     selections.length === 0
       ? new Set()
-      : answers.work.apart(() =>
+      : answers.apart(() =>
           ruledOutSelections(
             answers,
             index,
@@ -1125,7 +1104,7 @@ function staticDiagnostics(
           ),
         );
   for (const { read, at, message } of reads)
-    if (!withheld.has(read)) report(at, { rule: "element-read", message });
+    if (!withheld.has(read)) report(index.site(at), { rule: "element-read", message });
   // V30 §20 (owner, 2026-11-29, #4794): a literal `null` or blank prefill as the source writes it, not an identity
   // call's argument, an ordinary warning; the field opens empty
   for (const node of [...index.asks, ...index.commands]) {
@@ -1196,11 +1175,7 @@ function staticDiagnostics(
   };
   // ADR 0026 §5, decision 6 on #1072: a date or a local date and time moved by a known calendar duration with an exact
   // offset, beside the operation's own check (F16), the binary form at its operation and the compound one at its statement
-  const offset = (
-    target: readonly ItemTag[],
-    operand: Expression,
-    operation: Expression | Statement,
-  ): void => {
+  const offset = (target: readonly ItemTag[], operand: Expression, site: SourceSite): void => {
     const kinds = target.filter((tag) => tag !== "empty");
     const moved =
       kinds.length > 0 && kinds.every((tag) => tag === "date")
@@ -1216,7 +1191,7 @@ function staticDiagnostics(
       value.milliseconds === 0
     )
       return;
-    report(operation, { rule: "calendar-offset", target: moved, duration: value });
+    report(site, { rule: "calendar-offset", target: moved, duration: value });
   };
   for (const expression of index.expressions)
     if (
@@ -1226,7 +1201,7 @@ function staticDiagnostics(
       offset(
         (answers.at(nodeOf(answers, index, expression.left))?.items ?? []).map((item) => item.tag),
         expression.right,
-        expression,
+        index.site(expression),
       );
   for (const statement of index.statements)
     if (statement.kind === "assignmentStatement" && statement.operator !== "=") {
@@ -1253,7 +1228,7 @@ function staticDiagnostics(
         offset(
           answers.valueAt(read, steps).items.map((item) => item.tag),
           statement.value,
-          statement,
+          index.site(statement),
         );
     }
   for (const statement of index.statements)
@@ -1357,7 +1332,7 @@ function knownConversionError(
   answers: Answers,
   index: SliceIndex,
   call: CallExpression,
-): { readonly value: Expression; readonly rule: StaticErrorRule } | null {
+): { readonly value: Expression; readonly rule: StaticRule } | null {
   if (call.callee.kind !== "identifier" || !isConversion(call.callee.name)) return null;
   const name = call.callee.name;
   const conversion: Conversion = CONVERSIONS[name];
@@ -1419,10 +1394,22 @@ export function reportedDiagnostics(
   diagnostics: readonly CheckedDiagnostic[] = answers.diagnostics,
 ): CheckedDiagnostic[] {
   const { graph } = answers;
+  let reached: Set<FlowNode> | null = null;
   return diagnostics.filter((diagnostic) => {
     if (diagnostic.class === "compile-error") return true;
+    // the nodes a way over live edges reaches from their region's entry, once
+    if (reached === null) {
+      reached = new Set(graph.regions.map((region) => region.entry));
+      const pending = [...reached];
+      for (let node = pending.pop(); node !== undefined; node = pending.pop())
+        for (const next of graph.successors(node))
+          if (!reached.has(next) && !graph.isDeadEdge(node, next)) {
+            reached.add(next);
+            pending.push(next);
+          }
+    }
     const node = graph.expressionAt(diagnostic.site) ?? graph.statementAt(diagnostic.site);
-    return node === undefined || liveNodes(answers).has(node);
+    return node === undefined || reached.has(node);
   });
 }
 

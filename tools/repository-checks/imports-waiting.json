@@ -116,6 +116,11 @@
   },
   {
     "file": "src/type-inference/core/check-result/check-result.ts",
+    "imports": "src/type-inference/core/flow-graph.ts",
+    "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
+  },
+  {
+    "file": "src/type-inference/core/check-result/check-result.ts",
     "imports": "src/type-inference/core/program.ts",
     "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
   },

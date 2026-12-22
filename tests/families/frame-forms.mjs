@@ -300,9 +300,6 @@ export const FORMS = {
       memory: "num",
       trees: tuple(COMPARED, COMPARED),
       cases: nullable(SHA),
-      // (the runner and each tree's test helpers, and the base read from an earlier run's record: `base-record.mjs`)
-      "run?": { runner: SHA, helpers: tuple("t", "t") },
-      "read?": nullable(oneOf({ job: nullable("t"), side: TREE }, { refused: "t" })),
     },
     row: oneOf(
       such(
@@ -344,8 +341,6 @@ export const FORMS = {
       timeout: "num",
       seconds: "n",
       node: "t",
-      // (whether this run wrote the header too: a resumed record's names the trees of its first run)
-      "began?": "bool",
     },
     end: { rows: "n", digest: SHA, differences: "null" },
   },

@@ -420,10 +420,10 @@ test("rt.due answers whether a queued block may start, only at a boundary", asyn
     { chain: [], request: null, region: -1 },
   );
   state.status = "running";
-  assert.equal(rt.due(6), false);
+  assert.equal(rt.due(4), false);
   state.pendingTimerHandlers.push({ timerId: 1, handlerFunctionId: 1, dueAtMs: 0, count: 1 });
-  assert.equal(rt.due(6), true);
-  assert.throws(() => rt.due(4), /The place 4 is no boundary of the plan/);
+  assert.equal(rt.due(4), true);
+  assert.throws(() => rt.due(2), /The place 2 is no boundary of the plan/);
   state.interactionResultHandoff = {
     actionKind: "interaction",
     actionId: 1,
@@ -431,7 +431,7 @@ test("rt.due answers whether a queued block may start, only at a boundary", asyn
     result: "Ada",
   };
   // No block starts while an answer is held.
-  assert.equal(rt.due(6), false);
+  assert.equal(rt.due(4), false);
 });
 
 test("a release answers whether a queued block may start once the answer is no longer held", async () => {

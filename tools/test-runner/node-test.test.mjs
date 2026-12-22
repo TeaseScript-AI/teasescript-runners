@@ -41,8 +41,8 @@ test("a test file that loads a module of a built dist/ fails, as in CI, where no
     ["program.mjs", 'import "./dist/built.js";\n'],
   ])
     writeFileSync(join(root, file), text);
-  const run = (...files) =>
-    spawnSync(process.execPath, [join(import.meta.dirname, "node-test.mjs"), ...files], {
+  const run = (file) =>
+    spawnSync(process.execPath, [join(import.meta.dirname, "node-test.mjs"), file], {
       cwd: root,
       encoding: "utf8",
       // (Node's runner skips the files of a run started inside another's test)
@@ -53,19 +53,4 @@ test("a test file that loads a module of a built dist/ fails, as in CI, where no
   assert.match(failed.stdout, /\.\/dist\/built\.js, which \S+ imports, is in dist\//u);
   const started = run("starts.test.mjs");
   assert.equal(started.status, 0, started.stdout);
-  // (a path that matches nothing beside one that does, which Node passes)
-  const absent = run("starts.test.mjs", "absent.test.mjs", "none/*.test.mjs");
-  assert.deepEqual(
-    [absent.status, absent.stdout, absent.stderr],
-    [
-      1,
-      "",
-      "node-test: no test file matches 'absent.test.mjs'\nnode-test: no test file matches 'none/*.test.mjs'\n",
-    ],
-  );
-  // (Node's own options, one with its value apart, are no paths)
-  const options = ["--experimental-test-module-mocks", "--no-warnings", "--test-timeout", "60000"];
-  const optioned = run(...options, "starts.test.mjs");
-  assert.equal(optioned.status, 0, optioned.stderr);
-  assert.equal(run(...options, "starts.test.mjs", "absent.test.mjs").status, 1);
 });

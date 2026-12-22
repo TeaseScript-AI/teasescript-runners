@@ -37,7 +37,6 @@ export function knownDurationErrors(
           kind: "static",
           code: "TSV043",
           site: index.site(expression),
-          at: expression,
           rule: { rule: "operand", code: "TSV043", message: problem },
         });
       continue;
@@ -50,7 +49,6 @@ export function knownDurationErrors(
       kind: "static",
       code: "TSV043",
       site: index.site(expression),
-      at: expression,
       rule: { rule: "operand", code: "TSV043", message: `'${expression.operator}': ${problem}.` },
     });
   }

@@ -27,7 +27,6 @@
 // the same for any own cross-file check (`OWN`'s keys): `check-changed --quick`'s line for the comment declarations and
 // the waiting lists, and the command it names for the comment forecasts' cross-file rules, which it leaves
 // out (about a minute) unless the lint's own files changed.
-// On the LXC the lint, --type-core and --checks go to the queue by themselves (`throughFocusedRun`); --files runs there.
 // Exit status: 2 for an argument, else oxlint's when it failed, else 1 when the own checks found anything, else 0.
 
 import { spawnSync } from "node:child_process";
@@ -35,7 +34,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { throughFocusedRun } from "../test-runner/focused-run-route.mjs";
 import { lintFiles, OXLINT_OPTIONS, repositoryRoot } from "./files.mjs";
 
 // The checks load after the arguments are read: they take seconds to load, so a refusal that waited for them took over
@@ -150,7 +148,6 @@ if (process.argv[2] === "--type-core" || process.argv[2] === "--checks") {
     );
     process.exit(2);
   }
-  if (await throughFocusedRun(import.meta.filename)) process.exit();
   const diagnostics = await ownDiagnostics(named, lintFiles);
   diagnostics.forEach(print);
   if (diagnostics.length > 0)
@@ -168,8 +165,6 @@ if (process.argv.length > 2) {
   );
   process.exit(2);
 }
-
-if (await throughFocusedRun(import.meta.filename)) process.exit();
 
 const { checkEvidenceComments } = await import("./comments/check-evidence.mjs");
 const files = lintFiles();
