@@ -34,6 +34,11 @@ export const CHECKS = [
 ];
 
 const SHARD = /^shard-(\d+)-of-(\d+)$/u;
+/**
+ * The heap every Node process of a job may use, as on our CI runners: Node's own choice follows the machine's memory, and
+ * `growth-stores.test.ts` ran out of the 2 GB it gives on a machine of 8 GB.
+ */
+const HEAP = "--max-old-space-size=4096";
 /** The exit a shell gives a command a signal ended is above this. */
 const SIGNALLED = 128;
 
@@ -61,7 +66,7 @@ function part(command, args, env = {}) {
   return new Promise((resolve) => {
     let output = "";
     const child = spawn(command, args, {
-      env: { ...process.env, ...env },
+      env: { ...process.env, NODE_OPTIONS: HEAP, ...env },
       stdio: ["ignore", "pipe", "inherit"],
     });
     child.stdout.setEncoding("utf8").on("data", (chunk) => {
@@ -75,25 +80,39 @@ function part(command, args, env = {}) {
   });
 }
 
+/** A failed part's output as `ci-failures.mjs` reads a failed step's: from its failing tests on, or whole without any. */
+export function failureOf(output) {
+  const at = output.search(/^✖ failing tests:$/mu);
+  return at === -1 ? output : output.slice(at);
+}
+
+/**
+ * `part`, then its name and outcome on a line as `run-parallel.mjs` writes a step's; a failed one's failure stands again
+ * below that line, where `ci-failures.mjs` looks: steps of the part's own may have ended what stands above it.
+ */
+async function named(name, command, args, env) {
+  const from = performance.now();
+  const result = await part(command, args, env);
+  if (result.passed !== null)
+    console.log(
+      `\n[${name}] ${result.passed ? "PASS" : "FAIL"} (${((performance.now() - from) / 1000).toFixed(2)}s)`,
+    );
+  if (result.passed === false) process.stdout.write(failureOf(result.output));
+  return result;
+}
+
 /** The `checks` job's result: its parts one after another, each named with its outcome as `run-parallel.mjs` names one. */
 async function checks() {
   const base = spawnSync("git", ["rev-parse", "HEAD^"], { encoding: "utf8" }).stdout.trim();
   const passed = [];
   for (const [name, command, ...args] of CHECKS) {
-    const from = performance.now();
-    const result = await part(
+    // (check:pretest names its own steps)
+    const result = await (name === "pretest" ? part : named.bind(null, name))(
       command,
       args.map((arg) => (arg === "BASE" ? base : arg)),
     );
     if (result.passed === null) return null;
     passed.push(result.passed);
-    // (check:pretest names its own steps before their output; another part's output stands above its line, so a failed
-    // one's is printed again below it, where `ci-failures.mjs` looks)
-    if (name === "pretest") continue;
-    console.log(
-      `\n[${name}] ${result.passed ? "PASS" : "FAIL"} (${((performance.now() - from) / 1000).toFixed(2)}s)`,
-    );
-    if (!result.passed) process.stdout.write(result.output);
   }
   const route = await part("node", ["tools/reading-route-size.mjs", "--base", base]);
   return {
@@ -103,13 +122,16 @@ async function checks() {
   };
 }
 
-/** A shard's result: the build, then its tests. */
-async function shard(index, count) {
-  const build = await part("pnpm", ["run", "build:tree"], { BUILD_SOURCEMAPS: "0" });
+/** The result of `job`, shard `index` of `count`: the build, then its tests. */
+async function shard(job, index, count) {
+  const build = await named(`${job}-build`, "pnpm", ["run", "build:tree"], {
+    BUILD_SOURCEMAPS: "0",
+  });
   if (build.passed === null) return null;
   if (!build.passed) return { passed: false, suite: null, files: [], tests: {} };
   const seconds = join(mkdtempSync(join(tmpdir(), "github-job-")), "seconds.json");
-  const tests = await part(
+  const tests = await named(
+    job,
     process.execPath,
     ["tools/test-output-filter.mjs", `--shard=${index}/${count}:even`],
     { BUILD_SOURCEMAPS: "0", TEST_IN_FLIGHT_LATE_SECONDS: "540", TEST_FILE_SECONDS: seconds },
@@ -133,7 +155,7 @@ if (import.meta.main) {
     console.error("usage: node tools/check/github-job.mjs checks | shard-I-of-N");
     process.exit(2);
   }
-  const result = job === "checks" ? await checks() : await shard(index, count);
+  const result = job === "checks" ? await checks() : await shard(job, index, count);
   if (result === null) {
     console.error(
       `github-job: ${job}: a part was ended by a signal or could not start: no verdict`,

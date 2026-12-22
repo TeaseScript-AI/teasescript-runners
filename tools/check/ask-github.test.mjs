@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { test } from "node:test";
 
 import { staysHere, verdictOf } from "./ask-github.mjs";
-import { suiteOf, testCounts } from "./github-job.mjs";
+import { failureOf, suiteOf, testCounts } from "./github-job.mjs";
 
 const REQUEST = { base: "b", head: "h", branch: "integration/o2-1", pull: "1" };
 
@@ -88,6 +88,12 @@ test("only a pull request's full run may go, and none whose regression cases nee
     throw new Error("no such commit\nmore");
   };
   assert.equal(staysHere(change, broken), "the change cannot be read: no such commit");
+});
+
+test("a failed part's failure is its failing tests, or its whole output without any", () => {
+  const failing = "✖ failing tests:\n\ntest at dist/tests/a.test.js:1:1\n✖ a (2ms)\n";
+  assert.equal(failureOf(`✖ a (2ms)\nℹ fail 1\n\n${failing}`), failing);
+  assert.equal(failureOf("src/a.ts(1,1): error TS1\n"), "src/a.ts(1,1): error TS1\n");
 });
 
 test("a shard's counts are its last summary's, and the suite's names are those of the compiled files", () => {
