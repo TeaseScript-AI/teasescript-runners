@@ -478,6 +478,8 @@ export const DEEP_PATH = {
 const REVEAL = (scope) => `${scope} [data-path-reveal]`;
 const revealed = (scope) => `${query(REVEAL(scope))}?.getAttribute('aria-expanded') === 'true'`;
 const UNFOLDED = (scope) => `${scope} [data-full-path]`;
+const UNFOLDING_ENDED = (scope) =>
+  `${query(UNFOLDED(scope))}?.closest('.location-track').getAnimations().length === 0`;
 const REST = '.location-file > [aria-hidden="true"]';
 const FOLDERS = ".location-folders > span";
 // Whether the unfolded path's part is in sight: the name's rest by its first line, the folders by their last, inside the
@@ -512,6 +514,8 @@ async function unfoldsAndFolds(cdp, scope, expected, description, what) {
   );
   await press(cdp, query(REVEAL(scope)), `${what}'s reveal`);
   await waitFor(cdp, revealed(scope), 4_000, `${what}'s path unfolded`);
+  // Until its unfolding ends, the code under the path still shows where a swipe over it would start (#7839).
+  await waitFor(cdp, UNFOLDING_ENDED(scope), 4_000, `${what}'s path wholly unfolded`);
   await waitFor(cdp, PART_SEEN(scope, REST), 4_000, `${what}: the name's rest in sight`);
   // The folders' end comes into sight by a swipe over the unfolded path, as a person scrolls it.
   await swipe(cdp, query(UNFOLDED(scope)), 120, `${what}'s unfolded path`);
