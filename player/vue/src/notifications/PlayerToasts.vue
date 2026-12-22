@@ -13,6 +13,8 @@ const props = defineProps<{
   /** Notifications up to this sequence were seen in the panel, which replaces their toasts. */
   seenSequence: number;
   themeMode: "light" | "dark";
+  /** Whether the Stage's right rail shows a button, which no toast may cover. */
+  besideRail: boolean;
 }>();
 
 const toasterId = "player-notices";
@@ -43,7 +45,7 @@ usePlayerToasts(toRef(props, "notifications"), toRef(props, "seenSequence"), {
 <template>
   <!-- In the body, after the dialogs it opens over: a notice stands above a script's popup. -->
   <Teleport to="body">
-    <div class="player-toasts">
+    <div class="player-toasts" :data-beside-rail="besideRail ? '' : undefined">
       <Toaster
         :id="toasterId"
         position="top-center"
@@ -69,6 +71,29 @@ usePlayerToasts(toRef(props, "notifications"), toRef(props, "seenSequence"), {
   --error-bg: var(--theme-status-error-soft, Canvas);
   --error-border: var(--theme-status-error, CanvasText);
   --error-text: var(--foreground, CanvasText);
+}
+/* The toasts end one edge space left of the rail. Up to 600px wide Sonner spans the window, with the start offset on
+   both sides of a toast; above it, it centres toasts of `--width`, which then move left only as far as they must. */
+@media (width <= 600px) {
+  .player-toasts[data-beside-rail] [data-sonner-toaster][data-x-position="center"] {
+    right: auto;
+    width: calc(100% - var(--player-timer-rail-width) - var(--player-edge-space));
+  }
+  /* Too narrow for the text beside the action: the action takes a line of its own. */
+  .player-toasts[data-beside-rail] [data-sonner-toast][data-styled="true"] {
+    flex-wrap: wrap;
+  }
+  .player-toasts[data-beside-rail] [data-sonner-toast][data-styled="true"] [data-content] {
+    flex: 1 1 calc(100% - 2rem);
+  }
+}
+@media (width > 600px) {
+  .player-toasts[data-beside-rail] [data-sonner-toaster][data-x-position="center"] {
+    left: min(
+      50%,
+      calc(100% - var(--player-timer-rail-width) - 2 * var(--player-edge-space) - var(--width) / 2)
+    );
+  }
 }
 /* The action matches the Playroom's outline buttons, light in the light theme and dark in the dark theme, instead of
    Sonner's inverted button. */

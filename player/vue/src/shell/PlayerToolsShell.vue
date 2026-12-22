@@ -289,9 +289,11 @@ function focusToolsToggle() {
     )
     ?.focus({ preventScroll: true });
 }
-// Reka's focus trap wraps with preventScroll; keep the wrapped control visible on short screens.
+// Reka's focus trap wraps with preventScroll; keep the wrapped control visible on short screens. A control the pointer
+// presses takes the focus too, and a scroll then would move it away under the press (#8038).
 function revealFocusedSetting(event: FocusEvent) {
-  if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest" });
+  if (event.target instanceof HTMLElement && event.target.matches(":focus-visible"))
+    event.target.scrollIntoView({ block: "nearest" });
 }
 function closeSettingsFocus(event: Event) {
   if (event.defaultPrevented || sidebarVisible.value) return;

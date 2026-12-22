@@ -199,8 +199,9 @@ theme's accent in the action-button material. Only Use image answers, recorded i
 Open camera starts the camera step: the viewfinder opens over the Stage, or in the camera window when the script shows
 one, with no question and no control on the picture besides the camera view's controls, and the chat offers **Take
 photo**, **Self-timer (5 s)**, and **Back**. Take photo takes the photo at once. Self-timer first counts down five
-seconds: a number from 5 to 1 as large as the viewfinder allows, each appearing large and settling over the live
-picture, without the motion when the player prefers reduced motion. While the camera opens and during the countdown,
+seconds: a number from 5 to 1 as large as the viewfinder allows, white with a dark edge in both modes so that it reads
+over any picture, each appearing large and settling over the live picture, without the motion when the player prefers
+reduced motion. While the camera opens and during the countdown,
 Take photo and Self-timer are greyed. The photo taken returns to the first step as the preview; Back returns without a
 new photo, also during the countdown, which then takes none, and a file given during the camera step returns with that
 file. Once the player works in these controls, each step moves keyboard focus to its main control, such as Take photo

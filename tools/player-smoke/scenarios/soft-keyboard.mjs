@@ -482,9 +482,10 @@ export async function softKeyboardNarrowedScenario(cdp, origin) {
 }
 
 /**
- * A long answer typed with the keyboard down, as on a hardware keyboard: the composer grows past the room the
- * question left, and the conversation keeps its end, so "Your word?" shows whole and Return to latest stays hidden,
- * and the answer sent is followed: "Secret?" shows whole (#6591).
+ * A hint of more than one line shows whole before anything is typed (#8039). Then a long answer typed with the keyboard
+ * down, as on a hardware keyboard: the composer grows past the room the question left, and the conversation keeps its
+ * end, so "Your word?" shows whole and Return to latest stays hidden, and the answer sent is followed: "Secret?" shows
+ * whole (#6591).
  */
 export async function softKeyboardComposerGrowthScenario(cdp, origin) {
   await played(
@@ -493,6 +494,14 @@ export async function softKeyboardComposerGrowthScenario(cdp, origin) {
     ["Long answer", "Left"],
     "Your word?",
     async () => {
+      const hint = await value(
+        cdp,
+        `(() => { const field = ${FIELD}; const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(field); const px = Number.parseFloat; return { hint: field.placeholder, lines: Math.round((field.scrollHeight - px(paddingTop) - px(paddingBottom)) / px(lineHeight)), cut: field.scrollHeight - field.clientHeight }; })()`,
+      );
+      if (!hint.hint.startsWith("The way") || hint.lines < 2 || hint.cut > 0)
+        throw new Error(
+          `The hint does not show whole on lines of its own: ${JSON.stringify(hint)}`,
+        );
       await insertText(
         cdp,
         "Walk past the post office, turn left at the bridge, follow the river as far as the park and take the path by the lake. Then go on along the shore to the old mill and wait there.",
