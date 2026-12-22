@@ -11,6 +11,13 @@
     />
     <link rel="icon" href="data:," />
     <title>TeaseScript Playroom</title>
+    <style>
+      /* A finger that moves down over the photo would load the page again, a phone's pull to refresh, in the middle of a
+         Tease (#7965). The rule stands here and not in style.css, which the hallway's page loads too (dialogs.ts). */
+      :root {
+        overscroll-behavior-y: contain;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

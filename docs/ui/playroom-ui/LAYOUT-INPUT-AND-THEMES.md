@@ -126,7 +126,9 @@ Scrolling ownership:
 - each tool body: its own vertical scrolling;
 - right background-control/status stack: vertical scrolling when needed;
 - composer input: internal vertical scrolling after its constraint-based growth limit;
-- Playroom shell: no normal scrolling.
+- Playroom shell: no normal scrolling. A finger that moves down over it does not reload the page as a phone's browser
+  otherwise does, since that would stop a Tease halfway; the browser's own reload button does. Hosted, the parent page
+  sets this while a room stands, because a frame's own setting has no effect; the hallway keeps the browser's gesture.
 
 Input axes remain predictable. Vertical wheel input stays vertical and horizontal wheel input stays horizontal; reaching
 an edge on one axis must not silently repurpose that input to the other axis. Nested content should not create a second
