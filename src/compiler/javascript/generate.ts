@@ -707,7 +707,7 @@ const LEAVES: ReadonlySet<string> = new Set(["returnVoid", "exit", "end", "goto"
 function destinationPlaces(plan: InstructionPlan, waits: PlanWaits): ReadonlySet<ResumePlace> {
   const places = new Set<ResumePlace>();
   plan.instructions.forEach((instruction, index) => {
-    const start = blockStartAfter(instruction, index, waits);
+    const start = blockStartAfter(plan.instructions, index, waits);
     if (start === "way") for (const place of wayPlaces(instruction, index)) places.add(place);
     if (start === "boundary" && instruction.kind === "bindDefaultParameter")
       places.add(beforePlace(index + 1));
@@ -728,9 +728,9 @@ function wayDue(
   readonly whenTrue: readonly string[];
   readonly whenFalse: readonly string[];
 } | null {
-  const instruction = generation.plan.instructions[index]!;
-  if (blockStartAfter(instruction, index, generation.waits) !== "way") return null;
-  const [whenTrue, whenFalse] = wayPlaces(instruction, index);
+  const { instructions } = generation.plan;
+  if (blockStartAfter(instructions, index, generation.waits) !== "way") return null;
+  const [whenTrue, whenFalse] = wayPlaces(instructions[index]!, index);
   return {
     selected: wayDueCode(value, whenTrue, whenFalse),
     whenTrue: dueCode(whenTrue),
@@ -842,7 +842,7 @@ function rootCode(
         let due: string[] | null = null;
         if (
           boundary === undefined &&
-          blockStartAfter(instructions[index]!, index, generation.waits) === "boundary"
+          blockStartAfter(instructions, index, generation.waits) === "boundary"
         ) {
           if (generation.destinations.has(place)) due = [];
           else if (!switched || LEAVES.has(kind))
@@ -2133,7 +2133,7 @@ function loopCode(
   const ended = endedCode(generation, index, instruction.target);
   // A due check follows each `loopStart`; only the first round's evaluates the expression, which may make one due.
   const ways =
-    blockStartAfter(instruction, index, generation.waits) === "way"
+    blockStartAfter(generation.plan.instructions, index, generation.waits) === "way"
       ? wayPlaces(instruction, index)
       : null;
   const whenTrue = ways === null ? [] : dueCode(ways[0]);
