@@ -1425,12 +1425,12 @@ Rules:
   name may shadow it: a `let`, parameter, regular function, or host-provided global of the same name anywhere is a
   compile error.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
-  (#7203); whether this rule holds for a `let speaker` is open.
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 - Declarations are collected at compile time. Globals and speakers ([§37](#37-dynamic-speaker-terms)) are initialized
   once at session start, before the story runs, whether or not the surrounding block ever runs: `main.tease` first, then
   the other files in path order, each in source order. Reaching the declaration later does nothing.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
-  (#7203); whether this rule holds for a `let speaker` is open.
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
@@ -2307,7 +2307,7 @@ Rules:
 - Top-level variables and functions belong to their file. A global ([§12](#global-variables)), a global function
   ([§11](#global-functions)), and a speaker ([§37](#37-dynamic-speaker-terms)) are visible in all files.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
-  (#7203); whether this rule holds for a `let speaker` is open.
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 
 ```text
 if firstCondition {
@@ -4665,8 +4665,8 @@ a later `load` in the session sees the saved value at once. When the host persis
 until the host acknowledges the write, and only a successful write changes what later `load` calls see. A failed write
 keeps the previous value, or leaves the key absent, reports developer warning `TSW014`, and the script continues. A
 timer or media block due while a write waits runs after the write settles, at its own due time.
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9, that saving must not block, replaces the wait of `save`
-when #7203 builds it; how is open.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9 replaces this for `save` when #7203 builds it: a change
+counts at once in the script, and stored values and the player's place in the game are kept in one write.
 
 Rules:
 
@@ -4681,10 +4681,10 @@ Rules:
   speaker, camera view, permanent button, or timer, media, or message handle is a compile error (`TSV043`). Nested
   `null` is allowed.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 7 replaces this for a speaker saved directly, or given
-  as a `load` default, when #7203 builds it: `save` keeps who. A speaker inside a list or an object is open.
+  as a `load` default, and for one inside a list, set or object, when #7203 builds it: `save` keeps who.
 - Saving and loading copy data: later changes to the saved variable or a loaded value do not change storage.
-  [ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 7 and 8 change this for a speaker saved directly and
-  for `loadAndAutosave` when #7203 builds them.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 7 and 8 change this for a saved speaker, directly or
+  inside a list, set or object, and for `loadAndAutosave` when #7203 builds them.
 - A string naming a camera, file, or media reference is stored only as a string; storage itself does not persist the
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
@@ -4700,7 +4700,8 @@ date and time values, `script` references ([§29](#29-script-files-and-paths)), 
 nested `null`. This subset is not a permanent language limit. The
 compiler rejects a default whose type is known and does not fit the declared type. Replacement-value recovery under
 [§34](#34-runtime-warnings-and-recoverable-values) is not yet implemented (#7576).
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 7 adds a speaker saved directly when #7203 builds it.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 7 adds speakers, also inside a list, set or object, when
+#7203 builds it.
 
 Examples:
 
@@ -5180,7 +5181,7 @@ Behavior:
   declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
   and needs no ending; a `goto` into such a file is a compile error.
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
-  (#7203); whether this rule holds for a `let speaker` is open.)
+  (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
   counts as returning, also of a function that always ends the session, so `exit` or `end` still follows it. Branches
   that all end or transfer need nothing after them:
@@ -5782,6 +5783,13 @@ final author syntax. See [`OPEN-DECISIONS.md`](../OPEN-DECISIONS.md).
 
 Dynamic speaker terms are built-in and custom properties attached to a speaker. A character may represent a person, a fictional character, a robot, or another entity that can participate in the tease.
 
+**A speaker works like an object** (owner decision, 2026-12-22): where this section names no exception, the rules of
+[§15](#15-objects) hold. The exceptions are that a speaker is a reference and never a copy, that it has built-in fields,
+that it sends messages, that `save` keeps who it is instead of what its fields hold, and that inside its declaration
+`speaker` reads its own earlier properties. This is the accepted design: where an older rule still applies until a change
+is built, a line there names [ADR 0032](../decisions/0032-speakers-as-objects.md) and the issue. A new exception is the
+owner's decision, and decision 1 there says how it is proposed.
+
 The same property model is used for:
 
 ```text
@@ -5795,7 +5803,7 @@ cashier
   reserved: `speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
   `user`.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends declaring a custom field by assignment when #6611
-  builds it; where the player's own are declared is open.
+  builds it; the player's own are declared with `global speaker player { … }`.
 - `speaker` is the context-sensitive reference for the effective speaker.
 - A declared speaker is referenced through its identifier, such as `mistressVera` or `cashier`.
 - Other speakers remain directly addressable while one speaker is talking.
@@ -5885,7 +5893,7 @@ property values follow the initializer rules of globals: literals, earlier globa
 operators, and `load … , default:`. A property may also read the speaker's own earlier properties through `speaker`. To
 use a value that exists only later, assign the property then, as in `mistressVera.alias = chosenName`.
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
-(#7203); the scope and lifetime of a `let speaker` are open. Decision 8 adds `loadAndAutosave` to the property values.
+(#7203); a `let speaker` lives as any `let`. Decision 8 adds `loadAndAutosave` to the property values.
 
 ### Names, titles, and presentation
 
@@ -6270,7 +6278,7 @@ mistressVera.edgeInstructions = mistressVera.edgeInstructions + 1
 ```
 
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces declaring a property this way when #6611 builds
-it: the speaker's block declares it, and where the player's own are declared is open.
+it: the speaker's block declares it, the player's own in `global speaker player { … }`.
 
 This allows state to remain attached to the character it describes instead of requiring unrelated global variables.
 
