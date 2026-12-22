@@ -7,7 +7,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -1427,51 +1426,8 @@ test("a landing that changes a dependency file wants pictures (a Vue or Tailwind
     second: "package.json",
   });
   const result = await integration(repo, fakeForge(repo.forge), ["assemble", "LIST"]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^the pictures of what lands, queue job fake0001, have not ended/mu);
-});
-
-test("assemble pushes where main moved since check and what lands has no pictures yet: it asks the queue for them once and names the job, whose pictures land judges; pictures that differ still refuse before the push", async () => {
-  const { repo, forge, listFile, ...screen } = await screened({ before: 10 });
-  const run = (argv, env) => integration(repo, forge, argv, { ...screen.env, ...env });
-  const head = () => git(repo.bare, "rev-parse", "integration/o4-1");
-  const pushed = head();
-  screen.pictured(99);
-  const differs = await run(["assemble", listFile]);
-  assert.equal(differs.status, 2);
-  assert.match(differs.stderr, /^what lands: 1 pictures differ from its approved rows/mu);
-  assert.equal(head(), pushed);
-  // (also where the set lacks another state, which the queue takes again)
-  const results = join(repo.root, "screens", "results");
-  const [stored] = readdirSync(results);
-  const partial = JSON.parse(readFileSync(join(results, stored), "utf8"));
-  partial.pictures["start-page-720x1280"] = null;
-  writeFileSync(join(results, stored), JSON.stringify(partial));
-  const lacks = await run(["assemble", listFile], { QUEUE_NEVER: "1" });
-  assert.equal(lacks.status, 2, lacks.stdout);
-  assert.match(lacks.stderr, /^what lands: 1 pictures differ .+\(start-page-360x667\)/mu);
-  assert.equal(head(), pushed);
-  rmSync(join(repo.root, "screens"), { recursive: true });
-  const queued = { QUEUE_NEVER: "1" };
-  for (const time of ["asked", "taken over"]) {
-    const built = await run(["assemble", listFile], queued);
-    assert.equal(built.status, 0, `${time}: ${built.stderr}`);
-    assert.match(
-      built.stdout,
-      /\nthe pictures of what lands, queue job fake0001, have not ended: land judges them\n$/u,
-    );
-  }
-  forge.state.statuses[head()] = [{ context: "CI / check (pull_request)", status: "success" }];
-  const early = await run(LAND(listFile), queued);
-  assert.equal(early.status, 2);
-  assert.match(early.stderr, /^what lands: its pictures, queue job fake0001, have not ended/mu);
-  const queue = placesOf(repo);
-  execFileSync(queue.SX_JOB, ["wait", "fake0001", "--max", "1m"], {
-    env: { ...process.env, SX_JOB: queue.SX_JOB, QUEUE_PICTURES: taken(repo, "pictured") },
-  });
-  const landed = await run(LAND(listFile));
-  assert.equal(landed.status, 0, landed.stderr);
-  assert.ok(writes(forge).includes("POST /pulls/103/merge"));
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /^what lands has no pictures \(picture inputs \w{12}\)/mu);
 });
 
 // (the owner, 2026-12-21: the comparison belongs to the review; main may move after it by a change no picture shows)

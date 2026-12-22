@@ -30,7 +30,7 @@ import { staticCode } from "../messages.js";
 import { runCheckedWarning } from "../messages/run-checked.js";
 import { propertyStep, siteKey } from "../program.js";
 import { internalStep } from "../projection-steps.js";
-import type { StaticDiagnostic, StaticErrorRule, StorageEarlier } from "../result.js";
+import type { StaticDiagnostic, StaticRule, StorageEarlier } from "../result.js";
 import { staticTypeOfPlan } from "../storage/plan-types.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
 import { OPEN_BY_STOP, OutsideContract, type SliceIndex, nodeOf } from "./slice-index.js";
@@ -159,9 +159,8 @@ export function storageKeyDiagnostics(
     return expression;
   };
   const found: StaticDiagnostic[] = [];
-  const report = (at: Expression, rule: StaticErrorRule): void => {
-    const site = index.site(at);
-    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, at, rule });
+  const report = (site: SourceSite, rule: StaticRule): void => {
+    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, rule });
   };
   const earlier = (
     key: string,
@@ -190,7 +189,7 @@ export function storageKeyDiagnostics(
         // (the first declaration of another type: the first of all, or the second where the first is this one's)
         for (const [other, { plan: otherPlan, first }] of declared) {
           if (other === text) continue;
-          report(loadOf(load), {
+          report(load.site, {
             rule: "storage-declared",
             declared: plan,
             ...earlier(key, load.site, first, otherPlan),
@@ -239,7 +238,7 @@ export function storageKeyDiagnostics(
         (plan !== null && withoutNull(plan) === null)
       ) {
         // rule 6.2: "without a declared type for the key, `default: null` is an error that names the fix"
-        report(expression, { rule: "storage-null-default", key });
+        report(load.site, { rule: "storage-null-default", key });
         continue;
       }
       if (plan === null) {
@@ -257,7 +256,7 @@ export function storageKeyDiagnostics(
     }
     const readers = [...byText.values()].map((reader) => reader.type);
     for (const [load, reader, conflict] of conflicts)
-      report(loadOf(load), {
+      report(load.site, {
         rule: "storage-agreement",
         loaded: reader.plan,
         suggest: acceptsEach(union([conflict.type, reader.type]), readers),
@@ -278,7 +277,7 @@ export function storageKeyDiagnostics(
       : (writtenKind(answers, index, save, save.value) ??
         sessionKind(answers, index, save, save.value));
     if (kind !== null) {
-      report(save.value, { rule: "storage-session-save", kind });
+      report(site, { rule: "storage-session-save", kind });
       return;
     }
     const key = staticText(save.key);
@@ -334,7 +333,7 @@ export function storageKeyDiagnostics(
       return;
     }
     const misfits = union(members(saved).filter((member) => !isAssignable(type, member)));
-    report(save.value, {
+    report(site, {
       rule: "storage-save",
       saved: typePlan(misfits),
       declared: target.load.constraint.receiver !== null,
@@ -503,10 +502,9 @@ export function sessionDefaults(answers: Answers, index: SliceIndex): StaticDiag
       writtenKind(answers, index, load, load.defaultValue) ??
       sessionKind(answers, index, load, load.defaultValue);
     if (kind === null) continue;
-    const rule: StaticErrorRule = { rule: "storage-session-default", kind };
-    const at = load.defaultValue;
-    const site = index.site(at);
-    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, at, rule });
+    const rule: StaticRule = { rule: "storage-session-default", kind };
+    const site = index.site(load.defaultValue);
+    found.push({ class: "compile-error", kind: "static", code: staticCode(rule), site, rule });
   }
   return found;
 }

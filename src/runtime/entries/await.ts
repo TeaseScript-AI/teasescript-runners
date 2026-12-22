@@ -86,7 +86,7 @@ export interface AwaitEntries {
   await(place: number): boolean;
   /**
    * `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` at a boundary `Q` after an instruction that may start a block
-   * without waiting, where `blockStartAfter` puts it, or at the way a head chose (`wayPlaces`); its defects a
+   * without waiting: `2(i + 1)`, or `2 · target` of a head's false way (`wayPlaces`); its defects a
    * place no boundary row of the plan, then one not of the running region (`inRegion`): it gives `blockMayStart`'s
    * answer at that instruction boundary, and changes nothing.
    */

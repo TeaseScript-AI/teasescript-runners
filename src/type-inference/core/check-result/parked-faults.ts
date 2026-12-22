@@ -1,50 +1,28 @@
-import type { Expression, Statement } from "../../../ast.js";
+import type { AssignmentStatement, Expression } from "../../../ast.js";
 import type { Answers } from "../answers.js";
-import type { CheckedDiagnostic, StaticErrorRule } from "../result.js";
-import { isStatement } from "../slice-syntax/union-reads.js";
-import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
+import type { CheckedDiagnostic } from "../result.js";
+import { statementPlace, type SliceIndex } from "./slice-index.js";
 
 /*
- * ADR 0021 rule 1.11: a fault where code cannot run is a warning. Here alone is decided which: every error but the kept
- * ones, a written type's, those `STATIC_FAULTS` says stay, and any fault inside a parameter's default, which its
- * function checks (rule 1.5).
+ * ADR 0021 rule 1.11: a type fault where code cannot run is a warning. Only a consumer's type error is: a store, a member
+ * or element selection, a whole-number use, an operator's operand, an argument whose kinds a built-in, an ask or an
+ * import refuses (`typed`). Every other error stays one, as the rule's "what stays" has it: any fault inside a
+ * parameter's default, which its function checks (rule 1.5), a written type's, storage's and the other static rules'.
  */
 
-/**
- * Whether a known-value error parks (rule 1.11). What stays an error: a declaration, whose value the session's start
- * reads (a start value) or whose type a storage key keeps (rules 6.2, 6.3); a transfer; and a pattern that is no path of
- * the package, which no plan holds.
- */
-const STATIC_FAULTS: Readonly<Record<StaticErrorRule["rule"], "parks" | "stays">> = {
-  operand: "parks",
-  "text-argument": "parks",
-  "element-read": "parks",
-  "changed-copy": "parks",
-  "repeat-count": "parks",
-  "negative-index": "parks",
-  length: "parks",
-  media: "parks",
-  "empty-pick": "parks",
-  "dict-key": "parks",
-  conversion: "parks",
-  "calendar-offset": "parks",
-  "from-list": "parks",
-  "from-transfer": "stays",
-  "from-path": "stays",
-  "start-value": "stays",
-  "storage-declared": "stays",
-  "storage-null-default": "stays",
-  "storage-agreement": "stays",
-  "storage-save": "parks",
-  "storage-session-default": "parks",
-  "storage-session-save": "parks",
-};
+const FAULT_KINDS: ReadonlySet<CheckedDiagnostic["kind"]> = new Set([
+  "written-target",
+  "member-read",
+  "integer-use",
+  "operator",
+]);
 
 /** The sentence a parked fault's warning adds to its error's. */
 export const PARKED_SENTENCE =
   "This code cannot run yet, so this is a warning; once it can run, it is an error.";
 
 const DECIDED = new WeakMap<CheckedDiagnostic, boolean>();
+const TARGETS = new WeakMap<SliceIndex, ReadonlyMap<Expression, AssignmentStatement>>();
 
 /** Whether `diagnostic` is an error that rule 1.11 makes a warning, each diagnostic decided once. */
 export function parkedFault(
@@ -56,34 +34,55 @@ export function parkedFault(
   if (known !== undefined) return known;
   const parked =
     diagnostic.class === "compile-error" &&
-    diagnostic.kind !== "written-type" &&
-    (diagnostic.kind !== "static" || STATIC_FAULTS[diagnostic.rule.rule] === "parks") &&
-    cannotRun(answers, index, diagnostic);
+    (FAULT_KINDS.has(diagnostic.kind) ||
+      (diagnostic.kind === "static" &&
+        diagnostic.rule.rule === "operand" &&
+        diagnostic.rule.typed === true)) &&
+    cannotRun(answers, index, diagnostic) &&
+    !inDefault(index, diagnostic);
   DECIDED.set(diagnostic, parked);
   return parked;
 }
 
 /**
- * Whether the code a diagnostic is about cannot run, outside a parameter's default: by the flow graph's node at its
- * site, else at the nearest expression around it that has one, else by its statement's place (a store's target has no
- * node of its own).
+ * Whether the code at a diagnostic's site cannot run (`Answers.cannotRunAt`); a store's target, an element's or a
+ * property's at any depth, or a receiver, which has no node of its own, by its store's place.
  */
 function cannotRun(answers: Answers, index: SliceIndex, diagnostic: CheckedDiagnostic): boolean {
   const { site } = diagnostic;
-  const fault: Expression | Statement | undefined =
-    diagnostic.kind === "static" && diagnostic.class === "compile-error"
-      ? diagnostic.at
-      : (index.findExpressionAt(site) ?? index.findStatementAt(site));
-  if (fault !== undefined && !isStatement(fault) && index.inDefault(fault)) return false;
   if (answers.graph.expressionAt(site) ?? answers.graph.statementAt(site))
     return answers.cannotRunAt(site);
-  let around = fault;
-  while (around !== undefined && !isStatement(around)) {
-    const node = flowNodeAt(answers, index, around);
-    if (node !== undefined) return !answers.program().mayRun(node);
-    around = index.parentOf(around) ?? index.statementOf(around);
-  }
-  if (around === undefined) return false;
-  const place = statementPlace(answers, index, around);
+  const expression = index.findExpressionAt(site);
+  const store =
+    expression === undefined
+      ? undefined
+      : (index.storeOfReceiver(expression) ?? targetsOf(index).get(expression));
+  if (store === undefined) return false;
+  const place = statementPlace(answers, index, store);
   return place === null || !answers.program().mayRun(place);
+}
+
+/** Each store's target and, below it, each element's or property's receiver it selects from, with its store. */
+function targetsOf(index: SliceIndex): ReadonlyMap<Expression, AssignmentStatement> {
+  let found = TARGETS.get(index);
+  if (found === undefined) {
+    const targets = new Map<Expression, AssignmentStatement>();
+    for (const statement of index.statements) {
+      if (statement.kind !== "assignmentStatement") continue;
+      for (
+        let target: Expression = statement.target;
+        target.kind === "indexExpression" || target.kind === "propertyAccessExpression";
+        target = target.object
+      )
+        targets.set(target, statement);
+    }
+    TARGETS.set(index, (found = targets));
+  }
+  return found;
+}
+
+/** Whether a diagnostic stands in a parameter's default, at any depth, which its function checks (rule 1.5). */
+function inDefault(index: SliceIndex, diagnostic: CheckedDiagnostic): boolean {
+  const expression = index.findExpressionAt(diagnostic.site);
+  return expression !== undefined && index.inDefault(expression);
 }

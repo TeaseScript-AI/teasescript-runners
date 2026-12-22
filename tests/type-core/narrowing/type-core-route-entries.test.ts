@@ -110,8 +110,8 @@ test("each design row gives its answer by the text in the four modes: the error,
 /**
  * Where the candidate route takes the program (a loop that `repeat` or `for` makes), source to runtime: the error gives
  * no plan; a check on the round's route keeps the warning, the plan checks the use and the second round stops there; a
- * check that protects the use runs through; a loop with one round gives no error and runs through (the forward query's
- * warning may stand).
+ * check that protects the use runs through; a loop with one round gives no error and runs through (its graph keeps a
+ * second round, so the forward query's warning may stand).
  */
 test("a loop's earlier round, source to runtime on the candidate route", () => {
   const use = "  let whole: integer = n";

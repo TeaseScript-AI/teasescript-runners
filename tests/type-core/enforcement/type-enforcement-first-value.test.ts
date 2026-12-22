@@ -375,17 +375,17 @@ test("reading a custom property that no declaration or assignment gives a speake
     [
       [
         "TSV043",
-        "Speaker 'vera' has no property 'mood'. Its only custom property is 'level'. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no property 'mood'. Its only custom property is 'level'. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.",
         "mood",
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no property 'score'. Its only custom property is 'level'. Give 'score' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no property 'score'. Its only custom property is 'level'. Give it a start value, as in 'speaker vera { score: ... }', or assign it before this line.",
         "score",
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no property 'items'. Its only custom property is 'level'. Give 'items' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no property 'items'. Its only custom property is 'level'. Give it a start value, as in 'speaker vera { items: ... }', or assign it before this line.",
         "items",
       ],
       [
@@ -406,7 +406,7 @@ test("a speaker without custom properties cannot supply mood", () => {
   assert.deepEqual(mismatches("speaker vera {}\nsay vera.mood\nexit"), [
     [
       "TSV043",
-      "Speaker 'vera' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
+      "Speaker 'vera' has no custom properties, so it has no 'mood'. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.",
       "mood",
     ],
   ]);
@@ -444,7 +444,7 @@ test("a reference to speaker in a block or say uses that speaker’s properties"
 
 test("no speaker supplies mood through a parameter, alias, list or default speaker", () => {
   const none =
-    "No speaker has a property 'mood'. The custom property of speakers is 'level'. Give 'mood' a start value in a 'global speaker' block, or assign it before this line.";
+    "No speaker has a property 'mood'. The custom property of speakers is 'level'. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.";
   assert.deepEqual(
     mismatches(
       [

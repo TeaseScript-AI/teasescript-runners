@@ -9,11 +9,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sourceKey } from "../../tests/families/sources.mjs";
-import { CORPUS_CASES } from "./common.mjs";
 import { facts } from "./facts.mjs";
 import {
   apart,
@@ -314,7 +313,7 @@ test("facts: a record with no differing source writes nothing and takes no tree;
     await assert.rejects(
       facts({ positional: ["set", set], options: { head: join(root, "head"), base, out } }),
       {
-        message: `facts: CASES_JSON is unset: set it to the cases file this record read, of sha256 ${"c".repeat(64)}; the corpus's is ${CORPUS_CASES} (tests/families/README.md)`,
+        message: `facts: CASES_JSON is unset: set it to the cases file this record read, of sha256 ${"c".repeat(64)}; the corpus's is ${join(homedir(), "work/evidence/replay-corpus/cases.json")} (tests/families/README.md)`,
       },
     );
     assert.equal(existsSync(out), false);

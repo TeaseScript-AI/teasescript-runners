@@ -16,7 +16,7 @@ import {
 } from "../../../handle-rules.js";
 import { describeShownValue } from "../../../runtime/values/value-types.js";
 import { checkedKnownLength } from "../../../static-evaluation.js";
-import type { StaticErrorRule } from "../result.js";
+import type { StaticRule } from "../result.js";
 import type { TodayValues } from "./lengths.js";
 import { unwrap } from "./slice-index.js";
 
@@ -26,7 +26,7 @@ import { unwrap } from "./slice-index.js";
 /** A known value's error at its operand, or at the `repeat` that makes the play repeat for ever. */
 interface MediaProblem {
   readonly span: SourceSpan;
-  readonly rule: StaticErrorRule;
+  readonly rule: StaticRule;
 }
 
 const problem = (at: { readonly span: SourceSpan }, message: string): MediaProblem => ({

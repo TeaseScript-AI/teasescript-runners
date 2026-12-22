@@ -15,11 +15,8 @@ import { playerLastInput } from "../shell/usePlayerKeyboardFocus";
 // Playroom conditions describe independent constraints, not device classes. Keep
 // feature-specific fit measurements with their owner and pass them in here.
 type Viewport = { width: number; height: number; left: number; top: number };
-type Edges = { left: number; top: number; right: number; bottom: number };
 type PlayerConditions = {
   viewport: Ref<Viewport>;
-  /** How far the room goes on beyond the part a magnified page shows, or `null` at the page's own size. */
-  beyond: Ref<Edges | null>;
   horizontalConstrained: ComputedRef<boolean>;
   verticalConstrained: ComputedRef<boolean>;
   touchAvailable: Ref<boolean>;
@@ -33,7 +30,6 @@ const key: InjectionKey<PlayerConditions> = Symbol("player-conditions");
 
 export function providePlayerConditions(requiredDockWidth: ComputedRef<number>): PlayerConditions {
   const viewport = ref<Viewport>({ width: 0, height: 0, left: 0, top: 0 });
-  const beyond = ref<Edges | null>(null);
   const touchAvailable = useMediaQuery("(any-pointer: coarse)");
   const hoverAvailable = useMediaQuery("(any-hover: hover)");
   const touchFirst = useMediaQuery("(pointer: coarse) and (hover: none)");
@@ -68,16 +64,6 @@ export function providePlayerConditions(requiredDockWidth: ComputedRef<number>):
     const { width, height, left, top, magnified = false } = room();
     // For the scroll areas, which then let a finger move the page (`style.css`).
     document.documentElement.toggleAttribute("data-player-magnified", magnified);
-    const part = window.visualViewport;
-    beyond.value =
-      magnified && part
-        ? {
-            left: part.offsetLeft - left,
-            top: part.offsetTop - top,
-            right: left + width - part.offsetLeft - part.width,
-            bottom: top + height - part.offsetTop - part.height,
-          }
-        : null;
     const editing = document.activeElement?.matches("[data-composer-input]") ?? false;
     if (!editing || Math.abs(width - previousWidth) > 1) expandedHeight = height;
     else expandedHeight = Math.max(expandedHeight, height);
@@ -122,7 +108,6 @@ export function providePlayerConditions(requiredDockWidth: ComputedRef<number>):
 
   const conditions: PlayerConditions = {
     viewport,
-    beyond,
     horizontalConstrained: computed(() => viewport.value.width < requiredDockWidth.value),
     // Shared compact presentation threshold for limited usable height.
     verticalConstrained: computed(() => viewport.value.height <= 700),
@@ -149,17 +134,4 @@ export function usePlayerConditions(): PlayerConditions {
   const conditions = inject(key);
   if (!conditions) throw new Error("Playroom conditions require the Playroom shell");
   return conditions;
-}
-
-/**
- * The `collision-padding` that keeps a popup `space` from the room's edges. Reka measures it from the part of the page
- * that shows, so on a magnified page the popup would follow the finger, and its far side never come into view (#7930).
- */
-export function useRoomPadding(space: number): ComputedRef<number | Edges> {
-  const { beyond } = usePlayerConditions();
-  return computed(() => {
-    if (beyond.value === null) return space;
-    const { left, top, right, bottom } = beyond.value;
-    return { left: space - left, top: space - top, right: space - right, bottom: space - bottom };
-  });
 }

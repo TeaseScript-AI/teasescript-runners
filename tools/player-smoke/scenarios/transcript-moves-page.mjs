@@ -42,7 +42,7 @@ const reports = new Set();
 // measured in the frame it shows in (putOff: a row its observer has not measured by the second frame start it is
 // connected at, or a report the browser puts off to the next frame, the "ResizeObserver loop" error, while a mounted
 // row is still unmeasured).
-const rules = { reads: [], late: [], putOff: [], stopped: null };
+const rules = { reads: [], late: [], putOff: [] };
 {
   Error.stackTraceLimit = 40;
   let reporting = 0;
@@ -103,7 +103,7 @@ const rules = { reads: [], late: [], putOff: [], stopped: null };
   document.addEventListener("scroll", (event) => {
     if (event.target instanceof Element && event.target.matches(".transcript-scroll")) scrolledAt ??= performance.now();
   }, { capture: true, passive: true });
-  const look = () => {
+  const frame = () => {
     if (scrolledAt !== null && scrolledAt < frameAt && rules.late.length < 20) {
       rules.late.push("a scroll at " + Math.round(scrolledAt) + " ms, unreported at " + Math.round(performance.now()) + " ms");
       scrolledAt = null;
@@ -115,14 +115,6 @@ const rules = { reads: [], late: [], putOff: [], stopped: null };
         rules.putOff.push("unmeasured a frame: " + row.dataset.messageId);
     connected = now;
     frameAt = performance.now();
-  };
-  const frame = () => {
-    try {
-      look();
-    } catch (error) {
-      rules.stopped = String(error);
-      return;
-    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

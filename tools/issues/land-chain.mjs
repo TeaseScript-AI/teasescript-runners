@@ -3,8 +3,6 @@ import {
   lstatSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
-  readlinkSync,
   realpathSync,
   rmdirSync,
   writeFileSync,
@@ -31,7 +29,7 @@ import {
   turnName,
   turnScript,
 } from "./turn.mjs";
-import { askedPictures, CHECK, run as integration, openPull } from "./integration.mjs";
+import { CHECK, run as integration, openPull } from "./integration.mjs";
 import { QUICK_MINUTES } from "./landing-steps.mjs";
 
 const POLL_MS = 30_000;
@@ -52,10 +50,9 @@ LIST's branch ends in, so that NAME's wait for another pull request keeps a plac
      makes a detached worktree of main's tip in a new folder beside the checkout (.land-chain-XXXXXX), installs it with
      pnpm install --offline (the landing check reads the dependencies), runs that worktree's land-chain with the same
      arguments, which says the rest, and removes the worktree at its end while it is still a detached worktree at that
-     path (else it is left, and said). The worktree is locked while the run uses it, so that git worktree remove
-     refuses it. It never removes another worktree: each run, whatever its tools/, names the repository's worktrees of
-     land-chain runs: a locked one as running, with its process, or as left by a killed run, with the command that
-     removes it; one on a branch without a command. It refuses when the remote cannot be fetched, when the
+     path (else it is left, and said). It never removes another worktree: each run, whatever its tools/, names the
+     repository's worktrees of land-chain runs, a detached one (running, or left by a run killed before its end) with
+     the command that removes it, one on a branch without it. It refuses when the remote cannot be fetched, when the
      offline install fails (the worktree is kept, for an install with the network there), when it is not this
      checkout's own land-chain, or when its node_modules is not pnpm's install of its pnpm-lock.yaml (2026-12-05: a
      TypeScript 7 in a landing clone's node_modules failed the key's check with a message that named no install), or
@@ -79,15 +76,12 @@ LIST's branch ends in, so that NAME's wait for another pull request keeps a plac
      run it again in a new command. Its first line says whom it waits behind. While another command already waits
      as NAME#N
      (turn.sh takes one wait per name), it polls every ${POLL_MS / 1000} s until that wait ends, then queues;
-  3. integration.mjs assemble LIST: push the branch, open the pull request (after a red run: take it over); where main
-     moved since check, so that what lands has no pictures yet, it asks the queue for them and names the job;
+  3. integration.mjs assemble LIST: push the branch, open the pull request (after a red run: take it over);
   4. ci-wait.py HEAD M: wait for the pushed head's run to end, at most M minutes (default 30, at most
      ${BUDGET_MINUTES - QUICK_MINUTES - 2}, step 1; fewer where the command has fewer left after the turn's wait and
      assemble, a minute for the turn's release kept back), its last reads included; a job whose runner was lost runs
      again within them, as ci-wait.py says (2026-12-11, #6353: a lost runner failed two landings); a run not ended by
      then goes on, and ci-wait.py HEAD in a new command waits for its end;
-     beside it, sx-job wait (SX_JOB) for the pictures' job of step 3, which goes on after a green run for the command's
-     minutes less the turn's release; a job not ended by then goes on in the queue, and land-chain exits 3;
   5. on green, integration.mjs land LIST --holder none --by NAME#N, with all its checks and its cleanup; on red,
      release the turn and print the first failed job's error from the run's log; ci-wait.py's exit 5 (cancelled) is red.
 After a red run, correct the change, have its new head approved and ordered, and run land-chain again with the same
@@ -104,7 +98,7 @@ owner's hold: check for one before starting.
 The last line says what happened, the landed main whose baseline the cleanup's adoption left incomplete with the
 command that adopts it, each item the cleanup left (kept, with why), and the turn's line after it. Exit status: 0
 landed; 1 red, an error, landed with steps left to do by hand, or the turn NOT released (above); 2 refused;
-3 the turn not taken, or CI or the pictures not done in time; 130 SIGINT, 143 SIGTERM, when the signal stopped it.
+3 the turn not taken or CI not done in time; 130 SIGINT, 143 SIGTERM, when the signal stopped it.
 `;
 
 const OPTIONS = {
@@ -153,28 +147,6 @@ async function waitForCheck(ctx, head, minutes) {
   const outcome = { 0: "success", 1: "failure", 3: "timeout", 5: "failure" }[status];
   if (outcome === undefined) ctx.errors.write(`ci-wait.py ${why}\n`);
   return outcome ?? "error";
-}
-
-/**
- * Waits with `sx-job wait` for the pictures' queue job `job` to end, at most `minutes`; an abort of `signal` ends the
- * wait, not the job. Returns whether it ended: a wait that failed counts as ended, since land reads the job itself.
- */
-function waitForPictures(ctx, job, minutes, signal) {
-  return new Promise((settle) => {
-    let said = "";
-    const waiting = spawn(ctx.env.SX_JOB || "sx-job", ["wait", job, "--max", `${minutes}m`], {
-      env: ctx.env,
-      signal,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    waiting.stdout.setEncoding("utf8").on("data", (text) => (said += text));
-    waiting.on("error", (error) => {
-      if (!signal.aborted) ctx.errors.write(`sx-job wait ${job}: ${error.message}\n`);
-      settle(true);
-    });
-    // (exit 3 can be the job's own: the wait's bound says NOT ENDED)
-    waiting.on("close", () => settle(!/NOT ENDED/u.test(said)));
-  });
 }
 
 /** The turn as `turn.sh` prints it: its line first, then "held N min" and "waiting: A,B" when they apply. */
@@ -363,23 +335,22 @@ function toolsAgainstMain(ctx) {
   };
 }
 
-/** Git's records of the worktrees of `root`'s repository: each its `path`, whether `detached`, and its lock's reason. */
-function worktreesOf(ctx, root) {
-  const listed = gitIn(ctx, root, "worktree", "list", "--porcelain", "-z");
+/** Git's record of `dir` among the worktrees of `root`'s repository, at exactly that path: `{ detached }`, or undefined. */
+function recordOf(ctx, root, dir) {
+  const listed = spawnSync("git", ["worktree", "list", "--porcelain", "-z"], {
+    cwd: root,
+    env: ctx.env,
+  });
   // (-z: each field NUL-ended, a path as it is; an empty field ends a worktree's record)
-  return String(listed.stdout)
-    .split("\0\0")
-    .map((record) => record.split("\0"))
-    .filter(([first]) => first.startsWith("worktree "))
-    .map(([first, ...fields]) => ({
-      path: first.slice("worktree ".length),
-      detached: fields.includes("detached"),
-      locked: fields.find((field) => /^locked(?: |$)/u.test(field))?.slice("locked ".length),
-    }));
+  let record;
+  for (const field of String(listed.stdout).split("\0")) {
+    if (field.startsWith("worktree "))
+      record = field === `worktree ${dir}` ? { detached: false } : undefined;
+    else if (field === "detached" && record !== undefined) return { detached: true };
+    else if (field === "" && record !== undefined) return record;
+  }
+  return record;
 }
-
-/** Git's record of `dir`, at exactly that path, or undefined. */
-const recordOf = (ctx, root, dir) => worktreesOf(ctx, root).find(({ path }) => path === dir);
 
 /** Whether `dir` is still this run's: a folder there, not a link, that Git records as a detached worktree. */
 const ours = (ctx, root, dir) =>
@@ -394,58 +365,40 @@ function removeWorktree(ctx, root, dir) {
     );
     return;
   }
-  unlock(ctx, root);
   const removed = gitIn(ctx, root, "worktree", "remove", "--force", dir);
   if (removed.status !== 0)
     ctx.errors.write(`land-chain: ${dir} not removed: ${oneLine(removed.stderr)}\n`);
 }
 
-/** The lock's reason on the worktree of the run that is process `pid`. */
-const lockedBy = (pid) => `land-chain ${pid}`;
-
-/** Takes this run's lock, by its reason, off the worktree that has it, also one moved meanwhile. */
-function unlock(ctx, root) {
-  for (const { path, locked } of worktreesOf(ctx, root))
-    if (locked === lockedBy(ctx.pid)) gitIn(ctx, root, "worktree", "unlock", path);
-}
-
 /**
- * The process that still uses the worktree `dir` of the run that was process `run`, or undefined: that run, or, where
- * it was killed, one that works in the folder, as the land-chain it started there does. Read from Linux's `/proc`.
- */
-function userOf(dir, run) {
-  const read = (get) => {
-    try {
-      return get();
-    } catch {
-      return undefined; // (a process that ended, or another user's)
-    }
-  };
-  // (a number can be another process's by now: the run's command line names land-chain)
-  if (read(() => readFileSync(`/proc/${run}/cmdline`, "utf8"))?.includes("land-chain")) return run;
-  return readdirSync("/proc")
-    .filter((entry) => /^\d+$/u.test(entry))
-    .find((pid) => `${read(() => readlinkSync(`/proc/${pid}/cwd`)) ?? ""}/`.startsWith(`${dir}/`));
-}
-
-/**
- * Names the repository's worktrees of land-chain runs (.land-chain-*): the detached ones, a locked one as running or as
- * left by a killed run, with the command that removes it, and those on a branch, someone's work, without one.
+ * Names the repository's worktrees of land-chain runs (.land-chain-*): the detached ones, running or left by a run
+ * killed before its end, with the command that removes one, and those on a branch, someone's work, without it.
  */
 function sayLeftovers(ctx, root) {
-  for (const { path, detached, locked } of worktreesOf(ctx, root)) {
-    if (!basename(path).startsWith(".land-chain-")) continue;
-    const [, run] = /^land-chain ([1-9]\d*)$/u.exec(locked ?? "") ?? [];
-    const user = run === undefined ? undefined : userOf(path, run);
-    // (no -f -f, which would delete someone's changes there too)
-    let state = `left by a killed run: git worktree unlock ${quoted(path)} && git worktree remove ${quoted(path)}`;
-    if (!detached) state = "switched to a branch, someone's work, left to them";
-    else if (user !== undefined) state = `running (process ${user})`;
-    else if (locked === undefined)
-      state = `not locked, so kept by a failed install or an older land-chain's: once no run uses it, git worktree remove ${quoted(path)}`;
-    else if (run === undefined) state = "locked by someone, left to them";
-    ctx.errors.write(`land-chain: worktree of a land-chain run ${path}: ${state}\n`);
+  const listed = spawnSync("git", ["worktree", "list", "--porcelain", "-z"], {
+    cwd: root,
+    env: ctx.env,
+  });
+  const detached = [];
+  const branched = [];
+  let path;
+  // (-z: each field NUL-ended, a path as it is; an empty field ends a worktree's record)
+  for (const field of String(listed.stdout).split("\0")) {
+    if (field.startsWith("worktree ")) {
+      const at = field.slice("worktree ".length);
+      path = basename(at).startsWith(".land-chain-") ? at : undefined;
+    } else if (path !== undefined && field === "detached") detached.push(quoted(path));
+    else if (path !== undefined && field.startsWith("branch ")) branched.push(quoted(path));
   }
+  if (detached.length > 0)
+    ctx.errors.write(
+      `land-chain: worktrees of land-chain runs, running or left by a killed run: ${detached.join(", ")}; remove ` +
+        "one no run uses with git worktree remove DIR, which refuses one with changes\n",
+    );
+  if (branched.length > 0)
+    ctx.errors.write(
+      `land-chain: worktrees of land-chain runs switched to a branch, someone's work, left to them: ${branched.join(", ")}\n`,
+    );
 }
 
 /** `word` as one shell word: as it is where it needs no quoting, else in single quotes. */
@@ -498,18 +451,7 @@ async function fromMain(ctx, where, listPath, name, minutes, signals, install) {
       `runs from ${where.root}, whose tools/ differs from ${ctx.remote}'s main: lands from a worktree of main ` +
         `${where.tip.slice(0, 10)} in ${dir}`,
     );
-    const lock = ["--lock", "--reason", lockedBy(ctx.pid)];
-    const made = gitIn(
-      ctx,
-      where.root,
-      "worktree",
-      "add",
-      "-q",
-      ...lock,
-      "--detach",
-      dir,
-      where.tip,
-    );
+    const made = gitIn(ctx, where.root, "worktree", "add", "-q", "--detach", dir, where.tip);
     if (made.status !== 0) {
       const why = `git worktree add ${dir}: ${oneLine(made.stderr || made.error?.message)}`;
       if (recordOf(ctx, where.root, dir) !== undefined)
@@ -568,7 +510,6 @@ async function fromMain(ctx, where, listPath, name, minutes, signals, install) {
   } catch (error) {
     return [1, error.message];
   } finally {
-    unlock(ctx, where.root);
     for (const [signal, handler] of handlers) signals.off(signal, handler);
   }
 }
@@ -589,13 +530,7 @@ const oneLine = (text) =>
 async function chain(ctx, listPath, place, minutes, started) {
   const step = (argv, stdout = ctx.io.stdout) =>
     integration({ ...ctx.io, stdout, argv: [...argv, "--remote", ctx.remote] });
-  let built = "";
-  const assembled = await step(["assemble", listPath], {
-    write: (chunk) => {
-      built += chunk;
-      return ctx.io.stdout.write(chunk);
-    },
-  });
+  const assembled = await step(["assemble", listPath]);
   if (assembled !== 0) return { outcome: assembled === 2 ? "refused" : "error" };
   const { branch } = JSON.parse(ctx.io.readFile(listPath));
   const remote = spawnSync(
@@ -609,19 +544,8 @@ async function chain(ctx, listPath, place, minutes, started) {
   const at = `#${number} at ${head}`;
   const waited = waitMinutes(minutes, minutesLeft(started, ctx.now()));
   if (waited < 1) return { outcome: "timeout", at, head, waited: 0 };
-  const job = askedPictures(built);
-  const red = new AbortController();
-  const free = waitMinutes(BUDGET_MINUTES, minutesLeft(started, ctx.now()));
-  const pictures =
-    job === undefined || waitForPictures(ctx, job, free, AbortSignal.any([red.signal, ctx.signal]));
   const check = await waitForCheck(ctx, head, waited);
-  if (check !== "success") {
-    red.abort();
-    return { outcome: check, at, head, waited };
-  }
-  const pictured = await pictures;
-  if (ctx.signal.aborted) return { outcome: "stopped", at };
-  if (!pictured) return { outcome: "no pictures", at, job };
+  if (check !== "success") return { outcome: check, at, head, waited };
   let said = "";
   const landed = await step(["land", listPath, "--holder", "none", "--by", place], {
     write: (chunk) => {
@@ -664,12 +588,6 @@ const SUMMARY = {
     (r) =>
       `${CHECK} did not end on ${r.at} in ${r.waited} min; its run goes on: wait for its end in a new command ` +
       `with ci-wait.py ${r.head} (beside turn.sh)`,
-  ],
-  "no pictures": [
-    3,
-    (r) =>
-      `${CHECK} passed on ${r.at}, but the pictures of what lands did not end in the command's minutes; queue job ` +
-      `${r.job} goes on: sx-job wait ${r.job} in a new command, then land-chain again with the same LIST`,
   ],
   "no turn": [3, () => `the turn was not taken (above): ${NEW_COMMAND}, with the same LIST`],
   "wait ran out": [
@@ -742,9 +660,10 @@ function placeOf(readFile, listPath, name) {
 }
 
 /**
- * Runs the chain; returns its exit status. `signals` delivers SIGTERM and SIGINT; `toolsCheckout` is a folder of the
+ * Runs the chain; returns its exit status. Git and integration.mjs run in `cwd`. `signals` delivers SIGTERM and SIGINT
+ * (the process); `sleep(ms, signal)` and `now()` measure the steps before CI. `toolsCheckout` is a folder of the
  * checkout whose tools/ runs: this script's. `install(dir, env)` installs main's worktree offline: `{ status, said }`.
- * `started()` gives the command's start on `now`'s clock, else this run's. The worktree's lock names `pid`.
+ * `started()` gives the command's start on `now`'s clock, by default `commandStart`'s, else this run's.
  */
 export async function run({
   argv,
@@ -762,7 +681,6 @@ export async function run({
   sleep = (ms, signal) => delay(ms, undefined, { signal }).catch(() => {}),
   now = Date.now,
   started = commandStart,
-  pid = process.pid,
 }) {
   const out = redactingOutput(stdout, env);
   const errors = redactingOutput(stderr, env);
@@ -814,7 +732,6 @@ export async function run({
     sleep,
     now,
     toolsCheckout,
-    pid,
   };
   ctx.last = (line) => out.write(`land-chain: ${line}\n`);
 

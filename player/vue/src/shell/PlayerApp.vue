@@ -910,9 +910,7 @@ async function toggleFullscreen() {
             @reload="void player.rooms.reloadDebug()"
             @reset="void player.rooms.resetDebug()"
           />
-          <!-- A dialog whose openings are counted mounts at its first one: a start mounts none of them (#7694). -->
           <ConfirmDialog
-            v-if="overwriteOpening > 0"
             :key="overwriteOpening"
             :open="overwritingDebugSession"
             name="debug-session-overwrite"
@@ -924,13 +922,11 @@ async function toggleFullscreen() {
             @cancel="overwritingDebugSession = false"
           />
           <DebugExportDialog
-            v-if="debugExportOpening > 0"
             :key="debugExportOpening"
             :exporter="debugExport"
             :photo-url="player.resolveAsset"
           />
           <SessionEndDialog
-            v-if="endDialogOpening > 0"
             :key="endDialogOpening"
             v-model:open="endDialogOpen"
             :exit="roomExit === null ? null : { leave: () => roomExit?.exit() }"
@@ -940,7 +936,6 @@ async function toggleFullscreen() {
             :log="player.restartLog.value"
           />
           <SessionErrorDialog
-            v-if="errorDialogOpening > 0"
             :key="errorDialogOpening"
             v-model:open="errorDialogOpen"
             :failure="sessionFailure"

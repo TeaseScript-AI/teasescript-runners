@@ -664,7 +664,6 @@ const NOT_MOUNTED = "The transcript fixture did not mount";
 
 /** What a move's page broke of the rules its fixture counts, or null. */
 function rulesBroken(rules) {
-  if (rules.stopped !== null) return `the layout rules' loop stopped: ${rules.stopped}`;
   return rules.reads.length > 0 || rules.late.length > 0 || rules.putOff.length > 0
     ? `the conversation read layout outside its size report (${rules.reads.join("; ")}), left a scroll unreported for a frame (${rules.late.join("; ")}) or showed rows unmeasured for a frame (${rules.putOff.join("; ")})`
     : null;
@@ -720,8 +719,12 @@ async function playMoves(cdp, port) {
   // The rules of the page a move leaves, read before the next page opens and after the last.
   let ruledMove = null;
   const rulesKept = async () => {
-    const rules = ruledMove === null ? null : await value(cdp, "window.fixture?.rules");
-    const broken = rules ? rulesBroken(rules) : null;
+    const broken =
+      ruledMove === null
+        ? null
+        : rulesBroken(
+            (await value(cdp, "window.fixture?.rules")) ?? { reads: [], late: [], putOff: [] },
+          );
     if (broken !== null) failures.push(`${ruledMove}: ${broken}`);
   };
   const resetMedia = () => cdp.call("Emulation.setEmulatedMedia", { features: [] });

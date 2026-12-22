@@ -26,7 +26,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/player/player-speaker.test.ts", test: "player.copyFrom(playerProfile) replaces the player's person fields and keeps the rest", issue: 2819 },
   { file: "tests/player/player-speaker.test.ts", test: "the player and the player profile have compile errors that name the form that exists", issue: 2720 },
   { file: "tests/player/preselected-buttons.test.ts", test: "askChoice takes prefill: once, after its options, and askBoolean's prefill is true or false", issue: 2720 },
-  { file: "tests/player/show-button-timeout.test.ts", test: "a timeout the compiler cannot know fails at runtime before the button appears", issue: 2720, kind: "differs" },
+  { file: "tests/player/show-button-timeout.test.ts", test: "a timeout the compiler cannot know fails at runtime before the button appears", issue: 5733, kind: "differs" },
   { file: "tests/player/show-button-timeout.test.ts", test: "the compiler rejects a timeout it can see is invalid and names the fix", issue: 2720 },
   { file: "tests/player/show-popup.test.ts", test: "the compiler checks showPopup's arguments and its value, and its name is reserved", issue: 2720 },
   { file: "tests/player/stored-files.test.ts", test: "a block may run while a file store waits, before its default, so the check forgets what it may change", issue: 5702, kind: "differs" },

@@ -33,7 +33,7 @@ import { type GeneratedBuild, generatedBuild } from "./generated-build.js";
  */
 const KEPT_PACKAGES = 16;
 
-export const gzipped = promisify(gzip);
+const gzipped = promisify(gzip);
 
 /** Why the debug form (#3027) of a package whose build a tool wrote is not there. */
 export const NO_STEPPING = "The prebuilt version of this Tease has no stepping support.";
@@ -161,7 +161,7 @@ function catalogKey(catalog: PackageCatalog): string {
  * when its work completes, if its key is then the package's `#asked`; a request that finds the kept value of its key
  * makes it the most recent and clears `#asked`. Beyond the bound, the least recent goes.
  */
-export class Kept<T> {
+class Kept<T> {
   /** The kept ones, by package, from the least to the most recent; at most `#capacity`. */
   readonly #kept = new Map<string, Entry<T>>();
   /**

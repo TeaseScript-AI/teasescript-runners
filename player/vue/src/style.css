@@ -277,8 +277,8 @@
 
 /* Magnified by a pinch, the page is larger than the screen: a scroll area at its end hands the finger's movement on to
    the page, or one that fills the screen would keep the player from the rest of it (#7853). */
-:root[data-player-magnified] :is(.transcript-scroll, .player-notification-list, [data-reka-scroll-area-viewport]) {
-  overscroll-behavior: auto;
+:root[data-player-magnified] :is(.transcript-scroll, [data-reka-scroll-area-viewport]) {
+  overscroll-behavior-y: auto;
 }
 
 @layer base {

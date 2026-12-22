@@ -93,24 +93,23 @@ if (hosted instanceof Error) {
 }
 // The page's own stores, or the parent's: durable captured and chosen media, which stays session media when IndexedDB
 // is unavailable, and kept sessions, which outlive a reload and a closed browser, or last as long as the page without it.
-// A hosted frame's Debug room is its parent's, also where the parent could not be reached: the store of its own from
-// before #6097 is opened only by a frame no parent hosts. The page's databases open together (#7694).
-const [stores, debugRooms] = await Promise.all([
-  parent === null ? ownStores() : ({ hosted: true, ...parent } as const),
-  hosted === null
-    ? openIndexedDbKeptRoomStore().catch(() => memoryKeptRoomStore())
-    : memoryKeptRoomStore(),
-]);
-async function ownStores() {
-  const [capturedMedia, keptSessions] = await Promise.all([
-    openIndexedDbMediaRepository().catch(() => null),
-    openIndexedDbKeptSessionStore().catch(() => memoryKeptSessionStore()),
-  ]);
-  return { hosted: false, capturedMedia, keptSessions } as const;
-}
+const stores =
+  parent === null
+    ? ({
+        hosted: false,
+        capturedMedia: await openIndexedDbMediaRepository().catch(() => null),
+        keptSessions: await openIndexedDbKeptSessionStore().catch(() => memoryKeptSessionStore()),
+      } as const)
+    : ({ hosted: true, ...parent } as const);
 const capturedMediaRepository = stores.capturedMedia;
 // A hosted Playroom takes input only on its parent's grant, from before its shell mounts.
 const input = stores.hosted ? parentInput(stores.input) : undefined;
+// A hosted frame's Debug room is its parent's, also where the parent could not be reached: the store of its own from
+// before #6097 is opened only by a frame no parent hosts.
+const debugRooms =
+  hosted === null
+    ? await openIndexedDbKeptRoomStore().catch(() => memoryKeptRoomStore())
+    : memoryKeptRoomStore();
 // The direct page's script storage, with the session imports of its kept sessions.
 const directStorage =
   stores.hosted || packageId === null

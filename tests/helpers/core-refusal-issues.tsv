@@ -1,12 +1,15 @@
 # Tab-separated: the stage (screen or after: a TSC014 refusal's sentence; diagnostic, behaviour or crash: an answer that differs), what, the issue whose landing lifts it, and when, where one sentence has more than one (#5692; the list: tests/helpers/core-refusals.ts).
+screen	a compound store into a speaker's field	2819
 screen	a store into a speaker's own property	2819
 screen	the name 'playerProfile'	2720	a field of the player profile that is no person field: V30's compile error, which the refusal stands in for (settings, toys and hardcore are not built)
 screen	this ask	2720	a literal prefill or form descriptor V30 calls wrong (TSV039, TSV043), or any prefill on askPassword: a compile error the refusal stands in for
 screen	this call expression	2720	a method call in a shape its receiver's kind does not take: a compile error the refusal stands in for
 screen	this call expression	3706	another method call: a grouped callee, or a call still refused at an add past the screen
+screen	this call expression	5767	a call of randomWeighted, linearRegression or predict with a weight:, y: or x: not written as text
 screen	this call expression	6562	a call that gives a built-in that takes arguments a name it does not take
 screen	this call expression	6566	a call that gives a built-in's positional parameter by its name
 screen	this import text expression	2720	a literal prefill V30 calls wrong (TSV039): a compile error the refusal stands in for
+screen	this list, of a length askBooleans does not take	3770
 screen	a store into a play's own name inside its block	6421
 screen	this written type	5791	a written type nested deeper than the screen's depth bound
 screen	this written type	6140	a written union with a number member (ruling 92040 point 7)
@@ -36,7 +39,6 @@ after	an add to a list or set whose element type the analysis does not settle	37
 after	an add whose argument check cannot be published where it is owed	3706
 after	an addAll of a value that is no list	3706
 after	an argument that its built-in checks	2720	a known argument or kind V30 calls wrong, where it gives a compile error
-after	this call expression	5767	a call of linearRegression with a y: or x: whose text the compiler does not know
 after	an operand its instruction does not take	2720	a kind the script's own code brings, where V30 gives a compile error
 after	an operand its instruction does not take	6576	a say's own speaker's field read in its pacing, in a sum
 after	an operand its instruction does not take	6584	a sum or difference of an unknown value and a duration, where only a duration fits
@@ -54,6 +56,7 @@ after	this speaker property	2819	any other: a speaker's property read in a decla
 after	this unit expression	2720	a unit after a value of another kind, a compile error
 after	this unit expression	5796	a calendar amount whose known value gives no duration a run can hold
 after	this operand	4552	a choice value of a kind no button gives, in a choice object or as a list's element, where V30 gives the error
+after	this operand	2819	a store through a speaker's name in parentheses
 after	this store into a message's text	2768
 after	this written type	3965	a store of a type #3965 alone takes that an identity call would make its load key's declaration
 after	this use of a message handle	2720	a message handle at ${…}, a value it cannot show (V30 §16): a compile error the refusal stands in for
@@ -61,11 +64,11 @@ after	this use of a speaker	5805
 after	this use of a speaker	4553	toJson of a value that may hold a speaker, and a built-in function's argument
 after	this use of a speaker	6677	a method called on a speaker
 after	*	5691	every other sentence after the screen
-diagnostic	TSV010	6774	a let's range with a bound of another kind (a range, text, an ask's text, a duration), which plans and stops with TSR027
+diagnostic	TSV010	4657	a let's range with a bound of another kind (a range, text, an ask's text, a duration), which plans and stops with TSR027
 diagnostic	TSV010	6774	a number bound of toList, wait or timer, which plans where V30 gives the error
-diagnostic	TSV010	3719	an operation on a written number holding a whole value at a range bound, which plans where V30 gives the error
+diagnostic	TSV010	6775	an operation on a written number holding a whole value at a range bound, which plans where V30 gives the error
 diagnostic	TSV011	2768	a warning over all calls that each call's own answer does not give
-diagnostic	TSV011	6536	a timer's repeatDuration the compiler knows, which warns where V30 gives the error
+diagnostic	TSV011	6466	a timer's repeatDuration the compiler knows, which warns where V30 gives the error
 diagnostic	TSV011	6848	a repeating timer's round or an askForm timeout the compiler knows, which plans and stops when the script runs
 diagnostic	TSV012	6642	a loop over an optional list a let narrowed, which warns that it is set inside an 'if'
 diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or with by: beside it, which compiles and stops when the script runs
@@ -74,68 +77,71 @@ diagnostic	TSV035	6850	a number combined with a duration, which gets TSV043 and 
 diagnostic	TSV036	6848	a cue's position the compiler knows, which plans and stops when the script runs
 diagnostic	TSV038	6847	a key the compiler sees is no text, at a load or behind a sign, which plans and stops with TSR054
 diagnostic	TSV038	2768	a key a call of an untyped function gives as a number or true, which plans where V30 gives the error
-diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
+diagnostic	TSV039	6518	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into
 diagnostic	TSV041	6410	a compile message that names a line of another file without the file
-diagnostic	TSV041	6536	a timer's property read into or stored from a typed place, which warns where V30 types it by the handle
-diagnostic	TSV041	6493	a get default of another type than the elements or values that a later add or store to the list or dict decides
+diagnostic	TSV041	6466	a timer's property read into or stored from a typed place, which warns where V30 types it by the handle
+diagnostic	TSV041	6467	a get default of another type than the elements or values that a later add or store to the list or dict decides
 diagnostic	TSV041	6493	a get default of another type than the dict's values, which the compile lets through
-diagnostic	TSV041	4583	a number element or dict value read where a whole number is required, which warns where V30 gives its error
-diagnostic	TSV041	4397	a read that a later store makes a number, stored into a written whole-number place, which compiles without V30's error
+diagnostic	TSV041	6552	a number element or dict value read where a whole number is required, which warns where V30 gives its error
+diagnostic	TSV041	6639	a read that a later store makes a number, stored into a written whole-number place, which compiles without V30's error
 diagnostic	TSV041	6640	a value V30 types though it comes from the player or outside data, which warns where V30 gives its error
 diagnostic	TSV041	6641	a function or a call no run reaches, which is not checked against its written result or its callee's needs
 diagnostic	TSV041	6642	a narrowing V30 keeps, or a use it proves invalid, which warns
-diagnostic	TSV041	7492	a store in code that never runs, which decides nothing where V30's source order counts it
+diagnostic	TSV041	6643	a store in code that never runs, which decides nothing where V30's source order counts it
 diagnostic	TSV041	6644	an extra error at a load whose default is the rejected value
 diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to openUrl's buttonText or exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
-diagnostic	TSV043	3750	an operator's warning at a value an untyped function gives, which V30 checks when the script runs with no warning
+diagnostic	TSV043	6885	an operator's warning at a value an untyped function gives, which V30 checks when the script runs with no warning
 diagnostic	TSV043	4367	a wrong call's operand that V30 types per call, which plans where V30 gives its error
 diagnostic	TSV043	4603	a compile error at a save of a fallback over outside data whose right side cannot be saved, which V30 compiles and stops when the script runs
 diagnostic	TSV043	5811	a compile error V30 gives a known argument without a finite result, such as tan(90 deg), which stops when the script runs
 diagnostic	TSV043	5775	a field of a computed askForm descriptor, read as outside data where V30 types it, given the null rule's error
-diagnostic	TSV043	6536	a media or camera member's phase-1 warning (F19a) where a test of a play with a block expects none, its tests to state it beside their cases
-diagnostic	TSV043	6652	a written negative count of take or takeLast, which compiles and stops when the script runs
+diagnostic	TSV043	5783	a media or camera member's phase-1 warning (F19a) where a test of a play with a block expects none, its tests to state it beside their cases
+diagnostic	TSV043	6224	a written negative count of take or takeLast, which compiles and stops when the script runs
 diagnostic	TSV043	6410	a compile message that says something false, where the test states the true one
 diagnostic	TSV043	6411	a warning that a value may be null where a store, a test or a copy already settles it
 diagnostic	TSV043	6427	a value that must be checked for null where every route that can run stores it or checks it first
 diagnostic	TSV043	6833	a warning V30 does not ask where the use stands within its null check or after a store that settles it
 diagnostic	TSV043	6431	a list statistic's or a weighted choice's argument the compiler sees is wrong, which compiles and stops when the script runs
-diagnostic	TSV043	4397	a read of a place a later store makes a number, at a whole-number place
+diagnostic	TSV043	6639	a read of a place a later store makes a number, at a whole-number place
 diagnostic	TSV043	6640	a load of a key that another load declares a number, read where a whole number is required, which warns where V30 gives its error
 diagnostic	TSV043	6536	a media handle's or camera view's property whose fault the compiler sees, which V30 makes a compile error (TSV059 for a camera view), given as a warning with the run's check
 diagnostic	TSV043	6410	a compile message that drops the holder's name or remedy, or names a line of another file without the file
-diagnostic	TSV043	6536	a store of a value of the wrong type into a timer's property, which warns where V30 gives its error
-diagnostic	TSV043	6536	a timer's or a media handle's property read, which warns that it may be missing where V30 types it
+diagnostic	TSV043	6466	a store of a value of the wrong type into a timer's property, which warns where V30 gives its error
+diagnostic	TSV043	6466	a timer's or a media handle's property read, which warns that it may be missing where V30 types it
 diagnostic	TSV043	6640	a value V30 types though it comes from outside, given as a warning where V30 gives an error
 diagnostic	TSV043	6644	a diagnostic that a rejected value of the same or an earlier statement makes weaker or false
 diagnostic	TSV043	6645	an operand no member of whose type takes the operator, which warns where V30 gives its error
 diagnostic	TSV043	6652	a known argument that a built-in's own check refuses, which compiles and stops when the script runs
 diagnostic	TSV043	6653	a missing member's message that differs when compiled and when the script runs
-diagnostic	TSV043	4583	a number the checker proves at a whole-number place, given as a warning
+diagnostic	TSV043	6654	a number the checker proves at a whole-number place, given as a warning
 diagnostic	TSV043	6655	a message handle's property it does not have, given as a warning
 diagnostic	TSV043	6656	a store of a property no object at its place has, through a copy or on a form's answer, given as a warning
 diagnostic	TSV043	6657	askForm's time-limit operands V30 calls wrong, which compile with no diagnostic
 diagnostic	TSV043	6669	a test whose answer differs from V30's, still to be read against it (once under #5699)
 diagnostic	TSV044	6704	a mixed list or set literal: one error per misfitting element, each naming another union
-diagnostic	TSV045	7126	a list index the compiler can see is negative, which compiles and stops when the script runs
+diagnostic	TSV045	3746	a list index the compiler can see is negative, which compiles and stops when the script runs
 diagnostic	TSV046	5711	a test whose answer differs in this code
 diagnostic	TSV050	5796	a step whose proof needs a name's value, which plans and fails when it runs (decision 109019 on #6664)
 diagnostic	TSV052	6426	a script that can run past the end of the file, reported where a loop's only way out can never run
-diagnostic	TSV034	6536	a timer's missing property, read-only elapsed or display word, which compiles with a warning and stops when it runs
+diagnostic	TSV034	6466	a timer's missing property, read-only elapsed or display word, which compiles with a warning and stops when it runs
 diagnostic	TSV075	3965	a written union holding a whole list, set or dict beside an object or a handle, which a test expects to compile or to give another code
 diagnostic	TSV078	5882	a lifted built-in operand that plans with TSV078 where V30 owes a compile error
 diagnostic	TSV078	2768	an untyped parameter added to a list, or an untyped function's result interpolated, where V30 knows its type per call and asks no warning
-diagnostic	TSV078	3957	a null-tested read of a written optional at a built-in argument the route lifts, where V30 asks no warning
+diagnostic	TSV078	6625	a null-tested read of a written optional at a built-in argument the route lifts, where V30 asks no warning
 diagnostic	TST002	2720	a test whose answer differs in this code
 diagnostic	an expectation that was the removed checker's answer and not V30's	5759
-diagnostic	TSV078	7492	a later store that a store in code that never runs decides first, which warns where V30 gives its error
-diagnostic	TSV078	2512	two returns of an unwritten function that disagree, one reading a place a later store decides
+diagnostic	TSV078	6643	a later store that a store in code that never runs decides first, which warns where V30 gives its error
+diagnostic	TSV078	6646	two returns of an unwritten function that disagree, one reading a place a later store decides
 behaviour	compiler	5716	a test whose answer differs in no code, by its folder
 behaviour	player	5702	a test whose answer differs in no code, by its folder
 behaviour	type-core	5759	a test that compares the type checker with itself (`asToday`, `refusedAsToday`)
 behaviour	type-core	4514	a store into a property an object may lack, which the run checks only after its right side
+behaviour	tests/runtime/chain/value-trace.test.ts	5730	a frozen trace recorded for a source the type checker refuses, now played from the host
 behaviour	tests/runtime/chain/buttons.test.ts	6399	a list of an untyped value and a permanent button that fails with TSR058, where the frozen play builds it
+behaviour	tests/runtime/entries/methods.test.ts	6400	a list's get of an index that is no whole number that fails with TSR024, where the frozen play gives its default
+behaviour	tests/runtime/entries/stores.test.ts	6401	a property store into a value without that property that fails with TSR017, where the frozen play adds it
 behaviour	tests/runtime/entries/stores.test.ts	6402	a TSR058 message without "Property " before its place, where the frozen play has it
-crash	tests/player/show-button-timeout.test.ts	2720	a test the type checker makes throw
+crash	tests/player/show-button-timeout.test.ts	5733	a test the type checker makes throw
 crash	tests/player/player-generated-media-blocks.test.ts	7362	a media fake without the seekable ranges that seekableTo reads, beside four passes

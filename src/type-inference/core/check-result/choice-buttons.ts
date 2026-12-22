@@ -29,7 +29,6 @@ export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticD
         kind: "static",
         code: "TSV029",
         site: index.site(ask),
-        at: ask,
         rule: { rule: "operand", code: "TSV029", message },
       });
   }

@@ -170,7 +170,7 @@ test("the oracle reads each file's start values with that file's own checks, bef
   });
 });
 
-test("a path of a written type holding text and null is TSV043 (V30 §29)", () => {
+test("a path of a written type holding text and null is TSV043 (V30 §29, #2488's step 1½)", () => {
   const source = "let m: string? = hostValue\ngoto script(m)\nexit\n";
   const files = [{ path: "main.tease", source }, ...NAMED];
   const compiled = compileProject(files, OPTIONS);

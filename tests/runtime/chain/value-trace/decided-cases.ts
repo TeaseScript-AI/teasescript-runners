@@ -1,3 +1,4 @@
+import { wholeDuration } from "../../../../src/duration.js";
 import type { TraceCase } from "../../../helpers/value-trace/trace-parity.js";
 
 // The value trace's case file's and families' plays (#3027 step 7) that pass in every mode, each played through the
@@ -48,6 +49,12 @@ export const DECIDED_CASES: readonly TraceCase[] = [
     name: "today 5: a receiver kept for the rest of its statement is explained by the value it selects",
     source:
       "let rows = [[[0], [5]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random.add(pick(7))\nsay rows, instant\nexit",
+    modes: ["run", "step", "event", "pause"],
+  },
+  {
+    name: "today 6: a receiver kept for the rest of its statement is explained by the value it selects",
+    source:
+      "let rows: (object | integer[][][])[] = [{ random: [[0]] }, [[[2]], [[3]]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random[({ drop: rows.removeFirst(), index: 0 }).index].add(pick(7))\nexit",
     modes: ["run", "step", "event", "pause"],
   },
   {
@@ -124,6 +131,21 @@ export const DECIDED_CASES: readonly TraceCase[] = [
     name: "today 22: an otherwise value is explained by the sides it read, and a fallback that asks decides",
     source:
       'function hide(value) {\n    return value\n}\nlet nickname: string? = hide(null)\nlet saved: string? = hide("Al")\nlet first = saved otherwise nickname\nlet second = nickname otherwise saved\nlet asked = nickname otherwise askText "Name?"\nsay "${first} ${second} ${asked}"\nexit',
+    modes: ["run", "step", "event"],
+  },
+  {
+    name: "today 24: a rejected say inside a branch leaves no decision behind",
+    // The host's pace, which the compiler cannot know, is negative (V30 §13).
+    source: 'let pace = hostPace\nif pace < 0 s {\n    say "${["a", "b"]}", pace\n}\nexit',
+    declared: ["hostPace"],
+    globals: { hostPace: wholeDuration(-1000) },
+    modes: ["run", "step", "event"],
+  },
+  {
+    name: "today 25: a rejected say leaves no output, draw, or link behind",
+    source: 'let pace = hostPace\nsay "${["a", "b"]}", pace\nexit',
+    declared: ["hostPace"],
+    globals: { hostPace: wholeDuration(-1000) },
     modes: ["run", "step", "event"],
   },
   {

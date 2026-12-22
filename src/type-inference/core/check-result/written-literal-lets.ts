@@ -89,6 +89,7 @@ const VALUELESS = new Set(["removes", "clears", "reorders"]);
  */
 export class WrittenLiteralLets {
   #debts: Debt[][] | undefined;
+  #lets: Map<PlaceId, LetStatement> | undefined;
   /** The binding each read's site reads, with the count of its reads. */
   #reads = new Map<string, PlaceId>();
   #readCount = new Map<PlaceId, number>();
@@ -112,7 +113,7 @@ export class WrittenLiteralLets {
         this.#reads.set(siteKey(constraint.point.site), constraint.binding);
         this.#readCount.set(constraint.binding, (this.#readCount.get(constraint.binding) ?? 0) + 1);
       }
-    for (const [root, statement] of declarations(this.answers, this.index)) {
+    for (const [root, statement] of this.#letsOf()) {
       this.answers.messageWork(1);
       try {
         const debts = this.#account(root, statement);
@@ -122,6 +123,11 @@ export class WrittenLiteralLets {
       }
     }
     return this.#debts;
+  }
+
+  #letsOf(): Map<PlaceId, LetStatement> {
+    if (this.#lets === undefined) this.#lets = declarations(this.answers, this.index);
+    return this.#lets;
   }
 
   #account(root: PlaceId, statement: LetStatement): Debt[] {
@@ -318,8 +324,7 @@ export class WrittenLiteralLets {
       )
         return false;
       const binding = this.#readOf(object);
-      const statement =
-        binding === undefined ? undefined : declarations(this.answers, this.index).get(binding);
+      const statement = binding === undefined ? undefined : this.#letsOf().get(binding);
       if (statement === undefined || !this.#unwritten(binding!, statement)) return false;
       const written = this.answers.program().place(binding!).kind;
       const start = unwrap(statement.initializer);
@@ -362,8 +367,7 @@ export class WrittenLiteralLets {
   #copy(expression: Expression, uses: Map<PlaceId, Set<string>>) {
     if (expression.kind !== "identifier") return null;
     const binding = this.#readOf(expression);
-    const statement =
-      binding === undefined ? undefined : declarations(this.answers, this.index).get(binding);
+    const statement = binding === undefined ? undefined : this.#letsOf().get(binding);
     if (statement === undefined || statement.typeAnnotation !== null) return null;
     const start = unwrap(statement.initializer);
     if (

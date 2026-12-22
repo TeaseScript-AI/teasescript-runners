@@ -21,8 +21,6 @@ import { cycleGroups, isGeneratedComponentGroup, listFindings, SHARED_VALUES } f
 import { isolateGit } from "../fixture-git.mjs";
 
 isolateGit();
-// (the tool runs here, on the LXC too: `throughFocusedRun`)
-process.env.FOCUSED_RUN_INSIDE = "1";
 
 // dependency-cruiser's own suite covers how it reads and resolves imports. These wrapper tests do not distinguish a
 // regular-file filter from an existence one (a dangling symlink), an unread file that is not code (a `.json`), or
@@ -558,10 +556,6 @@ test(
       "tools/repository-checks/imports-waiting.json": JSON.stringify([
         { file: "src/temporal.ts", imports: "src/token.ts", waits: "a test" },
       ]),
-      "tools/test-runner/focused-run-route.mjs": readFileSync(
-        join(repositoryRoot, "tools/test-runner/focused-run-route.mjs"),
-        "utf8",
-      ),
       "tools/repository-checks/imports.mjs": text.replace(
         last,
         `  "src/token.ts",\n${listed.map((path) => `  "${path}",\n`).join("")}];`,

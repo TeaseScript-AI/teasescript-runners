@@ -47,10 +47,11 @@ function perCell(
     return inMode(MODES[0]!, () => {
       const answers = analyseCore(request);
       assert.equal(answers.budget.exhausted, null);
-      const before = answers.work.finishing;
-      const asked = answers.work.apart(() => occurrences(answers, (items) => items));
+      answers.apart(() => undefined);
+      const before = answers.budget.finishing;
+      const asked = answers.apart(() => occurrences(answers, (items) => items));
       const cells = asked.map(cellsOf).reduce((a, b) => a + b, 0);
-      return (answers.work.finishing - before) / cells;
+      return (answers.budget.finishing - before) / cells;
     });
   });
 }
@@ -139,9 +140,10 @@ test("a binding's admitted type reads its copied value at its own field: the bin
           const bindings = new CoreProgram(request).places
             .filter(({ kind }) => kind.kind === "binding" && /^r\d+$/.test(kind.name))
             .map(({ id }) => id);
-          const before = answers.work.finishing;
-          answers.work.apart(() => bindings.map((binding) => answers.place(binding, path)));
-          return answers.work.finishing - before;
+          answers.apart(() => undefined);
+          const before = answers.budget.finishing;
+          answers.apart(() => bindings.map((binding) => answers.place(binding, path)));
+          return answers.budget.finishing - before;
         });
       });
       if (large! > DOUBLING * small!) steep.push(`${name}, mode ${index}: ${small} → ${large}`);

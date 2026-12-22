@@ -120,7 +120,7 @@ export function resumePlaces(
     if (own.handoff && consumerReleases(plan.instructions[index + 1]))
       add(beforePlace(index + 2), "boundary");
     if (instruction.kind === "exit" && rootRegion[index] === true) add(beforePlace(index), "exit");
-    const start = blockStartAfter(plan.instructions, index, waits);
+    const start = blockStartAfter(instruction, index, waits);
     if (start === "boundary") add(beforePlace(index + 1), "boundary");
     else if (start === "way")
       for (const place of wayPlaces(instruction, index)) add(place, "boundary");
@@ -198,26 +198,18 @@ function resumeRow(
 }
 
 /**
- * Where a block instruction `index` may make due (`mayStartBlockWithoutWaitingAt`) may start (#3718), `null` for
- * nowhere: `"destination"` above the frame its transition installs, where the driver runs the queue; `"way"` where an
- * `if`'s or a loop's head leads (`wayPlaces`); `"boundary"` at `2(i + 1)`. Where a statement stores the handle of the
- * timer it starts, the store has the boundary, so the block reads the new timer (V30, Expiry blocks; #7873).
+ * Where a block instruction `index` may make due (`mayStartBlockWithoutWaitingAt`) may start (#3718): `"destination"`
+ * above the frame its transition installs (a callee's entry, a completed call, a file's root), where the driver runs
+ * the queue; `"way"` where the way an `if`'s or a loop's head chose leads (`wayPlaces`); `"boundary"` at `2(i + 1)`;
+ * `null` where none may start.
  */
 export function blockStartAfter(
-  instructions: readonly Instruction[],
+  instruction: Instruction,
   index: number,
   waits: PlanWaits,
 ): "boundary" | "destination" | "way" | null {
-  const start = startOfStoredTimer(instructions, index);
-  if (start !== null && waits.mayStartBlockWithoutWaitingAt(start)) return "boundary";
   if (!waits.mayStartBlockWithoutWaitingAt(index)) return null;
-  const instruction = instructions[index]!;
   switch (instruction.kind) {
-    case "startTimer": {
-      let next = index + 1;
-      while (instructions[next]?.kind === "clearTemporary") next += 1;
-      return startOfStoredTimer(instructions, next) === index ? null : "boundary";
-    }
     case "callFunction":
     case "returnValue":
     case "transfer":
@@ -254,6 +246,7 @@ export function blockStartAfter(
     case "returnVoid":
     case "say":
     case "wait":
+    case "startTimer":
     case "showImage":
     case "showCamera":
     case "hideCamera":
@@ -272,22 +265,6 @@ export function blockStartAfter(
   }
   instruction satisfies never;
   return "boundary";
-}
-
-/**
- * The `startTimer` whose handle instruction `index` binds or assigns as it is, else `null`. Between the two the lowering
- * puts only the clears of the timer's operands (`lowerTimerTask`).
- */
-function startOfStoredTimer(instructions: readonly Instruction[], index: number): number | null {
-  const store = instructions[index];
-  if (store?.kind !== "declareBinding" && store?.kind !== "assign") return null;
-  if (store.value.kind !== "temporary") return null;
-  let at = index - 1;
-  while (instructions[at]?.kind === "clearTemporary") at -= 1;
-  const start = instructions[at];
-  return start?.kind === "startTimer" && start.destinationTemporary === store.value.temporaryId
-    ? at
-    : null;
 }
 
 /**

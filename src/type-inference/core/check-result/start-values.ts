@@ -36,7 +36,6 @@ export function startValueUses(answers: Answers, index: SliceIndex): StaticDiagn
       kind: "static",
       code: "TSV055",
       site: index.site(at),
-      at,
       rule: { rule: "start-value", owner: startValueOwner(statement), use: used },
     });
   };

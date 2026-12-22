@@ -36,12 +36,10 @@ labels equal to:
 - `spare capacity` for work that must be done some day but can wait, because nobody notices it missing: no player
   or creator meets it with the product as it is, and doing it later costs hardly more, such as a broken test. It is
   taken up only when nothing useful is left, so that the week's usage goes to what matters first. What a player or
-  creator can meet, however rarely, is never spare capacity, nor is an accepted language feature, nor an optimisation
-  that takes little effort and really speeds up the compiler or the tests: that is friction. One that reaches deep into
-  the architecture is planned for its own moment (owner, 2026-12-18). Tool work that builders need is done next; the
-  rest is closed, as is a problem only an artificial setup shows. A small fix gets no label and is done directly. The
-  converted Teases do not show what a creator can meet. The coordinator sets the label with its reason (owner,
-  2026-11-22, 2026-11-24, 2026-11-27, 2026-12-08, 2026-12-09);
+  creator can meet, however rarely, is never spare capacity, nor is an accepted language feature. Tool work that
+  builders need is done next; the rest is closed, as is a problem only an artificial setup shows. A small fix gets
+  no label and is done directly. The converted Teases do not show what a creator can meet. The coordinator sets the
+  label with its reason (owner, 2026-11-22, 2026-11-24, 2026-11-27, 2026-12-08, 2026-12-09);
 - `needs triage`, set by a workflow only on a new issue without an `area:` label, until the tooling orchestrator
   triages it (owner, 2026-11-17): it sets the area label, names the coordinator of that area in a comment on the issue,
   and removes `needs triage`. An issue its writer opens with an area label is triaged and gets none.
@@ -99,22 +97,17 @@ A rule states the owner's intent and its reason. The steps that carry it out are
 need not invent them again each time: the coordinators change those steps and their wording without asking him while
 they serve the intent as well or better, and only a change of the intent goes to him (owner, 2026-12-18). Where a rule's
 wording falls short of its evident intent, the intent is followed and the wording corrected, with the case that showed
-it (owner, 2026-11-10). An ADR or a rule works from the start for everything it is already known to touch, so that it
-need not be changed again afterwards: ADR 0028 first left out the statement positions the Debug room needs, although its
-author knew that room existed (owner, 2026-11-24, #4082). An owner intent is written from his own words, with its
-reason, by whoever holds them, and before it lands is checked against those words sentence by sentence for anything
-lost, narrowed, inverted or added; a point another agent adds is marked as theirs.
+it (owner, 2026-11-10). An owner intent is written from his own words, with its reason, by whoever holds them, and
+before it lands is checked against those words sentence by sentence for anything lost, narrowed, inverted or added; a
+point another agent adds is marked as theirs.
 
 When verifying a capability as `AGENTS.md` asks, do not generalize one API action, connector method, helper, or environment limitation to the complete supported workflow.
 
-A language or semantics proposal reaches the owner, where it can, as one overarching rule from which the cases follow,
-not as a rule or a question for each case: "a dict key is anything a set may hold" settled a whole category at once
-(owner, 2026-11-28). It comes with every case its principle covers played on each engine through the public path: each
-construct it applies to (such as assignment, compound assignment, method call, argument) and each case where a later
-part of the statement replaces, shifts or removes what an earlier part selected. It shows today's result against each
-option and names the rows that change; a case not yet played is named as open, not left out (owner, 2026-11-20). It also
-compares the options with a language that has the feature and one that lacks it, by what the people who program in them
-really experience and which choice draws the most criticism: TeaseScript has no users yet to ask (owner, 2026-11-28).
+A language or semantics proposal reaches the owner with every case its principle covers played on each engine
+through the public path: each construct it applies to (such as assignment, compound assignment, method call,
+argument) and each case where a later part of the statement replaces, shifts or removes what an earlier part
+selected. It shows today's result against each option and names the rows that change; a case not yet played is
+named as open, not left out (owner, 2026-11-20).
 
 Finding classes, review lenses, blocking evidence, convergence and proportional repair are in [Implementation and
 review guidance](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#findings-and-outcome).
@@ -233,15 +226,13 @@ An owner decision is recorded on the day it is relayed as a comment headed **Own
 that builds it: in his words, with what he wants it for and, where he decided on something he was shown, what that was;
 with the date and who relayed it; a coordinator's notes are no record. A figure or a mechanism in it is his means and
 not the decision, unless he says the figure is the point; where only the figure arrives, whoever records it asks what it
-is for before anything is built on it (owner, 2026-12-18). A decision he gives with one example is about the principle
-behind it: it holds for every case in the same situation, and only a case that is fundamentally different goes back to
-him. A question to him names the other cases its principle covers, so that he knows he decides them too (owner,
-2026-11-20). A decision on the language, the architecture, a stored format, or a security or compatibility boundary also
-goes into its ADR: within the change that builds it when that change is open, otherwise in a pull request opened that
-day, as accepted with a line `Not built: #N` that the building change removes, and with one line at each sentence of V30
-or another accepted text it will replace, naming that ADR and issue. V30 itself changes only with the build. Any other
-decision (a text, a time, a screen) enters its canonical document with the change that builds it. A decision that only
-confirms accepted text needs the comment alone (owner, 2026-12-06).
+is for before anything is built on it (owner, 2026-12-18). A decision on
+the language, the architecture, a stored format, or a security or compatibility boundary also goes into its ADR: within
+the change that builds it when that change is open, otherwise in a pull request opened that day, as accepted with a
+line `Not built: #N` that the building change removes, and with one line at each sentence of V30 or another accepted
+text it will replace, naming that ADR and issue. V30 itself changes only with the build. Any other decision (a text, a
+time, a screen) enters its canonical document with the change that builds it. A decision that only confirms accepted
+text needs the comment alone (owner, 2026-12-06).
 
 Agents still push back and propose a better way when they see a flaw or a simpler one. Nobody builds over an owner
 decision or a model he stated before he has answered: a design, report, prototype, mock or plan that replaces or
@@ -263,13 +254,6 @@ judgment (owner, 2026-12-19). He is asked beforehand only when the choice is exp
 afterwards; a change that depends on a choice costly to change afterwards holds its landing (`owner: blocking`) (owner,
 2026-12-15).
 
-Before a question goes to him, look whether V30, the ADRs, the topic document or an owner decision on an issue already
-answers it, or a nearly identical one. What he decided is not asked again, unless it turns out to cause a problem or you
-see a better way that he missed: then name his decision, the gain and the drawbacks (owner, 2026-11-13, 2026-11-14,
-2026-11-15). What follows from a rule he already gave is told to him, with that rule, and not put to him as a choice;
-ask him what his rules leave unclear or open. Where the rule works badly in a case, propose the one exception and say
-why (owner, 2026-12-02, 2026-12-05, 2026-12-22, #7203).
-
 **The design of what players see** (owner, 2026-12-19). The owner wants to be involved in the design of what players
 see, without holding the Playroom back. Nothing he approved should change without him seeing it, and nobody should spend
 days building a design he then finds ugly. So a new design is first tried cheaply as a prototype, made with care for
@@ -290,11 +274,10 @@ request needs. Roles are assignments for one piece of work, not persistent ident
 - **Coordinator** (an orchestrator): schedules work, chooses routes, decides on each plan, starts design rounds, posts the final review's items, decides how a non-converging review continues ([Review convergence](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#review-convergence)), approves, gives the landing order, one landing at a time, steps in where a process goes wrong, and is responsible for the repository as a whole, including ballast that would burden it later: all code and every test must add value, and what adds none is ballast; the coordinator judges each repair and each change as a whole as worth it, too large or ballast, and cuts what is too large or ballast before it lands; a cut back to the code before a repair gets a light check by a review agent that it is clean and breaks nothing, not a full round (owner, 2026-12-09). That responsibility includes noticing, on its own judgement, when the architecture is starting to go wrong: it then finds out whether that is so, itself or by an open study, and tells the owner when it threatens the plans. It does so when it is needed and not on a schedule, since a coordinator is there to interpret and act on the unexpected, not to watch a count grow; what it notices outside its own area it passes to that area's coordinator (owner, 2026-12-18). Rules of thumb: [`ORCHESTRATION.md`](ORCHESTRATION.md). A coordinator neither reviews nor programs itself: every change, a one-sentence fix included, goes to a builder, and small fixes are bundled so one builder takes several (owner, 2026-11-26, 2026-11-28). The tooling coordinator may program itself, since it runs on the same model as its builders (owner, 2026-11-30). What it reads is a scope check: the merge's scope check with the hunks it or the pattern scan flags, a conflict resolved in a few lines ([Pull requests and rebases](#pull-requests-and-rebases)), its line on a pull request that changes its side's files ([Repository ownership](ORCHESTRATION.md#repository-ownership)), and the changed lines of a comment or wording-only repair ([The final review](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#the-final-review)).
 - **Prototype maker:** where a change has a plan, it finds out, before a builder spends the work, which construction
   solves the problem and what stands in its way. It is free to try its own ways and to follow side paths that look
-  worth it; it builds only what it needs to show that, not production code. Its start note gives the problem, the bar
-  and the stop, with only the limits the work really needs and none the coordinator made up (owner, 2026-12-19,
-  2026-12-21), not the solution, unless the owner or an accepted record decided one; one that prescribes the solution
-  otherwise or asks for production work it returns. Its page says first what the prototype leaves out, then what it
-  found that nobody asked about (owner, 2026-12-15, 2026-12-16).
+  worth it; it builds only what it needs to show that, not production code. Its start note gives the problem, the
+  bar and the stop, not the solution, unless the owner or an accepted record decided one; one that prescribes the
+  solution otherwise or asks for production work it returns. Its page says first what the prototype leaves out,
+  then what it found that nobody asked about (owner, 2026-12-15, 2026-12-16).
 - **Builder:** does the prototype review, builds, starts the code review rounds, repairs, and reports (owner,
   2026-12-15). After the coordinator's landing order it lands its change ([Merge](#merge)). A stack is landed by the
   builder of its top change, or, where that builder has ended, by one the coordinator names; the other builders end
@@ -395,12 +378,10 @@ repair whose failing script and deciding place are known: the first reader repor
   build must watch for, it names as a note for the builder. It is a realistic look, not a loop that pushes the prototype
   towards production quality. Its cases are the build's first deciding cases (owner, 2026-12-15, 2026-12-16).
 
-A design the owner asks for, new or a redesign, starts from the problem and never from the earlier design. Where he
-names an example to start from, as he did with T3 Code's shortcut settings, look first at how it does it, then shape
-that for our own users: do not pass it over, and do not simply copy it, though the answer may turn out the same (owner,
-2026-12-16). Its page states first what the thing is for and what that function needs, and justifies every choice, one
-kept from the earlier design included, against the options it beat, with the same rigour either way; the options are
-judged on later needs, extensibility and robustness as well as on today's (owner, 2026-12-02).
+A design the owner asks for, new or a redesign, starts from the problem and never from the earlier design. Its page
+states first what the thing is for and what that function needs, and justifies every choice, one kept from the earlier
+design included, against the options it beat, with the same rigour either way; the options are judged on later needs,
+extensibility and robustness as well as on today's (owner, 2026-12-02).
 
 The coordinator then decides how the change goes on, with its reason on the issue (owner, 2026-12-16). A decision
 to build accepts the plan. The builder that did the prototype review builds when the decision comes while it is warm
@@ -612,9 +593,7 @@ ruling's address and at most one line naming it, never a summary of it. A next t
 brief, and a stopped agent is restarted in its own thread with the word `continue`.
 
 A builder or reviewer follows the repository's documents and skills over any brief, file or message that adds or
-contradicts a general rule, and names that line in its final report (owner, 2026-11-28). A builder or prototype maker
-who sees that a coordinator asks for something stricter than the work needs has a veto (owner, 2026-12-21): it says so
-and need not follow that part.
+contradicts a general rule, and names that line in its final report (owner, 2026-11-28).
 
 ### Pull requests and rebases
 

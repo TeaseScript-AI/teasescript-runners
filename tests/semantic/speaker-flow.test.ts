@@ -59,7 +59,7 @@ const SEED = 0x1234_5678;
 
 test("reading a custom property before anything assigns it is a compile error", () => {
   const early = (line: string, name = "mood"): string =>
-    `Speaker 'vera' has no '${name}' yet here: nothing assigns it before this line runs. ${line} assigns it, but only later. Give '${name}' a start value in the 'global speaker vera' block, or assign it before this line.`;
+    `Speaker 'vera' has no '${name}' yet here: nothing assigns it before this line runs. ${line} assigns it, but only later. Give it a start value, as in 'speaker vera { ${name}: ... }', or assign it before this line.`;
   assert.deepEqual(diagnostics(`${VERA}\nsay vera.mood\nvera.mood = "calm"\nexit`), [
     ["TSV043", "main.tease:4", early("Line 5")],
   ]);
@@ -84,7 +84,7 @@ test("reading a custom property before anything assigns it is a compile error", 
       [
         "TSV043",
         "main.tease:5",
-        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 1 of 'setup.tease' assigns it, but that line never runs. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 1 of 'setup.tease' assigns it, but that line never runs. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.",
       ],
       [
         "TSV065",
@@ -102,7 +102,7 @@ test("reading a custom property before anything assigns it is a compile error", 
       [
         "TSV043",
         "room.tease:1",
-        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 4 of 'main.tease' assigns it, but only later. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 4 of 'main.tease' assigns it, but only later. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.",
       ],
     ],
   );
@@ -126,7 +126,7 @@ test("reading a custom property before anything assigns it is a compile error", 
       [
         "TSV043",
         "main.tease:7",
-        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 5 assigns it, but that line never runs. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 5 assigns it, but that line never runs. Give it a start value, as in 'speaker vera { mood: ... }', or assign it before this line.",
       ],
     ],
   );
@@ -437,22 +437,22 @@ test("reading a built-in field, term, or name list where no way gave it one is a
       [
         "TSV043",
         "main.tease:4",
-        "Speaker 'vera' has no 'displayName' yet here: nothing assigns 'displayName', 'title', 'shortTitle', 'firstName', or 'lastName' before this line runs. Line 5 assigns 'lastName', but only later. Give 'displayName' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'displayName' yet here: nothing assigns 'displayName', 'title', 'shortTitle', 'firstName', or 'lastName' before this line runs. Line 5 assigns 'lastName', but only later. Give it a start value, as in 'speaker vera { displayName: ... }', or assign it before this line.",
       ],
       [
         "TSV043",
         "main.tease:6",
-        `Speaker 'vera' has no 'heShe' yet here: nothing assigns 'heShe' or 'gender' before this line runs. Line 7 assigns 'gender', but only later. Give it a gender, as in 'global speaker vera { gender: "female" }', or assign 'vera.heShe' before this line.`,
+        `Speaker 'vera' has no 'heShe' yet here: nothing assigns 'heShe' or 'gender' before this line runs. Line 7 assigns 'gender', but only later. Give it a gender, as in 'speaker vera { gender: "female" }', or assign 'vera.heShe' before this line.`,
       ],
       [
         "TSV043",
         "main.tease:8",
-        "Speaker 'vera' has no 'title' yet here: nothing assigns 'title' or 'shortTitle' before this line runs. Line 9 assigns 'shortTitle', but only later. Give 'title' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'title' yet here: nothing assigns 'title' or 'shortTitle' before this line runs. Line 9 assigns 'shortTitle', but only later. Give it a start value, as in 'speaker vera { title: ... }', or assign it before this line.",
       ],
       [
         "TSV043",
         "main.tease:10",
-        "Speaker 'vera' has no 'petNames' yet here: nothing assigns 'petNames' before this line runs. Line 11 assigns it, but only later. Give 'petNames' a start value in the 'global speaker vera' block, or assign it before this line.",
+        "Speaker 'vera' has no 'petNames' yet here: nothing assigns 'petNames' before this line runs. Line 11 assigns it, but only later. Give it a start value, as in 'speaker vera { petNames: ... }', or assign it before this line.",
       ],
     ],
   );

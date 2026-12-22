@@ -43,8 +43,6 @@ only what the grammar accepts, or does it invite near-synonyms and word orders t
 - **The engine countercheck (compiler coordinator, adopted by the owner's assistant, 2026-12-05):** where the form can
   wait for the player or the clock, can a creator see from the source where the script stops, and is each such place one
   the engine can save and resume?
-- **Typing is no argument (owner, 2026-11-29, 2026-12-01):** that a form is longer to type does not count against it,
-  since the editor will have a good autocomplete that takes that work away. How well it reads does count.
 
 ## Three scenes
 

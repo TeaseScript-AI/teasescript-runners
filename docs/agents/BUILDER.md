@@ -13,10 +13,7 @@ Push the repairs of one review round in one push.
 Put no whole Tease or story with sexual content into the repository, on any branch, nor anything that reads plainly as
 a sexual interactive story: the repository must be mirrorable on GitHub without being blocked or banned (owner,
 2026-12-06). A single line or a word of a Tease is fine, a word for a body part included, as long as it is not made
-sexual. What an agent may see is another matter: a Tease's pictures and text are normal imagery, kink, bondage, BDSM and
-sex included. Nobody needs to look for it on purpose, judge a Tease's content, or act as if they may not see it (owner,
-2026-12-16, 2026-12-22). Minors are not okay (owner, 2026-12-22): a Tease that makes a minor part of sex is not worked
-with; take another.
+sexual.
 
 ## Turns cost the whole context
 
