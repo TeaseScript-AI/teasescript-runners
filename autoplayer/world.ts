@@ -1,19 +1,28 @@
 // One player's world: the session being played, what earlier sessions stored, and the clock. It moves only by what a
 // player or the world can do: an answer, a press, time passing, a random draw, playing again. It never sets a variable.
 import { createHash } from "node:crypto";
-import { mediaTerminalProgressMs } from "../src/runtime/background/media.js";
-import { interactionDeadlineMs } from "../src/runtime/actions/model.js";
+import {
+  cloneMedia,
+  recordUndisturbedProgress,
+  undisturbedEndMs,
+} from "../src/runtime/background/media.js";
 import type { PermanentButtonProjection } from "../src/runtime/background/permanent-buttons.js";
 import type { GeneratedState } from "../src/runtime/chain/chain.js";
 import type { GeneratedSessionView } from "../src/runtime/chain/host-operations.js";
+import type { GeneratedHostMove, GeneratedPlayPoint } from "../src/runtime/chain/play-on.js";
 import {
   createFreshGeneratedSession,
   type GeneratedRuntimeSession,
+  playOn,
 } from "../src/runtime/chain/session.js";
 import type { RuntimeScriptStorageEntrySnapshot } from "../src/runtime/host-data/script-storage.js";
 import type { RandomDrawView } from "../src/runtime/random/random-control.js";
 import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
-import type { RuntimeFailureSnapshot } from "../src/runtime/snapshot/state.js";
+import { runtimeTimedWork } from "../src/runtime/operations/timed-work.js";
+import {
+  MAX_RUNTIME_SESSION_TIME_MS,
+  type RuntimeFailureSnapshot,
+} from "../src/runtime/snapshot/state.js";
 import { PlayHost } from "../tests/helpers/generated-play/fixtures.js";
 import type { Script } from "./engine.js";
 
@@ -30,20 +39,8 @@ export type Payload = { readonly kind: string } & Readonly<
 >;
 
 export type Action = NonNullable<GeneratedState["foregroundAction"]>;
-type Moment = Pick<GeneratedState, "currentSessionTimeMs" | "backgroundActions">;
-
-/** A sound or film, and the scene time it ends at when it plays on undisturbed, or `null`. */
-interface Sound {
-  readonly mediaId: number;
-  readonly loaded: boolean;
-  readonly endsAtMs: number | null;
-}
-
-/** What the Playroom does by itself: time passes, a sound's load is reported, or an action is answered. */
-type Move =
-  | { readonly kind: "observe"; readonly nowMs: number }
-  | { readonly kind: "load"; readonly mediaId: number; readonly report: unknown }
-  | { readonly kind: "complete"; readonly request: unknown };
+/** Where the session stops and asks what comes next: from `playOn`, or from a view after each single operation. */
+type PlayPoint = Omit<GeneratedPlayPoint, "forcedRandomChoices">;
 
 /** Something the player or the world does. `key` names it among the options of its place. */
 export type Input =
@@ -76,7 +73,8 @@ export type Stop =
 export const EPOCH = Date.UTC(2026, 9, 2, 12);
 /** No one plays after this: a crash that only a clock past it gives is none a player meets. */
 const LAST_START = Date.UTC(2060, 0, 1);
-export const LIMITS = { fuel: 2_000_000, automatic: 400 };
+/** `playOn`: whether the runtime plays on through waits in one operation, or the autoplayer does each by itself. */
+export const LIMITS = { fuel: 2_000_000, automatic: 400, playOn: true };
 const MEDIA_MS = 10_000;
 const HOST = new PlayHost();
 const ADMISSION = { capturedMedia: HOST.admission };
@@ -100,13 +98,12 @@ export class World {
   readonly script: Script;
   session: GeneratedRuntimeSession;
   stop: Stop = { kind: "ended" };
-  buttons: readonly PermanentButtonProjection[] = [];
   startedAt: number;
   sessions = 1;
   storage: readonly RuntimeScriptStorageEntrySnapshot[] = [];
   view: GeneratedSessionView;
-  /** The sounds and films that play where the session stands. */
-  sounds: readonly Sound[] = [];
+  /** The last stop, or `null` before the first. */
+  #point: PlayPoint | null = null;
   #automatic = 0;
   /** The time that passes first in `settle`, or `null`. */
   #until: number | null = null;
@@ -122,11 +119,10 @@ export class World {
     }
     this.session = from.session.fork();
     this.stop = from.stop;
-    this.buttons = from.buttons;
     this.startedAt = from.startedAt;
     this.sessions = from.sessions;
     this.storage = from.storage;
-    this.sounds = from.sounds;
+    this.#point = from.#point;
     this.view = from.view;
   }
 
@@ -137,6 +133,10 @@ export class World {
 
   get nowMs(): number {
     return this.startedAt + this.view.currentSessionTimeMs;
+  }
+
+  get buttons(): readonly PermanentButtonProjection[] {
+    return this.#point?.buttons ?? [];
   }
 
   get sceneMs(): number {
@@ -199,10 +199,9 @@ export class World {
     if (stop.kind !== "ask" && stop.kind !== "pause") return false;
     const { action } = stop;
     if (input.do === "wait") {
+      const point = this.#point!;
       this.#until =
-        stop.kind === "pause" && action !== null
-          ? this.#endOf(action, this.view)
-          : this.#nextMoment(action, this.view);
+        stop.kind === "pause" && action !== null ? endOf(action, point) : nextMoment(point);
       return this.#until !== null;
     }
     if (input.do === "think") {
@@ -244,29 +243,49 @@ export class World {
     const { meter } = this.script;
     this.#automatic = 0;
     try {
-      for (;;) {
-        meter.fuel = LIMITS.fuel;
-        session.run();
-        this.view = session.view();
-        const move = this.#next(this.view);
-        if (move === null) return;
-        if (move.kind === "observe")
-          session.observeTime(move.nowMs, playedTo(this.view, move.nowMs));
-        else if (move.kind === "load") session.reportMediaLoad(move.mediaId, move.report);
-        else session.completeAction(move.request, ADMISSION);
-      }
+      meter.fuel = LIMITS.fuel;
+      const refusal = LIMITS.playOn
+        ? playOn(session, (point) => this.#next(point), ADMISSION).refusal
+        : this.#eachWait();
+      if (refusal !== null) throw new Error(`The session refused a move: ${refusal.kind}.`);
+      this.view = session.view();
     } catch (error) {
       this.#threw(error);
     }
   }
 
+  /** What `playOn` does, by the session's single operations. */
+  #eachWait(): { readonly kind: string } | null {
+    const { session } = this;
+    for (;;) {
+      session.run();
+      const view = session.view();
+      const move = this.#next({
+        ...view,
+        timedWork: runtimeTimedWork(view),
+        sounds: soundsOf(view),
+        buttons: session.permanentButtonProjection(),
+      });
+      if (move === null) return null;
+      const { outcome } =
+        move.kind === "observe"
+          ? session.observeTime(move.nowMs, playedTo(view, move.nowMs))
+          : move.kind === "load"
+            ? session.reportMediaLoad(move.mediaId, move.report)
+            : session.completeAction(move.request, ADMISSION);
+      if (!["observed", "accepted", "completed"].includes(outcome.kind)) return outcome;
+    }
+  }
+
   /** What the Playroom does by itself where the session stands, or `null` where `stop` says what the player meets. */
-  #next(state: GeneratedSessionView): Move | null {
-    if (state.status === "failed") {
-      this.stop = { kind: "failed", failure: state.failure! };
+  #next(point: PlayPoint): GeneratedHostMove | null {
+    this.script.meter.fuel = LIMITS.fuel;
+    this.#point = point;
+    if (point.status === "failed") {
+      this.stop = { kind: "failed", failure: point.failure! };
       return null;
     }
-    if (state.status === "halted") {
+    if (point.status === "halted") {
       this.stop = { kind: "ended" };
       return null;
     }
@@ -275,23 +294,13 @@ export class World {
       this.#until = null;
       return { kind: "observe", nowMs };
     }
-    const now = state.currentSessionTimeMs;
-    if (state.runnable) return { kind: "observe", nowMs: now };
-    let hasMedia = false;
-    let hasButtons = false;
-    for (const { kind } of state.backgroundActions) {
-      if (kind === "media") hasMedia = true;
-      else if (kind === "permanentButton") hasButtons = true;
-    }
-    this.sounds = hasMedia ? soundsOf(state) : [];
-    for (const { mediaId, loaded } of this.sounds)
+    for (const { mediaId, loaded } of point.sounds)
       if (!loaded)
         return { kind: "load", mediaId, report: { kind: "loaded", durationMs: MEDIA_MS } };
-    const action = state.foregroundAction;
-    this.buttons = hasButtons ? this.session.permanentButtonProjection() : [];
-    const free = this.buttons.some(({ busy }) => !busy);
+    const action = point.foregroundAction;
+    const free = point.buttons.some(({ busy }) => !busy);
     if (action === null) {
-      const at = this.#nextMoment(null, state);
+      const at = nextMoment(point);
       if (at !== null) return { kind: "observe", nowMs: at };
       this.stop = free ? { kind: "pause", action: null } : { kind: "stuck" };
       return null;
@@ -312,57 +321,51 @@ export class World {
       this.stop = { kind: "pause", action };
       return null;
     }
-    return { kind: "observe", nowMs: this.#endOf(action, state) };
-  }
-
-  /** When a wait ends. */
-  #endOf(action: Action, state: Moment): number {
-    const now = state.currentSessionTimeMs;
-    if (action.kind === "mediaPlayback") {
-      const ends = this.sounds.find(({ mediaId }) => mediaId === action.mediaId)?.endsAtMs ?? null;
-      return ends === null
-        ? (this.#nextMoment(null, state) ?? now + 3_600_000)
-        : Math.max(ends, now + 1);
-    }
-    const deadlineMs = "deadlineMs" in action ? action.deadlineMs : null;
-    return deadlineMs ?? this.#nextMoment(null, state) ?? now + 60_000;
-  }
-
-  /** The next moment something happens by itself: a timer, an ask's time limit, the end of a sound; else `null`. */
-  #nextMoment(action: Action | null, state: Moment): number | null {
-    let next = Infinity;
-    if (action?.kind === "interaction") next = interactionDeadlineMs(action) ?? Infinity;
-    for (const each of state.backgroundActions)
-      if (each.kind === "timer" && each.timer.state === "running" && each.timer.deadlineMs !== null)
-        next = Math.min(next, each.timer.deadlineMs);
-    for (const { endsAtMs } of this.sounds) if (endsAtMs !== null) next = Math.min(next, endsAtMs);
-    return next === Infinity ? null : Math.max(next, state.currentSessionTimeMs);
+    return { kind: "observe", nowMs: endOf(action, point) };
   }
 }
 
-// A sound plays on undisturbed from the last moment the session knows of, not from when the autoplayer first saw it: a
-// block that resumes a sound makes such a moment in between.
+/** When a wait ends. */
+function endOf(action: Action, point: PlayPoint): number {
+  const now = point.currentSessionTimeMs;
+  if (action.kind === "mediaPlayback") {
+    const ends = point.sounds.find(({ mediaId }) => mediaId === action.mediaId)?.endsAtMs ?? null;
+    return ends === null ? (nextMoment(point) ?? now + 3_600_000) : Math.max(ends, now + 1);
+  }
+  const own = point.timedWork.find(({ actionId }) => actionId === action.actionId);
+  return own?.deadlineMs ?? nextMoment(point) ?? now + 60_000;
+}
 
-function soundsOf({ backgroundActions }: Moment): Sound[] {
+/** The next moment something happens by itself: a timer, a time limit, the end of a sound; else `null`. */
+function nextMoment({ currentSessionTimeMs, timedWork, sounds }: PlayPoint): number | null {
+  let next = Infinity;
+  for (const { deadlineMs } of timedWork) next = Math.min(next, deadlineMs);
+  for (const { endsAtMs } of sounds) if (endsAtMs !== null) next = Math.min(next, endsAtMs);
+  return next === Infinity ? null : Math.max(next, currentSessionTimeMs);
+}
+
+function soundsOf(view: GeneratedSessionView): GeneratedPlayPoint["sounds"] {
+  const { backgroundActions, observedSessionTimeMs, status } = view;
   return backgroundActions.flatMap((action) => {
     if (action.kind !== "media") return [];
-    const { mediaId, loaded, state, points } = action.media;
-    const last = points.at(-1);
-    const end = state === "running" ? mediaTerminalProgressMs(action.media) : null;
-    const endsAtMs = end === null || last === undefined ? null : last.atMs + end - last.progressMs;
+    const { mediaId, loaded } = action.media;
+    const endsAtMs =
+      status === "failed"
+        ? null
+        : undisturbedEndMs(action.media, observedSessionTimeMs, MAX_RUNTIME_SESSION_TIME_MS);
     return [{ mediaId, loaded, endsAtMs }];
   });
 }
 
 /** What each sound that runs has played by `nowMs`, as a host reports it. */
-function playedTo({ backgroundActions }: Moment, nowMs: number): object[] {
+function playedTo({ backgroundActions }: GeneratedSessionView, nowMs: number): object[] {
   return backgroundActions.flatMap((action) => {
     if (action.kind !== "media" || action.media.state !== "running" || !action.media.loaded)
       return [];
-    const { mediaId, segment, points } = action.media;
-    const last = points.at(-1)!;
-    const played = last.progressMs + Math.max(0, nowMs - last.atMs);
-    const progressMs = Math.min(played, mediaTerminalProgressMs(action.media) ?? Infinity);
+    const media = cloneMedia(action.media);
+    recordUndisturbedProgress(media, nowMs);
+    const { mediaId, segment, points } = media;
+    const { progressMs } = points.at(-1)!;
     return [{ mediaId, segment, progressMs }];
   });
 }
@@ -394,22 +397,34 @@ const FIELDS: Readonly<Record<string, (at: Date) => number>> = {
 };
 export const isClockField = (name: string): boolean => Object.hasOwn(FIELDS, name);
 
+/** The least and the most each field can be, beyond which no moment holds it. */
+const BOUNDS: Readonly<Record<string, readonly [number, number]>> = {
+  month: [1, 12],
+  day: [1, 31],
+  weekday: [1, 7],
+  dayOfWeek: [1, 7],
+  hour: [0, 23],
+  minute: [0, 59],
+};
+
 /** The first moment from `from` on that `when` describes; `from` itself where no moment within 9 years does. */
 export function nextTime(from: number, when: When): number {
   if ("afterMs" in when) return from + when.afterMs;
-  const wanted = Object.entries(when.fields);
-  const holds = (at: number, names: readonly string[]) => {
-    const date = new Date(at);
-    return wanted.every(([name, value]) => !names.includes(name) || FIELDS[name]!(date) === value);
-  };
+  const { hour, minute, ...days } = when.fields;
+  const wanted = Object.entries(days);
+  for (const [name, value] of Object.entries(when.fields)) {
+    const [least, most] = BOUNDS[name] ?? [new Date(from).getUTCFullYear(), Infinity];
+    if (value < least || value > most) return from;
+  }
   const DAY = 86_400_000;
-  const days = ["year", "month", "day", "weekday", "dayOfWeek"];
   for (let day = 0; day < 9 * 366; day += 1) {
     const start = day === 0 ? from : Math.floor(from / DAY) * DAY + day * DAY;
-    if (!holds(start, days)) continue;
-    const end = Math.floor(start / DAY) * DAY + DAY;
-    for (let at = start; at < end; at = Math.floor(at / 60_000) * 60_000 + 60_000)
-      if (holds(at, ["hour", "minute"])) return at;
+    const date = new Date(start);
+    if (!wanted.every(([name, value]) => FIELDS[name]!(date) === value)) continue;
+    const first = date.getUTCHours() * 60 + date.getUTCMinutes();
+    for (let at = first; at < 24 * 60; at += 1)
+      if ((hour ?? Math.floor(at / 60)) === Math.floor(at / 60) && (minute ?? at % 60) === at % 60)
+        return at === first ? start : Math.floor(start / DAY) * DAY + at * 60_000;
   }
   return from;
 }

@@ -1,6 +1,6 @@
-// What the plan says before any play: the values each variable can hold and the code a run can reach with them. Both
-// grow together from nothing. A value this file does not know can be anything, so it errs only toward reachable; a
-// report's `contradictions` must stay 0.
+// What the plan says before any play: the values each variable can hold, the code a run can reach with them, and which
+// instructions give a condition the value it waits for. Values and reach grow together from nothing. A value this file
+// does not know can be anything, so it errs only toward reachable; a report's `contradictions` must stay 0.
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
 import type { BinaryExpressionPlan, ExpressionPlan, InstructionPlan } from "../src/plan/model.js";
 import { type PlanNames, planNames } from "../src/plan/names.js";
@@ -21,9 +21,47 @@ interface Write {
   readonly value: Source;
 }
 
-const MOST = 24;
+const MOST = 128;
 const NONE: Values = new Set();
 const JUST_NULL: Source = { kind: "oneOf", values: [null] };
+
+const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">="]);
+
+/** Text in quotes or in bold, a word in capitals, or one with a digit in it. */
+const WORDS =
+  /["“]([^"”]{1,30})["”]|\*\*([^*]{1,30})\*\*|(?<![\p{L}\p{N}])([\p{Lu}\p{N}]*\p{N}[\p{L}\p{N}]*|\p{Lu}{2,20})(?![\p{L}\p{N}])/gu;
+
+/** A stored value's key where its instruction reads or writes it. */
+interface Key {
+  readonly at: number;
+  readonly expression: ExpressionPlan;
+}
+
+/** How the text of `expression` surely begins and ends. */
+function edgesOf(expression: ExpressionPlan): { begins: string; ends: string } {
+  const parts = expression.kind === "template" ? expression.parts : [];
+  const first = parts[0];
+  const last = parts.at(-1);
+  return {
+    begins: first?.kind === "text" ? first.value : "",
+    ends: last?.kind === "text" ? last.value : "",
+  };
+}
+
+type Edges = ReturnType<typeof edgesOf>;
+
+/** Whether two keys can be the same text, by the values each can hold, or else by how it begins and ends. */
+function mayMeet(a: Values, atA: Edges, b: Values, atB: Edges): boolean {
+  if (a !== null && b !== null) return [...a].some((value) => b.has(value));
+  const fits = (values: Values, { begins, ends }: Edges): boolean =>
+    [...values!].some((value) => String(value).startsWith(begins) && String(value).endsWith(ends));
+  if (a !== null) return fits(a, atB);
+  if (b !== null) return fits(b, atA);
+  return (
+    (atA.begins.startsWith(atB.begins) || atB.begins.startsWith(atA.begins)) &&
+    (atA.ends.endsWith(atB.ends) || atB.ends.endsWith(atA.ends))
+  );
+}
 
 /** What `operator` gives for two known values, or `undefined` where this file does not work it out. */
 function outcome(operator: string, a: Scalar, b: Scalar): Scalar | undefined {
@@ -65,17 +103,22 @@ export class Knowledge {
   readonly #names: PlanNames;
   readonly #writes = new Map<string, Write[]>();
   readonly #values = new Map<string, Values>();
-  /** Whether a save or a delete names its key only when it runs, so that any key may hold anything. */
-  readonly #anyKey: boolean;
+  /** The keys that saves work out, by the slot each writes. A save under a written key has its slot by that key. */
+  readonly #keys = new Map<string, Key>();
   readonly reachable: Uint8Array;
 
-  constructor(plan: InstructionPlan, flow: PlanControlFlow) {
+  /** `stops` are instructions no run gets past, such as one that crashes in each session. */
+  constructor(
+    plan: InstructionPlan,
+    flow: PlanControlFlow,
+    stops: ReadonlySet<number> = new Set(),
+  ) {
     this.#plan = plan;
     this.#flow = flow;
     this.#names = planNames(plan, flow);
-    this.#anyKey = this.#collect();
+    this.#collect();
     this.reachable = new Uint8Array(plan.instructions.length);
-    this.#solve();
+    this.#solve(stops);
   }
 
   // ---- Who writes what.
@@ -93,7 +136,7 @@ export class Knowledge {
     else known.push({ at, value });
   }
 
-  #collect(): boolean {
+  #collect(): void {
     const { instructions } = this.#plan;
     const parameters = new Map<string, string>();
     const owner = new Map<number, number>();
@@ -111,7 +154,6 @@ export class Knowledge {
       const inside = this.#flow.functionOf(at);
       if (inside !== null) owner.set(at, inside.id);
     });
-    let anyKey = false;
     instructions.forEach((instruction, at) => {
       const declared = (name: string) => {
         const variable = this.#names.declaredAt(at).find((each) => each.name === name);
@@ -174,9 +216,12 @@ export class Knowledge {
           this.#add(`result ${owner.get(at)}`, at, JUST_NULL);
           return;
         case "storageWrite":
-          if (instruction.key.kind !== "literal") anyKey = true;
-          else if (instruction.value !== null)
-            this.#add(`stored ${instruction.key.value}`, at, instruction.value);
+          if (instruction.value !== null) {
+            const { key } = instruction;
+            const slot = key.kind === "literal" ? `stored ${key.value}` : `stored by ${at}`;
+            this.#keys.set(slot, { at, expression: key });
+            this.#add(slot, at, instruction.value);
+          }
           return;
         case "interaction": {
           const options: unknown[] | null =
@@ -199,7 +244,22 @@ export class Knowledge {
         if (field.endsWith("Temporary") && typeof value === "number")
           this.#add(`temporary ${value}`, at, null);
     });
-    return anyKey;
+  }
+
+  /** The slots that a load at `at` under `expression` may read, by what the keys can be so far. */
+  #storedUnder(expression: ExpressionPlan, at: number): readonly string[] {
+    const slots: string[] = [];
+    const read = this.#valuesOf(expression, at);
+    for (const [slot, key] of this.#keys) {
+      const { expression: other } = key;
+      if (expression.kind === "literal" && other.kind === "literal") {
+        if (expression.value === other.value) slots.push(slot);
+        continue;
+      }
+      const written = this.#valuesOf(other, key.at);
+      if (mayMeet(read, edgesOf(expression), written, edgesOf(other))) slots.push(slot);
+    }
+    return slots;
   }
 
   // ---- The values and the reach, together.
@@ -227,13 +287,47 @@ export class Knowledge {
       case "temporary":
         return this.#held(`temporary ${expression.temporaryId}`);
       case "storageLoad": {
-        if (this.#anyKey || expression.key.kind !== "literal") return null;
-        const slot = `stored ${expression.key.value}`;
         // A default that runs instructions stands in a temporary of its own, which this file reads as anything.
-        const otherwise =
-          expression.default === null ? null : this.#valuesOf(expression.default, at);
         if (expression.default === null) return null;
-        return union(this.#writes.has(slot) ? this.#held(slot) : NONE, otherwise);
+        let values = this.#valuesOf(expression.default, at);
+        for (const slot of this.#storedUnder(expression.key, at))
+          values = union(values, this.#held(slot));
+        return values;
+      }
+      case "template": {
+        let texts: ReadonlySet<string> = new Set([""]);
+        for (const part of expression.parts) {
+          const values =
+            part.kind === "text"
+              ? new Set<Scalar>([part.value])
+              : this.#valuesOf(part.expression, at);
+          if (values === null || values.size * texts.size > MOST) return null;
+          // How a fraction, a truth value or `null` is written out is the runtime's to say.
+          const written = [...values].filter(
+            (value) => typeof value === "string" || Number.isSafeInteger(value),
+          );
+          if (written.length < values.size) return null;
+          texts = new Set([...texts].flatMap((text) => written.map((value) => `${text}${value}`)));
+        }
+        return texts;
+      }
+      case "call": {
+        const { callee, arguments: given } = expression;
+        const range = given[0]?.value;
+        if (callee.kind !== "identifier" || callee.name !== "randomInteger") return null;
+        if (given.length !== 1 || range?.kind !== "range") return null;
+        const starts = this.#valuesOf(range.start, at);
+        const stops = this.#valuesOf(range.end, at);
+        if (starts?.size === 0 || stops?.size === 0) return NONE;
+        if (starts?.size !== 1 || stops?.size !== 1) return null;
+        const [from] = starts;
+        const [to] = stops;
+        if (typeof from !== "number" || typeof to !== "number") return null;
+        const length = to - from + (range.inclusive ? 1 : 0);
+        const whole = Number.isSafeInteger(from) && Number.isSafeInteger(length);
+        return whole && length > 0 && length <= MOST
+          ? new Set(Array.from({ length }, (_, step) => from + step))
+          : null;
       }
       case "unary": {
         const values = this.#valuesOf(expression.operand, at);
@@ -264,6 +358,7 @@ export class Knowledge {
     }
     const b = this.#valuesOf(right, at);
     if (a === null || b === null) return null;
+    if (a.size * b.size > 8 * MOST) return null;
     const found = new Set<Scalar>();
     for (const x of a)
       for (const y of b) {
@@ -274,7 +369,7 @@ export class Knowledge {
     return found;
   }
 
-  #solve(): void {
+  #solve(stops: ReadonlySet<number>): void {
     const { instructions, files } = this.#plan;
     const open: number[] = [files[0]!.startInstruction, files[0]!.entryInstruction];
     const add = (index: number | null): void => {
@@ -282,8 +377,19 @@ export class Knowledge {
         open.push(index);
     };
     const waiting = new Set<number>();
+    /** The functions that can return, and where the calls of the others would go on. */
+    const returns = new Set<number>();
+    const calls = new Map<number, number[]>();
     const leave = (index: number): void => {
+      if (stops.has(index)) return;
       const instruction = instructions[index]!;
+      if (instruction.kind === "returnValue" || instruction.kind === "returnVoid") {
+        const inside = this.#flow.functionOf(index);
+        if (inside === null || returns.has(inside.id)) return;
+        returns.add(inside.id);
+        for (const target of calls.get(inside.id) ?? []) add(target);
+        return;
+      }
       const condition =
         instruction.kind === "jumpIfFalse"
           ? instruction.condition
@@ -301,6 +407,13 @@ export class Knowledge {
               ? false
               : undefined;
         if (values !== null && way !== undefined && !values.has(way)) continue;
+        if (edge.kind === "resume" && instruction.kind === "callFunction") {
+          const { functionId } = instruction;
+          if (!returns.has(functionId)) {
+            calls.set(functionId, [...(calls.get(functionId) ?? []), target!]);
+            continue;
+          }
+        }
         if (edge.kind === "computed") for (const file of files) add(file.entryInstruction);
         add(target);
       }
@@ -331,5 +444,149 @@ export class Knowledge {
       for (const index of waiting) leave(index);
       if (open.length > 0) changed = true;
     }
+  }
+
+  // ---- What a condition waits for.
+
+  /**
+   * The instructions that give the condition of instruction `at` a value with which it is `want`: `sets`, those that
+   * write such a value itself, and `moves`, those that work one out, as a counter does.
+   */
+  openers(at: number, want: boolean): { sets: Set<number>; moves: Set<number> } {
+    const sets = new Set<number>();
+    const moves = new Set<number>();
+    const visit = (node: ExpressionPlan, wanted: boolean): void => {
+      if (node.kind === "group") return visit(node.expression, wanted);
+      if (node.kind === "unary" && node.operator === "not") return visit(node.operand, !wanted);
+      if (node.kind === "binary" && (node.operator === "and" || node.operator === "or")) {
+        visit(node.left, wanted);
+        return visit(node.right, wanted);
+      }
+      if (node.kind === "binary" && COMPARES.has(node.operator)) {
+        return this.#compared(node, at, wanted, sets, moves);
+      }
+      this.#chase(node, at, (value) => value === wanted, sets, moves);
+    };
+    const instruction = this.#plan.instructions[at]!;
+    if (instruction.kind === "jumpIfFalse") visit(instruction.condition, want);
+    else if (instruction.kind === "loopStart" && instruction.loopKind === "while")
+      visit(instruction.expression, want);
+    return { sets, moves };
+  }
+
+  #compared(
+    node: BinaryExpressionPlan,
+    at: number,
+    want: boolean,
+    sets: Set<number>,
+    moves: Set<number>,
+  ): void {
+    const { operator } = node;
+    if (!COMPARES.has(operator)) return;
+    const others = (values: Values, test: (other: Scalar) => boolean): boolean =>
+      values === null || [...values].some(test);
+    const right = this.#valuesOf(node.right, at);
+    const left = this.#valuesOf(node.left, at);
+    const leftFits = (value: Scalar): boolean =>
+      others(right, (other) => outcome(operator, value, other) === want);
+    const rightFits = (value: Scalar): boolean =>
+      others(left, (other) => outcome(operator, other, value) === want);
+    this.#chase(node.left, at, leftFits, sets, moves);
+    this.#chase(node.right, at, rightFits, sets, moves);
+  }
+
+  /** Whether instruction `id` adds to or takes from the variable it writes, as `count = count + 1` does. */
+  isCounter(id: number): boolean {
+    const instruction = this.#plan.instructions[id]!;
+    if (instruction.kind !== "assign" || instruction.target.kind !== "identifier") return false;
+    const { name } = instruction.target;
+    const { value } = instruction;
+    if (value.kind !== "binary" || (value.operator !== "+" && value.operator !== "-")) return false;
+    return [value.left, value.right].some(
+      (side) => side.kind === "identifier" && side.name === name,
+    );
+  }
+
+  /** Adds the instructions that write what `expression` reads at `at`: a value that `fits`, or one worked out. */
+  #chase(
+    expression: ExpressionPlan,
+    at: number,
+    fits: (value: Scalar) => boolean,
+    sets: Set<number>,
+    moves: Set<number>,
+  ): void {
+    const seen = new Set<string>();
+    const visit = (value: Source, writer: number, depth: number): void => {
+      const slots: (string | null)[] = [];
+      switch (value?.kind) {
+        case "literal":
+          if (writer !== at && fits(value.value)) sets.add(writer);
+          return;
+        case "oneOf":
+          if (value.values.some(fits)) sets.add(writer);
+          return;
+        case "group":
+          return visit(value.expression, writer, depth);
+        case "identifier":
+          slots.push(this.#slotOf(value.name, writer));
+          break;
+        case "temporary":
+          slots.push(`temporary ${value.temporaryId}`);
+          break;
+        case "result":
+          slots.push(`result ${value.functionId}`);
+          break;
+        case "storageLoad":
+          slots.push(...this.#storedUnder(value.key, writer));
+          if (value.default !== null) visit(value.default, writer, depth);
+          break;
+        default:
+          if (writer !== at) moves.add(writer);
+          return;
+      }
+      for (const slot of slots) {
+        if (slot === null || seen.has(slot) || depth > 8) continue;
+        seen.add(slot);
+        for (const write of this.#writes.get(slot) ?? []) visit(write.value, write.at, depth + 1);
+      }
+    };
+    visit(expression, at, 0);
+  }
+
+  /** The words of the texts around instruction `at` that look like answers: in quotes or bold, in capitals, numbers. */
+  words(at: number): readonly string[] {
+    const { instructions } = this.#plan;
+    const found = new Set<string>();
+    const read = (text: string): void => {
+      for (const [, a, b, word] of text.matchAll(WORDS)) {
+        const answer = a ?? b ?? word!;
+        if (answer.length > 1 || /\d/.test(answer)) found.add(answer);
+      }
+    };
+    const visit = (node: unknown): void => {
+      if (typeof node !== "object" || node === null) return;
+      if ("kind" in node && "value" in node && typeof node.value === "string") {
+        if (node.kind === "literal" || node.kind === "text") read(node.value);
+      } else if ("question" in node && typeof node.question === "string") read(node.question);
+      for (const [key, value] of Object.entries(node)) if (key !== "span") visit(value);
+    };
+    for (let near = at; near >= 0 && near > at - 8 && found.size < 8; near -= 1)
+      visit(instructions[near]);
+    return [...found].slice(0, 8);
+  }
+
+  /** How much reachable code that has not run lies behind `start`, through code that has not run, `most` at most. */
+  behind(start: number, ran: Uint8Array, most = 2_000): number {
+    const seen = new Set<number>();
+    const open = [start];
+    while (open.length > 0 && seen.size < most) {
+      const index = open.pop()!;
+      if (seen.has(index) || this.reachable[index] !== 1 || ran[index] === 1) continue;
+      seen.add(index);
+      for (const { target } of this.#flow.successors(index)) if (target !== null) open.push(target);
+      for (const handler of this.#flow.handlersOf(index))
+        open.push(this.#flow.functionById(handler)!.entryInstruction);
+    }
+    return seen.size;
   }
 }

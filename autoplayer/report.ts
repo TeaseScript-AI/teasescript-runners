@@ -1,6 +1,7 @@
 // What a run found, for a reader: what it reached of the code a run can reach, each finding with the shortest way a
 // player gets there, and what kept the rest closed.
 import { kindOf, lineOf, type Script } from "./engine.js";
+import { Knowledge } from "./knowledge.js";
 import {
   amount,
   crashKey,
@@ -54,6 +55,16 @@ export function shorten(
   return { steps, replayed: true, message };
 }
 
+/** Whether the finding returns when the autoplayer does each wait by itself, not through the session's `playOn`. */
+function sameElsewhere(search: Search, steps: readonly Step[], finding: Finding): boolean {
+  LIMITS.playOn = !LIMITS.playOn;
+  try {
+    return sameFinding(search.replay(steps), finding);
+  } finally {
+    LIMITS.playOn = !LIMITS.playOn;
+  }
+}
+
 /** A session longer than this is worth a question to the script's creator. */
 const LONG_MS = 24 * 3_600_000;
 
@@ -104,6 +115,8 @@ interface Found {
   readonly message: string;
   readonly seen: number;
   readonly replayed: boolean;
+  /** For a crash no session got past: the share of the reachable code that lies behind it, in percent. */
+  readonly behind: number;
   readonly way: readonly string[];
   /** The same way with every answer and every outcome of chance, for `Search.replay`. */
   readonly steps: readonly Witness[];
@@ -155,17 +168,22 @@ export function reportOf(search: Search): Report {
         at: finding.instruction === null ? null : lineOf(script, finding.instruction),
         message,
         seen: finding.seen,
-        replayed,
+        replayed: replayed && (kind === "slow" || sameElsewhere(search, steps, finding)),
+        behind: kind === "crash" ? shareBehind(search, finding.instruction) : 0,
         way: steps.map(({ input }) => input.key),
         steps: witness(steps),
       };
     });
-  // One freeze per line, a loop without end before a long count.
+  // One freeze per line: a loop without end before a long count, and of two the one that is told in fewer words.
   const freezes = new Map<string, (typeof findings)[number]>();
+  const told = ({ way }: Found): number => way.join().length;
   for (const found of findings) {
     if (found.kind !== "frozen" && found.kind !== "slow") continue;
     const known = freezes.get(found.at!);
-    if (known === undefined || (known.kind === "slow" && found.kind === "frozen"))
+    if (
+      known === undefined ||
+      (known.kind === found.kind ? told(found) < told(known) : found.kind === "frozen")
+    )
       freezes.set(found.at!, found);
   }
   const kept = findings.filter(
@@ -183,6 +201,7 @@ export function reportOf(search: Search): Report {
       message: `A session took ${duration(ms)} to play. Is that intended?`,
       seen: 1,
       replayed: search.replay(steps)?.sceneMs === ms,
+      behind: 0,
       way: steps.slice(last + 1).map(({ input }) => input.key),
       steps: witness(steps),
     });
@@ -205,7 +224,7 @@ export function reportOf(search: Search): Report {
     lastNews: { step: search.lastNews, seconds: search.curve.at(-1)?.seconds ?? 0 },
     findings,
     unreached: [...lines].filter(([, ran]) => !ran).map(([line]) => line),
-    missed: [...search.targets.values()].map((target) => missed(script, target)),
+    missed: search.missed.map((target) => missed(script, target)),
     contradictions,
     curve: search.curve,
   };
@@ -232,6 +251,8 @@ export function textOf(report: Report, limit = 12): string {
           ]
         : found.way;
     out.push(`    way: ${way.join(" > ") || "start"}`);
+    if (found.behind > 0)
+      out.push(`    no session got past it: ${found.behind}% of the reachable code lies behind it`);
   }
   for (const line of report.missed.slice(0, limit)) out.push(`  missed ${line}`);
   if (report.missed.length > limit)
@@ -241,4 +262,21 @@ export function textOf(report: Report, limit = 12): string {
       `  not reached: ${report.unreached.slice(0, limit).join(", ")}${report.unreached.length > limit ? ` and ${report.unreached.length - limit} more` : ""}`,
     );
   return out.join("\n");
+}
+
+/**
+ * The share of the reachable code, in percent, that no run gets to because each session that came to `instruction` ended
+ * there; 0 where one went on.
+ */
+function shareBehind({ seen, script }: Search, instruction: number | null): number {
+  const { flow, knowledge, plan } = script;
+  if (instruction === null) return 0;
+  const went = flow.successors(instruction);
+  // A `goto` to a computed place names no target here, so whether one went on is not known.
+  if (went.some(({ edge, target }) => edge.kind === "computed" || seen[target ?? -1] === 1))
+    return 0;
+  const without = new Knowledge(plan, flow, new Set([instruction])).reachable;
+  const reachable = knowledge.reachable.reduce((sum, each) => sum + each, 0);
+  const left = without.reduce((sum, each) => sum + each, 0);
+  return +((100 * (reachable - left)) / reachable).toFixed(1);
 }

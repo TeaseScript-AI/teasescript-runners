@@ -1,0 +1,16 @@
+let tune = playAudio async "tune.mp3" {
+  finish {
+    say "The tune is over.", instant
+  }
+}
+timer async 3 s {
+  tune.pause()
+  wait 4 s
+  tune.resume()
+}
+wait 12 s
+say tune.state, instant
+let answer = askText "And now?"
+wait 9 s
+say tune.state, instant
+exit
