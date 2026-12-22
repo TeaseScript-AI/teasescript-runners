@@ -1,6 +1,6 @@
-# Computes shards of a stored baseline of `main`. Its source is central-queue/github-fill.yml of the agents' tools
-# repository; github_fill.py puts it on the default branch `runs` and is the only one to start it. Everything here is
-# public: the inputs, the logs and the artifacts.
+# Computes shards of a stored baseline: of `main`, or a capped one of a batch about to land. Its source is
+# central-queue/github-fill.yml of the agents' tools repository; github_fill.py puts it on the default branch `runs` and
+# is the only one to start it. Everything here is public: the inputs, the logs and the artifacts.
 name: Fill
 run-name: fill ${{ inputs.id }}
 
@@ -8,15 +8,17 @@ on:
   workflow_dispatch:
     inputs:
       id: { required: true, description: "This run's name" }
+      kind: { required: true, description: "fill: a baseline of main; replay: the capped one of a batch about to land" }
       snapshot: { required: true, description: "The commit here that holds the files" }
       tree: { required: true, description: "The tree id it must have" }
-      commit: { required: true, description: "The commit of main it stands for" }
+      commit: { required: true, description: "The commit it stands for" }
       name: { required: true, description: "The baseline's name" }
       manifest: { required: true, description: "sha256 of the MANIFEST its seed must have" }
       node: { required: true, description: "The exact Node version" }
       packs: { required: true, description: 'JSON: [{"n":0,"shards":"area i/N;area i/N"}, ...], a job for each' }
       start_by: { required: true, description: "Epoch seconds: a job that begins later computes nothing" }
       until: { required: true, description: "Epoch seconds: no shard is computed after it" }
+      job_minutes: { required: true, description: "GitHub ends a job of shards after these" }
 
 permissions:
   contents: read
@@ -79,11 +81,14 @@ jobs:
       - name: Make the seed
         env:
           MANIFEST: ${{ inputs.manifest }}
+          KIND: ${{ inputs.kind }}
         run: |
           unset CI # (it gives a plan other limits than the store's, tests/families/baselines.mjs)
           printf '%s\n' "$COMMIT" > "$TREE_PATH/.sha"
           mkdir "$WORK/seed"
-          bash "$TREE_PATH/tools/corpus/baseline.sh" seed "$TREE_PATH" "$COMMIT" "$WORK/seed"
+          capped=()
+          [ "$KIND" = fill ] || capped=(--capped)
+          node "$TREE_PATH/tests/families/baselines.mjs" seed "$TREE_PATH" "$WORK/seed" "${capped[@]}"
           # it must be the store's MANIFEST, or no shard made from it could be imported
           test "$(sha256sum < "$WORK/seed/$NAME/MANIFEST" | cut -d ' ' -f 1)" = "$MANIFEST"
           out=$PWD/built.tar.zst
@@ -104,7 +109,7 @@ jobs:
     needs: build
     name: pack-${{ matrix.pack.n }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110 # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
+    timeout-minutes: ${{ fromJSON(inputs.job_minutes) }} # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
     strategy:
       fail-fast: false
       max-parallel: 12 # github_fill.py's JOBS
@@ -115,8 +120,6 @@ jobs:
         run: |
           echo "$(date +%s) $(head -n 1 /proc/stat)" > "$RUNNER_TEMP/stat"
           test "$(date +%s)" -le "$START_BY"
-      - name: Sample
-        run: nohup bash -c 'while :; do echo "sample $(date +%s) $(head -n 1 /proc/stat) $(grep MemAvailable /proc/meminfo)"; sleep 5; done' > "$RUNNER_TEMP/samples" 2>&1 &
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ inputs.node }}
@@ -136,6 +139,9 @@ jobs:
           sudo chown -R "$(id -u)" "$WORK"
           tar -x --zstd -f built.tar.zst -C "$WORK"
           mkdir part done work logs
+          printf '#!/bin/bash\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@" --capped\n' > capped
+          chmod +x capped
+          export BASELINE_SANDBOX=$PWD/capped
           one() {
             local area=${1% *} shard=${1#* } name left from=$SECONDS
             name=$area-${shard%/*} left=$((UNTIL - 30 - $(date +%s))) # (30: a stop takes up to 10 s)
@@ -153,9 +159,6 @@ jobs:
           }
           export -f one
           tr ';' '\n' <<< "$SHARDS" | xargs -d '\n' -P 4 -I{} bash -c 'one "$1"' one {}
-      - name: Show the samples
-        if: always()
-        run: cat "$RUNNER_TEMP/samples"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
