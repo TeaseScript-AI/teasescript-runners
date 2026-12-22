@@ -25,7 +25,7 @@ const kept = useKeptTop(page);
 
 <template>
   <div class="script-failure" data-script-failure>
-    <ScrollArea class="size-full" content-class="h-full">
+    <ScrollArea class="size-full">
       <div ref="page" class="script-failure-page" :style="kept.style.value">
         <ProblemCard
           :title="failure.title"
@@ -40,22 +40,22 @@ const kept = useKeptTop(page);
 
 <style scoped>
 /* Over the composition below the top bar, like Start, so that the bar stays reachable; the bottom padding as tall as the
-   bar keeps the card centred in the window. A card taller than the space scrolls here with the overlay scroll bar. */
+   bar keeps the card centred in the window. A card taller than the space scrolls here with the overlay scroll bar, also
+   from the empty room around it (#7007). The page's least height is its region's (`cqh`), not its parent's, which grows
+   with it: the scroll bar shows once its parent has outgrown the region. */
 .script-failure {
   position: absolute;
   z-index: 30;
   inset: var(--player-header-size) 0 0;
-  pointer-events: none;
+  container-type: size;
+  /* Its own value: a closing modal dialog leaves the body without presses for a moment (#6502). */
+  pointer-events: auto;
 }
 .script-failure-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-height: 100%;
+  min-height: 100cqh;
   place-items: center;
   padding: 0 var(--player-edge-space) var(--player-header-size);
-}
-.script-failure-page > *,
-.script-failure :deep([data-slot="scroll-area-scrollbar"]) {
-  pointer-events: auto;
 }
 </style>

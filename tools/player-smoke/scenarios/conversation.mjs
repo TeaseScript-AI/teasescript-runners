@@ -662,6 +662,33 @@ export async function packageScenario(cdp, origin) {
     scrolled,
     "Closing Technical details after a scroll moved the card",
   );
+  // A wheel over the empty room beside the card scrolls the page back, as one over the card does (#7007).
+  const beside = await value(
+    cdp,
+    `(() => { const page = document.querySelector('[data-script-failure]').getBoundingClientRect(); const card = document.querySelector('[data-script-failure] section').getBoundingClientRect(); return { x: (page.left + card.left) / 2, y: 200 }; })()`,
+  );
+  await cdp.call("Input.dispatchMouseEvent", {
+    type: "mouseWheel",
+    ...beside,
+    deltaX: 0,
+    deltaY: -400,
+  });
+  await waitFor(
+    cdp,
+    "document.querySelector('[data-script-failure] [data-reka-scroll-area-viewport]').scrollTop === 0",
+    5_000,
+    "A wheel beside the card did not scroll the page back",
+  );
+  // Opening Technical details past the window shows the scroll bar to a pointer that never left the page (#7919).
+  await setViewport(cdp, 1440, 300);
+  await waitFor(cdp, "innerHeight === 300", 5_000, "The window did not take 300 px");
+  await physicalClick(cdp, "[data-problem-technical-toggle]");
+  await waitFor(
+    cdp,
+    "!!document.querySelector('[data-script-failure] [data-slot=scroll-area-thumb]')",
+    5_000,
+    "The opened page showed no scroll bar",
+  );
   await setViewport(cdp, 1440, 900);
 
   await navigate(cdp, `${origin}/?package=house`);
