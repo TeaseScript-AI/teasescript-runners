@@ -66,8 +66,6 @@ function spaceWith(text: string) {
     watch: () => {},
     useId: () => "id",
     useTextareaAutosize: () => {},
-    useResizeObserver: () => {},
-    useEventListener: () => {},
     usePlayerConditions: () => ({}),
     playerKeys,
     answerSpace,
