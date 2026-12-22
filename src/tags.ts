@@ -1,6 +1,3 @@
-import type { Expression } from "./ast.js";
-import { staticText } from "./expression-children.js";
-
 /** A tag of a script or an image (ADR 0023): a canonical name and an optional number. */
 export interface Tag {
   readonly name: string;
@@ -94,32 +91,31 @@ export function addTag(tags: Map<string, Tag>, tag: Tag): "added" | "repeated" |
   return "repeated";
 }
 
-/**
- * The problems of the texts of a list written in place for `takePhoto(tags: [...])` (V30 §41 "Image tags"), each element
- * written as text without interpolation: one that is no tag (`TST005`), and one that gives a tag a second number
- * (`TST004`), in the list's order.
- */
-export function writtenTagProblems(
-  elements: readonly Expression[],
-): {
-  readonly element: Expression;
+/** A problem of the text at `position` of a tag list. */
+interface TagProblem {
+  readonly position: number;
   readonly code: "TST004" | "TST005";
   readonly message: string;
-}[] {
+}
+
+/**
+ * The problems of the texts of `takePhoto(tags: ...)` (V30 §41 "Image tags"), `undefined` one that is not known: one
+ * that is no tag (`TST005`), and one that gives a tag a second number (`TST004`), in the list's order.
+ */
+export function tagProblems(texts: readonly (string | undefined)[]): readonly TagProblem[] {
   const seen = new Map<string, Tag>();
-  const problems: { element: Expression; code: "TST004" | "TST005"; message: string }[] = [];
-  for (const element of elements) {
-    // A written tag is a string literal, not one in parentheses.
-    const text = element.kind === "stringLiteral" ? staticText(element) : undefined;
-    if (text === undefined) continue;
+  return texts.flatMap((text, position): TagProblem[] => {
+    if (text === undefined) return [];
     const tag = readTagText(text);
-    if (tag === null) problems.push({ element, code: "TST005", message: notATagMessage(text) });
-    else if (addTag(seen, tag) === "conflict")
-      problems.push({
-        element,
-        code: CONFLICTING_TAG_CODE,
-        message: conflictingTagMessage(seen.get(tag.name)!, tag),
-      });
-  }
-  return problems;
+    if (tag === null) return [{ position, code: "TST005", message: notATagMessage(text) }];
+    if (addTag(seen, tag) === "conflict")
+      return [
+        {
+          position,
+          code: CONFLICTING_TAG_CODE,
+          message: conflictingTagMessage(seen.get(tag.name)!, tag),
+        },
+      ];
+    return [];
+  });
 }

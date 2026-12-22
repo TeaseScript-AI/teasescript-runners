@@ -57,7 +57,7 @@ A Tease starts at its main script, `main.tease`, and must reach `exit`. Try it i
 [playground](../README.md#standalone-development-playground).
 
 ```tease
-speaker mistress {
+global speaker mistress {
     title: "Mistress"
     firstName: "Vera"
 }
@@ -329,7 +329,7 @@ if count < 3 { goto again }
   end, gives `null`.
 - **Fails:** `()` without parameters; a result that does not fit `R`; today, a function inside another.
 - **Status:** Partly built: an untyped parameter takes each call's argument type; where a call gives it a fraction, a
-  use in the body that needs a whole number warns and fails when the script runs, not the compile error (#6654) ·
+  use in the body that needs a whole number warns and fails when the script runs, not the compile error (#4583) ·
   [§11](specifications/accepted-syntaxes-v30.md#11-function-definitions)
 
 ```tease
@@ -476,16 +476,18 @@ say "No pause.", instant
 
 ### Speakers: `speaker`, `say as`
 
-**Syntax:** `speaker name { field: value }` · `speaker name` · `say as name text` · `speaker.field`
+**Syntax:** `global speaker name { field: value }` · `speaker name` · `say as name text` · `speaker.field`
 
 - **Takes:** one field per line (see [Speaker fields](#speaker-fields)); start values as for globals.
-- **Gives:** a speaker for the whole Tease. `speaker name` alone sets the default speaker in every file until changed;
-  with no speaker, the narrator speaks. Inside a message's text, `speaker` is that message's speaker.
+- **Gives:** a speaker for the whole Tease, wherever it is declared. `speaker name` alone sets the default speaker in
+  every file until changed; with no speaker, the narrator speaks. Inside a message's text, `speaker` is that message's
+  speaker.
 - **Fails:** reading `speaker` in a message without one.
+- **Older form:** `speaker name { … }` without `global` still means the same, but it is going away.
 - **Status:** Implemented · [§37](specifications/accepted-syntaxes-v30.md#speaker-declaration-and-say-as)
 
 ```tease
-speaker mistress {
+global speaker mistress {
     title: "Mistress"
     color: "#9b59b6"
 }

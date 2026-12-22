@@ -197,6 +197,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         `${prefix}-evidence`,
         "--areas",
         "",
+        "--two-trees",
         "--packages",
         "/p",
       ],

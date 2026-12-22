@@ -30,7 +30,13 @@ import {
   type LiftedAdds,
   temporaryAddRefusals,
 } from "./check-result/insertions.js";
-import { elementReadProofs, expressionTypes, knownNumber } from "./check-result/check-result.js";
+import {
+  elementReadProofs,
+  expressionTypes,
+  knownNumber,
+  knownText,
+  writtenValues,
+} from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
 import { nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
@@ -50,6 +56,7 @@ import {
   type CheckedForm,
   operandRules,
   type OperandRule,
+  lineSelectors,
   openFormOf,
   type OpenForm,
   positionsOf,
@@ -253,8 +260,7 @@ export function* outsideAnswers(
     index.spanAt(site);
   for (const { site, what } of answers.fallbackRefusals)
     yield { file: site.file, span: at(site), what };
-  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`: one through a receiver in
-  // parentheses, which the row walks and the analysis unwraps, keeps the operand's refusal)
+  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`)
   const taken = (site: SourceSite): boolean => {
     const store = index.storeAt(site);
     return store?.kind === "assignmentStatement" && speakerStore(store, speakers) === "field";
@@ -545,6 +551,9 @@ export function* outsideAnswers(
     // (an argument of a function the script declares is a store into its parameter, whose check is the stores' rule:
     // no built-in reads it)
     if (call.arguments.some((argument) => index.calleeOf(argument) !== undefined)) continue;
+    // (a line's kinds are those of the properties its `y:` and `x:` name, known only by their texts, #5767)
+    if (lineSelectors(call).some((selector) => knownText(answers, index, selector) === undefined))
+      yield { file: index.fileOf(call), span: call.span, what: "this call expression" };
     for (const argument of unadmittedOperands(answers, index, call)) {
       const conversion = runCheckedConversion(call, argument.position);
       const outside = {
@@ -943,7 +952,12 @@ function* unadmittedOperands(
 ): Generator<{ readonly operand: Expression; readonly position: string }, void> {
   const rules = operandRules(node.kind);
   if (rules === undefined) return;
-  const errors = operandErrors(answers, index, () => expressionTypes(answers, index));
+  const errors = operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+  );
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;

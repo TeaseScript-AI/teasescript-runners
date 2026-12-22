@@ -63,7 +63,7 @@ export const RESERVED_WORDS = Object.freeze({
   call: { token: null, statement: "line", completion: null },
   end: { token: null, statement: "line", completion: null },
   exit: { token: TokenKind.KeywordExit, statement: "line", completion: null },
-  global: { token: null, statement: "start", completion: null },
+  global: { token: null, statement: "line", completion: null },
   tagged: { token: null, statement: null, completion: null },
   save: { token: null, statement: "line", completion: null },
   load: { token: null, statement: null, completion: null },

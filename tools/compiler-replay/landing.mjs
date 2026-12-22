@@ -315,6 +315,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               replay.evidence,
               "--areas",
               "",
+              "--two-trees",
               ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],

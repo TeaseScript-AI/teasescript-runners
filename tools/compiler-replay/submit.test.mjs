@@ -298,20 +298,22 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
       return [run.stderr, made.map(({ args, lines }) => (lines.length > 0 ? lines : args))];
     };
     const src = baselineNameOf(commit);
+    // (no earlier run of the base either, `base-records.test.mjs`)
+    const unread = "running both trees for the set: no earlier run of the base fits\n";
     const reading = (kind, left) =>
-      `reading the base's ${kind} store (${src}) instead of running the base's areas again; --two-trees runs both trees. It leaves ${left}\n`;
+      `reading the base's ${kind} store (${src}) instead of running the base's areas again; --two-trees runs both trees. It leaves ${left}\n${unread}`;
     const daily =
       "copies' heap shards and the runs tests/families/daily-runs.json names to the daily run, and, as --two-trees does, sizes above 256";
-    // (the options that name a replay: no line, but where --baseline has no store and --fill asks for one)
+    // (the options that name a replay: no line of the areas, but where --baseline has no store and --fill asks for one)
     const [quiet, stored] = queued("full", "--baseline");
     const [filling, storedFull] = queued("capped", "--baseline", "--full-sizes", "--fill");
     const [asked, both] = queued("full", "--two-trees");
-    assert.deepEqual([quiet, asked], ["", ""]);
+    assert.deepEqual([quiet, asked], [unread, ""]);
     // (a baseline's shards, `shardsOf`: 64 of copies, 16 of each other area)
     const cost = `the area jobs wait for a full fill, ${64 + 16 * (areasOf(ROOT).length - 1)} shards of the base, which the queue starts unless one runs`;
     assert.equal(
       filling,
-      `no full store of the base is confirmed (exit 1 of sx-fill baseline-status: words for people): ${cost}\n`,
+      `no full store of the base is confirmed (exit 1 of sx-fill baseline-status: words for people): ${cost}\n${unread}`,
     );
     assert.ok(JSON.stringify(stored).includes("--needs-baseline"));
     assert.ok(!JSON.stringify(both).includes("--needs-baseline"));
@@ -321,14 +323,20 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
       storedFull,
     ]);
     assert.deepEqual(queued("none"), [
-      "running both trees: no store of the base is confirmed (exit 1 of sx-fill baseline-status: complete)\n",
+      `running both trees for the areas: no store of the base is confirmed (exit 1 of sx-fill baseline-status: complete)\n${unread}`,
       both,
     ]);
     const [unanswered, bothToo] = queued("no-such-tool");
-    assert.match(unanswered, /^running both trees: .*\(no answer from sx-fill .*ENOENT\)$/mu);
+    assert.match(
+      unanswered,
+      /^running both trees for the areas: .*\(no answer from sx-fill .*ENOENT\)$/mu,
+    );
     assert.deepEqual(bothToo, both);
     const [every, bothFull] = queued("capped", "--full-sizes");
-    assert.match(every, /^running both trees: no full store of the base is confirmed \(/u);
+    assert.match(
+      every,
+      /^running both trees for the areas: no full store of the base is confirmed \(/u,
+    );
     assert.ok(!JSON.stringify(bothFull).includes("--needs-baseline"));
     const dry = submit("capped", commit, "--dry");
     assert.deepEqual([dry.status, dry.stderr], [0, ""]);

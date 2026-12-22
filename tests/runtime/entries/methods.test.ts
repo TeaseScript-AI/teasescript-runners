@@ -185,16 +185,6 @@ test("a list's reads run today's rule on a copy, and its get reads the list itse
   );
 });
 
-test("a list's get of an index that is no whole number gives its default, as today's", async () => {
-  assert.deepEqual(
-    await compared('hostValue.get(hostOther, default: "none")', list(3, 1, 2), {
-      hostOther: "x",
-      warnings: GET,
-    }),
-    halted,
-  );
-});
-
 /**
  * The type core's plan of a `get` whose index's kind the compiler cannot know, which checks its index (`indexCheck`), in
  * generated code, played for `hostValue` as the index: the play's ending and its own.

@@ -79,9 +79,7 @@ add a new grammar form.
   parameter lists.
 - `[]` (list syntax and positional access): list literals, list type suffixes such as `string[]`, and indexing.
 - `{}` (structured bodies and records): executable blocks, structured declaration bodies such as
-  `speaker mistressVera { ... }`, and object literals.
-  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 replaces this bare `speaker` form when #7203 builds
-  it.
+  `global speaker mistressVera { ... }`, and object literals.
 - `${...}`: the reserved string-interpolation form. It is distinct from an ordinary `{}` structured body; normal
   TeaseScript expression parsing applies inside.
 
@@ -2767,7 +2765,7 @@ Sets have none of the three: a set has no indexes, and it holds each member once
 ### Reading an element with a default
 
 **Status:** Accepted (Owner decision, 2026-10-12; the `default:`: owner decisions, 2026-10-19; an index that is no
-whole number: owner decision on #1075, 2026-11-02)
+whole number: owner decision, 2026-11-02, comment 8179)
 
 `get(index, default: value)` returns the element at `index`, or `value` when the list has no such position: an `index`
 that is negative or past the end. `items[index]` still raises its runtime error there, so a mistake stays visible where
@@ -5201,7 +5199,9 @@ Static analysis should warn, but not necessarily fail compilation, when:
 
 - statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too;
-  what it says of a type fault there comes when #7492 builds it);
+  a fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
+  keeps a compile error there: written types, declarations, a storage key's type, a default's check, names, syntax, and
+  transfers);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -5800,7 +5800,7 @@ cashier
 ```
 
 - `player` is the built-in speaker for the person playing the tease. It exists without a declaration, and its name is
-  reserved: `speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
+  reserved: `global speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
   `user`.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends declaring a custom field by assignment when #6611
   builds it; the player's own are declared with `global speaker player { … }`.
@@ -5810,10 +5810,10 @@ cashier
 
 ### Speaker declaration and `say as`
 
-Declare a speaker with an identifier and a property block:
+Declare a speaker with `global speaker`, an identifier and a property block:
 
 ```text
-speaker mistressVera {
+global speaker mistressVera {
     firstName: "Vera"
     lastName: "Black"
     title: "Mistress"
@@ -5825,8 +5825,9 @@ speaker mistressVera {
 }
 ```
 
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 replaces this bare form with `let speaker` and
-`global speaker` when #7203 builds it.
+Without its block, `global speaker mistressVera` is a compile error. The older bare form `speaker mistressVera { ... }`
+still declares the same speaker. [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 ends the bare form and
+adds `let speaker` when #7203 builds the rest of it.
 
 Ordinary `say` uses the current default speaker:
 
@@ -5886,10 +5887,10 @@ statement comes after it, that is a compile error too, and `TSR071` stays for th
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 4 replaces this paragraph when #7203 builds it: there is
 always a speaker.
 
-A speaker is global ([ADR 0022](../decisions/0022-multi-file-scripts.md)): declared anywhere in any file of a package,
-also inside a block or function, it is known in every file. Its name is unique in the package like that of a global
-([§12](#global-variables)). The session sets it up at its start, together with the globals and in their order, so its
-property values follow the initializer rules of globals: literals, earlier globals and speakers, side-effect-free
+A `global speaker` belongs to the whole package ([ADR 0022](../decisions/0022-multi-file-scripts.md)): declared anywhere
+in any file, also inside a block or function, it is known in every file. Its name is unique in the package like that of
+a global ([§12](#global-variables)). The session sets it up at its start, together with the globals and in their order,
+so its property values follow the initializer rules of globals: literals, earlier globals and speakers, side-effect-free
 operators, and `load … , default:`. A property may also read the speaker's own earlier properties through `speaker`. To
 use a value that exists only later, assign the property then, as in `mistressVera.alias = chosenName`.
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
@@ -5958,7 +5959,7 @@ The mode words remain usable as ordinary identifiers when the complete `say` val
 Speakers use `presentation: "bubble" | "prose"` for their preferred mode and separate `bubble` and `prose` option objects:
 
 ```text
-speaker vera {
+global speaker vera {
     displayName: "Vera"
     presentation: "bubble"
     color: "white"
@@ -5971,8 +5972,8 @@ say "Uses Vera's defaults."
 say prose(background: "ivory", color: "#302820") "A letter."
 ```
 
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 2 and 3 replace this example's two bare `speaker` forms
-when #7203 builds them.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 3 replaces this example's `speaker vera` statement when
+#7203 builds it.
 
 The compiler retains omitted message options as inheritance, not as frozen effective values. The runtime selects the
 explicit mode, then the speaker's mode, then `bubble`. Each option resolves from the message, then the selected
@@ -6718,9 +6719,9 @@ is
 otherwise
 ```
 
-The same keyword may have more than one grammar form when the next token makes the form unambiguous. For example, `speaker identifier { ... }` declares a speaker, while `speaker identifier` sets the default speaker, and `global function` declares a global function, while `global identifier = ...` declares a global. A parser distinguishes these forms through normal lookahead; this is not an implementation problem.
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 2 and 3 replace both `speaker` forms when #7203 builds
-them.
+The same keyword may have more than one grammar form when the next token makes the form unambiguous. For example, `global speaker` declares a speaker and `global function` a global function, while `global identifier = ...` declares a global, and `speaker identifier` sets the default speaker, while the older `speaker identifier { ... }` declares a speaker. A parser distinguishes these forms through normal lookahead; this is not an implementation problem.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decisions 2 and 3 replace the two forms that begin with `speaker`
+when #7203 builds them.
 
 Modifier and block words such as `async`, `visible`, `mystery`, `hidden`, `times`, and the media cue words `at`,
 `beforeEnd`, and `finish` are contextual: they have their special meaning only in the positions documented in

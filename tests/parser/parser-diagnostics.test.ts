@@ -13,6 +13,29 @@ test("reports a missing speaker identifier and parses the next statement", () =>
   assert.deepEqual(statementKinds(result), ["exitStatement"]);
 });
 
+test("a malformed `global speaker` gives one error where the mistake is", () => {
+  const cases: readonly (readonly [string, string, number, number])[] = [
+    // `speaker` where the name of a global belongs takes a protected name (V30 §38).
+    ["global speaker = 5\nexit", "TSV001", 0, 7],
+    ['global speaker: string = "Vera"\nexit', "TSV001", 0, 7],
+    // The declaration needs its block, and the rest of its line gives no second error.
+    ["global speaker vera = 5\nexit", "TSP018", 0, 20],
+    // `global` starts a statement, so the block before it was not closed.
+    ['speaker vera {\n  title: "Miss"\nglobal speaker anna { }\nexit', "TSP007", 2, 0],
+    ['speaker vera {\n  title: "Miss"\nglobal wins = 1\nexit', "TSP007", 2, 0],
+  ];
+  for (const [source, code, line, column] of cases)
+    assert.deepEqual(
+      parse(source).diagnostics.map((diagnostic) => [
+        diagnostic.code,
+        diagnostic.span.start.line,
+        diagnostic.span.start.column,
+      ]),
+      [[code, line, column]],
+      source,
+    );
+});
+
 test("reports a missing say-as identifier without consuming the next line", () => {
   const source = 'say as "wrong"\nexit';
   const result = parse(source);

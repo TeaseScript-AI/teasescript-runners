@@ -638,7 +638,7 @@ test("speakers are global: declared anywhere in any file and known in every file
           "if false {",
           '  speaker vera { displayName: "Vera"\n    firstName: "Vera" }',
           "}",
-          'speaker cashier { displayName: "${shop} cashier" }',
+          'global speaker cashier { displayName: "${shop} cashier" }',
           "end",
         ].join("\n"),
       },
@@ -676,7 +676,7 @@ test("speakers are global: declared anywhere in any file and known in every file
       main,
       {
         path: "shop.tease",
-        source: 'global shop = "Corner"\nspeaker clerk { }\nglobal function greet { }',
+        source: 'global shop = "Corner"\nglobal speaker clerk { }\nglobal function greet { }',
       },
     ]),
     [],
@@ -693,10 +693,10 @@ test("speakers are global: declared anywhere in any file and known in every file
     ],
   );
 
-  // Two speakers of one name are an error at both places, also in sibling blocks.
+  // Two speakers of one name are an error at both places, also in sibling blocks and in the two spellings.
   assert.deepEqual(
     diagnostics([
-      { path: "main.tease", source: "if true { speaker voice { } }\nexit" },
+      { path: "main.tease", source: "if true { global speaker voice { } }\nexit" },
       { path: "other.tease", source: "if true { speaker voice { } }" },
     ]),
     [
