@@ -25,12 +25,20 @@ concurrency:
   group: fill
 
 env:
+  MIMALLOC_ALLOW_THP: "0" # rolldown and oxlint ask for no huge pages, as on our queue (OPERATIONS.md, "What made it")
   START_BY: ${{ inputs.start_by }}
   UNTIL: ${{ inputs.until }}
   NAME: ${{ inputs.name }}
   COMMIT: ${{ inputs.commit }}
   WORK: /srv/teasescript
   TREE_PATH: /srv/teasescript/trees/main/${{ inputs.commit }}
+  # Each job's last step: how busy its cores were, in its set-up and at its work (/proc/stat: user nice system idle iowait
+  # irq softirq steal, at the job's first step, before its work and now).
+  BUSY: |
+    echo "$(date +%s) $(head -n 1 /proc/stat)" >> "$RUNNER_TEMP/stat"
+    awk -v cpu="$(sed -n 's/^model name.*: //p' /proc/cpuinfo | uniq)" '{ all = 0; for (i = 3; i <= 10; i++) all += $i; idle = $6 + $7
+      if (NR > 1) printf "cores busy: %s %d %% of %d s, %s\n", NR == 2 ? "set-up" : "work", 100 - 100 * (idle - i0) / (all - a0), $1 - t0, cpu
+      a0 = all; i0 = idle; t0 = $1 }' "$RUNNER_TEMP/stat"
 
 jobs:
   build:
@@ -38,7 +46,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Begin in time, or not at all
-        run: test "$(date +%s)" -le "$START_BY"
+        run: |
+          echo "$(date +%s) $(head -n 1 /proc/stat)" > "$RUNNER_TEMP/stat"
+          test "$(date +%s)" -le "$START_BY"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.snapshot }}
@@ -59,6 +69,7 @@ jobs:
       # node_modules holds links into it, which the jobs below need too.
       - name: Install and build
         run: |
+          echo "$(date +%s) $(head -n 1 /proc/stat)" >> "$RUNNER_TEMP/stat"
           sudo mkdir -p "$WORK/trees/main"
           sudo chown -R "$(id -u)" "$WORK"
           mv tree "$TREE_PATH"
@@ -85,12 +96,15 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+      - name: Say how busy the cores were
+        if: always()
+        run: bash -c "$BUSY"
 
   shards:
     needs: build
     name: pack-${{ matrix.pack.n }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 110 # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
+    timeout-minutes: 70 # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
     strategy:
       fail-fast: false
       max-parallel: 12 # github_fill.py's JOBS
@@ -98,7 +112,9 @@ jobs:
         pack: ${{ fromJSON(inputs.packs) }}
     steps:
       - name: Begin in time, or not at all
-        run: test "$(date +%s)" -le "$START_BY"
+        run: |
+          echo "$(date +%s) $(head -n 1 /proc/stat)" > "$RUNNER_TEMP/stat"
+          test "$(date +%s)" -le "$START_BY"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ inputs.node }}
@@ -113,6 +129,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4192
         run: |
           unset CI # (as in the seed)
+          echo "$(date +%s) $(head -n 1 /proc/stat)" >> "$RUNNER_TEMP/stat"
           sudo mkdir -p "$WORK"
           sudo chown -R "$(id -u)" "$WORK"
           tar -x --zstd -f built.tar.zst -C "$WORK"
@@ -124,6 +141,7 @@ jobs:
             mkdir "part/$name" "work/$name"
             if TMPDIR=$PWD/work/$name timeout -k 10 "$left" bash "$TREE_PATH/tools/corpus/baseline.sh" compute \
               "$TREE_PATH" "$WORK/seed/$NAME" "$area" "$shard" "$PWD/part/$name" > "logs/$name" 2>&1; then
+              echo "$((SECONDS - from))" > "part/$name/seconds" # (by which the next fill is packed)
               mv "part/$name" "done/$name"
               echo "$1: done in $((SECONDS - from)) s"
             else
@@ -133,7 +151,6 @@ jobs:
           }
           export -f one
           tr ';' '\n' <<< "$SHARDS" | xargs -d '\n' -P 4 -I{} bash -c 'one "$1"' one {}
-          free -m
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
@@ -141,3 +158,6 @@ jobs:
           path: done/
           retention-days: 1
           if-no-files-found: ignore
+      - name: Say how busy the cores were
+        if: always()
+        run: bash -c "$BUSY"
