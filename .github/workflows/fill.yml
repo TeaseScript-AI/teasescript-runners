@@ -55,8 +55,8 @@ jobs:
         with:
           node-version: ${{ inputs.node }}
       # At a path as long as our workers': a stored row keeps a stack trace, cut at 2,000 characters, and the MANIFEST names
-      # the tree's path. github_fill.py writes our workers' path back into both. Its
-      # packages lie in $WORK/store: node_modules holds links into it, which the jobs below need too.
+      # the tree's path. github_fill.py writes our workers' path back into both. Its packages lie in $WORK/store:
+      # node_modules holds links into it, which the jobs below need too.
       - name: Install and build
         run: |
           sudo mkdir -p "$WORK/trees/main"
@@ -109,6 +109,8 @@ jobs:
       - name: Compute the shards
         env:
           SHARDS: ${{ matrix.pack.shards }}
+          # (as our queue sets on each job: a shard's total names it)
+          NODE_OPTIONS: --max-old-space-size=4192
         run: |
           unset CI # (as in the seed)
           sudo mkdir -p "$WORK"
