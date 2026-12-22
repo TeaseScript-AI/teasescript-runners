@@ -1,0 +1,143 @@
+# Computes shards of a stored baseline of `main`. Its source is central-queue/github-fill.yml of the agents' tools
+# repository; github_fill.py puts it on the default branch `runs` and is the only one to start it. Everything here is
+# public: the inputs, the logs and the artifacts.
+name: Fill
+run-name: fill ${{ inputs.id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      id: { required: true, description: "This run's name" }
+      snapshot: { required: true, description: "The commit here that holds the files" }
+      tree: { required: true, description: "The tree id it must have" }
+      commit: { required: true, description: "The commit of main it stands for" }
+      name: { required: true, description: "The baseline's name" }
+      manifest: { required: true, description: "sha256 of the MANIFEST its seed must have" }
+      node: { required: true, description: "The exact Node version" }
+      packs: { required: true, description: 'JSON: [{"n":0,"shards":"area i/N;area i/N"}, ...], a job for each' }
+      start_by: { required: true, description: "Epoch seconds: a job that begins later computes nothing" }
+      until: { required: true, description: "Epoch seconds: no shard is computed after it" }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fill
+
+env:
+  START_BY: ${{ inputs.start_by }}
+  UNTIL: ${{ inputs.until }}
+  NAME: ${{ inputs.name }}
+  COMMIT: ${{ inputs.commit }}
+  WORK: /srv/teasescript
+  TREE_PATH: /srv/teasescript/trees/main/${{ inputs.commit }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Begin in time, or not at all
+        run: test "$(date +%s)" -le "$START_BY"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.snapshot }}
+          path: tree
+          persist-credentials: false
+      - name: Check that these are the files asked for
+        env:
+          TREE: ${{ inputs.tree }}
+        run: test "$(git -C tree rev-parse 'HEAD^{tree}')" = "$TREE" && mv tree/.git checkout.git
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: tree/package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ inputs.node }}
+      # At a path as long as our workers': a stored row keeps a stack trace, cut at 2,000 characters, and the MANIFEST names
+      # the tree's path. github_fill.py writes our workers' path back into both. Its packages lie in $WORK/store:
+      # node_modules holds links into it, which the jobs below need too.
+      - name: Install and build
+        run: |
+          sudo mkdir -p "$WORK/trees/main"
+          sudo chown -R "$(id -u)" "$WORK"
+          mv tree "$TREE_PATH"
+          cd "$TREE_PATH"
+          pnpm install --frozen-lockfile --store-dir "$WORK/store"
+          pnpm run build:typescript
+      - name: Make the seed
+        env:
+          MANIFEST: ${{ inputs.manifest }}
+        run: |
+          unset CI # (it gives a plan other limits than the store's, tests/families/baselines.mjs)
+          printf '%s\n' "$COMMIT" > "$TREE_PATH/.sha"
+          mkdir "$WORK/seed"
+          bash "$TREE_PATH/tools/corpus/baseline.sh" seed "$TREE_PATH" "$COMMIT" "$WORK/seed"
+          # it must be the store's MANIFEST, or no shard made from it could be imported
+          test "$(sha256sum < "$WORK/seed/$NAME/MANIFEST" | cut -d ' ' -f 1)" = "$MANIFEST"
+          out=$PWD/built.tar.zst
+          cd "$WORK"
+          tar -c trees seed store/v*/links | zstd -q -T0 -o "$out"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: built
+          path: built.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  shards:
+    needs: build
+    name: pack-${{ matrix.pack.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110 # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
+    strategy:
+      fail-fast: false
+      max-parallel: 12 # github_fill.py's JOBS
+      matrix:
+        pack: ${{ fromJSON(inputs.packs) }}
+    steps:
+      - name: Begin in time, or not at all
+        run: test "$(date +%s)" -le "$START_BY"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ inputs.node }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: built
+      # Four shards at a time, in the order given; a shard is in done/ only once it is whole.
+      - name: Compute the shards
+        env:
+          SHARDS: ${{ matrix.pack.shards }}
+          # (as our queue sets on each job: a shard's total names it)
+          NODE_OPTIONS: --max-old-space-size=4192
+        run: |
+          unset CI # (as in the seed)
+          sudo mkdir -p "$WORK"
+          sudo chown -R "$(id -u)" "$WORK"
+          tar -x --zstd -f built.tar.zst -C "$WORK"
+          mkdir part done work logs
+          one() {
+            local area=${1% *} shard=${1#* } name left from=$SECONDS
+            name=$area-${shard%/*} left=$((UNTIL - 30 - $(date +%s))) # (30: a stop takes up to 10 s)
+            [ "$left" -gt 0 ] || { echo "$1: not begun, the time is up"; return 0; }
+            mkdir "part/$name" "work/$name"
+            if TMPDIR=$PWD/work/$name timeout -k 10 "$left" bash "$TREE_PATH/tools/corpus/baseline.sh" compute \
+              "$TREE_PATH" "$WORK/seed/$NAME" "$area" "$shard" "$PWD/part/$name" > "logs/$name" 2>&1; then
+              mv "part/$name" "done/$name"
+              echo "$1: done in $((SECONDS - from)) s"
+            else
+              echo "$1: not done (exit $?) after $((SECONDS - from)) s"
+              tail -n 5 "logs/$name"
+            fi
+          }
+          export -f one
+          tr ';' '\n' <<< "$SHARDS" | xargs -d '\n' -P 4 -I{} bash -c 'one "$1"' one {}
+          free -m
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: pack-${{ matrix.pack.n }}
+          path: done/
+          retention-days: 1
+          if-no-files-found: ignore
