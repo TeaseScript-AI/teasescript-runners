@@ -20,12 +20,14 @@ Current constraints: [`runtime/`](runtime/README.md), [`ARCHITECTURE.md`](ARCHIT
 [ADR 0016](decisions/0016-resumable-pending-action-runtime-contract.md), and
 [ADR 0017](decisions/0017-engine-primitives-and-standard-library-boundary.md).
 
-- Exact package/source identity binding for browser checkpoints and production plan references.
+- Exact package/source identity binding for browser checkpoints.
 - Migration and compatibility policy across plan, snapshot, checkpoint, engine, Standard Library, and package
   versions. One case is decided: a session kept from before the switch to generated JavaScript is refused
   ([ADR 0027](decisions/0027-generated-javascript-runtime-choices.md#5-sessions-kept-from-before-the-switch)); the
   general policy stays open.
-- Production checkpoint frequency, incremental persistence policy, and evidence-based performance thresholds.
+- Checkpoint frequency where a server keeps the session, incremental persistence policy, and evidence-based performance
+  thresholds. When the browser keeps it is settled for now:
+  [Session start and user activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation).
 - Representation and optimization policy for large immutable or deep-copied values while preserving accepted value
   semantics.
 - Host/global representation for future opaque engine references beyond speakers.
@@ -42,14 +44,13 @@ Current constraints: [`runtime/`](runtime/README.md), [`ARCHITECTURE.md`](ARCHIT
   transactional checkpoint/effect commit, reservation/lease lifecycle, idempotency, and cleanup behavior.
 - Optional author-defined recovery points beyond automatic recovery frontiers, including rollback scope and treatment of
   irreversible external effects.
-- **Published compiled delivery:** how the public host delivers a compiled Tease to the Playroom. Researched around
-  2026-11-04: the compiled plan as JSON with shared source spans, compressed with Brotli (gzip as fallback) under
-  immutable, cached URLs, which keeps it small; that work then paused.
-  [#2708](https://github.com/TeaseScript-AI/teasescript-platform/issues/2708) is a small, temporary proof of concept
-  that loads a compiled plan; it decides nothing about publication. Constraints: the
-  [playback entry](runtime/EXECUTION.md#canonical-source-to-runtime-route) runs a plan without loading a compiler,
-  [ADR 0015](decisions/0015-serializable-runtime-architecture.md#checkpoints) leaves production plan storage outside its
-  decision, and [ADR 0010](decisions/0010-package-network-policy.md) serves published media from platform storage.
+- **Published compiled delivery:** how the public host publishes, stores and delivers a compiled Tease. The owner
+  prefers to send it compiled, so that the player's browser need not compile it (2026-11-14). It carries the generated
+  module and not the plan, which is compile-time data and does not belong in the browser or the runtime
+  ([ADR 0028](decisions/0028-generated-javascript-execution.md) points 1 and 2; owner, 2026-12-08; not built: #6047).
+  The research of around 2026-11-04 (Brotli, with gzip as fallback, under immutable, cached URLs) measured the plan as
+  JSON, and then paused. The owner's direction for published versions is wish W-063.
+  [ADR 0010](decisions/0010-package-network-policy.md) serves published media from platform storage.
 
 ## Language, Standard Library, and modules
 
@@ -67,7 +68,7 @@ Current constraints: [`TEASESCRIPT.md`](TEASESCRIPT.md), [`LIBRARIES.md`](LIBRAR
 - Advanced Standard Library default-prelude opt-out and replacement policy after the first POC.
 - Package-local and published community-library packaging, imports, moderation, compatibility, replacement mappings,
   dependency locks, transitive resolution, cycles, capability propagation, and version conflicts.
-- Module recursion, cooldown, and history rules (ADR 0022 decides file targets and endings; ADR 0023 decides file
+- Module cooldown and history rules (ADR 0022 decides file targets, endings, and recursion; ADR 0023 decides file
   headers and tagged selection).
 
 - Detailed interaction result objects, including the author-facing option that selects them.
@@ -114,11 +115,12 @@ remain in the [`release roadmap`](planning/RELEASE-ROADMAP.md).
 - Exact author-facing theme schema/registration API.
   `ui/playroom-ui/LAYOUT-INPUT-AND-THEMES.md` fixes the default light/dark theme intents,
   precedence, standalone/light/dark theme semantics, missing-variant fallback, and the no-arbitrary-CSS boundary.
-- Exact author-facing data/API form for supported Standard Playroom per-control base/fill colours. The Playroom already owns
-  derived interaction styling and automatic readable black/white control-label text; syntax, serialization, and which
-  Standard control kinds expose the colour input remain unresolved.
+- The names and the stored form of a speaker's default button background colour and of a call's setting that colours all
+  its buttons (#4819). Decided (owner, 2026-11-29): buttons take the active speaker's colour by default, and a call can
+  colour all of its buttons at once, for `askChoice`, `askChoices`, `showButton`, `showPermanentButton` and `askForm`,
+  not for the composer asks; a single button's own colour always wins.
 - Remaining Standard Playroom accessibility policy beyond ADR 0018's accepted accessible-name/input rules, including
-  readable scaling/zoom behavior, minimum control sizing, contrast thresholds, and browser/platform responsibility.
+  minimum control sizing, contrast thresholds, and browser/platform responsibility.
 - Playroom UI preference persistence beyond Playroom Settings: which panel/tool/theme/media-fit/text-display preferences
   survive reload or session changes, and whether account settings take over or synchronize the browser-local Playroom
   Settings that `ui/playroom-ui/OPEN-TOOLS-AND-CHANGE-SETTINGS.md` already keeps across reloads.
@@ -132,18 +134,18 @@ remain in the [`release roadmap`](planning/RELEASE-ROADMAP.md).
   (including optional Shadow DOM), and reconstructible-state declaration/validation; ADR 0012 fixes capability
   semantics.
 - Involved-speaker and conversation metadata for one visible chat with selectively separated future LLM contexts.
-- Camera and microphone device switching, quality negotiation, reload and restore, failure recovery, and
-  simultaneous-device policy; the host site's device grant and the permission and lifecycle model are accepted in
-  [`SECURITY.md`](SECURITY.md). A Tease declares no capabilities: they follow from its TeaseScript
+- The microphone's device switching and failure recovery (the camera's are built), and for both quality negotiation,
+  reload and restore, and simultaneous-device policy; the host site's device grant and the permission and lifecycle
+  model are accepted in [`SECURITY.md`](SECURITY.md). A Tease declares no capabilities: they follow from its TeaseScript
   ([ADR 0030](decisions/0030-capabilities-follow-from-teasescript.md), once #5969 builds it).
 - The public advanced-TypeScript media surface for arbitrary local image, video, and audio processing, author-facing
   recording APIs and results, how authors request recording composition (it is explicit; see `SECURITY.md`), and
   explicit session-media deletion. The Playroom capture foundation's shapes are implementation details, not this API;
   ephemeral handles are not restored after reload (ADR 0017).
-- Captured-media quotas and reclamation timing; captured media stored on a server. Saved-reference durability is
-  accepted in the specification (§33); a kept session stores and restores the photos only it uses
-  (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`), and a session import refuses a reference this browser holds with other media
-  (`DATA-AND-API.md`).
+- Captured-media quotas and reclamation timing; captured media stored on a server, and how the player consents to it
+  ([`SECURITY.md`](SECURITY.md)). Saved-reference durability is accepted in the specification (§33); a kept session
+  stores and restores the photos only it uses (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`), and a session import
+  refuses a reference this browser holds with other media (`DATA-AND-API.md`).
 - Motion detection, sampling, camera resource limits, and scene ownership.
 - User control of media playback: whether players may seek, pause, or skip script media, whether authors can allow or
   forbid it per media, and its Playroom UI. The Playroom currently offers no media controls; accepted controls would enter
@@ -153,9 +155,8 @@ remain in the [`release roadmap`](planning/RELEASE-ROADMAP.md).
   model of specification §22.
 - Persistent media identity, labels, timestamps, retrieval, privacy, retention, encryption, export, and quotas.
 - Exact PWA offline, storage, cache, and update lifecycle under
-  [ADR 0001](decisions/0001-browser-first.md): asset/media/data boundaries, persistent-storage requests, offline session
-  continuity, navigation fallback, and activation of a downloaded application version without replacing an active
-  session mid-run.
+  [ADR 0001](decisions/0001-browser-first.md): asset/media/data boundaries, offline session continuity, navigation
+  fallback, and activation of a downloaded application version without replacing an active session mid-run.
 - Browser-helper boundary for files, toys, camera, offline behavior, and OS capabilities.
 - Time-integrity logging thresholds and whether a future typed anomaly hook is script-visible.
 
@@ -187,4 +188,4 @@ Current proposal sources: [ADR 0004](decisions/0004-expression-engine.md) and
 [`MATH-EXPRESSIONS.md`](MATH-EXPRESSIONS.md).
 
 - Whether the accepted measurement units are built in TeaseScript's own code or through a restricted math.js:
-  [#1169](https://github.com/TeaseScript-AI/teasescript-platform/issues/1169).
+  [#7577](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7577).

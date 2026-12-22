@@ -438,23 +438,26 @@ export function coreOutcome(
   return syntaxErrorOutcome(coreRequest(request)) ?? routeOutcome(request, answers, null, base);
 }
 
-/**
- * What `outcomeOf` settled: its outcome, and in `"refused"` the liftable refusals it went on past, in its order, with
- * the sites of the diagnostics they refuse (`siteKey`), which its checked result still holds; for `overAllCalls`, the
- * first that the answer over all calls cannot stand in for, and the stores that owe no check, with the warnings that
- * owed it.
- */
+/** A liftable refusal `outcomeOf` went on past, with what it takes from the answer over all calls (`OverAllCalls`). */
+interface Liftable {
+  readonly refusal: CandidateOutsideSlice;
+  /** The site of the diagnostic it refuses (`siteKey`), which the checked result still holds. */
+  readonly site: string | null;
+  /** Whether the answer over all calls cannot stand in for it. */
+  readonly held: boolean;
+  /** The stores that owe no check. */
+  readonly unchecked: readonly RunChecked[];
+  /** The warning that owed a store's check the answer over all calls drops, by site and code, `siteKey:code`. */
+  readonly withdrawn: string | null;
+}
+
+/** What `outcomeOf` settled: its outcome, and in `"refused"` the liftable refusals it went on past, in its order. */
 interface Settled {
   readonly outcome: TypeAnalysisOutcome;
   readonly marked: readonly string[];
-  readonly liftable: readonly CandidateOutsideSlice[];
-  readonly refusedDiagnostics: ReadonlySet<string>;
-  readonly held: CandidateOutsideSlice | null;
-  readonly unchecked: readonly RunChecked[];
+  readonly liftable: readonly Liftable[];
   /** `outcomeOf`'s published warnings whose fix says how, for `withRunChecked`. */
   readonly actionable: ReadonlySet<string>;
-  /** The warnings that owed a store's check the answer over all calls drops, by site and code, `siteKey:code`. */
-  readonly withdrawn: ReadonlySet<string>;
 }
 
 /** A listing meets even gates the route can lift. Ask the route which analysis to list first. */
@@ -791,9 +794,11 @@ function routeAttempt(
   // first, its regional lift included, and its refusal stands with its own site and reason)
   if (!base && refusals === "refused" && answers.ownsAny)
     routeAttempt(request, refusals, callMode, true, ledgers, 0, true);
+  let settledOnce: Settled | undefined;
   try {
     // (the questions after the analysis spend the same allowance: `asked`)
-    const settled = asked(answers, (asked) => outcomeOf(asked, index, view, refusals, true));
+    const settled = asked(answers, (asked) => outcomeOf(asked, index, view, refusals));
+    settledOnce = settled;
     // (a request the analysis left to the base dispatch keeps it in its regions: clause 3 of #3979's design round 2)
     const reached =
       settled.liftable.length === 0
@@ -829,12 +834,18 @@ function routeAttempt(
     ) {
       final.refusal = error;
       final.attempt = () => {
+        // (a refusal met before the outcome settled stands: the check has no outcome to change)
+        if (settledOnce === undefined) return null;
+        const settled = settledOnce;
         const store = parameterStore(answers, index, error);
         return store === null
           ? null
           : asked(answers, (asked) =>
               chosenCheck(asked, index, view, error, store, (passes) =>
-                overAllCalls(outcomeOf(asked, index, view, refusals, false, passes)),
+                overAllCalls({
+                  ...settled,
+                  liftable: settled.liftable.filter(({ refusal }) => !passes(refusal)),
+                }),
               ),
             );
       };
@@ -914,7 +925,7 @@ function lifted(
   try {
     const found = holdersOf(
       program,
-      settled.liftable.map((refusal) => refusal.site),
+      settled.liftable.map(({ refusal }) => refusal.site),
       answers.work,
     );
     const holders = new Set<FunctionSignature>();
@@ -943,11 +954,12 @@ function lifted(
         callees,
       });
     }
+    const refusedDiagnostics = new Set(settled.liftable.map(({ site }) => site));
     publication = publishInvocations(
       settled.outcome.checked,
       functions,
       (file, diagnostic) =>
-        settled.refusedDiagnostics.has(
+        refusedDiagnostics.has(
           siteKey({ file, start: diagnostic.span.start.offset, end: diagnostic.span.end.offset }),
         ),
       answers.work,
@@ -969,23 +981,26 @@ function lifted(
  * store that owes no check a run-checked warning, in place of a warning that owed the store's check.
  */
 function overAllCalls(settled: Settled): TypeAnalysisOutcome {
-  if (settled.held !== null) throw settled.held;
+  const held = settled.liftable.find((each) => each.held);
+  if (held !== undefined) throw held.refusal;
   const { checked, facts } = settled.outcome;
+  const unchecked = settled.liftable.flatMap((each) => each.unchecked);
+  const withdrawn = new Set(settled.liftable.flatMap((each) => each.withdrawn ?? []));
   const kept =
-    settled.withdrawn.size === 0
+    withdrawn.size === 0
       ? checked
       : {
           ...checked,
           diagnostics: checked.diagnostics.map((list, file) =>
             list.filter(
               (d) =>
-                !settled.withdrawn.has(
+                !withdrawn.has(
                   `${siteKey({ file, start: d.span.start.offset, end: d.span.end.offset })}:${d.code}`,
                 ),
             ),
           ),
         };
-  return { checked: withRunChecked(kept, settled.unchecked, settled.actionable), facts };
+  return { checked: withRunChecked(kept, unchecked, settled.actionable), facts };
 }
 
 /**
@@ -1273,22 +1288,16 @@ function regionalOptions(
   };
 }
 
-/**
- * The compiler's view of the core's answers to a program inside the slice, the facts computed here, before a caller.
- * `retries`: the caller gives the base dispatch its own allowance on a work refusal under the ownership policy.
- */
+/** The compiler's view of the core's answers to a program inside the slice, the facts computed here, before a caller. */
 function outcomeOf(
   answers: Answers,
   index: SliceIndex,
   view: IdentityView,
   refusals: Refusals,
-  retries = false,
-  passes?: (refused: CandidateOutsideSlice) => boolean,
 ): Settled {
   const core = view.request;
   const met: CoreGate[] = [];
-  const liftable: CandidateOutsideSlice[] = [];
-  const refusedDiagnostics = new Set<string>();
+  const liftable: Liftable[] = [];
   const warned: RunChecked[] = [];
   // (each published warning at a run-checked site whose fix, in the rendering it was published with, says how)
   const actionable = new Set<string>();
@@ -1313,9 +1322,6 @@ function outcomeOf(
     )
       actionable.add(publishedKey(file, published));
   };
-  const unchecked: RunChecked[] = [];
-  const withdrawn = new Set<string>();
-  let held: CandidateOutsideSlice | null = null;
   const addCandidates: LiftedAdds = new Map();
   let stage: GateStage = "answers";
   // (the route warns at a run-checked gate and goes on; it throws at its first other gate, but goes on past a function
@@ -1331,8 +1337,6 @@ function outcomeOf(
       return;
     }
     const refusal = outsideSlice(core, outside, place?.reason ?? null);
-    // (#2768: the refusal the caller lifts, at its site alone)
-    if (stage === "publication" && passes?.(refusal) === true) return;
     const perCall = stage === "publication" ? place : undefined;
     const lift = perCall?.overAllCalls;
     if (refusals === "every")
@@ -1345,10 +1349,10 @@ function outcomeOf(
           : { lift: lift === "checked" ? lift : "named" in lift ? "named" : "unowed" }),
       });
     else if (refusals === "refused" && perCall !== undefined) {
-      liftable.push(refusal);
-      if (diagnostic !== undefined) refusedDiagnostics.add(siteKey(diagnostic.site));
-      if (lift === undefined) held ??= refusal;
-      else if (lift !== "checked") {
+      const site = diagnostic === undefined ? null : siteKey(diagnostic.site);
+      const unchecked: RunChecked[] = [];
+      let withdrawn: string | null = null;
+      if (lift !== undefined && lift !== "checked") {
         // (named: the run-check record on each use's published warning that names the call, at its own site, ruling
         // 76851)
         if ("unowed" in lift) unchecked.push(runChecked(outside, lift.unowed, "creator can act"));
@@ -1361,9 +1365,9 @@ function outcomeOf(
                 "creator can act",
               ),
             );
-        if (diagnostic !== undefined)
-          withdrawn.add(`${siteKey(diagnostic.site)}:${diagnostic.code}`);
+        if (diagnostic !== undefined) withdrawn = `${site}:${diagnostic.code}`;
       }
+      liftable.push({ refusal, site, held: lift === undefined, unchecked, withdrawn });
     } else throw refusal;
   };
   const meetContract = (error: OutsideContract, diagnostic?: CheckedDiagnostic): void => {
@@ -1405,16 +1409,7 @@ function outcomeOf(
       );
       const facts = coreFacts(answers, index, core);
       const outcome = { checked, facts: () => facts };
-      return {
-        outcome,
-        marked,
-        liftable,
-        refusedDiagnostics,
-        held,
-        unchecked,
-        withdrawn,
-        actionable,
-      };
+      return { outcome, marked, liftable, actionable };
     }
     // (the facts are by site, which the view keeps: a call read as its argument keeps the call's span)
     const late: OutsideContract[] = [];
@@ -1460,24 +1455,10 @@ function outcomeOf(
     stage = "literal cells";
     if (refusals !== "past") for (const refused of late) meetContract(refused);
     if (met.length > 0) throw new GatesMet(answers, index, met, null, checked);
-    return {
-      outcome: { checked, facts: () => facts },
-      marked,
-      liftable,
-      refusedDiagnostics,
-      held,
-      unchecked,
-      withdrawn,
-      actionable,
-    };
+    return { outcome: { checked, facts: () => facts }, marked, liftable, actionable };
   } catch (error) {
     // (a work refusal under the ownership policy is the policy's: the route gives the base dispatch its own allowance)
-    if (
-      retries &&
-      answers.speculative &&
-      error instanceof BudgetExhausted &&
-      error.limit === "work"
-    )
+    if (answers.speculative && error instanceof BudgetExhausted && error.limit === "work")
       throw error;
     if (
       !(error instanceof OutsideContract) &&
@@ -1487,7 +1468,7 @@ function outcomeOf(
     )
       throw error;
     // (the route would have stopped at the first liftable refusal it went on past)
-    if (liftable.length > 0) throw liftable[0]!;
+    if (liftable.length > 0) throw liftable[0]!.refusal;
     // (thrown by a gate's helper: the route's refusal, and in `"every"` the end of the analysis it continues)
     if (error instanceof OutsideContract) meetContract(error);
     else if (refusals !== "every") throw error;

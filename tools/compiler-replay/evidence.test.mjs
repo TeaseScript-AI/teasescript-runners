@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { filesOf, inputOf } from "../../tests/families/packages.mjs";
 import { FIRST_RUN_MEM } from "./common.mjs";
-import { ROOT, standInQueue, tool } from "./test-fixtures.mjs";
+import { dryJobs, ROOT, standInQueue, tool } from "./test-fixtures.mjs";
 
 const MODE_NAMES = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
 
@@ -75,11 +75,7 @@ test("evidence queues the plan job, then the set under that plan with its owed j
     const alone = unsetCases(head, head, "--owner", "o", "--areas", "", "--dry");
     assert.equal(alone.status, 0, alone.stderr);
     assert.deepEqual(
-      alone.stdout
-        .split("\n")
-        .filter((line) => line.startsWith("["))
-        .map((line) => JSON.parse(line))
-        .map((args) => args[args.indexOf("--name") + 1]),
+      dryJobs(alone.stdout).map((args) => args[args.indexOf("--name") + 1]),
       ["checks"],
     );
     // (the set without CASES_JSON: refused before its manifest is claimed or anything queued, #3207)
@@ -158,11 +154,8 @@ test("evidence queues the plan job, then the set under that plan with its owed j
       folder,
       "--dry",
     );
-    const job = dry.stdout
-      .split("\n")
-      .filter((line) => line.startsWith("["))
-      .map((line) => JSON.parse(line))
-      .find((args) => args.includes("checks"));
+    const dryRun = dryJobs(dry.stdout);
+    const job = dryRun.find((args) => args.includes("checks"));
     // (each stand-in records that it ran, so that a real step that also returns 0 cannot pass for it)
     const steps = join(bin, "steps");
     mkdirSync(steps);
@@ -219,11 +212,7 @@ test("evidence queues the plan job, then the set under that plan with its owed j
     );
     assert.equal(readFileSync(stood, "utf8").trim().split("\n").length, 2);
     // (a package shard that ended 1 with its summary and none incomplete is a result, 0; one incomplete keeps the 1)
-    const packages = dry.stdout
-      .split("\n")
-      .filter((line) => line.startsWith("["))
-      .map((line) => JSON.parse(line))
-      .find((args) => args.includes("packages-0of16"));
+    const packages = dryRun.find((args) => args.includes("packages-0of16"));
     writeFileSync(
       join(steps, "node"),
       `#!/bin/sh\ncase "$1" in -e) exec '${process.execPath}' "$@" ;; esac\nprintf '%s\\n' "$LAST"\nexit 1\n`,

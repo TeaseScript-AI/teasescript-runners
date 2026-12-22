@@ -236,6 +236,7 @@ src/type-inference/core/backend.ts
 src/type-inference/core/budget.ts
 src/type-inference/core/carriers.ts
 src/type-inference/core/charged-iteration.ts
+src/type-inference/core/check-result/argument-values.ts
 src/type-inference/core/check-result/call-items.ts
 src/type-inference/core/check-result/call-shapes.ts
 src/type-inference/core/check-result/changed-copies.ts
@@ -475,6 +476,7 @@ src/values/value-predicates.ts
 src/values/value-shapes.ts
 src/way-facts.ts
 src/web-url.ts
+tests/families/base-record.mjs
 tests/families/baseline-build.json
 tests/families/baseline-inputs.mjs
 tests/families/baseline-key.mjs

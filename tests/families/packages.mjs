@@ -1,5 +1,5 @@
 // node tests/families/packages.mjs <base tree> <head tree> --root <folder> [--root <folder>]... [--shard i/N]
-//   [--out f.jsonl] [--timeout 3600] [--memory 6500]
+//   [--out f.jsonl] [--timeout 3600] [--memory 6500] [--base-record <packages.jsonl>]
 // The converted packages on two built trees, through the core's research route (#2796): each folder below a `--root` is
 // one package, every `.tease` file below it a file of its project (`main.tease` first, the rest by path). For each held
 // mode (`HELD_MODES`, the base's paired with the head's of the same name), on each tree, the package runs twice:
@@ -22,11 +22,18 @@
 // Hashes, counts and names only: nothing of a package's text, plan or output leaves the process. The last stdout line
 // is the shard's summary: `{ packages, sources, differing, incomplete }`. Exit 0 when every package was compared and
 // none differs, else 1; 2 on a usage error.
+// Beside `--out` the run writes, last, a key file (`keyFileOf`: `packages.key.json`), what its runs follow from.
+// `--base-record`: the base's runs are read from this record of an earlier run where it and its key file fit
+// (`base-record.mjs`), and each package's process runs the head alone, under the whole `--timeout` and `--memory`; the
+// records are those a run of both trees writes. Where it does not fit, the summary's `base` says why and both trees run,
+// as they do where there is no such file.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { distOf } from "./baseline-key.mjs";
+import { keyFileOf, keyText, readBase, readText, runnerId, treeOf } from "./base-record.mjs";
 import { throwPlace } from "./thrown.mjs";
 
 const DEFAULTS = { timeout: 3600, memory: 6500 };
@@ -299,10 +306,10 @@ function routed(tree, mode, files) {
   };
 }
 
-/** One package's record on two trees (the child's work). */
-async function compared(baseRoot, headRoot, pkg) {
+/** One package's record on two trees (the child's work), the base's runs `stored` by mode where they are read. */
+async function compared(baseRoot, headRoot, pkg, stored) {
   const files = filesOf(pkg.folder);
-  const base = await load(baseRoot);
+  const base = stored === null ? await load(baseRoot) : null;
   const head = await load(headRoot);
   const record = {
     name: pkg.name,
@@ -312,16 +319,32 @@ async function compared(baseRoot, headRoot, pkg) {
     differing: 0,
     modes: [],
   };
-  for (const mode of base.held.HELD_MODES) {
-    const other = head.held.HELD_MODES.find((m) => m.name === mode.name);
-    if (other === undefined) throw new Error(`the head has no held mode ${mode.name}`);
-    const b = { analysis: analysed(base, mode, files), route: routed(base, mode, files) };
+  const runs =
+    base === null
+      ? Object.entries(stored).map(([name, run]) => [name, () => run])
+      : base.held.HELD_MODES.map((mode) => [
+          mode.name,
+          () => ({ analysis: analysed(base, mode, files), route: routed(base, mode, files) }),
+        ]);
+  for (const [name, runBase] of runs) {
+    const other = head.held.HELD_MODES.find((m) => m.name === name);
+    if (other === undefined) throw new Error(`the head has no held mode ${name}`);
+    const b = runBase();
     const h = { analysis: analysed(head, other, files), route: routed(head, other, files) };
     const same = JSON.stringify(b) === JSON.stringify(h);
     if (!same) record.differing += 1;
-    record.modes.push({ mode: mode.name, same, base: b, head: h });
+    record.modes.push({ mode: name, same, base: b, head: h });
   }
   return record;
+}
+
+/** A package's input digest, null where its files cannot be read: its record is no evidence of this run's input. */
+function digestOf(pkg) {
+  try {
+    return inputOf(filesOf(pkg.folder));
+  } catch {
+    return null;
+  }
 }
 
 function usage(message) {
@@ -339,7 +362,7 @@ function parse(argv) {
       continue;
     }
     const key = argument.slice(2);
-    if (!["root", "shard", "out", "timeout", "memory", "one"].includes(key))
+    if (!["root", "shard", "out", "timeout", "memory", "one", "base-record"].includes(key))
       usage(`unknown option ${argument}`);
     if (i + 1 >= argv.length) usage(`${argument} needs a value`);
     const value = argv[(i += 1)];
@@ -355,9 +378,9 @@ if (import.meta.main) {
   if (headRoot === undefined) usage("two trees are needed");
   if (options.one !== undefined) {
     // (the child: one package, by its folder and its root's index)
-    const [root, folder] = JSON.parse(options.one);
+    const [root, folder, stored] = JSON.parse(options.one);
     process.stdout.write(
-      `${JSON.stringify(await compared(baseRoot, headRoot, { name: path.basename(folder), root, folder }))}\n`,
+      `${JSON.stringify(await compared(baseRoot, headRoot, { name: path.basename(folder), root, folder }, stored))}\n`,
     );
   } else {
     if (options.root.length === 0) usage("no --root");
@@ -369,6 +392,23 @@ if (import.meta.main) {
     if (!(timeout > 0 && memory > 0)) usage("--timeout and --memory take positive numbers");
     const mine = packagesOf(options.root).filter((_, index) => index % n === i);
     if (options.out !== undefined) writeFileSync(options.out, "");
+    const key = { runner: runnerId(), shard: `${i}/${n}`, timeout, memory };
+    const { rows: baseRuns, read } = await readBase(
+      "packages",
+      options["base-record"],
+      async () => {
+        const dist = distOf(baseRoot);
+        const host = await import(
+          pathToFileURL(path.join(dist, "tests", "helpers", "type-core-held-host.js")).href
+        );
+        return {
+          key,
+          tree: treeOf(baseRoot),
+          places: mine.map((pkg) => [pkg.root, pkg.name, digestOf(pkg)]),
+          modes: host.HELD_MODES.map((mode) => mode.name),
+        };
+      },
+    );
     const summary = {
       packages: `${i}/${n}`,
       sources: mine.length,
@@ -377,7 +417,7 @@ if (import.meta.main) {
       timeout,
       memory,
     };
-    for (const pkg of mine) {
+    for (const [index, pkg] of mine.entries()) {
       const child = spawnSync(
         process.execPath,
         [
@@ -386,7 +426,7 @@ if (import.meta.main) {
           baseRoot,
           headRoot,
           "--one",
-          JSON.stringify([pkg.root, pkg.folder]),
+          JSON.stringify([pkg.root, pkg.folder, baseRuns?.[index] ?? null]),
         ],
         {
           encoding: "utf8",
@@ -405,19 +445,18 @@ if (import.meta.main) {
             : child.signal !== null
               ? `signal ${child.signal}`
               : `exit ${child.status}`;
-        let input = null;
-        try {
-          input = inputOf(filesOf(pkg.folder));
-        } catch {
-          // (a package whose files cannot be read has no input digest: its record is no evidence of this run's input)
-        }
-        record = { name: pkg.name, root: pkg.root, input, incomplete: why };
+        record = { name: pkg.name, root: pkg.root, input: digestOf(pkg), incomplete: why };
         summary.incomplete += 1;
       }
       if ((record.differing ?? 0) > 0) summary.differing += 1;
       if (options.out !== undefined) appendFileSync(options.out, `${JSON.stringify(record)}\n`);
     }
-    process.stdout.write(`${JSON.stringify(summary)}\n`);
+    if (options.out !== undefined) {
+      const trees = [baseRoot, headRoot].map(treeOf);
+      const run = { key, trees, roots: options.root, read };
+      writeFileSync(keyFileOf(options.out), keyText(run, readFileSync(options.out, "utf8")));
+    }
+    process.stdout.write(`${JSON.stringify({ ...summary, ...readText(read) })}\n`);
     process.exitCode = summary.differing + summary.incomplete === 0 ? 0 : 1;
   }
 }

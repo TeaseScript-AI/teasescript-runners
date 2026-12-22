@@ -43,7 +43,7 @@
 //   one can end where a listed line begins: read these lines from `listed #` on, not from a line's start.
 // - `TEASESCRIPT_LISTED_RECORD=PATH`: at the end, PATH holds `{ complete, outcomes }`, per outcome line `{ issue, file,
 //   test, outcome }` with its entry's own file and test (`*` for a whole file's), which a line's text cannot always tell
-//   apart; `complete` is false where a result came without its test file, or a file reported no test of its own
+//   apart; `complete` is false where a result came without its test file, or a file did not run all its tests
 //   (`run-test-files.mjs`). For `main-listing.mjs`. Under `refusals` also `refusals`, per refusal line and `no refusal`
 //   line `{ issue, file, test, refusal, of, stage, sentence, in, form, because, path, start, end, text, line }` with its
 //   entry's own file and test: `refusal` and `of` its I and K, 0 for `no refusal`, whose failing line is `line`; a field
@@ -279,8 +279,8 @@ function casesOf(issue, at, events) {
 /**
  * Follows a run's events, as `on(type, listener)` registers them, and writes each listed test's line, with `refusals`
  * its refusals' lines, and with `options` (`listedOptions`) theirs. `root` is the checkout whose
- * held lists (`HELD_LISTS`) and `dist/tests/` the run reads. Returns `finish(unreported)`, which writes the lines
- * and the files due at the run's end; `unreported`, the count of files that reported no test of their own.
+ * held lists (`HELD_LISTS`) and `dist/tests/` the run reads. Returns `finish(unfinished)`, which writes the lines
+ * and the files due at the run's end; `unfinished`, the count of files that did not run all their tests.
  */
 export function trackListed(
   on,
@@ -480,7 +480,7 @@ export function trackListed(
       }
     }
   });
-  return (unreported = 0) => {
+  return (unfinished = 0) => {
     let lines = "";
     for (const [source, { issue, kind, file }] of wholeFailing)
       if (kind === "refused" && !metIn.has(source)) {
@@ -495,7 +495,7 @@ export function trackListed(
       writeFileSync(
         options.record,
         `${JSON.stringify({
-          complete: !unattributed && unreported === 0,
+          complete: !unattributed && unfinished === 0,
           outcomes: recorded,
           ...(refusals ? { refusals: rows, unrefused } : {}),
         })}\n`,

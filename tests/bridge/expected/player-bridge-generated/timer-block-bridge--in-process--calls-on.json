@@ -6,7 +6,20 @@
   "by": "player-bridge-generated-recorder (overlay.patch, write-records.mjs)",
   "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
   "node": "v26.13.0",
-  "job": "11240154569b74"
+  "job": "11240154569b74",
+  "corrected": [
+   {
+    "issue": 7873,
+    "steps": [
+     "live viewCalls 1",
+     "again viewCalls 1"
+    ],
+    "fields": [
+     "facts.calls[0].kind",
+     "callView.calls[0].returnInstruction"
+    ]
+   }
+  ]
  },
  "omitted": [
   "events",
@@ -49,7 +62,7 @@
         {
          "path": "main.tease",
          "line": 1,
-         "kind": "declareBinding"
+         "kind": "clearTemporary"
         }
        ]
       },
@@ -68,7 +81,7 @@
            "column": 1
           }
          },
-         "returnInstruction": 1,
+         "returnInstruction": 2,
          "kind": "function",
          "functionId": 1,
          "functionName": "timer expiry",
@@ -150,7 +163,7 @@
         {
          "path": "main.tease",
          "line": 1,
-         "kind": "declareBinding"
+         "kind": "clearTemporary"
         }
        ]
       },
@@ -169,7 +182,7 @@
            "column": 1
           }
          },
-         "returnInstruction": 1,
+         "returnInstruction": 2,
          "kind": "function",
          "functionId": 1,
          "functionName": "timer expiry",

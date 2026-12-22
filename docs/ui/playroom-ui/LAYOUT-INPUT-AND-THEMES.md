@@ -81,7 +81,8 @@ active Playroom region. A future persistent user preference may refine this sess
 
 The Playroom must size against the currently usable visual viewport when a software keyboard or similar browser UI reduces
 available space. A pinch magnifies the Playroom as it stands, as a photo is magnified, and never lays it out again; a
-browser's own zoom does lay it out again (owner, 3 December 2026, 65833 on #5137).
+browser's own zoom does lay it out again (owner, 3 December 2026, 65833 on #5137). The notification panel and a tool
+panel's menu keep their place on the magnified page, so that a finger can bring each part of them into view.
 
 ## Global geometry and overflow
 
@@ -126,7 +127,9 @@ Scrolling ownership:
 - each tool body: its own vertical scrolling;
 - right background-control/status stack: vertical scrolling when needed;
 - composer input: internal vertical scrolling after its constraint-based growth limit;
-- Playroom shell: no normal scrolling.
+- Playroom shell: no normal scrolling. A finger that moves down over it does not reload the page as a phone's browser
+  otherwise does, since that would stop a Tease halfway; the browser's own reload button does. Hosted, the parent page
+  sets this while a room stands, because a frame's own setting has no effect; the hallway keeps the browser's gesture.
 
 Input axes remain predictable. Vertical wheel input stays vertical and horizontal wheel input stays horizontal; reaching
 an edge on one axis must not silently repurpose that input to the other axis. Nested content should not create a second
@@ -309,6 +312,7 @@ Additional maintained presentation invariants:
 - authored Standard control fills receive Playroom-owned readable black/white label text;
 - reduced-motion preference suppresses non-essential motion without changing layout or interaction semantics.
 
-Broader text scaling, final minimum-control sizing, custom-view accessibility responsibility, and exact numeric contrast
-requirements remain controlled by accepted accessibility requirements plus unresolved decisions; do not invent a
-project-wide threshold here without an accepted source.
+Text sizes are decided ([Supported sizes and capability](../DESIGN-AND-REVIEW-UI.md#supported-sizes-and-capability)).
+Final minimum-control sizing, custom-view accessibility responsibility, and exact numeric contrast requirements remain
+controlled by accepted accessibility requirements plus unresolved decisions; do not invent a project-wide threshold here
+without an accepted source.

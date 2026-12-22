@@ -81,11 +81,11 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    the label belongs in a file of its own, which the function may `goto`, or in a function that does the work and
    returns.
 
-6. Speakers are always global: `speaker vera { … }`, declared anywhere in any file, is known in every file and is set up
-   at session start under the rules for globals (§6). There is no `global speaker`. `speaker vera`, which sets the
-   default speaker, stays an ordinary statement.
-   [ADR 0032](0032-speakers-as-objects.md) decisions 2 and 3 replace the bare declaration, the absence of `global speaker`
-   and the statement that sets the default speaker when #7203 builds them; a `let speaker` lives as any
+6. `global speaker vera { … }`, declared anywhere in any file, is known in every file and is set up at session start under
+   the rules for globals (§6). The older bare `speaker vera { … }` means the same. `speaker vera`, which sets the default
+   speaker, stays an ordinary statement.
+   [ADR 0032](0032-speakers-as-objects.md) decision 2 brought `global speaker`. Its decisions 2 and 3 replace the bare
+   declaration and the statement that sets the default speaker when #7203 builds them; a `let speaker` lives as any
    `let`.
 7. Globals, global functions, and speakers are unique across the project. A regular function, `let`, parameter, or
    host-provided global with the same name anywhere is a compile error.

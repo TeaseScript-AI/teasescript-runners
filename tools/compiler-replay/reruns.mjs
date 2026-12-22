@@ -29,6 +29,7 @@ import {
   queue,
 } from "./common.mjs";
 import { APART } from "../../tests/families/baselines.mjs";
+import { BASE_RECORD } from "./base-records.mjs";
 import { FACTS_BUDGET, familiesAtHead, keptOf, shardOf, submissions } from "./submit.mjs";
 import {
   REPLACES,
@@ -227,7 +228,9 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
   );
   // (the job it replaces, itself perhaps a rerun, ran this same script on these trees: else the rerun is of another
   // shard, trees or baseline)
-  const bare = (text) => text?.replace(REPLACES, "").replace(FACTS_BUDGET, "");
+  // (a shard that read its base from a record is the same shard, which its rerun runs on both trees)
+  const bare = (text) =>
+    text?.replace(REPLACES, "").replace(FACTS_BUDGET, "").replace(BASE_RECORD, "");
   const trees = { base, head };
   const commits = Object.entries(recorded);
   if (

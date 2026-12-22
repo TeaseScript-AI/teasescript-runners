@@ -1,6 +1,15 @@
-// Which of the arguments the test filter passes to `node --test` are test paths. Node reads options until the first
-// argument that is not one, or until `--`, and every argument after that as a path, so a path the filter does not
-// check could pass a focused run without running its test.
+// Which of the arguments the test filter passes to `node --test` are test paths, and the files a test path matches. Node
+// reads options until the first argument that is not one, or until `--`, and every argument after that as a path, so a
+// path the filter does not check could pass a focused run without running its test.
+import { globSync } from "node:fs";
+
+/**
+ * The files the test path `path` matches. Node matches its path arguments as globs and reports one that matches nothing
+ * only when none matches, so a misspelled path beside a valid one would pass without running its test. Its runner globs
+ * with the same `exclude`, which leaves out the `node_modules` folder in the working directory and any that a `**`
+ * reaches.
+ */
+export const filesOf = (path) => globSync(path, { exclude: (name) => name === "node_modules" });
 
 /** The Node options a focused run may pass that take no value. */
 export const BOOLEAN_OPTIONS = new Set([

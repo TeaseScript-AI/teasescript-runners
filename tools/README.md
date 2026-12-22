@@ -10,13 +10,13 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `check-changed.mjs`: CI's checks of a change; `--quick` before any queue job names the rest; on the LXC via
   `focused-run`.
 - `check/`: `pnpm run check` (`run-check.mjs`), its side-by-side steps, CI's paths.
-- `repository-checks/`: file checks that are no lint rule (links, named paths, imports, workflow pins, this list).
+- `repository-checks/`: file checks that are no lint rule (links, paths, imports, workflow pins, this list).
 - `oxlint/`: `pnpm run lint`, oxlint and the repository's lint checks; `pnpm run test:lint`, their tests.
 - `design-lint/`: the Playroom's design lint, `pnpm run lint:design`; `pnpm run test:lint:design`, its tests.
-- `build-typescript.mjs`: `pnpm run build:typescript`, the TypeScript build.
+- `build-typescript.mjs`: `pnpm run build:typescript`.
 - `build-focused.mjs`: a focused run's TypeScript and stale Playroom bundle, also with a linked `node_modules`.
 - `test-clean-typescript-build.mjs`: `pnpm run test:build:typescript`, that the build drops removed tests' output.
-- `vue-typecheck.cjs`: `pnpm run typecheck:player`, the Playroom's Vue type check.
+- `vue-typecheck.cjs`: `pnpm run typecheck:player`, the Vue type check.
 - `test-output-filter.mjs`: `pnpm test`, the compiled tests, or named ones, with compact output.
 - `run-mutants.mjs`: an `sx-job mutants` set run on this worktree, its edits kept.
 - `test-runner/`: test runs' shards and costs; `ci-test-counts.mjs`, a CI run's totals; `measure-test-files.mjs`, each
@@ -44,6 +44,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 - `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in its held modes;
   `--play`, many small cases; `--syntax`, a case file's syntax; `--time`, times runs.
+- `time-compile.mjs`: a compile's cost on two trees.
 - `compiler-replay.mjs`: a change's or a landing's replay on the queue, its evidence, reading and cleanup.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
 - `protected-names.mjs`: the names no case may declare.
@@ -64,7 +65,7 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `player-smoke/`: whole run `queue-smoke.mjs`, review `clips/`, `phone-run.mjs`, timings, Pixel baseline
   `page-timed/`: `baseline.mjs`; helpers: `agent-outline tools/player-smoke/driver.mjs`.
 - `player-pictures/`: the hosted Playroom's states pictured and measured (queue).
-- `player-preview-checks.mjs`: `pnpm run test:player:preview`, a development preview's checks.
-- `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`, the camera via Firefox's capture.
+- `player-preview-checks.mjs`: `pnpm run test:player:preview`, a preview's checks.
+- `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`, the camera in Firefox.
 - `player-gate/`: the Worker activation gate kit's measurements.
 - `generated-build/`: a waiting fixture as a development package (`write-package.mjs`).

@@ -670,18 +670,13 @@ export abstract class RouteEntries extends RouteCandidates {
         const loop = statement.loop;
         if (loop === null) continue;
         const body = statement.arms[0]!;
-        // (no round after a round where the graph has no way from the head into the body: a literal count's one round)
-        // (nor after a `for` over a literal of one element, whose second round the graph keeps and no run has)
+        // (no round after a round where the graph has no way from the head into the body: one round by its literals)
         const again =
           statement.statement.kind === "whileStatement"
             ? program.live(loop.body)
             : program.live(loop.body) &&
               holds(this.#work, "indexSteps", program.flow.successors(loop.head), loop.body) &&
-              !flow.isDeadEdge(loop.head, loop.body) &&
-              !(
-                statement.statement.kind === "forStatement" &&
-                oneElement(statement.statement.iterable, this.#work)
-              );
+              !flow.isDeadEdge(loop.head, loop.body);
         if (!again) continue;
         for (const before of each(this.#work, "indexSteps", program.flow.predecessors(loop.head))) {
           if (
@@ -800,23 +795,6 @@ export abstract class RouteEntries extends RouteCandidates {
     const statement = this.tree.statementAt(node.file, node.span.start.offset);
     return statement?.statement.kind === "labelStatement" ? statement : null;
   }
-}
-
-/** Whether an iterable is a literal of exactly one element: a list, a set or a dict literal, or a range of one number. */
-function oneElement(iterable: Expression, work: WorkLedger): boolean {
-  work.charge("indexSteps");
-  const at = peel(iterable, work);
-  if (at.kind === "listLiteral" || at.kind === "setLiteral") return at.elements.length === 1;
-  if (at.kind === "dictLiteral") return at.entries.length === 1;
-  if (at.kind !== "rangeExpression") return false;
-  const start = peel(at.start, work);
-  const end = peel(at.end, work);
-  // (`a..b` leaves out `b`, `a..=b` takes it)
-  return (
-    start.kind === "numberLiteral" &&
-    end.kind === "numberLiteral" &&
-    end.value - start.value === (at.inclusive ? 0 : 1)
-  );
 }
 
 /** The names of a program's functions. */

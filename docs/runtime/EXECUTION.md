@@ -8,6 +8,10 @@ says which runtime document decides each question.
 
 AST and validated plan are compile-time inputs; execution uses their generated module, with explicit versioned state at [ADR 0028](../decisions/0028-generated-javascript-execution.md)'s stops. At every stop, event sequence numbers, RNG state, scopes, speakers, each waiting function's place and live values, prepared references, and structured failure information are serializable without a suspended JavaScript call stack.
 
+One runtime executes a Tease. A faster form replaces it and never runs beside it as a second one, with a fallback or on
+a shared core: a slip in one of the two would give different results (owner, 2026-11-03, #827; no hybrid: 2026-12-08,
+#5653).
+
 ADR 0016 accepts the resumable pending-action contract for waits, timers, choices, input, buttons, media completion, and future typed Playroom capabilities.
 
 ## Implemented runtime ownership

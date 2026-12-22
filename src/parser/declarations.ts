@@ -7,11 +7,13 @@ import type {
   Identifier,
   LetStatement,
   ReturnStatement,
+  SpeakerDeclaration,
   TypeAnnotation,
 } from "../ast.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { parseGlobalSpeaker } from "./say.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { parseTypeAnnotation } from "./types.js";
 import { adviseDeclaredDuration } from "./units.js";
@@ -41,13 +43,15 @@ export function parseLetStatement(parser: Parser): LetStatement | null {
  */
 export function* parseGlobalStatement(
   parser: Parser,
-): ParseTask<GlobalStatement | FunctionDeclaration | null> {
+): ParseTask<GlobalStatement | FunctionDeclaration | SpeakerDeclaration | null> {
   const keyword = parser.advance();
   if (parser.check(TokenKind.KeywordFunction))
     return yield* parseChild(parseFunctionDeclaration(parser, keyword));
+  if (parser.check(TokenKind.KeywordSpeaker) && !followsGlobalName(parser.peek(1)))
+    return parseGlobalSpeaker(parser, keyword);
   const declaration = parseDeclarationParts(
     parser,
-    "Expected a variable identifier or 'function' after 'global'.",
+    "Expected a variable identifier, 'function', or 'speaker' after 'global'.",
     "Expected '=' in the global declaration.",
   );
   if (declaration === null) return null;
@@ -90,6 +94,11 @@ export function* parseGlobalStatement(
     }),
     span,
   });
+}
+
+/** Whether `next` follows the name of a global, so that `speaker` before it takes a protected name (V30 §38). */
+function followsGlobalName(next: Token): boolean {
+  return next.kind === TokenKind.Equal || next.kind === TokenKind.Colon;
 }
 
 /** `name [: type] = value` after `let` or `global`, or `null` once reported, with the declaration's messages. */

@@ -186,7 +186,6 @@ export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView)
       ? { ...carried, finishing: true }
       : carried;
   };
-  let lets: Map<PlaceId, LetStatement> | null = null;
   let contracts: Contracts | null = null;
   let erredOperands: Set<string> | null = null;
   // (a call of an author function, or a selection of its result, `path` below it: its written result's term there)
@@ -206,7 +205,7 @@ export function readsOf(answers: Answers, index: SliceIndex, view: IdentityView)
     held: finishing.size > 0 && inheritsUnion(answers),
     statementOf: (expression) => statementOf.get(expression),
     assignmentOf: (expression) => targets.get(expression),
-    lets: () => (lets ??= declarations(answers, index)),
+    lets: () => declarations(answers, index),
     contracts: () => (contracts ??= new Contracts(answers, index, declarations(answers, index))),
     erredOperands: () => {
       if (erredOperands !== null) return erredOperands;

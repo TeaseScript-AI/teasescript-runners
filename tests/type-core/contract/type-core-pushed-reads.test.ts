@@ -28,6 +28,7 @@ import {
   withTestAllowance,
   withTestDemandAllowance,
   WorkLedger,
+  withWorkRecords,
 } from "../../../src/type-inference/core/budget.js";
 import { inMode, MODES, publication, settledAnswers } from "../../helpers/type-core-oracles.js";
 import { marked } from "../../../src/type-inference/core/indexes/guards.js";
@@ -104,9 +105,11 @@ function analysed(source: string, mode = MODES[0]!, oracle: "native" | number | 
     check.call(this);
   };
   try {
-    const run = () => inMode(mode, () => analyseCore(request));
+    const run = () => inMode(mode, () => withWorkRecords(() => analyseCore(request)));
     const answers =
       oracle === null ? run() : withoutPushedReads(run, oracle === "native" ? null : oracle);
+    // (the analysis's own work, before the questions below charge theirs)
+    const { total } = answers.budget;
     const all = passes.map((pass) => pushedFacts(pass.contract));
     const invariants = passes.map((pass) => pushedInvariant(pass.contract));
     // (the automaton's size as the analysis left it, before the truth checks compile every holder)
@@ -115,6 +118,7 @@ function analysed(source: string, mode = MODES[0]!, oracle: "native" | number | 
     const truth = passes.map((pass) => markTruth(pass.contract));
     return {
       answers,
+      total,
       facts: all.at(-1)!,
       all,
       invariants,
@@ -579,8 +583,8 @@ test("a ring's held marks are one pending set per goal and base node, its automa
       if (!closed) samePushedSlots(pushed, native, source);
       // (#2005: an open ring's receiver scopes cost at most ×1.0105 native's work; a closed one's none)
       assert.ok(
-        pushed.answers.budget.total <= native.answers.budget.total * (closed ? 1 : 1.0105),
-        `${label}: ${pushed.answers.budget.total} > ${native.answers.budget.total}`,
+        pushed.total <= native.total * (closed ? 1 : 1.0105),
+        `${label}: ${pushed.total} > ${native.total}`,
       );
       const published = publication(outside(files), mode, GLOBALS);
       assert.equal(

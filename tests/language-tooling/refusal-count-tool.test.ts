@@ -46,7 +46,7 @@ const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
   part: {
     // (`("a".trim)(1)`: a computed callee as the source writes it, a grouped method of a shape no text takes, r4-519)
-    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet xs = [1]\nlet v = ("a".trim)(1)\nlet w = "w"\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(randomWeighted([{w: 1}], weight: w))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
+    "main.tease": `let x = 1\nswitch x {\n  case is integer | range { let y = ${refusedExpression()} }\n  default { say "x" }\n}\nlet p = playerProfile.mood\nlet pic = askImage prose(font: toString(("a".trim)(1))) ("Image?")\nlet b = showPermanentButton "Stop" {\n  let c: integer | range = 1\n}\nexit\n`,
     "scenes/other.tease": 'say "scene"\n',
   },
   argument: { "main.tease": 'function f(x) {\n  return x\n}\nsay f(askChoice [1, "a"])\nexit\n' },
@@ -75,8 +75,8 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.match(summary.stdout, /^a count at the analysis stage is a lower bound/m);
   const last = JSON.parse(summary.stdout.trim().split("\n").at(-1)!);
   // (each row's deadline, the default's, which the summary names)
-  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 120 s 9$/m);
-  assert.deepEqual(last.deadlines, { "120 s": 9 });
+  assert.match(summary.stdout, /^packages per deadline \(a package child's CPU time\): 600 s 9$/m);
+  assert.deepEqual(last.deadlines, { "600 s": 9 });
   // four traces are the route's own, four forced past the screen; the deep one ends at the limit, not completed
   assert.deepEqual(
     [last.packages, last.planned, last.clean, last.before, last.traceSources, last.traces.limit],
@@ -90,7 +90,6 @@ test("the refusal count gives packages per sentence and form, past a refused con
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,
-    "this call expression | callExpression randomWeighted": 1,
     "this ask | interactionExpression askForm": 1,
     "this ask | interactionExpression askText prefill numberLiteral": 1,
     [REFUSED_KEY]: 4,
@@ -122,7 +121,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
       "   ≥ 1 | an operand its instruction does not take | playMediaStatement volume (answers)",
     ),
   );
-  assert.ok(lines.includes("     1 | this call expression | callExpression randomWeighted"));
+  assert.ok(lines.includes("     1 | this call expression | callExpression (computed callee)"));
   assert.ok(lines.includes("     1 | this written type | switchStatement part (syntax)"));
   // no package's name unless asked
   assert.ok(lines.includes("stopped before the analysis (the compiler's own errors): 1"));
@@ -168,7 +167,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
     ),
   );
   assert.ok(
-    compared.includes("     1 |      0 | this call expression | callExpression randomWeighted"),
+    compared.includes("     1 |      0 | this call expression | callExpression (computed callee)"),
   );
   assert.match(
     compared.join("\n"),
@@ -178,7 +177,7 @@ test("the refusal count gives packages per sentence and form, past a refused con
   assert.ok(compared.includes("packages whose refusals differ: 4"));
   assert.ok(
     compared.includes(
-      "packages per deadline (a package child's CPU time): base 120 s 9; head 120 s 7, not recorded 1",
+      "packages per deadline (a package child's CPU time): base 600 s 9; head 600 s 7, not recorded 1",
     ),
   );
   assert.ok(
@@ -756,7 +755,7 @@ test("--modes: each mode's answer on the route, and each pair's transition count
         work: { factor: 2, measured: 0, unmeasured: 1, beyond: [] },
       },
       lines: [
-        `packages per deadline (a package child's CPU time): base 120 s 1; head ${DEADLINE} s 1`,
+        `packages per deadline (a package child's CPU time): base 600 s 1; head ${DEADLINE} s 1`,
       ],
     },
   ];

@@ -39,6 +39,11 @@ of how automatic saving is implemented). Creators should be able to use compact 
 defaults without first understanding the engine, imports, pending-action state, or UI implementation details. Ordinary
 authoring should not require repeated settings where a suitable default can express the intended behavior.
 
+A beginner should not have to think about types or keep testing for them: the compiler works them out and catches
+mistakes before play. Writing types is the creator's choice, and unions are for advanced authors (owner, 2026-10-03 and
+2026-11-24). [ADR 0021](decisions/0021-static-types.md) and V30 say which checks remain, such as of a value that may be
+`null`.
+
 The same language must still permit advanced authors to opt into explicit parameters, ordinary function calls,
 TypeScript libraries, custom UI, and lower-level capabilities where supported. Advanced control should extend the simple
 path rather than making every basic script spell out the advanced machinery.

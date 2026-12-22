@@ -11,6 +11,7 @@ import {
   focusedRunEnvironment,
   focusedRunFor,
   handOff,
+  heavyToolRoute,
   queuedLine,
   smokeRefusal,
 } from "./focused-run-route.mjs";
@@ -63,6 +64,19 @@ test("check-changed on the LXC goes through focused-run, --quick too, whatever i
     assert.deepEqual(route({ ...SET, FOCUSED_RUN_INSIDE: "1" }, ["--quick"], cgroup), {
       refusal: `check-changed: FOCUSED_RUN_INSIDE is set, but this process's cgroup (${cgroup.slice(3, -1)}) is not under focused-run's focused.slice; not run, nor handed to focused-run again, whose lane its caller may hold`,
     });
+});
+
+test("a heavy tool started directly on the LXC goes through focused-run; in its run, a queue job or CI's it runs there", (t) => {
+  const { folder, command } = lxcFolder(t);
+  assert.equal(heavyToolRoute({}, command, SHELL), command);
+  assert.equal(heavyToolRoute({ CI: "true", FOCUSED_RUN_LOCAL: "1" }, command, SHELL), command);
+  for (const [env, cgroup, at] of [
+    [{ FOCUSED_RUN_INSIDE: "1" }, SHELL, command],
+    [{ SX_JOB: "7" }, SHELL, command],
+    [{ CI: "true" }, RUNNER, command],
+    [{}, SHELL, join(folder, "absent")],
+  ])
+    assert.equal(heavyToolRoute(env, at, cgroup), undefined, JSON.stringify([env, cgroup]));
 });
 
 test("the browser smoke refuses on the LXC, naming the queue command, and runs where focused-run is absent", (t) => {

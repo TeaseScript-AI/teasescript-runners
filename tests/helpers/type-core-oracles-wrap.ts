@@ -30,9 +30,9 @@ function lineAt(files: readonly SourceFile[], file: number, offset: number): str
 
 /**
  * A source's analysis (`checkedResult`) in `mode`, serialized with every site (`file`, `start`, `end`) as its file's
- * path and line, so offsets the helper's calls move do not differ, and a diagnostic's `provenance` as its context word
- * alone: the rest words its message's fix, and a value in parentheses is worded as not read directly (#2493). `null` when the files do not parse or
- * resolve.
+ * path and line, so offsets the helper's calls move do not differ, a fault without the code it is about (`at`), which
+ * holds its parentheses, and a diagnostic's `provenance` as its context word alone: the rest words its message's fix, and
+ * a value in parentheses is worded as not read directly (#2493). `null` when the files do not parse or resolve.
  */
 export function analysisByLine(
   files: readonly SourceFile[],
@@ -46,6 +46,7 @@ export function analysisByLine(
     if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
     const site = Object.fromEntries(Object.entries(value));
     if (key === "provenance") return site["context"];
+    if (key === "at" && "span" in site) return undefined;
     return typeof site["file"] === "number" && typeof site["start"] === "number"
       ? lineAt(files, site["file"], site["start"])
       : value;

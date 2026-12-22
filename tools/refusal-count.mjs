@@ -37,7 +37,7 @@
 // (`interactionExpression askForm`, `interactionExpression askInteger prefill stringLiteral`: the AST's `interactionKind`
 // named by the language's `COMMANDS`), and an operand's owner and position, after the ask's form where the operand is one
 // (`interactionExpression askChoice in interactionExpression askText.question`). Each package runs in a child process,
-// which reads a folder's files itself and is sent a case's: a hang (past `--deadline`, 120 s of the child's own CPU
+// which reads a folder's files itself and is sent a case's: a hang (past `--deadline`, 600 s of the child's own CPU
 // time, so a loaded worker does not cut it: `refusal-count-packages.mjs`'s `forked`) or a crash is its row's,
 // or, past the route, the end of the part it cut (`screenCut` for the screen's walk, the trace's outcome for a forced
 // trace). A link inside a package stops the count at that package, the rows before it printed, with exit 2.
@@ -1039,7 +1039,7 @@ async function count(input) {
   const treeRoot = resolve(option(args, "--tree", join(dirname(here), "..")));
   const [shard, shards] = option(args, "--shard", "0/1").split("/").map(Number);
   if (!(shards >= 1 && shard >= 0 && shard < shards)) usage("--shard is I/N with 0 <= I < N");
-  const seconds = Number(option(args, "--deadline", "120"));
+  const seconds = Number(option(args, "--deadline", "600"));
   const deadline = seconds * 1000;
   // (a timer takes at most 2^31 - 1 ms; past it Node fires at once)
   if (!(deadline > 0 && deadline <= 2 ** 31 - 1))

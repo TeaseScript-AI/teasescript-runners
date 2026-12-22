@@ -136,6 +136,8 @@ import { cruise } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import ts from "typescript";
 
+import { throughFocusedRun } from "../test-runner/focused-run-route.mjs";
+
 const CODE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|vue)$/u;
 
 /** The packages each framework-independent area may import, each with why it may. */
@@ -960,6 +962,8 @@ async function main() {
     return;
   }
   if (given.form === "cruise") return cruiseProject(given.project);
+  // (45 s of CPU and 1.1 GB: on the LXC, the queue)
+  if (given.form === "check" && (await throughFocusedRun(import.meta.filename))) return;
   try {
     let findings;
     if (given.form === "base") {
