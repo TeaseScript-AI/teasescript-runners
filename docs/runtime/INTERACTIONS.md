@@ -393,7 +393,7 @@ lastSettlement:
 ```
 
 A valid current `waiting` snapshot contains exactly one active foreground delay, interaction, `chatPacingGate`,
-`mediaPlayback`, `capture`, `fileStore`, or `lock` wait. Non-waiting states contain no active foreground
+`mediaPlayback`, `storageWrite`, `capture`, `fileStore`, or `lock` wait. Non-waiting states contain no active foreground
 action. `backgroundActions` may contain timer, media, and permanent button actions.
 
 The shared timer and media interrupt state may retain one inert suspended foreground delay, interaction, reading time,
@@ -500,9 +500,10 @@ image or a photo taken for the request as session media with the lifecycle of a 
 
 The Playroom requests the session camera as [the security model](../SECURITY.md#accepted-pending-action-boundary)
 states; a camera failure does not stop the start. It answers each capture once from the open stream, and delivers the answer until the runtime settles it. Captured
-photos are session media; the photos the saved values reference are stored durably before the keep that stores those
-values (`player/media/captured-media-persistence.ts`); when that fails, the session is not kept, and the values stored
-before stay ([script storage](VALUES-AND-STORAGE.md#script-storage)). Media no saved value references, nor a session the Playroom
+photos are session media; a
+save stores the photos its value references durably before the value is persisted
+(`player/media/captured-media-persistence.ts`); when that fails, the host acknowledges the `storageWrite` as `failed`, so the
+previous value is kept as for any failed persistent write. Media no saved value references, nor a session the Playroom
 keeps for a reload ([Session start](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)), is reclaimed opportunistically
 when a Playroom opens while no Playroom of the same scope is live in any tab (Web Locks) and the saved values can be read (a
 value its store cannot read counts as gone, with its media); without Web Locks it is not reclaimed, and while a Playroom

@@ -10,7 +10,8 @@
 //   place; a list with such an entry passes where each diagnostic of its severity fits an entry and each entry is fitted
 //   by one, its line naming, after a wrong outcome where there is one, each entry none fits (`no error <entry>`, or
 //   `error <entry> is a warning` where one of the other severity does) and each diagnostic that fits none (`error <code>
-//   at <place> not expected`), whichever outcome gave the diagnostics; with `warnings`, its warnings the same way, which
+//   at <place> not expected`), whichever outcome gave the diagnostics, a refusal's `shown` included; with `warnings`,
+//   its warnings the same way, which
 //   are otherwise not judged;
 // - `{ "plan": true, "warnings"?: ["<code>", …], "checks"?: { "<path>:<line>": [{ "field", "type"?, "place"?, "part"?
 //   }, …] }, "runs"?: { "<input>": ["<event>", …] } }`: a plan; with `warnings`, these warnings as `errors` reads its
@@ -146,6 +147,12 @@ function problemOf(want, answer, chosen) {
  */
 function partsOf(want, answer, chosen) {
   const outcome = (text) => [{ key: "outcome", text }];
+  // (a refused answer's diagnostics are those `shown` beside the refusal, where the output holds them)
+  const given = answer.diagnostics === undefined ? answer.shown : answer.diagnostics;
+  const parts = (severity, wanted) =>
+    given === undefined
+      ? []
+      : diagnosticsParts(severity, wanted, { ...answer, diagnostics: given });
   if (want.refused !== undefined)
     return answer.outcome === "refused" &&
       (want.refused === "any" || answer.refusal.what === want.refused)
@@ -161,28 +168,22 @@ function partsOf(want, answer, chosen) {
       : placed
         ? want.errors.join(", ")
         : codes(want.errors).join(",");
-    const compiled = answer.diagnostics !== undefined;
     return [
       ...(answer.outcome !== "errors" ||
       (!any && !placed && !sameCodes(codesOf(answer, "error"), want.errors))
         ? outcome(`wanted errors ${listed}, got ${said(answer)}`)
         : []),
-      ...(placed && compiled ? diagnosticsParts("error", want.errors, answer) : []),
-      ...(want.warnings !== undefined && compiled
-        ? diagnosticsParts("warning", want.warnings, answer)
-        : []),
+      ...(placed ? parts("error", want.errors) : []),
+      ...(want.warnings === undefined ? [] : parts("warning", want.warnings)),
     ];
   }
   if (answer.outcome !== "plan")
     return [
       ...outcome(`wanted a plan, got ${said(answer)}`),
-      ...(answer.diagnostics !== undefined && want.warnings?.some(isPlaced)
-        ? diagnosticsParts("warning", want.warnings, answer)
-        : []),
+      ...(want.warnings?.some(isPlaced) ? parts("warning", want.warnings) : []),
     ];
   const problems = [];
-  if (want.warnings !== undefined)
-    problems.push(...diagnosticsParts("warning", want.warnings, answer));
+  if (want.warnings !== undefined) problems.push(...parts("warning", want.warnings));
   if (want.checks !== undefined) {
     const got = Map.groupBy(answer.checks, (check) => `${check.path}:${check.line}`);
     for (const [at, wanted] of Object.entries(want.checks)) {

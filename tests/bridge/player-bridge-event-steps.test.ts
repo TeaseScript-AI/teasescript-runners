@@ -560,7 +560,8 @@ const OPS: Readonly<Record<string, OpRow>> = {
   cancelImport: { args: interaction() },
   draftImport: { args: interaction({ text: "x" }, false) },
   pressPermanentButton: { args: () => ({ buttonId: 1 }) },
-  applyStorageEdit: { args: () => ({ key: "k", value: 1, expected: null }) },
+  completeStorageWrite: { args: (shown) => ({ actionId: actionOf(shown), stored: true }) },
+  applyStorageEdit: { args: () => ({ key: "k", value: 1 }) },
   reportMediaLoad: {
     args: () => ({ mediaId: 1, report: { kind: "failed" } }),
     differs: {

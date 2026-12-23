@@ -70,10 +70,22 @@ import {
 } from "../helpers/player/keep-ownership-routes.js";
 
 /*
- * Continuation ownership (`player/persistence/persistence-ownership.ts`): each operation on each route it can take
- * (`VARIANTS`), unheld and held at each of its calls while the page moves on (`MOVES`). The calls up to the held one
- * complete and no later one is admitted; a stale operation changes nothing of the page but its own importing mark, and
- * its failure stays unseen, while a current one's surfaces.
+ * Continuation ownership (`player/persistence/persistence-ownership.ts`), closed at admission: an operation reaches its stores and
+ * the host only through its ownership's handles, which admit no call once it is stale. The family is generated from the
+ * descriptor's variants (`VARIANTS`): each operation on each route it can take, with the fixtures that reach its calls
+ * (photos only the session uses, saved photos into a browser that has none, two of them, one another tab stored first,
+ * a failed replacement over an older photo, each of the kept store's failures, the debug room). Unheld, each run makes
+ * exactly its trace. Held at each call of it while the page moves on (`MOVES`), the calls up to the held one were
+ * admitted before the move and must complete; no later one is admitted. One recorder takes every call of the kept
+ * store, its photos, the saved values' provider, the media store, the debug rooms and the host: its admission, with the
+ * store it went to and the async context that made it, and its settlement apart. It fails a call no context owns, and a
+ * write in the move's context the move does not make itself (`MOVE_WRITES`). Every row also asserts that a stale
+ * operation changes nothing of the page (activation, the loaded saved values and the stored files they name, the
+ * notices, the importing mark, the room and the debug room's marks) but releasing its own importing mark; that the saved
+ * data's revision, which is no state of the page, moves once where its change landed on the route shown, and not
+ * otherwise (`persistence-ownership.ts`); that its failure is neither shown nor thrown, and that no rejection goes unhandled; a current one
+ * goes on, and a current failure surfaces. Each read of the saved values gives values of its own, so a stale read's
+ * values are seen if shown.
  */
 
 test("an operation's handles admit each call while it is current, and none once it was stale", async () => {
@@ -95,21 +107,26 @@ test("an operation's handles admit each call while it is current, and none once 
   let finish = () => {};
   const values = ownership.values({
     scope: "s",
-    load: () => {
-      reached.push("load");
-      return new Promise((resolve) => (finish = () => resolve([])));
+    load: async () => [],
+    write: async () => {},
+    replace: () => {
+      reached.push("replace");
+      return new Promise<void>((resolve) => (finish = resolve));
+    },
+    clear: async () => {
+      reached.push("clear");
     },
   });
   // Admitted while current, a call completes after the operation went stale.
-  const loading = values.load();
+  const replacing = values.replace([]);
   current = false;
   finish();
-  await loading;
-  assert.throws(() => values.load(), StaleOperation);
+  await replacing;
+  assert.throws(() => values.clear(), StaleOperation);
   let applied = false;
   assert.throws(() => ownership.commit(() => (applied = true)), StaleOperation);
   assert.equal(applied, false);
-  assert.deepEqual(reached, ["load"]);
+  assert.deepEqual(reached, ["replace"]);
   // Once stale, for good.
   current = true;
   assert.equal(ownership.current(), false);
@@ -230,8 +247,8 @@ async function ownershipRun(
   // import held at one of them holds the room change too.
   // An import holds Start back while it runs, the session's and the saved data's alike.
   const anImport = producer === "planText" || producer === "savedDataImport";
-  // An import held in the keep work slot (its transaction; a saved-data import's of the shown script) holds back a move
-  // that waits for keep work, a new preparation's read and a room change: the move is begun, the call
+  // An import held in the keep work slot (its stage, commit or first finish; a saved-data import's of the shown script)
+  // holds back a move that waits for keep work, a new preparation's read and a room change: the move is begun, the call
   // released, then the move awaited.
   const slotWaits =
     anImport &&
@@ -344,15 +361,49 @@ async function ownershipRun(
     [],
     `the stale ${producer} made calls after the move`,
   );
-  // After the move a stale operation only releases its importing mark; no keep here changes a value.
+  // After the move a stale operation only releases its importing mark and may move the saved data's revision, which
+  // follows the store of the route shown (`persistence-ownership.ts`): once, where the held call changed it, resolved, on
+  // a route still shown (a re-prepare's; a room change's only on the captured route, whose switch waits for the call).
+  // The debug room's import of the script's own values bypasses the route shown.
+  const landsOnShownRoute =
+    // An import's commit is reported once its first finish settled or was refused, before a move waiting for keep work
+    // goes on.
+    (anImport && at.name === "kept.finish" && slotWaits && variant.route !== "debug") ||
+    (/^provider\.(write|replace|clear)$/.test(at.name) &&
+      heldCall.settled === "resolved" &&
+      variant.route !== "debug" &&
+      move !== "disposed" &&
+      (move !== "room" || (moveWaits && variant.route === "captured")));
+  let revisionMoves = 0;
   for (const change of log.changes.slice(changesAtMark).filter((made) => made.by === OPERATION)) {
-    const { importing: markFrom, activation: _from, ...restFrom } = change.from;
-    const { importing: markTo, activation: _to, ...restTo } = change.to;
+    const {
+      importing: markFrom,
+      activation: activationFrom,
+      savedDataRevision: revisionFrom,
+      ...restFrom
+    } = change.from;
+    const {
+      importing: markTo,
+      activation: activationTo,
+      savedDataRevision: revisionTo,
+      ...restTo
+    } = change.to;
+    const moved = revisionTo - revisionFrom;
+    revisionMoves += moved;
+    // Each change releases the importing mark or moves the revision once, the activation as it was; nothing else.
     assert.ok(
-      markFrom && !markTo && JSON.stringify(restFrom) === JSON.stringify(restTo),
+      (moved === 0 || moved === 1) &&
+        ((markFrom && !markTo) ||
+          (markFrom === markTo && moved === 1 && activationFrom === activationTo)) &&
+        JSON.stringify(restFrom) === JSON.stringify(restTo),
       `the stale ${producer} changed the page: ${JSON.stringify(change)}`,
     );
   }
+  assert.equal(
+    revisionMoves,
+    landsOnShownRoute ? 1 : 0,
+    `the stale ${producer}'s moves of the saved data's revision`,
+  );
   // The page stays as the move left it, where the move did not wait for the operation.
   if (!moveWaits)
     assert.deepEqual(
@@ -361,6 +412,7 @@ async function ownershipRun(
         ...before,
         importing: false,
         activation: before.importing ? after.activation : before.activation,
+        savedDataRevision: before.savedDataRevision + revisionMoves,
       },
       `the page after the stale ${producer}`,
     );
@@ -376,11 +428,10 @@ async function ownershipRun(
     );
     assert.equal(after.activation, after.debugSession ? "continue" : "start");
   }
-  // Its failure is not shown; a session import that had not committed rejects with the guard's text, and nothing else is
-  // thrown.
-  const committed = recorded.calls
-    .slice(callsAtStart)
-    .some((made) => made.name === "kept.replaceScope" && made.settled === "resolved");
+  // Its failure is not shown; a session import that had not committed (its values' head written by the gate) rejects
+  // with the guard's text, and nothing else is thrown.
+  const committed =
+    variant.trace.includes("kept.finish") && at.index > variant.trace.indexOf("kept.gate");
   if (producer === "planText" && !committed) {
     assert.equal(outcome.rejected, true, `the stale uncommitted ${producer} did not reject`);
     assert.match(
@@ -604,7 +655,7 @@ for (const move of MOVES)
     await reachedWithin(reached, "the page's own read", recorded.calls);
     const done = contexts.run(OPERATION, () => operation.start()).catch((error: unknown) => error);
     for (let turn = 0; turn < 4; turn++) await tasks();
-    const queued = ["repository.add", "repository.get"];
+    const queued = ["provider.replace", "repository.add", "repository.get"];
     const ownQueued = (from: number) =>
       recorded.calls
         .slice(from)

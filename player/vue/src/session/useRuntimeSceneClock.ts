@@ -25,6 +25,7 @@ import {
 import {
   nextPlayerRuntimeCatchUpStepMs,
   nextPlayerRuntimeMediaEventMs,
+  pendingPlayerRuntimeStorageWrite,
   playerRuntimeDeadlines,
   playerRuntimeTimers,
   type PlayerSession,
@@ -135,6 +136,7 @@ const SECTION_WORK = Object.freeze({
   // `draftInput`: a draft has no observation.
   inputDraft: "none",
   storageEdit: "none",
+  storageWriteDone: "none",
   statementTransition: "none",
   // A draw nobody decides, resolved naturally (`settleUncontrolledDraw`): a waiting draw takes no time.
   drawSettle: "none",
@@ -623,6 +625,10 @@ export function useRuntimeSceneClock(
     const basis = basisOf(current);
     if (failedAutomaticBasis !== null && !parked(basis)) failedAutomaticBasis = null;
     if (failedAutomaticBasis !== null) return;
+    // A queued timer or media block waits for a pending storage write, and catch-up holds at its due time: an overdue
+    // deadline cannot progress until the acknowledgement, whose published session schedules again. Without a queued
+    // block, deadlines are observed as usual.
+    if (pendingPlayerRuntimeStorageWrite(current.state) && current.state.queuedBlocks > 0) return;
     // What is due next: a deadline of the session's timed work, or the next media event, which only reported progress
     // brings (projected at 1× from the last sample). Nothing else that the session's state names comes due before then,
     // so no observation is made sooner (#6744).

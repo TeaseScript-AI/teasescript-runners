@@ -248,6 +248,7 @@ const ROWS = {
           options: {
             seed: 1,
             scriptStorage: [{}],
+            persistentScriptStorage: true,
             temporalContext: {},
             wallClockMs: 0,
             debugMode: false,
@@ -295,6 +296,11 @@ const ROWS = {
         },
         "stored files of numbers": { plan: "p1", options: { storedFiles: [1] }, recording: false },
         "a debug mode of text": { plan: "p1", options: { debugMode: "yes" }, recording: false },
+        "persistent storage of a number": {
+          plan: "p1",
+          options: { persistentScriptStorage: 1 },
+          recording: false,
+        },
         "a profile of a list": { plan: "p1", options: { playerProfile: [] }, recording: false },
         "a random owner 0": { plan: "p1", options: {}, recording: false, random: { owner: 0 } },
         "a fractional random owner": {
@@ -325,6 +331,7 @@ const ROWS = {
         ...Object.fromEntries(
           [
             "scriptStorage",
+            "persistentScriptStorage",
             "temporalContext",
             "wallClockMs",
             "debugMode",
@@ -465,11 +472,13 @@ const ROWS = {
   cancelImport: answering({}, {}),
   draftImport: carried(record({ actionId: 1, text: "t" }, { actionId: N, text: S })),
   pressPermanentButton: record({ buttonId: 1 }, { buttonId: N }),
-  // The engine validates the value (`invalidEdit`): the host admits any.
-  applyStorageEdit: record(
-    { key: "k", value: 1, expected: null },
-    { key: S, value: ANY, expected: ANY },
+  completeStorageWrite: record(
+    { actionId: 1, stored: true },
+    { actionId: N, stored: B },
+    { also: [{ actionId: 1, stored: false }] },
   ),
+  // The engine validates the value (`invalidEdit`): the host admits any.
+  applyStorageEdit: record({ key: "k", value: 1 }, { key: S, value: ANY }),
   // The engine validates the report (`invalidReport`): the host admits any record.
   reportMediaLoad: record(
     { mediaId: 0, report: { kind: "loaded", durationMs: 1 } },

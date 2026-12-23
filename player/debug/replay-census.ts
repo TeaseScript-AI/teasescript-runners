@@ -50,6 +50,7 @@ export const REPLAY_CENSUS = {
   importText: "command",
   draftImport: "command",
   pressPermanentButton: "command",
+  completeStorageWrite: "command",
   applyStorageEdit: "command",
   answerCapture: "command",
   answerFileStore: "command",

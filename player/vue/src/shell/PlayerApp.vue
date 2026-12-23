@@ -605,12 +605,9 @@ const savedData = computed(() =>
         clear: props.player.hasScriptStorage
           ? {
               available: props.player.canClearScriptStorage.value,
-              unread: props.player.savedDataUnread.value,
               // A hosted Playroom's parent keeps both rooms' saved data, and asks Clear itself.
               askedByParent: props.player.openParentTransfer !== null,
-              room: props.player.rooms.current.value,
-              endsSession: props.player.clearEndsSession,
-              run: clearSavedData,
+              run: props.player.clearScriptStorage,
             }
           : null,
         parent:
@@ -621,12 +618,6 @@ const savedData = computed(() =>
     : null,
 );
 const noSpeakers: Readonly<Record<string, PlayerSpeakerPresentation>> = Object.freeze({});
-/** Settings' Clear; a hosted room whose session it ended goes to its hallway, which offers Start. */
-async function clearSavedData() {
-  const outcome = await props.player.clearScriptStorage();
-  if (outcome === "cleared" && session.value === null) roomExit.value?.exit();
-  return outcome;
-}
 const transcript = computed(() => {
   if (!session.value)
     return {

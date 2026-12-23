@@ -15,19 +15,17 @@ import {
   evaluate,
   focusSeen,
   holdQuota,
-  keptPhotos,
-  keptSave,
   liftQuota,
   loaded,
   navigate,
   openPicker,
   physicalClick,
   physicalClickOn,
+  picture,
   pressEscape,
   pressPoint,
   reloadKept,
   removeInitScript,
-  savedValues,
   scrollTo,
   setInputFiles,
   setViewport,
@@ -61,13 +59,13 @@ export async function scriptStorageScenario(cdp, origin) {
       `!!document.querySelector('${start}') && !document.querySelector('[data-player-settings]')`,
     );
   };
-  const clear = async () => {
+  const clearBeforeStart = async () => {
     await openSettings();
     await waitFor(
       cdp,
       `document.querySelector('[data-clear-saved-data]')?.disabled === false`,
       15_000,
-      "Saved data can be cleared once the page read it, before Start and while a session runs",
+      "Saved data can be cleared before Start after the provider has loaded",
     );
     await physicalClick(cdp, "[data-clear-saved-data]");
     await waitFor(cdp, `!!document.querySelector('[data-clear-saved-data-confirm]')`);
@@ -102,18 +100,28 @@ export async function scriptStorageScenario(cdp, origin) {
     15_000,
     "Reloading after the package's first visible message must show Back again. Visit 2.",
   );
-  // During play, Clear takes the session with the saved data and leaves Start (156207 on #8059).
-  await clear();
-  await waitFor(cdp, `!!document.querySelector('${start}')`);
+  await openSettings();
   assertEqual(
-    await value(cdp, `${messages}.length`),
-    0,
-    "Clearing during play leaves the session on the screen",
+    await value(cdp, `document.querySelector('[data-clear-saved-data]').disabled`),
+    true,
+    "Saved data cannot be cleared while the session runs",
   );
+
+  await reloadBeforeStart();
+  await clearBeforeStart();
+  // Clearing publishes an empty generation and removes the values saved before it, in real browser storage.
   assertEqual(
-    JSON.stringify(await savedValues(cdp, "development-package:conversation")),
-    "{}",
-    "Clearing leaves no saved value",
+    await value(
+      cdp,
+      `(() => {
+        const names = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+        const head = localStorage.getItem('player-storage-head:"development-package:conversation"') !== null;
+        const values = names.filter((name) => name.includes('"development-package:conversation"') && !name.startsWith('player-storage-head:') && !name.startsWith('player-storage-name:'));
+        return head + ' head, ' + values.length + ' values';
+      })()`,
+    ),
+    "true head, 0 values",
+    "Clearing leaves only the scope's empty head",
   );
   await reloadBeforeStart();
   await physicalClick(cdp, start);
@@ -128,7 +136,7 @@ export async function scriptStorageScenario(cdp, origin) {
     false,
     "Clearing saved data resets the package's visit count",
   );
-  // Saves after the clear persist and load fresh after a reload.
+  // Saves after the clear persist in the published generation and load fresh after a reload.
   await reloadBeforeStart();
   await physicalClick(cdp, start);
   await waitFor(
@@ -140,18 +148,15 @@ export async function scriptStorageScenario(cdp, origin) {
 
   // Leave the conversation scenario the package's first-visit state.
   await reloadBeforeStart();
-  await clear();
+  await clearBeforeStart();
   await reloadBeforeStart();
 
   // A denied read makes the next run session-local and disables clearing even before Start.
-  // The Playroom opens its database by version; the visit's own clearing (`navigate`) by its name alone.
   const deniedStorage = await addInitScript(
     cdp,
-    `const open = IDBFactory.prototype.open;
-    IDBFactory.prototype.open = function (name, ...rest) {
-      if (name === 'teasescript-kept-sessions' && rest.length > 0) throw new DOMException('Denied for smoke.', 'SecurityError');
-      return open.call(this, name, ...rest);
-    };`,
+    `Object.defineProperty(Storage.prototype, 'length', {
+      get() { throw new Error('Storage denied for smoke'); }
+    });`,
   );
   try {
     await reloadBeforeStart();
@@ -169,15 +174,14 @@ export async function scriptStorageScenario(cdp, origin) {
     await removeInitScript(cdp, deniedStorage);
   }
   await reloadBeforeStart();
-  await openSettings();
-  await waitFor(
-    cdp,
-    `document.querySelector('[data-clear-saved-data]')?.disabled === false`,
-    8_000,
-    "Browser storage is not usable again before the next scenario",
+  assertEqual(
+    await value(
+      cdp,
+      `(() => { try { return localStorage.length >= 0; } catch { return false; } })()`,
+    ),
+    true,
+    "Browser storage is usable again before the next scenario",
   );
-  await physicalClick(cdp, '[data-player-settings] [data-slot="dialog-close"]');
-  await waitFor(cdp, `!document.querySelector('[data-player-settings]')`);
 }
 
 export async function keptSessionScenario(cdp, origin, profile) {
@@ -321,7 +325,7 @@ export async function keptSessionScenario(cdp, origin, profile) {
 
   // The kept save names an older revision, as after a Playroom update: Start, which takes focus, comes with why the
   // session cannot continue, and the revisions under Technical details, collapsed at first. Once the second visit is kept
-  // at its choice, the reloaded page rewrites that
+  // at its choice (the earlier keep can still hold the `save` acknowledgement, #5113), the reloaded page rewrites that
   // save before its own code reads it, so no keep of the page before can come after the edit.
   const keptAtChoice = `return new Promise((resolve, reject) => {
     const request = indexedDB.open('teasescript-kept-sessions');
@@ -810,9 +814,25 @@ export async function sessionTransferScenario(debugPort, origin, profile) {
   await importWhole(debugPort, origin, file.path);
 }
 
+// The owner's words where a page cannot tell whether a session import committed (#4261).
+const IMPORT_UNREADABLE =
+  "Session imported, but this browser can't open it right now. Reload the page to continue. Start begins a new session with its saved data instead.";
+const NOTHING_IMPORTED =
+  "Nothing was imported: this browser could not save the session's data, for example because storage is full.";
+// Once a marker is written, every transaction over the kept sessions' four stores, a finish's, is refused.
+const REFUSE_FINISH = `const open = IDBDatabase.prototype.transaction;
+IDBDatabase.prototype.transaction = function (stores, ...rest) {
+  const all = ['sessions', 'plans', 'events', 'media'].every((name) => [].concat(stores).includes(name));
+  if (all && Object.keys(localStorage).some((key) => key.startsWith('player-storage-import:')))
+    throw new DOMException('The storage is full.', 'QuotaExceededError');
+  return open.call(this, stores, ...rest);
+};`;
+
 /**
- * A session import is one transaction of IndexedDB (#7789): the browser refusing it once its values are written leaves
- * the earlier values, session and photos.
+ * A session import commits by its values' head (#4261), in IndexedDB and local storage: unable to read the head after
+ * it, the dialog ends as after an import and the start page says so beside Start, a reload continues it, and Start
+ * discards its stage; every finish refused, a page in page memory cannot tell, and a reload continues it and removes
+ * stage and marker; a refused stage's photo write imports nothing; Clear over a closed database decides by the markers.
  */
 async function importWhole(debugPort, origin, path) {
   const start = "[data-session-activation] button";
@@ -828,46 +848,258 @@ async function importWhole(debugPort, origin, path) {
     await setInputFiles(cdp, "[data-import-file]", [path]);
     await waitFor(cdp, `!!document.querySelector('[data-import-session-review]')`, 8_000);
   };
-  const earlier = { scope, planJson: "earlier plan", snapshotJson: '"earlier"', eventCount: 0 };
-  const photo = { namespace: scope, reference: "earlier photo" };
+  const closeDialogs = async (cdp) => {
+    for (const dialog of ["[data-saved-data-import]", "[data-player-settings]"]) {
+      await pressEscape(cdp);
+      await waitFor(cdp, `!document.querySelector(${JSON.stringify(dialog)})`);
+    }
+  };
+  // The scope's kept record has a staged import, and local storage a marker of the scope.
+  const stored = (cdp) =>
+    evaluate(
+      cdp,
+      `const marked = Object.keys(localStorage).some((key) => key.startsWith('player-storage-import:') && key.includes(${JSON.stringify(JSON.stringify(scope))}));
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('teasescript-kept-sessions');
+        request.onsuccess = () => {
+          const read = request.result.transaction('sessions').objectStore('sessions').get(${JSON.stringify(scope)});
+          read.onsuccess = () => {
+            request.result.close();
+            resolve({ staged: read.result?.staged !== undefined, marked });
+          };
+          read.onerror = () => reject(read.error);
+        };
+        request.onerror = () => reject(request.error);
+      })`,
+    );
   await inFreshProfile(debugPort, async (cdp) => {
     await reviewed(cdp);
-    // Earlier data, and the import's last write, its session's, refused inside its transaction.
+    // From the head's write on, this page cannot read the head while `refusingHead` holds.
     await evaluate(
       cdp,
-      `await new Promise((resolve, reject) => {
-        const opening = indexedDB.open('teasescript-kept-sessions');
-        opening.onerror = () => reject(opening.error);
-        opening.onsuccess = () => {
-          const writing = opening.result.transaction(['sessions', 'values', 'media'], 'readwrite');
-          writing.objectStore('sessions').put(${JSON.stringify(earlier)});
-          writing.objectStore('media').put(${JSON.stringify(photo)});
-          writing.objectStore('values').put('{"v":1,"value":1}', [${JSON.stringify(scope)}, 'earlier']);
-          writing.oncomplete = () => { opening.result.close(); resolve(); };
-        };
-      });
-      const put = IDBObjectStore.prototype.put;
-      IDBObjectStore.prototype.put = function (...args) {
-        const request = put.apply(this, args);
-        if (this.name === 'sessions') {
-          window.refusedImports = (window.refusedImports ?? 0) + 1;
-          this.transaction.abort();
-        }
-        return request;
+      `const write = Storage.prototype.setItem;
+      const read = Storage.prototype.getItem;
+      window.readStored = (key) => read.call(localStorage, key);
+      Storage.prototype.setItem = function (key, value) {
+        write.call(this, key, value);
+        if (key.startsWith('player-storage-head:')) window.refusingHead = true;
+      };
+      Storage.prototype.getItem = function (key) {
+        if (window.refusingHead && key.startsWith('player-storage-head:')) throw new DOMException('The storage cannot be read.', 'SecurityError');
+        return read.call(this, key);
       };`,
+    );
+    await physicalClick(cdp, "[data-import-confirm]");
+    const said = `document.body.innerText.includes(${JSON.stringify(IMPORT_UNREADABLE)})`;
+    await waitFor(cdp, said, 8_000, "The import did not say that the session cannot be opened now");
+    await picture(cdp, "session-import-unreadable-dialog");
+    // Committed: the dialog ends as after an import, its reads refused and healed, and offers no second confirmation.
+    const heads = `Object.keys(localStorage).filter((key) => key.startsWith('player-storage-head:')).map((key) => key + '=' + window.readStored(key)).join()`;
+    const ended = `!document.querySelector('[data-import-confirm]') && !!document.querySelector('[data-import-done]')?.innerText.includes(${JSON.stringify(IMPORT_UNREADABLE)})`;
+    const head = await evaluate(cdp, `return ${heads};`);
+    assertEqual(head.startsWith("player-storage-head:"), true, "The head the import wrote");
+    assertEqual(
+      await evaluate(cdp, `return ${ended};`),
+      true,
+      "The committed dialog, its reads refused",
+    );
+    await evaluate(cdp, "window.refusingHead = false;");
+    await delay(300);
+    assertEqual(
+      await evaluate(cdp, `return ${ended};`),
+      true,
+      "The committed dialog, its reads healed",
+    );
+    assertEqual(
+      await evaluate(cdp, `return ${heads};`),
+      head,
+      "The head after the committed dialog",
+    );
+    await evaluate(cdp, "window.refusingHead = true;");
+    // The dialog's own Close, then the settings.
+    await physicalClick(cdp, "[data-import-done] button");
+    await waitFor(cdp, `!document.querySelector('[data-saved-data-import]')`);
+    await pressEscape(cdp);
+    await waitFor(cdp, `!document.querySelector('[data-player-settings]')`);
+    await waitFor(
+      cdp,
+      `${offers("Start")} && ${said}`,
+      8_000,
+      "The start page did not offer Start with the words",
+    );
+    await picture(cdp, "session-import-unreadable-start");
+    await cdp.call("Page.reload");
+    await waitFor(cdp, offers("Continue"), 8_000, "A reload did not continue the import");
+  });
+  await inFreshProfile(debugPort, async (cdp) => {
+    await reviewed(cdp);
+    await evaluate(cdp, REFUSE_FINISH);
+    await physicalClick(cdp, "[data-import-confirm]");
+    await waitFor(
+      cdp,
+      `document.body.innerText.includes("Session imported.")`,
+      8_000,
+      "The import did not finish",
+    );
+    assertEqual(
+      JSON.stringify(await stored(cdp)),
+      '{"staged":true,"marked":true}',
+      "The stage and marker the refused finish left",
+    );
+    // A page whose kept sessions' database does not open keeps them in page memory: over the durable marker, it
+    // cannot tell whether the import committed, and leaves the stage and the marker.
+    const memory = await addInitScript(
+      cdp,
+      `const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, ...rest) {
+        if (name === 'teasescript-kept-sessions') throw new DOMException('Not allowed.', 'SecurityError');
+        return open.call(this, name, ...rest);
+      };`,
+    );
+    await cdp.call("Page.reload");
+    await waitFor(
+      cdp,
+      `${offers("Start")} && document.body.innerText.includes(${JSON.stringify(IMPORT_UNREADABLE)})`,
+      8_000,
+      "A page in page memory did not offer Start with the words over the marker",
+    );
+    await removeInitScript(cdp, memory);
+    await cdp.call("Page.reload");
+    await waitFor(cdp, offers("Continue"), 8_000, "A reload did not continue the staged import");
+    assertEqual(
+      JSON.stringify(await stored(cdp)),
+      '{"staged":false,"marked":false}',
+      "The stage and marker after the reload's read",
+    );
+  });
+  await inFreshProfile(debugPort, async (cdp) => {
+    await reviewed(cdp);
+    // The stage's photo write refused inside its transaction, once admitted: the stage aborts, and nothing is imported.
+    await evaluate(
+      cdp,
+      `let refused = false;
+      for (const name of ['add', 'put']) {
+        const write = IDBObjectStore.prototype[name];
+        IDBObjectStore.prototype[name] = function (...args) {
+          if (!refused && this.name === 'media' && [...this.transaction.objectStoreNames].includes('sessions')) {
+            refused = true;
+            this.transaction.abort();
+            throw new DOMException('The storage is full.', 'QuotaExceededError');
+          }
+          return write.apply(this, args);
+        };
+      }`,
     );
     await physicalClick(cdp, "[data-import-confirm]");
     await waitFor(
       cdp,
-      `document.body.innerText.includes("Nothing was imported: this browser could not save the session's data")`,
+      `document.body.innerText.includes(${JSON.stringify(NOTHING_IMPORTED)})`,
       8_000,
-      "A refused import did not say that nothing was imported",
+      "A refused stage did not say that nothing was imported",
     );
-    assertEqual(await value(cdp, "window.refusedImports"), 1, "The refused transactions");
-    assertEqual(JSON.stringify(await savedValues(cdp, scope)), '{"earlier":1}', "The values");
-    assertEqual(await keptSave(cdp, scope), '"earlier"', "The kept session");
-    assertEqual(JSON.stringify(await keptPhotos(cdp, scope)), '["earlier photo"]', "The photos");
+    assertEqual(
+      JSON.stringify(await stored(cdp)),
+      '{"staged":false,"marked":false}',
+      "The stores a refused stage left",
+    );
   });
+  await inFreshProfile(debugPort, async (cdp) => {
+    await reviewed(cdp);
+    // The head unreadable after its write, and the finish refused while it runs: committed, staged, and unknown here.
+    await evaluate(
+      cdp,
+      `const write = Storage.prototype.setItem;
+      const read = Storage.prototype.getItem;
+      let written = false;
+      Storage.prototype.setItem = function (key, value) {
+        write.call(this, key, value);
+        if (key.startsWith('player-storage-head:')) written = true;
+      };
+      Storage.prototype.getItem = function (key) {
+        if (written && key.startsWith('player-storage-head:')) throw new DOMException('The storage cannot be read.', 'SecurityError');
+        return read.call(this, key);
+      };
+      window.refusingFinish = true;
+      const open = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (stores, ...rest) {
+        const all = ['sessions', 'plans', 'events', 'media'].every((name) => [].concat(stores).includes(name));
+        if (window.refusingFinish && all && written) throw new DOMException('The storage is full.', 'QuotaExceededError');
+        return open.call(this, stores, ...rest);
+      };`,
+    );
+    await physicalClick(cdp, "[data-import-confirm]");
+    const said = `document.body.innerText.includes(${JSON.stringify(IMPORT_UNREADABLE)})`;
+    await waitFor(cdp, said, 8_000, "The import did not say that the session cannot be opened now");
+    await closeDialogs(cdp);
+    await waitFor(
+      cdp,
+      `${offers("Start")} && ${said}`,
+      8_000,
+      "The start page did not offer Start",
+    );
+    // Start over the unknown result discards the stage its read named, in IndexedDB, before it begins.
+    await evaluate(cdp, "window.refusingFinish = false;");
+    await physicalClick(cdp, start);
+    // The button goes at the click, before its discard; the session's composer shows once the Start began.
+    await waitFor(cdp, visible("[data-composer-attach]"), 8_000, "The Start did not begin");
+    assertEqual(
+      JSON.stringify(await stored(cdp)),
+      '{"staged":false,"marked":false}',
+      "The stage and marker after the Start's discard",
+    );
+  });
+  // Another connection's upgrade closes the page's kept-session database: Clear decides by the scope's import markers,
+  // and clears only where its scan finds none.
+  for (const markers of ["none", "marked", "refusedScan"])
+    await inFreshProfile(debugPort, async (cdp) => {
+      await navigate(cdp, `${origin}/player/?package=saved-photo`);
+      await waitFor(cdp, offers("Start"));
+      const marker = `player-storage-import:${JSON.stringify([scope, "e".repeat(32)])}`;
+      if (markers === "marked")
+        await evaluate(cdp, `localStorage.setItem(${JSON.stringify(marker)}, '1');`);
+      // The scan of the stored names is refused; reads and writes of named items go on.
+      if (markers === "refusedScan")
+        await evaluate(
+          cdp,
+          `Storage.prototype.key = function () { throw new DOMException('The storage cannot be read.', 'SecurityError'); };`,
+        );
+      const head = `return localStorage.getItem(${JSON.stringify(`player-storage-head:${JSON.stringify(scope)}`)});`;
+      const before = await evaluate(cdp, head);
+      assertEqual(
+        await evaluate(
+          cdp,
+          `return indexedDB.databases().then((found) => new Promise((resolve, reject) => {
+            const { version } = found.find((database) => database.name === 'teasescript-kept-sessions');
+            const open = indexedDB.open('teasescript-kept-sessions', version + 1);
+            open.onsuccess = () => { open.result.close(); resolve('upgraded'); };
+            open.onerror = () => reject(open.error);
+            open.onblocked = () => resolve('blocked');
+          }));`,
+        ),
+        "upgraded",
+        "Another connection's upgrade of the kept-session database",
+      );
+      await physicalClick(cdp, "[data-settings-trigger]");
+      await waitFor(
+        cdp,
+        `document.querySelector('[data-clear-saved-data]')?.disabled === false`,
+        15_000,
+      );
+      await physicalClick(cdp, "[data-clear-saved-data]");
+      await waitFor(cdp, `!!document.querySelector('[data-clear-saved-data-confirm]')`);
+      await physicalClick(cdp, "[data-clear-saved-data-confirm]");
+      const cleared = markers === "none";
+      const said = cleared
+        ? "This Tease's saved data was cleared."
+        : "Could not clear this Tease's saved data.";
+      await waitFor(
+        cdp,
+        `document.querySelector('[data-player-setting="saved-data"]')?.textContent.includes(${JSON.stringify(said)})`,
+        8_000,
+        `Clear after the upgrade did not say: ${said}`,
+      );
+      assertEqual((await evaluate(cdp, head)) === before, !cleared, "The head Clear left");
+    });
 }
 
 // A session of generated code (`ask` on its package address) exported at its button in one fresh
@@ -1000,8 +1232,6 @@ export async function generatedStoragePlayScenario(debugPort, origin, profile) {
       8_000,
       "The first play did not go on to its end",
     );
-    // The level is stored with the end's keep, which follows the dialog.
-    await waitForKept(cdp, /"status":"halted"/u);
     await playsSaved(cdp, "The second play");
     await pressEscape(cdp);
     await waitFor(cdp, `!document.querySelector('[data-session-end-dialog]')`);

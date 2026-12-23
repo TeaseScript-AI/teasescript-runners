@@ -12,7 +12,6 @@ import {
   type PlayerRuntimeSessionOptions,
 } from "../../../player/runtime/runtime-adapter.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
-import type { KeptSessionStore } from "../../../player/persistence/kept-sessions.js";
 import type {
   RuntimeScriptStorageEntrySnapshot,
   SerializableRuntimeValue,
@@ -20,7 +19,6 @@ import type {
 import type { TemporalContext } from "../../../src/temporal.js";
 import { loadPlayerModule } from "../player-modules.js";
 import { loadHostFacade } from "./host-sessions.js";
-import { type HeldValues, keptBeside } from "./kept-beside.js";
 import { sourceStart, type PlanStart } from "../prepared-plan.js";
 import type { PlayerSession } from "../../../player/runtime/runtime-view.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
@@ -31,10 +29,9 @@ interface StorageHost {
   readonly bridge: Promise<PlayerBridge>;
   readonly session: Readonly<Ref<PlayerSession | null>>;
   readonly canClearScriptStorage: Readonly<Ref<boolean>>;
-  readonly savedDataUnread: Readonly<Ref<boolean>>;
   readonly activation: Readonly<Ref<"start" | "continue" | null>>;
   readonly notices: Readonly<Ref<readonly { readonly key: string; readonly level: string }[]>>;
-  clearScriptStorage(): Promise<string>;
+  clearScriptStorage(): Promise<boolean>;
   observe(): Promise<PlayerSession | null>;
   publishNotice(notice: {
     readonly key: string;
@@ -47,7 +44,6 @@ interface StorageHost {
   loadScriptStorage(): Promise<void>;
   scriptStorageOptions(): PlayerRuntimeSessionOptions;
   prepare(create: PlanStart): void;
-  prepareScript(plan: string, create: PlanStart): Promise<void>;
   toStartPage(): Promise<void>;
   prepareRestore(restored: PlayerSession): void;
   activate(): Promise<void>;
@@ -58,9 +54,13 @@ interface StorageHost {
     value: SerializableRuntimeValue;
     expected: SerializableRuntimeValue | undefined;
   }): Promise<
-    { kind: "saved" } | { kind: "busy" } | { kind: "changed" } | { kind: "failed"; message: string }
+    | { kind: "saved"; live: boolean }
+    | { kind: "busy" }
+    | { kind: "overtaken" }
+    | { kind: "changed" }
+    | { kind: "failed"; message: string }
   >;
-  readSavedData(how?: { asNow?: boolean }): Promise<readonly RuntimeScriptStorageEntrySnapshot[]>;
+  readSavedData(): Promise<readonly RuntimeScriptStorageEntrySnapshot[]>;
   readonly debugEdits: Readonly<Ref<{ firstEditSceneTimeMs: number; editCount: number } | null>>;
   debugExportCandidate(
     details: () => Record<string, never>,
@@ -72,7 +72,6 @@ interface StorageHost {
 let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   scriptStorage: ScriptStorageProvider;
-  keptSessions: KeptSessionStore;
   temporalContext?: () => TemporalContext;
 }) => StorageHost;
 
@@ -86,6 +85,11 @@ before(async () => {
   usePlayerSession = module.usePlayerSession as typeof usePlayerSession;
 });
 
+/** The microtasks in which a storage write's acknowledgement reaches the host and its publication applies. */
+export async function acknowledged() {
+  for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+}
+
 export function deferred() {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
@@ -98,9 +102,8 @@ export function deferred() {
 
 export function createHost(
   context: TestContext,
-  provider: HeldValues,
+  provider: ScriptStorageProvider,
   temporalContext?: () => TemporalContext,
-  keptSessions = keptBeside(provider),
 ) {
   // Event targets are the only browser surface these storage-only scripts use, besides the audio elements a Start
   // primes while it reads the stored values.
@@ -129,7 +132,6 @@ export function createHost(
     usePlayerSession({
       bridge: inProcessBackend(),
       scriptStorage: provider,
-      keptSessions,
       ...(temporalContext === undefined ? {} : { temporalContext }),
     }),
   );
@@ -138,33 +140,22 @@ export function createHost(
   return { host, scope };
 }
 
-/** Lets the host's requests, their replies and the keeps they lead to run. */
-export async function settled() {
-  for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
-}
-
 export async function start(host: StorageHost, source: string) {
-  const create = await sourceStart(host.bridge, source, () => host.scriptStorageOptions());
-  await host.prepareScript(create.plan, create);
-  assert.equal(host.activation.value, "start");
+  host.prepare(await sourceStart(host.bridge, source, () => host.scriptStorageOptions()));
   await host.activate();
   assert.ok(host.session.value);
   return host.session.value;
 }
 
-/**
- * Script storage in memory, as the browser provider keeps it; `writing` may hold or fail a write, and `replacing` a
- * replacement of every value, as a keep's is (`keptBeside`).
- */
+/** Script storage in memory, as the browser provider keeps it; `writing` may hold or fail a write. */
 export function memoryStorage(
   initial: Record<string, SerializableRuntimeValue>,
   writing: (key: string, value: SerializableRuntimeValue) => Promise<void> = async () => {},
   loading: () => Promise<void> = async () => {},
-  replacing: () => Promise<void> = async () => {},
 ) {
   const entries = new Map(Object.entries(initial));
   const writes: [string, SerializableRuntimeValue][] = [];
-  const provider: HeldValues = {
+  const provider: ScriptStorageProvider = {
     scope: "test",
     load: async () => {
       await loading();
@@ -177,7 +168,6 @@ export function memoryStorage(
       else entries.set(key, value);
     },
     replace: async (next) => {
-      await replacing();
       entries.clear();
       for (const { key, value } of next) entries.set(key, value);
     },

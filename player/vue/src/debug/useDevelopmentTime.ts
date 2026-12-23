@@ -31,6 +31,7 @@ const GOES_ON: Readonly<
   permanentPress: [],
   drawResolve: ["resolveDraw"],
   drawSettle: ["resolveDraw"],
+  storageWriteDone: ["completeStorageWrite automatic"],
   service: ["answerCapture automatic", "answerFileStore automatic", "answerLock automatic"],
   mediaLoad: ["reportMediaLoad"],
   mediaLoadObserved: ["reportMediaLoad"],

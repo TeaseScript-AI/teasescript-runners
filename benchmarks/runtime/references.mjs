@@ -128,19 +128,27 @@ export function helperInput(tape) {
   return [...said, `helper:${accepted}:${refused}:${total}:${mode}:${name}`];
 }
 
-/** `storage-commit`: rounds of saves from a stored total of 100, the first round's key deleted at the end. */
-export function storage(rounds) {
+/** `storage-*`: rounds of saves from a stored total of 100; a failed write keeps the value stored before it. */
+export function storage(tape) {
   const stored = new Map([["total", 100]]);
+  const writes = [];
   let total = 100;
-  for (let i = 1; i <= rounds; i++) {
-    stored.set(`round.${i}`, i * 3);
+  for (let i = 1; i <= 4; i++) {
+    writes.push([`round.${i}`, i * 3]);
     total += i * 3;
-    stored.set("total", total);
+    writes.push(["total", total]);
   }
-  stored.delete("round.1");
+  writes.push(["round.1", null]);
+  const outcomes = answers(tape).map((payload) => payload.kind);
+  if (outcomes.length !== writes.length) throw new Error("storage: one acknowledgement per write");
+  writes.forEach(([key, value], index) => {
+    if (outcomes[index] !== "stored") return;
+    if (value === null) stored.delete(key);
+    else stored.set(key, value);
+  });
   let back = 0;
-  for (let k = 1; k <= rounds; k++) back += stored.get(`round.${k}`) ?? -100;
-  return [`storage:${total}:${back}:${stored.get("total")}`];
+  for (let k = 1; k <= 4; k++) back += stored.get(`round.${k}`) ?? -100;
+  return [`storage:${total}:${back}:${stored.get("total") ?? -1}`];
 }
 
 /** `file-store`: the first file's Base64 and SHA-256, the length of `toJson`'s text with both data URLs, two files. */

@@ -136,12 +136,9 @@ test("a wait, timers, and code the player cannot see start only when the reading
   const counted = await play(`let count = 0\n${READ}\ncount += 1\nwait 10 s\nexit`);
   assert.equal(counted.at(1_999).binding("count"), 0);
   assert.equal(counted.at(2_000).binding("count"), 1);
-  const saved = await play(`${READ}\nsave 1 as "seen"\nexit`);
-  const values = () => saved.session.inspectState().state.scriptStorage;
-  saved.at(1_999);
-  assert.deepEqual(values(), []);
-  saved.at(2_000);
-  assert.deepEqual(values(), [{ key: "seen", value: 1 }]);
+  const saved = await play(`${READ}\nsave 1 as "seen"\nexit`, { persistentScriptStorage: true });
+  assert.equal(saved.at(1_999).requested().includes("storageWrite"), false);
+  assert.equal(saved.at(2_000).session.view().foregroundAction?.kind, "storageWrite");
 });
 
 test("say instant followed by wait 30 s takes exactly 30 s; without instant the reading time comes first", async () => {

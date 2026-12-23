@@ -552,7 +552,8 @@ export const TRACE_CASES: readonly (TraceCase & { readonly slug: string })[] = [
   {
     slug: "answers-and-press",
     modes: DRAWLESS,
-    name: "an answer's input, a capture's photos, a save and a press",
+    name: "an answer's input, a capture's photos, an acknowledged save and a press",
+    persistent: true,
     presses: true,
     source: lines(
       "let n = 0",
@@ -574,9 +575,10 @@ export const TRACE_CASES: readonly (TraceCase & { readonly slug: string })[] = [
     ),
   },
   {
-    slug: "timeout-and-save",
+    slug: "timeout-and-failed-save",
     modes: DRAWLESS,
-    name: "a button that times out and a save",
+    name: "a button that times out and a save the host fails",
+    persistent: true,
     policy: "last",
     timeouts: true,
     source: lines(

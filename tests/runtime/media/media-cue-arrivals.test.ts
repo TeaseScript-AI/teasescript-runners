@@ -120,6 +120,45 @@ test("crossings and reads use the exact reported values", async () => {
   assert.deepEqual(crossing.said(), ["6 milliseconds"]);
 });
 
+test("at the scene time of a cue its block reads and pauses at the cue, wherever the samples around it fall (#5009)", async () => {
+  // The samples stand 0.3 ms behind scene time, which puts the crossing just after 1000 ms, due at 1001 ms.
+  const cue = (...body: string[]) =>
+    lines(
+      'let m = playAudio(file: "m", async: true) {',
+      "  at 1 s {",
+      ...body.map((line) => `    ${line}`),
+      "  }",
+      "}",
+      "wait 10 s",
+      "exit",
+    );
+  const read = cue('say "${m.position} ${m.elapsed}", instant');
+  const said = ["1 second 1 second"];
+  // The last observation before the event's time falls after the crossing, and the save holds what it kept.
+  const close = (await restoring(read)).load(1, 2_000).at(1_000.4, [1, 1_000.1]);
+  assert.deepEqual(close.said(), []);
+  assert.deepEqual(close.at(1_100, [1, 1_099.7]).said(), said);
+  // Once the event's time has passed, the samples before it go, so a save does not grow until the next event.
+  assert.equal(close.activeMedia(1)?.points.length, 1);
+  // The block waits at the event's own time and reads after the wait.
+  const held = await Session.of(cue('say "here"', 'say "${m.position}", instant'), {
+    restoring: true,
+    pacing: true,
+  });
+  assert.deepEqual(held.load(1, 2_000).at(1_001, [1, 1_000.7]).skip().said(), ["here", "1 second"]);
+  const paused = (await restoring(cue("m.pause()"))).load(1, 2_000).at(1_100, [1, 1_099.7]);
+  assert.deepEqual(
+    [paused.activeMedia(1)?.positionMs, paused.activeMedia(1)?.elapsedMs],
+    [1_000, 1_000],
+  );
+  // A pass of a measured length ends at a fractional progress, and playback stalls there before the next one starts.
+  const stalled = await restoring(
+    'let m = playAudio(file: "m", async: true, repeat: 2 times) {\n  at 0 ms {\n    say "${m.position}", instant\n  }\n}\nwait 10 s\nexit',
+  );
+  stalled.load(1, 2_000.5).at(2_010, [1, 2_000.5]).at(2_200.25, [1, 2_000.5]);
+  assert.deepEqual(stalled.at(2_300.25, [1, 2_100.5]).said(), ["0 seconds", "0 seconds"]);
+});
+
 test("a terminal playhead stays at the range end beyond exactly countable passes", async () => {
   // Each range is a measured length.
   for (const [length, repeat] of [

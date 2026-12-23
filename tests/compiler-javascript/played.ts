@@ -123,6 +123,9 @@ const ACTION: Fields = {
   skippable: "line",
   timeoutMs: "line",
   timer: TIMER,
+  // A storage write's key, and its value as plain data with its kind, `null` for a delete (`docs/runtime/VALUES-AND-STORAGE.md`).
+  key: "line",
+  value: "value",
   // A permanent button as written; a press names it by its text.
   button: { text: "line", persist: "line", buttonId: "expire", handlerFunctionId: "expire" },
   // A capture's kind, and the tags it stores its image with (V30 §22).
@@ -132,13 +135,11 @@ const ACTION: Fields = {
   operation: "word",
   files: "value",
   references: "value",
-  // A lock's call and step, its text or file (`value`), its written password, time lock, public keys and `key:`
-  // (`key`), the openers its dialog offers, its password field's hint, why its dialog asks again and how often a block
-  // made it ask anew (V30 §13); the dialog it follows is an id the session numbers.
+  // A lock's call and step, its text or file (`value`), its written password, time lock, public keys and `key:`, the
+  // openers its dialog offers, its password field's hint, why its dialog asks again and how often a block made it ask
+  // anew (V30 §13); the dialog it follows is an id the session numbers.
   call: "word",
   phase: "word",
-  value: "value",
-  key: "line",
   password: "line",
   timeLockMs: "line",
   choices: "value",
@@ -177,6 +178,7 @@ const ACTION_KINDS: Readonly<Record<string, string>> = {
   media: "owningInstruction media",
   mediaPlayback: "owningInstruction mediaId until",
   permanentButton: "button",
+  storageWrite: "owningInstruction key value",
   timer: "owningInstruction timer",
 };
 
@@ -193,8 +195,9 @@ const SETTLEMENT: Fields = {
   // records, which `tests/runtime/chain/prepared-forms.test.ts` keeps: a field of no date or time shows none of it.
   shownOptions: "value",
   temporalPresentation: "expire",
-  // How a file store or a lock step ended, the files a store stored and the file a file lock gave; a capture's kind,
-  // and why it had no image.
+  // A storage write's key and whether it was stored; how a file store or a lock step ended, the files a store stored
+  // and the file a file lock gave; a capture's kind, and why it had no image.
+  key: "line",
   outcome: "line",
   references: "value",
   file: "line",
@@ -229,6 +232,7 @@ const SETTLEMENT_KINDS: Readonly<Record<string, string>> = {
   media: "owningInstruction completedAtMs mediaId",
   mediaPlayback: "owningInstruction completedAtMs mediaId outcome",
   permanentButton: "buttonId completedAtMs",
+  storageWrite: "owningInstruction completedAtMs key outcome",
   timer: "owningInstruction completedAtMs timerId",
 };
 
@@ -392,6 +396,7 @@ const STATE: Fields = {
   defaultSpeaker: null,
   liveMessages: [MESSAGE],
   scriptStorage: [{ key: "store", value: "store" }],
+  scriptStoragePersistent: "store",
   playerProfile: [{ name: "store", value: "store" }],
   // The stored files' references, the tagged photos' catalog (`takePhoto(tags:)`, V30 "Image tags") and the Stage
   // image, each shown as a line where it changes (`linesOf`).
@@ -412,6 +417,7 @@ const STATE: Fields = {
   // removed (`linesOf`).
   backgroundActions: "expire",
   pendingTimerHandlers: "expire",
+  admittedPresses: "expire",
   settledTimers: "expire",
   // The last completion's settlement, a timer's lifecycle's aside (`docs/runtime/INTERACTIONS.md`).
   lastSettlement: "event",
@@ -608,6 +614,9 @@ function lineOf(event: Record_): string {
     case "actionRequested": {
       // EVIDENCE: invariant: `check` placed `action` as `ACTION`, an object.
       const action = event.action as Record_;
+      // A storage write's value is its whole effect: `null` deletes the key (`docs/runtime/VALUES-AND-STORAGE.md`).
+      if (action.kind === "storageWrite" && !Object.hasOwn(action, "value"))
+        throw new Error("a storage write's request holds no value: place it");
       return `request ${String(action.kind)}${shown(action, ACTION, ["kind"])}`;
     }
     case "actionCompleted": {
@@ -1081,6 +1090,7 @@ const FOREGROUND = new Set([
   "interaction",
   "lock",
   "mediaPlayback",
+  "storageWrite",
 ]);
 
 /**

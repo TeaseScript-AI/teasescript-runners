@@ -5,14 +5,12 @@ import {
   type Entry,
   isFrameDebug,
   isFrameExit,
-  isFrameLeft,
   isFrameReady,
   type Mutation,
   type Operation,
   PARENT_CLOSED,
   PARENT_BEGIN,
   PARENT_GRANT,
-  PARENT_LEAVE,
   PARENT_WELCOME,
   type Payload,
   type RoomPrepared,
@@ -25,6 +23,7 @@ import {
 } from "./contract.js";
 import {
   type BuildAuthority,
+  continuable,
   digestOf,
   keepCandidate,
   Refused,
@@ -32,7 +31,13 @@ import {
   stageCandidate,
   valueCandidate,
 } from "./candidate.js";
-import type { Lifetime, PlayerData, Room, Scope } from "./database.js";
+import {
+  type ClearReviewed,
+  type Lifetime,
+  type PlayerData,
+  type Scope,
+  SelectionMoved,
+} from "./database.js";
 import { type Claims, claims, PendingWrites } from "./write-order.js";
 import {
   admitWrite,
@@ -86,15 +91,13 @@ export interface Reservation {
   /** Whether it still holds the page: neither released nor cancelled. */
   current(): boolean;
   /**
-   * Asks to confirm Clear, of the frame's room and whether a session goes with it, or Debug on's overwrite of the debug
-   * session, in the frame's theme; resolves whether the player confirmed while it held the page.
+   * Asks to confirm Clear, or Debug on's overwrite of the debug session, in the frame's theme; resolves whether the
+   * player confirmed while it held the page.
    */
-  confirm(
-    asked: { readonly dark: boolean } & (
-      | { readonly kind: "clear"; readonly room: Room; readonly endsSession: boolean }
-      | { readonly kind: "overwrite" }
-    ),
-  ): Promise<boolean>;
+  confirm(asked: {
+    readonly kind: "clear" | "overwrite";
+    readonly dark: boolean;
+  }): Promise<boolean>;
   /** Opens the export or import dialog; resolves whether it opened. Closed, or not opened, it releases the page. */
   openTransfer(asked: TransferAsked): Promise<boolean>;
   /** Lets the page go, and the frame's input with it, where it still holds it. */
@@ -150,7 +153,6 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
     return {
       claims: claims(payload.operationId, {
         session: true,
-        values: true,
         selects: [...candidate.required, ...candidate.named],
       }),
       ready: candidate.checked,
@@ -184,16 +186,15 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
       return receipt;
     },
   }),
-  "values.edit": ({ scope, lifetime, data }, payload) => {
+  "values.write": ({ scope, lifetime, data }, payload) => {
     const candidate = valueCandidate(payload);
     return {
       claims: claims(payload.operationId, {
-        session: true,
-        values: true,
+        valueKey: payload.key,
         selects: [...candidate.required, ...candidate.named],
       }),
       ready: Promise.resolve(),
-      write: () => data.editValue(scope, lifetime, payload.operationId, candidate),
+      write: () => data.writeValue(scope, lifetime, payload.operationId, candidate),
     };
   },
   "media.stage": ({ scope, lifetime, data }, payload) => {
@@ -212,12 +213,12 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
     write: () =>
       data.release(scope, lifetime, operationId, reference, digestOf(["media.release", reference])),
   }),
-  // Everything the room keeps: the player confirms on the page `saved.revision` reserved (one the lifetime's end
-  // withdrew is declined unasked); the transaction checks the revisions the frame read, and marks the recordings it
-  // owes. A parent in page memory would lose that mark on close: it refuses a Clear that owes any.
-  "saved.clear": ({ scope, lifetime, data, theme, clears, authority }, payload) => {
-    const { operationId, keptRevision, savedRevision, endsSession, recordings, listDigest } =
-      payload;
+  // Every saved value: the player confirms on the page `saved.revision` reserved (one the lifetime's end withdrew is
+  // declined unasked); the transaction compares the frame's saved revision and Clear's eligibility
+  // (`clearReview`), judged again where only the kept selection moved, and marks the recordings it owes. A parent in
+  // page memory would lose that mark on close: it refuses a Clear that owes any.
+  "saved.clear": ({ scope, lifetime, data, build, theme, clears }, payload) => {
+    const { operationId, savedRevision, recordings, listDigest } = payload;
     // The reservation of the Clear its id names (`saved.revision`).
     const held = clears.get(operationId);
     clears.delete(operationId);
@@ -226,29 +227,29 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
       held.release();
       throw new Refused("unavailable");
     }
-    const digest = digestOf(["saved.clear", keptRevision, savedRevision, recordings, listDigest]);
-    const confirmed = (async () => {
-      const { room } = scope;
-      if (!(await held.confirm({ kind: "clear", dark: theme.dark, room, endsSession })))
-        throw new Refused("declined");
+    const digest = digestOf(["saved.clear", savedRevision, recordings, listDigest]);
+    const reviewed = (async () => {
+      const read = await clearReview(data, scope, build);
+      if (!(await held.confirm({ kind: "clear", dark: theme.dark }))) throw new Refused("declined");
+      return { ...read, savedRevision };
     })();
-    confirmed.catch(() => {});
+    reviewed.catch(() => {});
     return {
       claims: claims(operationId, { session: true, values: true }),
-      ready: confirmed,
-      async write() {
-        // The confirmation counts only while its page is still reserved.
-        if (!held.current()) throw new Refused("aborted");
-        const receipt = await data.clear(
+      ready: reviewed,
+      write: async () => {
+        const review = await reviewed;
+        return clearConfirmed(
+          data,
           scope,
           lifetime,
+          build,
           operationId,
           digest,
-          { keptRevision, savedRevision },
+          review,
           recordings > 0,
+          () => held.current(),
         );
-        authority.value = afterCommit(authority.value, receipt.keptRevision);
-        return receipt;
       },
       answered: () => held.release(),
     };
@@ -268,6 +269,52 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
   }),
 };
 
+/** How many times one confirmed Clear judges the kept selection before it refuses it as changed. */
+const CLEAR_JUDGED = 3;
+
+/**
+ * Commits Clear on its confirmed `review` (`PlayerData.clear`). Where only the kept selection moved since, as another
+ * tab kept, it judges the selection again (`clearReview`) within the same confirmation, a few times at most, then
+ * refuses it as changed (`stale`); a saved revision moved refuses it at once. Each attempt begins only while the
+ * confirmation is `current` (its page still reserved), else it is refused (`aborted`).
+ */
+export async function clearConfirmed(
+  data: PlayerData,
+  scope: Scope,
+  lifetime: Lifetime,
+  build: BuildAuthority & SaveAdmission,
+  operationId: string,
+  digest: string,
+  review: ClearReviewed,
+  owes: boolean,
+  current: () => boolean,
+): Promise<Receipt> {
+  let judged = review;
+  for (let times = 1; ; times += 1)
+    try {
+      if (!current()) throw new Refused("aborted");
+      return await data.clear(scope, lifetime, operationId, digest, judged, owes);
+    } catch (error) {
+      if (!(error instanceof SelectionMoved)) throw error;
+      if (times === CLEAR_JUDGED) throw new Refused("stale");
+      judged = { ...(await clearReview(data, scope, build)), savedRevision: review.savedRevision };
+    }
+}
+
+/**
+ * Clear's review of `scope` (78852 on #5800): its revisions, and whether the Playroom offers Continue for the session
+ * selected now, as it decides it on `build`: one of this build, not ended by its events, whose save `build` admits as
+ * a restore and whose session did not end there.
+ */
+export async function clearReview(
+  data: PlayerData,
+  scope: Scope,
+  build: BuildAuthority & SaveAdmission,
+): Promise<ClearReviewed> {
+  const { reviewed, session } = await data.selectedForClear(scope);
+  return { ...reviewed, continueOffered: await continuable(build, session) };
+}
+
 export interface FramePort {
   /** The Tease's epoch the lifetime was mounted under. */
   readonly epoch: number;
@@ -280,11 +327,6 @@ export interface FramePort {
    * retirement.
    */
   grant(focus: boolean): boolean;
-  /**
-   * Asks the room to ask one last keep and end its session at once (`PARENT_LEAVE`); settles once that keep ended and
-   * the room answered, or once the lifetime retired. A room not yet welcomed has nothing to keep.
-   */
-  leave(): Promise<void>;
   /** Retires the lifetime: requests not yet begun are refused (`aborted`), and the port closes with its notice. */
   retire(): void;
   /** Signals once the lifetime retires, at once, before its writes drained. */
@@ -364,7 +406,6 @@ export function admitFrame(
   let arrived = 0;
   let handoffs = 0;
   let granted: number | null = null;
-  let left = () => {};
   const listen = (event: MessageEvent) => {
     if (retired) return;
     if (
@@ -396,7 +437,6 @@ export function admitFrame(
     };
     port.onmessage = (message) => {
       if (isFrameExit(message.data)) return void (retired || lifetime.exit?.());
-      if (isFrameLeft(message.data)) return left();
       if (isFrameDebug(message.data))
         return void (
           retired ||
@@ -523,8 +563,8 @@ export function admitFrame(
     },
     "deletion.owed": async ({ scope, data }) => ({ owed: await data.owedDeletions(scope) }),
     // A Clear's first request, which names it: the page reserved for it as it arrives; then, after every write the frame
-    // issued before it, the kept and saved revisions the Clear is sent at. Its drop (`saved.clearDropped`) and its
-    // submission (`saved.clear`) name it again; each ends that reservation alone.
+    // issued before it, the saved revision the Clear is sent at. Its drop (`saved.clearDropped`) and its submission
+    // (`saved.clear`) name it again; each ends that reservation alone.
     "saved.revision": async ({ scope, data, page, clears, clearIds, begun }, { clearId }) => {
       // A Clear is the begun room's, as its writes are.
       if (!begun()) throw new Refused("declined");
@@ -548,9 +588,9 @@ export function admitFrame(
       clears.set(clearId, held);
       try {
         await before;
-        const { keptRevision, savedRevision } = await data.revisions(scope);
+        const { savedRevision } = await data.revisions(scope);
         if (clears.get(clearId) !== held || !held.current()) throw new Refused("declined");
-        return { keptRevision, savedRevision };
+        return { savedRevision };
       } catch (error) {
         // Dropped or withdrawn meanwhile, whatever the read answered: it is declined.
         const own = clears.get(clearId) === held && held.current();
@@ -630,15 +670,6 @@ export function admitFrame(
       port.postMessage({ kind: PARENT_GRANT, after: arrived, focus, handoff: granted });
       return true;
     },
-    leave() {
-      const from = port;
-      if (from === null || retired) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        left = resolve;
-        ended.signal.addEventListener("abort", () => resolve(), { once: true });
-        from.postMessage({ kind: PARENT_LEAVE });
-      });
-    },
     retired: ended.signal,
     settled,
     retire() {
@@ -667,7 +698,7 @@ export function admitFrame(
 const MUTATIONS: ReadonlySet<Operation> = new Set<Mutation>([
   "keep",
   "session.discard",
-  "values.edit",
+  "values.write",
   "media.stage",
   "media.release",
   "saved.clear",

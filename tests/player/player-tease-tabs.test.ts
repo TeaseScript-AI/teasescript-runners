@@ -37,15 +37,12 @@ function play(claims: (() => Promise<number>)[] = [], shared = true) {
   const events: Parameters<Play["mount"]>[3][] = [];
   /** When the next removals' writes under way end, then at once. */
   const removals: (() => Promise<void>)[] = [];
-  /** When the next left rooms' last keeps end, then at once. */
-  const leaves: (() => Promise<void>)[] = [];
   const prepared: { value: RoomPrepared | null } = { value: "ready" };
   const record = {
     claims: 0,
     frames,
     events,
     removals,
-    leaves,
     kept: 0,
     /** The Playroom's saved revision; `continues`, whether its selected save continues (the hallway's rule). */
     saved: 0,
@@ -119,7 +116,6 @@ function play(claims: (() => Promise<number>)[] = [], shared = true) {
       if (answer !== null) setTimeout(() => heard.prepared(answer), 0);
       const handle = {
         begin: () => void frame.begins++,
-        leave: () => record.leaves.shift()?.() ?? Promise.resolve(),
         remove() {
           frame.removed = true;
           return removals.shift()?.() ?? Promise.resolve();
@@ -482,9 +478,9 @@ test("an import that commits in the playing tab while a second tab shows it open
 
 /*
  * #5853: the player leaves a room for the hallway by Exit or Back, at once, as closing the browser would (92775): the
- * room is asked one last keep, and the Tease goes once the room's writes under way ended (92797 on #6099).
+ * room is asked nothing, and the Tease goes once the room's writes under way ended (92797 on #6099).
  */
-test("Exit shows the hallway at once and removes the room once its last keep ended; the Tease goes once the room's writes under way ended, and a second tab that waited then shows the hallway, playing nothing; a second Exit changes nothing", async (t) => {
+test("Exit removes the room and shows the hallway at once; the Tease goes once the room's writes under way ended, and a second tab that waited then shows the hallway, playing nothing; a second Exit changes nothing", async (t) => {
   const time = clock(t);
   const locks = new TabLocks();
   const a = tab(locks, "A", play(), null);
@@ -497,18 +493,8 @@ test("Exit shows the hallway at once and removes the room once its last keep end
   await time.until(() => b.view() === "elsewhere", "B shows A");
   let settle = () => {};
   a.record.removals.push(() => new Promise((resolve) => (settle = resolve)));
-  let kept = () => {};
-  a.record.leaves.push(() => new Promise((resolve) => (kept = resolve)));
   a.leave();
-  // The room's last keep: the hallway's choices wait, and the room neither goes nor ends the tenure by itself.
-  assert.equal(a.view(), "leaving");
-  a.record.events[0]!.retiring();
-  a.record.events[0]!.lost();
-  a.leave();
-  await time.elapse(200);
-  assert.deepEqual([a.view(), a.live().length], ["leaving", 1]);
-  kept();
-  await time.until(() => a.view() === "hallway", "the last keep ended");
+  assert.equal(a.view(), "hallway");
   assert.equal(a.live().length, 0);
   a.leave();
   await time.elapse(200);
@@ -699,14 +685,13 @@ async function playing(t: TestContext, room = play(), kept = 4) {
   return { time, locks, a };
 }
 
-test("Debug on leaves as Back does and reads the Playroom's cut once the last keep ended; it claims and copies under the next epoch only once the room's writes under way ended, however long they take, and continues in the Debug room, one frame at a time and the hallway not shown between; Exit and the Playroom's Continue lead back (A1, A2, A3, A7)", async (t) => {
+test("Debug on leaves as Back does and reads the Playroom's cut at once; it claims and copies under the next epoch only once the room's writes under way ended, however long they take, and continues in the Debug room, one frame at a time and the hallway not shown between; Exit and the Playroom's Continue lead back (A1, A2, A3, A7)", async (t) => {
   const { time, locks, a } = await playing(t);
   let settle = () => {};
   a.record.removals.push(() => new Promise((resolve) => (settle = resolve)));
   const shownBefore = a.views.length;
   a.debugOn();
-  assert.equal(a.view(), "opening");
-  await time.until(() => a.live().length === 0, "the room goes once its last keep ended");
+  assert.equal(a.live().length, 0);
   assert.deepEqual(a.record.sourceReads, ["A"]);
   await time.elapse(60_000);
   assert.equal(a.view(), "opening");
@@ -738,7 +723,6 @@ test("Debug on where another client took the Tease once this tab let it go takes
   let settle = () => {};
   a.record.removals.push(() => new Promise((resolve) => (settle = resolve)));
   a.debugOn();
-  await time.until(() => a.live().length === 0, "the room goes");
   // Another client's request, queued while A still holds the lock, is granted when A gives it back.
   let free = () => {};
   const other = locks
@@ -761,7 +745,6 @@ test("Debug on whose take another client let go of while this tab looked does no
   let settle = () => {};
   a.record.removals.push(() => new Promise((resolve) => (settle = resolve)));
   a.debugOn();
-  await time.until(() => a.live().length === 0, "the room goes");
   const from = a.views.length;
   // C holds the lock at A's take, with a companion of its own; it answers nothing and lets both go while A waits.
   let free = () => {};
@@ -834,29 +817,18 @@ test("Debug on whose copy fails in storage shows the card, whose Try again reads
   assert.equal(a.record.copies.length, 1);
 });
 
-test("Back while Debug on waits for the room's last keep or for the lock it gave back cancels the copy, and a Debug on of another lifetime grants nothing", async (t) => {
+test("Back while Debug on waits for the lock it gave back cancels the copy, and a Debug on of another lifetime grants nothing", async (t) => {
   const { time, a } = await playing(t);
   a.debugOn(undefined, 99);
   await time.elapse(200);
   assert.deepEqual([a.view(), a.live().length], ["playing", 1]);
   let settle = () => {};
-  a.record.leaves.push(() => new Promise((resolve) => (settle = resolve)));
-  a.debugOn();
-  a.leave();
-  assert.equal(a.view(), "leaving");
-  settle();
-  await time.until(() => a.view() === "hallway", "A shows the hallway");
-  await time.elapse(200);
-  assert.deepEqual([a.record.claims, a.record.copies.length, a.record.frames.length], [1, 0, 1]);
-  a.act("continue");
-  await time.until(() => a.view() === "playing", "A plays the Playroom again");
   a.record.removals.push(() => new Promise((resolve) => (settle = resolve)));
   a.debugOn();
-  await time.until(() => a.live().length === 0, "the room goes");
   a.leave();
   settle();
   await time.until(() => a.view() === "hallway", "A shows the hallway");
   await time.elapse(200);
   assert.equal(a.view(), "hallway");
-  assert.deepEqual([a.record.claims, a.record.copies.length, a.record.frames.length], [2, 0, 2]);
+  assert.deepEqual([a.record.claims, a.record.copies.length, a.record.frames.length], [1, 0, 1]);
 });

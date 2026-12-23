@@ -22,6 +22,7 @@ export const PLACES = [
   "method receiver",
   "catch-up in observeTime",
   "catch-up in a run",
+  "catch-up in reportMediaLoad",
   "remaining set to zero",
   "pause of a due timer",
 ] as const;
@@ -33,7 +34,8 @@ export type Observed = "say" | "stage" | "requested" | "timer deadline" | "timer
 /** One step of a play: a command on the session. */
 export type Step =
   | { readonly op: "run" }
-  | { readonly op: "observeTime"; readonly at: number; readonly reports?: readonly unknown[] };
+  | { readonly op: "observeTime"; readonly at: number; readonly reports?: readonly unknown[] }
+  | { readonly op: "reportMediaLoad"; readonly id: number; readonly report: unknown };
 
 export interface DrawCase {
   readonly kind: RandomDrawKind;
@@ -41,6 +43,7 @@ export interface DrawCase {
   /** Each file's source, `main.tease` first. */
   readonly files: Readonly<Record<string, string>>;
   readonly images?: readonly { readonly path: string; readonly keywords: readonly string[] }[];
+  readonly fresh?: { readonly persistentScriptStorage?: boolean };
   /** `path:line:column`. */
   readonly site: string;
   readonly support: RandomSupport;
@@ -496,6 +499,34 @@ const REPEATS: readonly DrawCase[] = [
       "4001",
     ),
   ),
+  // Plan round 1's play: a media cue queued behind an unanswered storage write holds catch-up before a round due at
+  // the same time; reporting the media failed drops the cue, and the round is drawn.
+  repeatCase(
+    "catch-up in reportMediaLoad",
+    {
+      "main.tease": lines(
+        'let m = playAudio async "m.mp3" {',
+        "  at 1 s {",
+        '    say "cue", instant',
+        "  }",
+        "}",
+        TIMER,
+        'save 77 as "inside"',
+        "wait 10 s",
+        "exit",
+      ),
+    },
+    "main.tease",
+    [
+      run,
+      { op: "reportMediaLoad", id: 1, report: { kind: "loaded", durationMs: 5000 } },
+      run,
+      { op: "observeTime", at: 1000, reports: [{ mediaId: 1, segment: 1, progressMs: 1000 }] },
+    ],
+    [{ op: "reportMediaLoad", id: 1, report: { kind: "failed" } }],
+    "4000",
+    { fresh: { persistentScriptStorage: true } },
+  ),
   // The case file's play: a block stops a timer and starts a repeating one, which is due when `t.pause()` runs.
   repeatCase(
     "pause of a due timer",
@@ -797,6 +828,7 @@ export const IMPOSSIBLE: readonly Impossible[] = [
       [
         "catch-up in observeTime",
         "catch-up in a run",
+        "catch-up in reportMediaLoad",
         "remaining set to zero",
         "pause of a due timer",
       ] as const

@@ -81,6 +81,7 @@ const ANSWERS = {
     invalidPayload: false,
     executionPending: false,
   },
+  completeStorageWrite: null,
   applyStorageEdit: null,
 } as const satisfies {
   readonly [O in SessionOp]: { readonly [K in ReplyKind<O>]: boolean } | null;

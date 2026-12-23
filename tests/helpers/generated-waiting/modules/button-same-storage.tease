@@ -4,6 +4,6 @@ showPermanentButton "Same" {
 showPermanentButton "Same" {
   say "second", instant
 }
-let photo = takePhoto()
-say "taken", instant
+save 1 as "seen"
+say "saved", instant
 exit

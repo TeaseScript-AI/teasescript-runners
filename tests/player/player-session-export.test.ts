@@ -5,8 +5,8 @@ import { effectScope, type EffectScope, type Ref } from "vue";
 import {
   memoryKeptSessionStore,
   keptSession,
+  type KeptImportStore,
   type KeptSessionStore,
-  type SavedDataStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
 import {
@@ -27,12 +27,12 @@ import {
 } from "../../player/persistence/session-transfer.js";
 import type { InstructionPlan } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
-import { importStorage, setValues } from "../helpers/player/import-storage.js";
+import { importStorage } from "../helpers/player/import-storage.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
-import { inProcessBackend } from "../helpers/player/worker-topology.js";
+import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
 import { SAVE_FORMAT, SAVE_VERSION } from "../../src/runtime/snapshot/snapshot-format.js";
 import { skipping } from "../helpers/core-refusals.js";
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
@@ -143,7 +143,7 @@ const UNREADABLE =
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 
 /** One browser: its saved values of the script, its stored photos, and its kept sessions. */
-function browser(kept: SavedDataStore = memoryKeptSessionStore()) {
+function browser(kept: KeptSessionStore & KeptImportStore = memoryKeptSessionStore()) {
   return { ...importStorage(SCOPE, kept), repository: new FakeMediaRepository() };
 }
 /** The browser's saved values of the script, by key. */
@@ -191,9 +191,9 @@ async function page(
 }
 
 async function until(condition: () => boolean | Promise<boolean>, message: string) {
-  const deadline = Date.now() + 2_000;
+  const within = withinHostTime();
   while (!(await condition())) {
-    assert.ok(Date.now() < deadline, message);
+    assert.ok(within(), message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -305,7 +305,7 @@ test("a session whose saved value holds a list nested 2,048 deep from stored dat
   const first = browser();
   let stored: SerializableRuntimeValue = 1;
   for (let level = 0; level < 2048; level += 1) stored = { kind: "list", items: [stored] };
-  await setValues(first.kept, SCOPE, [{ key: "ksource", value: stored }]);
+  await first.provider.write("ksource", stored);
   const exporting = await page(context, first, plan);
   await exporting.activate();
   await until(async () => (await first.kept.session(SCOPE)) !== null, "the session was not kept");
@@ -322,14 +322,130 @@ test("a session whose saved value holds a list nested 2,048 deep from stored dat
   const reloaded = await page(context, second, plan);
   assert.equal(reloaded.activation.value, "continue");
   await reloaded.activate();
-  // Continue goes on to the question once the host answered.
+  // The session may be kept, and so exported, before its save was serviced: Continue then resolves at that save.
   await until(
     () => playerRuntimeForeground(reloaded.session.value!)?.kind === "ask-text",
-    "the question was not asked",
+    "the save was not serviced",
   );
 });
 
-test("a session whose state this browser cannot write keeps its earlier point for a reload, and its export fails with the capture's own error", async (context) => {
+/** A store of kept sessions whose stage, or whose finish, is refused while `failing` says so. */
+function failingKept(failing: {
+  stage: boolean;
+  finish: boolean;
+}): KeptSessionStore & KeptImportStore {
+  const kept = memoryKeptSessionStore();
+  return {
+    ...kept,
+    stage: async (scope, update, photos) => {
+      if (failing.stage) throw new DOMException("Storage is full.", "QuotaExceededError");
+      return kept.stage(scope, update, photos);
+    },
+    finish: async (scope, generation, selected, finished) => {
+      if (failing.finish) throw new DOMException("Aborted.", "AbortError");
+      return kept.finish(scope, generation, selected, finished);
+    },
+  };
+}
+
+test("an import whose session cannot be staged imports nothing, and one whose finish is refused is the session a reload continues, with its photo", async (context) => {
+  stubBrowser(context);
+  const { session, saved, unsaved } = await exported(context);
+  const failing = { stage: false, finish: false };
+  const second = browser(failingKept(failing));
+  // This browser keeps a session of its own, at its first image request.
+  const own = await page(context, second, SAVED_PHOTO);
+  await own.activate();
+  await until(
+    async () => (await second.kept.session(SCOPE)) !== null,
+    "the own session was not kept",
+  );
+  close(own);
+  const before = [...(await savedEntries(second))];
+  const imported = async () => {
+    const host = await page(context, second, SAVED_PHOTO);
+    const done = host.importSession(
+      await host.reviewSessionImport(await readForImport(host, session)),
+    );
+    return done.finally(() => close(host));
+  };
+
+  // The session cannot be staged: nothing is imported, and a reload continues the session kept before.
+  failing.stage = true;
+  await assert.rejects(imported(), /^StorageTransferError: Nothing was imported: /);
+  assert.deepEqual([...(await savedEntries(second))], before);
+  const earlier = await page(context, second, SAVED_PHOTO);
+  assert.equal(earlier.activation.value, "continue");
+  await earlier.activate();
+  assert.equal(playerRuntimeForeground(earlier.session.value!)?.kind, "ask-image");
+  close(earlier);
+
+  // Its finish is refused: the import committed with its values, and a reload continues it, its stage still owed.
+  failing.stage = false;
+  failing.finish = true;
+  await imported();
+  assert.deepEqual([...(await savedEntries(second))], [["photo", saved]]);
+  assert.notEqual(await second.kept.staged(SCOPE), null);
+  const committed = await page(context, second, SAVED_PHOTO);
+  assert.equal(committed.activation.value, "continue");
+  await committed.activate();
+  assert.equal(playerRuntimeForeground(committed.session.value!)?.kind, "ask-text");
+  close(committed);
+
+  // Once a read can finish it, it is the session kept, with the photo only it uses.
+  failing.finish = false;
+  const finished = await page(context, second, SAVED_PHOTO);
+  assert.equal(await second.kept.staged(SCOPE), null);
+  assert.equal(finished.activation.value, "continue");
+  await finished.activate();
+  assert.equal(playerRuntimeForeground(finished.session.value!)?.kind, "ask-text");
+  assert.notEqual(finished.resolveAsset(unsaved), null, "the unsaved photo is session media");
+});
+
+test("a Playroom whose kept sessions are in page memory leaves a script's photos stored while an import marker names its scope", async (context) => {
+  stubBrowser(context);
+  // Every lock is granted at once, the idle lock the mount's sweep asks for too; `swept` holds each sweep's run.
+  const swept: Promise<unknown>[] = [];
+  Object.assign(navigator, {
+    locks: {
+      request(
+        name: string,
+        options: { readonly mode: string },
+        granted: (lock: { readonly name: string }) => PromiseLike<void> | void,
+      ) {
+        const run = Promise.resolve().then(() => granted({ name }));
+        if (options.mode === "exclusive") swept.push(run);
+        return run;
+      },
+    },
+  });
+  const at = browser();
+  const reference = "captured-media:12345678-1234-1234-1234-123456789abc:1";
+  const data = new Blob([PNG], { type: "image/png" });
+  await at.repository.add({
+    reference,
+    data,
+    namespace: SCOPE,
+    kind: "image",
+    mimeType: "image/png",
+    size: data.size,
+  });
+  // A durable import of this generation may have committed, in a store this page cannot open.
+  const generation = "0123456789abcdef0123456789abcdef";
+  at.storage.setItem(
+    "player-storage-head:" + JSON.stringify(SCOPE),
+    JSON.stringify({ v: 1, generation }),
+  );
+  at.storage.setItem("player-storage-import:" + JSON.stringify([SCOPE, generation]), "1");
+  const host = await page(context, at, SAVED_PHOTO);
+  assert.equal(host.activation.value, "start");
+  assert.ok(host.notices.value.some((notice) => notice.key === "import-unreadable"));
+  await until(() => swept.length > 0, "the mount's sweep");
+  await Promise.allSettled(swept);
+  assert.ok(await at.repository.get(SCOPE, reference), "the sweep deleted the photo");
+});
+
+test("a session whose state this browser cannot write is no longer kept for a reload, and its export fails with the capture's own error", async (context) => {
   stubBrowser(context);
   const plan = compilePlayerProject(
     'say "Short", instant\nshowButton "Count"\nlet xs = (1..=5000).toList()\nsay "Long", instant\nshowButton "Shrink"\nxs = [1]\nsay "Short again", instant\nshowButton "Done"\nexit',
@@ -347,7 +463,6 @@ test("a session whose state this browser cannot write keeps its earlier point fo
     host.update(pressed.session);
   };
   await until(async () => (await keptState()) !== null, "the session was not kept");
-  const earlier = await keptState();
 
   // V8 cannot enumerate the keys of a list of about 134 million elements, nor write a state as JSON longer than a text
   // can be; a list of 5,000 stands for such a list.
@@ -391,19 +506,18 @@ test("a session whose state this browser cannot write keeps its earlier point fo
     await assert.rejects(host.exportSession(), (error: unknown) => error === refusal, refusal.name);
     refused.restore();
   }
+  // The point kept before would go on from before the list as if it were now, so it goes, and a notice says so.
+  await until(async () => (await keptState()) === null, "the earlier kept point still stands in");
   await until(
     () => host.notices.value.some((notice) => notice.key === "session-not-kept"),
-    "no notice says that a reload goes back",
+    "no notice says that a reload would lose the session",
   );
-  assert.deepEqual(await keptState(), earlier);
 
   // Once the state can be written again, it is kept anew and the notice goes.
   press();
   assert.equal(said(host.session.value).at(-1), "Short again");
-  await until(
-    () => !host.notices.value.some((notice) => notice.key === "session-not-kept"),
-    "the session was not kept again",
-  );
+  await until(async () => (await keptState()) !== null, "the session was not kept again");
+  assert.ok(!host.notices.value.some((notice) => notice.key === "session-not-kept"));
   context.mock.restoreAll();
   const stored = (await keptState())!;
   assert.equal(stored.events.length, host.session.value!.events.length);
@@ -435,7 +549,7 @@ async function keptReloads(context: TestContext, plan: InstructionPlan) {
       into?: ReturnType<typeof browser>;
       from?: typeof kept;
       shown?: InstructionPlan;
-      store?: SavedDataStore;
+      store?: KeptSessionStore & KeptImportStore;
       prepared?: (bridge: PlayerBridge) => void;
     } = {},
   ) => {
@@ -448,9 +562,10 @@ async function keptReloads(context: TestContext, plan: InstructionPlan) {
       snapshotJson: JSON.stringify(stateJson),
       eventsFrom: 0,
       eventsJson: from.events.map((event) => JSON.stringify(event)),
-      values: { rows: [], changed: [], at: into.kept.placeSeen(SCOPE) },
     });
-    const reading = store === into.kept ? into : { ...into, ...importStorage(SCOPE, store) };
+    // Another store reads through session imports of its own, over the same browser's values.
+    const reading =
+      store === into.kept ? into : { ...into, ...importStorage(SCOPE, store, into.storage) };
     const host = await page(context, reading, shown, prepared);
     const offered = [host.activation.value, host.outdatedSession.value];
     close(host);
@@ -495,9 +610,10 @@ test("Start says why a kept session cannot continue only when its kept save name
   // Another script and storage that cannot be read name no other revision.
   const changed = compilePlayerProject('showButton "Later"\nexit').plan!;
   assert.deepEqual(await reload(() => {}, { shown: changed }), ["start", null]);
-  const unreadable: SavedDataStore = {
+  const unreadable: KeptSessionStore & KeptImportStore = {
     ...at.kept,
-    session: () => Promise.reject(new Error("The storage cannot be read.")),
+    // The normal room's reader observes the record in one transaction, refused here.
+    observe: async () => ({ record: "refused", stage: "refused", session: "refused" }),
   };
   assert.deepEqual(await reload((_, save) => older(save), { store: unreadable }), ["start", null]);
 
@@ -614,16 +730,16 @@ test("a review being imported cannot be discarded: the composable refuses, and t
   const host = await page(context, at, SAVED_PHOTO);
   const read = await readForImport(host, session);
   const review = await host.reviewSessionImport(read);
-  // The import holds before its transaction, which checks the session read for it.
+  // The import holds at its stage, before its commit checks the session read for it at the switch.
   let finish!: () => void;
   let reached!: () => void;
   const gate = new Promise<void>((resolve) => (finish = resolve));
   const arrived = new Promise<void>((resolve) => (reached = resolve));
-  const { replaceScope } = at.kept;
-  context.mock.method(at.kept, "replaceScope", async (...args: Parameters<typeof replaceScope>) => {
+  const stage = at.kept.stage.bind(at.kept);
+  context.mock.method(at.kept, "stage", async (...args: Parameters<typeof stage>) => {
     reached();
     await gate;
-    await replaceScope(...args);
+    await stage(...args);
   });
   const done = host.importSession(review).catch((error: unknown) => error);
   await arrived;

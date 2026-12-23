@@ -125,6 +125,7 @@ const SESSIONS = {
           "exit",
         ].join("\n"),
         {
+          persistentScriptStorage: true,
           scriptStorage: [{ key: "private", value: "private-value-never-said" }],
         },
       );

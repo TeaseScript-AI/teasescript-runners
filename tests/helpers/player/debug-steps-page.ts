@@ -79,7 +79,6 @@ interface StepsHost {
     readonly owner: { back(point: number): void; readonly holds: Readonly<Ref<boolean>> };
   };
   resolveRandomDraw(drawId: number, outcome: "natural"): Promise<{ readonly kind: string } | null>;
-  readSavedData(options: { readonly asNow: true }): Promise<readonly unknown[]>;
   readonly rooms: {
     readonly current: Readonly<Ref<"normal" | "debug">>;
     reloadDebug(): Promise<void>;
@@ -275,7 +274,7 @@ export function stores(loading: () => Promise<void> = async () => {}) {
       held = { reached: reached.resolve, released: released.promise };
       return reached.promise.then(() => released.resolve);
     },
-    // The script's own values and its kept sessions, in one store, through which it imports.
+    // The script's own values, in a browser's local storage, its kept sessions, and the session imports over both.
     scriptStorage: own.provider,
     keptSessions: own.kept,
     sessionImports: own.sessionImports,

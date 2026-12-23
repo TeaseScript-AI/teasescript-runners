@@ -170,8 +170,8 @@ returns the same snapshot, events, random state, and checkpoint with or without 
   the same way; arguments,
   supplied and defaulted parameters, and returns; loop sources and loop variables; intermediate values the compiled
   code keeps; accepted answers and button timeouts, only on settlement, so refused and repeated reports record
-  nothing; loads, with whether the key was stored and whether a default ran; storage writes, and a
-  debugging tool's storage edits, which have no causes; random draws, with operation, choices, range, draw numbers, generator state before and
+  nothing; loads, with whether the key was stored and whether a default ran; storage writes, a persistent one once the
+  host reports it stored, and a debugging tool's storage edits, which have no causes; random draws, with operation, choices, range, draw numbers, generator state before and
   after, and whether the host chose the outcome (one record for all draws of a shuffle); the text of each `${...}`;
   each `say` message, by its event sequence; each change of a message's text, as the output record of its update event;
   and Stage image changes.

@@ -155,6 +155,7 @@ export class World {
         seed: 20_261_221,
         wallClockMs: this.startedAt,
         scriptStorage: this.storage,
+        persistentScriptStorage: true,
         // Reading takes a player time, but none of it decides which code runs.
         baseDelayMs: 0,
         delayPerWordMs: 0,
@@ -299,7 +300,7 @@ export class World {
       this.stop = { kind: "ask", action };
       return null;
     }
-    if (action.kind === "fileStore" || action.kind === "lock") {
+    if (action.kind === "storageWrite" || action.kind === "fileStore" || action.kind === "lock") {
       const payload = hostAnswer(action);
       if (payload === null) throw new Error(`The autoplayer cannot answer a ${action.kind}.`);
       const { actionId, kind: actionKind } = action;
@@ -366,9 +367,10 @@ function playedTo({ backgroundActions }: Moment, nowMs: number): object[] {
   });
 }
 
-type HostAction = Extract<Action, { readonly kind: "fileStore" | "lock" }>;
+type HostAction = Extract<Action, { readonly kind: "storageWrite" | "fileStore" | "lock" }>;
 
 function hostAnswer(action: HostAction): object | null {
+  if (action.kind === "storageWrite") return { kind: "stored" };
   if (action.kind === "lock") return HOST.lockAnswer(action);
   if (action.operation === "store")
     return { kind: "stored", references: action.files.map(() => HOST.freshReference("file")) };

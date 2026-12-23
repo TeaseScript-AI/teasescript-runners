@@ -12,6 +12,7 @@ import type {
   CaptureActionOf,
   FileStoreActionOf,
   LockActionOf,
+  StorageWriteActionOf,
 } from "../../src/playback.js";
 import {
   actionAwaitsHost,
@@ -481,9 +482,8 @@ function nextMediaEventMs(media: MediaCore): number | null {
 }
 
 /**
- * Whether time cannot advance before the host answers: scene time is behind the observed time, held at a Debug
- * statement stop or a random draw, the foreground action waits for the host alone (`actionAwaitsHost`), or the session
- * is paused at a random draw.
+ * Whether time cannot advance before the host answers: catch-up holds for a queued block behind a host step, the
+ * foreground action waits for the host alone (`actionAwaitsHost`), or the session is paused at a random draw.
  */
 export function playerRuntimeAwaitsHost(
   state: Pick<
@@ -498,10 +498,6 @@ export function playerRuntimeAwaitsHost(
     (pending !== null && actionAwaitsHost(pending))
   );
 }
-
-/** Whether `session` has nothing more to play; one paused at its first draw is `ready` and has. */
-export const hasEnded = ({ state }: { readonly state: Pick<PlayerRunnerView, "status"> }) =>
-  state.status === "halted" || state.status === "failed";
 
 /**
  * Whether the session waits for the player or for time, and for nothing else: the states at which Debug's rewind admits
@@ -600,6 +596,14 @@ export function playerRuntimeMedia(state: PlayerCriticalState): {
   readonly media: readonly MediaPlaybackProjection[];
 } {
   return Object.freeze({ stage: state.stage, media: state.media });
+}
+
+/** The `save`/`delete` waiting for the host to persist it, if any. */
+export function pendingPlayerRuntimeStorageWrite(
+  state: PlayerCriticalState,
+): StorageWriteActionOf<object> | null {
+  const foreground = state.foregroundAction;
+  return foreground?.kind === "storageWrite" ? foreground : null;
 }
 
 /** The runtime event sequence of a transcript entry this adapter appended, or `null` for any other entry ID. */
@@ -1067,6 +1071,7 @@ export type PlayerDebugWaitKind =
   | "import"
   | "pacing"
   | "media"
+  | "save"
   | "photo"
   | "file"
   | "lock"
@@ -1160,6 +1165,8 @@ function debugWaitKind(
       return "pacing";
     case "mediaPlayback":
       return "media";
+    case "storageWrite":
+      return "save";
     case "capture":
       return "photo";
     case "fileStore":

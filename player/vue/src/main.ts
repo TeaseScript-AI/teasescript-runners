@@ -4,11 +4,11 @@ import { openEngineWorker } from "../../engine-bridge/browser-client.js";
 import { openRecoveryWorker } from "../../debug/recovery-worker/recovery-client.js";
 import { openIndexedDbMediaRepository } from "../../media/indexeddb-media-repository.js";
 import {
+  browserScriptStorage,
   memoryKeptRoomStore,
   memoryKeptSessionStore,
   openIndexedDbKeptRoomStore,
   openIndexedDbKeptSessionStore,
-  pageOnlyKeptSessionStore,
 } from "../../persistence/kept-sessions.js";
 import { browserSavedData } from "../../persistence/saved-data.js";
 import { PageRecorder } from "../../persistence/debug-recording/page-recorder.js";
@@ -92,9 +92,9 @@ if (hosted instanceof Error) {
   };
 }
 // The page's own stores, or the parent's: durable captured and chosen media, which stays session media when IndexedDB
-// is unavailable, and kept sessions with the saved values, which outlive a reload and a closed browser; without it,
-// sessions last as long as the page and no value is saved. A hosted frame's Debug room is its parent's, also where the
-// parent could not be reached (#6097). The page's databases open together (#7694).
+// is unavailable, and kept sessions, which outlive a reload and a closed browser, or last as long as the page without it.
+// A hosted frame's Debug room is its parent's, also where the parent could not be reached: the store of its own from
+// before #6097 is opened only by a frame no parent hosts. The page's databases open together (#7694).
 const [stores, debugRooms] = await Promise.all([
   parent === null ? ownStores() : ({ hosted: true, ...parent } as const),
   hosted === null
@@ -104,17 +104,25 @@ const [stores, debugRooms] = await Promise.all([
 async function ownStores() {
   const [capturedMedia, keptSessions] = await Promise.all([
     openIndexedDbMediaRepository().catch(() => null),
-    openIndexedDbKeptSessionStore().catch(() => pageOnlyKeptSessionStore()),
+    openIndexedDbKeptSessionStore().catch(() => memoryKeptSessionStore()),
   ]);
   return { hosted: false, capturedMedia, keptSessions } as const;
 }
 const capturedMediaRepository = stores.capturedMedia;
 // A hosted Playroom takes input only on its parent's grant, from before its shell mounts.
 const input = stores.hosted ? parentInput(stores.input) : undefined;
-// The normal room's keep, which the preview's is too, as its Continue reads it. The direct Debug room's names no release
-// (#6334).
-if (!stores.hosted && packageId !== null && (room === "normal" || developmentPreview))
-  keptRelease = () => offeredRelease(stores.keptSessions, host.storageScope);
+// The direct page's script storage, with the session imports of its kept sessions.
+const directStorage =
+  stores.hosted || packageId === null
+    ? null
+    : browserScriptStorage(browserStorage(), host.storageScope, stores.keptSessions);
+// The normal room's keep, which the preview's is too, as its Continue reads it: an import's stage the values selected
+// while its finish is owed included (`offeredRelease`). The direct Debug room's names no release (#6334).
+if (directStorage !== null && (room === "normal" || developmentPreview)) {
+  const { sessionImports } = directStorage;
+  keptRelease = async () =>
+    offeredRelease(await sessionImports.observe(host.storageScope, "offer"));
+}
 const app = developmentPreview
   ? createApp((await import("./development/DevelopmentPreview.vue")).default, {
       bridge,
@@ -170,13 +178,9 @@ const app = developmentPreview
           ...(packageId === null
             ? {}
             : {
-                // A hosted Playroom imports nothing, as its parent owns the saved data.
-                ...(stores.hosted
-                  ? { scriptStorage: stores.scriptStorage }
-                  : {
-                      scriptStorage: stores.keptSessions.values(host.storageScope),
-                      sessionImports: stores.keptSessions,
-                    }),
+                // Its whole-values replacements go through the session imports of the kept sessions; a hosted Playroom
+                // makes none, as its parent owns them.
+                ...(stores.hosted ? { scriptStorage: stores.scriptStorage } : directStorage!),
                 capabilities: { camera: true },
               }),
         });

@@ -463,6 +463,12 @@ const asReview =
     ];
   };
 
+/** Two files that hold the numbers of a snapshot, a save and a browser store. */
+const FORMATS_AT = (snapshot, save, database) => ({
+  "src/format.ts": `export const SNAPSHOT_FORMAT = "s";\nexport const SNAPSHOT_VERSION = ${snapshot};\nexport const SAVE_VERSION = ${save};\n`,
+  "player/kept.ts": `const DATABASE_VERSION = ${database};\n`,
+});
+
 const REFUSALS = [
   [
     "a change whose body has no Rounds line",
@@ -490,7 +496,7 @@ const REFUSALS = [
       git(repo.work, "commit", "-q", "-am", "Another contract");
       git(repo.work, "push", "-q", "origin", "main");
     },
-    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18$/mu,
+    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
   ],
   [
     "a stacked change that moves the engine interface number back below the one it builds on (#6019)",
@@ -515,7 +521,30 @@ const REFUSALS = [
       for (const comment of repo.forge.comments)
         comment.body = comment.body.replaceAll(before, head);
     },
-    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18$/mu,
+    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
+  ],
+  [
+    "a change that moves two of a file's formats and a store's own number to those main took since its base (#8139)",
+    { start: FORMATS_AT(99, 9, 2), extra: FORMATS_AT(100, 10, 3) },
+    (repo) => {
+      for (const [path, text] of Object.entries(FORMATS_AT(100, 10, 3)))
+        writeFileSync(join(repo.work, path), text);
+      git(repo.work, "commit", "-q", "-am", "Another contract");
+      git(repo.work, "push", "-q", "origin", "main");
+      // (settings that change what `git grep` prints)
+      for (const [setting, value] of [
+        ["grep.lineNumber", "true"],
+        ["grep.column", "true"],
+        ["color.ui", "always"],
+      ])
+        git(repo.work, "config", setting, value);
+    },
+    new RegExp(
+      "^#102 moves DATABASE_VERSION from 2 to 3, but main has 3 and it builds on 2: move it to 4 \\(player/kept\\.ts\\)\\n" +
+        "#102 moves SNAPSHOT_VERSION from 99 to 100, .*: move it to 101 \\(src/format\\.ts\\)\\n" +
+        "#102 moves SAVE_VERSION from 9 to 10, .*: move it to 11 \\(src/format\\.ts\\)$",
+      "mu",
+    ),
   ],
   [
     "an approval that names another head",

@@ -523,8 +523,6 @@ const OBSERVATION_USES: readonly string[] = [
   "requestObservation (device) <- player/media/media-device.ts MediaDevice > #armPassEnd > startDeadline:callback [unawaited]",
   // A session export, and a rewind's first Back, observe the live session first (#6744).
   "before <- player/vue/src/session/usePlayerSession.ts usePlayerSession > observeBeforeExport [returned]",
-  // The last keep as the player leaves the room goes behind it in the queue; the session ends without waiting for it.
-  "before <- player/vue/src/session/usePlayerSession.ts usePlayerSession > leaveRoom [unawaited]",
   "observe <- player/vue/src/session/useSessionRewind.ts useSessionRewind > observe [returned]",
 ];
 

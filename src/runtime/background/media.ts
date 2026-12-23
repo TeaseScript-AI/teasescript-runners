@@ -89,7 +89,7 @@ export interface MediaCore {
    * repeat duration used up.
    */
   startCuesPending: boolean;
-  /** Samples of the current segment; the first is the segment's anchor or the last sample before current time. */
+  /** Samples of the current segment, from its anchor or where `pruneMediaPoints` cut them. */
   points: RuntimeMediaPointSnapshot[];
 }
 
@@ -383,8 +383,8 @@ function arrivalTime(
   if (index < 0) return null;
   const after = points[index]!;
   if (index === 0 && after.progressMs === 0) return after.atMs;
-  // A pruned first sample that already covers the progress lies in the crossing's whole millisecond: an earlier
-  // millisecond would have made the arrival due before the samples before it were pruned.
+  // A first sample that already covers the progress, as a save from before #5009 can hold, lies in the crossing's
+  // whole millisecond: an earlier one would have made the arrival due before the samples before it were pruned.
   if (index === 0) return Math.ceil(after.atMs);
   return crossingDueMs(points[index - 1]!, after, progressMs);
 }
@@ -409,6 +409,19 @@ export function crossingDueMs(
 }
 
 /**
+ * Where the samples show playback reaching `progressMs`: the index of the first sample there and the crossing's due
+ * time; `null` where they do not hold the sample before it.
+ */
+function crossingIn(
+  points: readonly RuntimeMediaPointSnapshot[],
+  progressMs: number,
+): { readonly index: number; readonly dueAtMs: number } | null {
+  const index = points.findIndex((point) => point.progressMs >= progressMs);
+  if (index <= 0) return null;
+  return { index, dueAtMs: crossingDueMs(points[index - 1]!, points[index]!, progressMs) };
+}
+
+/**
  * Scene time at which reported playback proceeded beyond `progressMs`: the right edge of a stall at that progress, or
  * the arrival time when playback passed it without stopping; `null` if not yet.
  */
@@ -430,15 +443,24 @@ function departureTime(
  * extrapolated.
  */
 function progressAt(points: readonly RuntimeMediaPointSnapshot[], atMs: number): number {
-  let index = -1;
-  for (let candidate = 0; candidate < points.length; candidate += 1) {
-    if (points[candidate]!.atMs <= atMs) index = candidate;
-  }
+  const index = points.findLastIndex((point) => point.atMs <= atMs);
   if (index < 0) return Math.round(points[0]?.progressMs ?? 0);
   const before = points[index]!;
   const after = points[index + 1];
   if (after === undefined) return Math.round(before.progressMs);
   return interpolateRoundMs(before.atMs, before.progressMs, after.atMs, after.progressMs, atMs);
+}
+
+/** Whether playback reported at scene time `atMs` has not yet gone beyond `progressMs`. */
+function standsAt(
+  points: readonly RuntimeMediaPointSnapshot[],
+  progressMs: number,
+  atMs: number,
+): boolean {
+  const index = points.findLastIndex((point) => point.atMs <= atMs);
+  const before = points[index];
+  if (before === undefined || before.progressMs > progressMs) return false;
+  return before.atMs === atMs || (points[index + 1]?.progressMs ?? progressMs) <= progressMs;
 }
 
 /**
@@ -709,13 +731,17 @@ function departsNext(media: MediaCore): boolean {
 }
 
 /**
- * Segment progress at scene time `atMs`, never beyond the next uncommitted event: playback stands at pending start
- * cues until they depart, and an arrival due by then is reached exactly, so reads and segment changes agree with the
- * arrival's due time; other progress is in whole milliseconds.
+ * Segment progress at scene time `atMs`: exactly the last event's at its own time, where its cues read it (#5009), and
+ * while playback stands there; exactly an arrival's once it is due; the start's while its cues are pending; otherwise
+ * rounded to whole milliseconds and held between the committed progress and the next arrival.
  */
 function progressBefore(media: MediaCore, atMs: number): number {
   if (media.state !== "running" || !media.loaded || departsNext(media))
     return media.committedProgressMs;
+  if (crossingIn(media.points, media.committedProgressMs)?.dueAtMs === atMs)
+    return media.committedProgressMs;
+  // An event's progress can be fractional, as after a pass of a measured length: rounding would carry a stall past it.
+  if (standsAt(media.points, media.committedProgressMs, atMs)) return media.committedProgressMs;
   const arrival = nextArrival(media);
   const dueAtMs = arrivalTime(media.points, arrival.progressMs);
   if (dueAtMs !== null && dueAtMs <= atMs) return arrival.progressMs;
@@ -839,13 +865,22 @@ export function undisturbedEndMs(media: MediaCore, fromMs: number, untilMs: numb
   return low;
 }
 
-/** Keeps only the last sample at or before `atMs` and the later ones; earlier samples are no longer needed. */
+/**
+ * Drops the samples no read or event from `atMs` on needs: those before the last one at or before `atMs`; while a
+ * crossing's event has its time still to come, or now, only those before the sample ahead of that crossing.
+ */
 export function pruneMediaPoints(media: MediaCore, atMs: number): void {
   let keepFrom = 0;
   for (let index = 1; index < media.points.length; index += 1) {
     if (media.points[index]!.atMs <= atMs) keepFrom = index;
   }
-  if (keepFrom > 0) media.points.splice(0, keepFrom);
+  if (keepFrom === 0) return;
+  for (const progressMs of [media.committedProgressMs, nextArrival(media).progressMs]) {
+    const crossing = crossingIn(media.points, progressMs);
+    if (crossing !== null && crossing.dueAtMs >= atMs)
+      keepFrom = Math.min(keepFrom, crossing.index - 1);
+  }
+  media.points.splice(0, keepFrom);
 }
 
 /**

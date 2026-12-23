@@ -36,7 +36,10 @@
 // - `route`, with an entry per mode by its name, each an answer: `outcome` `plan` or `errors`, with
 //   `diagnostics` (`severity`, `code`, `message`, `at` its file:line:column, `text` its span's source) and, for a plan,
 //   `checks` (`planCheckList`'s entries); or `refused`, with `refusal` (`what`, the route's sentence, `at`, `text`,
-//   `limit`, `because`); or `threw`, with `error`, the class and message of anything else thrown. An answer with errors
+//   `limit`, `because`) and `shown`, the diagnostics a creator reads beside that refusal's own `TSC014` (`[]` for
+//   none), from the same compile without the probe's backend: those found before the type analysis, such as `TSV055`;
+//   an error of the analysis itself is in neither, as the refusal ended it (#7834, #7989);
+//   or `threw`, with `error`, the class and message of anything else thrown. An answer with errors
 //   in its diagnostics is `errors` whether or not a plan came with them. `because` is why, read in that mode:
 //   `(the syntax screen)` for a refusal of the route's syntax screen, else its held gate's reason as the listed run and
 //   `refusal-count.mjs --gates` read it (`refusalPlaces`: `(none named)` where the gate names none), or `(no reason
@@ -166,8 +169,19 @@ export async function probeRoute({
     const inputs = each.inputs ?? domainList ?? [{}];
     const compileOptions = compileOptionsFor(each, inputs, globals, workLimit);
 
-    // An answer, and the plan it gives where its outcome is `plan`.
-    const answerOf = (compile, reasons) => {
+    const listed = (diagnostics) =>
+      diagnostics.map((d) => {
+        const source = sourceOf(each.files, d.path);
+        return {
+          severity: d.severity,
+          code: d.code,
+          message: d.message,
+          at: place(d.path, source, d.span?.start?.offset),
+          text: d.span ? (source?.slice(d.span.start.offset, d.span.end.offset) ?? null) : null,
+        };
+      });
+    // An answer, and the plan it gives where its outcome is `plan`; `beside` a refusal's `shown`.
+    const answerOf = (compile, reasons, beside) => {
       let compiled;
       try {
         compiled = compile();
@@ -185,22 +199,14 @@ export async function probeRoute({
                 limit: error.limit,
                 ...(reason === undefined ? {} : { because: reason }),
               },
+              shown: listed(beside()),
             },
             null,
           ];
         }
         return [{ outcome: "threw", error: `${error?.name}: ${error?.message}` }, null];
       }
-      const diagnostics = compiled.diagnostics.map((d) => {
-        const source = sourceOf(each.files, d.path);
-        return {
-          severity: d.severity,
-          code: d.code,
-          message: d.message,
-          at: place(d.path, source, d.span?.start?.offset),
-          text: d.span ? (source?.slice(d.span.start.offset, d.span.end.offset) ?? null) : null,
-        };
-      });
+      const diagnostics = listed(compiled.diagnostics);
       if (compiled.plan === null || diagnostics.some((d) => d.severity === "error"))
         return [{ outcome: "errors", diagnostics }, null];
       return [
@@ -233,7 +239,7 @@ export async function probeRoute({
     const played = async ([answer, plan]) =>
       play === null || plan === null ? answer : { ...answer, runs: await runsOf(plan) };
 
-    // (the first mode's diagnostics, for --at's line; none where it refused or threw)
+    // (the first mode's diagnostics, a refusal's `shown` among them, for --at's line; none where it threw)
     let shown = null;
     const route = {};
     for (const mode of HELD_MODES) {
@@ -261,6 +267,13 @@ export async function probeRoute({
             return compiled;
           }),
         reasons,
+        () =>
+          mode.run(() => {
+            const { diagnostics } = compileProjectWithBackend(each.files, compileOptions);
+            const beside = diagnostics.filter((d) => d.code !== "TSC014");
+            if (mode === HELD_MODES[0]) shown = beside;
+            return beside;
+          }),
       );
       const withItems =
         at === undefined ? answer : { ...answer, items: mode.run(() => itemsAt(request)) };

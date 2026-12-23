@@ -390,6 +390,119 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
   }
 });
 
+test("submit --baseline --computed compares the base's full store with the head's: no head seed, each area job reading both and storing nothing, the set alone at background; a store that is not full, or an option that stores or caps, is refused before it queues anything; rerun-shard reads both stores again", () => {
+  const bin = mkdtempSync(join(tmpdir(), "compiler-replay-computed-"));
+  try {
+    standInQueue(bin);
+    const head = headCommit();
+    // (a base of other listed inputs, whatever this checkout's history holds)
+    const git = (args, input) =>
+      spawnSync("git", ["-C", ROOT, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        encoding: "utf8",
+        input,
+        env: { ...process.env, GIT_INDEX_FILE: join(bin, "index") },
+      }).stdout.trim();
+    git(["read-tree", head]);
+    const angle = git(["show", `${head}:src/angle.ts`]);
+    const blob = git(["hash-object", "-w", "--stdin"], `${angle}\n// another input\n`);
+    git(["update-index", "--cacheinfo", `100644,${blob},src/angle.ts`]);
+    const base = git(["commit-tree", git(["write-tree"]), "-m", "a base of other inputs"]);
+    // (as sx-fill baseline-status: 0 where the commit's full store is complete, here every commit's but NONE's)
+    writeFileSync(
+      join(bin, "sx-fill"),
+      '#!/bin/sh\n[ "$2" != "$NONE" ] && [ $# = 2 ] && exit 0\necho "complete, capped at 256"; exit 1\n',
+    );
+    chmodSync(join(bin, "sx-fill"), 0o755);
+    const step = (none, ...args) =>
+      spawnSync(process.execPath, [tool, ...args, "--owner", "o"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CASES_JSON: CASES_FILE,
+          HOME: bin,
+          NONE: none,
+          PATH: `${bin}:${process.env.PATH}`,
+          SX_FILL: join(bin, "sx-fill"),
+        },
+      });
+    const from = (start, none, ...given) =>
+      step(none, "submit", start, head, "--campaign", "c", "--baseline", "--computed", ...given);
+    const submit = (none, ...given) => from(base, none, ...given);
+    for (const [none, given, why] of [
+      [
+        base,
+        [],
+        `no full store of the base is confirmed (exit 1 of sx-fill baseline-status: complete, capped`,
+      ],
+      [head, [], `no full store of the head is confirmed (exit 1 of`],
+      ["", ["--store"], "--computed compares two full stores"],
+      ["", ["--capped"], "--computed compares two full stores"],
+    ]) {
+      const run = submit(none, ...given);
+      assert.equal(run.status, 2, run.stdout);
+      assert.ok(run.stderr.includes(why), run.stderr);
+    }
+    // (two commits whose stores share a folder: a worker holds one of them at a time, so a dry plan is refused too)
+    const shared = from(head, "", "--dry");
+    assert.equal(shared.status, 2, shared.stdout);
+    assert.match(shared.stderr, /are one folder on a worker/u);
+    assert.equal(existsSync(join(bin, "calls.jsonl")), false);
+    const dry = submit("", "--dry");
+    assert.equal(dry.status, 0, dry.stderr);
+    const [baseSrc, headSrc] = [base, head].map((commit) => baselineNameOf(commit));
+    assert.equal(
+      dry.stdout.split("\n")[0],
+      `areas: two finished stores compared, base ${baseSrc}, head ${headSrc}`,
+    );
+    const queued = dryJobs(dry.stdout);
+    // (the daily run plans before its head's store is filled: a dry run plans all the same, and says what it would refuse)
+    const early = submit(head, "--dry");
+    assert.equal(early.status, 0, early.stderr);
+    assert.match(early.stderr, /^refused without --dry: no full store of the head is confirmed/mu);
+    assert.deepEqual(dryJobs(early.stdout), queued);
+    const of = (args, option) => args[args.indexOf(option) + 1];
+    const [plan, ...jobs] = queued;
+    assert.equal(of(plan, "--campaign"), "c-plan");
+    const [areas, set] = ["c-areas", "c-set"].map((campaign) =>
+      jobs.filter((args) => of(args, "--campaign") === campaign),
+    );
+    // (as many area jobs as the plan it queues has shards)
+    const planned = [...plan.at(-1).matchAll(/ --area \w+=(\d+)/gu)].map(([, n]) => Number(n));
+    assert.equal(planned.length, areasOf(ROOT).length);
+    assert.equal(
+      areas.length,
+      planned.reduce((a, b) => a + b),
+    );
+    assert.equal(jobs.length, areas.length + set.length);
+    for (const args of set) assert.equal(of(args, "--priority"), "background");
+    for (const args of [plan, ...areas]) assert.ok(!args.includes("--priority"), args.join(" "));
+    for (const args of areas) {
+      const name = of(args, "--name").replace(/-\d+of\d+$/u, "");
+      const stores = `--baseline "$HOME/work/baselines/${baseSrc}/${name}" --computed "$HOME/work/baselines/${headSrc}/${name}"`;
+      assert.ok(args.at(-1).includes(stores), args.at(-1));
+      assert.match(args.at(-1), / --full-sizes /u);
+      assert.doesNotMatch(args.at(-1), /head-store|head-seed/u);
+      assert.equal(of(args, "--needs-baseline"), base);
+    }
+    // (a job of it that a worker lost)
+    const [lost] = areas;
+    const script = lost.at(-1).replaceAll("<plan id>", "11111111111111");
+    write(join(bin, "jobs", "results", "o", "c-areas", jobId("a", 5), "meta.json"), [
+      ran(of(lost, "--name"), {
+        ...killed,
+        commits: { head },
+        in_result: { plan: "11111111111111" },
+        command: ["bash", "-c", script],
+      }),
+    ]);
+    const rerun = step("", "rerun-shard", "c", base, head, jobId("a", 5), "--baseline", "--dry");
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.equal(JSON.parse(rerun.stdout).at(-2), `: replaces ${jobId("a", 5)}; ${script}`);
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test("submit --store, the landing replay, queues every job at the queue's level landing; --priority keeps its meaning beside it", () => {
   const home = mkdtempSync(join(tmpdir(), "compiler-replay-landing-"));
   try {

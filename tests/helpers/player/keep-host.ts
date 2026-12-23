@@ -9,12 +9,15 @@ import { after, before, type TestContext } from "node:test";
 import { effectScope, type Ref } from "vue";
 import {
   memoryKeptSessionStore,
+  keepsImports,
+  sessionImports,
+  type KeptImportStore,
   type KeptRoomStore,
   type KeptSessionStore,
   type KeptSessionUpdate,
-  type SavedDataStore,
   type SessionImports,
 } from "../../../player/persistence/kept-sessions.js";
+import { headGenerations } from "./import-storage.js";
 import type { PlayerRuntimeSessionOptions } from "../../../player/runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../../player/runtime/runtime-view.js";
 import { compilePlayerProject } from "../../../player/runtime/compile-project.js";
@@ -25,13 +28,13 @@ import type { SavedDataHost } from "../../../player/persistence/saved-data.js";
 import type { StorageBundle } from "../../../player/persistence/storage-transfer.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
-import type { InstructionPlan, SerializableRuntimeValue } from "../../../src/index.js";
+import type { InstructionPlan } from "../../../src/index.js";
 import { FakeMediaRepository } from "./media/fake-media-repository.js";
 import type { SessionRead } from "./transfer-read.js";
 import type { SessionTransfer } from "../../../player/persistence/session-transfer.js";
 import { loadPlayerModule } from "../player-modules.js";
 import { loadHostFacade } from "./host-sessions.js";
-import { inProcessBackend } from "./worker-topology.js";
+import { inProcessBackend, withinHostTime } from "./worker-topology.js";
 
 // What Start leaves out of its own frame (#1707): the zone the browser names is captured early. Start and Continue
 // still record the zone and clock as they are at the click, and the stored bytes and saves stay as they were.
@@ -76,14 +79,6 @@ export interface KeepHost {
   readonly imageCapture: { choose(reference: string): boolean; answer(input: "button"): Intent };
   readonly inputSection: unknown;
   readSavedData(): Promise<readonly { readonly key: string }[]>;
-  editSavedData(edit: {
-    readonly key: string;
-    readonly value: SerializableRuntimeValue;
-    readonly expected: SerializableRuntimeValue | undefined;
-  }): Promise<{ readonly kind: string; readonly message?: string }>;
-  clearScriptStorage(): Promise<string>;
-  clearEndsSession(): Promise<boolean>;
-  leaveRoom(): Promise<void>;
   reviewSavedDataImport(bundle: StorageBundle): Promise<SavedDataReview>;
   importSavedData(review: SavedDataReview, chosen: ReadonlySet<string>): Promise<void>;
 }
@@ -109,7 +104,7 @@ let usePlayerSession: (options: {
 export let browserSavedData: (
   storage: Storage,
   repository: FakeMediaRepository,
-  store: SavedDataStore,
+  keptSessions: KeptSessionStore | undefined,
   locks: CapturedMediaLocks,
 ) => SavedDataHost;
 
@@ -174,22 +169,37 @@ export const SCOPE = "development-package:keep";
 
 /** One browser's kept sessions, recording every publication of a session, of which the first `failing` are refused. */
 export function browser() {
+  const provider: ScriptStorageProvider = {
+    scope: SCOPE,
+    load: async () => [],
+    write: async () => {},
+    replace: async () => {},
+    clear: async () => {},
+  };
   const inner = memoryKeptSessionStore();
-  const provider: ScriptStorageProvider = inner.values(SCOPE);
   const published: KeptSessionUpdate[] = [];
   const state = { failing: 0 };
-  const kept: SavedDataStore = {
+  const kept: KeptSessionStore & KeptImportStore = {
     ...inner,
-    async publish(scope, update) {
+    async publish(scope, update, base) {
       published.push(update);
       if (state.failing > 0) {
         state.failing -= 1;
         throw new DOMException("The storage is full.", "QuotaExceededError");
       }
-      return inner.publish(scope, update);
+      return inner.publish(scope, update, base);
     },
   };
-  return { provider, repository: new FakeMediaRepository(), kept, published, state };
+  // The values' generations for session imports, which a page makes over its kept sessions; the values, as the
+  // provider's, are not kept.
+  return {
+    provider,
+    repository: new FakeMediaRepository(),
+    kept,
+    published,
+    state,
+    generations: headGenerations(),
+  };
 }
 
 /**
@@ -283,7 +293,7 @@ export async function mount(
         ? {}
         : { capturedMedia: { repository: at.repository } }),
       keptSessions: at.kept,
-      sessionImports: at.kept,
+      ...(keepsImports(at.kept) && { sessionImports: sessionImports(at.kept, at.generations) }),
       ...(at.rooms === undefined ? {} : { debugRooms: at.rooms }),
       ...(at.savedData === undefined ? {} : { savedData: at.savedData }),
       ...(room === undefined ? {} : { room }),
@@ -299,10 +309,11 @@ export async function mount(
 /** Lets the tasks queued so far run, such as what an activation prepares. */
 export const tasks = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+/** Waits until `condition` holds, which it does in every test that passes; else fails with `message`. */
 export async function until(condition: () => boolean, message: string) {
-  const deadline = Date.now() + 2_000;
+  const within = withinHostTime();
   while (!condition()) {
-    assert.ok(Date.now() < deadline, message);
+    assert.ok(within(), message);
     await tasks();
   }
 }

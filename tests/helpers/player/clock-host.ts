@@ -255,6 +255,9 @@ export async function mount(context: TestContext, source?: string, delayMs?: num
   const provider: ScriptStorageProvider = {
     scope: "development-package:clock-work",
     load: async () => [],
+    write: async () => {},
+    replace: async () => {},
+    clear: async () => {},
   };
   const scope = effectScope();
   const transport =

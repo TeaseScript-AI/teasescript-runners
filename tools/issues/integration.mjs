@@ -102,12 +102,11 @@ const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.
 // A failed fetch is tried this often, this long apart: right after a merge the forge can refuse a fetch it takes later.
 const FETCH_TRIES = 3;
 const FETCH_PAUSE_MS = 3000;
-// The numbers a change moves for its own new contract: two changes that move one to the same value merge cleanly,
-// as both write the same line, and `main` would keep one number for two contracts (#6019).
-const COUNTERS = [
-  { path: "src/runtime/entries/abi.ts", name: "RUNTIME_ABI" },
-  { path: "src/compiler/javascript/model.ts", name: "GENERATOR_VERSION" },
-];
+// The numbers a change moves for its own new contract, each stored or exchanged format's by its name: two changes that
+// move one to the same value merge cleanly, as both write the same line, and `main` would keep one number for two
+// contracts (#6019, #8139).
+const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
+const NUMBERED = ["src", "player", "playground"];
 const USAGE = `usage:
   node tools/issues/integration.mjs check LIST [--wait M]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
@@ -455,12 +454,21 @@ async function readChange(ctx, change) {
   return undefined;
 }
 
-/** COUNTERS' `name` in `path` at the commit `rev`, or undefined where the file or the line is not there. */
-function counterAt(ctx, rev, { path, name }) {
-  const shown = ctx.spawn(["show", `${rev}:${path}`]);
-  if (shown.status !== 0) return undefined;
-  const value = new RegExp(`^export const ${name} = (\\d+);$`, "mu").exec(shown.stdout)?.[1];
-  return value === undefined ? undefined : Number(value);
+/** The NUMBERS below NUMBERED at the commit `rev`, each `{ path, name, value }`. */
+function numbersAt(ctx, rev) {
+  // (what a person's Git settings can add to a line, off)
+  const plain = ["--no-line-number", "--no-column", "--no-color"];
+  const args = ["grep", "-zE", ...plain, NUMBERS, rev, "--", ...NUMBERED];
+  const found = ctx.spawn(args);
+  // (1: none)
+  if (found.status !== 0 && found.status !== 1)
+    throw new GitError(`git ${args.join(" ")}: ${(found.stderr ?? "").trim()}`);
+  const line = /^[^:]+:([^\0]+)\0(?:export )?const (\w+) = (\d+);$/gmu;
+  return [...found.stdout.matchAll(line)].map(([, path, name, value]) => ({
+    path,
+    name,
+    value: Number(value),
+  }));
 }
 
 /**
@@ -529,17 +537,22 @@ async function inspect(ctx, changes, main) {
     change.overLimit = stack.refusal === undefined ? roundsOverLimit(data.body, own) : null;
     // (against the change's own base, as build squashes it: a stacked change builds on the number below it)
     const ownBase = stack.base ?? base;
-    for (const counter of COUNTERS) {
-      if (!own.includes(counter.path)) continue;
-      const [from, to, now] = [ownBase, head, main].map((rev) => counterAt(ctx, rev, counter));
-      if (to === from || to === undefined) continue;
-      // a counter only rises: past main's value, and past the one it builds on
+    const numbered = own.some((path) => NUMBERED.some((folder) => path.startsWith(`${folder}/`)));
+    const [before, atHead, onMain] = numbered
+      ? [ownBase, head, main].map((rev) => numbersAt(ctx, rev))
+      : [[], [], []];
+    for (const { path, name, value: to } of atHead) {
+      const [from, now] = [before, onMain].map(
+        (numbers) => numbers.find((each) => each.path === path && each.name === name)?.value,
+      );
+      if (to === from || !own.includes(path)) continue;
+      // a number only rises: past main's value, and past the one it builds on
       if ((now !== undefined && now >= to) || (from !== undefined && to < from))
         refusals.push(
-          `${key} ${from === undefined ? "introduces" : `moves ${counter.name} from ${from} to`} ` +
-            `${from === undefined ? `${counter.name} at ${to}` : to}, but main has ${now ?? "none"}` +
+          `${key} ${from === undefined ? "introduces" : `moves ${name} from ${from} to`} ` +
+            `${from === undefined ? `${name} at ${to}` : to}, but main has ${now ?? "none"}` +
             `${from === undefined ? "" : ` and it builds on ${from}`}: ` +
-            `move it to ${Math.max(now ?? 0, from ?? 0) + 1}`,
+            `move it to ${Math.max(now ?? 0, from ?? 0) + 1} (${path})`,
         );
     }
     for (const path of paths) {

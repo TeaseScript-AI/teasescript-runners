@@ -496,6 +496,7 @@ export const ADMITTED_FOR_GENERATED: ReadonlySet<string> = new Set([
   "answerCapture",
   "answerFileStore",
   "answerLock",
+  "completeStorageWrite",
   "applyStorageEdit",
   "reportMediaLoad",
   "pressPermanentButton",

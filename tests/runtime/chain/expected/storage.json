@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/storage.test.js, after a build","commit":"341cdcb95f1ea911de08c4a9995702c6f6e92499","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/storage.test.js, after a build","commit":"5a2dd5a90ca03eef7932f77780213c12612cf5dd","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "each storage fixture plays as its row states, plainly and saved, restored and forked at every stop": [
 {"source": "fixture:storage", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -12,15 +12,148 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"count","value":0},{"name":"name","value":"none"},{"name":"gone","value":-1}]},
-{"source": "fixture:storage", "fresh": {"seed":7,"scriptStorage":[{"key":"count","value":"many"},{"key":"name","value":"Ada"}]}, "ending": "halted", "operations": [
+{"source": "fixture:storage", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":44,"line":0,"column":44}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Ada","spans":[],"ending":""}]}],"visibleText":"Ada"},"text":"Ada","span":{"start":{"offset":111,"line":3,"column":0},"end":{"offset":128,"line":3,"column":17}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":181,"line":6,"column":0},"end":{"offset":198,"line":6,"column":17}}},
-{"kind":"exit","sequence":4,"span":{"start":{"offset":199,"line":7,"column":0},"end":{"offset":203,"line":7,"column":4}}}
+{"kind":"actionRequested","sequence":1,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":1},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":1},
+"nextActionId": 2,
+"scriptStoragePersistent": true,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"storageWrite","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW014","message":"save could not persist \"count\", so the previous value is kept.","span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"none","spans":[],"ending":""}]}],"visibleText":"none"},"text":"none","span":{"start":{"offset":111,"line":3,"column":0},"end":{"offset":128,"line":3,"column":17}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":5},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"storageWrite","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":7,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW014","message":"delete could not persist \"count\", so the previous value is kept.","span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}},
+{"kind":"actionCompleted","sequence":7,"settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":7,"completedAtMs":0},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":7,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":181,"line":6,"column":0},"end":{"offset":198,"line":6,"column":17}}},
+{"kind":"exit","sequence":9,"span":{"start":{"offset":199,"line":7,"column":0},"end":{"offset":203,"line":7,"column":4}}}
+], "changed": {
+"nextEventSequence": 10,
+"status": "halted"
+}}
+], "variables": [{"name":"count","value":0},{"name":"name","value":"none"},{"name":"gone","value":-1}]},
+{"source": "fixture:storage", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "halted", "operations": [
+{"operation": {"kind":"observeTime","nowMs":0,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":0}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"scriptStoragePersistent": true
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":1},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":1},
+"nextActionId": 2,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"storageWrite","payload":{"kind":"stored"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0},
+"scriptStorage": [{"key":"count","value":1}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"none","spans":[],"ending":""}]}],"visibleText":"none"},"text":"none","span":{"start":{"offset":111,"line":3,"column":0},"end":{"offset":128,"line":3,"column":17}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":4},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
 ], "changed": {
 "nextEventSequence": 5,
+"foregroundAction": {"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":4},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"storageWrite","payload":{"kind":"stored"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0},
+"scriptStorage": [],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":181,"line":6,"column":0},"end":{"offset":198,"line":6,"column":17}}},
+{"kind":"exit","sequence":7,"span":{"start":{"offset":199,"line":7,"column":0},"end":{"offset":203,"line":7,"column":4}}}
+], "changed": {
+"nextEventSequence": 8,
+"status": "halted"
+}},
+{"operation": {"kind":"observeTime","nowMs":400,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":400}, "interrupt": {"action":null,"atMs":null}, "events": [
+], "changed": {
+"currentSessionTimeMs": 400,
+"observedSessionTimeMs": 400
+}}
+], "variables": [{"name":"count","value":0},{"name":"name","value":"none"},{"name":"gone","value":-1}]},
+{"source": "fixture:storage", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"count","value":"many"},{"key":"name","value":"Ada"}]}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":44,"line":0,"column":44}}},
+{"kind":"actionRequested","sequence":2,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":2},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": {"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":2},
+"nextActionId": 2,
+"scriptStorage": [{"key":"count","value":"many"},{"key":"name","value":"Ada"}],
+"scriptStoragePersistent": true,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"storageWrite","payload":{"kind":"stored"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":1,"requestEventSequence":2,"completionEventSequence":3,"completedAtMs":0},
+"scriptStorage": [{"key":"count","value":1},{"key":"name","value":"Ada"}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Ada","spans":[],"ending":""}]}],"visibleText":"Ada"},"text":"Ada","span":{"start":{"offset":111,"line":3,"column":0},"end":{"offset":128,"line":3,"column":17}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":5},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
+], "changed": {
+"nextEventSequence": 6,
+"foregroundAction": {"kind":"storageWrite","actionId":2,"owningInstruction":4,"createdAtMs":0,"key":"count","value":null,"requestEventSequence":5},
+"nextActionId": 3,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"storageWrite","payload":{"kind":"stored"}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0},"span":{"start":{"offset":129,"line":4,"column":0},"end":{"offset":143,"line":4,"column":14}}}
+], "changed": {
+"nextEventSequence": 7,
+"foregroundAction": null,
+"lastSettlement": {"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"count","owningInstruction":4,"requestEventSequence":5,"completionEventSequence":6,"completedAtMs":0},
 "scriptStorage": [{"key":"name","value":"Ada"}],
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":181,"line":6,"column":0},"end":{"offset":198,"line":6,"column":17}}},
+{"kind":"exit","sequence":8,"span":{"start":{"offset":199,"line":7,"column":0},"end":{"offset":203,"line":7,"column":4}}}
+], "changed": {
+"nextEventSequence": 9,
 "status": "halted"
 }}
 ], "variables": [{"name":"count","value":0},{"name":"name","value":"Ada"},{"name":"gone","value":-1}]},
@@ -36,7 +169,7 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"count","value":4},{"name":"name","value":"none"},{"name":"gone","value":-1}]},
-{"source": "fixture:storage-default-waits", "fresh": {"seed":7}, "ending": "halted", "operations": [
+{"source": "fixture:storage-default-waits", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Level?","spans":[],"ending":""}]}],"visibleText":"Level?"},"text":"Level?","span":{"start":{"offset":83,"line":4,"column":43},"end":{"offset":102,"line":4,"column":62}}},
 {"kind":"actionRequested","sequence":2,"action":{"kind":"interaction","interactionKind":"number","actionId":1,"owningInstruction":3,"expectedResult":"number","target":"standardChat","speakerId":null,"ui":{"kind":"number","hint":null,"accessibleName":{"kind":"localizedDefault","key":"number"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},"span":{"start":{"offset":83,"line":4,"column":43},"end":{"offset":102,"line":4,"column":62}}}
@@ -44,6 +177,7 @@
 "nextEventSequence": 3,
 "foregroundAction": {"kind":"interaction","interactionKind":"number","actionId":1,"owningInstruction":3,"expectedResult":"number","target":"standardChat","speakerId":null,"ui":{"kind":"number","hint":null,"accessibleName":{"kind":"localizedDefault","key":"number"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":2},
 "nextActionId": 2,
+"scriptStoragePersistent": true,
 "status": "waiting"
 }},
 {"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"interaction","interactionKind":"number","payload":{"kind":"submittedText","submittedText":"1"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"interaction","interactionKind":"number","settlementKind":"completed","owningInstruction":3,"requestEventSequence":2,"transcriptEventSequence":3,"completionEventSequence":4,"result":1,"transcriptText":"1","ui":{"kind":"number","hint":null,"accessibleName":{"kind":"localizedDefault","key":"number"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
@@ -76,23 +210,56 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":7,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":167,"line":7,"column":0},"end":{"offset":185,"line":7,"column":18}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"5","spans":[],"ending":""}]}],"visibleText":"5"},"text":"5","span":{"start":{"offset":186,"line":8,"column":0},"end":{"offset":204,"line":8,"column":18}}},
-{"kind":"exit","sequence":9,"span":{"start":{"offset":205,"line":9,"column":0},"end":{"offset":209,"line":9,"column":4}}}
+{"kind":"actionRequested","sequence":7,"action":{"kind":"storageWrite","actionId":3,"owningInstruction":19,"createdAtMs":1000,"key":"level","value":1,"requestEventSequence":7},"span":{"start":{"offset":145,"line":6,"column":0},"end":{"offset":166,"line":6,"column":21}}}
+], "changed": {
+"nextEventSequence": 8,
+"foregroundAction": {"kind":"storageWrite","actionId":3,"owningInstruction":19,"createdAtMs":1000,"key":"level","value":1,"requestEventSequence":7},
+"nextActionId": 4,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"storageWrite","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"level","owningInstruction":19,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":1000}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":8,"severity":"warning","code":"TSW014","message":"save could not persist \"level\", so the previous value is kept.","span":{"start":{"offset":145,"line":6,"column":0},"end":{"offset":166,"line":6,"column":21}}},
+{"kind":"actionCompleted","sequence":9,"settlement":{"actionId":3,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"level","owningInstruction":19,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":1000},"span":{"start":{"offset":145,"line":6,"column":0},"end":{"offset":166,"line":6,"column":21}}}
 ], "changed": {
 "nextEventSequence": 10,
-"scriptStorage": [{"key":"level","value":1}],
+"foregroundAction": null,
+"lastSettlement": {"actionId":3,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"level","owningInstruction":19,"requestEventSequence":7,"completionEventSequence":9,"completedAtMs":1000},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":10,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"1","spans":[],"ending":""}]}],"visibleText":"1"},"text":"1","span":{"start":{"offset":167,"line":7,"column":0},"end":{"offset":185,"line":7,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":11,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"5","spans":[],"ending":""}]}],"visibleText":"5"},"text":"5","span":{"start":{"offset":186,"line":8,"column":0},"end":{"offset":204,"line":8,"column":18}}},
+{"kind":"exit","sequence":12,"span":{"start":{"offset":205,"line":9,"column":0},"end":{"offset":209,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 13,
 "status": "halted"
 }}
 ], "variables": [{"name":"level","value":1},{"name":"other","value":5}]},
-{"source": "fixture:storage-default-waits", "fresh": {"seed":7,"scriptStorage":[{"key":"level","value":3},{"key":"other","value":4}]}, "ending": "halted", "operations": [
+{"source": "fixture:storage-default-waits", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"level","value":3},{"key":"other","value":4}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":167,"line":7,"column":0},"end":{"offset":185,"line":7,"column":18}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"4","spans":[],"ending":""}]}],"visibleText":"4"},"text":"4","span":{"start":{"offset":186,"line":8,"column":0},"end":{"offset":204,"line":8,"column":18}}},
-{"kind":"exit","sequence":3,"span":{"start":{"offset":205,"line":9,"column":0},"end":{"offset":209,"line":9,"column":4}}}
+{"kind":"actionRequested","sequence":1,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":19,"createdAtMs":0,"key":"level","value":3,"requestEventSequence":1},"span":{"start":{"offset":145,"line":6,"column":0},"end":{"offset":166,"line":6,"column":21}}}
 ], "changed": {
-"nextEventSequence": 4,
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"storageWrite","actionId":1,"owningInstruction":19,"createdAtMs":0,"key":"level","value":3,"requestEventSequence":1},
+"nextActionId": 2,
 "scriptStorage": [{"key":"level","value":3},{"key":"other","value":4}],
+"scriptStoragePersistent": true,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"storageWrite","payload":{"kind":"stored"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"level","owningInstruction":19,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"actionCompleted","sequence":2,"settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"level","owningInstruction":19,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0},"span":{"start":{"offset":145,"line":6,"column":0},"end":{"offset":166,"line":6,"column":21}}}
+], "changed": {
+"nextEventSequence": 3,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"level","owningInstruction":19,"requestEventSequence":1,"completionEventSequence":2,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"3","spans":[],"ending":""}]}],"visibleText":"3"},"text":"3","span":{"start":{"offset":167,"line":7,"column":0},"end":{"offset":185,"line":7,"column":18}}},
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"4","spans":[],"ending":""}]}],"visibleText":"4"},"text":"4","span":{"start":{"offset":186,"line":8,"column":0},"end":{"offset":204,"line":8,"column":18}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":205,"line":9,"column":0},"end":{"offset":209,"line":9,"column":4}}}
+], "changed": {
+"nextEventSequence": 6,
 "status": "halted"
 }}
 ], "variables": [{"name":"level","value":3},{"name":"other","value":4}]},
@@ -158,6 +325,33 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"got","value":7}]},
+{"source": "fixture:storage-function", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "halted", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"remember","callSiteSpan":{"start":{"offset":95,"line":4,"column":10},"end":{"offset":106,"line":4,"column":21}},"returnInstruction":1,"interruption":null}], "events": [
+{"kind":"actionRequested","sequence":1,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":10,"createdAtMs":0,"key":"last","value":7,"requestEventSequence":1},"span":{"start":{"offset":29,"line":1,"column":2},"end":{"offset":49,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 2,
+"foregroundAction": {"kind":"storageWrite","actionId":1,"owningInstruction":10,"createdAtMs":0,"key":"last","value":7,"requestEventSequence":1},
+"nextActionId": 2,
+"scriptStoragePersistent": true,
+"status": "waiting"
+}},
+{"operation": {"kind":"completeAction","request":{"actionId":1,"actionKind":"storageWrite","payload":{"kind":"failed"}}}, "outcome": {"kind":"completed","settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"last","owningInstruction":10,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"developerWarning","sequence":2,"severity":"warning","code":"TSW014","message":"save could not persist \"last\", so the previous value is kept.","span":{"start":{"offset":29,"line":1,"column":2},"end":{"offset":49,"line":1,"column":22}}},
+{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"last","owningInstruction":10,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0},"span":{"start":{"offset":29,"line":1,"column":2},"end":{"offset":49,"line":1,"column":22}}}
+], "changed": {
+"nextEventSequence": 4,
+"foregroundAction": null,
+"lastSettlement": {"actionId":1,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"last","owningInstruction":10,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":0},
+"status": "running"
+}},
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"0","spans":[],"ending":""}]}],"visibleText":"0"},"text":"0","span":{"start":{"offset":107,"line":5,"column":0},"end":{"offset":123,"line":5,"column":16}}},
+{"kind":"exit","sequence":5,"span":{"start":{"offset":124,"line":6,"column":0},"end":{"offset":128,"line":6,"column":4}}}
+], "changed": {
+"nextEventSequence": 6,
+"status": "halted"
+}}
+], "variables": [{"name":"got","value":0}]},
 {"source": "fixture:storage-repair", "fresh": {"seed":7}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"fresh","callSiteSpan":{"start":{"offset":195,"line":6,"column":37},"end":{"offset":202,"line":6,"column":44}},"returnInstruction":5,"interruption":null}], "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"light","spans":[],"ending":""}]}],"visibleText":"light"},"text":"light","span":{"start":{"offset":133,"line":5,"column":0},"end":{"offset":157,"line":5,"column":24}}},
@@ -248,7 +442,7 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"quick","value":{"kind":"object","properties":[{"name":"volume","value":1},{"name":"theme","value":"blue"}]}},{"name":"slow","value":{"kind":"object","properties":[{"name":"volume","value":5},{"name":"theme","value":"blue"}]}}]},
-{"source": "fixture:storage-repair", "fresh": {"seed":7,"scriptStorage":[{"key":"settings","value":"x"}]}, "ending": "halted", "operations": [
+{"source": "fixture:storage-repair", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"settings","value":"x"}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"fresh","callSiteSpan":{"start":{"offset":195,"line":6,"column":37},"end":{"offset":202,"line":6,"column":44}},"returnInstruction":5,"interruption":null}], "events": [
 {"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded as an object here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":78,"line":4,"column":12},"end":{"offset":132,"line":4,"column":66}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"light","spans":[],"ending":""}]}],"visibleText":"light"},"text":"light","span":{"start":{"offset":133,"line":5,"column":0},"end":{"offset":157,"line":5,"column":24}}},
@@ -259,6 +453,7 @@
 "foregroundAction": {"kind":"delay","actionId":1,"owningInstruction":15,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},
 "nextActionId": 2,
 "scriptStorage": [{"key":"settings","value":"x"}],
+"scriptStoragePersistent": true,
 "status": "waiting"
 }},
 {"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
@@ -298,12 +493,13 @@
 "failure": {"code":"TSR054","message":"Cannot save with key 5: storage keys must be text (string). Use \"5\" as the key, or convert the number with the toString function.","path":"main.tease","span":{"start":{"offset":140,"line":4,"column":12},"end":{"offset":145,"line":4,"column":17}}}
 }}
 ], "variables": [{"name":"mode","value":1},{"name":"which","value":"k"},{"name":"loose","value":5}]},
-{"source": "fixture:storage-faults", "fresh": {"seed":7,"scriptStorage":[{"key":"mode","value":2},{"key":"which","value":"k"},{"key":"k","value":"text"}]}, "ending": "failed", "operations": [
+{"source": "fixture:storage-faults", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"mode","value":2},{"key":"which","value":"k"},{"key":"k","value":"text"}]}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"Storage key \"count\" holds a number, so it cannot take text (string) \"text\".","path":"main.tease","span":{"start":{"offset":170,"line":7,"column":7},"end":{"offset":175,"line":7,"column":12}}}
 ], "changed": {
 "nextEventSequence": 2,
 "scriptStorage": [{"key":"k","value":"text"},{"key":"mode","value":2},{"key":"which","value":"k"}],
+"scriptStoragePersistent": true,
 "status": "failed",
 "failure": {"code":"TSR058","message":"Storage key \"count\" holds a number, so it cannot take text (string) \"text\".","path":"main.tease","span":{"start":{"offset":170,"line":7,"column":7},"end":{"offset":175,"line":7,"column":12}}}
 }}

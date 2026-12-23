@@ -133,7 +133,6 @@ const GUARDS: Readonly<Record<string, Guard>> = {
       "storageDefault",
       "storageLoad",
       "storageLoadedDefault",
-      "storageWrite",
       "storeIndex",
       "storeProperty",
       "tagQuery",
@@ -152,7 +151,7 @@ const GUARDS: Readonly<Record<string, Guard>> = {
   ),
   // The entries whose constant names their own await (`ownAwait`).
   ...Object.fromEntries(
-    ["capture", "interaction", "playMedia", "say", "timer", "wait"].map((key) => [
+    ["capture", "interaction", "playMedia", "say", "storageWrite", "timer", "wait"].map((key) => [
       key,
       { kind: "await" },
     ]),

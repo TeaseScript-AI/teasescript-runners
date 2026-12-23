@@ -30,6 +30,7 @@ import {
 } from "../../player/runtime/runtime-adapter.js";
 import {
   activePlayerRuntimeInteraction,
+  pendingPlayerRuntimeStorageWrite,
   playerRuntimeForeground,
   type PlayerSession,
 } from "../../player/runtime/runtime-view.js";
@@ -679,8 +680,8 @@ function nesting(value: unknown): number {
 }
 
 /**
- * Deep script values (#1877): 10,000 lists in state, in a saved value, in a stored value at Start, and in a keep; and a
- * Debug storage edit 2,000 lists deep.
+ * Deep script values (#1877): 10,000 lists in state, in a pending save, in a stored value at Start, and in replies; and
+ * a Debug storage edit 2,000 lists deep.
  */
 const DEEP = 10_000;
 const DEEP_SCRIPT = [
@@ -720,6 +721,7 @@ async function playDeepTape(bridge: PlayerBridge): Promise<unknown[]> {
       wallClockMs: 0,
       temporalContext: TEMPORAL,
       scriptStorage: [{ key: "stored", value: deepStored(DEEP) }],
+      persistentScriptStorage: true,
     },
     false,
   );
@@ -730,8 +732,8 @@ async function playDeepTape(bridge: PlayerBridge): Promise<unknown[]> {
     steps.push({ op, result, session: shown(session) });
   };
   await send("observeTime", { atMs: 500, media: [] });
-  // Debug's storage edit (an input op) with a value 2,000 lists deep.
-  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000), expected: null });
+  // Debug's storage edit (an input op) with a value 2,000 lists deep, before the script's save is pending.
+  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000) });
   await send("observeTime", { atMs: 1_000, media: [] });
   await send("stepTime", { targetMs: 2_000 });
   await send("beginCatchUp", { targetMs: 6_000 });
@@ -741,27 +743,15 @@ async function playDeepTape(bridge: PlayerBridge): Promise<unknown[]> {
     if (result !== "more") break;
   }
   await send("adoptCatchUp", null);
-  steps.push({ op: "captureKeep", result: await bridge.read(session, "captureKeep", { plan }) });
   return steps;
 }
 
-test("deep script values cross in a Worker: the keep carries the deep saved value, and the deep edit applies", async () => {
+test("deep script values cross in a Worker: the replies carry the deep save, and the deep edit applies", async () => {
   const worker = await servedWorker();
   try {
     const tape = await playDeepTape(worker);
-    // Start's request carried the deep stored value; the keep carries it back with the value the script saved.
-    const keep = tape.at(-1);
-    assert.ok(typeof keep === "object" && keep !== null && "result" in keep);
-    // EVIDENCE: `captureKeep` answers with each saved value as its key and text.
-    const { values } = keep.result as { values: readonly (readonly [string, string])[] };
-    assert.deepEqual(
-      values
-        .filter(([, text]) => nesting(JSON.parse(text)) > DEEP)
-        .map(([key]) => key)
-        .sort(),
-      ["deep", "stored"],
-      "the keep carries both deep values",
-    );
+    // Start's request carried the deep stored value; the replies after the save carry the script's pending save.
+    assert.ok(nesting(tape.slice(2)) > 2 * DEEP, "the replies carry the deep save");
     const edit = tape.find(
       (step) =>
         typeof step === "object" && step !== null && "op" in step && step.op === "applyStorageEdit",
@@ -773,6 +763,56 @@ test("deep script values cross in a Worker: the keep carries the deep saved valu
   } finally {
     worker.client.terminate();
   }
+});
+
+// One delay: as above, a longer one orders nothing differently.
+test("a deep script's reply in transit at a halt shows the host's revision, scene time and event count, and its pending save", async () => {
+  const bridge = await servedInProcess(0);
+  const plan = await prepared(bridge, DEEP_SCRIPT);
+  const session = await bridge.start(
+    plan,
+    { wallClockMs: 0, temporalContext: TEMPORAL, persistentScriptStorage: true },
+    false,
+  );
+  const ran = bridge.request(session, "observeTime", { atMs: 1_000, media: [] });
+  await bridge.halt(session);
+  await ran;
+  const line = stopLine(bridge, session);
+  assert.deepEqual(
+    line.shown,
+    line.host,
+    "the UI shows the host's revision, scene time and event count",
+  );
+  assert.equal(line.shown[1], 1_000);
+  // The save the observation made waits in what the stop shows, its value as deep as the script made it: `1..DEEP`
+  // opens DEEP - 1 lists.
+  const write = pendingPlayerRuntimeStorageWrite(bridge.latest(session)!.state);
+  // The save the host holds, read once.
+  const host = hatch(bridge.latest(session)!, (held) =>
+    pendingPlayerRuntimeStorageWrite(held.state),
+  );
+  assert.equal(write?.key, "deep");
+  // Equal to the host's save, its request's identity included; both deep values are walked below, iteratively.
+  assert.deepEqual({ ...write, value: null }, { ...host, value: null });
+  let value = write.value;
+  let hostValue = host?.value;
+  for (let level = 1; level < DEEP; level += 1) {
+    assert.ok(
+      typeof value === "object" && value !== null && "kind" in value && value.kind === "list",
+    );
+    assert.ok(
+      typeof hostValue === "object" &&
+        hostValue !== null &&
+        "kind" in hostValue &&
+        hostValue.kind === "list",
+    );
+    assert.equal(value.items.length, 1);
+    assert.equal(hostValue.items.length, 1);
+    value = value.items[0]!;
+    hostValue = hostValue.items[0]!;
+  }
+  assert.equal(value, 1);
+  assert.equal(hostValue, 1);
 });
 
 /**

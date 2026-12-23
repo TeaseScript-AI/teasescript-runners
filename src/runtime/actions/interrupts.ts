@@ -1,6 +1,7 @@
 /*
  * What blocks and the host do about each kind of foreground action: whether a block interrupts it and how it resumes,
- * and whether it waits for the host alone. Each decision is one exhaustive switch, so a new kind must make both.
+ * whether it waits for the host alone, and whether a block it holds back also holds scene time. Each decision is one
+ * exhaustive switch, so a new kind must make every one of them.
  */
 import type {
   ForegroundActionOf,
@@ -17,8 +18,8 @@ import type {
 } from "./model.js";
 
 /**
- * A foreground action as `interruptibleAction` and `actionAwaitsHost` read it: its kind, and a lock's phase. A
- * session's actions are such actions whatever owner fields they carry.
+ * A foreground action as `interruptibleAction` and `holdsCatchUp` read it: its kind, and a lock's phase. A session's
+ * actions are such actions whatever owner fields they carry.
  */
 export type ForegroundActionKind =
   | KindOnly<Exclude<RuntimeForegroundActionSnapshot, RuntimeLockActionSnapshot>>
@@ -63,6 +64,7 @@ export function interruptibleAction(action: ForegroundActionKind): ForegroundAct
       return action;
     case "lock":
       return askingLock(action) ? action : null;
+    case "storageWrite":
     case "capture":
     case "fileStore":
       return null;
@@ -72,18 +74,42 @@ export function interruptibleAction(action: ForegroundActionKind): ForegroundAct
 }
 
 /**
- * Whether the foreground action waits for the host alone, which neither time nor the player settles: a capture, a file
- * store, or a lock's `work` step. A Playroom's development time jump stops at it. Today these are exactly the host
- * steps of `interruptibleAction`, but each kind decides this on its own.
+ * Whether the foreground action waits for the host alone, which neither time nor the player settles: a storage write, a
+ * capture, a file store, or a lock's `work` step. A Playroom's development time jump stops at it. Today these are exactly
+ * the host steps of `interruptibleAction`, but each kind decides this on its own.
  */
 export function actionAwaitsHost(action: ForegroundActionKind): boolean {
   switch (action.kind) {
+    case "storageWrite":
     case "capture":
     case "fileStore":
       return true;
     // A lock's dialog waits for the player, as an interaction does.
     case "lock":
       return action.phase === "work";
+    case "delay":
+    case "interaction":
+    case "chatPacingGate":
+    case "mediaPlayback":
+      return false;
+    default:
+      return unknownKind(action, false);
+  }
+}
+
+/**
+ * Whether a queued block that the foreground action holds back also holds scene time at the block's due time, so that
+ * the host answers the action at that scene time and the block then runs at it. Only a storage write does: a block may
+ * read the acknowledged value. Scene time runs on to the observed time behind any other host step, which the host
+ * answers at the observed time. A block interrupts the other actions, so they hold none back.
+ */
+export function holdsCatchUp(action: ForegroundActionKind): boolean {
+  switch (action.kind) {
+    case "storageWrite":
+      return true;
+    case "capture":
+    case "fileStore":
+    case "lock":
     case "delay":
     case "interaction":
     case "chatPacingGate":

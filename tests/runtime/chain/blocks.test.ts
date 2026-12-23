@@ -14,7 +14,7 @@ import { testPlace } from "../../helpers/resume-place.js";
 import { awaitEntries } from "../../../src/runtime/entries/await.js";
 import { interactionEntries } from "../../../src/runtime/entries/interaction.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
-import { expectedTest, playFixture } from "../../helpers/expected-play/expected-play.js";
+import { expectedTest, fieldOf, playFixture } from "../../helpers/expected-play/expected-play.js";
 import {
   type WaitingFixture,
   waitingFixture,
@@ -469,4 +469,44 @@ test("a save holds a running block, its parked action and the queue", async () =
   // The beat's block runs, parking the reading time, and its next round is queued.
   const save = session.exportSave();
   assert.equal(restoreGeneratedSession(build, save).exportSave(), save);
+});
+
+test("a block queued while a storage write waits, and started once it settled, goes on after the write, as its rows state", async () => {
+  const fixture = await waitingFixture("block-write-settled");
+  const options = { ...FRESH, persistentScriptStorage: true };
+  // The say after the write: the block's caller goes on at a settled action's continuation, not at its instruction.
+  const after = fixture.plan.instructions.findIndex(({ kind }) => kind === "storageWrite") + 1;
+  for (const outcome of ["stored", "failed"]) {
+    const played = await playFixture("block-write-settled", {
+      fresh: options,
+      operations: [
+        { kind: "run" },
+        { kind: "observeTime", nowMs: 1000, reports: [] },
+        (before) => {
+          const action = fieldOf(before[0]?.state, "foregroundAction");
+          assert.equal(fieldOf(action, "kind"), "storageWrite", outcome);
+          return {
+            kind: "completeAction",
+            request: {
+              actionId: fieldOf(action, "actionId"),
+              actionKind: "storageWrite",
+              payload: { kind: outcome },
+            },
+            admission: null,
+          };
+        },
+        { kind: "run" },
+      ],
+      continued: true,
+    });
+    const last = played.operations.at(-1)!;
+    assert.equal(fieldOf(last.interrupt, "action"), null, outcome);
+    const calls = last.calls;
+    assert.ok(Array.isArray(calls), outcome);
+    assert.deepEqual(
+      calls.map((call) => fieldOf(call, "returnInstruction")),
+      [after],
+      outcome,
+    );
+  }
 });

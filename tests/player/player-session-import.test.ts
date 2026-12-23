@@ -4,18 +4,15 @@ import { effectScope, type Ref } from "vue";
 
 import type { CapturedMediaLocks } from "../../player/media/captured-media-persistence.js";
 import {
-  memoryKeptSessionStore,
-  type KeptSessionStore,
-  type SavedDataStore,
-  type SessionImports,
-} from "../../player/persistence/kept-sessions.js";
-import {
   type PlayerRuntimeSession,
   type PlayerRuntimeSessionOptions,
 } from "../../player/runtime/runtime-adapter.js";
+import { pendingPlayerRuntimeStorageWrite } from "../../player/runtime/runtime-view.js";
 import type { SavedDataHost } from "../../player/persistence/saved-data.js";
-import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
-import { setValues } from "../helpers/player/import-storage.js";
+import {
+  createLocalScriptStorage,
+  type ScriptStorageProvider,
+} from "../../player/persistence/script-storage.js";
 import {
   bundleSavedScripts,
   readStorageTransferFile,
@@ -32,7 +29,7 @@ import { FakeMediaRepository } from "../helpers/player/media/fake-media-reposito
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { sourceStart, type PlanStart } from "../helpers/prepared-plan.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
-import { inProcessBackend } from "../helpers/player/worker-topology.js";
+import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
 
 interface ImportScript {
   readonly scope: string;
@@ -58,14 +55,11 @@ interface ImportHost {
   loadScriptStorage(): Promise<void>;
   scriptStorageOptions(): PlayerRuntimeSessionOptions;
   prepare(create: PlanStart): void;
-  prepareScript(plan: string, create: PlanStart): Promise<void>;
   activate(): Promise<void>;
 }
 let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   scriptStorage: ScriptStorageProvider;
-  sessionImports: SessionImports;
-  keptSessions?: KeptSessionStore;
   capturedMedia: { repository: FakeMediaRepository };
   savedData: SavedDataHost;
   decodeImage: (data: Blob) => Promise<{ width: number; height: number }>;
@@ -73,7 +67,7 @@ let usePlayerSession: (options: {
 let browserSavedData: (
   storage: Storage,
   repository: FakeMediaRepository,
-  store: SavedDataStore,
+  keptSessions: undefined,
   locks: CapturedMediaLocks,
 ) => SavedDataHost;
 
@@ -142,21 +136,30 @@ class MemoryStorage implements Storage {
   }
 }
 
-/** An in-memory provider with an operation log, whose imports replace its entries. */
-class MemoryProvider implements ScriptStorageProvider, SessionImports {
+/** An in-memory provider with an operation log; `beforeWrite` can hold a write. */
+class MemoryProvider implements ScriptStorageProvider {
   readonly entries = new Map<string, SerializableRuntimeValue>();
   readonly log: string[] = [];
+  beforeWrite: () => Promise<void> = async () => {};
   beforeReplace: () => void = () => {};
   constructor(readonly scope: string) {}
   async load(): Promise<readonly RuntimeScriptStorageEntrySnapshot[]> {
     return [...this.entries].map(([key, value]) => ({ key, value }));
   }
-  async replaceScope(...[, entries, , admit]: Parameters<SessionImports["replaceScope"]>) {
-    admit();
+  async write(key: string, value: SerializableRuntimeValue) {
+    await this.beforeWrite();
+    this.log.push(`write ${key}`);
+    if (value === null) this.entries.delete(key);
+    else this.entries.set(key, value);
+  }
+  async replace(entries: readonly RuntimeScriptStorageEntrySnapshot[]) {
     this.beforeReplace();
     this.log.push("replace");
     this.entries.clear();
     for (const { key, value } of entries) this.entries.set(key, value);
+  }
+  async clear() {
+    await this.replace([]);
   }
 }
 
@@ -190,24 +193,17 @@ function bundle(scripts: StorageBundleScript[], bytes = PNG): StorageBundle {
 }
 
 /** A Playroom showing the script `SHOWN`, whose storage is `provider`, in a browser that keeps other scripts' data too. */
-function createHost(
-  context: TestContext,
-  provider: MemoryProvider,
-  keptSessions?: KeptSessionStore,
-) {
+function createHost(context: TestContext, provider: MemoryProvider) {
   stubBrowser(context);
   const storage = new MemoryStorage();
   const repository = new FakeMediaRepository();
-  const store = memoryKeptSessionStore();
-  const savedData = browserSavedData(storage, repository, store, idle);
+  const savedData = browserSavedData(storage, repository, undefined, idle);
   const decoded: number[] = [];
   const scope = effectScope();
   const host = scope.run(() =>
     usePlayerSession({
       bridge: inProcessBackend(),
       scriptStorage: provider,
-      sessionImports: provider,
-      ...(keptSessions === undefined ? {} : { keptSessions }),
       capturedMedia: { repository },
       savedData,
       // Like a browser, which cannot decode an image cut off after its signature.
@@ -220,10 +216,8 @@ function createHost(
   );
   assert.ok(host);
   context.after(() => scope.stop());
-  const other = (scopeName: string) => store.values(scopeName);
-  const set = (scopeName: string, entries: readonly RuntimeScriptStorageEntrySnapshot[]) =>
-    setValues(store, scopeName, entries);
-  return { host, repository, decoded, storage, savedData, other, set };
+  const other = (scopeName: string) => createLocalScriptStorage(storage, scopeName);
+  return { host, repository, decoded, storage, savedData, other };
 }
 
 // The composable runs from Vite's module graph, whose error class is another instance than this test's import.
@@ -231,15 +225,12 @@ const isTransferError = (error: unknown): error is Error =>
   error instanceof Error && error.name === "StorageTransferError";
 
 async function until(condition: () => boolean, message: string) {
-  const deadline = Date.now() + 2_000;
+  const within = withinHostTime();
   while (!condition()) {
-    assert.ok(Date.now() < deadline, message);
+    assert.ok(within(), message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
-
-/** The session the page shows now. */
-const shown = (host: ImportHost) => host.session.value;
 
 async function start(host: ImportHost, source: string) {
   await host.loadScriptStorage();
@@ -255,12 +246,12 @@ async function values(provider: ScriptStorageProvider) {
 test("export lists every script this browser keeps, the shown one through its own storage", async (context) => {
   const provider = new MemoryProvider(SHOWN);
   provider.entries.set("score", 1);
-  const { host, savedData, set } = createHost(context, provider);
-  await set(OTHER, [{ key: "level", value: 2 }]);
+  const { host, savedData, other } = createHost(context, provider);
+  await other(OTHER).replace([{ key: "level", value: 2 }]);
   savedData.rememberName(OTHER, "The Other Script");
   // A script whose saved data was cleared has nothing to export.
-  await set(NEW, [{ key: "gone", value: 1 }]);
-  await set(NEW, []);
+  await other(NEW).write("gone", 1);
+  await other(NEW).clear();
   const listed = await host.savedScripts();
   assert.deepEqual(
     listed.map(({ script }) => [script.scope, script.name, script.entries.length]),
@@ -274,8 +265,8 @@ test("export lists every script this browser keeps, the shown one through its ow
 test("a bundle imports each script into its own scope while a different script runs", async (context) => {
   const provider = new MemoryProvider(SHOWN);
   provider.entries.set("kept", 1);
-  const { host, repository, other, set } = createHost(context, provider);
-  await set(OTHER, [{ key: "old", value: 1 }]);
+  const { host, repository, other } = createHost(context, provider);
+  await other(OTHER).replace([{ key: "old", value: 1 }]);
   await start(host, 'let answer = askText("Waiting")\nexit');
 
   const review = await host.reviewSavedDataImport(bundle([script(OTHER, "Other"), script(NEW)]));
@@ -314,7 +305,7 @@ test("a bundle imports each script into its own scope while a different script r
 
 test("text that names another script's photo stays text when only that script is imported", async (context) => {
   const provider = new MemoryProvider(SHOWN);
-  const { host, repository, other, set } = createHost(context, provider);
+  const { host, repository, other } = createHost(context, provider);
   // OTHER saved a photo; NEW holds the same reference as text, with no photo of its own.
   const data = new Blob([PNG], { type: "image/png" });
   await repository.add({
@@ -325,8 +316,8 @@ test("text that names another script's photo stays text when only that script is
     size: data.size,
     data,
   });
-  await set(OTHER, [{ key: "photo", value: exported }]);
-  await set(NEW, [{ key: "note", value: exported }]);
+  await other(OTHER).replace([{ key: "photo", value: exported }]);
+  await other(NEW).replace([{ key: "note", value: exported }]);
   const listed = await host.savedScripts();
   assert.deepEqual(
     listed.map((saved) => [saved.script.scope, saved.photos.length, saved.missingPhotos]),
@@ -337,7 +328,7 @@ test("text that names another script's photo stays text when only that script is
   );
   const file = await storageTransferFile(await bundleSavedScripts(listed), false);
   const read = await readStorageTransferFile(new Uint8Array(await file.arrayBuffer()));
-  await set(NEW, [{ key: "note", value: "changed" }]);
+  await other(NEW).replace([{ key: "note", value: "changed" }]);
 
   const review = await host.reviewSavedDataImport(read);
   assert.deepEqual(
@@ -382,23 +373,21 @@ test("a bundle that includes the shown script ends its session, and the next Sta
   host.prepare(
     await sourceStart(
       host.bridge,
-      'let photo: string = load("photo", default: "")\nsay "${photo} ${load("score", default: 0)}", instant\nexit',
+      'let photo: string = load("photo", default: "")\nsave photo as "copy"\nsave load("score", default: 0) + 1 as "score"\nexit',
       () => host.scriptStorageOptions(),
     ),
   );
   await host.activate();
   await until(() => host.session.value?.state.status === "halted", "the session did not end");
-  assert.deepEqual(
-    shown(host)?.transcriptEntries.map((entry) => entry.text),
-    [`${String(photo)} 3`],
-  );
+  assert.equal(provider.entries.get("copy"), photo);
+  assert.equal(provider.entries.get("score"), 4);
 });
 
 test("unticked scripts keep their saved data, the shown one and its session included", async (context) => {
   const provider = new MemoryProvider(SHOWN);
   provider.entries.set("kept", 1);
-  const { host, other, set } = createHost(context, provider);
-  await set(OTHER, [{ key: "kept", value: "other" }]);
+  const { host, other } = createHost(context, provider);
+  await other(OTHER).replace([{ key: "kept", value: "other" }]);
   await start(host, 'let answer = askText("Waiting")\nexit');
   const review = await host.reviewSavedDataImport(
     bundle([script(SHOWN), script(OTHER), script(NEW)]),
@@ -413,8 +402,8 @@ test("unticked scripts keep their saved data, the shown one and its session incl
 test("a damaged photo refuses the whole import before anything changes", async (context) => {
   const provider = new MemoryProvider(SHOWN);
   provider.entries.set("kept", 1);
-  const { host, repository, decoded, other, set } = createHost(context, provider);
-  await set(OTHER, [{ key: "kept", value: "other" }]);
+  const { host, repository, decoded, other } = createHost(context, provider);
+  await other(OTHER).replace([{ key: "kept", value: "other" }]);
   await start(host, 'let answer = askText("Waiting")\nexit');
   for (const [bytes, message] of [
     [Uint8Array.from([1, 2, 3, 4]), /Saved photo 1 is damaged/],
@@ -437,8 +426,8 @@ test("a damaged photo refuses the whole import before anything changes", async (
 test("a script whose photos cannot be stored keeps its saved data, and Start is offered again", async (context) => {
   const provider = new MemoryProvider(SHOWN);
   provider.entries.set("kept", 1);
-  const { host, repository, other, set } = createHost(context, provider);
-  await set(OTHER, [{ key: "kept", value: "other" }]);
+  const { host, repository, other } = createHost(context, provider);
+  await other(OTHER).replace([{ key: "kept", value: "other" }]);
   await start(host, 'let answer = askText("Waiting")\nexit');
   const review = await host.reviewSavedDataImport(bundle([script(SHOWN), script(OTHER)]));
   repository.failWrites = true;
@@ -458,40 +447,29 @@ test("a script whose photos cannot be stored keeps its saved data, and Start is 
   assert.equal(host.canImportSavedData.value, true);
 });
 
-test("a keep under way finishes before an import ends the session and replaces the data", async (context) => {
+test("a save the ended session had issued finishes before the import replaces the data", async (context) => {
   const provider = new MemoryProvider(SHOWN);
-  const kept = memoryKeptSessionStore();
-  let holding = false;
-  let release = () => {};
-  const { host } = createHost(context, provider, {
-    ...kept,
-    async publish(...args) {
-      if (!holding) {
-        holding = true;
-        await new Promise<void>((resolve) => (release = resolve));
-      }
-      provider.log.push("keep");
-      return kept.publish(...args);
-    },
-  });
-  // Reviewed first: reading the saved data waits for the keep, too.
+  let releaseWrite = () => {};
+  provider.beforeWrite = () => new Promise<void>((resolve) => (releaseWrite = resolve));
+  const { host } = createHost(context, provider);
+  // Reviewed first: reading the saved data waits for issued saves, too.
   await host.loadScriptStorage();
   const review = await host.reviewSavedDataImport(bundle([script(SHOWN)]));
-  const create = await sourceStart(
-    host.bridge,
-    'save "late" as "late"\nshowButton "Go"\nexit',
-    () => host.scriptStorageOptions(),
+  await start(host, 'save "late" as "late"\nexit');
+  await until(
+    () =>
+      host.session.value !== null &&
+      pendingPlayerRuntimeStorageWrite(host.session.value.state) !== null,
+    "the save was not requested",
   );
-  await host.prepareScript(create.plan, create);
-  await host.activate();
-  await until(() => holding, "the session was not kept");
   const importing = host.importSavedData(review, new Set([SHOWN]));
   // No Start can begin while the import runs.
   assert.equal(host.activation.value, null);
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(provider.log, []);
-  release();
+  releaseWrite();
   await importing;
-  assert.deepEqual(provider.log, ["keep", "replace"]);
-  assert.equal(host.session.value, null);
+  assert.deepEqual(provider.log, ["write late", "replace"]);
+  assert.equal(provider.entries.has("late"), false);
+  assert.equal(host.session.value, null, "the late write did not continue the ended session");
 });

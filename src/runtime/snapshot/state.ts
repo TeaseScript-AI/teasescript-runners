@@ -28,7 +28,10 @@ import type {
   RuntimeMediaCueInvocationSnapshot,
   RuntimeSettledMediaSnapshot,
 } from "../background/media.js";
-import type { RuntimePermanentButtonInvocationSnapshot } from "../background/permanent-buttons.js";
+import type {
+  RuntimeAdmittedPressSnapshot,
+  RuntimePermanentButtonInvocationSnapshot,
+} from "../background/permanent-buttons.js";
 import type { RuntimeScriptStorageEntrySnapshot } from "../host-data/script-storage.js";
 import { RUNTIME_SNAPSHOT_FORMAT, RUNTIME_SNAPSHOT_VERSION } from "./snapshot-format.js";
 
@@ -178,6 +181,11 @@ export type SessionFields = {
    */
   readonly settledTimers: RuntimeSettledTimerSnapshot[];
   nextTimerId: number;
+  /**
+   * Clicks taken behind a held catch-up, in the order taken, each waiting for catch-up to queue its block at its
+   * observed time after the work due by then, work due at that time included.
+   */
+  readonly admittedPresses: RuntimeAdmittedPressSnapshot[];
   /** The persistent Stage image reference, or `null` for an empty Stage. */
   stageImage: string | null;
   /**
@@ -191,8 +199,10 @@ export type SessionFields = {
    * URLs, and `fileToBase64` reads only these.
    */
   readonly storedFiles: string[];
-  /** This session's stored values: loaded from the host at start, changed by `save` and `delete`. */
+  /** This session's view of script storage: loaded from the host at start, changed by `save` and `delete`. */
   readonly scriptStorage: RuntimeScriptStorageEntrySnapshot[];
+  /** Whether a host provider persists script storage, so `save` and `delete` wait for its acknowledgement. */
+  readonly scriptStoragePersistent: boolean;
   /**
    * Finished or stopped media that a handle or a queued or running cue block still reaches; a public operation drops the
    * others before it returns. Active media are background actions.
@@ -250,6 +260,11 @@ export interface FreshRuntimeOptions {
   readonly globals?: Readonly<Record<string, SerializableRuntimeValue>>;
   /** The host's stored values for this script. */
   readonly scriptStorage?: readonly RuntimeScriptStorageEntrySnapshot[];
+  /**
+   * Whether the host persists script storage. Then `save` and `delete` wait for the host's acknowledgement before the
+   * session sees the change; otherwise storage is session-local.
+   */
+  readonly persistentScriptStorage?: boolean;
   /** What the protected `debugMode` reads at first; `false` without one. `setDebugMode` changes it later. */
   readonly debugMode?: boolean;
   /** The person fields of the player's profile, which `playerProfile` reads (V30 §37); without them it has none. */

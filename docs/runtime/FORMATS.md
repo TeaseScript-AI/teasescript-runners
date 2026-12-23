@@ -84,12 +84,13 @@ records. The writer copies each field as the session holds it, today's snapshot 
 | `backgroundActions`: timers, buttons and media, each creator where today's holds scope numbers | `savedTimerAction`, `savedButtonAction`, `savedMediaAction` (`creators.ts`) |
 | `failure`, `rng`, `chatPacingSettings`, `cameraView`, `liveMessages`, `settledTimers` | as held |
 | `maxCallDepth`, `currentSessionTimeMs`, `observedSessionTimeMs`, `nextEventSequence`, `nextActionId`, `nextTimerId`, `nextMediaId`, `nextPermanentButtonId`, `temporalCaptures` | as held |
-| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `playerProfile` | as held |
+| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `scriptStoragePersistent`, `playerProfile` | as held |
 | `speakers`, `nextSpeakerId`, `defaultSpeaker`, `warnedSpeakerIds` | `canonicalSpeaker` for each speaker; the rest as held |
 | `globals`, `[{name, value}]` in the order they were bound | each value by `writeSaveValue` (`save-values.ts`) |
 | `chain`, the frames bottom first | `writeFrame` (`save.ts`) |
 | `activations`, `scopes`: the activation records and the records blocks share, numbered by first mention | `SaveRecordNumbering` (`save-records.ts`) |
 | `pendingTimerHandlers`: queued blocks and clicks, each creator likewise | `savedQueue` |
+| `admittedPresses`: clicks taken behind a held catch-up, each waiting for catch-up to queue its block at its observed time, `{ buttonId, observedAtMs }` in the order taken | as held |
 | `settledMedia`: with its play's instruction and what it owes while a block of it is outstanding, no creator | `savedSettledMedia` (`media-saves.ts`) |
 
 The reader decodes the state (`readSavedState`, `save.ts`) and reads one thing of it first, its form: a save whose top
@@ -119,8 +120,8 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instruction plan |              110 | An interaction may be an `importText`, of kind `import` with its written title and prefill in prepared temporaries (#1129); plan validation of revision 109 refuses it. |
-| Runtime snapshot |              100 | A `save` or `delete` changes `scriptStorage` at once: no foreground action or settlement is a `storageWrite`, and a snapshot holds neither `scriptStoragePersistent` nor `admittedPresses` (#7789); a revision 99 reader refuses it. The generated save's version is 10: its state is that snapshot's, and its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              142 | A checkpoint carries a revision 110 plan and a revision 100 snapshot, which holds no waiting storage write (#7789). |
+| Runtime snapshot |               99 | A foreground action, a parked action or the last settlement may be an `importText`, of interaction kind `import`, whose action holds its `importDraft` (#1129); a revision 98 reader refuses it. The generated save's version is 9: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
+| Checkpoint       |              141 | A checkpoint carries a revision 110 plan and a revision 99 snapshot, whose interactions may be an `importText` (#1129). |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

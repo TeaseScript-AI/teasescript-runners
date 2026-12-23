@@ -25,7 +25,7 @@ This is a local inspection route, not the production cross-origin Playroom/host 
 ## Implementation seams
 
 - `runtime/runtime-adapter.ts` contains framework-independent runtime-to-Playroom translation and the Playroom's action
-  helpers.
+  helpers, including reporting a persisted script-storage write.
 - `engine-bridge/` is the bridge to the engine's host (the engine's move into its Worker): its protocol, host, client and ops,
   which run the adapter's sessions where the host is. The main realm holds a `PlayerSession` (`runtime/runtime-view.ts`), the
   published state with its transcript, which `persistence/session-store.ts` builds from each reply; `runtime/player-bridge.ts` sends the

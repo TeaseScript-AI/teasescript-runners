@@ -309,6 +309,8 @@ function debugWaitKind(plan: InstructionPlan, action: RuntimeForegroundActionSna
       return "pacing";
     case "mediaPlayback":
       return "media";
+    case "storageWrite":
+      return "save";
     case "capture":
       return "photo";
     case "fileStore":

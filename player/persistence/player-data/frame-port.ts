@@ -5,12 +5,10 @@ import {
   type Entry,
   FRAME_DEBUG,
   FRAME_EXIT,
-  FRAME_LEFT,
   FRAME_GRANTED,
   FRAME_PREPARED,
   FRAME_READY,
   isParentBegin,
-  isParentLeave,
   type Mutation,
   type Operation,
   isParentClosed,
@@ -69,8 +67,6 @@ export interface ParentPort {
   prepared(outcome: RoomPrepared): void;
   /** Sets what the parent's acceptance of `ready` does (`PARENT_BEGIN`); one that came before is given now. */
   onBegin(handler: () => void): void;
-  /** Sets what the player's leave does (`PARENT_LEAVE`): the parent removes the room once it settles (`FRAME_LEFT`). */
-  onLeave(handler: () => Promise<void>): void;
   /**
    * Sets what a grant of input does (`PARENT_GRANT`), with its `after` and `focus`. A grant that came before is given
    * now; one that comes after the port closed is not given.
@@ -136,7 +132,6 @@ function portOf(
   // What the parent's begin does, and whether it came before that was set.
   let begin: (() => void) | null = null;
   let begunBefore = false;
-  let leave: () => Promise<void> = () => Promise.resolve();
   // What a grant does, and a grant that came before that was set.
   let grant: ((after: number, focus: boolean) => void) | null = null;
   let grantBefore: {
@@ -156,10 +151,6 @@ function portOf(
     if (isParentBegin(event.data)) {
       if (begin === null) begunBefore = true;
       return begin?.();
-    }
-    if (isParentLeave(event.data)) {
-      const left = () => send({ kind: FRAME_LEFT });
-      return void leave().then(left, left);
     }
     const granting = decodeGrant(event.data);
     if (granting !== null) {
@@ -287,9 +278,6 @@ function portOf(
       if (!begunBefore) return;
       begunBefore = false;
       handler();
-    },
-    onLeave(handler) {
-      leave = handler;
     },
     onGrant(handler) {
       grant = handler;

@@ -55,6 +55,7 @@ validates the layout, file list and plan digest before accepting it.
   - an `if`'s or `else if`'s test and a loop's head: a block they make due starts at a place a session can be saved
     at (#3718), which holds no stop yet;
   - an ask without a time limit and a capture: only the host settles them, so the session already stops there;
+  - a `save`: a persistent one waits for the host's acknowledgement, a session-local one opens no wait;
   - a smart or computed duration might open a wait, and a zero duration opens none; a form has no stop of its own
     even with a timeout, and a range falls outside the positive-constant rule;
   - a `playAudio` or `playVideo` wait: it can end in the catch-up on playback the host reported before the command;
@@ -204,24 +205,21 @@ on.
   dict's members, 20 at a time, as one flat outline. Text stays text: when it has the exact shape of a photo
   reference, a thumbnail beside it shows the photo this browser saved under it, read only once it is in view, or says
   No saved photo. Each such reference also appears once under Photo references with the keys whose values contain it.
-  The tab reads the saved values freshly when it opens, after this Playroom saved, cleared, or imported them, and on
-  Refresh; opening and Refresh first keep a running session, so that they show the values it holds, or those stored
-  before where the browser refuses:
+  The tab reads the saved values freshly when it opens, after this Playroom saved, cleared, or imported them, after
+  another tab of this browser changed this script's values, and on Refresh. The running session keeps the copy it
+  loaded at Start, apart from its own edits:
   - **Edit**, **Delete**, and **Add a value** open an editor with the value's type (Text, Number, Integer, Yes/no, or
     Advanced: the stored JSON form), checked before it is stored. An Advanced value whose stored form would be longer
     than a text can be opens with an empty field and says so; it can still be replaced or deleted. A draft that long
-    keeps its type when Advanced is chosen and says so too. A value changed meanwhile is reported, not overwritten: in a
-    running session as `==` compares it, without one by its stored text. A running session takes the edit through
-    `applyExternalStorageEdit`, so its next `load` reads it like any saved value, which ignores a value of another type
-    than the load's (V30 §25), while values it already loaded stay; a keep of the session then stores it with the
-    session's place
-    ([script storage](DATA-AND-API.md#script-storage-in-the-browser)), and only then does the editor say it was saved.
-    Refused by the browser, the session uses the edit and the editor says that it could not be saved. **Save** or
-    **Delete** is disabled meanwhile, with no text for that passing step. Without a running session, the edit is stored
-    at once, for the next Start, and when that fails nothing changes. It is refused, with what to do, while an
-    unfinished session is kept, also one that Start is offered beside (its build changed, or its Debug form is not
-    there now), and while the end of the one shown could not be saved, since that session's own values would come back
-    over it. The editor says which before the change is made, and the tab says only that it was saved or deleted.
+    keeps its type when Advanced is chosen and says so too. A value changed meanwhile, as `==` compares it, is
+    reported, not overwritten. The edit is stored in this browser first, with **Save** or **Delete** disabled and no
+    text for that passing step; only once that succeeded does a running
+    session take it through `applyExternalStorageEdit`, so its next `load` reads it like any saved value, which ignores
+    a value of another type than the load's (V30 §25), while values it already loaded stay; when storing fails, nothing
+    changes. While the script's own save waits for the browser, Save is disabled ("The script is saving… try again in
+    a moment"). A script save made while the edit is being stored settles first; the session then takes the value the
+    browser kept, and when that is the script's, the editor says so. Without a running session, the edit is for the
+    next Start; the editor says which before the change is made, and the tab says only that it was saved or deleted.
     Editing waits while the session waits for Continue, which the tab names ("Continue the debug session to edit saved
     values."), and, without a text, while a start, a camera request, or an import or clear passes.
   - The first applied edit marks the session **Edited while debugging** (with the scene time of the first edit and
@@ -246,8 +244,7 @@ epoch ([the parent's port](DATA-AND-API.md#the-parents-port), #6097), and offers
   the debug room keeps a session, saved values or photos. Clear asks "Clear the Debug room?" and "Your session and saved
   data will be deleted, and you'll start from zero. This can't be undone." (a proposal, 97821 on #6097), then deletes
   the debug session, its saved data and its photos at once, Continue offered or not, and the hallway shows Start; it
-  marks no recording for deletion, as the hallway cannot tell the debug room's from one the Playroom still uses.
-  Settings' **Clear** in the room asks and does the same, and marks the script's recordings. A
+  marks no recording for deletion, as the hallway cannot tell the debug room's from one the Playroom still uses. A
   Clear pressed on a debug room that changed since the hallway read it deletes nothing, and the hallway reads again. The
   first Start of a debug room never made opens on a copy of the script's own saved data and photos; one cleared starts
   from zero. Exit returns to the hallway with the focus on the group of the room left.
@@ -275,8 +272,7 @@ In an unhosted Playroom:
   ([`playroom-ui/START-RESUME-AND-END-A-SESSION.md`](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)). Once the debug room
   has something to delete, a session or saved values, it also offers **Reload session**, a new debug session from the
   debug room's saved data as they are, and **Reset session**, one with its saved data and photos deleted, under "Reload
-  replaces the debug session and keeps what it saved. Reset deletes both." Reload's new session replaces the old one at
-  its first stored keep. Every new session there, also one that Reload or
+  deletes the debug session and keeps what it saved. Reset deletes both." Every new session there, also one that Reload or
   Reset starts, begins from a seed of its own ([host values](runtime/HOST-INTEGRATION.md#host-values-and-capabilities));
   seeing a draw again is the work of [Random draws](#random-draws) and of [Rewind](#rewind), which a session of
   generated code does not offer today ([Offered today](#playroom-debug)).
@@ -631,15 +627,10 @@ and the Debug panel says "Rewind unavailable: this browser keeps no history of t
   84435), and again, for the first Back on a running session, once the observation that Back makes first has
   published (#6744): the session waits for the creator or for time, and for nothing else (at an ask, a lock's dialog, a wait, a
   reading time or a media wait, with every media it plays loaded and no draw waiting, or at its end); nothing is
-  posted or queued on its connection; and none of the page's own work is under way: a Storage edit before its answer, a
-  keep, a catch-up or observation of the clock, a queued media report, a statement stop, a Start, Continue, import,
-  Clear or room change. An armed timer before its deadline is quiet. Elsewhere Back is refused, "Can't go back while
-  the session is busy. Try again in a moment.": such work ends by itself, mostly within a tenth of a second. That first
-  Back also keeps the session once after its observation, since nothing is kept while held: a creator who leaves during
-  the rewind loses nothing (156362 on #8059); it then observes once more, so that the time the keep took stays the
-  game's. A keep that has not ended after ten seconds refuses the Back as busy. One the browser refuses does not stop
-  the Back, except for lack of space: Debug's recording is then deleted to make room ([Recording](#recording)), and the
-  point is no longer available.
+  posted or queued on its connection; and none of the page's own work is under way: a save or Storage edit before its
+  answer, a keep, a catch-up or observation of the clock, a queued media report, a statement stop, a Start, Continue,
+  import, Clear or room change. An armed timer before its deadline is quiet. Elsewhere Back is refused, "Can't go back
+  while the session is busy. Try again in a moment.": such work ends by itself, mostly within a tenth of a second.
 - **Hold.** An admitted Back parks the connection (`BridgeClient.park`, which still posts only the closed list of
   `player/engine-bridge/parked-ops.ts`) and pins the publication shown. While held, the clock, media reports, keeps,
   services and input, a chosen image file included, are refused before they act, and set going again from the released

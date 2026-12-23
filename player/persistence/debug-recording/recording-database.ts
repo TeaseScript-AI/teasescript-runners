@@ -17,8 +17,6 @@ import {
  * it. Deleting a database gives its room back at once, where deleting rows does not (#3040 comment 68192).
  */
 const PREFIX = "teasescript-recording-";
-/** The version of a recording's database; other stores or rows take the next number. */
-const RECORDING_DATABASE_VERSION = 1;
 const ROWS = "wire";
 const HEAD = "head";
 // The key, in the head's store, of the journal's end after the last batch committed (`JournalHead`).
@@ -82,7 +80,7 @@ export function inRecordingHead<T>(
 ): Promise<{ readonly result: T | undefined } | null> {
   return new Promise((resolve, reject) => {
     let missing = false;
-    const opening = factory.open(name, RECORDING_DATABASE_VERSION);
+    const opening = factory.open(name, 1);
     // An upgrade means there is no such database: the abort leaves none.
     opening.onupgradeneeded = () => {
       missing = true;
@@ -126,7 +124,7 @@ function openNew(
 ): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let created = false;
-    const opening = factory.open(name, RECORDING_DATABASE_VERSION);
+    const opening = factory.open(name, 1);
     opening.onupgradeneeded = (event) => {
       const upgrade = opening.transaction;
       if (upgrade === null) return;
@@ -198,7 +196,7 @@ function openExisting(
   signal?: AbortSignal,
 ): Promise<{ readonly db: IDBDatabase; readonly head: unknown; readonly end: unknown }> {
   return new Promise((resolve, reject) => {
-    const opening = factory.open(name, RECORDING_DATABASE_VERSION);
+    const opening = factory.open(name, 1);
     // An upgrade means there is no such database: the abort leaves none.
     opening.onupgradeneeded = () => opening.transaction?.abort();
     opening.onsuccess = () => {

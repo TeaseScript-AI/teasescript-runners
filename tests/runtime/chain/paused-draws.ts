@@ -142,7 +142,6 @@ const WHILE_PENDING: { readonly [K in keyof GeneratedRuntimeSession]: WhilePendi
   inspectState: unchanged((s) => void s.inspectState()),
   variables: unchanged((s) => void s.variables()),
   exportSave: unchanged((s) => void s.exportSave()),
-  savedValues: unchanged((s) => void s.savedValues()),
   fork: unchanged((s) => void s.fork().exportSave()),
   forkInto: unchanged((s, other) => {
     if (other.stepped && other.build.debug === null)

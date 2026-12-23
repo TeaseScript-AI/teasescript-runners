@@ -619,7 +619,13 @@ async function keepingPage(
 ) {
   const build = PAGE.of(script);
   browser(context);
-  const scriptStorage: ScriptStorageProvider = { scope: "loss", load: async () => [] };
+  const scriptStorage: ScriptStorageProvider = {
+    scope: "loss",
+    load: async () => [],
+    write: async () => {},
+    replace: async () => {},
+    clear: async () => {},
+  };
   const transport = await topologyBridge(context, topology, { packageBuilds: buildsOf(build) });
   const scope = effectScope();
   const player = scope.run(() =>

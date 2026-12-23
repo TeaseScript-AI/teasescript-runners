@@ -22,7 +22,10 @@ export class Story {
     {
       warnings = [],
       ...options
-    }: Pick<FreshRuntimeOptions, "wallClockMs" | "initialSessionTimeMs"> & {
+    }: Pick<
+      FreshRuntimeOptions,
+      "persistentScriptStorage" | "wallClockMs" | "initialSessionTimeMs"
+    > & {
       /** The codes of the warnings the source gives, in compiler order; it gives no other diagnostic. */
       readonly warnings?: readonly string[];
     } = {},

@@ -64,6 +64,23 @@ test("collect: every shard ran and nothing differs is equal; a shard with no sum
   }
 });
 
+test("collect says first that a replay's areas come from two finished stores, and which (--computed)", () => {
+  const computed = { base: "a".repeat(40), head: "b".repeat(40) };
+  const root = results("p", () => ({ area: { header: { computed } } }));
+  try {
+    const printed = spawnSync(process.execPath, [tool, "collect", "p", "--results", root], {
+      encoding: "utf8",
+    });
+    assert.equal(printed.status, 0, printed.stderr);
+    assert.equal(
+      printed.stdout.split("\n")[0],
+      `areas compared from two finished stores, no source run again: base ${computed.base}, head ${computed.head}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("collect counts per area the sources a run of which both sides left unanswered for memory, once a source however many shards name it, and no source cut on one side alone; its verdict fails on them, never reading them as compared (#5429, #5561)", () => {
   const cut = (head) => [
     {
