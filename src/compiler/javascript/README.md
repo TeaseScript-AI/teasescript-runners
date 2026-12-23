@@ -222,8 +222,10 @@ or position moves and its variables are bound, in every round; and
 each place's `case` where the walk reaches it, so a restore runs no head again. A default's last bind has its due code
 after the bind and its `case` past the default, or, where clears follow the bind, before the first clear, the guard
 then `p >= 0 || <slot> === undefined`. Such a place may share its address with another role (a `call`, a `fileCall`, an `exit`, a label), whose
-case is the same one. Where no case can stand (in a sequence that is no switch's, after an instruction that leaves its
-frame), the instruction is refused as `instruction:<kind>:due`. In a plan with a timer's, media or button block, a join's kept copy also counts a wait
+case is the same one. A boundary that ends a construct holding no other entered place (the store that
+ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
+`case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
+In a plan with a timer's, media or button block, a join's kept copy also counts a wait
 and such a boundary (`changesBeforeJoin`). A `showPermanentButton` is `rt.showPermanentButton({ persist, block }, P, text,
 [c0, …])`, its records as a timer's, its handle into the destination's slot; a press is the session's, and the block
 it queues runs as a timer's.
