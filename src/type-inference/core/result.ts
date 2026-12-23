@@ -273,16 +273,14 @@ export type DiagnosticRule =
     }
   /**
    * C13: an argument of a built-in method, `parameter` of `callee`, with the kinds it takes there (its contract's, on
-   * every kind its receiver may be) and what its contract calls them (`takes`), which a fix converts to; or the list,
-   * dict or line a built-in function reads, `parameter` then `null` where its name says no more than the kind.
+   * every kind its receiver may be) and what its contract calls them (`takes`), which a fix converts to.
    */
   | {
       readonly rule: "argument";
       readonly callee: string;
-      readonly parameter: string | null;
+      readonly parameter: string;
       readonly domain: readonly ItemTag[];
-      readonly takes:
-        "text" | "regex" | "textOrRegex" | "integer" | "list" | "collection" | "dict" | "object";
+      readonly takes: "text" | "regex" | "textOrRegex" | "integer" | "list" | "collection";
       /** As `count`'s. */
       readonly widened?: SourceSite;
       readonly widenedFile?: string;

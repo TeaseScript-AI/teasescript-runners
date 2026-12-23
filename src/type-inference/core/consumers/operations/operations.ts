@@ -18,7 +18,7 @@ import { choiceValues } from "../../checks/interactions.js";
 import { error } from "../reports/diagnostics.js";
 import { typedCallWritten } from "../../contract/value-kinds.js";
 import { keyDeclaration, storageKeyIndex } from "../../storage/key-index.js";
-import { jsonArgument, listSource, methodArguments, methodElements } from "./signatures.js";
+import { jsonArgument, methodArguments, methodElements } from "./signatures.js";
 import { domainFamily, fallbackFits } from "./fallbacks.js";
 import { fallbackSource } from "./fallback-source.js";
 import { BOOLEAN, hasMethod, operandDomain, SHOWN, TEXT } from "../kinds.js";
@@ -269,7 +269,6 @@ function operation(
     return;
   }
   if (family === "conversion") jsonArgument(walk, c, node);
-  listSource(walk, c, node);
   const operator = operatorOf(c);
   if (operator !== null) operatorUse(walk, c, operator, node);
 }

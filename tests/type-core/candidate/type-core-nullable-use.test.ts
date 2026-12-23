@@ -14,7 +14,6 @@ import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/p
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { MODES, inMode } from "../../helpers/type-core-oracles.js";
 import { candidate } from "../../helpers/type-core/type-core-candidate-setup.js";
-import { answers, routed, sitedIn } from "../../helpers/type-core/one-answer.js";
 import { narrowingPass } from "../../helpers/type-core/type-core-narrowing.js";
 
 /** Where the written type lets the null in: the code before the use, the use's own indent, the calls after it. */
@@ -347,36 +346,6 @@ test("no error where a check narrows the value, a test of it elsewhere or a bloc
           where,
         );
       });
-});
-
-test("a list, dict or line that may be null is the route rule's error where a built-in function reads it", () => {
-  // (V30 §4, §13, §16, #6431: each contract's own kind, `LIST_FUNCTION_CONTRACTS`, `randomWeighted`'s by its `weight:`)
-  for (const [start, type, use] of [
-    ["[1, 2]", "integer[]?", "sum(«v»)"],
-    ["[{ n: 1 }]", "object[]?", 'max(«v», by: "n")'],
-    ["[1, 2, 3]", "integer[]?", "linearRegression(«v»).slope"],
-    ["linearRegression([1, 2])", "object?", "predict(«v», 5)"],
-    ['dict{ "a": 1 }', "integer dict?", "randomWeighted(«v»)"],
-    ["[{ n: 1 }]", "object[]?", 'randomWeighted(«v», weight: "n").n'],
-  ] as const) {
-    const call = use.replace(/[«»]/gu, "");
-    const head = `let v: ${type} = ${start}\nif askBoolean "Clear?" { v = null }\n`;
-    const untested = `${head}let r = ${call}\nsay "\${r}"\nexit\n`;
-    answers(untested, { plan: false, diagnostics: sitedIn(untested, `error TSV043 ${use}`) });
-    answers(`${head}if v != null { say "\${${call}}" }\nexit\n`, { plan: true, diagnostics: [] });
-  }
-  // (a test the button may undo during the wait: the warning)
-  const undone =
-    'let v: integer[]? = [1, 2]\nshowPermanentButton "Clear" { v = null }\nif v != null {\n  wait 1 s\n  say "${sum(v)}"\n}\nexit\n';
-  answers(undone, { plan: true, diagnostics: sitedIn(undone, "warning TSV043 sum(«v»)") });
-  // (a right script stays quiet at the call: a host list behind its own test)
-  const host = 'let v: integer[]? = hostValue\nif v != null { say "${sum(v)}" }\nexit\n';
-  const tested = routed(host).answer;
-  assert.ok("plan" in tested && tested.plan);
-  assert.deepEqual([...new Set(tested.diagnostics)], sitedIn(host, "warning TSV041 hostValue"));
-  // (`min` of values reads no list: a `null` among them keeps the values' own error)
-  const values = 'say "${min(null, 3)}"\nexit\n';
-  answers(values, { plan: false, diagnostics: sitedIn(values, "error TSV043 null") });
 });
 
 test("external data where a null is taken, or a block or a jump may keep it from the use, keeps no error (the core's analysis: these are outside the slice)", () => {

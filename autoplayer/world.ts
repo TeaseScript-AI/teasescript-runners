@@ -44,8 +44,6 @@ type PlayPoint = Omit<GeneratedPlayPoint, "forcedRandomChoices">;
 
 /** Something the player or the world does. `key` names it among the options of its place. */
 export type Input =
-  /** The first run, before the player does anything. */
-  | { readonly do: "start"; readonly key: string }
   | { readonly do: "answer"; readonly key: string; readonly payload: Payload }
   | { readonly do: "form"; readonly key: string; readonly edits: readonly Payload[] }
   | { readonly do: "press"; readonly key: string; readonly text: string }
@@ -54,11 +52,9 @@ export type Input =
   | { readonly do: "think"; readonly key: string; readonly ms: number }
   | { readonly do: "again"; readonly key: string; readonly when: When };
 
-/** When the player plays again: some time later, a minute past a moment, or the next one with these date and time fields. */
+/** When the player plays again: some time later, or the next moment that has these date and time fields. */
 export type When =
-  | { readonly afterMs: number }
-  | { readonly atMs: number }
-  | { readonly fields: Readonly<Record<string, number>> };
+  { readonly afterMs: number } | { readonly fields: Readonly<Record<string, number>> };
 
 export type Stop =
   | { readonly kind: "ask"; readonly action: Action }
@@ -147,18 +143,6 @@ export class World {
     return this.view.currentSessionTimeMs;
   }
 
-  /**
-   * All that the script knows where it stands, as text: two equal ones go on the same way when the player does the same
-   * and the script reads no clock. `null` while a timer or a sound runs beside it.
-   */
-  get known(): string | null {
-    const { state, globals, chain, scopes } = this.session.inspectState();
-    const { backgroundActions, scriptStorage, speakers, defaultSpeaker, contextualSpeaker } = state;
-    if (backgroundActions.some(({ kind }) => kind === "timer" || kind === "media")) return null;
-    const speaking = [speakers, defaultSpeaker, contextualSpeaker];
-    return JSON.stringify([globals, chain, scopes, scriptStorage, speaking]);
-  }
-
   /** The place the session stands at, or -1 before its first run. */
   get place(): number {
     return this.view.place ?? -1;
@@ -195,7 +179,6 @@ export class World {
   }
 
   #do(input: Input): boolean {
-    if (input.do === "start") return false;
     if (input.do === "again") {
       const startedAt = nextTime(this.nowMs + 60_000, input.when);
       if (startedAt > LAST_START) return false;
@@ -427,7 +410,6 @@ const BOUNDS: Readonly<Record<string, readonly [number, number]>> = {
 /** The first moment from `from` on that `when` describes; `from` itself where no moment within 9 years does. */
 export function nextTime(from: number, when: When): number {
   if ("afterMs" in when) return from + when.afterMs;
-  if ("atMs" in when) return Math.max(from, when.atMs + 60_000);
   const { hour, minute, ...days } = when.fields;
   const wanted = Object.entries(days);
   for (const [name, value] of Object.entries(when.fields)) {
