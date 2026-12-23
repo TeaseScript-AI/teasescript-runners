@@ -135,6 +135,11 @@ export interface OperandRule {
    * (V30 §13, r4-533).
    */
   readonly writtenNull?: true;
+  /**
+   * Where V30 leaves every value the compiler does not see is wrong to the run's check (a storage key, §25): one that
+   * may be of a kind outside `takes` is run-checked with its warning too, not refused.
+   */
+  readonly otherKindsRun?: true;
 }
 
 /**
@@ -345,15 +350,8 @@ const argument = (takes: readonly ItemTag[], check: OperandCheck): OperandRule =
 });
 const LOCK_CHECK: OperandCheck = { file: "src/runtime/actions/lock.ts", function: "startLock" };
 
-/**
- * The conversions whose value `runCheckedPosition` plans past (#5691); at the others an unknown is admitted,
- * and only a known kind reaches the gate, which stays (ruling 79039).
- */
-const RUN_CHECKED_CONVERSIONS: ReadonlySet<ConversionName> = new Set([
-  "toString",
-  "toInteger",
-  "toNumber",
-]);
+/** The conversions whose value's row admits no unknown silently (#5691); at the others any unknown is admitted. */
+const UNKNOWNS_WARNED: ReadonlySet<ConversionName> = new Set(["toString", "toInteger", "toNumber"]);
 
 /**
  * The positions of the calls of the slice (`sliceCall`) whose arguments a built-in reads by kind: a conversion's value,
@@ -370,10 +368,9 @@ const CALL_OPERANDS: Readonly<Record<string, OperandRule>> = {
         file: "src/runtime/values/pure-operations.ts",
         function: "conversionResult",
       };
-      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13; a conversion the route plans
-      // past admits no unknown silently: it warns there, V30 §13 "Type conversion" (#5691))
+      // (its value's kinds, by the predicate today's checker classes an input by, V30 §13)
       const takes = VALUE_KIND_NAMES.filter((kind) => valueConversionTakesKind(conversion, kind));
-      const value: OperandRule = RUN_CHECKED_CONVERSIONS.has(name)
+      const value: OperandRule = UNKNOWNS_WARNED.has(name)
         ? { takes, today: ["TSV043"], check }
         : argument(takes, check);
       return [
@@ -578,6 +575,15 @@ const PLAY = {
   },
 } satisfies Readonly<Record<string, OperandRule>>;
 
+/** A storage key (V30 §25). */
+export const STORAGE_KEY: OperandRule = {
+  takes: ["string"],
+  today: ["TSV038"],
+  check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
+  open: ["read"],
+  otherKindsRun: true,
+};
+
 /**
  * The operand table, by row and position: a command's, an ask's (read as `askText.question`), a built-in's argument
  * (read as `toInteger.value`, `CALL_OPERANDS`), and a unit's amount. An operator's operands have no row: the core's own
@@ -632,23 +638,11 @@ export const OPERAND_POSITIONS = {
   timerExpression: TIMER,
   playMediaStatement: PLAY,
   playMediaExpression: PLAY,
-  deleteStatement: {
-    key: {
-      takes: ["string"],
-      today: ["TSV038"],
-      check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
-      open: ["read"],
-    },
-  },
+  deleteStatement: { key: STORAGE_KEY },
   // (its value has no row: the storage rules check it after the analysis, `storageKeyDiagnostics`)
-  saveStatement: {
-    key: {
-      takes: ["string"],
-      today: ["TSV038"],
-      check: { file: "src/runtime/host-data/script-storage.ts", function: "storageKey" },
-      open: ["read"],
-    },
-  },
+  saveStatement: { key: STORAGE_KEY },
+  // (its default has no row: the fallback rule checks it, ADR 0021 rule 7)
+  loadExpression: { key: STORAGE_KEY },
   showButtonStatement: SHOW_BUTTON,
   showButtonExpression: SHOW_BUTTON,
   sayStatement: SAY_OPERANDS,
@@ -868,7 +862,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       // (a conversion's value, #5691: `conversionResult` runs its `CONVERSIONS` contract on any value and, for one it
       // does not convert, gives the call's `default:` or stops the run)
       if (isConversion(name))
-        return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
+        return CONVERSIONS[name].takes === "value" && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
       // both read the call's `NUMBER_FUNCTIONS` signature; `round`'s `decimals:` held, as its whole number is the
@@ -940,6 +934,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     // (a storage key: its row takes text, which `storageKey` tests before anything is stored)
     case "saveStatement":
     case "deleteStatement":
+    case "loadExpression":
       return decided(kind, position, { key: true });
     case "showPopupStatement":
     case "showPopupExpression":
@@ -1098,6 +1093,7 @@ export function positionsOf(
       );
     case "deleteStatement":
     case "saveStatement":
+    case "loadExpression":
       return read(node.kind, [["key", node.key]]);
     case "showPopupStatement":
     case "showPopupExpression":

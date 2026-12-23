@@ -5,6 +5,7 @@ import { isConversion, type Conversion, CONVERSIONS } from "../../../conversions
 import { type Diagnostic, createDiagnostic, DiagnosticSeverity } from "../../../diagnostics.js";
 import { isRepeatCount } from "../../../loop-rules.js";
 import { expressionLabel } from "../../../operation-check-support.js";
+import { prefillProblem } from "../../../prefill-rules.js";
 import { isRegex } from "../../../values/value-predicates.js";
 import {
   isTextMethod,
@@ -76,6 +77,7 @@ import {
 } from "./slice-index.js";
 import type { RunChecked } from "../slice-syntax.js";
 import type { LiftedAdds } from "./insertions.js";
+import { answerComparisons } from "./answer-comparisons.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
@@ -98,9 +100,9 @@ import { formShapes } from "./form-shapes.js";
 import { knownElementReads, type ElementReads } from "./element-reads.js";
 import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
-import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
+import { askPrefill, emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
-import { PARKED_SENTENCE, parkedFault } from "./parked-faults.js";
+import { parkedFault, parkedOf } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
 import { emptyListWays, ruledOutSelections } from "./ruled-out-selections.js";
 
@@ -124,15 +126,6 @@ function diagnosticOf(diagnostic: CheckedDiagnostic, source: MessageSource): Dia
       positionAt(source, diagnostic.site.file, diagnostic.site.end),
     ),
   );
-}
-
-/** An error that rule 1.11 parks (`parkedFault`), as the warning the compiler reports. */
-function parkedOf(error: Diagnostic): Diagnostic {
-  return {
-    ...error,
-    severity: DiagnosticSeverity.Warning,
-    message: `${error.message} ${PARKED_SENTENCE}`,
-  };
 }
 
 /** A source position at an offset of a file, its line and column from the source's line index (each file's once). */
@@ -333,6 +326,7 @@ export function coreCheckResult(
       ...emptyPicks(index, request.options),
       ...knownOverflowErrors(answers, index),
       ...choiceButtonErrors(answers, index),
+      ...answerComparisons(answers, index),
     ],
     knownArguments.errors,
     knownArguments.atArguments,
@@ -665,13 +659,21 @@ function knownAsToday(
   };
 }
 
-/** The text `expression`'s known value is (`knownAsToday`), if any: the property a line's `y:` or `x:` names (V30 §16). */
+/** Each program's fold for `knownText`, one for all its questions, so that a chain of copies is walked once. */
+const KNOWN_TEXTS = new WeakMap<Answers, TodayValues>();
+
+/**
+ * The text `expression`'s known value is (`knownAsToday`), if any: the property a line's `y:` or `x:` names (V30 §16),
+ * or the text a conversion reads (V30 §13).
+ */
 export function knownText(
   answers: Answers,
   index: SliceIndex,
   expression: Expression,
 ): string | undefined {
-  const value = knownAsToday(answers, index).known(expression);
+  let values = KNOWN_TEXTS.get(answers);
+  if (values === undefined) KNOWN_TEXTS.set(answers, (values = knownAsToday(answers, index)));
+  const value = values.known(expression);
   return typeof value === "string" ? value : undefined;
 }
 
@@ -1082,6 +1084,13 @@ function staticDiagnostics(
     for (const { site, code, message } of errors)
       report(operand, { rule: "operand", code, message }, site);
   for (const { at, key } of duplicateDictKeys(index)) report(at, { rule: "dict-key", key });
+  // V30 §20: `askPassword` takes no `prefill:`, whatever its value
+  for (const ask of index.asks) {
+    const prefill = ask.interactionKind === "password" ? askPrefill(ask) : null;
+    if (prefill === null) continue;
+    const problem = prefillProblem("password", prefill, UNKNOWN_TYPE, () => "");
+    if (problem !== null) report(prefill, { rule: "operand", ...problem });
+  }
   // V30 §37: a literal replacement text stored with `=` where only message handles receive it has its markup colours
   // checked like a say's text (#4478)
   for (const statement of index.statements) {

@@ -309,6 +309,11 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a date's exact offset", "TSV043", 'let d = toDate("2026-08-11") + (1 calendar day + 2 h)'],
     ["a wait", "TSV011", "wait -5 s"],
     ["a repeat before its file", "TSV036", 'playAudio repeat "a.mp3"'],
+    [
+      "a finish on endless media",
+      "TSV036",
+      'playAudio async repeat "a.mp3" {\n    finish { say "x", instant }\n  }',
+    ],
     ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
     ["a pick no image matches", "TST002", 'showImage tagged "attic"'],
     ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
@@ -318,6 +323,11 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a built-in's domain", "TSV043", "say chance(101), instant"],
     ["a choice without buttons", "TSV029", "let a = askChoice []"],
     ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],
+    ["a say's markup colour", "TSC008", 'say "[color=blu]x[/color]", instant'],
+    ["a say's colour option", "TSC008", 'say prose(color: "blu") "x", instant'],
+    ["a question's alignment", "TSC008", 'let a = askText prose(align: "diagonal") "x"'],
+    ["a question's markup colour", "TSC008", 'let a = askText "[color=blu]x[/color]"'],
+    ["a colour stored into a speaker", "TSC008", 'player.color = "blu"'],
     [
       "a save its load does not take",
       "TSV041",
@@ -361,6 +371,7 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
       'function g(x = findScripts(from: "attic/*.tease")) {\n  say "a", instant\n}\nexit',
     ],
     ["a written type", "exit\nlet u: integer[] | object = [1]"],
+    ["a speaker's colour", 'exit\nspeaker vera {\n  color: "blu"\n}'],
     ["a name", "exit\nnotYet(3)"],
   ] as const) {
     const { plan, errors, parked } = compiled(main(source));

@@ -17,8 +17,10 @@ const CSS_PERCENTAGE = `${CSS_NUMBER}%`;
 const CSS_COMPONENT = `${CSS_NUMBER}%?`;
 const CSS_HUE = `${CSS_NUMBER}(?:deg|grad|rad|turn)?`;
 
+// CSS Color 4: any channel of the modern form, never of the comma form, may be the word `none`.
 function modern(first: string, second: string, third: string): string {
-  return `${first}\\s+${second}\\s+${third}(?:\\s*/\\s*${CSS_COMPONENT})?`;
+  const [one, two, three] = [first, second, third].map((channel) => `(?:${channel}|none)`);
+  return `${one}\\s+${two}\\s+${three}(?:\\s*/\\s*${CSS_COMPONENT})?`;
 }
 
 function legacy(first: string, second: string, third: string): string {

@@ -689,7 +689,7 @@ let settings = askForm "Settings?", fields: { enabled: false, level: ["Low", "Hi
 
 ### `askImage`
 
-**Syntax:** `askImage("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
+**Syntax:** `askImage [as speaker] ("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
 
 - **Gives:** a stored image reference; a `string?` when skipping may be allowed.
 - **Fails:** no parentheses; both sources off.
@@ -702,12 +702,12 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 ### `showButton`
 
 **Syntax:** `showButton "Text"` · `showButton as speaker "Text", background: c, timeout: D` ·
-`let waited = showButton …`
+`showButton("Text", D)` · `let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
-- **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
+- **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
 ```tease

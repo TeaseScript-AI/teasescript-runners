@@ -61,8 +61,9 @@ import {
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
+import { parkedOf } from "./type-inference/core/check-result/parked-faults.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
-import { DeadWays } from "./way-facts.js";
+import { DeadWays, placeKey } from "./way-facts.js";
 import {
   type CheckedProject,
   unusedUnreadable,
@@ -494,9 +495,10 @@ function checkProject(
       const reported = new Set(diagnostics.map(diagnosticKey));
       return [
         ...diagnostics,
-        ...knownPresentationDiagnostics(program, types.known, speakers).filter(
-          (diagnostic) => !reported.has(diagnosticKey(diagnostic)),
-        ),
+        ...knownPresentationDiagnostics(program, types.known, speakers, {
+          cannotRun: (span) => types.ways.cannotRun.has(placeKey(index, span)),
+          parked: parkedOf,
+        }).filter((diagnostic) => !reported.has(diagnosticKey(diagnostic))),
         ...dayWaitWarnings(program, files[index]!.source),
         ...shortCircuitWarnings(program, files[index]!.source),
       ];

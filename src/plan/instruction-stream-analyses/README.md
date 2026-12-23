@@ -43,5 +43,6 @@ these checks are part of the plan's validation (`docs/ORCHESTRATION.md`, "Reposi
 - V30 §14, for a name declared where it is already declared (`planNameProblems`): "A nested block may not redeclare a
   name visible from an outer scope", and "Separate sibling blocks may declare the same local name". A file's top level
   sees a root `let` from where it is declared, and a closed scope's name is free again, so `if c { let x = 1 }` and then
-  a root `let x = 2` is valid; a file-local function's or a handler's region sees the whole file root. A global
+  a root `let x = 2` is valid; a file-local function's region sees the whole file root, and so does a block it creates.
+  A block the top level creates, directly or through blocks, sees what stood there where it was created. A global
   function's region, and a block created in it, sees no name local to a file.

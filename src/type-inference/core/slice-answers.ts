@@ -6,7 +6,7 @@ import type {
   PropertyAccessExpression,
   Statement,
 } from "../../ast.js";
-import { CONVERSIONS, isConversion } from "../../conversions.js";
+import { CONVERSIONS, isConversion, type Conversion } from "../../conversions.js";
 import { dictProperty } from "../../dict-operations.js";
 import type { ConversionName } from "../../language-facts.js";
 import { isHandleKind, propertyTypeOn } from "../../handle-members.js";
@@ -38,6 +38,7 @@ import {
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
+import { liveNodes } from "./check-result/reached.js";
 import { nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
 import { oneType } from "./consumers/kinds.js";
@@ -583,14 +584,19 @@ export function* outsideAnswers(
         yield held;
         break;
       }
-      // (a value the row admitted without a warning before its position was lifted: it plans as then, with V30's warning)
-      const refused = before
-        ? runChecked(
-            { ...outside, span: unwrapped(argument.operand).span },
-            runCheckedWarning(run),
-            "creator can act",
-          )
-        : checkedAt(answers, index, call, argument.position, outside, run);
+      // (a value the row admitted without a warning before its position was lifted, or one that may not convert, #4938:
+      // it plans as then, with V30's warning)
+      const unsure =
+        conversion !== null &&
+        conversionOperand(answers, index, call, argument.operand).class === "unsure";
+      const refused =
+        before || unsure
+          ? runChecked(
+              { ...outside, span: unwrapped(argument.operand).span },
+              runCheckedWarning(run),
+              "creator can act",
+            )
+          : checkedAt(answers, index, call, argument.position, outside, run);
       yield refused;
       if (!isRunChecked(refused)) break;
     }
@@ -637,6 +643,7 @@ export function* outsideAnswers(
     ...index.says,
     ...index.interpolated,
     ...index.tagQueries,
+    ...index.loads,
   ]) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
@@ -1006,7 +1013,8 @@ function base64LetDefault(
  * An unadmitted operand's refusal, run-checked at a position whose admission and runtime check are one contract
  * (`runCheckedPosition`, #5691), its warning at the operand inside its parentheses, where the core's own warning
  * stands; held, the refusal as it was, where the operand's own answer names a kind outside the position's domain
- * (`kindsFit`) or the row's known-value check refuses it (`form`), decision 81499 on #5869.
+ * (`kindsFit`, but at a row with `otherKindsRun`) or the row's known-value check refuses it (`form`), decision 81499 on
+ * #5869.
  */
 function checkedAt(
   answers: Answers,
@@ -1021,13 +1029,14 @@ function checkedAt(
     rule !== undefined &&
     runCheckedPosition(node.kind, position) &&
     (rule.form === undefined || rule.form(run.value)) &&
-    kindsFit(
-      answers,
-      index,
-      run.value,
-      domainAt(answers, index, node, position, rule.takes),
-      rule.elements,
-    );
+    (rule.otherKindsRun === true ||
+      kindsFit(
+        answers,
+        index,
+        run.value,
+        domainAt(answers, index, node, position, rule.takes),
+        rule.elements,
+      ));
   if (!lifted)
     return { ...refused, because: () => heldBecause(answers, index, node, position, run.value) };
   return runChecked(
@@ -1343,6 +1352,12 @@ function operandAdmitted(
   if (rule.checked === "conversion" && node.kind === "callExpression") {
     const found = conversionOperand(answers, index, node, operand).class;
     if (found === "converts" || found === "defaulted") return true;
+    // (in code that never runs no warning: TSV065 speaks there, `reportedDiagnostics`)
+    if (found === "unsure")
+      return (
+        knownToConvert(answers, index, node, operand) ||
+        !liveNodes(answers).has(nodeOf(answers, index, operand))
+      );
     if (found === "fails") return false;
   }
   return (
@@ -1350,6 +1365,20 @@ function operandAdmitted(
     checkedForm(answers, index, operand, rule) !== null ||
     openForm(answers, index, operand, rule) !== null
   );
+}
+
+/** Whether `call`, a conversion, has text the compiler sees and which converts, so that V30 §13 asks no warning. */
+function knownToConvert(
+  answers: Answers,
+  index: SliceIndex,
+  call: CallExpression,
+  operand: Expression,
+): boolean {
+  if (call.callee.kind !== "identifier" || !isConversion(call.callee.name)) return false;
+  const conversion: Conversion = CONVERSIONS[call.callee.name];
+  if (conversion.takes !== "value") return false;
+  const text = knownText(answers, index, operand);
+  return text !== undefined && conversion.textProblem(text) === undefined;
 }
 
 /**

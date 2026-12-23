@@ -200,6 +200,6 @@ test("askChoice takes prefill: once, after its options, and askBoolean's prefill
     "The prefill of askBoolean must be true or false, not text (string).",
   ]);
   assert.deepEqual(errors('let a = askBoolean "Q", default: true'), [
-    "askBoolean has no 'default:'. Use 'prefill:'.",
+    "askBoolean has no 'default:'. Use 'prefill:'. If the default belongs to a conversion or load around the question, put the question in parentheses, as in '(askBoolean \"...\"), default: ...'.",
   ]);
 });

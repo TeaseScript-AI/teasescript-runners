@@ -17,6 +17,8 @@ export interface Binding {
   /** Where the project declares a global, a speaker, or a global function, which every file sees. */
   readonly project?: ProjectDeclaration;
   site?: VariableSite;
+  /** How many names its scope declared before it. */
+  rank?: number;
 }
 
 /**
@@ -47,58 +49,56 @@ export class SemanticScope {
 
   #indexed = false;
 
+  /**
+   * `seen`: how many of the names its parent, the file's scope, declares a block sees. One declared later is not visible
+   * where the block is created (V30 §14).
+   */
   public constructor(
     readonly parent: SemanticScope | null = null,
     captures = false,
+    readonly seen = Infinity,
   ) {
     this.captured = captures ? new Set() : null;
     this.#names = parent === null ? new NameIndex() : parent.#names;
   }
 
   public resolve(name: string): Binding | undefined {
-    // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
-    let scope: SemanticScope | null = this;
-    while (scope !== null) {
-      const binding = scope.bindings.get(name);
-      if (binding !== undefined) {
-        if (binding.kind === "variable") scope.captured?.add(name);
-        return binding;
-      }
-      scope = scope.parent;
-    }
-    return undefined;
+    const scope = this.#holder(name);
+    const binding = scope?.bindings.get(name);
+    if (binding?.kind === "variable") scope!.captured?.add(name);
+    return binding;
   }
 
   /** The declaration of the variable `name` when it is one that a block shares with the code that created it. */
   public sharedSite(name: string): VariableSite | undefined {
-    // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
-    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent) {
-      const binding = scope.bindings.get(name);
-      if (binding !== undefined) return scope.captured === null ? undefined : binding.site;
-    }
-    return undefined;
+    return this.isShared(name) ? this.lookup(name)?.site : undefined;
   }
 
   /** The binding of `name`, without counting it as a use of a variable that a block shares. */
   public lookup(name: string): Binding | undefined {
-    // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
-    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent) {
-      const binding = scope.bindings.get(name);
-      if (binding !== undefined) return binding;
-    }
-    return undefined;
+    return this.#holder(name)?.bindings.get(name);
   }
 
   /** Whether `name` is a variable that a block shares with the code that created it. */
   public isShared(name: string): boolean {
+    return (this.#holder(name)?.captured ?? null) !== null;
+  }
+
+  /** The scope of the `name` that code here sees: for a block, not a variable that its file declares after creating it. */
+  #holder(name: string): SemanticScope | undefined {
+    let seen = Infinity;
     // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
-    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent)
-      if (scope.bindings.has(name)) return scope.captured !== null;
-    return false;
+    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent) {
+      const binding = scope.bindings.get(name);
+      if (binding !== undefined && (binding.rank ?? 0) < seen) return scope;
+      seen = scope.seen;
+    }
+    return undefined;
   }
 
   public declare(name: string, binding: Binding): boolean {
-    if (this.resolve(name) !== undefined) return false;
+    if (this.#holder(name) !== undefined) return false;
+    binding.rank = this.bindings.size;
     this.bindings.set(name, binding);
     if (this.#indexed) this.#names.add(name);
     return true;

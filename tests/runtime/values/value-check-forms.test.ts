@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileSource } from "../../../src/compiler.js";
+import { FINISH_NEVER_RUNS_MESSAGE } from "../../../src/handle-rules.js";
 import { timerRecord } from "../../../src/runtime/operations/timer-lifecycle.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
@@ -26,6 +27,7 @@ function host(warnings: readonly string[]): PlayOptions {
 }
 
 const CLOCK = "let clock = timer async 1 s\n";
+const FINISH = '{\n    finish {\n        say "x"\n    }\n}';
 const REPEATING = "let t = timer(duration: 5 s, async: true, repeat: true)\n";
 const ZERO_ROUND =
   "A repeating timer needs every round to last longer than zero, but this round can be 0 seconds. Use a duration of at least 1 second.";
@@ -777,6 +779,20 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
+        [`playAudio async repeat "a.mp3" ${FINISH}`, "finish"],
+        [`playAudio(file: "a.mp3", async: true, repeat: (true)) ${FINISH}`, "finish"],
+        [`let m = playVideo async repeat "a.mp4" ${FINISH}`, "finish"],
+      ],
+      "TSV036",
+      FINISH_NEVER_RUNS_MESSAGE,
+      [
+        `let r = true\nplayAudio(file: "a.mp3", async: true, repeat: r) ${FINISH}`,
+        "TSR050",
+        FINISH_NEVER_RUNS_MESSAGE,
+      ],
+    ],
+    [
+      [
         ["let l = [1]\nsay l[-1]", "-1", "index"],
         ["let l = [1]\nsay l[(0 - 1)]", "(0 - 1)", "index"],
         ["let l = [1]\nl[-1] = 2", "-1", "index"],
@@ -858,8 +874,8 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ["save 1 as 5", "5", "refused"],
-        ["let k = 5\nsave 1 as k", "k", "refused"],
+        ["save 1 as 5", "5"],
+        ["let k = 5\nsave 1 as k", "k"],
       ],
       "TSV038",
       "Storage key must be a string.",

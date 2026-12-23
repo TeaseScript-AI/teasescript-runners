@@ -575,9 +575,14 @@ function renamedAskOption(
   name: Identifier,
 ): Identifier {
   if (name.name !== removedPrefillName(interactionKind)) return name;
+  // (a `default:` may be meant for the conversion or `load` whose argument the question is, V30 §13)
+  const around =
+    name.name === "default"
+      ? ` If the default belongs to a conversion or load around the question, put the question in parentheses, as in '(${command.lexeme} "..."), default: ...'.`
+      : "";
   parser.reportSpan(
     parserDiagnosticCode.unsupportedInteractionForm,
-    `${command.lexeme} has no '${name.name}:'. Use 'prefill:'.`,
+    `${command.lexeme} has no '${name.name}:'. Use 'prefill:'.${around}`,
     name.span,
   );
   return Object.freeze({ ...name, name: "prefill" });
@@ -682,21 +687,36 @@ function atQuestionPresentation(parser: Parser): boolean {
 }
 
 /**
- * `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the question's mode, as for a basic ask
- * (#832). Parentheses after the mode hold its options only when the arguments follow them.
+ * `askImage as speaker (arguments)`, `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the asking
+ * speaker, then the question's mode, as for a basic ask (#832). Parentheses after the mode hold its options only when
+ * the arguments follow them.
  */
-export function* parseAskImageWithPresentation(parser: Parser): ParseTask<CallExpression | null> {
+export function* parseAskImageForm(parser: Parser): ParseTask<CallExpression | null> {
   const command = parser.advance();
-  const closer = parser.closerOf(parser.current + 1);
-  const withOptions =
-    parser.peek(1).kind === TokenKind.LeftParenthesis &&
-    closer !== undefined &&
-    parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
-  const presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
+  let asked: Pick<CallExpression, "asSpan" | "speaker"> = {};
+  if (parser.match(TokenKind.KeywordAs)) {
+    const asSpan = copySpan(parser.previous().span);
+    if (!parser.check(TokenKind.Identifier)) {
+      parser.reportMissingSpeakerAfterAs();
+      return null;
+    }
+    asked = { asSpan, speaker: parser.identifier(parser.advance()) };
+  }
+  let presentation: ObjectLiteral | null = null;
+  if (parser.check(TokenKind.Identifier) && PRESENTATION_MODES.has(parser.peek().lexeme)) {
+    const closer = parser.closerOf(parser.current + 1);
+    const withOptions =
+      parser.peek(1).kind === TokenKind.LeftParenthesis &&
+      closer !== undefined &&
+      parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
+    presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
+  }
   if (!parser.check(TokenKind.LeftParenthesis)) {
+    const written =
+      presentation === null ? `as ${asked.speaker!.name}` : staticModeName(presentation);
     parser.reportInsertion(
       parserDiagnosticCode.expectedDelimiter,
-      `askImage takes its question in parentheses after '${staticModeName(presentation)}', as in 'askImage ${staticModeName(presentation)} ("Show me")'.`,
+      `askImage takes its question in parentheses after '${written}', as in 'askImage ${written} ("Show me")'.`,
     );
     parser.synchronizeStatement();
     return null;
@@ -704,13 +724,14 @@ export function* parseAskImageWithPresentation(parser: Parser): ParseTask<CallEx
   const call = yield* parseChild(
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
+  if (presentation === null) return Object.freeze({ ...call, ...asked });
   if (
     !call.arguments.some(
       (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
     )
   )
     reportQuestionlessPresentation(parser, command, presentation);
-  return Object.freeze({ ...call, presentation });
+  return Object.freeze({ ...call, ...asked, presentation });
 }
 
 function interactionChoiceValue(parser: Parser, token: Token): Identifier | NumberLiteral {

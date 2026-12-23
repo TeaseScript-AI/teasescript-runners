@@ -489,7 +489,10 @@ interface StaticWarning {
 
 type StaticWarningRule = Extract<
   StaticRule,
-  { readonly rule: "literal-cell" | "empty-range" | "unused-fallback" | "empty-prefill" }
+  {
+    readonly rule:
+      "literal-cell" | "empty-range" | "answer-comparison" | "unused-fallback" | "empty-prefill";
+  }
 >;
 export type StaticErrorRule = Exclude<StaticRule, StaticWarningRule>;
 
@@ -571,6 +574,8 @@ export type StaticRule =
       readonly end: string;
       readonly inclusive: boolean;
     }
+  /** V30 §19: an answer compared with a value that no button returns (`answerComparisons`), an ordinary warning. */
+  | { readonly rule: "answer-comparison"; readonly message: string }
   /**
    * V30 §18 (#1072): the fallbacks of a chain of `otherwise` from its first link whose left side is never `null`, which
    * never run: that side and each fallback as code (`null` where a message cannot show it), and for an element read by
@@ -648,6 +653,7 @@ export type CoreCode =
   | "TSV034"
   | "TSV036"
   | "TSV037"
+  | "TSV038"
   | "TSV039"
   | "TSV040"
   | "TSV041"

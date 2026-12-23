@@ -355,12 +355,6 @@ exit
 @@ globals {"h": "red"}
 if [h, 7] is integer[] { say "numbers", instant } else { say "mixed", instant }
 exit
-=== 8089 untold 15
-@@ expect untold 1 (#8089)
-@@ answers ["0"]
-let n = toNumber(askChoice "5", "10", default: "0")
-say n
-exit
 === 8089 untold 16
 @@ expect untold 2 (#8089)
 @@ globals {"hostText2": "\"word\""}

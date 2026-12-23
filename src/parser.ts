@@ -62,7 +62,7 @@ import {
 } from "./parser/tokens.js";
 import { parseSayParts, parseSayValue, parseSpeakerStatement } from "./parser/say.js";
 import {
-  parseAskImageWithPresentation,
+  parseAskImageForm,
   parseInteractionExpression,
   PRESENTATION_MODES,
 } from "./parser/asks.js";
@@ -258,8 +258,11 @@ interface FixOffer {
   readonly quoted: string;
   readonly pastes: readonly FixPaste[];
 }
-/** What `Parser.parseOnce` reads: a `say` value, or the block of a statement, of a permanent button, or of media. */
-type PartForm = "sayValue" | "block" | "permanentButtonBlock" | "mediaBlock";
+/**
+ * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement,
+ * of a permanent button, or of media.
+ */
+type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
 /** A part that a speculation read at a token position in one form and parsing context, with what its parse left behind. */
 interface ParsedPart {
   readonly form: PartForm;
@@ -719,6 +722,7 @@ export class Parser {
     if (unitAfterWord(value, this.peek(), speculative.unitlessCalendars)) return false;
 
     if (speculative.match(TokenKind.Comma)) {
+      yield* parseChild(speculative.skipToSayPacing(statement));
       if (speculative.canParseInstantPacingAlias(statement)) {
         speculative.advance();
       } else {
@@ -755,6 +759,43 @@ export class Parser {
       this.check(TokenKind.EndOfFile) ||
       (!statement && (this.check(TokenKind.RightParenthesis) || this.check(TokenKind.RightBracket)))
     );
+  }
+
+  /**
+   * Skips the line breaks after a compact `say`'s comma (V30 §1) where the next line is its pacing: a value that fills the
+   * line, as `2 s` does and `score = 5` does not. A line that starts with a statement's word, a command or an ask is that
+   * statement, and the comma then misses its pacing.
+   */
+  public *skipToSayPacing(statement: boolean): ParseTask<void> {
+    const start = this.current;
+    this.skipContinuationNewlines();
+    if (this.current === start) return;
+    const command = commandFacts(this.peek().lexeme);
+    const ahead =
+      this.atStatementStart() ||
+      command?.statement !== undefined ||
+      command?.interaction !== undefined
+        ? null
+        : yield* parseChild(this.#pastValueHere());
+    // A `say` that is a value may stand before the comma of a list or call.
+    if (
+      ahead === null ||
+      !(ahead.#isSayBoundary(statement) || (!statement && ahead.check(TokenKind.Comma)))
+    )
+      this.current = start;
+  }
+
+  /**
+   * A parser that read ahead the value on this line, below a comma or a `:`, and stands after it, or `null` without one.
+   * The line goes on with the one above where that value fills its place there.
+   */
+  *#pastValueHere(): ParseTask<Parser | null> {
+    const ahead = this.#speculation(this.current);
+    ahead.insideDelimiters = this.insideDelimiters;
+    ahead.storageDelimiters = this.storageDelimiters;
+    ahead.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
+    const value = yield* parseChild(ahead.parseOnce("lineValue", ahead.parseOr()));
+    return value === null ? null : ahead;
   }
 
   /** `instant` remains an identifier unless it fills the entire pacing slot. */
@@ -1180,10 +1221,13 @@ export class Parser {
   /**
    * Parses the value after a `:` that requires one. Newlines after the colon continue the statement unless the next
    * line plainly starts something else; the value is then missing, and the token stays for the enclosing recovery.
+   * Inside brackets, a `say` or a command that gives a value is the value where it fills its place there.
    */
   public *parseColonValueTask(required: boolean): ParseTask<Expression | null> {
     if (this.check(TokenKind.Newline)) {
       this.skipContinuationNewlines();
+      if (yield* parseChild(this.#commandFillsPlace()))
+        return yield* parseChild(this.parseOnce("lineValue", this.parseOr()));
       if (this.#startsNonValueLine()) {
         if (required) {
           this.reportInsertion(parserDiagnosticCode.expectedExpression, "Expected an expression.");
@@ -1211,6 +1255,25 @@ export class Parser {
       default:
         return this.atStatementStart();
     }
+  }
+
+  /**
+   * Whether the line here starts with a `say`, `showButton` or `showPopup` that is the value of the `:` above it: inside
+   * brackets, where the next argument or the closing bracket follows it (V30 §37). Below an unfinished `keep(line:`, it
+   * is a statement.
+   */
+  *#commandFillsPlace(): ParseTask<boolean> {
+    if (
+      !this.insideDelimiters ||
+      !this.atStatementStart() ||
+      !(this.check(TokenKind.KeywordSay) || commandFacts(this.peek().lexeme)?.value === true)
+    )
+      return false;
+    const opener = this.shared.openers[this.current];
+    const ahead = yield* parseChild(this.#pastValueHere());
+    if (ahead === null) return false;
+    ahead.skipNewlines();
+    return ahead.check(TokenKind.Comma) || CLOSERS[ahead.peek().kind] === opener;
   }
 
   public *parseOr(): ParseTask<Expression | null> {
@@ -2112,10 +2175,10 @@ export class Parser {
     }
     if (
       this.checkIdentifier("askImage") &&
-      this.peek(1).kind === TokenKind.Identifier &&
-      PRESENTATION_MODES.has(this.peek(1).lexeme)
+      ((this.peek(1).kind === TokenKind.KeywordAs && !this.storageDelimiters.has("as")) ||
+        (this.peek(1).kind === TokenKind.Identifier && PRESENTATION_MODES.has(this.peek(1).lexeme)))
     )
-      return yield* parseChild(parseAskImageWithPresentation(this));
+      return yield* parseChild(parseAskImageForm(this));
     switch (command) {
       case null:
         break;

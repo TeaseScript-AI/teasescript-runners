@@ -718,12 +718,9 @@ test("null prefill errors and a shorthand askForm that plans", () => {
 });
 
 test("the prefills, choices and asks today's checker refuses: the route's error where it is today's, else its refusal", () => {
-  // An askPassword request takes no prefill.
-  refusedAsToday(
-    'let r = askPassword("q", prefill: hostValue)\nexit\n',
-    "TSV043",
-    'this ask: askPassword("q", prefill: hostValue)',
-  );
+  // An askPassword request takes no prefill, whatever its value.
+  for (const prefill of ["hostValue", '"p"', "null"])
+    errorsAsToday(`let r = askPassword("q", prefill: ${prefill})\nexit\n`);
   // The request cannot hold an unsafe integer.
   for (const [ask, prefill] of [
     ["askText", "2"],

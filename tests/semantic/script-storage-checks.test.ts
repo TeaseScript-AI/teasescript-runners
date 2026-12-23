@@ -293,7 +293,9 @@ test("a ', default:' belongs to the nearest load before it, and is an error afte
     parse('let v = load askText "Key?", default: "x"').diagnostics.map(
       (diagnostic) => diagnostic.message,
     ),
-    ["askText has no 'default:'. Use 'prefill:'."],
+    [
+      "askText has no 'default:'. Use 'prefill:'. If the default belongs to a conversion or load around the question, put the question in parentheses, as in '(askText \"...\"), default: ...'.",
+    ],
   );
   const askKey = initializer('let v = load((askText "Key?"), default: "x")');
   assert.ok(askKey.kind === "loadExpression" && askKey.defaultValue !== null);

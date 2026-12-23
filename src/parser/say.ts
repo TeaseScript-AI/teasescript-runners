@@ -235,6 +235,7 @@ export function* parseSayParts(parser: Parser, statement: boolean): ParseTask<Sa
   let instantSpan: SourceSpan | null = null;
   let endSpan = value.span;
   if (parser.match(TokenKind.Comma)) {
+    yield* parseChild(parser.skipToSayPacing(statement));
     if (parser.canParseInstantPacingAlias(statement)) {
       endSpan = parser.advance().span;
       pacing = "instant";

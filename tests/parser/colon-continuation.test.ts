@@ -16,7 +16,7 @@ const nextLines = {
   closeBrace: "}",
   closeParenthesis: ")",
   end: null,
-  // A protected statement-only command never holds a value; an expression command such as `timer` does.
+  // A command that starts a statement wherever a line starts with it, and one such as `timer`, which may hold a value.
   statementCommand: 'showButton "Next"',
   expressionCommand: "timer 5 seconds",
 } as const;
@@ -33,12 +33,14 @@ const sites = {
   showButton: (line: string | null) => `showButton "Continue", background:\n${line ?? ""}`,
 } as const;
 
-// Next lines that can hold the value; every other next line leaves the value missing.
+// Next lines that can hold the value, and those that can only inside an open delimiter, where a line starts no statement
+// (V30 §37); every other next line leaves the value missing.
 const valueLines: ReadonlySet<string> = new Set([
   "value",
   "speakerExpression",
   "expressionCommand",
 ]);
+const delimitedValueLines: ReadonlySet<string> = new Set(["statement", "statementCommand"]);
 
 // The diagnostic each site reports for a missing value. A site whose value sits inside an open delimiter cannot
 // return the next line to the enclosing statement list; the others must keep it as its own statement.
@@ -76,7 +78,7 @@ function assertCell(
   cell: string,
 ): void {
   const result = parse(source);
-  if (valueLines.has(kind)) {
+  if (valueLines.has(kind) || (delimitedSites.has(site) && delimitedValueLines.has(kind))) {
     // A continued value parses exactly like the same value on the colon's line.
     assert.deepEqual(result.diagnostics, [], cell);
     assert.equal(shape(result.program), shape(parse(source.replace(":\n", ": ")).program), cell);

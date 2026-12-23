@@ -4084,8 +4084,8 @@ Rules:
 - A zero or negative timeout, a value that is not a duration, or a calendar duration, is an error. The compiler rejects
   a timeout it can see is invalid; any other is checked when the button would appear, and an invalid one is a runtime
   error.
-- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` are not built:
-  #7574.
+- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` mean the same
+  as `showButton "Continue", timeout: 5 s`. An option written before `text:` is not built: #7574.
 - `showButton` belongs to the core language/runtime API, not specifically to the browser-picker API.
 
 ## 22. Stage image, audio, and video

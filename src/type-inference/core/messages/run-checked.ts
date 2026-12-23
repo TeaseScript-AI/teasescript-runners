@@ -1,4 +1,4 @@
-import type { Expression } from "../../../ast.js";
+import type { Expression, InteractionExpression } from "../../../ast.js";
 import { expressionLabel } from "../../../operation-check-support.js";
 
 /**
@@ -42,12 +42,29 @@ export function runCheckedWarning(run: RunCheck): string {
       return `The compiler cannot check here yet that ${name} has '${run.member}'; it is checked when the script runs.`;
     case "case":
       return `The compiler cannot check here yet whether this case can match ${name}; it is compared when the script runs.`;
-    case "conversion":
-      return `The compiler cannot check here yet that ${run.call}(...) converts ${name}; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert.`;
+    case "conversion": {
+      const asked = lastQuestion(run.value);
+      const question =
+        asked === null
+          ? ""
+          : `, and put the question in parentheses, as in '${run.call}((${asked === "choice" ? 'askChoice "...", "..."' : 'askText "..."'}), default: ...)'`;
+      return `The compiler cannot check here yet that ${run.call}(...) converts ${name}; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert${question}.`;
+    }
     case "settled": {
       const list = run.list === null ? "the list" : `'${run.list}'`;
       const from = run.from === "" ? "" : `, for ${run.from}`;
       return `The compiler cannot check here yet that ${name} has the types the earlier items of ${list} give it; it is checked when the script runs${from}.`;
     }
   }
+}
+
+/**
+ * The kind of the question that `value` ends with, in no parentheses, or `null`. It takes a `default:` written after it
+ * for its own: an error, or at `askChoice` one more button.
+ */
+function lastQuestion(value: Expression): InteractionExpression["interactionKind"] | null {
+  let last = value;
+  while (last.kind === "binaryExpression" || last.kind === "unaryExpression")
+    last = last.kind === "binaryExpression" ? last.right : last.operand;
+  return last.kind === "interactionExpression" ? last.interactionKind : null;
 }

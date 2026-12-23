@@ -585,6 +585,7 @@ export function staticCode(rule: StaticRule): CoreCode {
     case "element-read":
       return "TSV043";
     case "empty-range":
+    case "answer-comparison":
       return "TSV046";
     case "unused-fallback":
       return "TSV062";
@@ -641,6 +642,7 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     case "length":
     case "media":
     case "operand":
+    case "answer-comparison":
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)

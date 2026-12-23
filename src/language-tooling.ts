@@ -653,10 +653,10 @@ type CompactStage = "afterCommand" | "afterAs" | "afterComma" | "other";
 
 function compactCommandContext(
   tokens: readonly Token[],
-): { command: CompactCommand; stage: CompactStage } | null {
+): { command: CompactCommand | "askImage"; stage: CompactStage } | null {
   for (let index = tokens.length - 1; index >= 0; index -= 1) {
     const token = tokens[index]!;
-    const command = tokenToCompactCommand(token);
+    const command = token.lexeme === "askImage" ? "askImage" : tokenToCompactCommand(token);
     if (command === null) continue;
     const tail = tokens.slice(index + 1);
     if (tail.length === 0) return { command, stage: "afterCommand" };
@@ -1386,16 +1386,16 @@ function nearestOpenCompactCommand(
 }
 
 /**
- * The position of the `(` that opens an ask's own arguments, as the parser reads it: at `after`, the token right after
- * the ask, or after its `as speaker` and the question's mode with its parentheses, as in `askText prose() (`. It is -1
- * for another command or an ask without parentheses.
+ * The position of the `(` that opens an ask's or a button's own arguments, as the parser reads it: at `after`, the
+ * token right after the ask, or after its `as speaker` and the question's mode with its parentheses, as in
+ * `askText prose() (`. It is -1 for another command or an ask without parentheses.
  */
 function askArgumentsOpener(
   command: CompactCommand,
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say" || command === "showButton" || command === "askChoice") return -1;
+  if (command === "say" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2

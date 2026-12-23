@@ -907,17 +907,21 @@ const SLICE_ASKS: ReadonlySet<InteractionExpression["interactionKind"]> = new Se
 
 /**
  * The prefills of an ask the slice holds (V30 §19, §20): none, any on `askChoice` or `askBooleans` (judged at its
- * position), a computed one of `PREFILL_RULES` (`computedPrefill`), a literal `null` or blank text, which warns
- * (`emptyLiteralPrefill`), or a scalar literal the request takes as written. Held: any other literal, and any prefill
- * on `askPassword`, V30's error (TSV039, TSV043).
+ * position) or on `askPassword` (always an error, `staticDiagnostics`), a computed one of `PREFILL_RULES`
+ * (`computedPrefill`), a literal `null` or blank text, which warns (`emptyLiteralPrefill`), or a scalar literal the
+ * request takes as written. Held: any other literal, V30's error (TSV039).
  */
 function askPrefillAdmitted(ask: InteractionExpression): boolean {
   const written = askPrefill(ask);
   // (`askBooleans`' `prefill:` is a list, judged at its position in `OPERAND_POSITIONS`; `askChoice`'s preselects the
   // first button of its value, none where no button has it, so the run takes any, V30 §19, owner 2026-10-08)
-  if (written === null || ask.interactionKind === "booleans" || ask.interactionKind === "choice")
+  if (
+    written === null ||
+    ask.interactionKind === "booleans" ||
+    ask.interactionKind === "choice" ||
+    ask.interactionKind === "password"
+  )
     return true;
-  if (ask.interactionKind === "password") return false;
   if (computedPrefill(ask) !== null || emptyLiteralPrefill(ask) !== null) return true;
   const prefill = unwrapped(written);
   switch (prefill.kind) {

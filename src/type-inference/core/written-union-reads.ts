@@ -401,8 +401,19 @@ export function* unionReads(reads: Reads): Refused {
     const outside = { file: index.fileOf(read), span: read.span, what: UNION_READ };
     if (consumer === false) yield outside;
     // (a run-checked row whose domain may refuse a member: the warning and the check at the use, not the initializer's)
-    else if (consumer === "warn")
-      yield runChecked(outside, runCheckedWarning({ check: "type", value: read }));
+    else if (consumer === "warn") {
+      // (a conversion without a `default:`, which its warning suggests, V30 §13)
+      const call = index.parentOf(outermost(reads, read).outer);
+      yield call?.kind === "callExpression" &&
+      call.callee.kind === "identifier" &&
+      isConversion(call.callee.name)
+        ? runChecked(
+            outside,
+            runCheckedWarning({ check: "conversion", value: read, call: call.callee.name }),
+            "creator can act",
+          )
+        : runChecked(outside, runCheckedWarning({ check: "type", value: read }));
+    }
   }
 }
 

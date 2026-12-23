@@ -144,6 +144,28 @@ test("rejects invalid constant colours and presentation options at compile time"
     ['speaker vera { prose: { background: "not-a-color" } }', "TSC008", '"not-a-color"'],
     ['say "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
     ['let text = "[color=not-a-color]x[/color]"\nsay text', "TSC008", "text"],
+    ['let a = askText "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
+    ['let a = askBoolean(message: "[bg=not-a-color]x[/bg]")', "TSC008", '"[bg=not-a-color]x[/bg]"'],
+    [
+      'let a = askImage("[color=not-a-color]x[/color]")',
+      "TSC008",
+      '"[color=not-a-color]x[/color]"',
+    ],
+    [
+      'let a = askForm "Q", fields: { f: { type: "text", description: "[bg=not-a-color]x[/bg]" } }',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
+    [
+      'let a = askForm "Q", fields: { f: false }, outro: "[bg=not-a-color]x[/bg]"',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
+    [
+      'let a = askForm "Q", fields: dict { "f": { type: "text", description: "[bg=not-a-color]x[/bg]" } }',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
     [
       'let line = say "x"\nline.text = "[color=not-a-color]x[/color]"',
       "TSC008",

@@ -62,7 +62,11 @@ test("a while true or label loop with no way out is a warning, which does not pr
     ['label again\nsay "Again", instant\nwait 1 s\ngoto again', 6],
     // Asking, showing, and engine functions that only compute a value are no way out.
     ['while true {\n    let mood = askChoice "Good", "Bad"\n    say mood\n}', 3],
+    ['while true {\n    let image = askImage("Show me")\n}', 3],
+    ["while true {\n    let photo = takePhoto()\n}", 3],
     ['while true {\n    say "You rolled ${randomInteger(1..6)}", instant\n    wait 1 s\n}', 3],
+    // Nor is a built-in method of a value.
+    ["while true {\n    say answer.trim(), instant\n    wait 1 s\n}", 3],
     // A timer block without a way out does not end the loop.
     ['timer async 5 s { say "Hurry" }\nwhile true { wait 1 s }', 4],
     ["function idle {\n    while true { wait 1 s }\n}\nidle()\nexit", 4],
@@ -103,6 +107,9 @@ test("a way out anywhere in the loop that can run, also nested, silences the war
     ["function wander {\n    while true { return }\n}\nwander()\nexit", {}],
     // A call of an author, host, or library function may end the session.
     [`function rest { wait 1 s }\n${QUIT}while true { rest() }`, {}],
+    // Also one with a built-in method's name, or in such a method's arguments.
+    [`function trim(text) { exit }\n${QUIT}while true { trim(answer) }`, {}],
+    [`function pick { return "b" }\n${QUIT}while true { say answer.replace("a", pick()) }`, {}],
     [`${QUIT}while true { vibrate() }`, { builtins: ["vibrate"] }],
     [`${QUIT}while true { say escapeMarkup(answer) }`, {}],
     // Recursion is not one of the loops checked.
