@@ -393,6 +393,12 @@ const SITES = [
     ],
   ],
   [
+    "tests/helpers/type-core/rewording/rewording.ts",
+    false,
+    "src/, for the texts its types name",
+    ['readdirSync(root, { recursive: true, encoding: "utf8" })'],
+  ],
+  [
     "tests/helpers/type-core/way-family.ts",
     false,
     "the speaker `player`, a name of the language",

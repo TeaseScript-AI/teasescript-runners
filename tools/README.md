@@ -45,16 +45,17 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in its held modes;
   `--play`, many small cases; `--syntax`, a case file's syntax; `--time`, times runs.
 - `time-compile.mjs`: a compile's cost on two trees.
-- `compiler-replay.mjs`: a change's or a landing's replay on the queue, its evidence, reading and cleanup.
+- `compiler-replay.mjs`: a change's or landing's replay on the queue, its evidence and cleanup.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
 - `protected-names.mjs`: the names no case may declare.
 - `refusal-count.mjs`: the route's refusals and warnings over packages, by kind.
 - `form-count.mjs`: a syntax form's packages and held entries.
+- `armed-test.mjs`: values that slip past the type checker.
 - `analysis-sites.mjs`: errors by site; answer fields apart.
 - `screen-census.mjs`: each function-place refusal's holder and reasons.
 - `slice-conditions.mjs`: what the route's syntax-table rows walk, refuse and call.
-- `retained-survey.mjs`: the type-core tests' frozen retained state: counts and files run.
-- `generate-regex-case-pairs.mjs`: writes `src/regex-case-pairs.ts` from the host's case mapping.
+- `retained-survey.mjs`: the type-core tests' frozen state: counts, files run.
+- `generate-regex-case-pairs.mjs`: writes `src/regex-case-pairs.ts`.
 - `generated-comparison/`: two trees' generated code (`bytes.mjs`) and plays (`base-head-play.mjs`); its version.
 
 ## Runtime and Playroom

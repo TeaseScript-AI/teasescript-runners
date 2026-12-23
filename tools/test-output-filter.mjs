@@ -25,6 +25,7 @@ import { TEST_LIMIT_MS } from "./test-runner/test-in-flight.mjs";
 import { filesAtOnce } from "./test-runner/test-files-at-once.mjs";
 import { filesNaming, filesToAdd, namingWords } from "./test-runner/test-naming.mjs";
 import { listedSwitch } from "./test-runner/listed-outcomes.mjs";
+import { fitting, testEnvironment } from "./test-runner/inputs/record.mjs";
 import {
   EVEN,
   leftOutTestFiles,
@@ -164,6 +165,46 @@ if (arguments_.some((argument) => argument.startsWith("--shard"))) {
   }
   arguments_.shift();
 }
+// (without `TEST_FULL_OUTPUT`: a test that runs this filter itself chooses its own output)
+// (nor the listed run's own variables, which a listed body's child processes inherit: `watched` in the held list)
+const {
+  TEST_FULL_OUTPUT: _,
+  [SAYS_REFUSAL]: _says,
+  PLAYER_BUNDLE_CHECKED: _checked,
+  TEASESCRIPT_LISTED_SINK: _sink,
+  TEASESCRIPT_LISTED_IDS: _ids,
+  ...environment
+} = process.env;
+// (#1072 R21, R28: every test process imports the retained-state instrument's preload, which installs it in the
+// `tests/type-core/` files of the frozen subset, or in every one with
+// `RETAINED_FREEZE=all`; `tests/type-core-production/` runs the subset's pinning suites again without it)
+const instrument = join(
+  import.meta.dirname,
+  "..",
+  "dist",
+  "tests",
+  "helpers",
+  "retained-instrument-preload.js",
+);
+// (each test file's process keeps one V8 helper thread, not one per CPU: with a file per core the helpers would
+// otherwise leave more threads runnable than the cores the run may use)
+environment.NODE_OPTIONS = [environment.NODE_OPTIONS, "--v8-pool-size=1"].filter(Boolean).join(" ");
+if (existsSync(instrument))
+  environment.NODE_OPTIONS = [
+    environment.NODE_OPTIONS,
+    `--import=${pathToFileURL(instrument).href}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+// (`TEASESCRIPT_LISTED=refusals`: every test process loads the held list's wrapper first, so that it sees a refusal
+// at its file's load too, #7288)
+if (plainListed === "refusals")
+  environment.NODE_OPTIONS = [
+    environment.NODE_OPTIONS,
+    `--import=${pathToFileURL(join(import.meta.dirname, "..", "dist", "tests", "helpers", "core-refusals.js")).href}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 const fullSuite = arguments_.length === 0 && naming === null;
 let testFiles = arguments_;
 // (said after the run where the shard given holds no test file; its exit stays 0, as an automatic split may leave one
@@ -174,6 +215,19 @@ const emptyShardOf = (given, files) =>
 if (fullSuite) {
   const whole = leftOutTestFiles("dist/tests", ".test.js");
   const files = [...suiteTestFiles("dist/tests", ".test.js"), ...(plainListed ? whole : [])].sort();
+  // (a trial: `TEST_FITS` takes which of the suite's files the earlier run's record `TEST_RECORD` fits here, by the
+  // environment they get; all of them run, also where the two cannot be compared)
+  if (process.env.TEST_RECORD !== undefined && process.env.TEST_FITS !== undefined)
+    try {
+      const record = JSON.parse(readFileSync(process.env.TEST_RECORD, "utf8"));
+      const { fits, changed } = fitting(record, files, { env: testEnvironment(environment) });
+      writeFileSync(process.env.TEST_FITS, JSON.stringify({ run: record.run, fits, changed }));
+      console.log(
+        `ℹ a trial: ${fits.length} of ${files.length} test files passed before with the same inputs`,
+      );
+    } catch (error) {
+      console.error(`test-output-filter: the earlier record is not compared: ${error.message}`);
+    }
   testFiles = shardFiles(
     files,
     shard?.index ?? 1,
@@ -276,8 +330,8 @@ if (staleTests !== null) await refuse(staleTests);
 const staleBundle =
   focusedRun === undefined
     ? await stalePlayerBundle(fullSuite ? testFiles : [...matches.flat(), ...added])
-    : null;
-if (staleBundle !== null) await refuse(`test-output-filter: ${staleBundle.message}\n`);
+    : undefined;
+if (staleBundle) await refuse(`test-output-filter: ${staleBundle.message}\n`);
 // (a named file that `tests/helpers/core-refusals.ts` holds whole fails here until its issue lands, #6187)
 if (focusedRun === undefined && !fullSuite) {
   const held = new Map();
@@ -358,29 +412,10 @@ const nodeArguments = fullSuite
       `--test-concurrency=${filesAtOnce({ limitMib: null })}`,
       ...testFiles,
     ];
-// (without `TEST_FULL_OUTPUT`: a test that runs this filter itself chooses its own output)
-// (nor the listed run's own variables, which a listed body's child processes inherit: `watched` in the held list)
-const {
-  TEST_FULL_OUTPUT: _,
-  [SAYS_REFUSAL]: _says,
-  TEASESCRIPT_LISTED_SINK: _sink,
-  TEASESCRIPT_LISTED_IDS: _ids,
-  ...environment
-} = process.env;
-// (#1072 R21, R28: every test process imports the retained-state instrument's preload, which installs it in the
-// `tests/type-core/` files of the frozen subset, or in every one with
-// `RETAINED_FREEZE=all`; `tests/type-core-production/` runs the subset's pinning suites again without it)
-const instrument = join(
-  import.meta.dirname,
-  "..",
-  "dist",
-  "tests",
-  "helpers",
-  "retained-instrument-preload.js",
-);
-// (each test file's process keeps one V8 helper thread, not one per CPU: with a file per core the helpers would
-// otherwise leave more threads runnable than the cores the run may use)
-environment.NODE_OPTIONS = [environment.NODE_OPTIONS, "--v8-pool-size=1"].filter(Boolean).join(" ");
+// (the Playroom loader compares the bundle with the whole checkout, once in each test file's process, unless this run
+// has: `tests/helpers/player-modules.ts`)
+if (staleBundle === null)
+  environment.PLAYER_BUNDLE_CHECKED = realpathSync(join(import.meta.dirname, ".."));
 // (the suite of a queue job's own tree names its files in the job's results, `test-runner/run-test-files.mjs`; one that
 // a test runs, in a folder of its own, does not)
 const { SX_OUT, SX_CHECKOUT, SX_TREE } = process.env;
@@ -392,22 +427,6 @@ if (fullSuite && SX_OUT && ownTree)
     SX_OUT,
     `test-files${shard === null ? "" : `-${shard.index}-of-${shard.count}`}.txt`,
   );
-if (existsSync(instrument))
-  environment.NODE_OPTIONS = [
-    environment.NODE_OPTIONS,
-    `--import=${pathToFileURL(instrument).href}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
-// (`TEASESCRIPT_LISTED=refusals`: every test process loads the held list's wrapper first, so that it sees a refusal
-// at its file's load too, #7288)
-if (plainListed === "refusals")
-  environment.NODE_OPTIONS = [
-    environment.NODE_OPTIONS,
-    `--import=${pathToFileURL(join(import.meta.dirname, "..", "dist", "tests", "helpers", "core-refusals.js")).href}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
 // (focused-run runs this filter again, which compacts its own output; a pipe on standard input reaches it through this
 // one, below)
 const compact = !fullOutput && focusedRun === undefined;

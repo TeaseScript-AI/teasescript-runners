@@ -14,6 +14,7 @@ import {
   type CommandFacts,
   FOREIGN_FORM_CODE,
   FOREIGN_FORMS,
+  invisibleCharacter,
   isIdentifierPart,
   isIdentifierStart,
   KEYWORD_TOKENS,
@@ -62,6 +63,9 @@ export function lex(source: string, regexStarts: ReadonlySet<number> = new Set()
 /** The quote of text: `"`, or the backtick of another language. */
 type Quote = '"' | "`";
 
+/** The single and curly quotes, which other languages and word processors put around text. */
+const OTHER_QUOTES: ReadonlySet<string> = new Set(["'", "‘", "’", "‚", "“", "”", "„"]);
+
 class Lexer {
   readonly #tokens: Token[] = [];
   readonly #comments: SourceSpan[] = [];
@@ -78,6 +82,8 @@ class Lexer {
     secondToLastQuote: -1,
     quote: '"',
   };
+  /** The line of the last single or curly quote reported: the quotes of one line are one mistake. */
+  #strayQuoteLine = -1;
   /** For `:]` and `\E` in a regex literal, where the last search began and what it found: an offset, or -1 before `end`. */
   readonly #markerSearches = new Map<string, { from: number; found: number; end: number }>();
 
@@ -832,6 +838,25 @@ class Lexer {
   #scanInvalidCharacter(): void {
     const start = this.#position();
     const character = this.#advanceCodePoint();
+    const invisible = invisibleCharacter(character);
+    if (invisible !== undefined) {
+      // A page gives such spaces in rows, often one by one between normal spaces: a row is one error.
+      while (this.#repeatsAfterSpaces(character)) this.#advanceCodePoint();
+      this.#report(diagnosticCodes.invalidCharacter, invisible, start, this.#position());
+      return;
+    }
+    if (OTHER_QUOTES.has(character)) {
+      if (this.#strayQuoteLine === start.line) return;
+      this.#strayQuoteLine = start.line;
+      this.#report(
+        diagnosticCodes.invalidCharacter,
+        `The quote ${character} cannot stand here. For a text on one line, write a straight double quote at both ends, ` +
+          `as in 'say "Don't stop"'. To show a straight double quote in the text, write '\\"'.`,
+        start,
+        this.#position(),
+      );
+      return;
+    }
     // A symbol of another language, such as `;`, names what TeaseScript writes instead, and a `#` only where it starts a
     // comment (`#startsHashComment`).
     const foreign = character === "#" ? undefined : FOREIGN_FORMS.get(character);
@@ -841,6 +866,19 @@ class Lexer {
       start,
       this.#position(),
     );
+  }
+
+  /**
+   * Whether `character` comes again here, past normal spaces and tabs, which this skips then. Never for a carriage
+   * return: the next one can belong to a line's real end.
+   */
+  #repeatsAfterSpaces(character: string): boolean {
+    if (character === "\r") return false;
+    let index = this.#offset;
+    while (isHorizontalWhitespace(this.source[index] ?? "")) index += 1;
+    if (!this.source.startsWith(character, index)) return false;
+    while (this.#offset < index) this.#advanceCodeUnit();
+    return true;
   }
 
   #emitToken(

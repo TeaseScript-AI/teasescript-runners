@@ -159,6 +159,11 @@ measured (`measure-test-files.mjs`); and a pull request of its own that changes 
 as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
 `player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
 
+Each shard also records what its test files took in from the disk, the environment and the machine
+(`tools/test-runner/inputs/record.mjs`), and says which of them an earlier passed run recorded with the same inputs. This
+is a trial: every test file still runs. A file that starts a program other than Node, or whose inputs cannot all be told,
+gets no record.
+
 ## Checks and corpora by component
 
 Each row defines that component's [evidence levels](../DEVELOPMENT-WORKFLOW.md#evidence); each level includes the ones
