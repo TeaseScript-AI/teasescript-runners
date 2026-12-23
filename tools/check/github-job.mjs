@@ -3,10 +3,8 @@
 //
 //   node tools/check/github-job.mjs checks        what check-2 runs before its tests, and the Playroom's type check
 //   node tools/check/github-job.mjs shard-I-of-N  the build, then the compiled tests' shard I of N, shared out evenly
-//   node tools/check/github-job.mjs listing       the build, then the files that can hold a listed test, for
-//                                                 `tools/test-runner/main-listing.mjs`
 //
-// Together the checks and the shards run what `.forgejo/workflows/ci.yml`'s check-1 and check-2 run on the full path, but for their
+// Together the jobs run what `.forgejo/workflows/ci.yml`'s check-1 and check-2 run on the full path, but for their
 // reported steps that read real history. Every part runs, whatever failed before it, but the tests after a failed build.
 //
 // Its last line is `ci-result {JSON}`, by which the driver on our side judges the job (the agents' tools, github_ci.py):
@@ -23,18 +21,14 @@
 // each shard must find the same), and which of its own files of those failed (`wrong`), each of which the method would
 // have left out by mistake. It runs them all: a trial.
 //
-// A listing passes when its record is complete, whatever its tests did. It leaves the record and the held lists it ran in
-// `JOB_OUT`, and its result line gives `files` and `outcomes`, how many of each the record is of. The tests' own output, some
-// megabytes of failures the record holds too, is not printed.
-//
 // Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, openSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
-import { EVEN, HELD_LISTS, suiteTestFiles } from "../test-runner/test-shards.mjs";
+import { join } from "node:path";
+import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
 
 /** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
 export const CHECKS = [
@@ -133,46 +127,13 @@ async function checks() {
   };
 }
 
-const build = (job) =>
-  named(`${job}-build`, "pnpm", ["run", "build:tree"], { BUILD_SOURCEMAPS: "0" });
-
-/** The result of the `listing` job (the header's rule). */
-async function listing() {
-  const built = await build("listing");
-  if (built.passed === null) return null;
-  if (!built.passed) return { passed: false };
-  const folder = mkdtempSync(join(tmpdir(), "github-job-"));
-  const out = process.env.JOB_OUT ?? folder;
-  for (const list of HELD_LISTS) if (existsSync(list)) copyFileSync(list, join(out, basename(list)));
-  const [record, seconds] = [join(out, "record.json"), join(folder, "seconds.json")];
-  const { status } = spawnSync(process.execPath, ["tools/test-output-filter.mjs"], {
-    env: {
-      ...process.env,
-      CI: "", // (the held lists' own runs refuse CI, whose check this is not)
-      NODE_OPTIONS: HEAP,
-      BUILD_SOURCEMAPS: "0",
-      TEST_FILES_AT_ONCE: String(EVEN.testFilesAtOnce),
-      TEST_FILE_SECONDS: seconds,
-      TEASESCRIPT_LISTED: "refusals",
-      TEASESCRIPT_LISTED_SHARD: "1/1",
-      TEASESCRIPT_LISTED_RECORD: record,
-    },
-    stdio: ["ignore", openSync(join(folder, "listed.txt"), "w"), "inherit"],
-  });
-  if (status === null || status > SIGNALLED || !existsSync(record) || !existsSync(seconds)) return null;
-  const ran = Object.entries(JSON.parse(readFileSync(seconds, "utf8")).seconds);
-  const longest = ran.sort(([, a], [, b]) => b - a).slice(0, 5);
-  console.log(`the longest: ${longest.map(([file, took]) => `${file} ${took} s`).join(", ")}`);
-  const { complete, outcomes } = JSON.parse(readFileSync(record, "utf8"));
-  // (the filter exits 1 for the listed tests that fail)
-  return { passed: status <= 1 && complete === true, files: ran.length, outcomes: outcomes.length };
-}
-
 /** The result of `job`, shard `index` of `count`: the build, then its tests. */
 async function shard(job, index, count) {
-  const built = await build(job);
-  if (built.passed === null) return null;
-  if (!built.passed) return { passed: false, suite: null, files: [], tests: {} };
+  const build = await named(`${job}-build`, "pnpm", ["run", "build:tree"], {
+    BUILD_SOURCEMAPS: "0",
+  });
+  if (build.passed === null) return null;
+  if (!build.passed) return { passed: false, suite: null, files: [], tests: {} };
   const folder = mkdtempSync(join(tmpdir(), "github-job-"));
   const [seconds, fits] = ["seconds.json", "fits.json"].map((name) => join(folder, name));
   const out = process.env.JOB_OUT;
@@ -212,20 +173,14 @@ async function shard(job, index, count) {
   };
 }
 
-/** The jobs that no number divides. */
-const WHOLE = new Map([
-  ["checks", checks],
-  ["listing", listing],
-]);
-
 if (import.meta.main) {
   const job = process.argv[2] ?? "";
   const [, index, count] = SHARD.exec(job) ?? [];
-  if (process.argv.length !== 3 || (!WHOLE.has(job) && index === undefined)) {
-    console.error("usage: node tools/check/github-job.mjs checks | listing | shard-I-of-N");
+  if (process.argv.length !== 3 || (job !== "checks" && index === undefined)) {
+    console.error("usage: node tools/check/github-job.mjs checks | shard-I-of-N");
     process.exit(2);
   }
-  const result = await (WHOLE.get(job) ?? shard)(job, index, count);
+  const result = job === "checks" ? await checks() : await shard(job, index, count);
   if (result === null) {
     console.error(
       `github-job: ${job}: a part was ended by a signal or could not start: no verdict`,
