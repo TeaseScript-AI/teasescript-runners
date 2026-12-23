@@ -637,7 +637,8 @@ and need not follow that part.
   what lands: `pull-request.mjs ready` refuses a layer whose base is not `main` and names the two ways on.
 - The builder rebases when the pull request conflicts with its base or when it is ready to merge, not because the base
   moved; a comparison or check stays valid against the base it ran on. It then either proves identity (the diff against
-  the new base equals the old diff, with line counts on both sides; `same-code.mjs --pair`) or reruns the affected
+  the new base equals the old diff, with line counts on both sides; `node tools/issues/reviewed-change.mjs '#N'` says it
+  for the head last reviewed and finds both bases, `same-code.mjs --pair` for any two) or reruns the affected
   evidence. A rebase that changes the delta restarts the review rounds on the changed part, except a conflict resolved
   in a few lines that changes no behaviour, which the coordinator who approved reads as a scope check (owner,
   2026-11-22); on the full route, a further final review happens only when that change alters the construction.

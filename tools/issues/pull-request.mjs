@@ -40,6 +40,7 @@ import {
   runsInTurnOf,
   turnHolder,
   turnName,
+  turnOf,
   turnRefusal,
   turnScript,
   waitMinutes,
@@ -317,15 +318,18 @@ async function queuedCheck({ sha, base, from, merges, owner, cwd, env, signal })
   );
   // (the id is the last line of its standard output; its estimate on standard error may come after it)
   const job = submitted.out?.trim().split("\n").at(-1) ?? "";
-  if (submitted.status !== 0 || !JOB.test(job))
+  if (submitted.status !== 0 || !JOB.test(job)) {
+    const why =
+      submitted.said.trim() === "" ? `, exit ${submitted.status}, and gave no reason` : " (above)";
     return {
       status: 2,
       said:
         submitted.said +
         (merges
-          ? `a merge head's quick check runs on the queue from the forge's ${sha.slice(0, 10)}, which sx-job submit refused (above)\n`
-          : "sx-job submit refused the quick check's job (above)\n"),
+          ? `a merge head's quick check runs on the queue from the forge's ${sha.slice(0, 10)}, which sx-job submit refused${why}\n`
+          : `sx-job submit refused the quick check's job${why}\n`),
     };
+  }
   return { said: submitted.said, job };
 }
 
@@ -352,9 +356,9 @@ function checkedHere(top, env, base) {
 
 /**
  * The quick check of commit `sha` against `base` (USAGE, ready): `{ status, said }`, check-changed's exit status (3: not
- * ended in `minutes`, with `standing`, its queue job's place) and what to print. A pass, recorded in the git folder for
- * `sha`'s tree and `base`, is given again without a run, and a job left queued is waited for again, named by `say(line)`.
- * `signal` stops the check; `now()` is the clock its minutes run on, setup included.
+ * ended in `minutes`, with `standing`, its queue job's place; 2: no verdict, with how it `ended` here) and what to print.
+ * A pass, recorded in the git folder for `sha`'s tree and `base`, is given again without a run; a job left queued is
+ * waited for again, named by `say(line)`. `signal` stops the check; `now()` is its minutes' clock, setup included.
  */
 export async function quickCheckOf({
   sha,
@@ -410,10 +414,12 @@ export async function quickCheckOf({
     const status = [0, 1, 3].includes(waited.status) && judged ? waited.status : 2;
     // (a red verdict is told once: the next run for this tree queues a new job, for a check that failed by chance)
     if (status === 1) appendFileSync(jobs, `${key} ${TOLD}\n`);
+    const exit = after?.exit == null ? "" : `, exit ${after.exit}`;
     return {
       status,
       said: `${said}${after === undefined ? "" : outputOf(after)}${waited.said}`,
       ...(status === 3 || signal?.aborted ? { standing: standing(env, job) } : {}),
+      ...(status === 2 ? { ended: `as queue job ${job}, ${after?.state ?? "unread"}${exit}` } : {}),
     };
   };
   const found = JOB.test(pending ?? "") ? jobOf(env, pending) : undefined;
@@ -473,12 +479,16 @@ export async function quickCheckOf({
       for (const [, waits] of text.matchAll(STILL_WAITS)) say(`its quick check: ${waits}`);
     });
     child.on("error", (error) => settle({ status: 2, said: `${said}${error.message}\n` }));
-    child.on("close", (status) => {
+    child.on("close", (status, killedBy) => {
       if (status === 0) appendFileSync(record, `${key}\n`);
+      const judged = [0, 1, 3].includes(status);
       settle({
-        status: [0, 1, 3].includes(status) ? status : 2,
+        status: judged ? status : 2,
         said,
         job: LEFT_QUEUED.exec(said)?.[1],
+        ...(judged
+          ? {}
+          : { ended: killedBy === null ? `with exit ${status}` : `by the signal ${killedBy}` }),
       });
     });
   });
@@ -667,6 +677,14 @@ export async function run({
   function release() {
     releaseTurn(env, turnAs);
   }
+  /** Who has the turn, for the line of a command that got none; nothing where it cannot be read. */
+  function heldBy() {
+    try {
+      return ` (${turnOf(env).line})`;
+    } catch {
+      return "";
+    }
+  }
   /**
    * Whether the pull request's head or base differs from `seen`'s, the ones its quick check passed (`fresh`: the
    * pull request as the forge just gave it, else read now); a move releases the turn and says so (USAGE, ready).
@@ -721,14 +739,25 @@ export async function run({
       { 1: "fails the quick check", 3: `has no quick check ended in ${minutes} min` }[
         result.status
       ] ?? "cannot be checked";
+    // (a check that `ended` without a verdict printed progress at least, which is no reason, #7713)
+    const printed = result.said.trim() === "" ? "it printed nothing" : "what it printed is above";
+    const reason =
+      result.ended === undefined
+        ? " (above)"
+        : `: its quick check ended ${result.ended}, without a verdict; ${printed}`;
     // (a rerun for that tree and base waits for the job left queued, quickCheckOf)
     const rerun =
       result.standing === undefined
         ? NEW_COMMAND
         : `${result.standing}: ${NEW_COMMAND}, which waits for that job`;
+    const next = {
+      1: "",
+      2: `; ${result.ended === undefined ? "once that is put right, " : ""}${rerun}`,
+    };
     stderr.write(
-      `${result.said.trimEnd()}\n#${number} unchanged: ${sha.slice(0, 10)} ${what} (above): no turn for it` +
-        `${result.status === 3 ? `; ${rerun}` : ""}\n`,
+      `${result.said.trimEnd()}\n#${number} unchanged: ${sha.slice(0, 10)} ${what}${reason}; ` +
+        `${holding ? "it gives the CI turn back" : "it did not queue for the CI turn"}` +
+        `${next[result.status] ?? `; ${rerun}`}\n`,
     );
     return result.status;
   };
@@ -800,7 +829,7 @@ export async function run({
         // (turn.sh's end at its minutes, which keeps the place)
         if (status === 3 && said.includes(`${place} keeps its place`))
           stderr.write(
-            `#${number} unchanged: no turn in ${minutes} min: ${NEW_COMMAND}, within 15 minutes to keep the place\n`,
+            `#${number} unchanged: no turn in ${minutes} min${heldBy()}: ${NEW_COMMAND}, within 15 minutes to keep the place\n`,
           );
         settle(status);
       };

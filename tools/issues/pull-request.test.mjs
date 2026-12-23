@@ -343,7 +343,25 @@ test("not holding the turn, ready runs the quick check on the head first, within
     assert.equal(failed.status, 1, failed.stderr);
     assert.match(
       failed.stderr,
-      /^FAIL comments\n.*\n#9 unchanged: 9{10} fails the quick check \(above\): no turn for it\n$/u,
+      /^FAIL comments\n.*\n#9 unchanged: 9{10} fails the quick check \(above\); it did not queue for the CI turn\n$/u,
+    );
+    assert.equal(calls().length, 2);
+    // one that could not run says why; one that ended without a verdict how it ended, not that a reason is above (#7713)
+    const couldNot = async (quick) => (await ready({ quick })).stderr.split("\n").at(-2);
+    const unchanged = "#9 unchanged: 9999999999 cannot be checked";
+    const again = "run it again in a new command";
+    assert.equal(
+      await couldNot({ status: 2, said: "this checkout has changes its head lacks" }),
+      `${unchanged} (above); it did not queue for the CI turn; once that is put right, ${again}`,
+    );
+    const route = "check-changed: on this host it runs through focused-run, which says where\n";
+    assert.equal(
+      await couldNot({ status: 2, said: route, ended: "by the signal SIGTERM" }),
+      `${unchanged}: its quick check ended by the signal SIGTERM, without a verdict; what it printed is above; it did not queue for the CI turn; ${again}`,
+    );
+    assert.match(
+      await couldNot({ status: 2, said: "", ended: "with exit 137" }),
+      /: its quick check ended with exit 137, without a verdict; it printed nothing; /u,
     );
     assert.equal(calls().length, 2);
     const notEnded = await ready({
@@ -355,7 +373,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
     });
     assert.match(
       notEnded.stderr,
-      /has no quick check ended in 27 min \(above\): no turn for it; queue job 12182000000abc, pending, 3 of 12 waiting: run it again in a new command, which waits for that job\n$/u,
+      /has no quick check ended in 27 min \(above\); it did not queue for the CI turn; queue job 12182000000abc, pending, 3 of 12 waiting: run it again in a new command, which waits for that job\n$/u,
     );
     // a command 27 minutes old, as a loop's second run, has no minute for the quick check and the turn beside the
     // check's 26; a wait that runs out keeps the place
@@ -374,7 +392,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
     assert.match(readFileSync(env.TURN_FILE, "utf8"), /^holder=O2#10 /u);
     assert.match(
       ranOut.stderr,
-      /no turn in 28 min: run it again in a new command, within 15 minutes to keep the place\n$/u,
+      /no turn in 28 min \(holder=O2#10 .*\): run it again in a new command, within 15 minutes to keep the place\n$/u,
     );
     // holding it: a failing head releases the turn, and a command with no minute for the quick check beside the
     // check's 30 releases it unused
@@ -384,6 +402,7 @@ test("not holding the turn, ready runs the quick check on the head first, within
     hold("O2");
     const short = await ready({ ago: 25 * 60_000 });
     assert.deepEqual([held.status, short.status, short.checked], [1, 3, []]);
+    assert.match(held.stderr, /fails the quick check \(above\); it gives the CI turn back\n$/u);
     assert.match(released, /^holder=none /u);
     assert.match(
       short.stderr,
@@ -502,6 +521,8 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     // and that base alone; no run gets the git configuration of its command (turn.sh's push option, which focused-run
     // refuses)
     const failed = await check(head, 1, base, { DOCUMENTS: "1" });
+    const broken = await check(head, 7, base, { DOCUMENTS: "1" });
+    assert.deepEqual([broken.status, broken.ended], [2, "with exit 7"]);
     const passed = await check(head, 0, base, { DOCUMENTS: "1" });
     const retargeted = await check(head, 1, head, { DOCUMENTS: "1" });
     git(work, "commit", "-q", "--amend", "--allow-empty", "-m", "head, reworded");
@@ -531,6 +552,7 @@ test("the quick check runs check-changed --quick against the base in a checkout 
       WAIT_STATUS: "1",
     });
     const ended = await check(changed, 1);
+    assert.equal(cancelled.ended, "as queue job 12182000000abc, cancelled, exit 1");
     const recorded = await check(changed, 1, base, { WAIT_STATUS: "1" });
     // a head of the passed tree on another parent, as a push replacing the forge's head, is checked anew: its diff
     // from the base's merge base differs
@@ -573,6 +595,7 @@ test("the quick check runs check-changed --quick against the base in a checkout 
     for (const { standing } of [left, waiting, stopped])
       assert.equal(standing, "queue job 12182000000abc, pending, 3 of 12 waiting");
     assert.deepEqual(readFileSync(runs, "utf8").trimEnd().split("\n"), [
+      `--quick --base ${base} within 900 config none`,
       `--quick --base ${base} within 900 config none`,
       `--quick --base ${base} within 900 config none`,
       `--quick --base ${head} within 900 config none`,
