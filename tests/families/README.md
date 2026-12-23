@@ -557,7 +557,8 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
   refuses a record naming a job outside its shard. `<job>` may itself be a rerun, or an earlier attempt's folder
   (`<id>.attempt<n>`), taken as `<id>`. It is refused when `<job>` ran another
   script or trees. `<base>` and `<head>` go to the queue as full SHAs: what this clone resolves each to, else the job's
-  recorded commit it is a hexadecimal prefix of. `--host` pins the worker.
+  recorded commit it is a hexadecimal prefix of. The rerun goes at the queue's level of the job it replaces, a landing's
+  with the landing. `--host` pins the worker.
 - **`rerun-stalls <prefix> <base> <head> --owner <owner> [--memory <MB>] [--host <host>]`:** the standing attempts'
   work records. It reruns their stalled sources on both trees in one job (`<prefix>-rerun`), at 12,288 MB unless given.
   `rerunStalls` reads the areas' values from `campaignCoverage`, and exits 2 where it cannot index them.
