@@ -272,7 +272,6 @@ function* ifTask(
   const thenStart = builder.node("branch", region, file, null, loops);
   branches.push(thenStart);
   builder.choose(condition, thenStart, value === false, listed === false);
-  builder.decide(condition, thenStart, true);
   const thenEnd = yield* compileChild(
     blockTask(builder, statement.thenBlock.statements, context, thenStart),
   );
@@ -281,7 +280,6 @@ function* ifTask(
     const elseStart = builder.node("branch", region, file, null, loops);
     branches.push(elseStart);
     builder.choose(condition, elseStart, value === true, listed === true);
-    builder.decide(condition, elseStart, false);
     const elseEnd =
       statement.elseBlock.kind === "ifStatement"
         ? yield* compileChild(statementTask(builder, statement.elseBlock, context, elseStart))
@@ -296,7 +294,6 @@ function* ifTask(
     const skip = builder.node("branch", region, file, null, loops);
     branches.push(skip);
     builder.choose(condition, skip, value === true, listed === true);
-    builder.decide(condition, skip, false);
     builder.choose(skip, join, value === true, listed === true);
   }
   return join;
@@ -333,8 +330,6 @@ function* whileTask(
   branches.push(past);
   builder.choose(condition, body, value === false, listed === false);
   builder.choose(condition, past, value === true, listed === true);
-  builder.decide(condition, body, true);
-  builder.decide(condition, past, false);
   builder.choose(past, exit, value === true, listed === true);
   builder.loops.push({ statement, head, body, exit });
   const bodyEnd = yield* compileChild(blockTask(builder, statement.body.statements, inner, body));

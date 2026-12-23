@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { Project, ts } from "ts-morph";
 
-import { CONFIGURED, chargedIterationDiagnostics } from "./check-charged-iteration.mjs";
+import {
+  CONFIGURED,
+  chargedIterationDiagnostics,
+  chargedModules,
+} from "./check-charged-iteration.mjs";
 
 const ITERATION = `
 import type { WorkLedger } from "./budget.js";
@@ -57,22 +64,38 @@ const OUTSIDE = new Set([
   "src/budget.ts:listed",
 ]);
 
+/** One project for every case of this file, so that the library is parsed once: `files` (path to text) are all it holds. */
+const project = new Project({
+  useInMemoryFileSystem: true,
+  compilerOptions: {
+    strict: true,
+    target: ts.ScriptTarget.ES2023,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ["lib.es2023.d.ts"],
+  },
+});
+const held = new Map();
+function programOf(files) {
+  for (const [path, file] of held)
+    if (files[path] === undefined) {
+      project.removeSourceFile(file);
+      held.delete(path);
+    }
+  for (const [path, text] of Object.entries(files))
+    if (held.get(path)?.getFullText() !== text)
+      held.set(path, project.createSourceFile(path, text, { overwrite: true }));
+  return project.getProgram().compilerObject;
+}
+
 /** The lines the check rejects in `sourceText`, as a narrowing module beside a fixture iterator and ledger. */
 function rejected(sourceText) {
-  const project = new Project({
-    useInMemoryFileSystem: true,
-    compilerOptions: {
-      strict: true,
-      target: ts.ScriptTarget.ES2023,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      lib: ["lib.es2023.d.ts"],
-    },
+  const program = programOf({
+    "/repo/src/iteration.ts": ITERATION,
+    "/repo/src/budget.ts": BUDGET,
+    "/repo/src/narrowing.ts": sourceText,
   });
-  project.createSourceFile("/repo/src/iteration.ts", ITERATION);
-  project.createSourceFile("/repo/src/budget.ts", BUDGET);
-  project.createSourceFile("/repo/src/narrowing.ts", sourceText);
-  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", {
+  return chargedIterationDiagnostics(program, "/repo", {
     files: ["src/narrowing.ts"],
     iteration: "src/iteration.ts",
     charge: "src/budget.ts:WorkLedger.charge",
@@ -273,29 +296,13 @@ export const all = [table, text, sum, size, number];
 });
 
 function configuredLines(file, source, others = {}) {
-  const project = new Project({
-    useInMemoryFileSystem: true,
-    compilerOptions: {
-      strict: true,
-      target: ts.ScriptTarget.ES2023,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      lib: ["lib.es2023.d.ts"],
-    },
-  });
   const [chargeFile] = CONFIGURED.charge.split(":");
-  project.createSourceFile(`/repo/${chargeFile}`, BUDGET);
-  project.createSourceFile(`/repo/${CONFIGURED.iteration}`, ITERATION);
+  const files = { [`/repo/${chargeFile}`]: BUDGET, [`/repo/${CONFIGURED.iteration}`]: ITERATION };
   assert.ok(CONFIGURED.files.includes(file), `${file} is in the configured scope`);
-  for (const checked of CONFIGURED.files) {
-    project.createSourceFile(
-      `/repo/${checked}`,
-      checked === file ? source : (others[checked] ?? "export {};\n"),
-    );
-  }
-  for (const [path, text] of Object.entries(others))
-    if (!CONFIGURED.files.includes(path)) project.createSourceFile(`/repo/${path}`, text);
-  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", CONFIGURED)
+  for (const checked of CONFIGURED.files)
+    files[`/repo/${checked}`] = checked === file ? source : (others[checked] ?? "export {};\n");
+  for (const [path, text] of Object.entries(others)) files[`/repo/${path}`] ??= text;
+  return chargedIterationDiagnostics(programOf(files), "/repo", CONFIGURED)
     .filter(({ fileName }) => fileName === file)
     .map(({ line }) => line);
 }
@@ -412,14 +419,33 @@ export function charged(items: readonly number[]): number {
   assert.deepEqual(lines, [8]);
 });
 
-test("the configured checker covers narrowing's mentions.ts and validity.ts: an uncharged body is rejected (#7340)", () => {
-  // (through the configured scope itself: dropping either file from it lets the uncharged body pass, and this fails)
-  for (const file of [
-    "src/type-inference/core/narrowing/mentions.ts",
-    "src/type-inference/core/narrowing/validity.ts",
-  ])
+test("the checker covers each module of narrowing/ and region/, a new one too, but those it names (#7340, #7648)", () => {
+  const root = mkdtempSync(join(tmpdir(), "charged-modules-"));
+  try {
+    const core = "src/type-inference/core";
+    for (const file of ["narrowing/new.ts", "narrowing/deep/new.ts", "region/new.ts"].concat(
+      ["narrowing/kind-bits.ts", "narrowing/README.md", "region/debit.ts", "solver.ts"], // (not checked)
+    )) {
+      mkdirSync(dirname(join(root, core, file)), { recursive: true });
+      writeFileSync(join(root, core, file), "");
+    }
+    const named = ["contract/objects.ts", "flow-graph/live-paths.ts", "backend.ts"];
     assert.deepEqual(
-      configuredLines(file, "\nexport function uncharged(): number {\n  return 1;\n}\n"),
+      chargedModules(root).sort(),
+      [...named, "narrowing/new.ts", "narrowing/deep/new.ts", "region/new.ts"]
+        .map((file) => `${core}/${file}`)
+        .sort(),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // (through the configured scope itself: dropping either file from it lets the uncharged body pass, and this fails)
+  for (const file of ["mentions.ts", "validity.ts"])
+    assert.deepEqual(
+      configuredLines(
+        `src/type-inference/core/narrowing/${file}`,
+        "\nexport function uncharged(): number {\n  return 1;\n}\n",
+      ),
       [2],
     );
 });

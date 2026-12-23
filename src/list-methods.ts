@@ -226,7 +226,7 @@ export const LIST_METHODS = byName({
     result: "element",
     decides: "default",
     summary:
-      "Gives the element at index, or the default when the list has no such position: an index that is negative, past the end, or not a whole number. The default may be of any type, and is evaluated only when it is used.",
+      "Gives the element at index, or the default when the index is negative or past the end. The default has the type of the list's elements or is null, or is another value where a written type allows it, and is evaluated only when it is used.",
   },
   join: {
     name: "join",

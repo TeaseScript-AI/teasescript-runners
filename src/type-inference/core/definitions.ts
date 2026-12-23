@@ -335,9 +335,9 @@ export function keptPrefixes(work: WorkLedger, key: Key): Key[] {
 
 /**
  * What a definition does to its key: a whole store (a declaration, an assignment, a loop variable's binding, a
- * parameter's argument or default, a return); an `add` or `addAll` of its collection; a `clear`; a removal, which
- * leaves every element possible (`weaken`); or a fixed value (`const`: a function's result `null` where its body ends
- * without one, a dict loop's text key).
+ * parameter's argument or default, a return); an `add` or `addAll`; a `clear`; a removal, which leaves every element
+ * possible (`weaken`); or a fixed value (`const`: a parameter's fully written type, which answers its reads instead of
+ * its arguments and default, `answeredTransfer`; a function's `null` where its body ends; a dict loop's text key).
  */
 export type DefinitionKind = "whole" | "add" | "clear" | "weaken" | "const";
 
@@ -769,16 +769,19 @@ export class DefinitionIndex {
     };
     const onward = new Map<Callable, Callable[]>();
     const started: Callable[] = [];
-    for (const { node, from, into } of flow.entrances) {
+    const edge = (at: FlowNode, region: number, callees: readonly Callable[]): void => {
       work.charge("ownerSteps");
-      if (!this.program.live(node) || this.program.handlerOf(node) !== null) continue;
-      for (const callee of into)
-        if (from === null) started.push(callee);
+      if (!this.program.live(at) || this.program.handlerOf(at) !== null) return;
+      const caller = flow.callableOf(region);
+      for (const callee of callees)
+        if (caller === null) started.push(callee);
         else {
-          append(onward, from, callee);
-          appendNew(this.#callers, callee, from);
+          append(onward, caller, callee);
+          appendNew(this.#callers, callee, caller);
         }
-    }
+    };
+    for (const site of flow.sites) edge(site.callIn, site.caller, site.callees);
+    for (const jump of flow.jumps) edge(jump.node, jump.node.region, jump.files);
     for (const callable of started) reach(callable);
     while (queue.length > 0) for (const callee of onward.get(queue.pop()!) ?? []) reach(callee);
     return ordinary;
@@ -1228,7 +1231,7 @@ export class DefinitionIndex {
     return out;
   }
 
-  /** A function's result `null` where its body ends without a value, a dict loop's text key. */
+  /** The `const` definitions: a parameter's fully written type, a function's result `null`, a dict loop's text key. */
   #constants(): void {
     const program = this.program;
     for (const fn of program.functions) {
@@ -1912,7 +1915,10 @@ export class DefinitionLists {
     return certain;
   }
 
-  /** A function with one live call site and no recursion binds its parameters exactly. */
+  /**
+   * A function with one live call site and no recursion binds its parameters exactly. Admission counts an argument as a
+   * store into its parameter only then: of two live calls, even alike, neither argument decides it.
+   */
   public singleSite(fn: number | undefined): boolean {
     if (fn === undefined) return false;
     const known = this.#singleSite.get(fn);

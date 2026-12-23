@@ -161,7 +161,7 @@ size therefore scales ordinary text, headings, and authored size spans together 
 | tool panel | per-tool width presets capped by available allocation; see the global geometry table |
 | tool-panel header | shared chrome spacing/control sizes; a title, reordering grip, Panel settings, and pin control. Panel settings uses a compact trigger when its full label does not fit |
 | integrated composer shell (POC tuning candidate) | `42px` high for one line at the current reading size, `24px` corner radius, `2px` vertical padding, and `8px`/`4px` start/end padding |
-| composer input / Send (POC tuning candidate) | `36px` minimum height at the current reading size; input has `6px` vertical padding and grows upward for longer text; Send keeps its full button bounds while its fill is inset `2px` vertically |
+| composer input / Send (POC tuning candidate) | `36px` minimum height at the current reading size; input has `6px` vertical padding and grows upward for longer text, a question's hint included; Send keeps its full button bounds while its fill is inset `2px` vertically |
 | right background control | wraps inside the current stage-rail allocation and uses the shared Playroom action-button material; exact rail sizing remains provisional |
 
 Tool-panel header and body share one component surface. The header separator and shared controls provide hierarchy
@@ -185,6 +185,10 @@ Ordinary neutral controls use the shared progression without geometric movement:
    Playroom's neutral colour and `2px` separation replace the shared accent and `1px` baseline, so focus looks alike in
    both modes, does not follow an author's accent, and stays apart from the accent of primary actions;
 5. disabled: dedicated readable disabled surface/border/text roles and non-interactive semantics/cursor behavior.
+
+A mouse's pointer is a hand over whatever it can press: a button, link, menu row, select or disclosure, and the label of
+a checkbox, radio or switch. Over a disabled control it is not, and dragging, resizing and text fields keep their own
+shapes (#8400).
 
 A non-interactive status item is a separate semantic/visual class, not a disabled control.
 

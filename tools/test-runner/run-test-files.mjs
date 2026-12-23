@@ -5,6 +5,7 @@ import { run } from "node:test";
 import { spec } from "node:test/reporters";
 import { runFilesAtOnce } from "./test-files-at-once.mjs";
 import { TEST_LIMIT_MS, trackInFlight } from "./test-in-flight.mjs";
+import { recorderEnvironment, recordOf, testEnvironment } from "./inputs/record.mjs";
 import { listedSwitch, trackListed } from "./listed-outcomes.mjs";
 import { expectedWholeFailures } from "./listed-spec.mjs";
 import { suiteName } from "./test-shards.mjs";
@@ -43,11 +44,47 @@ if (testOptions.length > 0) {
 const controller = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => controller.abort());
 
+// (this run's alone, as its figure of files at once)
+const { TEST_FILES_NAMED: named } = process.env;
+delete process.env.TEST_FILES_NAMED;
+/**
+ * Writes the file `TEST_FILES_NAMED` names: each given file with what `result` says of it, so that a search of a queue
+ * job's results says which shard ran a file (#8135). The tests run all the same without it.
+ */
+const nameFiles = (result) => {
+  if (!named) return;
+  try {
+    writeFileSync(named, files.map((file) => `${file}\t${result(file)}\n`).join(""));
+  } catch (error) {
+    process.stderr.write(`run-test-files: the list of its test files: ${error.message}\n`);
+  }
+};
+const NO_RESULT = "no result: the run did not end";
+// (what stands where the run is killed)
+nameFiles(() => NO_RESULT);
+
 // (`TEASESCRIPT_LISTED=plain` or `refusals`: each listed test's outcome, `listed-outcomes.mjs`; a refused switch throws
 // before any file starts)
 const listed = listedSwitch();
+// (`TEST_INPUTS`: the file to write the record of what each passing test file took in to, `inputs/record.mjs`)
+const { TEST_INPUTS: inputsFile, ...given } = process.env;
+// (a record decides nothing here: without one, for whatever reason, the tests run and are judged as ever)
+const recording = (what, make) => {
+  try {
+    return make();
+  } catch (error) {
+    process.stderr.write(
+      `run-test-files: no record of what the tests took in: ${what}: ${error.message}\n`,
+    );
+    return null;
+  }
+};
+const recorder =
+  inputsFile === undefined ? null : recording("the recorder", () => recorderEnvironment());
+const environment = recorder === null ? given : testEnvironment(given);
 const tests = run({
   files,
+  env: { ...environment, ...recorder },
   concurrency: atOnce,
   isolation: "process",
   timeout: TEST_LIMIT_MS,
@@ -75,7 +112,9 @@ const failedWhole = new Set();
 const failed = new Set();
 tests.on("test:complete", (data) => {
   if (data.nesting !== 0) return;
-  if (!data.details.passed && (data.entryFile ?? data.file) !== undefined)
+  // (a failing `test.todo` fails neither its file nor the run)
+  const fails = !data.details.passed && data.todo === undefined;
+  if (fails && (data.entryFile ?? data.file) !== undefined)
     failed.add(suiteName(data.entryFile ?? data.file));
   // (a result may have no source location, as a test registered from a microtask: it is still its entry file's)
   if (data.entryFile !== undefined || data.file === undefined) return;
@@ -121,3 +160,15 @@ if (process.env.TEST_FILE_SECONDS)
     process.env.TEST_FILE_SECONDS,
     `${JSON.stringify({ filesAtOnce: atOnce, seconds, failed: [...failed].sort() })}\n`,
   );
+nameFiles((file) => {
+  // (a stopped run reports each file it cut off, or never started, as failed)
+  if (controller.signal.aborted && !finished.has(resolve(file))) return NO_RESULT;
+  return failed.has(suiteName(resolve(file))) ? "failed" : "passed";
+});
+if (recorder !== null && !controller.signal.aborted)
+  recording("their record", () => {
+    const names = files.map((file) => suiteName(resolve(file)));
+    const passed = new Set(names.filter((name) => !failed.has(name)));
+    const record = recordOf(recorder.INPUTS_TO, passed, { env: environment });
+    writeFileSync(inputsFile, `${JSON.stringify(record)}\n`);
+  });

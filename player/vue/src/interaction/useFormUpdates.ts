@@ -32,6 +32,19 @@ export function presentedForm(session: PlayerSession | null): PlayerInteraction 
   return action?.ui.kind === "form" && action.form !== undefined ? action : null;
 }
 
+/** The typed field open in the form `session` presents, or `null`. */
+function openField(session: PlayerSession): string | null {
+  return presentedForm(session)?.form?.editor?.fieldId ?? null;
+}
+
+/**
+ * `draft`'s text while its field is the open one, for a press that sends it along: the runtime gives a text to whichever
+ * field is open, and until the reply to a step the page still shows the field that step left (#8157).
+ */
+export function openFieldText(session: PlayerSession, draft: FormDraft | null): string | undefined {
+  return draft !== null && openField(session) === draft.fieldId ? draft.text : undefined;
+}
+
 export function useFormUpdates(host: {
   readonly composer: ComposerState;
   /** The shown session; `null` once stopped or without one. */
@@ -64,17 +77,26 @@ export function useFormUpdates(host: {
     readonly revision: number;
   } | null>(null);
 
-  /** A form update, in order with the others; never greyed, no answer, counted in `unacknowledged`. */
+  /**
+   * A form update, in order with the others; never greyed, no answer, counted in `unacknowledged`. One of the field
+   * `fieldId` is unavailable when another field, or none, is open at its turn: it does nothing and says nothing.
+   */
   async function update(
     actionId: number,
     intent: InputIntent,
     after?: (result: InputResult) => void,
+    fieldId?: string,
   ): Promise<void> {
     if (closed()) return;
     const epoch = host.epoch();
     unacknowledged.set(actionId, (unacknowledged.get(actionId) ?? 0) + 1);
     try {
-      const sent = await run(actionId, intent);
+      let left = false;
+      const ran = await run(actionId, (current) => {
+        left = fieldId !== undefined && openField(current) !== fieldId;
+        return left ? null : intent(current);
+      });
+      const sent: InputResult = left ? { kind: "unavailable" } : ran;
       // An outcome after a stop or a replacement belongs to no shown session: this controller publishes nothing more and
       // shows no notice; for `after`, nothing took it. What the section published on its own before stays.
       const moved = host.epoch() !== epoch;
@@ -117,13 +139,18 @@ export function useFormUpdates(host: {
       revision: draft.revision,
     };
     commitWindow.value = window;
-    void update(action.actionId, intents.composer(draft.text, input), (result) => {
-      if (
-        result.kind === "answered" &&
-        (result.outcome.kind === "updated" || result.outcome.kind === "unchanged")
-      )
-        host.composer.acknowledge(window);
-    }).finally(() => {
+    void update(
+      action.actionId,
+      intents.composer(draft.text, input),
+      (result) => {
+        if (
+          result.kind === "answered" &&
+          (result.outcome.kind === "updated" || result.outcome.kind === "unchanged")
+        )
+          host.composer.acknowledge(window);
+      },
+      draft.fieldId,
+    ).finally(() => {
       if (commitWindow.value === window) commitWindow.value = null;
     });
   }
@@ -133,10 +160,11 @@ export function useFormUpdates(host: {
     const action = presentedForm(host.session());
     if (action === null || closed()) return;
     const chat = host.chat();
+    const draft = host.composer.formDraft();
     const sent = typed ? host.composer.takeChat() : null;
     void update(
       action.actionId,
-      intents.formStep(fieldId, host.composer.formDraft()?.text),
+      (current) => intents.formStep(fieldId, openFieldText(current, draft))(current),
       (result) => {
         const taken =
           result.kind === "answered" &&
@@ -175,12 +203,17 @@ export function useFormUpdates(host: {
   function dismissField(): void {
     const action = presentedForm(host.session());
     if (action === null) return;
-    void update(action.actionId, intents.formDismiss);
+    void update(
+      action.actionId,
+      intents.formDismiss,
+      undefined,
+      host.composer.formDraft()?.fieldId,
+    );
   }
   function clearField(): void {
     const action = presentedForm(host.session());
     if (action === null) return;
-    void update(action.actionId, intents.formClear);
+    void update(action.actionId, intents.formClear, undefined, host.composer.formDraft()?.fieldId);
   }
 
   return {

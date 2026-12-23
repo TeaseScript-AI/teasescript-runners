@@ -78,6 +78,7 @@ const AXES = {
   disposed: ["no", "yes"],
   replaceable: ["yes", "no"],
   shown: ["none", "ready", "running", "waiting", "halted", "failed"],
+  errorStopped: ["no", "yes"],
   inspecting: ["no", "yes"],
   clicking: ["none", "start", "continue"],
   prepared: ["none", "start", "continue"],
@@ -98,6 +99,7 @@ function lossState(state: Coordinates): LossState {
     disposed: state.disposed === "yes",
     replaceable: state.replaceable === "yes",
     shown: optional<ShownStatus>(state.shown!),
+    errorStopped: state.errorStopped === "yes",
     inspecting: state.inspecting === "yes",
     clicking: optional<"start" | "continue">(state.clicking!),
     prepared: optional<"start" | "continue">(state.prepared!),
@@ -112,8 +114,9 @@ function expected(state: Coordinates): Recovery | null {
   // A Start or Continue lost before its session showed: the start page offers it again.
   if (clicking !== null) return { kind: clicking, shown: true };
   // A session that runs or waits, or a state inspected in place of the live one, stops with the kept-point offer.
+  // Behind the open dialog of an error of the Playroom, that offer waits until it closes (#3143).
   if (state.inspecting === "yes" || ["ready", "running", "waiting"].includes(state.shown!))
-    return { kind: "kept" };
+    return { kind: state.errorStopped === "yes" ? "held" : "kept" };
   // A session that ended keeps its end.
   if (state.shown === "halted" || state.shown === "failed") return { kind: "ended" };
   // A start page lost before its click stays as it is; one not yet prepared is no session's.
@@ -158,6 +161,7 @@ test("recoveryKind gives an undeclared status of the shown session nothing to re
       disposed: "no",
       replaceable: "yes",
       shown: "none",
+      errorStopped: "no",
       inspecting: "no",
       clicking: "none",
       prepared: "start",
@@ -183,8 +187,8 @@ interface RecoveryHost {
   readonly lossError: Readonly<Ref<{ readonly name: string; readonly message: string } | null>>;
   /** What the stop dialog's loss came after (#5955). */
   readonly lossAfter: Readonly<Ref<"restart" | "failedRestart" | null>>;
-  /** Every loss while the page is open, which the restart rows' Details list. */
-  readonly restartLog: Readonly<Ref<readonly { readonly outcome: string }[]>>;
+  /** Every loss while the page is open, a held one once it took its turn, which the restart rows' Details list. */
+  readonly restartLog: Readonly<Ref<readonly { readonly outcome: string; readonly at: number }[]>>;
   readonly notices: Readonly<
     Ref<
       readonly {
@@ -208,6 +212,8 @@ interface RecoveryHost {
   >;
   demandCallView(): { release(): void };
   recoveryToStartPage(): void;
+  reportHostError(error: unknown): void;
+  stopDialogOpened(open: boolean): void;
   readonly connectionLosses: Readonly<Ref<number>>;
   readonly bridge: Promise<PlayerBridge>;
   loadScriptStorage(): Promise<void>;
@@ -225,6 +231,8 @@ interface RecoveryHost {
   /** The host's Start of `create` (`PlayerSessionStart`), shown on the start page. */
   prepare(create: PlanStart): void;
   activate(): Promise<void>;
+  /** Observes the time elapsed; `null` when there was no observation. */
+  observe(): Promise<PlayerSession | null>;
   toStartPage(): Promise<void>;
   exportSession(): Promise<{ readonly transfer: SessionTransfer }>;
   readTransfer(input: {
@@ -611,6 +619,10 @@ const RERUN = rerunRegistry({
   "a kept point gone before the click": TOPOLOGIES,
   "no fresh connection": TOPOLOGIES,
   "after exit": TOPOLOGIES,
+  "after a Playroom error": TOPOLOGIES,
+  "while a Playroom error stop waits": TOPOLOGIES,
+  "after a closed Playroom error came again": TOPOLOGIES,
+  "after a Playroom error during its own restart": TOPOLOGIES,
   "a second loss during the preparation": TOPOLOGIES,
   "unmounted during the replacement": TOPOLOGIES,
   "a session import read before the loss": TOPOLOGIES,
@@ -651,6 +663,7 @@ const RERUN = rerunRegistry({
   "an earlier click's exit beside a later click's connection": TOPOLOGIES,
   "a lost answer": TOPOLOGIES,
   "a line said again after the restart": TOPOLOGIES,
+  "an observation unanswered at the loss": TOPOLOGIES,
   "a loss after the session moved on": TOPOLOGIES,
   "a restart that cannot open": TOPOLOGIES,
   "a restart lost after its restore": TOPOLOGIES,
@@ -993,6 +1006,108 @@ RERUN.rows(
     );
     assert.equal(connections.calls(), 1);
     await onTheFreshConnection(player, connections);
+    return end();
+  },
+);
+
+for (const [id, waits] of [
+  ["after a Playroom error", false],
+  ["while a Playroom error stop waits", true],
+] as const)
+  RERUN.rows(
+    id,
+    `an engine lost ${id} leaves that error until its dialog closes, and then restarts the session`,
+    async (context, topology, end) => {
+      const { connections, player, kept, hostErrors } = await page(context, topology);
+      await player.activate();
+      await keptAtTheQuestion(player, kept);
+      if (waits) connections.first.hold("halt");
+      player.reportHostError(new RangeError("A component failed."));
+      if (waits) await connections.first.held();
+      else await until(() => player.hostError.value !== null, "the error stop", "step");
+      assert.equal(player.hostError.value, waits ? null : "RangeError");
+      if (!waits) player.stopDialogOpened(true);
+      const logged = hostErrors();
+      fixedClocks(context);
+      const lostAt = Date.now();
+      await connections.first.lose();
+      await turns(5);
+      assert.equal(hostErrors(), logged + 1, "the held loss is logged as it comes");
+      assert.equal(player.hostError.value, "RangeError");
+      if (waits) player.stopDialogOpened(true);
+      assert.equal(player.stopped.value, true);
+      assert.equal(player.session.value?.state.status, "waiting", "the session stays shown");
+      assert.equal(player.recovery.value, null);
+      assert.equal(player.workerLoss.value, null, "the error's dialog gives no facts of the loss");
+      assert.equal(connections.calls(), 0);
+      player.reportHostError(new TypeError("Another component failed."));
+      assert.equal(hostErrors(), logged + 2, "a page error after the loss is still logged");
+      assert.equal(player.hostError.value, "RangeError");
+      Date.now = () => lostAt + 3_000;
+      player.stopDialogOpened(false);
+      assert.equal(hostErrors(), logged + 2, "the held loss is not logged again");
+      await until(
+        () => !player.stopped.value && player.session.value?.state.foregroundAction != null,
+        "the restarted question",
+        "host",
+      );
+      assert.deepEqual(outcomes(player), ["restarted"]);
+      assert.equal(player.restartLog.value[0]!.at, lostAt, "the loss's time, not the Close's");
+      await onTheFreshConnection(player, connections);
+      return end();
+    },
+  );
+
+// The dialog stays closed at the repeated error, so nothing would give a loss held behind it its turn.
+RERUN.rows(
+  "after a closed Playroom error came again",
+  "an engine lost after a closed Playroom error came again restarts the session at once",
+  async (context, topology, end) => {
+    const { connections, player, kept } = await page(context, topology);
+    await player.activate();
+    await keptAtTheQuestion(player, kept);
+    player.reportHostError(new RangeError("A component failed."));
+    await until(() => player.hostError.value !== null, "the error stop", "step");
+    player.stopDialogOpened(true);
+    player.stopDialogOpened(false);
+    player.reportHostError(new RangeError("A component failed."));
+    await connections.first.lose();
+    await until(
+      () => !player.stopped.value && player.session.value?.state.foregroundAction != null,
+      "the restarted question",
+      "host",
+    );
+    assert.deepEqual(outcomes(player), ["restarted"]);
+    await onTheFreshConnection(player, connections);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "after a Playroom error during its own restart",
+  "an engine lost after a Playroom error stopped the Playroom's own restart leaves that error until its dialog closes, and then offers Continue",
+  async (context, topology, end) => {
+    const { connections, player, kept } = await page(context, topology);
+    await player.activate();
+    await keptAtTheQuestion(player, kept);
+    const opened = nextOpened(connections, (fresh) => fresh.hold("continue"));
+    await connections.first.lose();
+    const fresh = await opened;
+    await fresh.held();
+    player.reportHostError(new RangeError("A component failed."));
+    await until(() => player.hostError.value !== null, "the error stop", "step");
+    player.stopDialogOpened(true);
+    const before = mark(player, connections);
+    await fresh.lose();
+    fresh.release();
+    await turns(5);
+    assert.equal(player.hostError.value, "RangeError");
+    assert.equal(player.recovery.value, null);
+    player.stopDialogOpened(false);
+    await offered(player, connections, before, "the offer after Close", "step");
+    assert.deepEqual(player.recovery.value, { offer: "continue", where: "session" });
+    assert.deepEqual(outcomes(player), ["stopped", "failed"]);
+    assert.equal(connections.calls(), 1);
     return end();
   },
 );
@@ -2351,6 +2466,31 @@ RERUN.rows(
     assert.deepEqual(restartRows(player), [
       "restarted: The Playroom restarted 2 times after an error.",
     ]);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "an observation unanswered at the loss",
+  "a restart after a loss with the clock's observation unanswered lets the script's timer go on",
+  async (context, topology, end) => {
+    const { connections, player, kept } = await page(context, topology, {
+      script:
+        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice "Go"\nexit',
+    });
+    await player.activate();
+    await keptAtTheQuestion(player, kept);
+    connections.first.hold("observeTime");
+    const observed = player.observe();
+    await connections.first.held();
+    await restarted(player, connections);
+    connections.first.release();
+    assert.equal(await observed, null, "the lost session's observation");
+    await until(
+      () => JSON.stringify(player.session.value?.transcriptEntries).includes("tick"),
+      "the timer after the restart",
+      "host",
+    );
     return end();
   },
 );

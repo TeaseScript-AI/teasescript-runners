@@ -127,7 +127,7 @@ test("a test edited only by removing a line is listed as changed", (t) => {
   );
 });
 
-test("a changed test core-refusals.ts lists, under its file or a helper's, names the issue it waits for; a template title, those of the titles it gives, a nested template and an escaped `${` read as they parse (#5978)", (t) => {
+test("a changed test a held list names by its file, whole or by title, is marked skipped with the issue it waits for, and as one that may be under a helper's file or by a template title, a nested template and an escaped `${` read as they parse (#5978); and one line says how to check any other test", (t) => {
   const tests = (body) =>
     [
       "held",
@@ -150,19 +150,34 @@ test("a changed test core-refusals.ts lists, under its file or a helper's, names
     '  { file: "tests/other.test.ts", test: "free", issue: 90 },',
     "];",
   ].join("\n");
+  const waits = "SKIPPED while it fails, no evidence: waits for";
+  const some = "may be SKIPPED, then no evidence: a title that fits it waits for";
+  const check = (held) =>
+    `${held} tests or whole test files ("*") are skipped while they fail. Before you name a test as what guards ` +
+    "something, see that it is none of them, by its file, or the helper's that registers it: " +
+    "rg -F tests/ITS/FILE.test.ts tests/helpers/*-refusals.ts";
   assert.equal(
     changedTests(t, tests("check(1);"), tests("check(2);"), {
       "tests/helpers/core-refusals.ts": `${list}\n`,
     }),
     [
       "## Changed tests: 6",
-      '1. changed tests/b.test.ts:1 "held" (listed in core-refusals.ts: waits for #12)',
-      '2. changed tests/b.test.ts:4 "helped" (listed in core-refusals.ts: waits for #34)',
-      '3. changed tests/b.test.ts:7 "${name}: mode" (titles of it listed in core-refusals.ts: waiting for #56, #78)',
-      '4. changed tests/b.test.ts:10 "${n ? `in ${n}` : "out"}: nest" (titles of it listed in core-refusals.ts: waiting for #21)',
-      '5. changed tests/b.test.ts:13 "uses \\${n} as text" (listed in core-refusals.ts: waits for #22)',
+      `1. changed tests/b.test.ts:1 "held" (${waits} #12, core-refusals.ts)`,
+      `2. changed tests/b.test.ts:4 "helped" (${some} #34, core-refusals.ts)`,
+      `3. changed tests/b.test.ts:7 "\${name}: mode" (${some} #56, #78, core-refusals.ts)`,
+      `4. changed tests/b.test.ts:10 "\${n ? \`in \${n}\` : "out"}: nest" (${some} #21, core-refusals.ts)`,
+      `5. changed tests/b.test.ts:13 "uses \\\${n} as text" (${waits} #22, core-refusals.ts)`,
       '6. changed tests/b.test.ts:16 "free"',
+      check(7),
     ].join("\n"),
+  );
+  const whole =
+    'const LISTED = [\n  { file: "tests/b.test.ts", test: "*", issue: 5, kind: "differs" },\n];\n';
+  assert.equal(
+    changedTests(t, 'test("a", () => 1);\n', 'test("a", () => 2);\n', {
+      "tests/helpers/player-refusals.ts": whole,
+    }),
+    `## Changed tests: 1\n1. changed tests/b.test.ts:1 "a" (${waits} #5, player-refusals.ts)\n${check(1)}`,
   );
 });
 

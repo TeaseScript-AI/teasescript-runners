@@ -22,10 +22,14 @@ test("a changed path selects each listed test that reads it or is it, and those 
   const codes = "semantic/diagnostic-codes.test.js";
   const trace = "runtime/chain/trace-inventory.test.js";
   const durations = "type-core/candidate/type-core-candidate-durations.test.js";
+  const rewording = "type-core/candidate/type-core-rewording.test.js";
   assert.deepEqual(
     selected("src/runtime/chain/driver.ts"),
     ["plan/handle-operations.test.js", ...EVERY, codes, trace].sort(),
   );
+  // (a module of the runtime that the compiler loads, and one of the compiler's that nothing loads but by type)
+  for (const path of ["src/runtime/values/operator-rules.ts", "src/diagnostic-codes.ts"])
+    assert.ok(selected(path).includes(rewording), path);
   assert.ok(selected("src/runtime/entries/values.ts").includes(durations));
   // (trace-inventory's checker reads the src/ modules session.ts imports, and the program's configuration: #5249)
   for (const path of [
@@ -69,17 +73,22 @@ test("a changed path selects each listed test that reads it or is it, and those 
     ...EVERY,
     "type-core/type-inference-graph.test.js",
   ]);
-  // (the version check's test, by the modules the compilation and the generator import, `model.ts`'s type-only
+  // (the version check's tests, by the modules the compilation and the generator import, `model.ts`'s type-only
   // import of `event-holds.ts` aside)
-  const version = "compiler-javascript/generator-version.test.js";
-  assert.deepEqual(
-    [
-      "src/compiler/javascript/generate.ts",
-      "src/runtime/chain/driver.ts",
-      "src/runtime/debug/event-holds.ts",
-    ].map((path) => selected(path).includes(version)),
-    [true, false, false],
-  );
+  for (const part of ["", "-2", "-3"])
+    assert.deepEqual(
+      [
+        "src/compiler/javascript/generate.ts",
+        "tests/helpers/core-refusals.ts",
+        "tests/compiler-javascript/generator-version.test.ts",
+        "tests/compiler-javascript/generator-version-parts.ts",
+        "src/runtime/chain/driver.ts",
+        "src/runtime/debug/event-holds.ts",
+      ].map((path) =>
+        selected(path).includes(`compiler-javascript/generator-version${part}.test.js`),
+      ),
+      [true, true, true, true, false, false],
+    );
   const empty = mkdtempSync(join(tmpdir(), "source-readers-"));
   try {
     mkdirSync(join(empty, "tests"));

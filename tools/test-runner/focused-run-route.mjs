@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 // (/opt/teasescript-agents/teasescript-main/MAINTAINER.md, "focused-run"), or its queue alone, and their environment.
 // Accepted residual (#4787): pnpm's exact hook at the end of NODE_OPTIONS goes, whoever put it there.
 
-/** focused-run on the LXC; for the test filter alone, FOCUSED_RUN_COMMAND, a path, replaces it. */
+/** focused-run on the LXC; for the test filter and version.mjs's `write`, FOCUSED_RUN_COMMAND, a path, replaces it. */
 const FOCUSED_RUN = "/opt/teasescript-agents/teasescript-main/focused-run";
 /** focused-run's FAST_FILES, over which named test files make its heavy lane; here it bounds the paths a run resolves to. */
 const FAST_FILES = 5;
@@ -107,14 +107,58 @@ export const queuedLine = (line, onto, env = process.env, command = FOCUSED_RUN)
     : line;
 
 /**
+ * How long focused-run may wait for a run handed to it, as its options: the time a `timeout` around this process leaves
+ * (`left`, in seconds, null without one), or however long (`--wait`); none where the caller gives FOCUSED_RUN_WITHIN. A
+ * job not ended by then stays queued, and focused-run's last line names it, once the queue has given it an id; without
+ * the bound the `timeout` would end focused-run, which then stops its job (#8111).
+ */
+export function waitOptions(env, left = timeoutLeft()) {
+  if (env.FOCUSED_RUN_WITHIN) return [];
+  return left === null ? ["--wait"] : ["--within", String(left)];
+}
+
+/**
+ * A GNU `timeout` command line, its options passed over (`-k` and `-s` alone or last in a cluster, and their long forms
+ * without `=`, take the next word): the amount and the unit of its DURATION.
+ */
+const TIMEOUT =
+  /^(?:\S*\/)?timeout(?: (?:-[fpv]*[ks]|--[ks][a-z-]*) \S+| -\S+)* ([\d.]+(?:e[+-]?\d+)?)([smhd]?) /iu;
+
+/**
+ * The whole seconds, at least 1, until the first `timeout DURATION COMMAND` above process `pid` ends, by `ps`; null
+ * without one or where `ps` cannot say. One whose signal does not reach `pid`, in a session of its own, counts too:
+ * with it ends the command that the run answers to.
+ */
+export function timeoutLeft(pid = process.pid) {
+  const listed = spawnSync("ps", ["-ww", "-eo", "pid=,ppid=,etimes=,args="], {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+  const processes = new Map();
+  for (const line of (listed.stdout ?? "").split("\n")) {
+    const [, id, parent, ran, words] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line) ?? [];
+    if (id !== undefined) processes.set(id, { parent, ran: Number(ran), words });
+  }
+  let first = Infinity;
+  for (let at = processes.get(String(pid)); at !== undefined; at = processes.get(at.parent)) {
+    const [, amount, unit] = TIMEOUT.exec(at.words) ?? [];
+    // (a duration of 0 is no limit)
+    if (Number(amount) > 0)
+      first = Math.min(first, Number(amount) * SECONDS_OF[(unit || "s").toLowerCase()] - at.ran);
+  }
+  // (focused-run takes at most six digits)
+  return first === Infinity ? null : Math.min(Math.max(Math.floor(first), 1), 999_999);
+}
+const SECONDS_OF = { s: 1, m: 60, h: 3600, d: 86400 };
+
+/**
  * Runs `node script ...argv` in `cwd` through focused-run `command` and resolves to its exit status, 128 + N for an end
  * by signal N, or 2 where it cannot start; SIGINT, SIGTERM and SIGHUP pass on to it. Its environment is
  * `focusedRunEnvironment`'s, or `env` where pnpm says nothing of its additions (focused-run then keeps the run on this
- * host's lanes); it waits however long (`--wait`) unless the caller gives FOCUSED_RUN_WITHIN.
+ * host's lanes); it waits as `waits` says, by default `waitOptions`, asked last, as pnpm's answer takes its time.
  */
-export function handOff(command, script, argv, env, cwd) {
+export function handOff(command, script, argv, env, cwd, waits) {
   const given = focusedRunEnvironment(env, cwd);
-  const waits = env.FOCUSED_RUN_WITHIN ? [] : ["--wait"];
   // (the handlers come before the spawn, so no signal between the two ends this process instead of the child; a
   // handler runs only after this synchronous code, so `child` is set by then)
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
@@ -125,7 +169,7 @@ export function handOff(command, script, argv, env, cwd) {
   };
   for (const signal of signals) process.on(signal, pass);
   try {
-    child = spawn(command, [...waits, process.execPath, script, ...argv], {
+    child = spawn(command, [...(waits ?? waitOptions(env)), process.execPath, script, ...argv], {
       cwd,
       env: given.env ?? env,
       stdio: "inherit",

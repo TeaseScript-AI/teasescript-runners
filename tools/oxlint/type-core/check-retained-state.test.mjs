@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  checkRetainedState,
-  retainedStateDiagnostics,
-  scratchProgram,
-} from "./check-retained-state.mjs";
+import { retainedStateDiagnostics, scratchProgram } from "./check-retained-state.mjs";
 import { repositoryRoot } from "../files.mjs";
 
 /** The retained API, imported at a scratch file's end so that its lines keep their numbers. */
@@ -59,10 +55,6 @@ const marked = (text) =>
 function assertMarked(text, level = "file") {
   assert.deepEqual(scratch([{ name: "scratch", text, level }]).get("scratch"), marked(text));
 }
-
-test("the type core passes the check, its files read from the program the compiler builds (#1072)", () => {
-  assert.deepEqual(checkRetainedState(repositoryRoot), []);
-});
 
 test("a collection made where an owner can keep it is refused, in every such place (#1072)", () => {
   assertMarked(

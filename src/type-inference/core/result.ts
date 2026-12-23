@@ -101,7 +101,10 @@ export interface Obligation {
 }
 
 export interface Provenance {
-  /** The writer of the item that explains the offending kind, when it has one (F28). */
+  /**
+   * The one writer that explains the offending kind, when it has one (F28): a store that brought the item last, the
+   * earliest in the source where several did (`mergeItems`), not where that kind first came from.
+   */
   readonly writers: readonly Writer[];
   readonly context: ContextWord;
   /** What the context word's sentence names, where the core knows it at the warning (`messages.ts`, D1). */

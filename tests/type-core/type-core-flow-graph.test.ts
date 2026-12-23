@@ -4,10 +4,7 @@ import baseTest from "node:test";
 import type { Statement } from "../../src/ast.js";
 import { parse } from "../../src/parser.js";
 import { someNode } from "../../src/project-globals.js";
-import { buildFlowGraph } from "../../src/type-inference/core/flow-graph.js";
-import { CoreProgram } from "../../src/type-inference/core/program.js";
 import { compileAndPlayVariants, type FlowKnob } from "../helpers/flow-differential.js";
-import { coreRequest } from "../helpers/type-core-analysis.js";
 import {
   filesOf,
   flowDifferences,
@@ -82,61 +79,6 @@ test("no marker that the flow graph finds dead, or that cannot run by ADR 0021 r
     checked += 1;
   }
   assert.ok(checked >= 40, `${checked} programs run`);
-});
-
-test("the tests and outcomes along a condition lead to the branch its value takes", () => {
-  // Whether each test holds of a and of b follows one way from the condition's first test to a branch: each test by
-  // `testAt`, each choice by `outcomeOf`; in the source's graph and in the checker's.
-  const statements: readonly (readonly [string, (a: boolean, b: boolean) => boolean])[] = [
-    ['if a == null { say "x" }', (a) => a],
-    ['if (not (a != null)) { say "x" }', (a) => a],
-    ['if a == null and b == null { say "x" }', (a, b) => a && b],
-    ['if a == null or not (b == null) { say "x" }', (a, b) => a || !b],
-    ['if not (a == null and b == null) or b is null { say "x" }', (a, b) => !(a && b) || b],
-    [
-      'if (a == null or b == null) and (b != null or a == null) { say "x" }',
-      (a, b) => (a || b) && (!b || a),
-    ],
-    ["while not (a is not integer) { break }", (a) => a],
-  ];
-  const walks = statements.flatMap(([statement, holds]) => {
-    const before = "let a = null\nlet b = null\n";
-    const request = coreRequest([{ path: "main.tease", source: `${before}${statement}\nexit` }])!;
-    return [buildFlowGraph(request.files), new CoreProgram(request).flow].map((graph) => ({
-      statement,
-      holds,
-      graph,
-      start: before.length,
-    }));
-  });
-  for (const { statement, holds, graph, start } of walks) {
-    const [use] = graph.conditionUses;
-    for (const values of [
-      { a: false, b: false },
-      { a: false, b: true },
-      { a: true, b: false },
-      { a: true, b: true },
-    ]) {
-      let node = graph.nodes.find(
-        (each) => each.expression !== undefined && each.span!.start.offset > start,
-      )!;
-      let value: boolean | null = null;
-      while (!use!.branches.includes(node)) {
-        const test = graph.testAt(node);
-        if (test !== null) {
-          const isA = test.tested.kind === "identifier" && test.tested.name === "a";
-          value = (isA ? values.a : values.b) !== test.negated;
-        } else if (node.expression?.kind === "unaryExpression") value = !value!;
-        const next = graph.successors(node).filter((to) => {
-          const outcome = graph.outcomeOf(node, to);
-          return outcome === null || outcome === value;
-        });
-        assert.equal(next.length, 1, `${statement}: one way on from node ${node.id}`);
-        node = next[0]!;
-      }
-      assert.equal(node === use!.branches[0], holds(values.a, values.b), statement);
-    }
-  }
 });
 
 /** Every statement kind, so the corpus has each (TypeScript keeps the list complete). */

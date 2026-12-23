@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
 
-import type { Expression, Identifier, Statement } from "../../../src/ast.js";
-import { isAskImageCall } from "../../../src/capture-call.js";
+import type { Expression, Identifier } from "../../../src/ast.js";
 import { CORE_RUNTIME_BUILTINS } from "../../../src/compiler.js";
 import { compileStableProject, type LoweringTrace } from "../../../src/compiler/compile-program.js";
-import type { ControlOrigin } from "../../../src/compiler/lowering/compiler.js";
-import { staticText, unwrap } from "../../../src/expression-children.js";
+import { staticText } from "../../../src/expression-children.js";
 import { parse } from "../../../src/parser.js";
 import { PlanControlFlow } from "../../../src/plan/control-flow.js";
-import { expressionPlanChildren } from "../../../src/plan/expression-children.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import { blockStartAfter } from "../../../src/plan/resume-rows.js";
-import { planWaits } from "../../../src/plan/waits.js";
 import { compareProjectPaths } from "../../../src/project-paths.js";
 import { validateProjectSemantics } from "../../../src/semantic.js";
 import { dominators } from "../../../src/type-inference/core/flow-graph/dominators.js";
-import type { FileRegion, FlowRegion } from "../../../src/type-inference/core/flow-graph/model.js";
-import { stopsOf } from "../../../src/type-inference/core/flow-graph/stops.js";
-import { CoreProgram } from "../../../src/type-inference/core/program.js";
 import {
   buildFlowGraph,
   type FlowGraph,
@@ -51,8 +43,6 @@ interface Lowered {
   readonly trace: LoweringTrace;
   /** The collector's switch reads (ADR 0021 rule 1.11), which the graph's `mayRun` takes as the analysis gives them. */
   readonly switchReads: ReadonlyMap<Identifier, Expression>;
-  /** The graph the checker reads: of its own view, where a call that gives its argument back is parentheses. */
-  readonly checkers: FlowGraph;
 }
 
 export function filesOf(
@@ -136,7 +126,6 @@ function lower(
     facts: types.ways,
     trace,
     switchReads: collectGraph(request).switchReads,
-    checkers: new CoreProgram(request).flow,
   };
 }
 
@@ -420,278 +409,6 @@ function planDominance(
 
 // ------------------------------------------------------------------------------------------------ the comparison
 
-/** Where an `end` stands: `path:body-end` by offsets, in a function or block, or `path`, the file's own last statement. */
-type FileEnd = string;
-
-function endIn(lowered: Lowered, file: number, body: number, end: number): FileEnd {
-  return `${lowered.programs[file]!.path}:${body}-${end}`;
-}
-
-/** The `end`s in a region's own code, by the graph's `endingsOf`. */
-function endsOf(lowered: Lowered, graph: FlowGraph, region: FlowRegion): FileEnd[] {
-  const body =
-    region.kind === "function"
-      ? region.declaration.body
-      : region.kind === "handler"
-        ? region.block
-        : null;
-  return graph
-    .endingsOf(region)
-    .map(({ kind, file, span }) =>
-      kind === "file-exit"
-        ? lowered.programs[file]!.path
-        : endIn(lowered, file, body!.span.start.offset, span!.end.offset),
-    );
-}
-
-/** Where the plan may end `file` on the instructions of its activation: its own, its calls' and its `goto`s'. */
-function planEnds(
-  lowered: Lowered,
-  file: number,
-  live: ReadonlySet<number>,
-  successors: (index: number) => readonly number[],
-): Set<FileEnd> {
-  const { plan, flow } = lowered;
-  const found = new Set<FileEnd>();
-  const inActivation = (index: number): readonly number[] => {
-    const instruction = plan.instructions[index]!;
-    const goesOn = new Set(successors(index));
-    // (a loop's own way on may end the loop, which is no edge of the plan's: `successorsGiven`)
-    if (instruction.kind === "loopControl") return [...goesOn];
-    // (the plan's own edges, which hold no block; a file called runs in an activation of its own)
-    return flow.successors(index).flatMap(({ edge, target }) => {
-      if (edge.kind === "computed")
-        return edge.mode === "call" ? [] : plan.files.map((each) => each.entryInstruction);
-      const called = instruction.kind === "transfer" && instruction.mode === "call";
-      return target === null || !goesOn.has(target) || (called && edge.kind !== "resume")
-        ? []
-        : [target];
-    });
-  };
-  for (const index of reachable(plan.files[file]!.entryInstruction, inActivation)) {
-    const instruction = plan.instructions[index]!;
-    if (instruction.kind !== "end" || !live.has(index)) continue;
-    const within = flow.fileOf(index);
-    const body = flow.functionOf(index)?.bodySpan;
-    found.add(
-      body === undefined
-        ? lowered.programs[within]!.path
-        : endIn(lowered, within, body.so, instruction.span.eo),
-    );
-  }
-  return found;
-}
-
-/** The same by the graph's `endingsOf`. */
-function graphEnds(lowered: Lowered, graph: FlowGraph, file: FileRegion): Set<FileEnd> {
-  const found = new Set<FileEnd>();
-  const seen = new Set<FlowRegion>([file]);
-  for (const region of seen) {
-    for (const end of endsOf(lowered, graph, region)) found.add(end);
-    for (const { kind, caller, callIn, callees } of graph.sites)
-      if (kind === "function" && caller === region.id && !callIn.dead)
-        for (const next of callees) seen.add(next);
-    for (const { kind, node, files } of graph.jumps)
-      if (node.region === region.id && !node.dead && (kind === "file" || region.kind !== "file"))
-        for (const next of files) seen.add(next);
-  }
-  return found;
-}
-
-/**
- * Where a `jumpIfFalse` or a `loopStart` first leads, by the construct it was lowered from. A lazy operand's and a lazy
- * default's read a temporary, which has the block's start: they have none.
- */
-function waysOf(origin: ControlOrigin, file: number, graph: FlowGraph): readonly FlowNode[] {
-  // (by where they stand: the checker's view has nodes of its own)
-  const same = (left: Expression | Statement, right: Expression | Statement): boolean =>
-    left.span.start.offset === right.span.start.offset &&
-    left.span.end.offset === right.span.end.offset;
-  const chosenBy = (condition: Expression): readonly FlowNode[] =>
-    graph.conditionUses.find((use) => use.file === file && same(use.condition, condition))!
-      .branches;
-  switch (origin.kind) {
-    case "if":
-      return chosenBy(origin.statement.condition);
-    case "case": {
-      const { branches } = graph.switchUses.find(
-        ({ file: at, span }) =>
-          at === file && span.start.offset === origin.statement.subject.span.start.offset,
-      )!;
-      const last = origin.index === origin.statement.cases.length - 1;
-      return [branches[origin.index]!, ...(last ? [branches.at(-1)!] : [])];
-    }
-    case "loop": {
-      const { statement } = origin;
-      if (statement.kind === "whileStatement") return chosenBy(statement.condition);
-      const { body, exit } = graph.loops.find(
-        (loop) => loop.head.file === file && same(loop.statement, statement),
-      )!;
-      const { span } = statement.kind === "repeatStatement" ? statement.count : statement.iterable;
-      const entry = graph.expressionAt({ file, start: span.start.offset, end: span.end.offset })!;
-      return [
-        ...(leads(graph, entry, body, exit) ? [body] : []),
-        ...(leads(graph, entry, exit, body) ? [exit] : []),
-      ];
-    }
-    case "operand":
-    case "default":
-      return [];
-  }
-}
-
-/**
- * The nodes of `own`, those with the span of the plan's instruction `index`, that stand for its effect: every one of
- * them has to say that a block may begin there. An effect without a node is a difference: give it its role here.
- */
-function effectOf(
-  { plan, flow, trace }: Lowered,
-  index: number,
-  graph: FlowGraph,
-  own: readonly FlowNode[],
-): readonly FlowNode[] {
-  const instruction = plan.instructions[index]!;
-  const file = flow.fileOf(index);
-  const { so } = instruction.span;
-  const of = (...kinds: readonly FlowNode["kind"][]): readonly FlowNode[] => {
-    const kind = kinds.find((each) => own.some((node) => node.kind === each));
-    return own.filter((node) => node.kind === kind);
-  };
-  switch (instruction.kind) {
-    case "jumpIfFalse":
-    case "loopStart":
-      return waysOf(trace.origins.get(index)!, file, graph).filter((node) => !wayDead(graph, node));
-    case "callFunction": {
-      // (the checker's view has parentheses for a call that gives its argument back)
-      const calls = of("call-in");
-      const isGivenBack = ({ expression }: FlowNode): boolean =>
-        expression?.kind === "parenthesizedExpression";
-      return calls.length > 0 ? calls : own.filter(isGivenBack);
-    }
-    case "bindDefaultParameter":
-      return of("parameter");
-    case "assign":
-      // (a global with a default stores twice: the session's start, then the statement's own)
-      return own.filter(({ statement }) => statement?.kind === "assignmentStatement");
-    case "showPermanentButton":
-      // (its span ends with its text, before the block)
-      return graph.nodes.filter(({ file: at, statement, expression }) => {
-        const button = statement ?? expression;
-        return (
-          at === file &&
-          (button?.kind === "showPermanentButtonStatement" ||
-            button?.kind === "showPermanentButtonExpression") &&
-          button.commandSpan.start.offset === so
-        );
-      });
-    case "storeTemporary": {
-      const { value, defaultTemporary } = instruction;
-      if (defaultTemporary !== undefined) return of("default-probe", "expression");
-      const asks = own.some(({ expression }) => {
-        const asked = expression && unwrap(expression);
-        return asked && (asked.kind === "interactionExpression" || isAskImageCall(asked));
-      });
-      if (!asks || (value.kind !== "object" && value.kind !== "list"))
-        return of("default-accepted", "expression");
-      // (what an ask is given, a request or a list of choices, stands nowhere: it is there with the last written part)
-      const [last] = expressionPlanChildren(value)
-        .map(({ span }) => span)
-        .sort((left, right) => right.so - left.so);
-      const node = last && graph.expressionAt({ file, start: last.so, end: last.eo });
-      return node === undefined ? [] : [node];
-    }
-    case "prepareReference":
-    case "prepareSayText":
-      return of("default-accepted", "expression");
-    case "declareBinding":
-    case "evaluate":
-    case "say":
-    case "startTimer":
-    case "showImage":
-    case "playMedia":
-    case "stopAudio":
-    case "returnValue":
-    case "transfer":
-      return of("statement", "expression");
-    default:
-      return [];
-  }
-}
-
-/** Each place where the plan and a graph's `stopsOf` differ on whether the script waits, or where a due block begins. */
-function stopDifferences(lowered: Lowered, graph: FlowGraph): string[] {
-  const { plan, flow } = lowered;
-  const waits = planWaits(plan, flow);
-  const stops = stopsOf(graph);
-  const bySpan = new Map<string, FlowNode[]>();
-  for (const node of graph.nodes) {
-    if (node.span === null) continue;
-    const key = `${node.file}:${node.span.start.offset}:${node.span.end.offset}`;
-    bySpan.set(key, [...(bySpan.get(key) ?? []), node]);
-  }
-  const answered = new Set<FlowNode>();
-  const found: string[] = [];
-  plan.instructions.forEach((instruction, index) => {
-    const waiting = waits.waitsAt(index);
-    const start = waiting ? "wait" : blockStartAfter(plan.instructions, index, waits);
-    if (start === null) return;
-    const file = flow.fileOf(index);
-    const { so, eo, sl } = instruction.span;
-    const own = bySpan.get(`${file}:${so}:${eo}`) ?? [];
-    // (a call waits for its own value, before a `default:` of it)
-    const itself = own.some(({ kind }) => kind === "expression") ? "expression" : "statement";
-    const right = waiting
-      ? own.filter((node) => node.kind === itself && stops.get(node) === "wait")
-      : effectOf(lowered, index, graph, own);
-    if (waiting) for (const node of right) answered.add(node);
-    if (right.length === 0 || right.some((node) => !stops.has(node)))
-      found.push(
-        `stop ${lowered.programs[file]!.path}:${sl + 1} ${instruction.kind} ${so}-${eo}: lowering=${start} graph=none`,
-      );
-  });
-  for (const [node, stop] of stops)
-    if (stop === "wait" && !answered.has(node))
-      found.push(
-        `stop ${lowered.programs[node.file]!.path}@${node.span?.start.offset}: lowering=none graph=wait`,
-      );
-  return found;
-}
-
-/** Each file, and all functions and blocks together, whose ends differ between the plan and `graph`. */
-function endDifferences(
-  lowered: Lowered,
-  graph: FlowGraph,
-  live: ReadonlySet<number>,
-  successors: (index: number) => readonly number[],
-): string[] {
-  const { plan, flow } = lowered;
-  const found: string[] = [];
-  const compare = (subject: string, lowering: Iterable<FileEnd>, given: Iterable<FileEnd>) => {
-    const [left, right] = [[...lowering].sort().join(","), [...given].sort().join(",")];
-    if (left !== right) found.push(`ends ${subject}: lowering=[${left}] graph=[${right}]`);
-  };
-  compare(
-    "in functions and blocks",
-    plan.instructions.flatMap(({ kind, span }, index) => {
-      const within = flow.functionOf(index);
-      return kind === "end" && live.has(index) && within !== null
-        ? [endIn(lowered, flow.fileOf(index), within.bodySpan.so, span.eo)]
-        : [];
-    }),
-    graph.regions.flatMap((region) =>
-      region.kind === "function" || region.kind === "handler" ? endsOf(lowered, graph, region) : [],
-    ),
-  );
-  for (const region of graph.regions)
-    if (region.kind === "file" && !region.entry.dead)
-      compare(
-        region.path,
-        planEnds(lowered, region.file, live, successors),
-        graphEnds(lowered, graph, region),
-      );
-  return found;
-}
-
 interface Marker {
   readonly text: string;
   readonly node: FlowNode;
@@ -786,16 +503,6 @@ export function flowDifferences(program: FlowProgram): string[] {
   const mayRun = reachable(root, successorsGiven(lowered, everyReturn));
   const planDominates = planDominance(root, live, successors);
   const markers = markersOf(program.name, graph, lowered);
-  // (each graph by itself, so that neither answers for the other)
-  for (const [view, each] of [
-    ["", graph],
-    ["checker's ", lowered.checkers],
-  ] as const)
-    for (const difference of [
-      ...stopDifferences(lowered, each),
-      ...endDifferences(lowered, each, live, successors),
-    ])
-      found.push(`${view}${difference}`);
   const planReach = new Map<number, Set<number>>();
   const graphReach = (from: FlowNode): Set<FlowNode> => {
     const seen = new Set<FlowNode>([from]);

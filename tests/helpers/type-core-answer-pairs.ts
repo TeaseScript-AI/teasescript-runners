@@ -155,7 +155,10 @@ const NULL_TOGETHER: Readonly<Partial<Record<RecordKind, readonly string[]>>> = 
   check: ["path", "line", "offset", "end"],
 };
 
-/** The field names `planCheckList` gives its checks, `storageTypes` and the names from `kindChecks` included. */
+/**
+ * The field names `planCheckList` gives its checks, `storageTypes` and the names from `kindChecks` included: a copy, as
+ * an export from plan-checks.ts would move the baseline key, and one that refuses a name given by mistake.
+ */
 const CHECK_FIELDS = [
   "typeCheck",
   "indexCheck",
@@ -164,6 +167,7 @@ const CHECK_FIELDS = [
   "repair",
   "requireExisting",
   "partChecks",
+  "cellCheck",
   "storageTypes",
   "storageLoad.type",
   "form.answers",

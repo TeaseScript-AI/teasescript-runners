@@ -664,6 +664,116 @@ test("a read no reads entry names, a cycle of reads, a reads entry or a name the
   }
 });
 
+/** OLD as a file whose tests the held list can name: `test` is the wrapper, below the imports. */
+const WRAPPED = OLD.replace(
+  'import test from "node:test";',
+  'import baseTest from "node:test";\nimport { skipping } from "../helpers/core-refusals.js";',
+).replace(
+  "/** A unit of one. */",
+  "// (the held list)\nconst test = skipping(baseTest, import.meta.url);\n\n/** A unit of one. */",
+);
+
+test("the listed tests' wrapper is written into each test file, whatever range holds it, and a setup module that would need it is refused (#7613)", (t) => {
+  const r = repository(t, { [OLD_PATH]: WRAPPED });
+  const wrapper = "// (the held list)\nconst test = skipping(baseTest, import.meta.url);\n";
+  const at = WRAPPED.split("\n").indexOf("const test = skipping(baseTest, import.meta.url);") + 1;
+  const setup = { ...ASSIGN.setup, lines: [[at, at + 5]] };
+  for (const assign of [ASSIGN, { ...ASSIGN, setup }]) {
+    const result = r.run(assign);
+    assert.equal(result.status, 0, result.err);
+    for (const file of [A, B]) {
+      assert.equal(r.read(file).split(wrapper).length, 2, r.read(file));
+      assert.match(r.read(file), /^import baseTest from "node:test";$/mu);
+      assert.match(
+        r.read(file),
+        /^import \{ skipping \} from "\.\.\/helpers\/core-refusals\.js";$/mu,
+      );
+      assert.doesNotMatch(r.read(file), /import \{[^}]*\btest\b[^}]*\} from/u);
+    }
+    assert.doesNotMatch(r.read(SETUP), /skipping|baseTest|held list/u);
+  }
+  const helped = repository(t, {
+    [OLD_PATH]: WRAPPED.replace(
+      "const PAIR = [1, 2];",
+      'const PAIR = [1, 2];\n\nfunction both(): void {\n  test("both", () => {});\n}\n',
+    ).replace("  const one: One = ONE;", "  both();\n  const one: One = ONE;"),
+  });
+  const refused = helped.run({ ...ASSIGN, setup: { ...ASSIGN.setup, names: ["both"] } });
+  assert.equal(refused.status, 2);
+  assert.match(
+    refused.err,
+    /^split-write: line \d+: tests\/helpers\/split-setup\.ts reads test, the listed tests' wrapper, which names no listed test there: /u,
+  );
+  assert.equal(helped.changed(), "");
+  // two on one line go together or not at all; a comment after the last statement goes with it; a range cuts none
+  const line = "const test = skipping(baseTest, import.meta.url);";
+  const shape = (...lines) => {
+    const each = repository(t, {
+      [OLD_PATH]: [
+        'import baseTest from "node:test";',
+        'import { skipping } from "../helpers/core-refusals.js";',
+        ...lines,
+        "",
+      ].join("\n"),
+    });
+    const files = { [A]: { header: "A.", tests: [1] }, [B]: { header: "B.", tests: [2] } };
+    return { each, split: (more = {}) => each.run({ ...ASSIGN, files: { ...files, ...more } }) };
+  };
+  const apart = shape(
+    `${line} ${line.replace("test", "other")}`,
+    'test("a", () => {});',
+    'other("b", () => {});',
+  );
+  assert.match(apart.split().err, /line 3: statements of two files on one line/u);
+  const together = shape(`${line} test("a", () => {});`, 'baseTest("b", () => {});');
+  assert.equal(together.split().status, 0);
+  assert.ok(together.each.read(A).includes(`${line} test("a", () => {});`));
+  const ends = shape(
+    'baseTest("a", () => test("inner", () => {}));',
+    'baseTest("b", () => {});',
+    line,
+    "// the end",
+  );
+  assert.equal(ends.split().status, 0);
+  assert.ok(ends.each.read(A).endsWith(`${line}\n// the end\n`), ends.each.read(A));
+  const cut = shape(
+    line.replace("baseTest, ", "baseTest,\n  "),
+    'test("a", () => {});',
+    'test("b", () => {});',
+  );
+  const first = { [A]: { header: "A.", tests: [1], lines: [[3, 3]] } };
+  assert.match(cut.split(first).err, /line 3: a range cuts the statement's lines 3-4/u);
+});
+
+test("a second split beside the first's renames.json adds to it, the same split again replaces its entry, and a file that is no such map is refused unwritten (#7613)", (t) => {
+  const other = "tests/split/other.test.ts";
+  const r = repository(t, { [OLD_PATH]: OLD, [other]: OLD });
+  const files = { "tests/split/c.test.ts": ASSIGN.files[A], [other]: ASSIGN.files[B] };
+  const second = {
+    old: other,
+    setup: { ...ASSIGN.setup, path: "tests/helpers/other-setup.ts" },
+    files,
+  };
+  for (const assign of [ASSIGN, second, ASSIGN]) {
+    const result = r.run(assign);
+    assert.equal(result.status, 0, result.err);
+  }
+  assert.deepEqual(JSON.parse(r.read("renames.json")), {
+    renames: {
+      [OLD_PATH]: [A, B, SETUP].sort(),
+      [other]: [...Object.keys(files), second.setup.path].sort(),
+    },
+  });
+  for (const text of ["{", '{ "other": 1 }']) {
+    const unread = repository(t);
+    writeFileSync(join(unread.fixture, "renames.json"), text);
+    const refused = unread.run(ASSIGN);
+    assert.equal(refused.status, 2);
+    assert.match(refused.err, /renames\.json, to which this split adds/u);
+    assert.deepEqual([unread.read("renames.json"), unread.changed()], [text, ""]);
+  }
+});
+
 test("the setup module kept at OLD's path needs no header sentence and writes none (#4150)", (t) => {
   const r = repository(t);
   const result = r.run({

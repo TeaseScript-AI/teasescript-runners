@@ -558,8 +558,9 @@ export function testForms(
 }
 
 /**
- * A test form: a null test or a type test, or `not` before one (its complement), with the outcome its truth
- * takes; `is null` and `is not null` are the null tests. A chain of `not`s is walked, not recursed.
+ * A test form: a null test or a type test, or `not` before one (its complement), with the outcome its truth takes;
+ * `is null` and `is not null` are the null tests. An ordering, as in `items.length > 0`, is none, though the guard
+ * index counts it (`testedOperands`, `indexes/guards.ts`). A chain of `not`s is walked, not recursed.
  */
 function testForm(expression: Expression, work: WorkLedger): Fact | null {
   work.charge("indexSteps");

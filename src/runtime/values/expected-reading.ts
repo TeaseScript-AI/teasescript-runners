@@ -58,14 +58,21 @@ export interface MissingField {
   readonly omitted?: true;
 }
 
+/** The part of JSON because of which another does not read whole; `found` is `undefined` for a missing field. */
+export interface JsonMisfit {
+  /** Its path from the JSON, or `null` for the whole JSON. */
+  readonly path: FieldPath | null;
+  readonly found: SerializableRuntimeValue | undefined;
+}
+
 /**
  * How a value reads as a type: whole, as the type reads it (JSON objects as objects); by field, with the `fields` the
- * default supplies (`readExpected`); or not at all, which takes the whole default.
+ * default supplies (`readExpected`); or not at all, which takes the whole default, because of the part `at`.
  */
 export type ExpectedReading =
   | { readonly kind: "whole"; readonly value: SerializableRuntimeValue }
   | { readonly kind: "fields"; readonly fields: readonly MissingField[] }
-  | { readonly kind: "none" };
+  | { readonly kind: "none"; readonly at: JsonMisfit & { readonly type: TypePlan } };
 
 /**
  * Whether `type` takes every value: the type of a property that nothing settles, a `null` in an object default (F18),
@@ -153,14 +160,20 @@ function memberFor(
   return dict !== undefined && matchesValueType(part, dict) ? dict : object;
 }
 
-/** Whole expected-type reads and union selection: docs/runtime/VALUES-AND-STORAGE.md#json-and-base64-text. */
+/**
+ * Whole expected-type reads and union selection: docs/runtime/VALUES-AND-STORAGE.md#json-and-base64-text. `misfit` gets
+ * the part of JSON that does not fit, its path below `value`'s own, `path`.
+ */
 function readWhole(
   value: SerializableRuntimeValue,
   type: TypePlan,
   json: boolean,
+  misfit?: { readonly path: FieldPath | null; readonly found: (at: JsonMisfit) => void },
 ): SerializableRuntimeValue | typeof MISFIT {
   if (!json) return matchesValueType(value, type) ? value : MISFIT;
   interface Frame {
+    /** The step to the part at `index`. */
+    readonly step: (index: number) => FieldStep;
     readonly parts: readonly (readonly [SerializableRuntimeValue, TypePlan])[];
     readonly build: (read: readonly SerializableRuntimeValue[]) => SerializableRuntimeValue;
     readonly results: SerializableRuntimeValue[];
@@ -196,6 +209,7 @@ function readWhole(
       const listed = new Map(present.map((property, index) => [property.name, index]));
       const fields = object.keepExtra === true ? recordFields(part) : null;
       return {
+        step: (index) => present[index]!.name,
         parts,
         build: (read) => ({
           kind: "object",
@@ -226,6 +240,7 @@ function readWhole(
       const { kind, element } = member;
       if (element === null) return { result: part };
       return {
+        step: (index) => index,
         parts: items.map((item) => [item, element] as const),
         build: (read) =>
           read.every((item, index) => item === items[index]) ? part : { kind, items: [...read] },
@@ -236,6 +251,7 @@ function readWhole(
       const { element } = member;
       if (element === null) return { result: part };
       return {
+        step: (index) => ({ key: part.entries[index]!.key }),
         parts: part.entries.map((entry) => [entry.value, element] as const),
         build: (read) =>
           read.every((value, index) => value === part.entries[index]!.value)
@@ -252,9 +268,18 @@ function readWhole(
     }
     return { result: MISFIT };
   };
+  const frames: Frame[] = [];
+  /** `MISFIT` for `part`, which the last frame reads next. */
+  const misfitAt = (part: SerializableRuntimeValue): typeof MISFIT => {
+    if (misfit === undefined) return MISFIT;
+    let { path } = misfit;
+    for (const frame of frames) path = { step: frame.step(frame.results.length), up: path };
+    misfit.found({ path, found: part });
+    return MISFIT;
+  };
   const first = open(value, type);
-  if ("result" in first) return first.result;
-  const frames: Frame[] = [first];
+  if ("result" in first) return first.result === MISFIT ? misfitAt(value) : first.result;
+  frames.push(first);
   for (;;) {
     const frame = frames[frames.length - 1]!;
     if (frame.results.length === frame.parts.length) {
@@ -267,9 +292,25 @@ function readWhole(
     const [part, of] = frame.parts[frame.results.length]!;
     const next = open(part, of);
     if (!("result" in next)) frames.push(next);
-    else if (next.result === MISFIT) return MISFIT;
+    else if (next.result === MISFIT) return misfitAt(part);
     else frame.results.push(next.result);
   }
+}
+
+/**
+ * What does not fit in `part`, a part of JSON that a reading by field does not walk into and that does not read whole
+ * as its type: itself, or a part inside it. No record lacks a field there: the walk meets every such record itself.
+ */
+function jsonMisfit(part: JsonMisfit & { readonly type: TypePlan }): JsonMisfit {
+  let at: JsonMisfit = part;
+  if (part.found !== undefined)
+    readWhole(part.found, part.type, true, {
+      path: part.path,
+      found: (inside) => {
+        at = inside;
+      },
+    });
+  return at;
 }
 
 /** A step of a reading by field (`FieldPath.step`) as one text key, a field's apart from an index's. */
@@ -611,7 +652,9 @@ export function readExpected(
   const first = descentAt(value, type, json);
   if (first === undefined) {
     const whole = type.kind === "object" ? MISFIT : readWhole(value, type, json);
-    return whole === MISFIT ? { kind: "none" } : { kind: "whole", value: whole };
+    return whole === MISFIT
+      ? { kind: "none", at: { path: null, found: value, type } }
+      : { kind: "whole", value: whole };
   }
   const fields: MissingField[] = [];
   const frames: {
@@ -641,11 +684,17 @@ export function readExpected(
         found: child.part,
         type: child.type,
       });
-    else if (read.kind === "misfit") return { kind: "none" };
+    else if (read.kind === "misfit")
+      return {
+        kind: "none",
+        at: { path: { step: child.step, up: frame.path }, found: child.part, type: child.type },
+      };
   }
   if (fields.length > 0) return { kind: "fields", fields };
   const whole = readWhole(value, type, json);
-  return whole === MISFIT ? { kind: "none" } : { kind: "whole", value: whole };
+  return whole === MISFIT
+    ? { kind: "none", at: { path: null, found: value, type } }
+    : { kind: "whole", value: whole };
 }
 
 /**
@@ -909,7 +958,7 @@ export function jsonRead(
   const reading = readExpected(parsed, expected, true);
   if (reading.kind === "whole") return { needed: false, value: reading.value };
   if (reading.kind === "none") {
-    warn(jsonKindMismatch(parsed, expected));
+    warn(jsonKindMismatch(expected, jsonMisfit(reading.at)));
     return { needed: true, value: null };
   }
   return { needed: true, value: parsed };
@@ -928,10 +977,10 @@ export function jsonRepaired(
 ): SerializableRuntimeValue {
   const merged = mergedReading(record, fallback, expected, true);
   if (merged.kind === "abandoned") {
-    warn(jsonAbandonedReading(merged.at));
+    warn(jsonAbandonedReading(merged.at, jsonMisfit(merged.at)));
     return fallback;
   }
   for (const field of merged.repaired)
-    if (!takesEveryValue(field.type)) warn(jsonFieldMismatch(field));
+    if (!takesEveryValue(field.type)) warn(jsonFieldMismatch(field, jsonMisfit(field)));
   return merged.value;
 }

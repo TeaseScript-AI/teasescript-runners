@@ -11,16 +11,17 @@
 //   input    a package's input digest (`inputOf`), which the report holds against the one submitted; the set's none
 //   failed   `{ reason, bound }` where the record says the infrastructure failed the source (a stall, a kill, the
 //            safety net: `bound` where the time bound was reached), else null
-//   modes    each mode the record holds, in its order: `{ mode, facts, apart, work }`, a package's research route beside
-//            its analysis as `route`: `{ facts, apart }`
+//   modes    each mode the record holds, in its order: `{ mode, facts, apart, fields, work }`, a package's research route
+//            beside its analysis as `route`: `{ facts, apart, fields }`
 // In a mode, `facts` is each tree's (`[base, head]`), as `outcome.mjs`'s header names them; `apart` the recorded part
-// the two trees' digests are apart at (`apartAt`), or null; `work` each tree's charged units and
-// allowance. A package file's line that is no JSON throws, and so does a set shard's file the decoder refuses
+// the two trees' digests are apart at (`apartAt`), or null; `fields` every recorded part the trees are apart in, and the
+// charged units, the units and the questions with whether the head has fewer or more; `work` each tree's charged units
+// and allowance. A package file's line that is no JSON throws, and so does a set shard's file the decoder refuses
 // (`frames.mjs`), a missing one included: the loader names it.
 import { readFileSync } from "node:fs";
 import { decode } from "../../tests/families/frames.mjs";
 import { FORMS, faultOf } from "./forms.mjs";
-import { apartAt } from "./outcome.mjs";
+import { ROLES, apartAt } from "./outcome.mjs";
 
 /** `text`'s JSON lines, blank ones aside; a line that is no JSON throws, numbered among those. */
 export const jsonLinesOf = (text) =>
@@ -46,8 +47,22 @@ function linesOf(file) {
   return jsonLinesOf(text);
 }
 
-const partApart = (base, head, role) =>
-  apartAt(role, (part) => JSON.stringify(base[part]) !== JSON.stringify(head[part]));
+/** How many questions a run asked, the count its `questions` begins with, or the units it charged. */
+const COUNTED = {
+  questions: (run) => Number.parseInt(run.questions, 10),
+  units: (run) => run.units,
+};
+/** What two runs in `role` differ in: `apart` and `fields`, as the header names them. */
+function compared(base, head, role) {
+  const differing = [...ROLES[role], "units"].filter(
+    (field) => JSON.stringify(base[field]) !== JSON.stringify(head[field]),
+  );
+  const fields = differing.map((field) => {
+    const [was, is] = [base, head].map(COUNTED[field] ?? (() => 0));
+    return `${field}${is < was ? " (fewer)" : is > was ? " (more)" : ""}`;
+  });
+  return { apart: apartAt(role, (part) => differing.includes(part)), fields };
+}
 const work = (t) => ({ units: t.units, allowance: t.allowance });
 const nameOf = (r) =>
   typeof r?.name === "string" && r.name !== "" ? r.name : "a record without a name";
@@ -77,7 +92,7 @@ const setRow = (r) =>
     modes: (r.modes ?? []).map((m) => ({
       mode: m.mode,
       facts: [setFacts(m.base), setFacts(m.head)],
-      apart: partApart(m.base, m.head, "set"),
+      ...compared(m.base, m.head, "set"),
       work: [work(m.base), work(m.head)],
     })),
   }));
@@ -113,13 +128,13 @@ const packageRow = (r) =>
       modes: (r.modes ?? []).map((m) => ({
         mode: m.mode,
         facts: [analysisFacts(m.base.analysis), analysisFacts(m.head.analysis)],
-        apart: partApart(m.base.analysis, m.head.analysis, "analysis"),
+        ...compared(m.base.analysis, m.head.analysis, "analysis"),
         route: {
           facts: [
             routeFacts(m.base.route, m.base.analysis.analysed),
             routeFacts(m.head.route, m.head.analysis.analysed),
           ],
-          apart: partApart(m.base.route, m.head.route, "route"),
+          ...compared(m.base.route, m.head.route, "route"),
         },
         work: [work(m.base.analysis), work(m.head.analysis)],
       })),

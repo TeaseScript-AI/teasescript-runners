@@ -15,13 +15,21 @@
 // line proves nothing: a part that a signal ended (out of memory, a limit) ends this script with exit 3 and without the
 // line, so our own runners do the work.
 //
+// A shard records what each test file took in (`tools/test-runner/inputs/record.mjs`), as `record.json` in the folder
+// `JOB_OUT` names, where it is set. With `TEST_RECORD`, the file of an earlier run's record, it also says in `reuse`
+// that run's number (`run`), how many of the suite's files its record fits here (`fits`; `which`, their names' hash),
+// what differs for all where none can fit (`shared`), and which of its own files of those failed (`wrong`): each passed
+// there with the same inputs. With `TEST_LEAVE_OUT=1` it does not run its own files that fit but names them in `left`,
+// and its record takes along what the earlier one holds of them. `files` are those that ran.
+//
 // Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { carried } from "../test-runner/inputs/record.mjs";
 import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
 
 /** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
@@ -42,13 +50,12 @@ const HEAP = "--max-old-space-size=4096";
 /** The exit a shell gives a command a signal ended is above this. */
 const SIGNALLED = 128;
 
+const hashOf = (names) => createHash("sha256").update(names.join("\n")).digest("hex");
+
 /** What the shards together must have run: the compiled files of the test files in `tests/`, counted and by name. */
 export function suiteOf(sources) {
   const files = sources.map((file) => file.replace(/\.ts$/u, ".js")).sort();
-  return {
-    suite: files.length,
-    names: createHash("sha256").update(files.join("\n")).digest("hex"),
-  };
+  return { suite: files.length, names: hashOf(files) };
 }
 
 /** node:test's counts in a run's output (`ℹ tests 3600`), of its last summary. */
@@ -129,7 +136,9 @@ async function shard(job, index, count) {
   });
   if (build.passed === null) return null;
   if (!build.passed) return { passed: false, suite: null, files: [], tests: {} };
-  const seconds = join(mkdtempSync(join(tmpdir(), "github-job-")), "seconds.json");
+  const folder = mkdtempSync(join(tmpdir(), "github-job-"));
+  const [seconds, fits] = ["seconds.json", "fits.json"].map((name) => join(folder, name));
+  const out = process.env.JOB_OUT;
   const tests = await named(
     job,
     process.execPath,
@@ -139,17 +148,39 @@ async function shard(job, index, count) {
       TEST_FILES_AT_ONCE: String(EVEN.testFilesAtOnce),
       TEST_IN_FLIGHT_LATE_SECONDS: "540",
       TEST_FILE_SECONDS: seconds,
+      ...(out === undefined ? {} : { TEST_INPUTS: join(out, "record.json") }),
+      ...(process.env.TEST_RECORD === undefined ? {} : { TEST_FITS: fits }),
     },
   );
   // (the runner writes the seconds as it ends: without them it did not end by itself)
   if (tests.passed === null || !existsSync(seconds)) return null;
   const ran = JSON.parse(readFileSync(seconds, "utf8"));
+  const earlier = existsSync(fits) ? JSON.parse(readFileSync(fits, "utf8")) : null;
+  const record = join(out ?? folder, "record.json");
+  if (earlier !== null && earlier.left.length > 0 && existsSync(record)) {
+    const [own, before] = [record, process.env.TEST_RECORD].map((file) =>
+      JSON.parse(readFileSync(file, "utf8")),
+    );
+    writeFileSync(record, `${JSON.stringify(carried(own, before, earlier.left))}\n`);
+  }
   return {
     passed: tests.passed,
     suite: suiteTestFiles("dist/tests", ".test.js").length,
     files: Object.keys(ran.seconds).sort(),
+    left: earlier?.left.sort() ?? [],
     failed: ran.failed,
     tests: testCounts(tests.output),
+    ...(earlier === null
+      ? {}
+      : {
+          reuse: {
+            run: earlier.run,
+            fits: earlier.fits.length,
+            which: hashOf(earlier.fits.sort()),
+            shared: earlier.shared,
+            wrong: ran.failed.filter((file) => earlier.fits.includes(file)),
+          },
+        }),
   };
 }
 

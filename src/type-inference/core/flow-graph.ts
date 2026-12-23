@@ -11,9 +11,8 @@ import { compileChild, runCompileTask, type CompileTask } from "../../compile-co
 import { sessionDeclarations } from "../../project-globals.js";
 import { createSourceSpan, type SourceSpan } from "../../source.js";
 import { unwrapParentheses } from "../../static-number.js";
-import { blockReach, entrancesOf, recursion } from "./flow-graph/callables.js";
+import { blockReach, recursion } from "./flow-graph/callables.js";
 import { resolveCalls, resolveTransfers } from "./flow-graph/calls.js";
-import { fileEndings } from "./flow-graph/endings.js";
 import { expressionTask } from "./flow-graph/expressions.js";
 import { edgeKey, NODE_ID_BOUND, siteKey } from "./flow-graph/keys.js";
 import {
@@ -58,7 +57,6 @@ export type {
   OperandUse,
   StartupRegion,
 } from "./flow-graph/model.js";
-import { conditionShape } from "../narrowing-shapes.js";
 import { Retained } from "./retained/retained.js";
 export {
   literalCollectionRounds,
@@ -158,8 +156,6 @@ export class FlowGraphBuilder {
   public readonly passedEdges = new Set<number>();
   /** The live edges that a condition rule 1.11 decides leaves out (see `decideMayRun`). */
   public readonly parkedEdges = new Set<number>();
-  /** The edges taken on one value of a condition (`FlowGraph.outcomeOf`), with that value. */
-  readonly #outcomes = new Map<number, boolean>();
   /** Each condition's value by rule 1.11's list, as `listedTruth` folds it. */
   readonly #listedTruths = new Map<Expression, boolean | null>();
   /** Whether the source writes each part asked with literals and switch names alone (`admittedSource`). */
@@ -194,7 +190,6 @@ export class FlowGraphBuilder {
   public readonly switchUses: GuardUse[] = [];
   public readonly loops: FlowLoop[] = [];
   public readonly leftBy = new Set<FlowNode>();
-  public readonly skippedInto = new Map<FlowNode, FlowNode>();
   public readonly logicals: { readonly file: number; readonly expression: BinaryExpression }[] = [];
   public readonly labelled = new Set<FileRegion>();
   /** The nodes made since the last join of dead code that may have no predecessor (see `joinDead`). */
@@ -265,9 +260,8 @@ export class FlowGraphBuilder {
     const callables = this.regions.filter(
       (region): region is Callable => region.kind === "file" || region.kind === "function",
     );
-    const entrances = entrancesOf(this);
-    const recursive = recursion(entrances, callables);
-    const { blockCalled, blockReached } = blockReach(this, entrances);
+    const recursive = recursion(this, callables);
+    const { blockCalled, blockReached } = blockReach(this);
     const expressionNodes = this.expressionNodes;
     const expressionSyntax = this.expressionSyntax;
     const statementNodes = this.statementNodes;
@@ -277,9 +271,6 @@ export class FlowGraphBuilder {
     const snapshots = this.#snapshotsOf();
     const valueDefaults = this.#valueDefaults;
     const deadEdges = this.deadEdges;
-    const outcomes = this.#outcomes;
-    const endings = fileEndings(this);
-    const sourceOf = this.sourceOf;
     const callableOf = this.callableOf;
     const ownerOf = this.#ownerOf;
     const nodes = this.nodes;
@@ -296,8 +287,6 @@ export class FlowGraphBuilder {
       listedTruths: builder.#listedTruths,
       admitted: builder.#admitted,
       snapshots,
-      outcomes: builder.#outcomes,
-      endings,
     }));
     return {
       files: this.files,
@@ -306,7 +295,6 @@ export class FlowGraphBuilder {
       regions: this.regions,
       sites: this.sites,
       jumps: this.jumps,
-      entrances,
       program,
       startup,
       callables,
@@ -318,20 +306,11 @@ export class FlowGraphBuilder {
       switchUses: this.switchUses,
       loops: this.loops,
       leftBy: this.leftBy,
-      skippedInto: this.skippedInto,
       logicals: this.logicals,
       recursive,
       blockCalled,
       blockReached,
       labelled: this.labelled,
-      endingsOf: (region) => endings[region.id]!,
-      testAt: ({ expression }) => {
-        // (`conditionShape` reads through parentheses, whose own node decides nothing more)
-        if (expression === undefined || expression.kind === "parenthesizedExpression") return null;
-        const shape = conditionShape(sourceOf(expression));
-        return shape.kind === "null" || shape.kind === "type" ? shape : null;
-      },
-      outcomeOf: (from, to) => outcomes.get(edgeKey(from, to)) ?? null,
       isDeadEdge: (from, to) => deadEdges.has(edgeKey(from, to)),
       successors: (node) => nodes[node.id]!.successors,
       predecessors: (node) => nodes[node.id]!.predecessors,
@@ -506,11 +485,6 @@ export class FlowGraphBuilder {
   public settle(from: FlowNode | null, to: FlowNode | null, dead: boolean, listed: boolean): void {
     if (from === null || to === null || dead === listed) return;
     (dead ? this.passedEdges : this.parkedEdges).add(edgeKey(from, to));
-  }
-
-  /** Marks the edge as taken where the condition that ends at `from` is `value` (`FlowGraph.outcomeOf`). */
-  public decide(from: FlowNode, to: FlowNode, value: boolean): void {
-    this.#outcomes.set(edgeKey(from, to), value);
   }
 
   /** An edge of a choice with both its decisions: liveness's (`dead`) and rule 1.11's list's (`listed`, see `settle`). */

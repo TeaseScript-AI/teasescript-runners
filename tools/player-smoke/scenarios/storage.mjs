@@ -20,6 +20,7 @@ import {
   navigate,
   openPicker,
   physicalClick,
+  pressShown,
   physicalClickOn,
   picture,
   pressEscape,
@@ -61,14 +62,31 @@ export async function scriptStorageScenario(cdp, origin) {
   };
   const clearBeforeStart = async () => {
     await openSettings();
+    // The dialog eases to its new height (its `duration-200`), holding still at first, which `settled` takes for rest.
+    const resizeWindow = async (height) => {
+      await setViewport(cdp, 1440, height);
+      await evaluate(
+        cdp,
+        `const dialog = document.querySelector('[data-player-settings]');
+        await Promise.all(dialog.getAnimations().map((animation) => animation.finished));`,
+      );
+    };
     await waitFor(
       cdp,
       `document.querySelector('[data-clear-saved-data]')?.disabled === false`,
       15_000,
       "Saved data can be cleared before Start after the provider has loaded",
     );
-    await physicalClick(cdp, "[data-clear-saved-data]");
-    await waitFor(cdp, `!!document.querySelector('[data-clear-saved-data-confirm]')`);
+    // In a window that shows part of Clear, a press where it shows asks at once: Clear stays under it (#8038).
+    await resizeWindow(650);
+    await pressShown(cdp, "document.querySelector('[data-clear-saved-data]')");
+    await waitFor(
+      cdp,
+      `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+      8_000,
+      "A press on the visible part of Clear asked nothing",
+    );
+    await resizeWindow(900);
     await physicalClick(cdp, "[data-clear-saved-data-confirm]");
     await waitFor(
       cdp,
@@ -184,6 +202,45 @@ export async function scriptStorageScenario(cdp, origin) {
   );
 }
 
+/**
+ * At the kept question of the page's session, an error of the Playroom itself, then a lost engine Worker: the error's
+ * dialog stays until it closes, and then the Playroom restarts the session (#3143). The transcript's own wheel handler,
+ * given an event whose every field throws, hands Vue the error; dispatched, the page's own listeners would read it first.
+ */
+async function errorThenLoss(cdp, question) {
+  const dialog = "[data-session-error-dialog]";
+  const shown = `document.querySelector('${dialog}')?.getAttribute('data-stop') === 'playroom'`;
+  await waitForKept(cdp, "One point");
+  const engines = await value(cdp, ENGINES);
+  await evaluate(
+    cdp,
+    `for (const element of document.querySelectorAll('*')) {
+      const listeners = Object.getOwnPropertySymbols(element).find((key) => key.description === '_vei');
+      const wheel = listeners && element[listeners].onWheel;
+      if (!wheel) continue;
+      return void wheel(new Proxy({}, { get(_event, field) {
+        if (field === '_vts') return Date.now() + 1000;
+        throw new RangeError('thrown by the smoke');
+      } }));
+    }
+    throw new Error('No element takes a wheel');`,
+  );
+  await waitFor(cdp, shown, 8_000, "The Playroom's error opened no dialog");
+  await loseEngines(cdp, "lost by the smoke after an error");
+  assertEqual(
+    await value(cdp, `${shown} && ${ENGINES} === ${engines}`),
+    true,
+    "A lost engine replaced the open dialog of the Playroom's error",
+  );
+  await physicalClick(cdp, `${dialog} [data-session-error-close]`);
+  await waitFor(
+    cdp,
+    `${ENGINES} > ${engines} && ${question} && !document.querySelector('${dialog}')`,
+    8_000,
+    "The session did not restart once the error's dialog closed",
+  );
+}
+
 export async function keptSessionScenario(cdp, origin, profile) {
   await setViewport(cdp, 1440, 900);
   const start = "[data-session-start]";
@@ -237,7 +294,6 @@ export async function keptSessionScenario(cdp, origin, profile) {
   );
   await waitForKept(cdp, "One point");
   await loseEngines(cdp, "lost by the smoke again");
-  await removeInitScript(cdp, workers);
   await waitFor(
     cdp,
     `document.querySelector('${dialog}')?.getAttribute('data-stop') === 'loss'`,
@@ -271,7 +327,7 @@ export async function keptSessionScenario(cdp, origin, profile) {
   await reloadOnceKept("One point");
   await waitFor(cdp, `document.querySelector('${start}')?.textContent.trim() === 'Continue'`);
   // The choice appears as soon as Continue leaves the page. On a touch device the composer takes no focus then, so no
-  // software keyboard opens. (A desktop with a mouse gives it focus, but this headless browser reports no hover.)
+  // software keyboard opens.
   const point = await pressPoint(cdp, `document.querySelector('${start}')`);
   await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   try {
@@ -322,6 +378,8 @@ export async function keptSessionScenario(cdp, origin, profile) {
     8_000,
     "A session that ended is not kept: the next one starts anew",
   );
+  await errorThenLoss(cdp, `!!${choice("One point")}`);
+  await removeInitScript(cdp, workers);
 
   // The kept save names an older revision, as after a Playroom update: Start, which takes focus, comes with why the
   // session cannot continue, and the revisions under Technical details, collapsed at first. Once the second visit is kept

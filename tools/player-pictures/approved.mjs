@@ -75,6 +75,13 @@ export function changedRows(before, after) {
 }
 
 /**
+ * The names of `changed` (`changedRows`' of a commit of a landing) that touch an approved picture: one the commit's
+ * parent has, or `main` has, so that a picture an earlier change of the landing removed does not come back as new.
+ */
+export const touchesApproved = (changed, parent, main) =>
+  changed.filter((name) => parent?.has(name) || main?.has(name));
+
+/**
  * Where the pictures `taken` (a Map of `<state>-<size>` to its hash, `null` for a state not pictured) and the approved
  * set `list` part: `differ` (both, other hashes that `alike` does not call the same screen), `added` (pictured, not
  * approved), `gone` (approved, not among `taken`'s names) and `failed` (not pictured), each a sorted list of names.
@@ -122,15 +129,15 @@ export const mayChangePictures = (path) =>
   !path.startsWith(`${APPROVED}/`) && !NO_PICTURE.some((pattern) => pattern.test(path));
 
 /**
- * Which line of `body` lets a change whose approved screens change land at `head`: `small` for the coordinator's
- * "Screens: small, pairs after landing at <head>", `owner` for "Owner decision: screens approved at <head>", each at a
+ * Which line of `body` lets a change whose approved screens change land at `head`: `owner` for "Owner decision: screens
+ * approved at <head>", `repair` for the coordinator's "Screens: visibly broken on main, repaired at <head>", each at a
  * line's start (Markdown's `*` and `_` aside), `<head>` its SHA or a prefix of 8 hex digits or more; else undefined.
  */
 export function screensLine(body, head) {
   const lines = (body ?? "").split("\n").map((line) => line.replace(/[*_]/gu, "").trim());
   const forms = [
     ["owner", /^Owner decision: screens approved at ([0-9a-f]{8,40})\b/iu],
-    ["small", /^Screens: small, pairs after landing at ([0-9a-f]{8,40})\b/iu],
+    ["repair", /^Screens: visibly broken on main, repaired at ([0-9a-f]{8,40})\b/iu],
   ];
   for (const [kind, form] of forms)
     if (lines.some((line) => head.startsWith(form.exec(line)?.[1]?.toLowerCase() ?? "-")))

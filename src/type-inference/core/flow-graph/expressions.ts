@@ -81,8 +81,7 @@ export function* expressionTask(
         builder.snapshotFrom(first, out);
     } else {
       const first = builder.nodes.length;
-      const last = yield* compileChild(expressionTask(builder, lazy.value, context, null));
-      builder.skippedInto.set(last, accepted);
+      yield* compileChild(expressionTask(builder, lazy.value, context, null));
       // (a default its literals rule out is not on rule 1.11's list: it may run)
       builder.joinDead(first, out, true);
     }
@@ -120,23 +119,16 @@ export function* expressionTask(
       const right = yield* compileChild(expressionTask(builder, expression.right, context, left));
       builder.link(right, node);
       const entry = builder.nodes[first];
-      if (entry?.predecessors.some((node) => node === left) === true) {
+      if (entry?.predecessors.some((node) => node === left) === true)
         builder.settle(left, entry, false, listedNever);
-        if (expression.operator !== "otherwise")
-          builder.decide(left, entry, expression.operator === "and");
-      }
     } else {
       const first = builder.nodes.length;
-      const right = yield* compileChild(expressionTask(builder, expression.right, context, null));
-      builder.skippedInto.set(right, node);
+      yield* compileChild(expressionTask(builder, expression.right, context, null));
       builder.joinDead(first, left, !listedNever);
     }
     // (the way past the right side, by both decisions; where liveness alone rules it out, a dead edge the list passes)
-    if (runs !== "always" || !listedAlways) {
-      builder.choose(left, node, runs === "always", listedAlways);
-      if (expression.operator !== "otherwise")
-        builder.decide(left, node, expression.operator === "or");
-    }
+    if (runs !== "always") builder.choose(left, node, false, listedAlways);
+    else if (!listedAlways) builder.choose(left, node, true, false);
     return node;
   }
   if (expression.kind === "loadExpression" && expression.defaultValue !== null) {

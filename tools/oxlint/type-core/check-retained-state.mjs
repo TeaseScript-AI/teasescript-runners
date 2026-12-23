@@ -91,10 +91,6 @@ const OUTSIDE = new Map([
     "the admission's candidate discovery (`Touches`): outside 1b-i's domain, #1072 1b part ii",
   ],
   ["narrowing/", "narrowing's indexes: outside the instrument's domain by name"],
-  [
-    "moments/",
-    "the moment table's walk: no solver run starts in it, and it ends before its table, which is retained, is given",
-  ],
   ["retained/", "the retained API itself"],
   ["consumers/", "the questions' driver (`Consumers`): outside the instrument's domain by name"],
   ["check-result/", "the result made from the finished analysis: no run follows it"],

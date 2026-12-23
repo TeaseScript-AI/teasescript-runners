@@ -393,7 +393,7 @@ test("collect: a set mode differing in its diagnostics alone stands until a row 
     const r = report("p", root);
     const place = JSON.stringify(["n", "0".repeat(64)]);
     assert.deepEqual(r.set.differences, [
-      { name: "n", place, mode: "reversed", what: "diagnostics only" },
+      { name: "n", place, mode: "reversed", what: "diagnostics only", fields: ["diagnostics"] },
     ]);
     assert.equal(verdict(r).status, 1);
     const row = (at, mode) => ({ part: "set", place: at, mode, planEqual: true, asideEqual: true });

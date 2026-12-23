@@ -390,6 +390,13 @@ test("--trees refuses an operand that names a tree, where a folder's name holds 
   }
 });
 
+const DIRECTED = "DIFFERS (a file with a TypeScript directive)";
+const linked = (reference) =>
+  `const a = 1;\n/** mail@link.example refers to ${reference}. */\nexport const b = "x";\n`;
+const expecting = (between) =>
+  `/* @ts-expect-error: verifies the rejected type. */ export const value =\n${between}  "bad" satisfies number;\n`;
+const reached = (directive, broken) =>
+  `${directive} export const value =\n  (${broken ? "\n " : ""} "bad" satisfies number);\n`;
 /**
  * The comment rule's cases, which the central queue's `tests/strip-comments.py` takes over when its copy of this rule,
  * `sx-fill carry`'s, is regenerated from this tool: `[file, before, after, verdict]`.
@@ -499,6 +506,76 @@ const RULE_CASES = [
     "// @see q\nexport const r = 1;\n// The ASCII character codes of it.\nexport const q = 2;\n",
     "same",
   ],
+  // (a directive acts on the next line that holds code: a plain comment inserted before that line or split off it, a
+  // line break after its first token, a later line joined onto it, a no-break space before a comment between them, each
+  // moves a diagnostic into or out of its reach, `BUILT` below; its file is compared byte for byte)
+  ["gap.ts", expecting(""), expecting("  /* A run-time check follows. */\n"), DIRECTED],
+  ["split.ts", expecting("  /* A note. */"), expecting("  /* A note. */\n"), DIRECTED],
+  [
+    "break.ts",
+    reached("/* @ts-expect-error */", false),
+    reached("/* @ts-expect-error */", true),
+    DIRECTED,
+  ],
+  [
+    "join.ts",
+    '/* @ts-expect-error */ export const value = [\n  1,\n  "bad" satisfies number];\n',
+    '/* @ts-expect-error */ export const value = [\n  1, "bad" satisfies number];\n',
+    DIRECTED,
+  ],
+  [
+    "ignore.ts",
+    reached("/* A note.\n * @ts-ignore */", false),
+    reached("/* A note.\n * @ts-ignore */", true),
+    DIRECTED,
+  ],
+  [
+    "nbsp.ts",
+    '// @ts-expect-error\n// Note.\nexport const value = "bad" satisfies number;\n',
+    '// @ts-expect-error\n\u00a0// Note.\nexport const value = "bad" satisfies number;\n',
+    DIRECTED,
+  ],
+  // (TypeScript takes a directive's name with more letters after it)
+  [
+    "suffix.ts",
+    '// @ts-expect-errorX\n// Note.\nexport const value = "bad" satisfies number;\n',
+    '// @ts-expect-errorX\n\u00a0// Note.\nexport const value = "bad" satisfies number;\n',
+    DIRECTED,
+  ],
+  // (a JSDoc link, one with its name escaped, which TypeScript 6.0.3 reads as a use of `a` once `@link` stands raw, a
+  // bundler's annotation and a `///` directive, each made prose)
+  ["jsdoc.ts", linked("{@link a}"), linked("this"), "DIFFERS (a read comment or its lines)"],
+  [
+    "escaped.ts",
+    linked("{@\\u006cink a}"),
+    linked("this"),
+    "DIFFERS (a read comment or its lines)",
+  ],
+  [
+    "annotation.ts",
+    "export const b = /* #__PURE__ */ String(1);\n",
+    "export const b = /* Pure. */ String(1);\n",
+    "DIFFERS (a read comment or its lines)",
+  ],
+  [
+    "reference.ts",
+    '/// <reference types="node" />\nexport const b = 1;\n',
+    "// A reference to node.\nexport const b = 1;\n",
+    "DIFFERS (a read comment or its lines)",
+  ],
+  // (a blank line after the line a read comment reaches, and a lint directive on a block comment's later line)
+  [
+    "blank.ts",
+    "/** @see next */\nexport const value = 1;\nexport const next = 1;\n",
+    "/** @see next */\nexport const value = 1;\n\nexport const next = 1;\n",
+    "same",
+  ],
+  [
+    "lint-block.ts",
+    "/* A note.\n * oxlint-disable-next-line no-debugger\n */\nexport const c = 1;\n",
+    "/* A note. */\nexport const c = 1;\n",
+    "same",
+  ],
 ];
 
 test("a code file is the same only where its tokens, its syntax and the comments a tool reads are, on the queue's cases too", () => {
@@ -519,7 +596,53 @@ test("a code file is the same only where its tokens, its syntax and the comments
   });
 });
 
-/** A comment of each kind the replay's build or run reads that no case above has, each made prose by a commit. */
+/** What the build's tsc says of a rule case before and after: the reason why its two texts differ. */
+const BUILT = {
+  "gap.ts": ["clean", "TS1360 TS2578"],
+  "split.ts": ["clean", "TS1360 TS2578"],
+  "break.ts": ["clean", "TS1360 TS2578"],
+  "join.ts": ["TS1360 TS2578", "clean"],
+  "ignore.ts": ["clean", "TS1360"],
+  "nbsp.ts": ["clean", "TS1360 TS2578"],
+  "suffix.ts": ["clean", "TS1360 TS2578"],
+  "jsdoc.ts": ["clean", "TS6133"],
+};
+
+test("the build's tsc reads the directives and the link of the rule's cases, so their moves change its answer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "same-code-tsc-"));
+  try {
+    // (the native tsc, with the build's `noUnusedLocals`: a link is a use, and a moved diagnostic leaves its directive
+    // unused; one run reads every text, each a module of its own)
+    const tsc = join(dirname(SCRIPT), "..", "node_modules", ".bin", "tsc");
+    const names = Object.keys(BUILT).flatMap((file) => [`before-${file}`, `after-${file}`]);
+    for (const [file, before, after] of RULE_CASES)
+      if (Object.hasOwn(BUILT, file)) {
+        writeFileSync(join(dir, `before-${file}`), before);
+        writeFileSync(join(dir, `after-${file}`), after);
+      }
+    const options = ["--noEmit", "--strict", "--noUnusedLocals", "--target", "es2022"];
+    const { stdout, stderr } = spawnSync(tsc, [...options, "--pretty", "false", ...names], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    const found = [...stdout.matchAll(/^(?:(.+)\(\d+,\d+\): )?error (TS\d+)\b/gmu)];
+    // (an error of no text here, such as an option tsc refuses, would say nothing of the cases)
+    assert.ok(stderr === "" && found.every(([, name]) => names.includes(name)), stdout + stderr);
+    const errors = (name) => {
+      const codes = found.filter((error) => error[1] === name).map(([, , code]) => code);
+      return [...new Set(codes)].sort().join(" ") || "clean";
+    };
+    const answers = Object.keys(BUILT).map((file) => [
+      file,
+      [errors(`before-${file}`), errors(`after-${file}`)],
+    ]);
+    assert.deepEqual(Object.fromEntries(answers), BUILT, stdout + stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** More comments the replay's build or run reads, each made prose by a commit. */
 const MARKS = [
   "/** Kept as {@link a}. */",
   "/* #__NO_SIDE_EFFECTS__ */",
@@ -544,7 +667,7 @@ test("a comment the replay's build or run reads is read", () => {
   });
 });
 
-test("--baseline gives each pair of the design round's matrix its verdict, exit 0 only where the replay stands (#4841, comment 53306)", async () => {
+test("--baseline gives each kind of pair in the design round's matrix its verdict, exit 0 only where the replay stands (#4841, comment 53306)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "same-code-baseline-"));
   const run = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
   const tree = (files) => {
@@ -580,56 +703,6 @@ test("--baseline gives each pair of the design round's matrix its verdict, exit 
   const oracle =
     'export { modes } from "./type-core-oracles-modes.js";\nexport const oracle = (x: number): number => x;\n';
   const COMMENT = "\n// Landing replay probe.\n";
-  const [, PROSE_BEFORE, PROSE_AFTER] = RULE_CASES.find(([file]) => file === "prose.ts");
-  // (an inline tag with its name escaped, which TypeScript 6.0.3 reads as a use of `a` once `@link` stands raw)
-  const LINK = `{@${String.fromCharCode(92)}u006cink a}`;
-  const linked = (reference) =>
-    `const a = 1;\n/** mail@link.example refers to ${reference}. */\nexport const b = "x";\n`;
-  const lintLine = (note) => `${note}\nexport const c = 1;\n`;
-  // (a directive acts on the next line that holds code: a plain comment inserted before that line or split off it, a
-  // line break after its first token, a later line joined onto it, a no-break space before a comment between them, each
-  // moves a diagnostic into or out of its reach; its file is compared byte for byte; `[member, before, after, the
-  // build's tsc on each]`)
-  const expected = (between) =>
-    `/* @ts-expect-error: verifies the rejected type. */ export const value =\n${between}  "bad" satisfies number;\n`;
-  const reached = (directive, broken) =>
-    `${directive} export const value =\n  (${broken ? "\n " : ""} "bad" satisfies number);\n`;
-  const unused = ["clean", "TS1360 TS2578"];
-  const directive = [
-    ["directive-gap", expected(""), expected("  /* A run-time check follows. */\n"), unused],
-    ["directive-split", expected("  /* A note. */"), expected("  /* A note. */\n"), unused],
-    [
-      "directive-break",
-      reached("/* @ts-expect-error */", false),
-      reached("/* @ts-expect-error */", true),
-      unused,
-    ],
-    [
-      "directive-join",
-      '/* @ts-expect-error */ export const value = [\n  1,\n  "bad" satisfies number];\n',
-      '/* @ts-expect-error */ export const value = [\n  1, "bad" satisfies number];\n',
-      ["TS1360 TS2578", "clean"],
-    ],
-    [
-      "directive-multiline-ignore",
-      reached("/* A note.\n * @ts-ignore */", false),
-      reached("/* A note.\n * @ts-ignore */", true),
-      ["clean", "TS1360"],
-    ],
-    [
-      "directive-nbsp",
-      '// @ts-expect-error\n// Note.\nexport const value = "bad" satisfies number;\n',
-      `// @ts-expect-error\n${String.fromCharCode(0xa0)}// Note.\nexport const value = "bad" satisfies number;\n`,
-      unused,
-    ],
-    // (TypeScript takes a directive's name with more letters after it)
-    [
-      "directive-suffix-nbsp",
-      '// @ts-expect-errorX\n// Note.\nexport const value = "bad" satisfies number;\n',
-      `// @ts-expect-errorX\n${String.fromCharCode(0xa0)}// Note.\nexport const value = "bad" satisfies number;\n`,
-      unused,
-    ],
-  ];
   try {
     run("init", "-q", "-b", "main");
     const main = tree({
@@ -679,98 +752,6 @@ test("--baseline gives each pair of the design round's matrix its verdict, exit 
         1,
         () => ["same src/fixture.ts", `DIFFERS (listed at ${main} only) tests/families/gen.mjs`],
       ],
-      "spacing-ts": same(
-        { "src/fixture.ts": fixture("  return   String( entry );\n") },
-        "src/fixture.ts",
-      ),
-      "code-ts": differs(
-        { "src/fixture.ts": fixture("  return String(entry).trim();\n") },
-        "DIFFERS src/fixture.ts",
-      ),
-      "type-only": [
-        main,
-        on(main, { "src/fixture.ts": fixture(undefined, "readonly (string | number)[]") }),
-        2,
-        () => ["not compared (types only) src/fixture.ts"],
-      ],
-      "compiler-directive": differs(
-        { "src/fixture.ts": `// @ts-nocheck\n${fixture()}` },
-        "DIFFERS (a file with a TypeScript directive) src/fixture.ts",
-      ),
-      // (#5898's own pair; a JSDoc link, which the build's tsc reads (below), and one escaped, which TypeScript 6.0.3
-      // reads; an annotation the bundler reads; a `///` directive; and a lint directive, the landing CI's to check)
-      "issue-5898": [
-        on(main, { "src/other.ts": PROSE_BEFORE }),
-        on(main, { "src/other.ts": PROSE_AFTER }),
-        0,
-        () => ["same src/other.ts"],
-      ],
-      "jsdoc-link": [
-        on(main, { "src/other.ts": linked("{@link a}") }),
-        on(main, { "src/other.ts": linked("this") }),
-        1,
-        () => ["DIFFERS (a read comment or its lines) src/other.ts"],
-      ],
-      "jsdoc-escaped-link": [
-        on(main, { "src/other.ts": linked(LINK) }),
-        on(main, { "src/other.ts": linked("this") }),
-        1,
-        () => ["DIFFERS (a read comment or its lines) src/other.ts"],
-      ],
-      "bundler-annotation": [
-        on(main, { "src/other.ts": "export const b = /* #__PURE__ */ String(1);\n" }),
-        on(main, { "src/other.ts": "export const b = /* Pure. */ String(1);\n" }),
-        1,
-        () => ["DIFFERS (a read comment or its lines) src/other.ts"],
-      ],
-      "triple-slash": [
-        on(main, { "src/other.ts": '/// <reference types="node" />\nexport const b = 1;\n' }),
-        on(main, { "src/other.ts": "// A reference to node.\nexport const b = 1;\n" }),
-        1,
-        () => ["DIFFERS (a read comment or its lines) src/other.ts"],
-      ],
-      ...Object.fromEntries(
-        directive.map(([member, was, is]) => [
-          member,
-          [
-            on(main, { "src/other.ts": was }),
-            on(main, { "src/other.ts": is }),
-            1,
-            () => ["DIFFERS (a file with a TypeScript directive) src/other.ts"],
-          ],
-        ]),
-      ),
-      // (and without a directive, a blank line after the line a read comment reaches is spacing alone)
-      "blank-after-target": [
-        on(main, {
-          "src/other.ts": "/** @see next */\nexport const value = 1;\nexport const next = 1;\n",
-        }),
-        on(main, {
-          "src/other.ts": "/** @see next */\nexport const value = 1;\n\nexport const next = 1;\n",
-        }),
-        0,
-        () => ["same src/other.ts"],
-      ],
-      "lint-directive-line": [
-        on(main, {
-          "src/other.ts": lintLine("/* A note.\n * oxlint-disable-next-line no-debugger\n */"),
-        }),
-        on(main, { "src/other.ts": lintLine("/* A note. */") }),
-        0,
-        () => ["same src/other.ts"],
-      ],
-      "syntax-token": differs(
-        { "src/fixture.ts": fixture("  return String(entry)\n") },
-        "DIFFERS src/fixture.ts",
-      ),
-      "comment-mjs": same(
-        { "tests/families/gen.mjs": `export const cases = [["source", "say 1"]];\n${COMMENT}` },
-        "tests/families/gen.mjs",
-      ),
-      "code-mjs": differs(
-        { "tests/families/gen.mjs": 'export const cases = [["source", "say 2"]];\n' },
-        "DIFFERS tests/families/gen.mjs",
-      ),
       "data-jsonl": [
         main,
         on(main, { "tests/fixtures/cells.jsonl": '{"name":"a-probe"}\n' }),
@@ -833,6 +814,31 @@ test("--baseline gives each pair of the design round's matrix its verdict, exit 
         { [MODES]: `export const modes = ["forward"];\n${COMMENT}` },
         MODES,
       ),
+      // (three listed files judged: a read comment, a generator's code and a directive)
+      "listed-differ": [
+        main,
+        on(main, {
+          "src/other.ts": "/** @see other */\nexport const other = 1;\n",
+          "tests/families/gen.mjs": 'export const cases = [["source", "say 2"]];\n',
+          [MODES]: '// @ts-nocheck\nexport const modes = ["forward"];\n',
+        }),
+        1,
+        () => [
+          "DIFFERS (a read comment or its lines) src/other.ts",
+          "DIFFERS tests/families/gen.mjs",
+          `DIFFERS (a file with a TypeScript directive) ${MODES}`,
+        ],
+      ],
+      // (two listed files judged: a comment in a generator, and types alone)
+      "listed-files": [
+        main,
+        on(main, {
+          "src/fixture.ts": fixture(undefined, "readonly (string | number)[]"),
+          "tests/families/gen.mjs": `export const cases = [["source", "say 1"]];\n${COMMENT}`,
+        }),
+        2,
+        () => ["not compared (types only) src/fixture.ts", "same tests/families/gen.mjs"],
+      ],
       lockfile: differs(
         { "pnpm-lock.yaml": "lockfileVersion: '9.0'\n# Lock identity probe.\n" },
         "DIFFERS (an install input) pnpm-lock.yaml",
@@ -918,23 +924,21 @@ test("--baseline gives each pair of the design round's matrix its verdict, exit 
         "src/fixture.ts",
       ),
     };
-    const results = await Promise.all(
-      Object.entries(cases).map(
-        ([member, [replayed, landed]]) =>
-          new Promise((resolve) =>
-            execFile(
-              process.execPath,
-              [SCRIPT, "--baseline", replayed, landed],
-              { cwd: dir, encoding: "utf8" },
-              (error, stdout) =>
-                resolve([
-                  member,
-                  { status: error?.code ?? 0, lines: stdout.trimEnd().split("\n") },
-                ]),
-            ),
-          ),
-      ),
-    );
+    // (eight at once: each run loads TypeScript)
+    const members = Object.entries(cases);
+    const verdict = ([member, [replayed, landed]]) =>
+      new Promise((resolve) =>
+        execFile(
+          process.execPath,
+          [SCRIPT, "--baseline", replayed, landed],
+          { cwd: dir, encoding: "utf8" },
+          (error, stdout) =>
+            resolve([member, { status: error?.code ?? 0, lines: stdout.trimEnd().split("\n") }]),
+        ),
+      );
+    const results = [];
+    while (members.length > 0)
+      results.push(...(await Promise.all(members.splice(0, 8).map(verdict))));
     for (const [member, result] of results) {
       const [replayed, landed, status, lines] = cases[member];
       const expected = lines(landed, replayed);
@@ -950,23 +954,6 @@ test("--baseline gives each pair of the design round's matrix its verdict, exit 
     }
     assert.equal(sameCode(["--baseline", main], { cwd: dir }).status, 3);
     assert.equal(sameCode(["--baseline", main, `${main}:src`], { cwd: dir }).status, 3);
-    // (the build's native tsc, with its `noUnusedLocals`, is the oracle: the link is a use, and the moved diagnostic
-    // leaves its directive unused)
-    const tsc = join(dirname(SCRIPT), "..", "node_modules", ".bin", "tsc");
-    const errors = (text) => {
-      writeFileSync(join(dir, "linked.ts"), text);
-      const options = ["--noEmit", "--strict", "--noUnusedLocals", "--target", "es2022"];
-      const checked = spawnSync(tsc, [...options, join(dir, "linked.ts")], {
-        cwd: dir,
-        encoding: "utf8",
-      });
-      if (checked.status === 0) return "clean";
-      const codes = [...new Set(checked.stdout.match(/\bTS\d+\b/gu))].sort().join(" ");
-      return codes || checked.stdout + checked.stderr;
-    };
-    assert.deepEqual([errors(linked("{@link a}")), errors(linked("this"))], ["clean", "TS6133"]);
-    for (const [member, was, is, built] of directive)
-      assert.deepEqual([errors(was), errors(is)], built, member);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
