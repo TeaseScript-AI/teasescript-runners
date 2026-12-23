@@ -303,9 +303,8 @@ an expression, and before the store of a lowered `otherwise`'s `storeTemporary`;
 fallback check uses `rt.acceptDefault` at the default value's span, below. The part checks of a `let` or an assignment,
 which only the candidate route gives, run after its type check, at the stored value's place, as `rt.partChecks` with the
 plan's checks in their order, before the store; such an assignment is stored whole, never offered to an append entry.
-Refused by name: part checks on an assignment to a parameter or a media block's handle, which no compilation gives
-(`instruction:assign:part-checks`); and a fallback check beside a type check, a logical check or a probe on a
-`storeTemporary` (`instruction:storeTemporary:fallback-check`), which no compilation gives.
+Refused by name: a fallback check beside a type check, a logical check or a probe on a `storeTemporary`
+(`instruction:storeTemporary:fallback-check`), which no compilation gives.
 
 Speakers: a declaration is `rt.declareSpeaker` with one callback per property, in the plan's order, each evaluating its
 start value with slots of its own at the property's place, as a `say`'s text callback does; a declaration of another
