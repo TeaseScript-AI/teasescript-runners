@@ -19,6 +19,7 @@ import {
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { Meter } from "./meter.js";
+import { Wording } from "./earlier.js";
 import { Knowledge } from "./knowledge.js";
 
 const BUILT = new URL("../src/", import.meta.url).pathname;
@@ -41,6 +42,7 @@ export interface Script {
   readonly placeInstruction: readonly number[];
   readonly knowledge: Knowledge;
   readonly warnings: readonly Warning[];
+  readonly wording: Wording;
   readonly loadMs: number;
 }
 
@@ -124,8 +126,8 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     default(rt: GeneratedLibrary, m: Meter): ProgramParts;
   };
   const watch: Script["watch"] = { current: null };
-  const meter = new Meter(plan.instructions.length);
   const flow = new PlanControlFlow(plan);
+  const meter = new Meter(plan.instructions.length, loopHeads(flow));
   const build = loadBuild<GeneratedLibrary>(plan, table, (rt) =>
     module.default(watched(rt, watch), meter),
   );
@@ -139,8 +141,18 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     placeInstruction: table.places.map(({ instruction }) => instruction),
     knowledge: new Knowledge(plan, flow),
     warnings,
+    wording: new Wording(sources),
     loadMs: performance.now() - started,
   };
+}
+
+/** The instructions that a later one of the same function can jump back to. */
+function loopHeads(flow: PlanControlFlow): readonly number[] {
+  const heads = new Set<number>();
+  for (let at = 0; at < flow.plan.instructions.length; at += 1)
+    for (const { edge, target } of flow.successors(at))
+      if (target !== null && target <= at && edge.kind !== "call") heads.add(target);
+  return [...heads].sort((a, b) => a - b);
 }
 
 /** The session's library with its comparisons, text methods and clock fields told to the watch. It changes no result. */

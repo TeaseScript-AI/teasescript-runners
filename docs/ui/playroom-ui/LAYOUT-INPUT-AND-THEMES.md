@@ -186,6 +186,10 @@ Ordinary neutral controls use the shared progression without geometric movement:
    both modes, does not follow an author's accent, and stays apart from the accent of primary actions;
 5. disabled: dedicated readable disabled surface/border/text roles and non-interactive semantics/cursor behavior.
 
+A mouse's pointer is a hand over whatever it can press: a button, link, menu row, select or disclosure, and the label of
+a checkbox, radio or switch. Over a disabled control it is not, and dragging, resizing and text fields keep their own
+shapes (#8400).
+
 A non-interactive status item is a separate semantic/visual class, not a disabled control.
 
 ### Primary and authored control colours

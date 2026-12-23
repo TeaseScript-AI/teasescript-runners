@@ -42,7 +42,11 @@ test("reading a property that no object at its place can have is a compile error
     "d.color",
   ]);
   assert.deepEqual(diagnostics('let d = { name: "x" }\nsay d.nmae\nexit'), [
-    ["TSV043", "'d' has no property 'nmae'. Its only property is 'name'.", "d.nmae"],
+    [
+      "TSV043",
+      "'d' has no property 'nmae'. Its only property is 'name'. Did you mean 'name'?",
+      "d.nmae",
+    ],
   ]);
   // The same read of a value the compiler cannot know fails with the same text when the script runs.
   assert.deepEqual(
@@ -50,7 +54,7 @@ test("reading a property that no object at its place can have is a compile error
       .failure,
     ["TSR017", "'d' has no property 'color'. Its only property is 'name'."],
   );
-  // Among several properties, a near miss is named.
+  // A near miss is named among several properties too.
   assert.deepEqual(diagnostics('let door = { name: "x", locked: true }\nsay door.nmae\nexit'), [
     [
       "TSV043",

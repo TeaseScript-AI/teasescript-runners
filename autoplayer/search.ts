@@ -3,7 +3,20 @@
 import type { RandomDrawView } from "../src/runtime/random/random-control.js";
 import type { RandomOutcome } from "../src/runtime/random/random-kinds.js";
 import type { FormUi } from "../src/plan/model.js";
-import { kindOf, type Script, type Watch } from "./engine.js";
+import { CLOCK_FUNCTIONS } from "../src/language-facts.js";
+import {
+  type Drawn,
+  type Earlier,
+  type Found,
+  LONG_MS,
+  type Past,
+  plain,
+  Recall,
+  said,
+  type Witness,
+} from "./earlier.js";
+import { kindOf, lineOf, type Script, type Watch } from "./engine.js";
+import { Place } from "./place.js";
 import { PlayMap } from "./play-map.js";
 import {
   chance,
@@ -25,6 +38,13 @@ export interface Step {
 }
 
 type Draws = readonly (RandomOutcome | null)[];
+
+/** How the way of an earlier find ended: whether the find showed again, and what of the way could not be played. */
+interface Followed {
+  readonly met: boolean;
+  /** Why the way says nothing about the find, or "". */
+  readonly unsure: string;
+}
 
 interface Node {
   readonly world: World;
@@ -69,7 +89,10 @@ export interface Finding {
   readonly message: string;
   readonly instruction: number | null;
   path: Step | null;
+  /** How often the search met it, without the ways of earlier finds. */
   seen: number;
+  /** Whether the way of an earlier find led to it again. */
+  earlier: boolean;
 }
 
 export interface Options {
@@ -80,6 +103,8 @@ export interface Options {
   /** The run stops once this many steps, or as many as it had made by then, brought nothing new. */
   readonly patience: number;
   readonly off: ReadonlySet<string>;
+  /** What earlier reports found, by fault, with the ways to each: played again before the search. */
+  readonly earlier?: readonly (readonly Earlier[])[];
 }
 
 const FLIP: Readonly<Record<string, (left: number, right: number, want: boolean) => number>> = {
@@ -94,6 +119,13 @@ const CELLS_PER_STAND = 24;
 const NODES = 1500;
 /** How many of the answers to one question a walk tries before it takes the last. */
 const PEEKS = 12;
+/** How many steps of an earlier way can be left out in a row, and how many unknown questions answered. */
+const BESIDE = 8;
+/** How often an earlier way is played that meets a question or a draw it does not know, each time with another answer. */
+const FOLLOWS = 6;
+/** How often the way's last answer is given again where play comes back to its question. */
+const AGAIN = 30;
+const START: Input = { do: "start", key: "start" };
 const TYPED: Readonly<Record<string, readonly string[]>> = {
   text: ["test", "x", "7919", ""],
   number: ["-1", "0", "1", "0.5", "7", "1000000", "999999999999999"],
@@ -148,6 +180,13 @@ export class Search implements Watch {
   sessions = 1;
   ends = 0;
   longest: { ms: number; path: Step | null } = { ms: 0, path: null };
+  /** How many sessions longer than `LONG_MS` the search itself played, and whether an earlier find of one showed again. */
+  long = 0;
+  longAgain = false;
+  /** The earlier finds that did not show when their ways were played again. */
+  readonly past: Past[] = [];
+  /** What playing the earlier finds again took, and how much code that alone reached. */
+  replayed = { finds: 0, shown: 0, steps: 0, seconds: 0, covered: 0 };
   lastNews = 0;
   stoppedBy = "";
   /** How many instructions had run by which step and second. */
@@ -170,6 +209,12 @@ export class Search implements Watch {
   #clock = new Map<number, string>();
   #chosen: (RandomOutcome | null)[] = [];
   #replaying: Draws | null = null;
+  /** While an earlier way is followed: decides its draws. */
+  #recall: ((draw: RandomDrawView) => RandomOutcome | null) | null = null;
+  /** While a way is written down: every outcome with the line that drew it. */
+  #written: (Drawn | null)[] = [];
+  /** The key of the finding met last. */
+  #met = "";
   #closer: Target[] = [];
   readonly #map = new PlayMap();
   readonly #gates = new Map<number, Gate | null>();
@@ -313,9 +358,17 @@ export class Search implements Watch {
   // ---- Random draws.
 
   #decide(draw: RandomDrawView): RandomOutcome | null {
+    if (this.#recall !== null) {
+      const recalled = this.#recall(draw);
+      this.#chosen.push(recalled);
+      return recalled;
+    }
     if (this.#replaying !== null) {
       const next = this.#replaying[this.#chosen.length] ?? null;
       this.#chosen.push(next);
+      const outcome = next ?? (draw.natural.kind === "failure" ? null : draw.natural);
+      const line = this.script.wording.at(draw.site);
+      this.#written.push(outcome === null ? null : { ...outcome, line });
       return next;
     }
     const outcome = this.#outcome(draw);
@@ -514,8 +567,7 @@ export class Search implements Watch {
     for (const gap of [...this.#gaps].slice(0, 20))
       again(`${Math.round(gap / 1000)} seconds later`, { afterMs: gap });
     for (const moment of [...this.#moments].slice(-20))
-      if (moment > world.nowMs)
-        again(`at ${new Date(moment).toISOString()}`, { afterMs: moment - world.nowMs });
+      if (moment > world.nowMs) again(`at ${new Date(moment).toISOString()}`, { atMs: moment });
     if (this.#fields.size > 0)
       for (let count = 0; count < 6; count += 1) {
         const fields: Record<string, number> = {};
@@ -588,6 +640,7 @@ export class Search implements Watch {
         if (edit.kind === "draft") this.#given.set(String(edit.text).toLowerCase().trim(), place);
     const key = `${place} ${input.key}`;
     if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
+    if (input.do === "again" && sceneMs > LONG_MS && this.#recall === null) this.long += 1;
     const fits = world.do(input);
     this.steps += 1;
     if (input.do === "again") this.sessions += 1;
@@ -632,7 +685,7 @@ export class Search implements Watch {
     const { stop } = world;
     if (stop.kind === "ended") this.ends += 1;
     if (stop.kind === "ask" || stop.kind === "pause" || stop.kind === "ended") return;
-    let found: Omit<Finding, "path" | "seen">;
+    let found: Omit<Finding, "path" | "seen" | "earlier">;
     if (stop.kind === "failed") {
       const { code, message } = stop.failure;
       const instruction = Math.floor(Math.max(0, world.view.place ?? 0) / 2);
@@ -663,11 +716,15 @@ export class Search implements Watch {
         instruction: null,
       };
     const known = this.findings.get(found.key);
-    if (known === undefined) this.findings.set(found.key, { ...found, path: step, seen: 1 });
-    else {
-      known.seen += 1;
-      if ((step?.depth ?? 0) < (known.path?.depth ?? 0)) known.path = step;
+    this.#met = found.key;
+    // What an earlier way leads to is none of the search's own finds.
+    const own = this.#recall === null ? 1 : 0;
+    if (known === undefined) {
+      this.findings.set(found.key, { ...found, path: step, seen: own, earlier: false });
+      return;
     }
+    known.seen += own;
+    if ((step?.depth ?? 0) < (known.path?.depth ?? 0)) known.path = step;
   }
 
   // ---- The archive.
@@ -1003,10 +1060,13 @@ export class Search implements Watch {
     chance.decide = (draw) => this.#decide(draw);
     const { meter } = this.script;
     meter.clear();
+    // As in `replay`, the session draws by itself before the player's first step.
+    this.#replaying = [];
     const root = new World(this.script);
     for (const id of meter.trail) this.seen[id] = 1;
     this.#mark();
     this.#judge(root, null);
+    this.#replayEarlier();
     if (root.stop.kind === "broken" || root.stop.kind === "frozen") {
       this.stoppedBy = "the first run";
       return;
@@ -1017,7 +1077,7 @@ export class Search implements Watch {
         this.stoppedBy = "time";
         break;
       }
-      if (this.steps >= this.options.steps) {
+      if (this.steps - this.replayed.steps >= this.options.steps) {
         this.stoppedBy = "steps";
         break;
       }
@@ -1072,20 +1132,258 @@ export class Search implements Watch {
     this.script.watch.current = null;
   }
 
+  // ---- Playing earlier finds again.
+
+  /** The text of the line where `world` stands. */
+  #lineAt(world: World): string {
+    const instruction = Math.floor(Math.max(0, world.view.place ?? 0) / 2);
+    return this.script.wording.at(lineOf(this.script, instruction));
+  }
+
+  /** Plays the ways of what earlier reports found, each fault until one of its ways shows it. */
+  #replayEarlier(): void {
+    const { earlier = [], off } = this.options;
+    if (off.has("earlier") || earlier.length === 0) return;
+    let count = 0;
+    for (const ways of earlier) {
+      let shown = false;
+      const past: Past[] = [];
+      for (const found of ways) {
+        const place = new Place(this.script, found);
+        let { met, unsure } = this.#follow(found, place, 0);
+        for (let again = 1; again < FOLLOWS && !met && unsure !== ""; again += 1)
+          ({ met, unsure } = this.#follow(found, place, again));
+        shown = met;
+        if (shown) break;
+        const state = unsure === "" ? "gone" : "unsure";
+        past.push({ ...found, state, why: unsure, added: [...found.added] });
+      }
+      if (shown) count += 1;
+      else this.past.push(...past);
+    }
+    this.#recall = null;
+    const covered = this.curve.at(-1)!.covered;
+    const { steps, seconds } = this;
+    this.replayed = { finds: earlier.length, shown: count, steps, seconds, covered };
+    // What earlier plays found costs the search none of its own time.
+    this.#started += this.seconds;
+  }
+
+  /** Whether `world` stands at the fault that `found` names. */
+  #shows(world: World, { kind, code, line }: Found): boolean {
+    const { stop } = world;
+    if (kind === "long") return stop.kind !== "broken" && world.sceneMs > LONG_MS;
+    if (kind === "frozen" || kind === "slow") return stop.kind === "frozen";
+    if (kind === "broken") return stop.kind === "broken";
+    if (
+      kind === "crash"
+        ? stop.kind !== "failed" || stop.failure.code !== code
+        : stop.kind !== "stuck"
+    )
+      return false;
+    // Where the line itself has changed, the same fault at the end of the same way is the one meant.
+    return (
+      line === undefined ||
+      line === null ||
+      line === this.#lineAt(world) ||
+      !this.script.wording.has(line)
+    );
+  }
+
+  /**
+   * Plays the way of an earlier find as the player did, with the same answers and the same luck. Answers to a question
+   * that is no longer there are left out. A question or a draw the way does not know gets an answer of its own, another
+   * each `round`, and then the way says nothing about the find unless the find shows. Every other round takes a draw the
+   * step does not know from the steps after it, as where the question between them is gone.
+   */
+  #follow(found: Found, place: Place, round: number): Followed {
+    const { meter, wording } = this.script;
+    const start = found.steps[0]?.input.do === "start" ? found.steps[0] : null;
+    const way = start === null ? found.steps : found.steps.slice(1);
+    let unsure = way.some(({ line }) => line === undefined)
+      ? "the report does not say which questions its way answers"
+      : "";
+    let ending = way.length === 0;
+    // Whether the way was played to its end and past the place of the find, so that what comes is new play.
+    let beyond = false;
+    const last = way.at(-1);
+    /** Whether play is back at the question that the way answered last. */
+    const back = (line: string): boolean =>
+      last?.input.do !== "again" && last?.line === line && wording.linesOf(line).length === 1;
+    const past = (question: number | null): boolean =>
+      (beyond ||= ending && place.passed(meter.trail, question));
+    const later = (next: number) =>
+      round % 2 === 1 ? way.slice(next, next + BESIDE).flatMap(({ draws }) => draws) : [];
+    let recall = new Recall(start?.draws ?? [], later(0));
+    this.#recall = (draw) => {
+      const line = wording.at(draw.site);
+      const outcome = recall.take(draw, line);
+      if (outcome !== undefined) return outcome;
+      if (!past(null)) unsure ||= `a draw it does not know, at ${line}`;
+      return round === 0 ? null : this.#outcome(draw);
+    };
+    this.#given = new Map();
+    this.#ways.fill(0);
+    this.#chosen = [];
+    meter.clear();
+    const world = new World(this.script);
+    for (const id of meter.trail) this.seen[id] = 1;
+    let path: Step = { from: null, input: START, draws: this.#chosen, depth: 0 };
+    this.#judge(world, path);
+    let before: string | null = null;
+    for (let at = 0, asked = 0, repeated = 0; ;) {
+      if (this.#shows(world, found)) {
+        if (found.kind === "long") {
+          this.longAgain = true;
+          if (world.sceneMs > this.longest.ms) this.longest = { ms: world.sceneMs, path };
+        } else this.findings.get(this.#met)!.earlier = true;
+        return { met: true, unsure };
+      }
+      if (world.stop.kind === "broken" || world.stop.kind === "frozen")
+        return { met: false, unsure: unsure || `it now ends in ${world.stop.kind}` };
+      const asks = world.stop.kind === "ask" || world.stop.kind === "pause";
+      const over = at >= way.length;
+      // Past the end of the way, a few more answers may still lead to the find: a question can have come before it.
+      if (over && (!asks || asked >= BESIDE)) return { met: false, unsure };
+      const line = this.#lineAt(world);
+      let done: { step: Step; news: number } | null = null;
+      if (over && back(line)) {
+        // More rounds can lie between the way's last answer and the find, so that answer is given again, until a round
+        // changes nothing: then no later one can differ.
+        // A session of days can still come of rounds that only take time.
+        const time = found.kind === "long" ? `${world.sceneMs} ` : "";
+        const known = world.known === null ? null : time + world.known;
+        if (known !== null && known === before && !this.#readsClock(meter.trail))
+          return { met: false, unsure };
+        if (repeated === AGAIN)
+          return {
+            met: false,
+            unsure: unsure || `more than ${AGAIN} rounds may lie before it, at ${line}`,
+          };
+        before = known;
+        const fitted = this.#fitted(way, way.length - 1, way.length - 1, world, line, false);
+        repeated += 1;
+        recall = new Recall(last!.draws);
+        if (fitted !== null) done = this.#step(world, fitted, path, null);
+      }
+      for (let next = at; next < Math.min(way.length, at + BESIDE) && done === null; next += 1) {
+        const fitted = this.#fitted(way, at, next, world, line, round % 2 === 1);
+        if (fitted === null) continue;
+        ending = next === way.length - 1;
+        recall = new Recall(
+          way.slice(at, next + 1).flatMap(({ draws }) => draws),
+          later(next + 1),
+        );
+        done = this.#step(world, fitted, path, null);
+        if (done === null) continue;
+        const left = way.slice(at, next).find((step) => wording.has(step.line ?? ""));
+        if (left !== undefined) unsure ||= `it no longer comes by ${left.line}`;
+        if (way[next]!.line !== line && fitted.do !== "again")
+          unsure ||= `a question it does not know, at ${line}`;
+        if (fitted.key !== way[next]!.input.key)
+          unsure ||= `the way's answer (${way[next]!.input.key}) is not there, at ${line}`;
+        at = next + 1;
+        asked = 0;
+      }
+      if (done === null) {
+        // Where the session ends and the questions left are no longer there, the whole way was played.
+        if (
+          !asks &&
+          way.slice(at).every((step) => step.line !== undefined && !wording.has(step.line))
+        )
+          return { met: false, unsure };
+        const other = asks && asked < BESIDE ? this.#choose(world) : null;
+        if (!over || !past(Math.floor(world.place / 2)))
+          unsure ||= asks ? `a question it does not know, at ${line}` : `it now ends at ${line}`;
+        if (other === null) return { met: false, unsure };
+        asked += 1;
+        // The draws left of the step before may come after this question now.
+        done = this.#step(world, other, path, null);
+        if (done === null) continue;
+      }
+      ({ step: path } = done);
+      this.#keep(world, path, done.news);
+    }
+  }
+
+  /** Whether code in `trail` asks what time it is. */
+  #readsClock(trail: readonly number[]): boolean {
+    const { instructions } = this.script.plan;
+    return trail.some((id) => {
+      const text = id < instructions.length ? JSON.stringify(instructions[id]) : "";
+      return CLOCK_FUNCTIONS.some((name) => text.includes(`"${name}"`));
+    });
+  }
+
+  /**
+   * The input of the step `next` of an earlier way as it can be done in `world`, or `null` where it does not belong. The
+   * steps from `at` on are still to do. With `edited`, a question no step of the way knows is taken for that of the step
+   * `at`, whose text was changed, not for a new one.
+   */
+  #fitted(
+    way: readonly Witness[],
+    at: number,
+    next: number,
+    world: World,
+    here: string,
+    edited: boolean,
+  ): Input | null {
+    const { input, line } = way[next]!;
+    const { stop } = world;
+    const { wording } = this.script;
+    const asks = stop.kind === "ask" || stop.kind === "pause";
+    if (input.do === "again") {
+      // A player can leave at any question, so this only waits while one before it can still come.
+      const before = way.slice(at, next).some((step) => wording.has(step.line ?? ""));
+      return asks && before ? null : input;
+    }
+    if (!asks) return null;
+    if (line !== here && line !== undefined) {
+      // A line that is in the script no more may be this one, changed, unless a later step knows this one.
+      if (wording.has(line) && !(edited && next === at)) return null;
+      const ahead = edited ? way : way.slice(next, next + BESIDE);
+      if (ahead.some((step) => step.line === here)) return null;
+    }
+    if (input.do !== "answer") return input;
+    const { payload } = input;
+    if (payload.kind === "selectedOption") {
+      // The option with that text, wherever it stands now, else the one in its place.
+      const options = this.options_(world).filter((each) => each.do === "answer");
+      return (
+        options.find(({ key }) => key === input.key) ?? options[Number(payload.optionIndex)] ?? null
+      );
+    }
+    // A session takes each picture once, and this process may have handed out the same name.
+    if (payload.kind === "image")
+      return { ...input, payload: { kind: "image", reference: photo() } };
+    if (payload.kind === "captured")
+      return { ...input, payload: { ...payload, media: { kind: "image", reference: photo() } } };
+    return input;
+  }
+
   // ---- Playing a path again.
 
-  /** Plays `steps` from the start; gives the world it ends in, or `null` where a step no longer fits. */
-  replay(steps: readonly Pick<Step, "input" | "draws">[]): World | null {
+  /**
+   * Plays `steps` from the start; gives the world it ends in, or `null` where a step no longer fits. `written` gets the
+   * steps as a report keeps them: with the session's own outcomes of chance too, and the line of each step and draw.
+   */
+  replay(steps: readonly Witness[], written: Witness[] = []): World | null {
     chance.decide = (draw) => this.#decide(draw);
     this.#given = new Map();
-    this.#replaying = [];
+    const start = steps[0]?.input.do === "start" ? steps[0] : null;
+    this.#replaying = (start?.draws ?? []).map(plain);
     this.#chosen = [];
+    this.#written = [];
     const world = new World(this.script);
-    for (const { input, draws } of steps) {
+    if (this.#written.length > 0) written.push({ input: START, draws: this.#written });
+    for (const { input, draws } of start === null ? steps : steps.slice(1)) {
       if (world.stop.kind === "broken" || world.stop.kind === "frozen") return null;
-      this.#replaying = draws;
+      this.#replaying = draws.map(plain);
       this.#chosen = [];
+      this.#written = [];
+      const line = this.#lineAt(world);
       if (!world.do(input)) return null;
+      written.push({ input, draws: this.#written, line });
     }
     return world;
   }
@@ -1104,6 +1402,5 @@ export function stepsOf(path: Step | null): Step[] {
 export function crashKey(world: World): string {
   if (world.stop.kind !== "failed") return "";
   const { code, message } = world.stop.failure;
-  const said = message.replace(/'[^']*'|"[^"]*"|-?\d[\d.]*/gu, "#");
-  return `${code}@${Math.floor(Math.max(0, world.view.place ?? 0) / 2)} ${said}`;
+  return `${code}@${Math.floor(Math.max(0, world.view.place ?? 0) / 2)} ${said(message)}`;
 }

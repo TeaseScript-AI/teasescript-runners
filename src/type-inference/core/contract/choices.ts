@@ -206,12 +206,12 @@ export function* choiceItems(
 const returned = (item: Item): boolean =>
   item.tag === "unknown" || (item.tag !== "empty" && VALUE_KINDS[item.tag].choice);
 
-/** A property read that found no such property (a record without the key). */
-export const isMissing = (item: Item): boolean =>
+/** A property read that found no such property. */
+const isMissing = (item: Item): boolean =>
   item.tag === "unknown" && (item.reasons & REASON.missing) !== 0;
 
 /** Items without their missing alternative: an unknown only missing goes, one with another reason keeps that reason. */
-export function withoutMissing(items: readonly Item[]): Item[] {
+function withoutMissing(items: readonly Item[]): Item[] {
   return items.flatMap((item) =>
     !isMissing(item)
       ? [item]

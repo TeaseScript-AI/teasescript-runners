@@ -13,6 +13,10 @@ export interface RangeBounds {
   readonly inclusive: boolean;
 }
 
+/** What a range as a `case` value needs (V30 §32), also where one side is missing. */
+export const RANGE_CASE_BOUNDS =
+  "A range case needs a number literal on each side, such as 1..5 or 1..=5.";
+
 /** A range as the source writes it, such as `1..=6`. */
 export function rangeText(range: RangeBounds): string {
   return `${withoutNegativeZero(range.start)}${range.inclusive ? "..=" : ".."}${withoutNegativeZero(range.end)}`;

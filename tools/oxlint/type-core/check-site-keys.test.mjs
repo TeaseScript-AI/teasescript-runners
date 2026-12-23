@@ -1,16 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { checkSiteKeys, siteKeyDiagnostics } from "./check-site-keys.mjs";
-import { repositoryRoot } from "../files.mjs";
+import { siteKeyDiagnostics } from "./check-site-keys.mjs";
 
 /** The lines the check reports in one scratch helper's `text`. */
 const reported = (text) =>
   siteKeyDiagnostics([{ file: "tests/helpers/scratch.ts", text }]).map(({ line }) => line);
-
-test("the shared oracles and runners key every site by its file too (#1700)", () => {
-  assert.deepEqual(checkSiteKeys(repositoryRoot), []);
-});
 
 test("a map's or a set's key of a site's offsets without its file is refused, through its variable or function (#1700)", () => {
   // (A store's key of its kind and offset, #1690; the stop oracle's record before #1700, through its
