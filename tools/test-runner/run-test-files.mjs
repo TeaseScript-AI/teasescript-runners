@@ -5,6 +5,7 @@ import { run } from "node:test";
 import { spec } from "node:test/reporters";
 import { runFilesAtOnce } from "./test-files-at-once.mjs";
 import { TEST_LIMIT_MS, trackInFlight } from "./test-in-flight.mjs";
+import { recorderEnvironment, recordOf, testEnvironment } from "./inputs/record.mjs";
 import { listedSwitch, trackListed } from "./listed-outcomes.mjs";
 import { expectedWholeFailures } from "./listed-spec.mjs";
 import { suiteName } from "./test-shards.mjs";
@@ -65,8 +66,25 @@ nameFiles(() => NO_RESULT);
 // (`TEASESCRIPT_LISTED=plain` or `refusals`: each listed test's outcome, `listed-outcomes.mjs`; a refused switch throws
 // before any file starts)
 const listed = listedSwitch();
+// (`TEST_INPUTS`: the file to write the record of what each passing test file took in to, `inputs/record.mjs`)
+const { TEST_INPUTS: inputsFile, ...given } = process.env;
+// (a record decides nothing here: without one, for whatever reason, the tests run and are judged as ever)
+const recording = (what, make) => {
+  try {
+    return make();
+  } catch (error) {
+    process.stderr.write(
+      `run-test-files: no record of what the tests took in: ${what}: ${error.message}\n`,
+    );
+    return null;
+  }
+};
+const recorder =
+  inputsFile === undefined ? null : recording("the recorder", () => recorderEnvironment());
+const environment = recorder === null ? given : testEnvironment(given);
 const tests = run({
   files,
+  env: { ...environment, ...recorder },
   concurrency: atOnce,
   isolation: "process",
   timeout: TEST_LIMIT_MS,
@@ -147,3 +165,10 @@ nameFiles((file) => {
   if (controller.signal.aborted && !finished.has(resolve(file))) return NO_RESULT;
   return failed.has(suiteName(resolve(file))) ? "failed" : "passed";
 });
+if (recorder !== null && !controller.signal.aborted)
+  recording("their record", () => {
+    const names = files.map((file) => suiteName(resolve(file)));
+    const passed = new Set(names.filter((name) => !failed.has(name)));
+    const record = recordOf(recorder.INPUTS_TO, passed, { env: environment });
+    writeFileSync(inputsFile, `${JSON.stringify(record)}\n`);
+  });
