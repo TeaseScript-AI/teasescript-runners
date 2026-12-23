@@ -60,6 +60,7 @@ const RECORDER = `
   window.__rowMarks = marks;
   window.__nextMark ??= 0;
   const recorded = (window.__frames = []);
+  window.__recorderStopped = null;
   window.__entered = [];
   window.__inputAt = null;
   // The row's opacity, and its drawn top less its laid-out top (its parent's place, and a \`translateY\` of its own).
@@ -88,8 +89,7 @@ const RECORDER = `
   };
   const gradual = (samples) => samples?.every(({ opacity, offset }, index) => opacity > 0 && opacity < 1 && offset > 0 && (index === 0 || (opacity > samples[index - 1].opacity && offset < samples[index - 1].offset))) === true;
   const seen = new WeakSet();
-  const frame = () => {
-    if (window.__frames !== recorded) return;
+  const record = () => {
     const rows = [...document.querySelectorAll('.transcript-entry')].map((row) => {
       if (!marks.has(row)) marks.set(row, ++window.__nextMark);
       const { opacity, offset } = look(row);
@@ -105,6 +105,15 @@ const RECORDER = `
     const field = document.querySelector('[data-composer-input]');
     const send = document.querySelector('.composer-container button[type=submit]');
     recorded.push({ at: window.__now(), rows, buttons, field: field ? { disabled: field.disabled, value: field.value } : null, send: send ? send.disabled : null });
+  };
+  const frame = () => {
+    if (window.__frames !== recorded) return;
+    try {
+      record();
+    } catch (error) {
+      window.__recorderStopped = String(error);
+      return;
+    }
     if (recorded.length < 240) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -120,14 +129,17 @@ const top = (key) => `(() => {
   return row ? Math.round(row.getBoundingClientRect().top - view.top) : null;
 })()`;
 
-/** The frames since the recorder started, once the page settled. */
+/** The frames since the recorder started, once the page settled, which end with this read. */
 async function frames(cdp) {
   await delay(1_200);
-  return {
-    frames: await value(cdp, "window.__frames"),
-    entered: await value(cdp, "window.__entered"),
-    inputAt: await value(cdp, "window.__inputAt"),
-  };
+  const { stopped, ...recording } = await evaluate(
+    cdp,
+    `const recording = { stopped: window.__recorderStopped, frames: window.__frames, entered: window.__entered, inputAt: window.__inputAt };
+    window.__frames = null;
+    return recording;`,
+  );
+  if (stopped !== null) throw new Error(`The recorder of the page's frames stopped: ${stopped}`);
+  return recording;
 }
 
 /**
@@ -360,11 +372,10 @@ const BLOCKED_FIRST_TAB = `(() => {
 })();`;
 
 /**
- * Composer states (`composer-states` package): Space in the empty composer types a space while a text question waits,
- * and nothing while only buttons wait. An `openUrl` the Playroom opens at once, whose tab the browser blocks, is tried
- * once and shows its button, with no notice; the button then opens it. A popup closes in the frame of its click; when the
- * block's question overtakes that close, the notice says so, and the popup shows again once the block is answered, its
- * button focused.
+ * Composer states (`composer-states` package): Space in the empty composer types a space only while a text question
+ * waits. An `openUrl` whose tab the browser blocks is tried once and shows its button, focused, with no notice. A popup
+ * closes in the frame of its click; when the block's question overtakes that close, the notice says so, and the popup
+ * shows again once the block is answered, its button focused.
  */
 export async function composerStatesScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
@@ -400,10 +411,14 @@ export async function composerStatesScenario(cdp, origin) {
     );
 
     // The automatic link whose tab the browser blocked: its button and no notice; the button opens it.
-    // Its focus is not read here: this browser has no hovering pointer, so no default focus (keyboard.mjs reads it).
     await clickLabelled(cdp, "Link");
     await waitFor(cdp, `!!document.querySelector('[data-open-url]')`, 8_000, "No link button");
     await delay(300);
+    assertEqual(
+      await value(cdp, `document.activeElement?.matches('[data-open-url]') ?? false`),
+      true,
+      "The blocked link's button had no focus after a mouse press",
+    );
     assertEqual(
       await value(
         cdp,

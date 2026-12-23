@@ -32,6 +32,8 @@ export interface CallShape {
    * URLs and `fromJson` turns data URLs back into stored files (V30 §13).
    */
   readonly files: boolean;
+  /** As a `NumberSignature`'s, beside what follows from `fallback` and `files`. */
+  readonly tooMany?: string;
 }
 
 /**
@@ -41,7 +43,7 @@ export interface CallShape {
 export interface CallDefault {
   /** Why a call needs one, after "for", such as "text that is not valid JSON"; `null` when it may leave it out. */
   readonly required: string | null;
-  /** What it may be: a value of the call's result type, also `null` with `optional`, or any value. */
+  /** What the call checks it to be: a value of its result type, also `null` with `optional`, or `any`, as its place says. */
   readonly type: "result" | "optional" | "any";
 }
 
@@ -100,8 +102,8 @@ export type ValueConversion = Extract<Conversion, { readonly takes: "value" }>;
 
 /**
  * Whether a value of `kind` may convert (V30 §13): a kind `toString` shows as text, or one of a conversion's `kinds`, or
- * text, which converts where it reads as the result (`textProblem`). Today's checker classes an input's kinds by it, and
- * the type core's table its value rows.
+ * text, which converts where it reads as the result (`textProblem`). The check of a call's known values
+ * (`builtin-call-checks.ts`) and the type core class an input's kinds by it.
  */
 export function valueConversionTakesKind(conversion: ValueConversion, kind: ValueKind): boolean {
   if (kind === "string") return true;
@@ -221,6 +223,7 @@ export const CONVERSIONS = {
     parameter: "text",
     fallback: { required: "text that is not a valid regex", type: "optional" },
     files: false,
+    tooMany: `A flag, 'i', 'm', or 's', goes at the start of the text, as in 'toRegex("(?i)yes", default: null)'.`,
     takes: "text",
     does: "reads pattern text (string)",
     result: "regex",
@@ -263,7 +266,7 @@ export const CONVERSIONS = {
     does: "reads text (string)",
     result: "string",
     summary:
-      "Decodes Base64 into UTF-8 text; spaces, line breaks, the URL alphabet, and missing padding are accepted. Text that is not Base64, or whose bytes are not UTF-8, gives the default, which may be any value.",
+      "Decodes Base64 into UTF-8 text; spaces, line breaks, the URL alphabet, and missing padding are accepted. Text that is not Base64, or whose bytes are not UTF-8, gives the default: text or null, or another value where a written type allows it.",
   },
 } as const satisfies { readonly [Name in ConversionName]: Conversion };
 

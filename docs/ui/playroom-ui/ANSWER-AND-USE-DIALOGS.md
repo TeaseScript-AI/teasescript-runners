@@ -116,10 +116,9 @@ Standard keyboard behavior is:
   and is not a held key's repeat, so the Space that skips a message never also answers the button that appears after
   it, and a held Enter never submits the next field. A Space held in the empty composer skips one message after
   another. A button ignores Enter and Space held down since before focus reached it. A tap or click, likewise,
-  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once
-  the interaction's controls had come in: as long after the interaction appeared as their entrance lasts, also where
-  nothing moves (with reduced motion, or the first question after Start), so a double tap never presses a control the
-  player cannot have read yet (#7702, #7703);
+  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once the
+  control showed, so no press answers a question the player could not see yet (#7702). From then on it counts at any
+  moment, also while the controls still come in (owner, 2026-12-23, #8027);
 - Page Up and Page Down scroll the conversation wherever focus is in the session, also in a composer with text, but not
   in the composer's date and time fields, which use them. Home, End, Arrow Up and Arrow Down scroll it where there is
   nothing to edit: with focus on nothing, a button, a link, the conversation or a message, or in the composer's empty
@@ -199,8 +198,9 @@ theme's accent in the action-button material. Only Use image answers, recorded i
 Open camera starts the camera step: the viewfinder opens over the Stage, or in the camera window when the script shows
 one, with no question and no control on the picture besides the camera view's controls, and the chat offers **Take
 photo**, **Self-timer (5 s)**, and **Back**. Take photo takes the photo at once. Self-timer first counts down five
-seconds: a number from 5 to 1 as large as the viewfinder allows, each appearing large and settling over the live
-picture, without the motion when the player prefers reduced motion. While the camera opens and during the countdown,
+seconds: a number from 5 to 1 as large as the viewfinder allows, white with a dark edge in both modes so that it reads
+over any picture, each appearing large and settling over the live picture, without the motion when the player prefers
+reduced motion. While the camera opens and during the countdown,
 Take photo and Self-timer are greyed. The photo taken returns to the first step as the preview; Back returns without a
 new photo, also during the countdown, which then takes none, and a file given during the camera step returns with that
 file. Once the player works in these controls, each step moves keyboard focus to its main control, such as Take photo
@@ -343,7 +343,9 @@ of its kind, with the field's text selected so typing replaces it and Enter keep
 and is marked current. Enter commits it, the field read-only but not greyed until the form took it, and returns focus to
 the field's button; a refused answer keeps the text with the composer notice. While a field is edited, **Back** (and
 Escape in the input) closes it and drops the text, and **Clear** leaves an optional field without a value; selecting
-another field or submitting first commits the text. Every control keeps the action button geometry above, also among 43
+another field or submitting first commits the text. A press made before the form answered the one before it still means
+the field the composer shows: its text never reaches another field, and Enter, Back or Clear then does nothing where that
+field is no longer open (#8157). Every control keeps the action button geometry above, also among 43
 toggles on a phone. An edit is never greyed, goes in the order made, keeps focus on its control, and adds nothing to the
 transcript; submitting adds the player's answer listing every field
 ([V30](../../specifications/accepted-syntaxes-v30.md#forms)) one per line, a toggle behind a check or an empty box

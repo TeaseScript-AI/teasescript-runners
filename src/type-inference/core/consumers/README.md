@@ -12,7 +12,8 @@ recipes alone stay on the walk (`Consumers.labels`), which a test oracle observe
 What governs it: ADR 0021 (`docs/decisions/0021-static-types.md`) §1, rules 1.2 and 1.7 (the type stores decide, host
 data), and in `docs/specifications/type-inference-accepted-record/`:
 
-- `stops-and-finishing.md`: r4-180 and r4-183 (a stopped decision restarts the pass, at most once);
+- `stops-and-finishing.md`: r4-459 (a limit refuses the whole analysis); it supersedes r4-180 and r4-183, the restart
+  after a stopped decision;
 - `admission.md` r4-154 (rule A2 where a whole copy meets a place);
 - `contract.md` r4-162 (words, not a code form, for a fact not proved);
 - `solver-and-work.md` r4-44 (a decision on a component's completed solve).

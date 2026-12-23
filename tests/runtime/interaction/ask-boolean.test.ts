@@ -118,7 +118,7 @@ test("compact and parenthesized askBoolean and askBooleans compile to the same p
     "askBoolean has a question and 'message:'. Keep one.",
   ]);
   assert.deepEqual(errors('let a = askBoolean "Q", yes: "Sure"'), [
-    "Unknown askBoolean option 'yes'. Use 'yesText:', 'noText:', 'prefill:', 'message:'.",
+    "Unknown askBoolean option 'yes'. Use 'yesText:' or 'noText:' or 'prefill:' or 'message:'.",
   ]);
   assert.deepEqual(errors('let a = askBoolean "Q", yesText: ["Sure"]'), [
     'A list cannot be a button text. Select one element with "${list}" or list.random.',

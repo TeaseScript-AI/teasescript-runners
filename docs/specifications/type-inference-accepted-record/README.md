@@ -23,8 +23,11 @@ page and anchor; a comment that only restates a rule cites nothing.
   two pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
   it also keeps both sides of two edits of one line, so a change to this page's prose or labels is read again after it
   merges. After bringing `main` in, the builder reads the entries its change adds: two versions of one entry join into
-  one without a conflict. A stacked branch is rebased with `--onto`. Entries are added without changing the existing
-  ones; a change to a rule is a new entry that names the one it changes.
+  one without a conflict. A stacked branch is rebased with `--onto`.
+- **Changing an entry:** a changed rule is a new entry that names the one it changes; what an older entry decided is not
+  rewritten. A sentence of an older entry that no longer holds is taken out, and a line there that begins `Changed by`
+  links the newer entry and says in a few words what no longer holds. A sentence that was simply wrong is corrected in
+  place, and the pull request names it.
 
 Each entry gives the rule; the reason; the source (the review round or ruling, the issue or pull request, the date);
 and, where it applies, what superseded or bounded it.
@@ -67,7 +70,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `S6-CARRIERS` | the port plan's carrier design for step S6, historical: the rules of it the core keeps are the operand roles and ingress landings ([section-carriers-and-ingress](admission.md#section-carriers-and-ingress)), copy classes ([section-copy-classes](sharing.md#section-copy-classes)), the two unmerged copy costs ([section-unmerged-copy-costs](solver-and-work.md#section-unmerged-copy-costs)), and the independent carrier oracles and member and chain equivalence ([section-independent-carrier-oracles](oracles.md#section-independent-carrier-oracles), [section-member-and-chain-equivalence](oracles.md#section-member-and-chain-equivalence)), each bounded by the later entries it names |
 | `S6c` | the shared-source value work family using one sound class key across discovery paths ([r4-85](sharing.md#r4-85)) |
 | `S7` | historical port step adding runtime support for the discharge map’s new checks |
-| `S8` | the message and budget-fallback work family, including fresh finishing and warning-owned boundary requests ([r4-226](stops-and-finishing.md#r4-226)) |
+| `S8` | historical: the work family of messages and of the fallback past a budget ([r4-226](stops-and-finishing.md#r4-226)); a limit refuses the script instead ([r4-459](stops-and-finishing.md#r4-459)) |
 | `S9b` | historical port step: the consumer's completion (surviving checks, signatures, storage, side outputs); the label grants no capability: the candidate route's backend and syntax gate state what it takes, and V30 and the ADRs what it means |
 | `S10` | the port work family implementing narrowing, preserving loops, and required-check route errors |
 | `A1` | a written type decides the place’s domain and checks every store |
@@ -144,12 +147,12 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `W34` | the whole-copy chain and fan work family sharing source marks across demanded fields ([r4-38](sharing.md#r4-38)) |
 | `W44` | the work family for the width of one root's keys under projected copies, whose stores are found below each copy's path alone |
 | `W45` | the work family for a joined copy's sources, referenced once per destination and never flattened into it |
-| `B1` | per-demand and program work budgets defer unproved checks to runtime ([r4-23](sharing.md#r4-23)) |
+| `B1` | historical: a demand over its own allowance gave the reason `budget` ([r4-23](sharing.md#r4-23)); reads and admission decisions now share the analysis's work limit, and passing it refuses the script ([r4-459](stops-and-finishing.md#r4-459)) |
 | `B2` | rejected copies contribute no contents in the next pass, but retain their landings |
 | `D1` | diagnostic sentences name the consumer, its context, the problem, and the fix; also, in the receiving checks, that a receiving check validates the full destination contract and only ancestor shapes (a review finding's id) |
 | `D2` | diagnostic sites and names use the relevant expression’s source text |
 | `D3` | each diagnostic rule keeps one code across error and warning severities |
-| `D4` | exhaustion stops proving, preserves findings, and moves undecided checks to runtime |
+| `D4` | the answer of a stopped analysis, `unknown` for `budget`; none is published, since a limit refuses the script ([r4-459](stops-and-finishing.md#r4-459)) |
 | `R2` | each open landing record retains one earlier event per path text |
 | `R3` | a covered listing is skipped at its taker’s order and invalidates older open records |
 | `AD-1` | a proved unchecked nullable or written-union route makes the use a compile error ([r4-444](contract.md#r4-444)) |

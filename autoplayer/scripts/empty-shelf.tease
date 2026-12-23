@@ -1,0 +1,9 @@
+let books: string[] = load("books", default: [])
+let answer = askChoice "Read", "Leave"
+if answer == "Read" {
+  let book = books[0]
+  say "You read ${book}."
+  say "It was a good book."
+}
+say "You close the door."
+exit

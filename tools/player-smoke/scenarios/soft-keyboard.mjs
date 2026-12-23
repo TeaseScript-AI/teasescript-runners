@@ -4,7 +4,6 @@
 // for up to about a tenth of a second (105554).
 import {
   addInitScript,
-  CAME_IN,
   delay,
   evaluate,
   insertText,
@@ -40,9 +39,7 @@ const keyboard = (cdp, height, width = 392, screenWidth = width) =>
 async function touch(cdp, expression) {
   const [x, y] = await evaluate(
     cdp,
-    `const element = ${expression};
-    const ready = () => ${CAME_IN}(element) ? Promise.resolve() : new Promise((next) => requestAnimationFrame(next)).then(ready);
-    return ready().then(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)))).then(() => { const r = element.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });`,
+    `return new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn))).then(() => { const r = ${expression}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });`,
   );
   await cdp.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   await delay(120);
@@ -482,9 +479,10 @@ export async function softKeyboardNarrowedScenario(cdp, origin) {
 }
 
 /**
- * A long answer typed with the keyboard down, as on a hardware keyboard: the composer grows past the room the
- * question left, and the conversation keeps its end, so "Your word?" shows whole and Return to latest stays hidden,
- * and the answer sent is followed: "Secret?" shows whole (#6591).
+ * A hint of more than one line shows whole before anything is typed (#8039). Then a long answer typed with the keyboard
+ * down, as on a hardware keyboard: the composer grows past the room the question left, and the conversation keeps its
+ * end, so "Your word?" shows whole and Return to latest stays hidden, and the answer sent is followed: "Secret?" shows
+ * whole (#6591).
  */
 export async function softKeyboardComposerGrowthScenario(cdp, origin) {
   await played(
@@ -493,6 +491,14 @@ export async function softKeyboardComposerGrowthScenario(cdp, origin) {
     ["Long answer", "Left"],
     "Your word?",
     async () => {
+      const hint = await value(
+        cdp,
+        `(() => { const field = ${FIELD}; const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(field); const px = Number.parseFloat; return { hint: field.placeholder, lines: Math.round((field.scrollHeight - px(paddingTop) - px(paddingBottom)) / px(lineHeight)), cut: field.scrollHeight - field.clientHeight }; })()`,
+      );
+      if (!hint.hint.startsWith("The way") || hint.lines < 2 || hint.cut > 0)
+        throw new Error(
+          `The hint does not show whole on lines of its own: ${JSON.stringify(hint)}`,
+        );
       await insertText(
         cdp,
         "Walk past the post office, turn left at the bridge, follow the river as far as the park and take the path by the lake. Then go on along the shore to the old mill and wait there.",

@@ -57,7 +57,7 @@ const DIGEST_ABOVE = 4_096;
  * whose operations the row gives, shared by every test that plays a fixture so; recorded by the test file that plays
  * each entry (`recordsFixtures`).
  */
-const FIXTURES = "tests/runtime/chain/expected/fixtures.json";
+export const FIXTURES = "tests/runtime/chain/expected/fixtures.json";
 
 /** A record run's play's bounds where its test gives none (`Play`'s), as the first recorder's were. */
 const ANSWERS = 2_000;
@@ -108,7 +108,7 @@ interface RecordsRow {
 }
 
 /** A row as a test's data file holds it. */
-type PlayedRow = ExpectedRow | RecordsRow;
+export type PlayedRow = ExpectedRow | RecordsRow;
 
 export interface ExpectedData {
   /** How the file is recorded again, from which commit, and the base state of its rows' first changes. */
@@ -702,6 +702,26 @@ export async function playRows(
   }
   allPlayed(title, "memory", inputs.length, rows.length);
   return traces;
+}
+
+/**
+ * `row`, `title`'s at `position`, played by its own operations on the generator's output of `plan` and checked, with its
+ * file's base state `start` and no host functions: for a row whose own test does not get to it.
+ */
+export async function playFrozenRow(
+  plan: InstructionPlan,
+  title: string,
+  position: number,
+  row: PlayedRow,
+  start: PlainData,
+): Promise<void> {
+  const program = generateJavaScript(plan);
+  const { source } = row;
+  // EVIDENCE: fixture: an expected file holds the fresh options its play was given (`playRow` compares them).
+  const fresh = row.fresh as FreshRuntimeOptions;
+  const holds = "holds" in row ? { holds: row.holds } : {};
+  const input: PlayInput = { plan, source, program, fresh, ...holds };
+  playRow(input, await loadPlay(plan, program), row, start, where(title, position, input));
 }
 
 /** The row at `position` of `title`'s `rows` in `data`; a missing one fails. */

@@ -1,6 +1,6 @@
-// The element reads the compiler knows fail (V30 §16, §40), decided once for both type checkers: `.first`, `.last` or
-// `.random` of a list or set whose known value is empty, and a key a dict literal certainly lacks. Every other read keeps
-// the runtime's check (TSR018, TSR019, TSR061).
+// The element reads the compiler knows fail (V30 §16, §40): `.first`, `.last` or `.random` of a list or set whose known
+// value is empty, and a key a dict literal certainly lacks. Every other read keeps the runtime's check (TSR018, TSR019,
+// TSR061).
 
 import type { Expression, PropertyAccessExpression } from "./ast.js";
 import { missingKeyMessage } from "./dict-operations.js";

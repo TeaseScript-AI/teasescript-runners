@@ -4,7 +4,7 @@ import { unwrap } from "./expression-children.js";
 import { expressionLabel } from "./operation-check-support.js";
 import type { StaticType } from "./static-types.js";
 
-// TSV067's sentences (V30 §16, copies), for both type checkers: a change of a value no variable holds is lost with it.
+// TSV067's sentences (V30 §16, copies): a change of a value no variable holds is lost with it.
 
 /**
  * The message for a change of `changed` that lands in `copy`, a value no variable holds. For a call, such as `obj()`,

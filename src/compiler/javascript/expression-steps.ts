@@ -5,7 +5,7 @@ import { isNumericFunction } from "../../numeric-functions.js";
 import { isRandomFunction } from "../../random-functions.js";
 import { isClockFunction } from "../../temporal-builtins.js";
 import { CORE_RUNTIME_BUILTINS } from "../../language-facts.js";
-import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
+import { mayChangeValue } from "../../plan/effect-facts.js";
 import { instructionOfPlace } from "../../plan/instruction-places.js";
 import {
   lazyDefaultArgumentIndex,
@@ -163,13 +163,13 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
     if (stage === 0) walk.child(expression.left);
     else if (stage === 1) {
       // The left operand is read when it is evaluated (the README's holder rule); `rt.copy` leaves a value that is no
-      // list, set, object or dict as it is. At a join offered to an append, a variable's value is held only against a
-      // change of its own list (#3595).
-      const changes = (): boolean =>
-        walk.joinsAtRoot && expression.left.kind === "identifier"
-          ? mayChangeHeld(expression.left.name, expression.right)
-          : mayChangeValue(expression.right);
-      if (walk.inSlot && !owned(expression.left, false) && changes())
+      // list, set, object or dict as it is. A join left to the caller holds its left itself (`ExpressionContext.join`).
+      if (
+        walk.inSlot &&
+        !walk.joinsAtRoot &&
+        !owned(expression.left, false) &&
+        mayChangeValue(expression.right)
+      )
         walk.statements.push(`${walk.written} = ${copyCode(walk.written)};`);
       frame.operand = walk.hold();
       walk.child(expression.right);

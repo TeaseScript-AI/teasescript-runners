@@ -1,6 +1,7 @@
 /**
- * Rules of operator operands that the type checker and the runtime both check, each with one text. A message is the
- * rule, then "but this is" and what the operand is (the value at runtime, or its type at compile time), then the fix.
+ * Rules of operator operands. The type checker and the runtime both take `logicalOperandRule`, `LIST_INDEX_RULE` and
+ * `negativeListIndexMessage` from here; only the runtime reads the others, and the type checker words its own.
+ * A message is the rule, then what the operand is, then the fix.
  */
 
 import { isTemporalKind } from "./temporal-builtins.js";

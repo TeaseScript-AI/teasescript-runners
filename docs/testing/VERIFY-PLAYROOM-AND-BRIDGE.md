@@ -111,6 +111,12 @@ A run goes on past a failing scenario, each next one in a fresh tab, and ends no
 failed; `PLAYER_SMOKE_STOP_AT_FIRST=1`, for work on one scenario, stops it at its first failure. A later failure can
 come from what an earlier failed scenario left in the profile or the smoke's server; run such a scenario alone to tell.
 
+The smoke plays on machines a player could have (#8149): a desktop with a mouse, or, where the page loads in a window
+narrower than 600 px, a phone with touch, unless a scenario starts a browser with other pointers; each scenario starts
+in the desktop's window. The scenarios that place the conversation or a dialog, `transcriptMoves` apart, play again in a
+browser of their own on a screen of another density, as at a browser zoom of 150 %, under names such as
+`smartFollowAt150`; `tools/player-smoke/machine.mjs` lists the pointers, the densities and these scenarios.
+
 The scenarios the type checker refuses since #5692 are listed in `tools/player-smoke/core-refusals.mjs`, as the tests
 are in `tests/helpers/core-refusals.ts`: each by name, with a script it plays that gets `TSC014` and the issue whose
 landing lifts that refusal. While one of its scripts still gets `TSC014`, compiled as the smoke's server or the

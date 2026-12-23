@@ -35,7 +35,7 @@
 ], "variables": [{"name":"p","value":{"kind":"object","properties":[{"name":"count","value":3},{"name":"name","value":"j"}]}}]},
 {"source": "let p = fromJson(hostValue, default: {count: 0, name: \"d\"}, files: false)\nsay p.name, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"{\"count\": \"x\", \"name\": \"j\"}"}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'count' of this JSON as a whole number (integer), but it is text (string), so the call takes 'count' from its default.","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":73,"line":0,"column":73}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'count' of this JSON as a whole number (integer), but it is text (string) \"x\", so the call takes 'count' from its default.","span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":73,"line":0,"column":73}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"j","spans":[],"ending":""}]}],"visibleText":"j"},"text":"j","span":{"start":{"offset":74,"line":1,"column":0},"end":{"offset":93,"line":1,"column":19}}},
 {"kind":"exit","sequence":3,"span":{"start":{"offset":94,"line":2,"column":0},"end":{"offset":98,"line":2,"column":4}}}
 ], "changed": {

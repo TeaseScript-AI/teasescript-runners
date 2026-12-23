@@ -1,7 +1,8 @@
 # ADR 0017: Engine primitives and Standard Library boundary
 
 **Status:** Accepted
-**Decision source:** device access: Owner decision, 2026-11-14
+**Decision source:** device access: Owner decision, 2026-11-14; a library may use another library: Owner decision,
+2026-12-23
 
 ## Context
 
@@ -41,7 +42,8 @@ ADR 0015 remains authoritative for explicit JSON-safe execution state. ADR 0016 
 TeaseScript scripts (.tease)
     ├── call public Standard Library exports directly
     └── call optional package-library exports
-            └── call public Standard Library exports
+            ├── call public Standard Library exports
+            └── call exports of other package libraries
 
 Public Standard Library
     └── documented typed engine primitives
@@ -57,7 +59,7 @@ Typed engine primitives
 
 Dependencies point toward the engine. A script does not need a package library in order to use the Standard Library. A package library may use the public Standard Library instead of rebuilding its behavior from engine primitives.
 
-Package-library-to-package-library dependencies are not accepted by this ADR. Published community-library dependencies, transitive resolution, cycles, lock data, moderation, capability propagation, and version conflicts remain separate decisions.
+A package library may use another package library. This ADR first left that out because the agent that wrote it found it too complex to build; it was not a limit on the language that the owner wanted. How a library names the other one and its version, transitive resolution, cycles, lock data, moderation, capability propagation, and version conflicts remain separate decisions.
 
 ## Engine-core responsibilities
 
@@ -170,7 +172,7 @@ The exact lowering and linkage mechanism remains deferred, but this invariant do
 
 ## Public Standard Library and privileged adapters
 
-Package libraries may import only the public, capability-safe Standard Library surface.
+Of the Standard Library, package libraries may import only the public, capability-safe surface.
 
 Privileged platform adapters may exist internally for Playroom integration, but they are separate modules and are not
 transitively exported. Calling a public helper must not grant access to privileged adapters, internal host capabilities,
@@ -287,7 +289,7 @@ This ADR intentionally does not decide:
 - the `.tease` import/linkage syntax;
 - Standard Library packaging, default-prelude behavior, and version compatibility;
 - published community-library and package-local-library packaging;
-- community-library-to-community-library dependencies;
+- how a library names, versions, and resolves the other libraries it uses;
 - explicit Standard Library replacement/override mappings;
 - generated metadata format and editor protocol;
 - exact privileged adapter implementation;

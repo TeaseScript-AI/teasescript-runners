@@ -65,7 +65,7 @@ function spaceWith(text: string) {
     onUnmounted: () => {},
     watch: () => {},
     useId: () => "id",
-    useTextareaAutosize: () => {},
+    useTextareaAutosize: () => ({ triggerResize: () => {} }),
     useResizeObserver: () => {},
     useEventListener: () => {},
     usePlayerConditions: () => ({}),

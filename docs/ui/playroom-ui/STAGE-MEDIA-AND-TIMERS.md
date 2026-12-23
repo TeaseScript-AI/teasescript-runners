@@ -178,6 +178,9 @@ Normal timer text is:
 - below one hour: `m:ss`;
 - one hour or more: `h:mm:ss`.
 
+From ten minutes up the digits get smaller the longer the time is, so that they stay inside the ring's track, above a
+name of up to three lines too. The name does not move for it (#7253).
+
 The determinate ring represents elapsed fraction. It moves evenly, each step in the frame whose time gave its place,
 from the same reading of the clock as the digits; a long timer moves when its shown second changes. Its measure: a step
 of one pixel of its travel, at most 30 and at least one a second; with reduced motion, four a second. At rest the clock

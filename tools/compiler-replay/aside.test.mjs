@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { comparedOf } from "../../tests/families/baseline-key.mjs";
+import { comparedOf, storedName } from "../../tests/families/baseline-key.mjs";
 import { planText } from "../../tests/families/coverage.mjs";
 import { decode } from "../../tests/families/frames.mjs";
 import { sourceKey } from "../../tests/families/sources.mjs";
@@ -123,7 +123,7 @@ test("aside's job compares each row's plan byte for byte and its route with the 
   try {
     const digestOfPlan = plan(
       {},
-      { trees: { ...compared, base: { stored: compared.base.identity.src } } },
+      { trees: { ...compared, base: { stored: storedName(compared.base.identity) } } },
     );
     rows(textRow, { part: "set", place: setPlace });
     const whole = run([["rings", compared.base.identity]]);

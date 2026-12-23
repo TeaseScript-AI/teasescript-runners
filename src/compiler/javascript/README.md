@@ -207,7 +207,9 @@ destination's slot when it is a value. Its block is a region `b<id>` of the modu
 a name it shares with its creator is `fr.captures[k]`'s field, bound before the block was created. After an instruction
 that may make a block due at its boundary (`blockStartAfter` gives `"boundary"`, `src/plan/resume-rows.ts`), the
 boundary `Q = 2(i + 1)` is `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and `case Q:`, in a default's body or a
-`while`'s head too, which then dispatch. After an author call, a value return or a computed file `call` or `goto` there
+`while`'s head too, which then dispatch. Where the statement binds or assigns the handle of the timer it starts, the
+boundary stands after that store instead, past the clears of the timer's operands, so the timer's block reads the new
+timer by its name, field or element (#7873). After an author call, a value return or a computed file `call` or `goto` there
 is no boundary, only the instruction's own code: where the driver runs the queue after the transition, the block starts
 above the destination it installs, before the next instruction there (the callee's entry, the caller's completed call,
 the file's root); a running block delays it, and a `goto` that leaves the file entry drops
@@ -220,8 +222,10 @@ or position moves and its variables are bound, in every round; and
 each place's `case` where the walk reaches it, so a restore runs no head again. A default's last bind has its due code
 after the bind and its `case` past the default, or, where clears follow the bind, before the first clear, the guard
 then `p >= 0 || <slot> === undefined`. Such a place may share its address with another role (a `call`, a `fileCall`, an `exit`, a label), whose
-case is the same one. Where no case can stand (in a sequence that is no switch's, after an instruction that leaves its
-frame), the instruction is refused as `instruction:<kind>:due`. In a plan with a timer's, media or button block, a join's kept copy also counts a wait
+case is the same one. A boundary that ends a construct holding no other entered place (the store that
+ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
+`case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
+In a plan with a timer's, media or button block, a join's kept copy also counts a wait
 and such a boundary (`changesBeforeJoin`). A `showPermanentButton` is `rt.showPermanentButton({ persist, block }, P, text,
 [c0, …])`, its records as a timer's, its handle into the destination's slot; a press is the session's, and the block
 it queues runs as a timer's.
@@ -283,11 +287,12 @@ A global's declaration is two calls in its block, which place its faults: `begin
 declaration's place (`TSR001`, a name the globals hold already, which a compiled plan's session never has), then the
 start value, then `declareGlobal` at the start value's place (`TSR058`, its check). An assignment of a whole value to a
 declared global is the value, its type check, then `assignGlobal` at the target's place. Both entries store a copy, so
-generated code copies nothing before them. A `+=` whose left is the target variable's name, read directly, with no part
-checks and either no type check or a list type check goes by its target: a file's top-level variable to
-`rt.appendField`; a local, a loop variable or a parameter whose right side cannot change its list (`mayChangeHeld`, the
-generator's own guard) to `rt.appendSlot`, with the slot's own value as `left`; a declared global under the same guard
-to `rt.appendGlobal`; any other to the whole join. A `+=` into a property or an element whose left reads the same
+generated code copies nothing before them. A `+=` whose left is the target variable's name, read directly or live
+through its reference (`readsOwnLive`), whose right side cannot change that variable's list (`mayChangeHeld`), with no
+part checks and either no type check or a list type check goes by its target, its left never a copy: a file's top-level
+variable, or one a block shares, to `rt.appendField`; any other local, a loop variable or a parameter to
+`rt.appendSlot`, with the slot's own value as `left`; a declared global to `rt.appendGlobal`. Any other is the whole
+join. A `+=` into a property or an element whose left reads the same
 property, or the element at the same index temporary, of the same prepared reference goes under the same conditions to
 `rt.appendProperty` or `rt.appendIndex` (`joinsInPlace`, `mayChangeValue`). Through a handle that is or leads to a
 speaker, `rt.appendProperty` decides at run time, as `rt.storeProperty` does. Where the entry returns `false`, the join,
@@ -298,9 +303,8 @@ an expression, and before the store of a lowered `otherwise`'s `storeTemporary`;
 fallback check uses `rt.acceptDefault` at the default value's span, below. The part checks of a `let` or an assignment,
 which only the candidate route gives, run after its type check, at the stored value's place, as `rt.partChecks` with the
 plan's checks in their order, before the store; such an assignment is stored whole, never offered to an append entry.
-Refused by name: part checks on an assignment to a parameter or a media block's handle, which no compilation gives
-(`instruction:assign:part-checks`); and a fallback check beside a type check, a logical check or a probe on a
-`storeTemporary` (`instruction:storeTemporary:fallback-check`), which no compilation gives.
+Refused by name: a fallback check beside a type check, a logical check or a probe on a `storeTemporary`
+(`instruction:storeTemporary:fallback-check`), which no compilation gives.
 
 Speakers: a declaration is `rt.declareSpeaker` with one callback per property, in the plan's order, each evaluating its
 start value with slots of its own at the property's place, as a `say`'s text callback does; a declaration of another
@@ -338,12 +342,14 @@ reference, is still to be read is refused at the write (`instruction:<kind>:held
 call is left out of that analysis: a reference to a record's field or a global walks the binding by name where it is
 used, goes on from a speaker it reached, or reads its copy, and a call cannot rebind a variable in a slot of the frame
 that holds the reference. Where an author call or a change in place stands between a join's current value and the
-join, the value is read where the path ends, and the handle is swapped for
-`rt.prepareValue`'s on a copy of it, which the join reads. An author call or a stop is not counted for a join into a
-name alone whose variable no call and no block changes (`callFixedReferences`, `src/plan/held-roots.ts`): a local,
+join (`changesBeforeJoin`), the value is read where the path ends, and the handle is swapped for
+`rt.prepareValue`'s on a copy of it, which the join reads. An author call, a stop or a change of another variable's
+list (`mayChangeHeld`) is not counted for a join into a name alone whose variable no call and no block changes
+(`callFixedReferences`, `src/plan/held-roots.ts`): a local,
 a parameter or a loop variable no block shares, or a top-level variable that no block, no function a block
 calls and no function the join's author calls reach writes, prepares a reference reading, or may change in place. Such a
-join reads its current value live and goes to the append entry, so a loop `xs += [f(i)]` grows linearly (#3669, #4589);
+join whose right side cannot change that variable's list either reads its current value live and goes to the append
+entry, so a loop `xs += [f(i)]` grows linearly (#3669, #4589);
 every other such join, a path's (#5144) and a global's among them, copies its list, work linear in the list's current
 length, so repeated appends grow with the square of the length. A handle held across an author call or a stop stays in
 its frame's slot, saved
@@ -410,8 +416,8 @@ expression that may change a value in place (`mayChangeValue`), unless nothing e
 copies nothing where it chooses: the holder that keeps its result across such an operand copies it. A default that a
 call or a `get` accepts is a copy already (`rt.acceptDefault`), as a `load`'s is (`rt.storageDefault`). The holders: an
 operator's left operand (that of `and`, `or` and `otherwise` only where it is read through a prepared reference, as
-their right one runs only when the left does not decide; at the root of a join offered to an append, the target's own
-name only where the right side may change that variable's list, `mayChangeHeld`); a call's argument, which is copied
+their right one runs only when the left does not decide; not that of a join offered to an append, which is offered only
+where nothing changes the left before the join); a call's argument, which is copied
 unless it is a literal, also when nothing else holds it; a tag query's operand; and an index read whose key may change a value, whose receiver's
 calculated root (`calculatedRoot`) is copied where it is written, as a method receiver's is, while the steps after it
 are read as on any receiver, so that a speaker the copy holds is gone on from live ([V30

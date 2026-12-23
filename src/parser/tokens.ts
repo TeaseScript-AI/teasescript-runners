@@ -42,6 +42,11 @@ export function isWord(token: Token): boolean {
   return token.kind === TokenKind.Identifier || KEYWORD_TOKENS.get(token.lexeme) === token.kind;
 }
 
+/** `=`, `+=` or `-=`, which after a target makes an assignment. */
+export function isAssignmentOperator({ kind }: Token): boolean {
+  return kind === TokenKind.Equal || kind === TokenKind.PlusEqual || kind === TokenKind.MinusEqual;
+}
+
 export function spanFrom(start: SourceSpan, end: SourceSpan): SourceSpan {
   return createSourceSpan(start.start, end.end);
 }

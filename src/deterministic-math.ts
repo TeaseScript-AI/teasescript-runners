@@ -31,8 +31,8 @@ const GAMMA_LIMIT = 64;
 const MIN_BOOST_SCALE = 7.458340731200207e-155; // 2^-512
 
 // BEGIN GENERATED COEFFICIENTS
-// Exact rational Taylor coefficients split into nearest hi and residual lo.
-// Reproduce with generate-constants.py (mpmath, 100 decimal digits).
+// Entry i, from 0, is 1/i! (exp), 1/(2i+1)! (sin), 1/(2i)! (cos) and 1/(2i+1) (odd reciprocals), signs left out:
+// hi is the double nearest the exact value, lo the double nearest what hi leaves of it.
 const EXP_COEFFICIENTS: readonly DD[] = [
   [1.0, 0.0],
   [1.0, 0.0],

@@ -1,16 +1,23 @@
 // A compiler pull request's replay of its base against its head, through the queue, in these steps:
 //
 //   node tools/compiler-replay.mjs submit <base> <head> --owner <owner> [--campaign <prefix>]
-//     [--baseline [--store] [--capped] [--fill] | --two-trees] [--full-sizes] [--costs <results folder>]
+//     [--baseline [--store [--capped [--github]]] [--fill] | --baseline --computed | --two-trees] [--full-sizes]
+//     [--costs <results folder>]
 //     [--target <seconds>] [--priority <level>] [--dry]
 //     (it reads the base's store where one holds the sizes asked, as --baseline does, and says so first; with
 //     --two-trees, or where the base has no store, it runs both trees; --baseline is refused there, as the queue would
 //     fill a full store for it, unless given --fill, #7764;
-//     its set reads the base from an earlier run's results where they fit, but with --two-trees or --store, #7779;
+//     its set reads the base from an earlier run's results where they fit, but with --two-trees, --store or --computed,
+//     #7779;
 //     --baseline stores the head's runs for sx-fill adopt, capped: up to 256, none of copies' heap shards, #5829, nor
 //     of the runs tests/families/daily-runs.json names, #7282;
-//     every size with --full-sizes, or with --store without --capped, the daily full run; --store, a landing's or the
-//     daily run, queues at the queue's level landing unless --priority names another)
+//     every size with --full-sizes, or with --store without --capped; --store, a landing's, queues at the queue's
+//     level landing unless --priority names another;
+//     --github, landing-submit's: the head's capped store is made on GitHub's free runners where sx-fill landing takes
+//     it, and the area jobs, which run nothing, wait for it and compare it with the base's; else as without it;
+//     --computed, the daily full run, compares the base's full store with the head's, every size, and runs no area
+//     again: refused where either store is not complete; its set runs both trees, at the queue's level background
+//     unless --priority names another)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs submit main 9f3c2e1 --owner o4-i4321 --campaign i4321-replay --dry
 //   node tools/compiler-replay.mjs collect <prefix> --owner <owner> [--results <folder>] [--json <file>] [--full-sizes]
 //     [--replace <job>=<job>]...
@@ -25,7 +32,7 @@
 //   node tools/compiler-replay.mjs plan-checks <plan.json>...
 //     e.g. node tools/compiler-replay.mjs plan-checks /path/to/plan.json
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]...
-//     [--two-trees] …
+//     [--two-trees] [--no-checks] [--priority <level>] …
 //     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>]
@@ -61,8 +68,9 @@
 // A usage error prints its step's lines above, the `e.g.` line included.
 //
 // Sizes: a source named `…@<n>` runs only up to n = 256 (`tests/families/run.mjs`), except in `submit --full-sizes`,
-// `submit --baseline --store` without `--capped` (every size), and in a `rerun-shard` of a job that ran every size and
-// a `rerun-stalls` of a plan that did; `collect --full-sizes` refuses a part run short of them. A `submit --baseline`
+// `submit --baseline` with `--computed`, or with `--store` without `--capped` (every size), and in a `rerun-shard` of
+// a job that ran every size and a `rerun-stalls` of a plan that did; `collect --full-sizes` refuses a part run short
+// of them. A `submit --baseline`
 // otherwise, `landing-submit`'s too, runs capped (#5829): no case of copies' heap shards either, whose jobs it does not
 // queue, nor the runs `tests/families/daily-runs.json` leaves to the daily run (#7282), its head stored as a capped
 // store; `collect` names the cap and those runs in its first lines. Shards: `submit` shares
@@ -115,6 +123,7 @@ import { pathToFileURL } from "node:url";
 import { ROOT, Usage, usage } from "./compiler-replay/common.mjs";
 import { submit } from "./compiler-replay/submit.mjs";
 import { collect } from "./compiler-replay/collect.mjs";
+import { runShards } from "./compiler-replay/bundles.mjs";
 import { rerunShard, rerunStalls } from "./compiler-replay/reruns.mjs";
 import { aside, asideRun } from "./compiler-replay/aside.mjs";
 import { evidence } from "./compiler-replay/evidence.mjs";
@@ -132,8 +141,11 @@ const FLAGS = [
   "--two-trees",
   "--fill",
   "--store",
+  "--computed",
+  "--github",
   "--full-sizes",
   "--capped",
+  "--no-checks",
 ];
 
 function parse(step, argv) {
@@ -149,7 +161,8 @@ function parse(step, argv) {
       if (REPEATED.includes(argument))
         options[argument.slice(2)] = [...(options[argument.slice(2)] ?? []), value];
       else if (argument !== "--replace") options[argument.slice(2)] = value;
-      else if (/^[0-9a-f]{14}=[0-9a-f]{14}$/u.test(value)) options.replace.push(value.split("="));
+      else if (/^[0-9a-f]{14}(?:\/[\w-]+)?=[0-9a-f]{14}(?:\/[\w-]+)?$/u.test(value))
+        options.replace.push(value.split("="));
       else throw usage(step, `--replace takes <failed job>=<rerun job>, not ${value}`);
     } else positional.push(argument);
   }
@@ -170,6 +183,7 @@ async function planChecksStep({ positional }) {
 const STEPS = {
   submit,
   collect,
+  "run-shards": runShards,
   "rerun-shard": rerunShard,
   "rerun-stalls": rerunStalls,
   aside,

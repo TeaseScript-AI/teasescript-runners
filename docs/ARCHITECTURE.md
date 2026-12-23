@@ -23,7 +23,8 @@ ADR 0017 defines this dependency direction:
 TeaseScript scripts (.tease)
     ├── call public Platform Standard Library exports directly
     └── call optional Package libraries (.ts)
-            └── call public Platform Standard Library exports
+            ├── call public Platform Standard Library exports
+            └── call exports of other package libraries
 
 Public Platform Standard Library
     └── documented typed engine primitives
@@ -41,7 +42,7 @@ The engine owns canonical execution behavior: validation, identities, typed even
 
 The Standard Library owns reusable author-facing composition when that behavior can be built safely from core primitives. Candidate examples include chat-oriented `say` policy, visible timer presentation, friendly input helpers, retries, validation helpers, and standard UI conventions.
 
-Package libraries may import the public, capability-safe Standard Library surface. They should build on shared behavior rather than directly recreating every feature from low-level primitives. Package-library-to-package-library dependencies remain a separate open decision.
+Package libraries may import the public, capability-safe Standard Library surface. They should build on shared behavior rather than directly recreating every feature from low-level primitives. A package library may use another package library; how it names and resolves that one is still open (ADR 0017).
 
 Ordinary TypeScript execution may remain synchronous, but it may not suspend invisibly as resume state across a pending-action or checkpoint boundary; Playroom-local awaits inside the sandbox are not resume state. Resumable library behavior must be lowered into an explicit serializable plan or represented by an engine-managed serializable continuation.
 
@@ -115,7 +116,9 @@ snapshot for comparing two analyses of the same sources. Where each question is 
     `TypeCheckResult` that lowering consumes.
 
 - **The switch** (#5692, owner, 2026-12-05): the constraint backend replaced the legacy checker, which is removed. A
-  script it does not cover yet gets `TSC014` until the issue that opens its construct lands.
+  script it does not cover yet gets `TSC014` until the issue that opens its construct lands. A plan does not prove that
+  every form in the script is covered: some compile errors V30 asks for are not given yet, as open issues record
+  (among them those labelled `type-checker:phase-2`).
 
 ## Performance boundary
 

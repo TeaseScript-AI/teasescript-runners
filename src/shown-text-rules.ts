@@ -1,6 +1,7 @@
 /**
- * The values that `${...}` and `join()` show as text, and the messages for one they cannot show, which the type checker
- * and the runtime both give. A value is named by its kind (`VALUE_KINDS`), which both know alike.
+ * The values that `${...}` and `join()` show as text, and the messages for one they cannot show, by its kind
+ * (`VALUE_KINDS`). Only the runtime gives `interpolatedDictMessage`, `interpolationMessage`, `joinElementMessage` and
+ * a named list's `emptyInterpolatedListMessage`; the type checker and the runtime both give the others.
  */
 
 import { VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
@@ -22,9 +23,15 @@ export function interpolationMessage(kind: ValueKind): string {
   return `'\${...}' cannot show ${VALUE_KINDS[kind].description}. ${fix}`;
 }
 
-/** `${...}` of an empty list, from which it cannot select an element to show. */
-export const EMPTY_INTERPOLATED_LIST_MESSAGE =
-  "'${...}' shows one random element of a list, but this list is empty. Check its length first.";
+/** `${...}` of an empty list, written as `label` where it is a name such as `pets`: it has no element to show. */
+export function emptyInterpolatedListMessage(label: string | null): string {
+  return label === null
+    ? "'${...}' shows one random element of a list, but this list is empty. Check its length first."
+    : `'\${${label}}' shows one random element of a list, but '${label}' is empty. Check '${label}.length' first.`;
+}
+
+/** `${...}` of an empty list that has no name, such as `[]`. */
+export const EMPTY_INTERPOLATED_LIST_MESSAGE = emptyInterpolatedListMessage(null);
 
 /** `${...}` of a list with an element it cannot show, since it shows one element. */
 export const INTERPOLATED_LIST_MESSAGE =

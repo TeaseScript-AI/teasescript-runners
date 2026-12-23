@@ -1,29 +1,38 @@
 // The whole browser smoke of a commit over several queue jobs, and one line that says whether every scenario passed
 // (#7840), as one background command:
 //
-//   node tools/player-smoke/queue-smoke.mjs --owner O --campaign C [--parts N] COMMIT
+//   node tools/player-smoke/queue-smoke.mjs --owner O --campaign C [--parts N] [--for WHO] COMMIT
 //
 // queues N jobs (6 unless given), each `PLAYER_SMOKE_PART=i/N node tools/player-browser-smoke.mjs` in a checkout of
 // COMMIT, a pushed commit; waits for them; and judges what each played and how it ended (`smoke-parts.mjs`,
 // `partsVerdict`). Its last line is `player-browser-smoke: PASS …` or `FAIL …`, above it the reasons and the
-// results folder of each part that did not pass. Exit status: 0 for a pass; 1 for any other verdict or where the queue
-// takes no job; 2 for a usage error; 3 where the wait's bound ran out first, with the command that waits on:
+// results folder of each part that did not pass, with the command that queues it again. `--for` goes to `sx-job submit`,
+// whose help says who may use which value. It waits once, at most 50 minutes: the queue ends all waits of one command
+// after 55. Exit status: 0 for a pass; 1 for any other verdict or where the queue takes no job; 2 for a usage error; 3
+// where the wait ran out first: the jobs stay queued, and it prints the command that waits on, as a command of its own:
 //
 //   node tools/player-smoke/queue-smoke.mjs --owner O --campaign C --wait ID...
+//
+// A part that ran again counts by its last run: give that job's id after the others'. The verdict names the run before.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { PART_RECORD, partCommand, partsVerdict } from "./smoke-parts.mjs";
+import { lastRuns, PART_RECORD, partCommand, partsVerdict } from "./smoke-parts.mjs";
 
 const USAGE =
-  "usage: node tools/player-smoke/queue-smoke.mjs --owner O --campaign C [--parts N] COMMIT\n" +
+  "usage: node tools/player-smoke/queue-smoke.mjs --owner O --campaign C [--parts N] [--for WHO] COMMIT\n" +
   "       node tools/player-smoke/queue-smoke.mjs --owner O --campaign C --wait ID...\n";
 const SELF = "tools/player-smoke/queue-smoke.mjs";
 const WAIT = "50m";
+/** `sx-job wait`'s exit statuses for jobs that had not ended: its bound ran out, or the command's budget of waits. */
+const NOT_ENDED = [3, 4];
 
-/** `argv` read: `owner`, `campaign`, `parts` and either `commit` or the `ids` to wait on; null for a usage error. */
+/**
+ * `argv` read: `owner`, `campaign`, and either `commit` with `parts` and `who` (`--for`) or the `ids` to wait on; null
+ * for a usage error.
+ */
 export function readOptions(argv) {
   let parsed;
   try {
@@ -34,6 +43,7 @@ export function readOptions(argv) {
         owner: { type: "string" },
         campaign: { type: "string" },
         parts: { type: "string", default: "6" },
+        for: { type: "string" },
         wait: { type: "boolean", default: false },
       },
     });
@@ -41,21 +51,22 @@ export function readOptions(argv) {
     if (!error.code?.startsWith("ERR_PARSE_ARGS_")) throw error;
     return null;
   }
-  const { owner, campaign, parts, wait } = parsed.values;
+  const { owner, campaign, parts, wait, for: who } = parsed.values;
   const { positionals } = parsed;
-  if (!owner || !campaign || positionals.length === 0 || !/^[1-9]\d*$/u.test(parts)) return null;
+  if (!owner || !campaign || positionals.length === 0 || who === "") return null;
+  if (!/^[1-9]\d*$/u.test(parts)) return null;
   // An id alone, no path: a path could name an earlier attempt's folder or another campaign's job.
   if (wait)
-    return positionals.every((id) => /^[0-9a-f]{12,}$/u.test(id))
+    return who === undefined && positionals.every((id) => /^[0-9a-f]{12,}$/u.test(id))
       ? { owner, campaign, ids: positionals }
       : null;
   return positionals.length === 1
-    ? { owner, campaign, parts: Number(parts), commit: positionals[0] }
+    ? { owner, campaign, parts: Number(parts), who, commit: positionals[0] }
     : null;
 }
 
 /** `sx-job submit`'s arguments for the smoke of `commit` in `parts` parts. */
-export function submitArgs({ owner, campaign, parts, commit }) {
+export function submitArgs({ owner, campaign, parts, who, commit }) {
   return [
     "submit",
     "--shards",
@@ -66,6 +77,7 @@ export function submitArgs({ owner, campaign, parts, commit }) {
     campaign,
     "--name",
     "smoke-{i1}-of-{n}",
+    ...(who === undefined ? [] : ["--for", who]),
     "--checkout",
     commit,
     "--",
@@ -128,19 +140,28 @@ function main(argv) {
     }
     console.log(`player-browser-smoke: ${ids.length} parts queued: ${ids.join(" ")}`);
   }
+  const { owner, campaign } = options;
   const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], { stdio: "ignore" });
-  if (waited.status === 3) {
+  const folders = ids.map((id) => join(homedir(), "jobs/results", owner, campaign, id));
+  const jobs = folders.map(readJob);
+  // A failed job's own status can be 3 or 4 too; the queue gives a job its results only as it ends.
+  if (NOT_ENDED.includes(waited.status) && jobs.some(({ command }) => command === null)) {
     console.log(
-      `player-browser-smoke: NOT ENDED within ${WAIT}; to wait on: node ${SELF} --owner ${options.owner} --campaign ${options.campaign} --wait ${ids.join(" ")}`,
+      `player-browser-smoke: NOT ENDED within the wait (${WAIT}); the jobs stay queued; to wait on, in a new command: node ${SELF} --owner ${owner} --campaign ${campaign} --wait ${ids.join(" ")}`,
     );
     return 3;
   }
-  const folders = ids.map((id) =>
-    join(homedir(), "jobs/results", options.owner, options.campaign, id),
-  );
-  const { passed, faulty, lines } = partsVerdict(folders.map(readJob));
-  for (const index of faulty)
-    console.log(`player-browser-smoke: part ${index + 1}/${ids.length}: ${folders[index]}`);
+  const { last, again } = lastRuns(jobs);
+  const { passed, faulty, lines } = partsVerdict(last, again);
+  for (const index of faulty) {
+    const part = `part ${index + 1}/${last.length}`;
+    console.log(`player-browser-smoke: ${part}: ${folders[jobs.indexOf(last[index])]}`);
+    const { commit } = last[index];
+    if (commit)
+      console.log(
+        `player-browser-smoke: ${part} again, then --wait with its id last: sx-job submit --owner ${owner} --campaign ${campaign} --checkout ${commit} -- bash -c '${partCommand(index + 1, last.length)[2]}'`,
+      );
+  }
   for (const line of lines) console.log(`player-browser-smoke: ${line}`);
   return passed ? 0 : 1;
 }

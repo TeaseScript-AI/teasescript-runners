@@ -37,7 +37,7 @@ function isOtherwise(expression: Expression): expression is BinaryExpression {
 /**
  * Each chain of `otherwise` among `expressions`, its links from the inside out: a chain's root is an `otherwise` no other
  * `otherwise` holds as its left side without parentheses, and a part in parentheses is a value of its own, as in
- * `(a otherwise b) otherwise c` (the current checker's chain).
+ * `(a otherwise b) otherwise c`.
  */
 export function otherwiseChains(expressions: readonly Expression[]): BinaryExpression[][] {
   const inner = new Set<Expression>();
@@ -103,8 +103,7 @@ function plainText(expression: Expression): string | null {
 
 /**
  * An expression as code for a fix that shows it: literals, names, members, element reads, calls and operators; `null`
- * for another expression and for one longer than a message shows (60 characters, six levels), as the current checker
- * shows it.
+ * for another expression and for one longer than a message shows (60 characters, six levels).
  */
 // DEPTH: eight calls: one at each depth from 0 to 7, where a depth past 6 returns
 function codeText(expression: Expression, depth = 0): string | null {
@@ -187,7 +186,7 @@ function codeText(expression: Expression, depth = 0): string | null {
   return text !== null && text.length <= 60 ? text : null;
 }
 
-/** The sentence of the warning (the current checker's, V30 §18). */
+/** The sentence of the warning (V30 §18). */
 export function unusedFallbackMessage(
   rule: StaticRule & { readonly rule: "unused-fallback" },
 ): string {

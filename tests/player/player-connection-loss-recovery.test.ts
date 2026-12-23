@@ -225,6 +225,8 @@ interface RecoveryHost {
   /** The host's Start of `create` (`PlayerSessionStart`), shown on the start page. */
   prepare(create: PlanStart): void;
   activate(): Promise<void>;
+  /** Observes the time elapsed; `null` when there was no observation. */
+  observe(): Promise<PlayerSession | null>;
   toStartPage(): Promise<void>;
   exportSession(): Promise<{ readonly transfer: SessionTransfer }>;
   readTransfer(input: {
@@ -651,6 +653,7 @@ const RERUN = rerunRegistry({
   "an earlier click's exit beside a later click's connection": TOPOLOGIES,
   "a lost answer": TOPOLOGIES,
   "a line said again after the restart": TOPOLOGIES,
+  "an observation unanswered at the loss": TOPOLOGIES,
   "a loss after the session moved on": TOPOLOGIES,
   "a restart that cannot open": TOPOLOGIES,
   "a restart lost after its restore": TOPOLOGIES,
@@ -2351,6 +2354,31 @@ RERUN.rows(
     assert.deepEqual(restartRows(player), [
       "restarted: The Playroom restarted 2 times after an error.",
     ]);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "an observation unanswered at the loss",
+  "a restart after a loss with the clock's observation unanswered lets the script's timer go on",
+  async (context, topology, end) => {
+    const { connections, player, kept } = await page(context, topology, {
+      script:
+        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice "Go"\nexit',
+    });
+    await player.activate();
+    await keptAtTheQuestion(player, kept);
+    connections.first.hold("observeTime");
+    const observed = player.observe();
+    await connections.first.held();
+    await restarted(player, connections);
+    connections.first.release();
+    assert.equal(await observed, null, "the lost session's observation");
+    await until(
+      () => JSON.stringify(player.session.value?.transcriptEntries).includes("tick"),
+      "the timer after the restart",
+      "host",
+    );
     return end();
   },
 );

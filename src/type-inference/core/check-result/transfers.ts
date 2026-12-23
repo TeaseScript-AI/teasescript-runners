@@ -8,7 +8,7 @@ import { type Declaration, type SliceIndex, type Transfer, transferAt } from "./
 export interface TransferTarget {
   /** A parameter, or the function's result as its name and written result type; `undefined` for an argument no parameter takes. */
   readonly declaration: Declaration | undefined;
-  /** `parameter 'x' of 'f'`, or `the result of 'f'`, as today's checker labels the same place. */
+  /** `parameter 'x' of 'f'`, or `the result of 'f'`. */
   readonly label: string;
   /** A parameter's function and the parameter itself (#2768 step 3b, row 2). */
   readonly fn?: FunctionDeclaration | undefined;

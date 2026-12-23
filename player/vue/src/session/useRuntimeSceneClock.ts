@@ -207,11 +207,13 @@ export function useRuntimeSceneClock(
   let generation = 0;
   let nextTask: MessagePort | null = null;
   let disposed = false;
-  // The latest observation admitted (`observing`) and not yet settled: the session it observes, and whether its section
-  // has reached its turn. Its release, by itself alone, reconciles the wake (`observing`'s `finally`).
-  let requested: { readonly id: string; phase: "waiting" | "sent" } | null = null;
-  // A session the host refused as stopped or lost, which no automatic observation or wake asks for any more.
-  let unavailable: string | null = null;
+  // The latest observation admitted (`observing`) and not yet settled: the lineage of the session it observes, and
+  // whether its section has reached its turn. Its release, by itself alone, reconciles the wake (`observing`'s
+  // `finally`).
+  let requested: { readonly lineage: object; phase: "waiting" | "sent" } | null = null;
+  // The lineage of a session the host refused as stopped or lost, which no automatic observation or wake asks for any
+  // more. Not its ID: a fresh host gives the session restored in its place the same one (#8141).
+  let unavailable: object | null = null;
   // P: the basis an automatic observation's retry carried when the host refused both its sends on it, with that host (a
   // fresh host issues the same ids). While the stored basis equals it, no automatic observation is sent (two sends at
   // most); a newer shown publication (`scheduleWakeUp`) or an opportunity with a newer basis resumes them. One
@@ -236,7 +238,7 @@ export function useRuntimeSceneClock(
    */
   function admits(kind: "opportunity" | "barrier"): boolean {
     const own = requested;
-    if (own === null || own.id !== session.value?.id) return true;
+    if (own === null || own.lineage !== session.value?.lineage) return true;
     return kind === "barrier" && (own.phase !== "waiting" || pending !== null);
   }
 
@@ -278,7 +280,7 @@ export function useRuntimeSceneClock(
     !disposed &&
     pending === own &&
     own.generation === generation &&
-    session.value?.id === own.session.id;
+    session.value?.lineage === own.session.lineage;
 
   /** The session `shown` is, when it still owns the UI: the newest publication shown of its lineage, else `null`. */
   function owned(shown: PlayerSession): PlayerSession | null {
@@ -339,9 +341,9 @@ export function useRuntimeSceneClock(
     report: ((error: unknown) => void) | null = null,
   ): Promise<PlayerSession | null> {
     const shown = session.value;
-    if (!shown || disposed || unavailable === shown.id) return null;
+    if (!shown || disposed || unavailable === shown.lineage) return null;
     if (paused.value) return shown;
-    const admitted: NonNullable<typeof requested> = { id: shown.id, phase: "waiting" };
+    const admitted: NonNullable<typeof requested> = { lineage: shown.lineage, phase: "waiting" };
     requested = admitted;
     // The basis the refused retry carried, when the host refused both sends.
     let refusedBasis: number | null = null;
@@ -375,7 +377,7 @@ export function useRuntimeSceneClock(
         });
       } catch (error) {
         if (endsQuietly(error)) {
-          if (owned(shown) !== null) unavailable = shown.id;
+          if (owned(shown) !== null) unavailable = shown.lineage;
           return null;
         }
         // The run that asked stops while its session shows, also once a later observation or a pause retired this one:
@@ -410,7 +412,7 @@ export function useRuntimeSceneClock(
             id: shown.id,
             revision: refusedBasis,
           };
-        if (admitted.id === session.value?.id) scheduleWakeUp(session.value);
+        if (admitted.lineage === session.value?.lineage) scheduleWakeUp(session.value);
       }
     }
   }
@@ -534,8 +536,8 @@ export function useRuntimeSceneClock(
    */
   function catchUp() {
     const shown = session.value;
-    if (!shown || paused.value || disposed || unavailable === shown.id || !admits("opportunity"))
-      return;
+    if (!shown || paused.value || disposed) return;
+    if (unavailable === shown.lineage || !admits("opportunity")) return;
     if (pending !== null) {
       if (copies()) return void step(pending);
       // Debug started meanwhile: Debug follows every observation as it happens.
@@ -614,9 +616,10 @@ export function useRuntimeSceneClock(
     if (disposed) return;
     // A catch-up belongs to its session and runs only while nothing holds; any other publication leaves it to notice
     // whether the session was used meanwhile.
-    if (pending !== null && (paused.value || pending.session.id !== current?.id)) cancel();
-    if (unavailable !== null && unavailable !== current?.id) unavailable = null;
-    if (!current || unavailable === current.id) return;
+    if (pending !== null && (paused.value || pending.session.lineage !== current?.lineage))
+      cancel();
+    if (unavailable !== null && unavailable !== current?.lineage) unavailable = null;
+    if (!current || unavailable === current.lineage) return;
     const now = performance.now();
     estimate(sceneTimeMs(current, now), now);
     if (paused.value || pending !== null) return;

@@ -226,7 +226,7 @@ export const LIST_METHODS = byName({
     result: "element",
     decides: "default",
     summary:
-      "Gives the element at index, or the default when the list has no such position: an index that is negative, past the end, or not a whole number. The default may be of any type, and is evaluated only when it is used.",
+      "Gives the element at index, or the default when the index is negative or past the end. The default has the type of the list's elements or is null, or is another value where a written type allows it, and is evaluated only when it is used.",
   },
   join: {
     name: "join",
@@ -371,7 +371,7 @@ function setHasNo(name: string): string {
 /** What `sort()` orders, as the runtime's check and the analysis state it. */
 export const SORT_RULE = "sort() sorts numbers, text, durations, angles, or date and time values";
 
-/** Why a list or set of `kind` has no method `name`, from the compiler and the runtime (`TSR016`). */
+/** Why a list or set of `kind` has no method `name`: the runtime's error (`TSR016`). */
 export function missingListMethodMessage(kind: ListKind, name: string): string {
   const method = listMethod(name);
   if (kind === "set" && method?.notOnSet !== undefined) return method.notOnSet;
@@ -379,8 +379,8 @@ export function missingListMethodMessage(kind: ListKind, name: string): string {
 }
 
 /**
- * Why `name` cannot take `count`, a number, as the elements to take, or `undefined` when it can: a compile error when the
- * compiler can see it, and otherwise the same error (`TSV043`) at runtime.
+ * Why `name` cannot take `count`, a number, as the elements to take, or `undefined` when it can: the runtime's error
+ * (`TSV043`).
  */
 export function countProblem(name: string, count: number): string | undefined {
   return Number.isInteger(count) && count >= 0
@@ -390,7 +390,7 @@ export function countProblem(name: string, count: number): string | undefined {
 
 /**
  * Why an argument of the method `name` does not fit its parameter of `kind`, for a value described as `given`, which is
- * a `set`, a `range`, or another value: from the compiler and the runtime (`TSV043`).
+ * a `set`, a `range`, or another value: the runtime's error (`TSV043`); the type checker words its own.
  */
 export function listArgumentMessage(
   name: string,
@@ -512,7 +512,7 @@ export function listProperty(name: string): ListProperty | undefined {
   return isListProperty(name) ? LIST_PROPERTIES[name] : undefined;
 }
 
-/** Why a list or set of `kind` has no property `name`, from the compiler and the runtime (`TSR017`). */
+/** Why a list or set of `kind` has no property `name`: the runtime's error (`TSR017`); the checker words its own. */
 export function missingListPropertyMessage(kind: ListKind, name: string): string {
   const names = Object.keys(LIST_PROPERTIES);
   return `${kind === "list" ? "Lists" : "Sets"} have no property '${name}'. Use ${names.slice(0, -1).join(", ")}, or ${names.at(-1)}.`;

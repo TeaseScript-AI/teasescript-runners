@@ -246,9 +246,10 @@ designed for touch and for mouse and keyboard, and a design shows both (owner, 2
 
 **A tap is meant** (owner, 2026-12-21): "Ga ervan uit dat wanneer iemand op het scherm tikt, de bedoeling is dat die op
 het scherm tikt." ("Assume that when someone taps the screen, they meant to tap the screen.") He said it of a guard
-against a quick second tap, which lands but solved a problem nobody had. So a guard against a person's own input is
-built for a fault a person has met, not for one that can only be constructed (the runtime and Playroom coordinator's
-reading of his intent in [Filling builder places](../ORCHESTRATION.md#filling-builder-places)).
+against a quick second tap, which solved a problem nobody had; it made a button that returns at every beat impossible
+to press, and went out again (owner, 2026-12-23, #8027). So a guard against a person's own input is built for a fault a
+person has met, not for one that can only be constructed (the runtime and Playroom coordinator's reading of his intent
+in [Filling builder places](../ORCHESTRATION.md#filling-builder-places)).
 
 Detect features, not browsers, with `@supports` or an API check, and handle a refusal, a denial or a cancel: offer
 native Share and keep a copyable link; offer fullscreen with an exit and keep normal use if the request fails. When a
@@ -548,7 +549,8 @@ the coordinators change them where another way serves it better (owner, 2026-12-
 - A prototype is brought up to date just before he looks, its note names the `main` it stands on, and it is sent the
   moment it is ready.
 - A small touch, such as a word, a colour or a rounding, lands with one picture of before and one of after for each
-  screen it alters, on a phone or a desktop, whichever shows it; no full set.
+  screen it alters, on a phone or a desktop, whichever shows it; no full set. On a screen he approved he sees that
+  picture before it lands (owner, 2026-12-23).
 
 On a surface with an approved design, start from it and reuse its patterns and components, as the
 [Playroom's approved screens](PLAYROOM-UI.md#follow-the-approved-playroom-screens) say.

@@ -9,6 +9,7 @@ import {
   clickLabelled,
   navigate,
   removeInitScript,
+  setViewport,
   solidPng,
   value,
   waitFor,
@@ -74,12 +75,7 @@ async function swaps(cdp, origin, scripts, trace) {
   const installed = [];
   for (const script of scripts) installed.push(await addInitScript(cdp, script));
   try {
-    await cdp.call("Emulation.setDeviceMetricsOverride", {
-      width: 393,
-      height: 851,
-      deviceScaleFactor: 1,
-      mobile: true,
-    });
+    await setViewport(cdp, 393, 851);
     await navigate(cdp, `${origin}/player/?package=page-timed`);
     await waitFor(
       cdp,

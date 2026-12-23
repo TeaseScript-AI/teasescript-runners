@@ -3,7 +3,7 @@ import { solveForward } from "./dataflow.js";
 import { producedTemporaryIds } from "./instruction-stream-analyses/instruction-facts.js";
 import type { Instruction, InstructionPlan } from "./model.js";
 import { EMPTY, type StoredSet, StoredTemporaries, temporaryRuns } from "./temporary-runs.js";
-import { instructionKilledTemporaries, requiredInstructionTemporaries } from "./temporary-uses.js";
+import { instructionKilledTemporaries } from "./temporary-uses.js";
 import { recordValidationTestWork } from "../validation-testing.js";
 
 /** A read of a temporary that some path from the start of its region reaches with the temporary unset. */
@@ -18,22 +18,9 @@ export interface UnsetTemporaryRead {
 }
 
 /**
- * Every read of a temporary that some path reaches without a store, in plan order (instruction, then temporary).
- *
- * A path starts empty at every file's start and entry and every function's and block's entry, called or not
- * (`functions.ts` and `timer-handlers.ts` give each call and block a frame of its own); a `goto` or a file transfer
- * leaves every temporary unset (`transfers.ts`); a user call's result is stored on its return, and a file call's return
- * gives back the caller's temporaries. A wait and a block that interrupts it keep the waiting frame's temporaries. A
- * `continue` of a `repeat` or `for` loop does not read its expression again; any other way into its loopStart does,
- * as `requiredInstructionTemporaries` states. Every branch counts as taken.
- *
- * It does not check, and depends on: that the plan validates; and that every loop control names its innermost loop.
- * The second is needed for exactness only: a control that names an outer loop faults when it runs (`loops.ts`), and the
- * analysis follows its edge all the same, which can add reports on that path and hides none.
- *
- * Work is linear in the plan's instructions, reads and writes, plus, at each straight run's every visit, a logarithmic
- * step per temporary that run sets or clears and some other run reads before storing it; it does not depend on the
- * plan's `temporaryCount`.
+ * Every read of a temporary that some path along `temporaryRuns`' ways reaches without a store, in plan order
+ * (instruction, then temporary), every branch counted as taken. It depends on a plan that validates; a loop control
+ * that does not name its innermost loop, which faults when it runs, can add reports and hides none.
  */
 export function unsetTemporaryReads(
   plan: InstructionPlan,
@@ -41,7 +28,10 @@ export function unsetTemporaryReads(
 ): readonly UnsetTemporaryRead[] {
   const instructions = plan.instructions;
   const count = instructions.length;
-  const { instructionOf, ways, seeds, runOf, runStarts, runCount } = temporaryRuns(plan, flow);
+  const { instructionOf, readsOf, ways, seeds, runOf, runStarts, runCount } = temporaryRuns(
+    plan,
+    flow,
+  );
   // A run of instructions ends where the next run starts; the re-entries, after them all, are a node each.
   const runEnd = (run: number): number =>
     runStarts[run]! >= count ? runStarts[run]! + 1 : Math.min(runStarts[run + 1] ?? count, count);
@@ -84,8 +74,7 @@ export function unsetTemporaryReads(
     for (let node = runStarts[run]!, end = runEnd(run); node < end; node += 1) {
       const at = instructionOf(node);
       const instruction = instructions[at]!;
-      const active = node >= count && instruction.kind === "loopStart" ? instruction.loopId : null;
-      for (const temporaryId of requiredInstructionTemporaries(instruction, active)) {
+      for (const temporaryId of readsOf(node)) {
         readsChecked += 1;
         const read = slot(temporaryId);
         if (markedBy[read] !== run) exposed.push(run, at, read);

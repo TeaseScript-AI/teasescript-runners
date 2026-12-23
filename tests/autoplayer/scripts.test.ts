@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { playScript } from "../../autoplayer/play.js";
+import type { Report } from "../../autoplayer/report.js";
+import { LIMITS } from "../../autoplayer/world.js";
 
-// The planning document's own examples (docs/planning/AUTOPLAYER.md), each played for a set number of steps.
+// Small examples, among them the planning document's own (docs/planning/AUTOPLAYER.md), each played for a set number of
+// steps.
 
 const cache = mkdtempSync(join(tmpdir(), "autoplayer-"));
 after(() => rmSync(cache, { recursive: true }));
@@ -47,4 +50,229 @@ test("says which code it did not reach, and calls nothing unreachable that ran",
   const { unreached, contradictions } = await play("out-of-reach", 500);
   assert.deepEqual(unreached, ["main.tease:4", "main.tease:5"]);
   assert.equal(contradictions, 0);
+});
+
+test("says how much code lies behind a crash no session gets past", async () => {
+  const { findings, unreached } = await play("empty-shelf", 200);
+  assert.deepEqual(unreached, ["main.tease:5", "main.tease:6"]);
+  assert.deepEqual(
+    findings.map(({ kind, at, behind }) => [kind, at, behind > 0]),
+    [["crash", "main.tease:4", true]],
+  );
+});
+
+test("gets eleven of twelve guesses right by looking before it answers", async () => {
+  assert.equal((await play("quiz", 5_000)).percent, 100);
+});
+
+test("knows what a small random range and a key built from it leave closed", async () => {
+  const { percent, percentOfAll, contradictions } = await play("three-rooms", 300);
+  assert.deepEqual([percent, percentOfAll < 100, contradictions], [100, true, 0]);
+});
+
+test("plays the same through playOn as wait by wait, over a resumed sound and a stored file", async () => {
+  const played = async (name: string, playOn: boolean) => {
+    LIMITS.playOn = playOn;
+    const { percent, sessions, ends, findings, longestSessionHours } = await play(name, 300);
+    return { percent, sessions, ends, findings, longestSessionHours };
+  };
+  for (const name of ["resumed-tune", "stored-file"]) {
+    const through = await played(name, true);
+    assert.deepEqual(through, await played(name, false), name);
+    assert.deepEqual([through.findings, through.ends > 0], [[], true], name);
+  }
+  LIMITS.playOn = true;
+});
+
+/** Plays `source` as the script `door`, first what the report `from` found, and gives the report. */
+async function playChanged(source: string, steps: number, from?: Report): Promise<Report> {
+  const folder = mkdtempSync(join(cache, "door-"));
+  mkdirSync(join(folder, "earlier"));
+  if (from !== undefined) writeFileSync(join(folder, "earlier", "door.json"), JSON.stringify(from));
+  writeFileSync(join(folder, "door.tease"), source);
+  const options = { seconds: 30, steps, seed: 1, patience: 20_000, off: new Set<string>() };
+  return playScript(join(folder, "door.tease"), cache, options, [join(folder, "earlier")]);
+}
+
+const corner = `let level = askInteger("Choose a level from 1 to 10.")
+say "Stand in the corner."
+timer level * 4 min
+say "You may sit down."
+exit
+`;
+/** What a report found, with whether only an earlier way led there, and what it holds of earlier finds besides. */
+const shown = ({ findings, earlier }: Report) => [
+  ...findings.map(({ kind, at, seen, earlier: known }) => [kind, at, known === true && seen === 0]),
+  ...earlier.map(({ kind, state }) => [kind, state]),
+];
+
+test("meets earlier finds again without a search, where lines moved or a question came or went", async () => {
+  const pose = 'let pose = askChoice "Stand", "Kneel"\n';
+  const first = await playChanged(pose + corner, 1_000);
+  assert.deepEqual(first.findings.map(({ kind }) => kind).sort(), ["crash", "crash", "long"]);
+  for (const [changed, line] of [
+    [pose + corner, 4],
+    [`\n\n${pose}${corner}`, 6],
+    [corner, 3],
+    [`${pose}let light = askChoice "On", "Off"\n${corner}`, 5],
+  ] as const)
+    assert.deepEqual(
+      shown(await playChanged(changed, 0, first)),
+      [
+        ["crash", `main.tease:${line}`, true],
+        ["crash", `main.tease:${line}`, true],
+        ["long", null, true],
+      ],
+      changed,
+    );
+});
+
+test("says that a mended find is gone, keeps it, and meets it when it is back", async () => {
+  const first = await playChanged(corner, 500);
+  const mended = await playChanged(corner.replace("level * 4 min", "4 min"), 500, first);
+  assert.deepEqual(shown(mended), [
+    ["crash", "gone"],
+    ["crash", "gone"],
+    ["long", "gone"],
+  ]);
+  assert.equal(shown(await playChanged(corner, 0, mended)).length, 3);
+});
+
+const door = `function key(most): integer {
+  return randomInteger(1..=most)
+}
+let go = askChoice "Open", "Leave"
+let die = randomInteger(1..=6)
+if go == "Leave" {
+  let code = askInteger("The code?")
+  say "\${code}"
+}
+if go == "Open" and die == 6 {
+  timer (0 - die) * 1 s
+}
+let bonus = randomInteger(1..=100)
+let next = askChoice "On", "Off"
+say "\${bonus} \${next}"
+exit
+`;
+
+test("never calls a find gone while an answer or a draw it does not know can still lead there", async () => {
+  const first = await playChanged(door, 2_000);
+  assert.deepEqual(shown(first), [["crash", "main.tease:11", false]]);
+  const locked = (value: string) =>
+    door.replace(/  (timer .*)/u, `  let guess = ${value}\n  if guess == 42 {\n    $1\n  }`);
+  /** The script with the line `from` moved before the branch that crashes, which asks for 42 there too. */
+  const moved = (from: RegExp, name: string) =>
+    door
+      .replace(from, "")
+      .replace('if go == "Open"', `${from.exec(door)![1]}\nif ${name} == 42 and go == "Open"`);
+  for (const changed of [
+    locked('askInteger("The code?")'),
+    locked("randomInteger(1..=100)"),
+    locked("key(100)"),
+    // The same line runs before without a crash, and a reworded line stands further on.
+    door.replace(
+      /  (timer .*)/u,
+      `  for turn in 0..=1 {\n    let size = turn * (0 - die)\n    timer size * 1 s\n    let guess = key(100)\n  }`,
+    ),
+    moved(/(let bonus .*)\n/u, "bonus"),
+    moved(/if go == "Leave" \{\n  (let code .*)\n.*\n\}\n/u, "code"),
+  ]) {
+    // A guess may be right, and then the find shows.
+    const later = await playChanged(changed, 0, first);
+    assert.equal(shown(later).length, 1, changed);
+    assert.ok(!shown(later).flat().includes("gone"), changed);
+  }
+});
+
+test("gives the last answer again where a script now asks for it more often", async () => {
+  const pin = (times: number, wait = "(0 - pin) * 1 s") => `let pin = 0
+repeat ${times} {
+  pin = askInteger("Enter 7.")
+  if pin != 7 {
+    exit
+  }
+}
+timer ${wait}
+exit
+`;
+  const first = await playChanged(pin(1), 500);
+  assert.deepEqual(shown(await playChanged(pin(3), 0, first)), [["crash", "main.tease:8", true]]);
+  assert.deepEqual(shown(await playChanged(pin(50), 0, first)), [["crash", "unsure"]]);
+  assert.deepEqual(shown(await playChanged(pin(3, "1 s"), 0, first)), [["crash", "gone"]]);
+});
+
+test("calls a mended find gone though the script goes on with questions and draws", async () => {
+  const menu = `while true {
+  let go = askChoice "Open", "Leave"
+  if go == "Leave" {
+    exit
+  }
+  let size = randomInteger(0..=1)
+  timer (0 - size) * 1 s
+}
+`;
+  for (const script of [door, menu]) {
+    const first = await playChanged(script, 2_000);
+    assert.equal(first.findings.length, 1);
+    for (const line of ["timer 1 s", "// No timer."]) {
+      const mended = script
+        .replace(/timer .*/u, line)
+        .replace("let bonus", "let extra = randomInteger(1..=9)\nlet bonus");
+      assert.deepEqual(shown(await playChanged(mended, 0, first)), [["crash", "gone"]], mended);
+    }
+  }
+  const guarded = door.replace(/  (timer .*)/u, "  if die < 6 {\n    $1\n  }");
+  const gone = await playChanged(guarded, 0, await playChanged(door, 2_000));
+  assert.deepEqual(shown(gone), [["crash", "gone"]]);
+});
+
+test("gives an earlier way its luck back, also where the script draws more than it did", async () => {
+  const script = (more: string) => `${more}let go = askChoice "Go on", "Leave"
+${more}let dice = randomInteger(1..=1000)
+if dice == 1000 {
+  timer (0 - dice) * 1 s
+}
+exit
+`;
+  const first = await playChanged(script(""), 500);
+  assert.deepEqual(shown(first), [["crash", "main.tease:4", false]]);
+  const drawn = script("let other = randomInteger(1..=50)\n").replace("let other", "let another");
+  assert.deepEqual(shown(await playChanged(drawn, 0, first)), [["crash", "main.tease:6", true]]);
+});
+
+test("keeps an earlier way's luck where a question among its draws comes or goes", async () => {
+  const script = (first: string, last = "") => `let one = randomInteger(1..=6)
+${first}let two = randomInteger(1..=6)
+let go = askChoice "Go on", "Leave"
+${last}let three = randomInteger(1..=6)
+if one + two + three == 18 {
+  timer (0 - three) * 1 s
+}
+exit
+`;
+  const asks = `let ready = askChoice "Ready", "Not yet"\n`;
+  const found = (at: number) => [["crash", `main.tease:${at}`, true]];
+  const long = await playChanged(script(asks), 6_000);
+  assert.deepEqual(shown(long), [["crash", "main.tease:7", false]]);
+  assert.deepEqual(shown(await playChanged(script(""), 0, long)), found(6));
+  const short = await playChanged(script(""), 0, long);
+  assert.deepEqual(shown(await playChanged(script(asks), 0, short)), found(7));
+  assert.deepEqual(shown(await playChanged(script("", asks), 0, short)), found(7));
+});
+
+test("is unsure of a find whose way now needs an answer it does not know", async () => {
+  const first = await playChanged(corner, 500);
+  const locked = `let code = askInteger("The code?")
+if code * code != 1369 {
+  exit
+}
+${corner}`;
+  const reworded = corner.replace("level from", "level, from").replace("level * 4 min", "4 min");
+  for (const changed of [locked, reworded])
+    assert.deepEqual(shown(await playChanged(changed, 0, first)), [
+      ["crash", "unsure"],
+      ["crash", "unsure"],
+      ["long", "unsure"],
+    ]);
 });

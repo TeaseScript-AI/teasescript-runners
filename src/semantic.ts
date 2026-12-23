@@ -21,6 +21,7 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
+import { choiceTookDefaultFix } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -54,6 +55,7 @@ import {
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
 import { changesElements, reordersList } from "./list-methods.js";
+import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
@@ -86,6 +88,12 @@ import {
   validateTransferTarget,
   type TargetFiles,
 } from "./semantic/transfers.js";
+import {
+  assignmentQuestion,
+  functionQuestion,
+  speakerQuestion,
+  variableQuestion,
+} from "./semantic/unknown-names.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -543,6 +551,18 @@ export class SemanticValidator {
 
   /** The labels of the file, which stand only in its outer scope. */
   readonly labels = new Set<string>();
+
+  #labelNames: NameIndex | null = null;
+
+  get labelNames(): NameIndex {
+    return (this.#labelNames ??= new NameIndex(this.labels));
+  }
+
+  /** Whether a declaration of a global or speaker is checked: questions there offer only host and project variables. */
+  get #inSessionDeclaration(): boolean {
+    const kind = this.#statement?.kind;
+    return kind === "globalStatement" || kind === "speakerDeclaration";
+  }
 
   #handlerOwner: "timer" | "media" | "button" = "timer";
 
@@ -1071,7 +1091,7 @@ export class SemanticValidator {
         if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.`,
+            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1221,7 +1241,11 @@ export class SemanticValidator {
             const renamed = RENAMED_VALUES.get(expression.name);
             this.report(
               semanticCode.unknownVariable,
-              `Unknown variable '${expression.name}'.${renamed === undefined ? "" : ` Use '${renamed}'.`}`,
+              `Unknown variable '${expression.name}'.${
+                renamed === undefined
+                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration)
+                  : ` Use '${renamed}'.`
+              }`,
               expression.span,
             );
           }
@@ -1290,7 +1314,8 @@ export class SemanticValidator {
             missingDefaultMessage(
               `load(${key === undefined ? "key" : JSON.stringify(key)}, default: value)`,
               "for a key that has not been saved",
-              "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
+              choiceTookDefaultFix(expression.key) ??
+                "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
             ),
             expression.span,
             true,
@@ -1428,7 +1453,9 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : "";
+                  : this.#inSessionDeclaration
+                    ? ""
+                    : functionQuestion(name, scope, this.#builtins);
             this.report(
               semanticCode.unknownFunction,
               `Unknown function '${name}'.${hint}`,
@@ -1724,7 +1751,11 @@ export class SemanticValidator {
 
   #validateSpeakerReference(name: string, span: SourceSpan, scope: SemanticScope): boolean {
     if (scope.resolve(name)?.kind === "speaker") return true;
-    this.report(semanticCode.unknownSpeaker, `Unknown speaker '${name}'.`, span);
+    this.report(
+      semanticCode.unknownSpeaker,
+      `Unknown speaker '${name}'.${speakerQuestion(name, scope)}`,
+      span,
+    );
     return false;
   }
 

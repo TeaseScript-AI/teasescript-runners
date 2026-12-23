@@ -58,7 +58,9 @@ export interface StartPlaygroundServerOptions extends PlaygroundServerOptions {
   readonly https?: boolean;
   /**
    * A port for the host's parent page of the hosted Playroom (`PARENT_PORT`, `parent-host.ts`): at `/?package=<id>` it
-   * frames that package's Playroom of this server and keeps its data. Without it, there is no parent page.
+   * frames that package's Playroom of this server and keeps its data, and a tab that opens the Playroom's own address
+   * for a package is sent there. A root of packages has one at the port after `port` when none is named; without such a
+   * root there is none unless it is named.
    */
   readonly parentPort?: number;
 }
@@ -128,7 +130,10 @@ export async function startPlaygroundServer(
     ...(packagesRoot === undefined ? {} : { packagesRoot }),
   });
   const https = options.https ?? process.argv.includes("--https");
-  const parentPort = options.parentPort ?? environmentPort(process.env.PARENT_PORT);
+  const parentPort =
+    options.parentPort ??
+    environmentPort(process.env.PARENT_PORT) ??
+    (packagesRoot === undefined ? undefined : port + 1);
   // An origin names its port, so the parent's may not be one the system picks (PORT's own check refuses 0).
   if (
     parentPort !== undefined &&
@@ -159,7 +164,9 @@ export async function startPlaygroundServer(
     // A parent that cannot listen leaves no playground listening.
     await listen(parent, parentPort).catch((error: unknown) => {
       server.close();
-      throw error;
+      throw new Error(`The hallway cannot use port ${parentPort}; name another with PARENT_PORT.`, {
+        cause: error,
+      });
     });
     server.once("close", () => parent.close());
   }
@@ -180,7 +187,7 @@ export async function startPlaygroundServer(
   }
   if (packagesRoot !== undefined) {
     process.stdout.write(
-      `Development packages: ${resolve(packagesRoot)} (open one with ?package=<folder name>)\n`,
+      `Development packages: ${resolve(packagesRoot)} (open one with /player/?package=<folder name>)\n`,
     );
   }
   return server;

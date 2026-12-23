@@ -7,16 +7,10 @@
  * Each compared state is read in the page, in one evaluate, once the view settled; the waits between the moves read a
  * predicate there.
  */
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { findChromium } from "../../find-chromium.mjs";
-import { recordingStops, withCleanup } from "../stop-record.mjs";
+import { POINTERS, withMachine } from "../machine.mjs";
 import {
   addInitScript,
   clickLabelled,
-  connectCdp,
   delay,
   evaluate,
   focusSeen,
@@ -28,14 +22,10 @@ import {
   pressEnter,
   pressSpace,
   removeInitScript,
-  reservePort,
   setViewport,
   touchTapOn,
   typeInto,
   waitFor,
-  terminateBrowser,
-  waitForBrowserClose,
-  waitForTarget,
 } from "../driver.mjs";
 
 const KEYS = `window.__keys = {
@@ -386,68 +376,17 @@ async function focusedRowKept(cdp, origin) {
   expect(next.next, "Tab from that link reaches the element after it", next);
 }
 
-// Blink's pointer and hover types (bit sets: pointer none 1, coarse 2, fine 4; hover none 1, hover 2), which the media
-// queries read. The smoke's own browser has none of them, so its composer has default focus only after a key.
-export const POINTERS = {
-  mouse: "primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
-  touch: "primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2",
-  // Firefox for Android on a Pixel 4a: a touch-only phone whose fingerprint reader counts as hovering (#6793).
-  touchWithHover:
-    "primaryHoverType=1,availableHoverTypes=3,primaryPointerType=2,availablePointerTypes=2",
-};
+export { POINTERS };
 
 /** A browser with `pointers`, one of `POINTERS`; `run` gets its DevTools connection. */
-export async function withPointers(pointers, run) {
-  const chromium = await findChromium();
-  if (chromium === null) throw new Error("Keyboard: no Chromium executable");
-  const port = await reservePort();
-  const profile = await mkdtemp(join(tmpdir(), "teasescript-keyboard-"));
-  const browser = spawn(chromium, [
-    "--headless=new",
-    "--no-sandbox",
-    "--disable-gpu",
-    "--disable-dev-shm-usage",
-    `--blink-settings=${pointers}`,
-    `--remote-debugging-port=${port}`,
-    "--remote-allow-origins=*",
-    `--user-data-dir=${profile}`,
-    "about:blank",
-  ]);
-  const closed = waitForBrowserClose(browser);
-  await withCleanup(
-    async () => {
-      const cdp = await connectCdp((await waitForTarget(port)).webSocketDebuggerUrl);
-      try {
-        await cdp.call("Page.enable");
-        await cdp.call("Runtime.enable");
-        await recordingStops(cdp, "pointers-browser", () => run(cdp));
-      } finally {
-        cdp.close();
-      }
-    },
-    async () => {
-      try {
-        await terminateBrowser(browser, closed);
-      } finally {
-        await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-      }
-    },
-  );
-}
+export const withPointers = (pointers, run) => withMachine({ pointers }, run);
 
-export async function keyboardScenario(origin) {
-  await withPointers(POINTERS.mouse, async (cdp) => {
-    await setViewport(cdp, 1280, 800);
-    expect(
-      await evaluate(cdp, "return matchMedia('(any-hover: hover)').matches;"),
-      "the browser has a hovering pointer",
-      {},
-    );
-    await scrollKeys(cdp, origin);
-    await buttonKeys(cdp, origin);
-    await blockedLinkFocus(cdp, origin);
-    await focusedRowKept(cdp, origin);
-  });
+export async function keyboardScenario(cdp, origin) {
+  await setViewport(cdp, 1280, 800);
+  await scrollKeys(cdp, origin);
+  await buttonKeys(cdp, origin);
+  await blockedLinkFocus(cdp, origin);
+  await focusedRowKept(cdp, origin);
 }
 
 const composerFocused = "return document.activeElement?.matches('[data-composer-input]') ?? false;";
@@ -490,7 +429,7 @@ export async function defaultFocusScenario(origin) {
   const cells = [];
   for (const pointers of Object.keys(POINTERS))
     await withPointers(POINTERS[pointers], async (cdp) => {
-      await setViewport(cdp, 392, 745);
+      await setViewport(cdp, 392, 745, { touch: false });
       for (const [onStart, onChoice, expected] of FOCUS_CELLS) {
         const name = `Default focus (${pointers}, ${onStart} then ${onChoice})`;
         await navigate(cdp, `${origin}/player/?package=page-timed`);

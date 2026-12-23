@@ -5,6 +5,7 @@
 // node tests/families/run.mjs <area> <head> --baseline <folder> [options]
 // node tests/families/run.mjs <area> <tree> --store <folder> [--shard i/N] [--capped]
 // node tests/families/run.mjs <area> <head> --baseline <folder> --store <folder> [--shard i/N] [--capped]
+// node tests/families/run.mjs <area> <head> --baseline <folder> --computed <folder> [--shard i/N] [--full-sizes]
 // A source named `…@<n>` runs only up to n = `--max-size` (256 unless given, `generatorsOf`); `--full-sizes` lifts that
 // cap (`--sizes` and the selections still apply), and `--store` runs every size. `--capped` (#5829), with `--baseline`
 // or `--store`, runs capped: up to 256 and none of the cases of a capped store's apart shards (`APART`'s heap cases),
@@ -47,6 +48,13 @@
 // with `src/` and `.sha`) at the runner's defaults and stores one shard of each source's results, one JSON line each,
 // in the baseline of its `src/` tree (`baselines.mjs`), whose area folder `--baseline` then reads, only where the area
 // is complete under the rule status shares (`storedRuns`); it is refused as status refuses it otherwise (exit 1 or 2).
+// `--computed` compares two finished stores and runs no source: each reply is the head's stored line (`replyOf`), from
+// the area folder of its own store, a capped one with `--capped` and a full one without, which is refused, with its
+// reason, where it is missing, incomplete, of the other kind, of another tree or without a run of a source this shard
+// holds. The header and the total name both stores (`computed`).
+// What no store keeps is absent there: milliseconds, peaks (`nearCap`), a stops run's places, which run a crash cut, the
+// work of a run the safety net ended, and a source's first run where it ran again (`retried` is 0, whatever the store's
+// own run counted).
 // A stored run holds its charged units and allowance (a plan 2 area's, #1647), a stall over the unit limit the run it
 // cut. `--work` keeps a record of each source: each run's charged work (the units its analyses charge their work
 // ledgers), allowance, milliseconds and peak heap on each tree (with `--baseline`, the stored base's units first), a
@@ -73,6 +81,7 @@ import {
   cappedRun,
   DEFAULTS,
   endShard,
+  inputsApart,
   outside,
   OUTSIDE_RUNS,
   owned,
@@ -84,11 +93,11 @@ import {
   sourceFault,
   storedRuns,
 } from "./baselines.mjs";
-import { comparedOf, identityOf } from "./baseline-key.mjs";
+import { comparedOf, headerOf, identityOf, storedName } from "./baseline-key.mjs";
 import { ledgerOf, oracles, OVER, OVER_EXIT } from "./run-child.mjs";
 import { fakeClock } from "./run-clock.mjs";
 import { capabilitiesOf, isNearCap } from "./run-contract.mjs";
-import { judged, refusalOf, storable } from "./run-results.mjs";
+import { judged, refusalOf, replyOf, storable } from "./run-results.mjs";
 import {
   SIZE_CAP,
   checksOf,
@@ -155,6 +164,7 @@ function heapLimitWith(memory) {
   const TAKES = new Set([
     "allowances",
     "baseline",
+    "computed",
     "items",
     "max-size",
     "memory",
@@ -215,7 +225,20 @@ function heapLimitWith(memory) {
       "usage: node tests/families/run.mjs <area> <base> <head> [options]\n" +
         "       node tests/families/run.mjs <area> <head> --baseline <folder> [options]\n" +
         "       node tests/families/run.mjs <area> <tree> --store <folder> [--shard i/N]\n" +
-        "       node tests/families/run.mjs <area> <head> --baseline <folder> --store <folder> [--shard i/N]",
+        "       node tests/families/run.mjs <area> <head> --baseline <folder> --store <folder> [--shard i/N]\n" +
+        "       node tests/families/run.mjs <area> <head> --baseline <folder> --computed <folder> [--shard i/N]",
+    );
+  const computed = option("computed");
+  if (
+    computed !== undefined &&
+    (baseline === undefined ||
+      ["store", "only", "items", "items-from-env", "memory", "units", "allowances", "timeout"].some(
+        (name) => options.has(name),
+      ))
+  )
+    refused(
+      "--computed reads the head's stored runs against a --baseline: it runs nothing, so it takes no --store, --only, " +
+        "--items, --memory, --units, --allowances or --timeout",
     );
   const sizesOption = option("sizes")?.split(",").map(Number);
   // (the owner's rule of 2026-11-18, as #5829 bounds it: a pull request and a landing compare up to the cap, the daily
@@ -789,6 +812,41 @@ function heapLimitWith(memory) {
         `${baseline} leaves ${owed.join(" ")} to the daily comparison, which this run runs: run against a store that holds it`,
       );
   }
+  /** `--computed`: the head's stored line of each source of this shard, by its place, from its own whole store. */
+  const ran = new Map();
+  let stores;
+  if (computed !== undefined) {
+    const runs = storedRuns(computed);
+    if (runs.refused !== undefined) {
+      console.error(runs.refused);
+      process.exit(runs.status);
+    }
+    // (the whole identity, as a store's gate holds a tree to it: a baseline's folder is named by `src` alone, so two
+    // stores apart in their lock or oracle library share one name, and a worker holds one of them at a time)
+    const [own, held] = [identityOf(path.resolve(roots[0])), runs.identity].map(headerOf);
+    if (held !== own)
+      refused(`${computed} holds runs of another ${inputsApart(own, held)} than ${roots[0]}'s`);
+    if (held === headerOf(storedIdentity))
+      refused(`${computed} and ${baseline} are one store: there is nothing to compare`);
+    // (a full store's line holds runs a capped run leaves to the daily comparison, #7282, which would stay uncompared)
+    if (runs.cap !== capped) {
+      const [is, asked] = [runs.cap, capped].map((cap) => (cap === null ? "full" : "capped"));
+      refused(
+        `--computed reads a head's store of the sizes this run asks: ${computed} is ${is}, this run ${asked}`,
+      );
+    }
+    if (runs.units !== storedUnits || runs.memory !== storedMemory)
+      refused(`${computed} and ${baseline} are stored at other units or heaps`);
+    for (const line of runs.lines) {
+      const { generator, source, key } = JSON.parse(line);
+      ran.set(JSON.stringify([generator, source, key]), line);
+    }
+    for (const { name, sources } of generators)
+      for (const source of sources)
+        if (!ran.has(placeOf(name, source)))
+          refused(`${computed} holds no run of ${name} ${source.name}`);
+    stores = { base: storedIdentity.src, head: runs.identity.src };
+  }
   // `--plan`: the replay's plan (`plan.mjs`), which `slotFault` holds this job's slot to before any source runs or is
   // stored
   const comparison = comparisonOf(every, {
@@ -814,7 +872,7 @@ function heapLimitWith(memory) {
         base:
           baseline === undefined
             ? comparedOf(path.resolve(roots[0]))
-            : { stored: storedIdentity.src },
+            : { stored: storedName(storedIdentity) },
         head: comparedOf(path.resolve(roots.at(-1))),
       },
       items !== undefined
@@ -944,6 +1002,7 @@ function heapLimitWith(memory) {
     roots,
     ...(baseline === undefined ? {} : { baseline }),
     ...(store === undefined ? {} : { store: option("store") }),
+    ...(stores === undefined ? {} : { computed: stores }),
     ...(only === undefined ? {} : { only: option("only") }),
     units,
     // (a stored base's unit multiple, null where its area stores no units: a plan 1 one, before #1647)
@@ -989,9 +1048,13 @@ function heapLimitWith(memory) {
       const heap = heapOf(heaps, source);
       // (a run past the safety net may be its worker's load and not its source's: the source runs once more in a fresh
       // child, the first run named as `retried`, #5429)
-      let reply = await analysed(message, slots.both, heap);
+      const told = ran.get(placeOf(name, source));
+      let reply =
+        told === undefined
+          ? await analysed(message, slots.both, heap)
+          : replyOf(JSON.parse(told), OUTSIDE_RUNS);
       let retried;
-      if (reply.uncharged !== undefined) {
+      if (reply.uncharged !== undefined && told === undefined) {
         const run =
           reply.uncharged.mode === undefined
             ? OUTSIDE_RUNS
@@ -1297,6 +1360,7 @@ function heapLimitWith(memory) {
     ...(nodeOptions === undefined ? {} : { nodeOptions }),
     capabilities,
     node: process.version,
+    ...(stores === undefined ? {} : { computed: stores }),
   };
   if (storing !== undefined) {
     // the shard whole, its total last, with what made it: never a peak, which is not the same on every machine, nor

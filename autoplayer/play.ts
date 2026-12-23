@@ -1,19 +1,31 @@
-// Plays scripts and reports what it found:
-//   node dist/autoplayer/play.js [--seconds 20] [--steps N] [--seed 1] [--patience 20000] [--jobs 1] [--out DIR] [--off drive,aim] PATH...
-// PATH is a package folder or one .tease file. With --jobs N, N processes play side by side, one script each. --out
-// keeps each report as DIR/<name>.json.
+// Plays each PATH, a package folder or one .tease file, and reports what it found:
+//   node dist/autoplayer/play.js [--seconds 20] [--steps N] [--each-wait] [--seed 1] [--patience 20000] [--jobs 1] [--out DIR] [--earlier DIR]... [--off drive,aim] PATH...
+// --jobs N: N processes side by side. --out: each report is kept as DIR/<name>.json. What that file and those in each
+// --earlier DIR found is played again first; not with --off earlier.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DoesNotCompile, loadScript } from "./engine.js";
+import { readEarlier } from "./earlier.js";
 import { type Report, reportOf, textOf } from "./report.js";
 import { type Options, Search } from "./search.js";
+import { LIMITS } from "./world.js";
 
-/** Plays the script at `path` and reports; `cache` is the folder compilations are kept in. */
-export async function playScript(path: string, cache: string, options: Options): Promise<Report> {
-  const search = new Search(await loadScript(path, cache), options);
+/**
+ * Plays the script at `path` and reports; `cache` is the folder compilations are kept in, and `earlier` holds the
+ * folders of earlier reports.
+ */
+export async function playScript(
+  path: string,
+  cache: string,
+  options: Options,
+  earlier: readonly string[] = [],
+): Promise<Report> {
+  const script = await loadScript(path, cache);
+  const finds = readEarlier(earlier, script.name, script.wording);
+  const search = new Search(script, { earlier: finds, ...options });
   search.run();
   return reportOf(search);
 }
@@ -43,10 +55,12 @@ async function command(): Promise<void> {
       seconds: { type: "string", default: "20" },
       steps: { type: "string", default: "Infinity" },
       seed: { type: "string", default: "1" },
+      "each-wait": { type: "boolean", default: false },
       patience: { type: "string", default: "20000" },
       jobs: { type: "string", default: "1" },
       cache: { type: "string", default: "/tmp/agent-work/autoplayer-cache" },
       out: { type: "string" },
+      earlier: { type: "string", multiple: true, default: [] },
       off: { type: "string", default: "" },
       limit: { type: "string", default: "12" },
     },
@@ -64,14 +78,17 @@ async function command(): Promise<void> {
     await Promise.all(Array.from({ length: Math.max(1, Number(values.jobs)) }, work));
     return;
   }
+  LIMITS.playOn = !values["each-wait"];
   try {
-    const report = await playScript(path, values.cache, {
+    const options = {
       seconds: Number(values.seconds),
       steps: Number(values.steps),
       seed: Number(values.seed),
       patience: Number(values.patience),
       off: new Set(values.off.split(",")),
-    });
+    };
+    const folders = [...values.earlier, ...(values.out === undefined ? [] : [values.out])];
+    const report = await playScript(path, values.cache, options, folders);
     if (values.out !== undefined) {
       mkdirSync(values.out, { recursive: true });
       writeFileSync(join(values.out, `${report.name}.json`), JSON.stringify(report));

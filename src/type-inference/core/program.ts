@@ -823,7 +823,11 @@ export class CoreProgram implements AnalysisInput {
     return node === null ? null : this.flow.snapshotOf(node);
   }
 
-  /** The node of the statement an expression at `site` belongs to: where a store takes effect. */
+  /**
+   * The node of the statement an expression at `site` belongs to, after every read of that statement, else (no
+   * `enclosing`) the expression's own: where a store, a removal and a clear take effect. An `add` takes effect at its
+   * call; inside a guard's own condition the text's order decides (`NarrowingEvents`, `#textEvent`).
+   */
   public effectNode(site: SourceSite): FlowNode | null {
     const node = this.exprAt(site);
     return node === null ? null : (node.enclosing ?? node);

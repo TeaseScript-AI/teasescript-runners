@@ -62,23 +62,54 @@ export function resultsOf(prefix, { owner, results }) {
 
 /**
  * A campaign's jobs in their folders' order: each `{ id, name, out, record }`, its id `jobIdOf` its folder's and its
- * name from its queue record (`meta.json`).
+ * name from its queue record (`meta.json`); in place of a job that ran several shards, those (`shardsIn`), of its last
+ * attempt alone, which ran them all again.
  */
 export function jobsOf(results, campaign) {
   const folder = path.join(results, campaign);
   if (!existsSync(folder)) return [];
-  return readdirSync(folder)
-    .sort()
-    .map((name) => {
-      const meta = path.join(folder, name, "meta.json");
-      const record = existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")) : {};
-      return {
-        id: jobIdOf(name),
-        name: record.name ?? name,
-        out: path.join(folder, name, "out"),
-        record,
-      };
-    });
+  const names = readdirSync(folder).sort();
+  return names.flatMap((name) => {
+    const meta = path.join(folder, name, "meta.json");
+    const record = existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")) : {};
+    const id = jobIdOf(name);
+    const last = names.includes(id) ? id : names.findLast((other) => jobIdOf(other) === id);
+    if (runsShards(record) && name !== last) return [];
+    return shardsIn({ id, name: record.name ?? name, out: path.join(folder, name, "out"), record });
+  });
+}
+
+/** The script of a job of several shards, up to their names and scripts, each in single quotes (`bundles.mjs`). */
+export const RUN_SHARDS = 'cd "$SX_TREE_head" && exec node tools/compiler-replay.mjs run-shards ';
+/** A shard's `$SX_OUT` in such a job's `out`, and the file there that keeps its exit. */
+export const shardFolder = (out, shard) => path.join(out, "shards", shard);
+export const ENDED = "ended.json";
+
+const runsShards = (record) => scriptOf(record)?.startsWith(RUN_SHARDS) === true;
+
+/** The words of `text` in single quotes, as `common.mjs`' `quoted` writes them. */
+export const wordsIn = (text) =>
+  [...text.matchAll(/'((?:[^']|'\\'')*)'/gu)].map(([, word]) => word.replaceAll("'\\''", "'"));
+
+/**
+ * The job `{ id, name, out, record }` itself, or where it ran several shards (`bundles.mjs`) each as a job of its own:
+ * its id `<job>/<shard>`, its folder the shard's, its record the job's with the shard's name, script and exit. A shard
+ * the job did not run to its end has no exit, and an outcome that says so.
+ */
+export function shardsIn(job) {
+  if (!runsShards(job.record)) return [job];
+  const given = wordsIn(scriptOf(job.record).slice(RUN_SHARDS.length));
+  return given.flatMap((name, k) => {
+    if (k % 2 !== 0) return [];
+    const out = shardFolder(job.out, name);
+    const exit = lastLine(path.join(out, ENDED))?.exit ?? null;
+    const ending =
+      exit === null
+        ? { exit, outcome: `not ended, its job ${job.record.outcome ?? "without a record"}` }
+        : { exit, outcome: exit === 0 ? "done" : `exit ${exit}`, oom: [], timed_out: false };
+    const record = { ...job.record, name, command: ["bash", "-c", given[k + 1]], ...ending };
+    return [{ id: `${job.id}/${name}`, name, out, record }];
+  });
 }
 
 /** A job's script, where its record keeps the command `submit` makes, `bash -c <script>`: else `null`. */
@@ -87,8 +118,8 @@ export const scriptOf = ({ command: c }) =>
     ? c[2]
     : null;
 
-/** `rerun-shard`'s opening of a rerun's script, naming the job it replaces. */
-export const REPLACES = /^: replaces ([0-9a-f]{14}); /u;
+/** `rerun-shard`'s opening of a rerun's script, naming the job it replaces, or the shard of one (`shardsIn`). */
+export const REPLACES = /^: replaces ([0-9a-f]{14}(?:\/[\w-]+)?); /u;
 
 /** The job a rerun's record says it replaces (`REPLACES`), or `null`. */
 const replacesOf = (record) => REPLACES.exec(scriptOf(record) ?? "")?.[1] ?? null;

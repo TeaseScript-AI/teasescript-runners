@@ -23,6 +23,7 @@ import {
   TOPOLOGIES,
   topologyBridge,
   type TopologyBridge,
+  withinHostTime,
 } from "../helpers/player/worker-topology.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 
@@ -184,9 +185,9 @@ RERUN.rows(
     await activation;
     const status = () => host.session.value?.state.status;
     assert.ok(status());
-    const deadline = Date.now() + 2_000;
+    const within = withinHostTime();
     while (status() !== "halted") {
-      assert.ok(Date.now() < deadline, "the restored write was not serviced");
+      assert.ok(within(), "the restored write was not serviced");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.deepEqual([...entries], [["first", 1]]);
@@ -219,9 +220,9 @@ RERUN.rows(
     // arrives, and the script's placement stays.
     camera.dispatchEvent(new Event("ended"));
     assert.equal(host.viewfinder.value, camera);
-    const deadline = Date.now() + 2_000;
+    const within = withinHostTime();
     while (host.viewfinder.value === camera) {
-      assert.ok(Date.now() < deadline, "the ended camera did not open again");
+      assert.ok(within(), "the ended camera did not open again");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.equal(host.viewfinder.value, tracks[1]);

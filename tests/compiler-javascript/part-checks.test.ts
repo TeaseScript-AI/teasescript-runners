@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { compileProject } from "../../src/compiler.js";
+import { compileProject, compileSourceWithBackend } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { writeJson } from "../../src/compiler/javascript/json.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
+import { CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { loadPlay, playTrace } from "../helpers/expected-play/trace.js";
 import { canonicalText } from "../helpers/runtime-state-comparison.js";
@@ -231,6 +232,43 @@ test("a let's or an assignment's part checks, from source through the type core,
   }
   t.diagnostic(`plays: ${plays}`);
   assert.deepEqual(wrong, []);
+});
+
+test("a part check of a store into a parameter is generated and made, as at any other variable", async () => {
+  const call = "f({ open: 1 })";
+  const source = `function f(copy) {\n  copy = { open: 2 }\n  say copy.open, instant\n}\n${call}\nexit`;
+  const plays: readonly (readonly ["string" | "integer", readonly Expected[]])[] = [
+    ["integer", [...says("2"), closing()]],
+    ["string", [misfit("{ open: 2 }", "'copy.open'"), stack(["f", call])]],
+  ];
+  for (const [kind, lines] of plays) {
+    // The type core publishes no such check, so the backend adds it to the core's answer.
+    const { plan, diagnostics } = compileSourceWithBackend(
+      source,
+      {},
+      {
+        name: "core",
+        analyze(request) {
+          const outcome = CORE_BACKEND.analyze(request);
+          const f = request.files[0]!.program.statements[0]!;
+          assert.ok(f.kind === "functionDeclaration");
+          const store = f.body.statements[0]!;
+          assert.ok(store.kind === "assignmentStatement");
+          const { checked } = outcome;
+          assert.ok(checked.coreChecks !== undefined);
+          const partChecks = new Map(checked.coreChecks.partChecks).set(store, [
+            { path: [{ property: "open" }], type: { kind }, place: "'copy.open'" },
+          ]);
+          const coreChecks = { ...checked.coreChecks, partChecks };
+          return { ...outcome, checked: { ...checked, coreChecks } };
+        },
+      },
+    );
+    assert.ok(plan !== null, JSON.stringify(diagnostics));
+    const build = await loadPlay(plan, generateJavaScript(plan));
+    const trace = playTrace({ build, fresh: { seed: 7 }, operations: [{ kind: "run" }] });
+    assert.equal(wrongLines(trace, { "main.tease": source }, lines), null, kind);
+  }
 });
 
 /** A function `g` that waits, then gives the host's `hostValue`. */

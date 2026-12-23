@@ -164,7 +164,7 @@ holds**).
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
 but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
 code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
-(`mayStartBlockWithoutWaitingAt(i)`), generated code runs
+(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
 `repeat`'s or a `for`'s head, the boundary is the chosen way's place (`wayPlaces`: `2(i + 1)`, the round taken, or the
 false way's `2 · target`, past a loop it leaves), whose due code and `case` stand
@@ -320,9 +320,9 @@ round is admitted, before its variables bind; a resume uses the one in the frame
 unsets the slot. `rt.startTimer`'s and `rt.playMedia`'s last operand is the array of `captures`' records, `[]` for
 none, each its frame's
 for that name and binding it, one per scope (`../entries/README.md` says what the entry checks). A store
-sets the field and notifies no reference. A join offers `appendField` only where no stop or call lies between the
-left's read and the join; otherwise it keeps a copy of the left from its read (`prepareValue`) and joins and stores the
-ordinary way.
+sets the field and notifies no reference. A join into a shared variable offers `appendField` only where no stop, call or
+change of its own list lies between the left's read and the join; otherwise it keeps a copy of the left from its read
+and joins and stores the ordinary way.
 
 **The build load** refuses, as `GeneratedBuildRefused`, a module whose table has the field `unadmitted` (`unadmitted
 form`), unless the field is `"stop"` and the caller asks for it by the option `unadmitted: "stop"`, as only a test
