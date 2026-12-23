@@ -1,5 +1,6 @@
 import type { FlowEdge, PlanControlFlow } from "./control-flow.js";
 import type { InstructionPlan } from "./model.js";
+import { requiredInstructionTemporaries } from "./temporary-uses.js";
 
 /**
  * The nodes a plan's temporary analyses solve over, one per instruction and then one per `repeat` or `for` loop's
@@ -8,6 +9,8 @@ import type { InstructionPlan } from "./model.js";
  */
 export interface TemporaryRuns {
   instructionOf(node: number): number;
+  /** The temporaries a node reads: a `repeat` or `for` loop's re-entry does not read the loop's expression again. */
+  readsOf(node: number): ReadonlySet<number>;
   /** Each node's ways on, along the edges that continue in its frame. */
   readonly ways: readonly (readonly Way[])[];
   /** The instructions where a frame starts with no temporary set: each file's start and entry, each function's entry. */
@@ -33,6 +36,11 @@ export function temporaryRuns(plan: InstructionPlan, flow: PlanControlFlow): Tem
   const nodeCount = count + loopOfReentry.length;
   const instructionOf = (node: number): number =>
     node < count ? node : loopOfReentry[node - count]!;
+  const readsOf = (node: number): ReadonlySet<number> => {
+    const instruction = instructions[instructionOf(node)]!;
+    const active = node >= count && instruction.kind === "loopStart" ? instruction.loopId : null;
+    return requiredInstructionTemporaries(instruction, active);
+  };
 
   const ways: (readonly Way[])[] = [];
   for (let node = 0; node < nodeCount; node += 1) ways.push(nodeWays(instructionOf(node)));
@@ -59,7 +67,7 @@ export function temporaryRuns(plan: InstructionPlan, flow: PlanControlFlow): Tem
     runOf[node] = runStarts.length - 1;
   }
   const runCount = runStarts.length;
-  return { instructionOf, ways, seeds, runOf, runStarts, runCount };
+  return { instructionOf, readsOf, ways, seeds, runOf, runStarts, runCount };
 
   /** The ways on from a node, each with whether it carries the node's temporaries or starts with none. */
   function nodeWays(at: number): readonly Way[] {

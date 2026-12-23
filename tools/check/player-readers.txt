@@ -2,6 +2,7 @@
 tests/autoplayer/scripts.test.ts
 tests/language-tooling/export-text.test.ts
 tests/playground/playground-package-folder.test.ts
+tests/playground/playground-parent-host.test.ts
 tests/playground/playground-published-script.test.ts
 tests/playground/playground-releases.test.ts
 tests/playground/playground-server.test.ts

@@ -15,12 +15,6 @@
 // line proves nothing: a part that a signal ended (out of memory, a limit) ends this script with exit 3 and without the
 // line, so our own runners do the work.
 //
-// A shard records what each test file took in (`tools/test-runner/inputs/record.mjs`), as `record.json` in the folder
-// `JOB_OUT` names, where it is set. With `TEST_RECORD`, the file of an earlier run's record, it also says in `reuse`
-// that run's number (`run`), how many of the suite's files its record fits here (`fits`; `which`, their names' hash, as
-// each shard must find the same), and which of its own files of those failed (`wrong`), each of which the method would
-// have left out by mistake. It runs them all: a trial.
-//
 // Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -48,12 +42,13 @@ const HEAP = "--max-old-space-size=4096";
 /** The exit a shell gives a command a signal ended is above this. */
 const SIGNALLED = 128;
 
-const hashOf = (names) => createHash("sha256").update(names.join("\n")).digest("hex");
-
 /** What the shards together must have run: the compiled files of the test files in `tests/`, counted and by name. */
 export function suiteOf(sources) {
   const files = sources.map((file) => file.replace(/\.ts$/u, ".js")).sort();
-  return { suite: files.length, names: hashOf(files) };
+  return {
+    suite: files.length,
+    names: createHash("sha256").update(files.join("\n")).digest("hex"),
+  };
 }
 
 /** node:test's counts in a run's output (`ℹ tests 3600`), of its last summary. */
@@ -134,9 +129,7 @@ async function shard(job, index, count) {
   });
   if (build.passed === null) return null;
   if (!build.passed) return { passed: false, suite: null, files: [], tests: {} };
-  const folder = mkdtempSync(join(tmpdir(), "github-job-"));
-  const [seconds, fits] = ["seconds.json", "fits.json"].map((name) => join(folder, name));
-  const out = process.env.JOB_OUT;
+  const seconds = join(mkdtempSync(join(tmpdir(), "github-job-")), "seconds.json");
   const tests = await named(
     job,
     process.execPath,
@@ -146,30 +139,17 @@ async function shard(job, index, count) {
       TEST_FILES_AT_ONCE: String(EVEN.testFilesAtOnce),
       TEST_IN_FLIGHT_LATE_SECONDS: "540",
       TEST_FILE_SECONDS: seconds,
-      ...(out === undefined ? {} : { TEST_INPUTS: join(out, "record.json") }),
-      ...(process.env.TEST_RECORD === undefined ? {} : { TEST_FITS: fits }),
     },
   );
   // (the runner writes the seconds as it ends: without them it did not end by itself)
   if (tests.passed === null || !existsSync(seconds)) return null;
   const ran = JSON.parse(readFileSync(seconds, "utf8"));
-  const earlier = existsSync(fits) ? JSON.parse(readFileSync(fits, "utf8")) : null;
   return {
     passed: tests.passed,
     suite: suiteTestFiles("dist/tests", ".test.js").length,
     files: Object.keys(ran.seconds).sort(),
     failed: ran.failed,
     tests: testCounts(tests.output),
-    ...(earlier === null
-      ? {}
-      : {
-          reuse: {
-            run: earlier.run,
-            fits: earlier.fits.length,
-            which: hashOf(earlier.fits.sort()),
-            wrong: ran.failed.filter((file) => earlier.fits.includes(file)),
-          },
-        }),
   };
 }
 
