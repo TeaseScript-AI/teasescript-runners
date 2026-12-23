@@ -369,7 +369,6 @@ onBeforeUnmount(cancelHide);
 /* Plain title text lets clicks through to the Stage; a cut-off title takes them to open in full. */
 [data-player-top-bar] .player-top-bar-title > button {
   font: inherit;
-  cursor: pointer;
   pointer-events: auto;
 }
 :root[data-player-theme] [data-player-top-bar] button:disabled {

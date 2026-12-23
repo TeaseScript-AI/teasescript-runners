@@ -1,12 +1,10 @@
 import type { CallShape } from "./conversions.js";
 
 /**
- * Rules of a call's arguments, each with one message, whichever pass checks the call: compile error `TSV020` for their
- * number and form, `TSV022` for a name the callee does not take, and `TSV024` for a value the callee needs. The name
- * pass checks the script's functions and the commands it knows by name, the type checker the methods and the other
- * built-ins. The runtime checks the built-ins and methods again, for a plan that this compiler did not check and for a
- * receiver whose type the compiler does not know, and gives the same message: `TSR028` for their number and names,
- * `TSR015` for a name given to a method of text, a list, or a set.
+ * Rules of a call's arguments, each with one message: compile error `TSV020` for their number and form, `TSV022` for a
+ * name the callee does not take, `TSV024` for a value it needs. The runtime checks built-ins and methods again, for a
+ * plan this compiler did not check or a receiver of unknown type: `TSR028`, or `TSR015` for a name given to a method of
+ * text, a list, or a set, with the same message, but for the `tooMany` of a numeric or random function.
  */
 
 /** What a callee takes, as in `no arguments`, `1 argument (text)`, or `1 to 2 arguments (start, end)`. */
@@ -21,7 +19,7 @@ export function argumentsTaken(names: readonly string[], required = names.length
 
 /**
  * A call of `callee` with a number of arguments without a name that it does not take: `takes` says what it takes, as
- * `argumentsTaken` does, and `fix`, when given, how to write the call.
+ * `argumentsTaken` does, and `fix`, when given, how to write the call or what else the callee takes.
  */
 export function argumentCountMessage(
   callee: string,
@@ -131,6 +129,29 @@ export function callShapeNames(shape: CallShape): readonly string[] {
 }
 
 /**
+ * What each named argument of `shape` is for, then its `tooMany`: true whatever the values and the place of the call,
+ * since neither is known to take the option where arguments are counted. `undefined` for a callee without either, and
+ * for one with a `pair`, whose `default:` is no help to two values that are combined.
+ */
+function callShapeOptions(shape: CallShape): string | undefined {
+  if (shape.pair !== undefined) return undefined;
+  const options = [
+    ...(shape.fallback === null
+      ? []
+      : [
+          `The named argument 'default:' takes the result for ${shape.fallback.required ?? `a ${shape.parameter} that does not convert`}.`,
+        ]),
+    ...(shape.files
+      ? [
+          "The named argument 'files:' takes true or false (boolean): whether stored files are converted to or from data URLs.",
+        ]
+      : []),
+    ...(shape.tooMany === undefined ? [] : [shape.tooMany]),
+  ];
+  return options.length === 0 ? undefined : options.join(" ");
+}
+
+/**
  * The first problem with a call of `shape` (see `CallShape`), as the compiler reports it first: the first of `named`
  * that it does not take, then `received` positional arguments where it takes one, or the two of its pair, then a
  * `default:` that it needs and that the call leaves out (`defaulted` false). `undefined` when the call fits.
@@ -158,6 +179,7 @@ export function callShapeProblem(
         callee,
         `1 argument (${shape.parameter})${required === null ? "" : " and a 'default:'"}${shape.pair === undefined ? "" : ` or 2 (${shape.pair.join(", ")})`}`,
         received,
+        received > 1 ? callShapeOptions(shape) : undefined,
       ),
     };
   if (required === null || defaulted) return undefined;

@@ -13,11 +13,11 @@ if rounds < 2 { goto ${target} }
 say "done"
 ${after}exit`;
 
-/** The compiler's own advice for a misspelt label compiles, and the Tease then ends early. */
+/** The compiler's advice for a new label, followed for a misspelt one, compiles, and the Tease then ends early. */
 const LABEL: Slip = {
   name: "a label with a letter missing",
   slip: loop("begining"),
-  hears: "Add 'label begining'",
+  hears: "For a new label, write 'label' followed by its name",
   line: 5,
   errors: 1,
   from: "exit",
@@ -72,8 +72,14 @@ test("a row fails on each thing it states that is not so", async () => {
 
 test("a row fails where other advice stands before what the creator must hear", async () => {
   await assert.rejects(
-    checkSlip({ ...LABEL, hears: "outer level", from: "goto begining", to: "goto beginning" }),
-    /before what the creator must hear, the first error shows: label begining\n/u,
+    checkSlip({
+      ...LABEL,
+      slip: loop("again"),
+      hears: "outer level",
+      from: "goto again",
+      to: "goto beginning",
+    }),
+    /before what the creator must hear, the first error shows: label again\n/u,
   );
 });
 

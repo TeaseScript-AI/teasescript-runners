@@ -1,5 +1,5 @@
-// The browser smoke's fresh press on an answer control (#7702, #7703), taking the driver's `cdp`.
-import { CAME_IN, assertEqual, navigate, setViewport, value, waitFor } from "../driver.mjs";
+// The browser smoke's fresh press on an answer control (#7702, #8027), taking the driver's `cdp`.
+import { assertEqual, evaluate, navigate, setViewport, value, waitFor } from "../driver.mjs";
 
 const choice = (label) =>
   `[...document.querySelectorAll('[data-foreground-controls] button')].find((button) => button.textContent.trim() === '${label}')`;
@@ -17,20 +17,15 @@ async function waits(cdp, label, what) {
   assertEqual(await value(cdp, `!(${choice(label)})`), false, `${what} answered ${label}`);
 }
 
-/** Waits until the question showing `label` has come in, as the driver's physical presses do. */
-async function cameIn(cdp, label) {
-  await waitFor(
-    cdp,
-    `!!(${choice(label)}) && ${CAME_IN}(${choice(label)})`,
-    8_000,
-    `${label} did not come in`,
-  );
-}
+/** In the page: resolves after four frames, by when the Playroom knows of a button placed before whether it shows. */
+const FRAMES =
+  "(async () => { for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame); })()";
 
 /**
  * A press that began before the question showed answers nothing of it, also when its click lands on the next question
- * (the down held while the earlier question was answered). Once the controls had come in, a tap counts whichever
- * pointer its click names (WebKit names its mouse in a tap's), and so does a click with no down known.
+ * (the down held while the earlier question was answered) or it began on a button still transparent. One that began on
+ * a button that shows counts, also while the button comes in, whichever pointer its click names (WebKit names its mouse
+ * in a tap's); so does a click with no down known.
  */
 export async function freshPressScenario(cdp, origin) {
   await setViewport(cdp, 360, 667);
@@ -48,14 +43,13 @@ export async function freshPressScenario(cdp, origin) {
   await value(cdp, `(${choice("Left")}).dispatchEvent(window.__earlyDown)`);
   await value(cdp, click(70, choice("Left")));
   await waits(cdp, "Left", "A press that began before Left showed");
-  await cameIn(cdp, "Left");
   // A down held while Left is answered by a key's click, which names pointer -1; its click lands on Near.
   await value(cdp, down(90, choice("Left")));
   await value(cdp, `(${choice("Left")}).click()`);
   await waitFor(cdp, `!!(${choice("Near")})`, 8_000, "Near did not show");
   await value(cdp, click(90, choice("Near")));
   await waits(cdp, "Near", "A press held from Left");
-  await cameIn(cdp, "Near");
+  await evaluate(cdp, `await ${FRAMES};`);
   await value(cdp, down(78, choice("Near")));
   await value(cdp, `(${choice("Near")}).dispatchEvent(new PointerEvent('pointerup', ${init(78)}))`);
   await value(cdp, click(79, choice("Near")));
@@ -65,12 +59,40 @@ export async function freshPressScenario(cdp, origin) {
     8_000,
     "A tap on Near whose click names another pointer did not answer it",
   );
-  await cameIn(cdp, "Next");
-  await value(cdp, click(81, choice("Next")));
+  await waitFor(cdp, `!!(${choice("Next")})`, 8_000, "Next did not show");
+  // Next is pressed with no down known. With the next step's Left held transparent, a press begins on it, which ends with
+  // Left held halfway in; then one begins and ends there. The fade is the scenario's own, since the conversation drops
+  // an entrance where updates come faster than it can glide.
+  const pressed = await evaluate(
+    cdp,
+    `${click(81, choice("Next"))};
+    const left = await new Promise((placed) => {
+      const watching = new MutationObserver(() => {
+        const button = ${choice("Left")};
+        if (button) placed(button);
+      });
+      watching.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => placed(null), 8000);
+    });
+    if (!left) return "never placed";
+    const fade = left.closest('[data-foreground-controls]').animate({ opacity: [0, 1] }, 200);
+    fade.pause();
+    await ${FRAMES};
+    ${down(82, "left")};
+    fade.currentTime = 100;
+    await ${FRAMES};
+    ${click(82, "left")};
+    await ${FRAMES};
+    if (${choice("Left")} !== left) return "answered by a press that began while it was transparent";
+    ${down(83, "left")};
+    ${click(83, "left")};
+    return "pressed as it came in";`,
+  );
+  assertEqual(pressed, "pressed as it came in", "The next step's Left");
   await waitFor(
     cdp,
-    `!(${choice("Next")})`,
+    "document.body.innerText.includes('Step 2: you picked left.')",
     8_000,
-    "A click with no down known did not press Next",
+    "A press on Left while it came in did not answer it",
   );
 }

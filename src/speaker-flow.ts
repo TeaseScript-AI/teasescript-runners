@@ -982,8 +982,28 @@ class SpeakerFlow {
     }
     return missingSpeakerPropertyMessage(
       { speaker, name, sources: field ? sources : [], example: speaker },
-      { kind: "notYet", late: named },
+      { kind: "notYet", late: named, given: [...(this.#givenProperties.get(speaker) ?? [])] },
     );
+  }
+
+  #given: ReadonlyMap<string, ReadonlySet<string>> | null = null;
+
+  /** The properties that a declaration or an assignment anywhere gives each speaker. */
+  get #givenProperties(): ReadonlyMap<string, ReadonlySet<string>> {
+    if (this.#given !== null) return this.#given;
+    const given = new Map<string, Set<string>>();
+    const gives = (speaker: string, name: string): void => {
+      const names = given.get(speaker);
+      if (names === undefined) given.set(speaker, new Set([name]));
+      else names.add(name);
+    };
+    for (const instruction of this.#plan.instructions)
+      if (instruction.kind === "declareSpeaker")
+        for (const property of instruction.properties) gives(instruction.name, property.name);
+    for (const store of this.#input.stores.values())
+      if (store.speaker !== null) gives(store.speaker, store.name);
+    this.#given = given;
+    return given;
   }
 
   /** `line N`, with the file when it is not `from`. */

@@ -6,7 +6,8 @@
 // not in the campaigns or ran another script or trees. A shard of a job that ran several (`bundles.mjs`) is
 // `<id>/<shard>`, as `collect` and `landing-read` name it; its rerun is a job of its own. `<base>` and `<head>` go
 // to the queue as full SHAs: what this clone resolves each to, else the job's recorded commit it is a hexadecimal
-// prefix of. The rerun reads the plan the job read (its `--in-result plan`). `--host` pins the worker.
+// prefix of. The rerun reads the plan the job read (its `--in-result plan`) and goes at the queue's level the job was
+// submitted at (`levelAs`), a landing's with the landing. `--host` pins the worker.
 //
 // `rerun-stalls` reruns the standing area attempts' stalled sources on both trees in one queue job (`stalls.mjs --index
 // --plan`, the replay's plan, then `stalls.mjs rerun`, at `--memory`, 12,288 MB unless given) as `<prefix>-rerun`;
@@ -147,6 +148,19 @@ export function shardSubmission(all, campaign, name, id, host) {
   ];
 }
 
+/** The level the queue's job `id` was given, as `sx-job submit` takes it; none where the queue has it no more. */
+function levelAs(id) {
+  const ran = spawnSync("sx-job", ["status", id, "--json", "--fields", "level,for"], {
+    encoding: "utf8",
+  });
+  try {
+    const [{ level, for: blocked }] = JSON.parse(ran.stdout);
+    return ["--priority", level, ...(blocked ? ["--for", blocked] : [])];
+  } catch {
+    return [];
+  }
+}
+
 export async function rerunShard({ positional: [prefix, givenBase, givenHead, given], options }) {
   if (given === undefined || options.owner === undefined) throw usage("rerun-shard");
   const id = jobIdOf(given);
@@ -251,7 +265,12 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
     throw new Usage(
       `${id} (${job.name}) ran another script or trees than submit's for this shard; check <base>, <head> and --baseline`,
     );
-  const submit = ["submit", ...args, ...(options.dry ? ["--dry"] : [])];
+  const submit = [
+    "submit",
+    ...levelAs(id.split("/")[0]),
+    ...args,
+    ...(options.dry ? ["--dry"] : []),
+  ];
   if (options.dry) process.stdout.write(`${JSON.stringify(submit)}\n`);
   else for (const rerun of queue(submit)) process.stdout.write(`${rerun}\n`);
   return 0;

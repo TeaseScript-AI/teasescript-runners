@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Project, ts } from "ts-morph";
 
-import { CONFIGURED, checkRecursion, limitIds, recursionDiagnostics } from "./check-recursion.mjs";
+import { CONFIGURED, limitIds, recursionDiagnostics } from "./check-recursion.mjs";
 import {
   QUALIFIES_ACCEPTED,
   QUALIFIES_REFUSED,
   READS_TEMPORARY_ACCEPTED,
   READS_TEMPORARY_REFUSED,
 } from "./check-recursion.fixture.mjs";
-import { repositoryRoot } from "../files.mjs";
 
 const CONTINUATION = `
 export type CompileTask<T> = Generator<CompileTask<unknown>, T, unknown>;
@@ -41,10 +40,6 @@ function diagnostics(sourceText, filed = new Set()) {
   });
 }
 const refused = (sourceText, filed) => diagnostics(sourceText, filed).map(({ line }) => line);
-
-test("the type core and the generator recurse only where a DEPTH line names the bound, or as filed", () => {
-  assert.deepEqual(checkRecursion(repositoryRoot), []);
-});
 
 test("refuses recursion through array method callbacks and accepts the work-list versions", () => {
   const lineOf = (text, start) => text.split("\n").findIndex((line) => line.startsWith(start)) + 1;

@@ -17,25 +17,21 @@
 //
 // A shard records what each test file took in (`tools/test-runner/inputs/record.mjs`), as `record.json` in the folder
 // `JOB_OUT` names, where it is set. With `TEST_RECORD`, the file of an earlier run's record, it also says in `reuse`
-// that run's number (`run`), how many of the suite's files its record fits here (`fits`; `which`, their names' hash),
-// what differs for all where none can fit (`shared`), and which of its own files of those failed (`wrong`): each passed
-// there with the same inputs. With `TEST_LEAVE_OUT=1` it does not run its own files that fit but names them in `left`,
-// and its record takes along what the earlier one holds of them. `files` are those that ran.
+// that run's number (`run`), how many of the suite's files its record fits here (`fits`; `which`, their names' hash, as
+// each shard must find the same), and which of its own files of those failed (`wrong`), each of which the method would
+// have left out by mistake. It runs them all: a trial.
 //
 // Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carried } from "../test-runner/inputs/record.mjs";
 import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
 
 /** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
 export const CHECKS = [
-  ["probe-1", "node", "tools/test-runner/node-test.mjs", "tools/test-runner/inputs/leave-out.test.mjs"],
-  ["probe-2", "node", "tools/test-runner/node-test.mjs", "tools/test-runner/inputs/leave-out.test.mjs"],
   ["pretest", "pnpm", "run", "check:pretest"],
   ["comment-limits", "node", "tools/oxlint/comments/check-comment-limits.mjs", "--base", "BASE"],
   ["imports-waiting-list", "node", "tools/repository-checks/imports.mjs", "--base", "BASE"],
@@ -158,18 +154,10 @@ async function shard(job, index, count) {
   if (tests.passed === null || !existsSync(seconds)) return null;
   const ran = JSON.parse(readFileSync(seconds, "utf8"));
   const earlier = existsSync(fits) ? JSON.parse(readFileSync(fits, "utf8")) : null;
-  const record = join(out ?? folder, "record.json");
-  if (earlier !== null && earlier.left.length > 0 && existsSync(record)) {
-    const [own, before] = [record, process.env.TEST_RECORD].map((file) =>
-      JSON.parse(readFileSync(file, "utf8")),
-    );
-    writeFileSync(record, `${JSON.stringify(carried(own, before, earlier.left))}\n`);
-  }
   return {
     passed: tests.passed,
     suite: suiteTestFiles("dist/tests", ".test.js").length,
     files: Object.keys(ran.seconds).sort(),
-    left: earlier?.left.sort() ?? [],
     failed: ran.failed,
     tests: testCounts(tests.output),
     ...(earlier === null
@@ -179,7 +167,6 @@ async function shard(job, index, count) {
             run: earlier.run,
             fits: earlier.fits.length,
             which: hashOf(earlier.fits.sort()),
-            shared: earlier.shared,
             wrong: ran.failed.filter((file) => earlier.fits.includes(file)),
           },
         }),

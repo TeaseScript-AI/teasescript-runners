@@ -57,6 +57,10 @@ it is unique; if the untested read has several causes, keep the narrowed value's
 A suggested fix never contains a placeholder such as `default: ...`, and what cannot be written in full is said in words
 (owner decision, 2026-10-28, #1268).
 
+When one known name is near a name that is not known, the sentence asks whether that one was meant, with its kind,
+before it says how to add a name (#8114). The question names a spelling and does not promise that the name fits the
+place. `nearestName` (`src/nearest-name.ts`) decides what is near, and names none at a tie or in a series.
+
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
 use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,

@@ -14,6 +14,11 @@ node dist/autoplayer/play.js --seconds 20 --jobs 4 --out DIR PACKAGE_FOLDER...
 repository.
 A play uses a whole core for as long as it lasts, so on a machine others work on it goes through its job queue.
 
+With `--out DIR`, a report is kept as `DIR/<name>.json`, and the next play into the same folder first plays again what
+that report found (see below). `--earlier DIR` adds the reports of another folder, as often as you name one;
+`--off earlier` leaves all of them out, for a play that shows what the search finds by itself; give it another folder,
+since its report replaces the one there.
+
 ## How it plays
 
 - **It moves only by what a player or the world can do** (`world.ts`): answers, presses, time passing, random draws,
@@ -60,11 +65,44 @@ finding that did not return. A `missed` line is a comparison only ever seen with
 `--seconds` counts processor time, so a busy machine changes a run less, though not nothing. One run says little about a
 change to the search: compare several seeds, over several scripts.
 
+## Earlier finds
+
+A search finds something in one play and misses it in the next. So a play begins with what earlier reports found
+(`earlier.ts`; `#follow` in `search.ts`): it gives the same answers at the same questions, with the same outcome for each
+random draw. This costs the search none of its time. Each earlier find ends in one of three ways:
+
+- **Shown again:** it is a finding of this report, marked `known`, with the place where it is now.
+- **`GONE`:** the whole way was played and no longer leads to it. Another way still may: the search looks for that.
+- **`UNSURE`:** the way could not be played as it was, so it says nothing; the report names what stood in the way.
+
+What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
+
+The script may have changed since the report. A question and a draw are known by the text of their line:
+
+- A line that moved is the same line.
+- An answer whose question is no longer in the script is left out; the draws around it still get their outcomes.
+- A question whose line now reads differently gets the answer the way had for it, if it still takes one.
+- A question or a draw that the way does not know gets an answer of the autoplayer's own.
+
+In the last two cases the way is tried up to six times, with other answers and other guesses at what changed. If the find
+shows, it is shown; else it is unsure.
+
+A script with a mended find often goes on, with questions and draws the way never came to. So after the way's last answer
+a guess does not matter once play is past the find (`place.ts`):
+
+- By the plan, no run can come to the find's line any more. If that line is no longer in the script, it can be any line
+  that is new since the report and does the same kind of thing; the report keeps a fingerprint of each line for that.
+- Play is back at the question that the way answered last. It gives that answer again, up to 30 times, until the find
+  shows or a round leaves everything as it was. If neither happens, the find is unsure.
+- For a session of days: play is at the question where that session ended, and too soon.
+
+In a script whose code goes round, a mended find is therefore sometimes unsure.
+
 ## What it does not do yet
 
 - Tell a loop with no way out from one it has not left yet.
 - Find every session that a patient player can make last for days: one play meets it and the next does not, so play a
-  script with several seeds.
+  script with several seeds. What one of them found, the next plays show again.
 - Read a regular expression to find a text that matches it.
 - Fail a save, a photo upload or a lock, or answer a form with more than a few combinations.
 - Try the draws of a shuffle or a normal distribution by choice.

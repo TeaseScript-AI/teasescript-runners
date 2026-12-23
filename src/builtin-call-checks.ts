@@ -28,7 +28,7 @@ import { parsePublicKey } from "./public-keys.js";
 import { messageText } from "./runtime/values/text-length.js";
 import { cannotConvert } from "./runtime/values/value-types.js";
 import { lazyDefaultArgument } from "./lazy-defaults.js";
-import { staticVisibleText } from "./static-evaluation.js";
+import { literalScalar, staticVisibleText } from "./static-evaluation.js";
 import {
   ANGLE_TYPE,
   containsType,
@@ -68,10 +68,11 @@ import {
   forUse,
 } from "./operation-check-support.js";
 
-/** Argument names and the number of arguments of a call that takes `parameters` without names. */
+/** Argument names and the number of arguments of a call that takes `parameters` without names; `tooMany` as a contract's. */
 function fixedShapeProblems(
   name: string,
   parameters: readonly string[],
+  tooMany: string | undefined,
   call: CallExpression,
 ): OperationProblem[] {
   const named = call.arguments.find((argument) => argument.kind === "namedArgument");
@@ -87,7 +88,12 @@ function fixedShapeProblems(
   return [
     {
       kind: "argumentCount",
-      message: argumentCountMessage(name, argumentsTaken(parameters), call.arguments.length),
+      message: argumentCountMessage(
+        name,
+        argumentsTaken(parameters),
+        call.arguments.length,
+        call.arguments.length > parameters.length ? tooMany : undefined,
+      ),
       span: call.span,
     },
   ];
@@ -111,7 +117,9 @@ export function builtinCallProblems(
   if (isRandomFunction(name)) {
     const random: RandomFunction = RANDOM_CONTRACTS[name];
     if (random.takes === "numbers") return numberArgumentProblems(name, random, call, typeOf);
-    return random.takes === "range" ? fixedShapeProblems(name, random.parameters, call) : [];
+    return random.takes === "range"
+      ? fixedShapeProblems(name, random.parameters, random.tooMany, call)
+      : [];
   }
   if (isConversion(name)) return conversionProblems(name, CONVERSIONS[name], call, typeOf, known);
   const shape = FILE_TEXT_FUNCTIONS.get(name);
@@ -501,9 +509,16 @@ function numberArgumentProblems(
   if (positional !== parameters.length)
     problems.push({
       kind: "argumentCount",
-      message: argumentCountMessage(name, argumentsTaken(parameters), positional),
+      message: argumentCountMessage(
+        name,
+        argumentsTaken(parameters),
+        positional,
+        positional > parameters.length ? signature.tooMany : undefined,
+      ),
       span: call.span,
     });
+  else if (named.length === 0 && problems[0] !== undefined && signature.tooMany !== undefined)
+    problems[0] = { ...problems[0], message: `${problems[0].message} ${signature.tooMany}` };
   if (problems.length > 0) return problems;
   const accepted = signature.takes === "angles" ? ANGLE_TYPE : NUMBER_TYPE;
   for (const [value, place] of values) {
@@ -668,7 +683,8 @@ function zoneMethodFix(result: string, type: StaticType, value: Expression): str
 
 /**
  * The parts of a conversion's second form, `toDateTime(date, time)`, each of its type; a part that may be one is
- * checked at runtime.
+ * checked at runtime. Only a written `null` counts as a possible `default:` of the first form: of a variable that holds
+ * null, the first part's error may know less than the second's, and their advice would disagree.
  */
 function pairProblems(
   name: string,
@@ -684,12 +700,19 @@ function pairProblems(
     if (
       candidates.length > 0 &&
       candidates.every((candidate) => isKnown(candidate) && !isScalar(candidate, kind))
-    )
+    ) {
+      let fix = "";
+      if (literalScalar(parts[1]!) !== null) {
+        if (isScalar(type, "string"))
+          fix = ` Convert the text first with ${conversionTo(kind)}(...).`;
+      } else if (index === 1)
+        fix = ` ${name}(value) converts one value, and its named argument 'default:' takes the result for a value that does not convert.`;
       problems.push({
         kind: "invalidOperand",
-        message: `${name}(${pair.join(", ")}) needs a ${kind} ${index === 0 ? "first" : "second"}, not ${describeValue(type)}.${isScalar(type, "string") ? ` Convert the text first with ${conversionTo(kind)}(...).` : ""}`,
+        message: `${name}(${pair.join(", ")}) needs a ${kind} ${index === 0 ? "first" : "second"}, not ${describeValue(type)}.${fix}`,
         span: part.span,
       });
+    }
   }
   return problems;
 }

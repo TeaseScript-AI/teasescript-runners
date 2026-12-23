@@ -14,7 +14,10 @@ of `src/ast.ts`, with the parser's diagnostics.
 - **Files:**
   - `say.ts`, `asks.ts`, `buttons-and-popups.ts`, `media.ts`, `timers.ts`, `storage.ts`, `tag-queries.ts`: commands.
   - `control-flow.ts`, `declarations.ts`: statements.
+  - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
+  - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block:
+    one table, whose rows each give one of its fixed sentences.
   - `finite-literals.ts`: the error of a number or duration literal that is not finite.
   - `tokens.ts`: token classes and delimiters.
   - `syntax-nodes.ts`: every node of a parsed tree, in one walk.

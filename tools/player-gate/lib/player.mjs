@@ -3,8 +3,6 @@
 // the composer (a text or number question) and an image ask, which it skips: the driver never opens a camera or a file
 // picker, so every engine takes the same path. Any other control ends the run (`UnknownControl`).
 
-import { CONVERSATION_ENTRANCE_MS } from "../../../player/presentation/conversation-entrance.ts";
-
 export class UnknownControl extends Error {}
 
 /** What the probe recorded so far. */
@@ -75,26 +73,18 @@ async function tap(page, x, y) {
  */
 export async function press(opened, page, selector, index = 0, still = 2) {
   const box = await page.evaluate(
-    ({ selector, index, frames, entrance }) =>
+    ({ selector, index, frames }) =>
       new Promise((resolve) => {
         const deadline = performance.now() + 2000;
         let last = null;
         let held = 0;
         let scrolled = false;
         let centred = false;
-        const seen = (window.__controlsSeen ??= new WeakMap());
-        // An interaction's control takes no press before it has stood for an entrance's length (#7702).
-        const cameIn = (element) => {
-          if (!element.closest("[data-foreground-controls]")) return true;
-          if (!seen.has(element)) seen.set(element, performance.now());
-          return performance.now() - seen.get(element) >= entrance;
-        };
         const check = () => {
           const element = document.querySelectorAll(selector)[index];
           const ready =
             !!element?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-            !element.matches(":disabled") &&
-            cameIn(element);
+            !element.matches(":disabled");
           if (ready && !scrolled) {
             scrolled = true;
             element.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -123,7 +113,7 @@ export async function press(opened, page, selector, index = 0, still = 2) {
         };
         requestAnimationFrame(check);
       }),
-    { selector, index, frames: still, entrance: CONVERSATION_ENTRANCE_MS },
+    { selector, index, frames: still },
   );
   if (box === null) throw new Error(`'${selector}' #${index} is not visible, enabled and still`);
   if (opened.engine === "pixel") await tap(page, box.x, box.y);
