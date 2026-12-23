@@ -14,7 +14,6 @@ on:
       jobs: { required: true, description: 'JSON: ["checks","shard-1-of-4", ...], a job for each' }
       start_by: { required: true, description: "Epoch seconds: a job that begins later runs nothing" }
       record: { required: false, default: "", description: "The commit here that holds what an earlier run's test files took in" }
-      leave_out: { required: false, default: "", description: "1: a shard does not run its test files that this record fits" }
 
 permissions:
   contents: read
@@ -69,7 +68,6 @@ jobs:
           if [ -n "$RECORD" ] && [ "$JOB" != checks ] && git fetch -q --depth=1 origin "$RECORD" &&
             git show FETCH_HEAD:record.json > "$RUNNER_TEMP/record.json"; then
             export TEST_RECORD="$RUNNER_TEMP/record.json"
-            [ "${{ inputs.leave_out }}" != 1 ] || export TEST_LEAVE_OUT=1
           fi
           node tools/check/github-job.mjs "$JOB"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
