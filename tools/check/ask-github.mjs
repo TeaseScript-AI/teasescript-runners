@@ -13,7 +13,8 @@
 // The driver sees this process end by the connection, which cancels the run on GitHub: a newer push needs no more.
 // Each line on the connection is one JSON value: `{ head, base, branch, pull }` from here; from the driver `{ say }`, a
 // line for the log, `{ log }`, a text for it as it is, `{}`, still there, and last `{ here }`, `{ passed }` or
-// `{ failed }`, each with its reason.
+// `{ failed }`, each with its reason. `tools/test-runner/main-listing.mjs` asks it `{ listing: true, head }`, and `{ passed }`
+// then has `files`, the text by name of what the listing's job left.
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";

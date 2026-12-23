@@ -18,6 +18,8 @@
 // only the rest, so one request waits on another's jobs. A shard passes when its job did (an unexpected file that ended
 // without its results fails it, exit 83) and its record is complete; a failed one is named and submitted again by the
 // next request. So where a shard timed out (60 minutes, exit 124), run the command again: it repeats that shard alone.
+// A commit without a patch is first asked of GitHub's free runners, by the driver of a landing's run on this host (`check/
+// ask-github.mjs`), which make it in one job of some 7 minutes (#5829); on any refusal or loss, which it says, the queue does it.
 // One wait over every job of a request, and one more where the whole suite runs, 50 minutes at most each; then NOT
 // ENDED, exit 3: run the command again at once, since jobs no command waits on fall behind the others in the queue, but
 // those of `--matching`, which go first there as they are.
@@ -31,7 +33,7 @@
 // first line says that it is a part and of how many files, the last lines name each entry its files gave no outcome,
 // a commit's kept listing is read where there is one, and none is kept. `SX_JOB` names the queue's command.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -45,6 +47,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { verdictOf } from "../check/ask-github.mjs";
 import { heldMatching, heldOf } from "./held-matching.mjs";
 import { HELD_LISTS, listedEntries } from "./test-shards.mjs";
 
@@ -146,7 +149,13 @@ function shardOf(subject, job) {
   if (job?.state !== "done" || job.exit !== 0)
     return { why: `${job?.state ?? "not found"}${job?.exit == null ? "" : `, exit ${job.exit}`}` };
   const out = join(homedir(), "jobs/results", OWNER, subject.campaign, job.id, "out");
-  const read = (name) => (existsSync(join(out, name)) ? readFileSync(join(out, name), "utf8") : "");
+  return resultsOf((name) =>
+    existsSync(join(out, name)) ? readFileSync(join(out, name), "utf8") : "",
+  );
+}
+
+/** The results in the files a run left, each read by its name: `shardOf`'s. */
+function resultsOf(read) {
   // (none after a refusal before the run, as of a malformed list, which also exits 1)
   let record;
   try {
@@ -181,22 +190,30 @@ function jobsOf(selection) {
   return stop(`sx-job status gave no job list: ${said(listed)}`);
 }
 
-/** Under the listing's lock: per shard of `form`, its job that passed, else one not ended, else a new one; their ids. */
-function claim(subject, form) {
+/** Per shard of `form`, its command and its job that passed, else one not ended, else none. */
+function takenOf(subject, form) {
   const earlier = jobsOf(["--campaign", subject.campaign, "--owner", OWNER]);
-  const ids = [];
-  for (let index = 1; index <= SHARDS[form]; index += 1) {
-    const command = shardCommand(form, index);
+  return Array.from({ length: SHARDS[form] }, (_, at) => {
+    const command = shardCommand(form, at + 1);
     const same = earlier.filter(
       (job) =>
         job.campaign === subject.campaign &&
-        job.name === shardName(form, index) &&
+        job.name === shardName(form, at + 1) &&
         job.checkouts?.[""] === subject.commit &&
         JSON.stringify(job.command) === JSON.stringify(command),
     );
     const taken =
       same.findLast((job) => shardOf(subject, job).why === undefined) ??
       same.findLast((job) => !ENDED.includes(job.state));
+    return { command, taken };
+  });
+}
+
+/** Under the listing's lock: per shard of `form`, its job (`takenOf`), else a new one; their ids. */
+function claim(subject, form) {
+  const ids = [];
+  for (const [at, { command, taken }] of takenOf(subject, form).entries()) {
+    const index = at + 1;
     if (taken !== undefined) {
       ids.push(taken.id);
       continue;
@@ -235,8 +252,12 @@ const pathOf = (subject) => join(store(), `${subject.key}.json`);
 const keptOf = (subject) => JSON.parse(readFileSync(pathOf(subject), "utf8"));
 
 /** The listings of `subjects`, each read from the store or made. */
-function listings(subjects) {
+async function listings(subjects) {
   mkdirSync(store(), { recursive: true });
+  const asked = subjects.filter(
+    (subject) => subject.patch === undefined && !existsSync(pathOf(subject)),
+  );
+  await Promise.all(asked.map(askedOfGitHub));
   for (const form of ["listed", "whole"]) {
     const due = subjects.filter((subject) => !existsSync(pathOf(subject)));
     if (due.length > 0) make(due, form);
@@ -279,21 +300,82 @@ function matchingListings(subjects, pattern) {
   return { listings, matched, all };
 }
 
+/** This script's `command` for a subject, as a process that first takes `lock`, for at most `seconds`: `spawn`'s arguments. */
+const underLock = (lock, seconds, command, subject, ...rest) => [
+  "flock",
+  ["-w", String(seconds), lock, process.execPath, SELF, command, JSON.stringify(subject), ...rest],
+];
+
+/** Has GitHub make a subject's listing, where no other request has it do so: that one is waited for. It says what went wrong. */
+function askedOfGitHub(subject) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      ...underLock(`${pathOf(subject)}.github.lock`, 26 * 60, "github", subject),
+      { stdio: ["ignore", "ignore", "inherit"] },
+    );
+    const end = (why) => {
+      if (why)
+        process.stderr.write(
+          `main-listing: ${subject.label}: GitHub was not asked to the end: ${why}\n`,
+        );
+      resolve();
+    };
+    child.on("error", (error) => end(error.message));
+    child.on("close", (code, signal) => end(signal ?? (code === 0 ? undefined : `exit ${code}`)));
+  });
+}
+
+/** The held lists of a commit as its own tree has them, `""` for one it lacks: what GitHub made must be of these. */
+function listsAt(commit) {
+  const git = (...args) => {
+    const ran = spawnSync("git", args, { encoding: "utf8", maxBuffer: 1 << 26 });
+    if (ran.status !== 0) throw new Error(`git ${args[0]}: ${ran.stderr?.trim()}`);
+    return ran.stdout;
+  };
+  return HELD_LISTS.map((path) =>
+    git("ls-tree", "--name-only", "--full-tree", commit, path) === ""
+      ? ""
+      : git("show", `${commit}:${path}`),
+  );
+}
+
+/**
+ * Asks the driver for the listing and keeps it; else its jobs are queued at once, so that they do not wait for another
+ * subject's answer. Nothing is asked where the queue has a job of it.
+ */
+async function github(subject) {
+  const has = () =>
+    existsSync(pathOf(subject)) ||
+    takenOf(subject, "listed").some(({ taken }) => taken !== undefined);
+  if (has()) return;
+  const say = (text) => process.stderr.write(`main-listing: ${subject.label}: GitHub: ${text}\n`);
+  try {
+    const lists = listsAt(subject.commit);
+    const { passed, here, files } = await verdictOf(
+      { listing: true, head: subject.commit },
+      { port: Number(process.env.GITHUB_CI_PORT) || undefined, print: say },
+    );
+    if (passed === undefined) say(`not there: ${here ?? "no verdict on a listing"}`);
+    else {
+      const result = resultsOf((name) => files?.[name] ?? "");
+      const { why } =
+        result.why === undefined ? keep(subject, "listed", [], [{ ...result, lists }]) : result;
+      say(why === undefined ? passed : `${passed}, but ${why}`);
+      if (why === undefined) return;
+    }
+  } catch (error) {
+    say(`not there: ${error.message}`);
+  }
+  spawnSync(...underLock(`${pathOf(subject)}.lock`, 300, "claim", subject, "listed"), {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
 /** Runs `form` for `subjects`, with one wait over every job they need: per subject its jobs and their results. */
 function run(subjects, form) {
   const claims = subjects.map((subject) => {
     const claimed = spawnSync(
-      "flock",
-      [
-        "-w",
-        "300",
-        `${pathOf(subject)}.lock`,
-        process.execPath,
-        SELF,
-        "claim",
-        JSON.stringify(subject),
-        form,
-      ],
+      ...underLock(`${pathOf(subject)}.lock`, 300, "claim", subject, form),
       { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     );
     if (claimed.status !== 0) process.exit(claimed.status ?? 1);
@@ -342,38 +424,40 @@ function make(subjects, form) {
   subjects.forEach((subject, at) => {
     const shards = results[at];
     if (shards.some(({ why }) => why !== undefined)) return;
-    const wholeInstead = (reason) =>
-      process.stderr.write(`main-listing: ${subject.label}: ${reason}, so the whole suite runs\n`);
-    if (shards.some(({ noChoice }) => noChoice)) {
-      wholeInstead("its tree is from before the choice of files (#7457)");
-      return;
-    }
-    const listing = {
-      commit: subject.commit,
-      key: subject.key,
-      jobs: claims[at],
-      entries: shards[0].lists
-        .filter((list) => list !== "")
-        .flatMap((list) => listedEntries(list, `${subject.label}'s list`))
-        .map(({ file, test, issue, kind }) => ({ file, test, issue, kind })),
-      outcomes: shards.flatMap(({ outcomes }) => outcomes),
-      refusals: shards.flatMap(({ refusals }) => refusals),
-      unrefused: shards.some(({ unrefused }) => unrefused === null)
-        ? null
-        : shards.flatMap(({ unrefused }) => unrefused),
-    };
-    const missing = [...outcomesOf(listing).values()].filter(({ met }) => met.length === 0);
-    if (form === "listed" && missing.length > 0) {
-      wholeInstead(
-        `the files that can hold a listed test gave ${missing.length} entries no outcome (the first, ${missing[0].file} › ${missing[0].test})`,
-      );
-      return;
-    }
-    const temporary = `${pathOf(subject)}.${process.pid}`;
-    writeFileSync(temporary, `${JSON.stringify(listing, null, 1)}\n`);
-    renameSync(temporary, pathOf(subject));
+    const { why } = shards.some(({ noChoice }) => noChoice)
+      ? { why: "its tree is from before the choice of files (#7457)" }
+      : keep(subject, form, claims[at], shards);
+    if (why !== undefined)
+      process.stderr.write(`main-listing: ${subject.label}: ${why}, so the whole suite runs\n`);
   });
   stopFailed(failed);
+}
+
+/** Keeps the listing of `subject` that `shards` are the results of, or says `why` not: `listed` gave an entry no outcome. */
+function keep(subject, form, jobs, shards) {
+  const listing = {
+    commit: subject.commit,
+    key: subject.key,
+    jobs,
+    entries: shards[0].lists
+      .filter((list) => list !== "")
+      .flatMap((list) => listedEntries(list, `${subject.label}'s list`))
+      .map(({ file, test, issue, kind }) => ({ file, test, issue, kind })),
+    outcomes: shards.flatMap(({ outcomes }) => outcomes),
+    refusals: shards.flatMap(({ refusals }) => refusals),
+    unrefused: shards.some(({ unrefused }) => unrefused === null)
+      ? null
+      : shards.flatMap(({ unrefused }) => unrefused),
+  };
+  const missing = [...outcomesOf(listing).values()].filter(({ met }) => met.length === 0);
+  if (form === "listed" && missing.length > 0)
+    return {
+      why: `the files that can hold a listed test gave ${missing.length} entries no outcome (the first, ${missing[0].file} › ${missing[0].test})`,
+    };
+  const temporary = `${pathOf(subject)}.${process.pid}`;
+  writeFileSync(temporary, `${JSON.stringify(listing, null, 1)}\n`);
+  renameSync(temporary, pathOf(subject));
+  return {};
 }
 
 function entryKey({ file, test }) {
@@ -483,8 +567,10 @@ const SELF = fileURLToPath(import.meta.url);
 const [command, ...rest] = process.argv.slice(2);
 if (command === "claim") {
   process.stdout.write(`${JSON.stringify(claim(JSON.parse(rest[0]), rest[1]))}\n`);
+} else if (command === "github") {
+  await github(JSON.parse(rest[0]));
 } else if (command === "list" && rest.length === 1) {
-  const [{ path }] = listings([subjectOf(commitOf(rest[0]))]);
+  const [{ path }] = await listings([subjectOf(commitOf(rest[0]))]);
   process.stdout.write(`${path}\n`);
 } else if (command === "compare") {
   const options = {};
@@ -519,7 +605,7 @@ if (command === "claim") {
   }
   const base = subjectOf(commitOf(main));
   const part = pattern === undefined ? undefined : matchingListings([base, head], pattern);
-  const [before, after] = part?.listings ?? listings([base, head]);
+  const [before, after] = part?.listings ?? (await listings([base, head]));
   if (part !== undefined)
     process.stdout.write(
       `A PART: the entries of ${part.matched} of ${part.all} held files, those whose text matches ${pattern} at main or at the head; whether an entry of another file changed, only compare without --matching says\n`,
