@@ -7,8 +7,13 @@ import test from "node:test";
 // Requires `pnpm run build:player` (part of `pnpm run build`).
 const buildRoot = resolve(import.meta.dirname, "../../player-app");
 const developmentMarkers = ["Stage media fixture", "development illustration"];
-// The development scenarios' text and the generator's, which only the engine Worker's scenario `prepare` loads.
-const scenarioMarkers = ["Coastal Guide", "JavaScript generation does not admit"];
+// A text of the development scenarios, one of the generator and one of the compiler's parser, which only the engine
+// Worker's scenario `prepare` loads.
+const scenarioMarkers = [
+  "Coastal Guide",
+  "JavaScript generation does not admit",
+  "Expected a button timeout after",
+];
 
 test("the default Playroom build statically loads no development preview content", async () => {
   const html = await readFile(resolve(buildRoot, "index.html"), "utf8");
@@ -40,7 +45,7 @@ test("the default Playroom build statically loads no development preview content
   assert.ok(developmentMarkers.every((marker) => previewSource.includes(marker)));
 });
 
-test("the engine Worker's host statically loads no development scenario and no generator; only an import() reaches them", async () => {
+test("the engine Worker's host statically loads no development scenario, no generator and no compiler; only an import() reaches them", async () => {
   const assets = resolve(buildRoot, "assets");
   const names = (await readdir(assets)).filter((name) => name.endsWith(".js"));
   const text = new Map(
@@ -63,7 +68,8 @@ test("the engine Worker's host statically loads no development scenario and no g
     }
     return seen;
   };
-  // The Worker's entry only loads its host, by `import()`; the host's static graph is what every Worker start loads.
+  // The Worker's entry only loads its host, by `import()`, and no chunk imports the entry (`engine.worker.ts` says why);
+  // the host's static graph is what every Worker start loads.
   const entry = names.find((name) => /^engine\.worker-.+\.js$/u.test(name));
   assert.ok(entry, "The Playroom build has no engine Worker entry");
   const [host] = dynamics(text.get(entry)!);
@@ -71,6 +77,16 @@ test("the engine Worker's host statically loads no development scenario and no g
     host !== undefined && text.has(host),
     "The engine Worker's entry imports no host chunk",
   );
+  assert.deepEqual(
+    statics(text.get(entry)!),
+    [],
+    "The engine Worker's entry imports a chunk statically",
+  );
+  for (const [name, source] of text)
+    assert.ok(
+      ![...statics(source), ...dynamics(source)].includes(entry),
+      `${name} imports the engine Worker's entry`,
+    );
   const loaded = graph(host, statics);
   const reachable = graph(host, (source) => [...statics(source), ...dynamics(source)]);
   for (const marker of scenarioMarkers) {

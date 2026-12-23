@@ -1270,75 +1270,156 @@ test("HTML inline modules and Vue script src join the closure and registered tab
   assert.match(deleted.stderr, /partial text diff: HEAD/u);
 });
 
-test("the Playroom inventory lists generated opening refusals and only renders the countdown in Debug", () => {
-  const result = spawnSync(process.execPath, [cli, "check", "--explain-inputs", "--json"], {
-    cwd: fileURLToPath(new URL("../../", import.meta.url)),
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  const { entries, problems } = JSON.parse(result.stdout);
-  assert.equal(result.status, 0, JSON.stringify(problems.slice(0, 3)));
-  for (const [file, phrase] of [
-    ["playground/package-catalog.ts", "has no generated build of package"],
-    ["playground/package-catalog.ts", "has no debug form of this package"],
-    ["playground/package-catalog.ts", "The server's generated build is malformed."],
-    ["playground/package-catalog.ts", "The package request failed with HTTP"],
-    ["player/engine-bridge/player-ops.ts", "is of other files than this page loaded."],
-    ["player/engine-bridge/player-ops.ts", "is not the one the parent page bound."],
-    [
-      "player/engine-bridge/player-ops.ts",
-      "This engine host loads no generated build of a package.",
+// Each write of `notation`'s stack is a row of its own, and the countdown reaches the page through a `computed` with a
+// body and an optional prop that is passed in kebab case.
+test("a thrown refusal, a work stack's texts and a Debug countdown are listed with their audience", (t) => {
+  const { put, table, run, read } = fixture(t);
+  table({
+    debugGuards: ["debugLine"],
+    propRoles: { "player/Line.vue": { forward: ["debug-line"] } },
+    producers: [
+      {
+        file: "player/open.ts",
+        symbol: "ops.openBuild",
+        kind: "throw",
+        constructors: ["player/refused.ts#BuildRefused"],
+        component: "Problem",
+      },
     ],
+  });
+  put(
+    "player/refused.ts",
+    "export class BuildRefused {\n  constructor(readonly text: string) {}\n}\n" +
+      "export class Internal {\n  constructor(readonly text: string) {}\n}\n",
+  );
+  put(
+    "player/open.ts",
+    `import { BuildRefused, Internal } from "./refused.js";
+export const ops = {
+  openBuild(status: number) {
+    const later = () => Promise.reject(new BuildRefused("No build comes later."));
+    if (status === 0) return later();
+    if (status === 1) throw new Error("The package request failed with HTTP " + status);
+    if (status === 2) throw new BuildRefused("This host loads no build.");
+    throw new Internal("Internal wording");
+  },
+};
+export function elsewhere() {
+  throw new Error("Outside wording");
+}
+`,
+  );
+  put(
+    "player/text.ts",
+    `export function countdown(kind: "wait" | "button", seconds: number): string {
+  if (seconds === 0) return "Wait elapsed";
+  switch (kind) {
+    case "wait":
+      return \`Continues in \${seconds} s\`;
+    case "button":
+      return \`Press within \${seconds} s\`;
+  }
+}
+type Work = { value: string } | { text: string };
+const quoted = (text: string): string => JSON.stringify(text);
+export function notation(value: string): string {
+  const output: string[] = [];
+  const work: Work[] = [{ value }];
+  while (work.length > 0) {
+    const next = work.pop()!;
+    if ("text" in next) {
+      output.push(next.text);
+      continue;
+    }
+    work.push({ text: "]" }, { value }, { text: \`\${output.length > 1 ? ", " : ""}\${quoted(value)}: \` });
+    work.push({ text: "dict{ " });
+    if (value === "") work.push({ text: \`\${value}: \` });
+  }
+  return output.join("");
+}
+`,
+  );
+  put(
+    "player/countdown-line.ts",
+    `import { computed } from "vue";
+import { countdown } from "./text";
+export function useCountdown(seconds: number) {
+  const line = computed(() => {
+    const left = Math.ceil(seconds);
+    return left < 0 ? null : countdown("wait", left);
+  });
+  return { line };
+}
+`,
+  );
+  put(
+    "player/Line.vue",
+    `<script setup lang="ts">defineProps<{ debugLine?: string | null }>();</script>
+<template><p v-if="debugLine">{{ debugLine }}</p></template>
+`,
+  );
+  put(
+    "player/Room.vue",
+    `<script setup lang="ts">
+import Line from "./Line.vue";
+import { useCountdown } from "./countdown-line";
+import { notation } from "./text";
+const countdown = useCountdown(3);
+</script>
+<template>
+  <Line :debug-line="countdown.line.value" />
+  <p>{{ notation("a") }}</p>
+</template>
+`,
+  );
+  const { entries, problems } = JSON.parse(run("check", "--explain-inputs", "--json").stdout);
+  // The stack's own value, which this fixture's table does not admit, is all that stays unread.
+  assert.deepEqual(
+    problems.map(({ file, unresolved }) => [file, unresolved]),
+    [["player/Room.vue", "work.pop().text"]],
+  );
+  for (const text of [
+    "The package request failed with HTTP",
+    "This host loads no build.",
+    "No build comes later.",
+    "dict{",
+    "]",
   ])
     assert.ok(
-      entries.some((row) => row.file === file && row.text.includes(phrase)),
-      phrase,
+      entries.some((row) => row.text.includes(text) && row.audience === "player"),
+      `${text} in ${JSON.stringify(entries.map((row) => row.text))}`,
     );
-  const countdown = entries.filter(
-    ({ file, line, text }) =>
-      file === "player/presentation/presentation.ts" &&
-      line >= 25 &&
-      line <= 37 &&
-      (text.includes("Debug ·") || text.includes("Wait elapsed")),
-  );
-  assert.deepEqual(
-    new Set(
-      countdown
-        .filter(({ kind, text }) => kind === "pattern" || text.startsWith("Wait elapsed"))
-        .map(({ text }) => text),
-    ),
-    new Set([
-      "Debug · Continues in {{ seconds }} s",
-      "Debug · Pacing: {{ seconds }} s remaining",
-      "Debug · Press within {{ seconds }} s",
-      "Wait elapsed · waiting for script",
-    ]),
-  );
-  assert.ok(
-    countdown.every(
-      ({ audience, at }) =>
-        audience === "debug" && at.file === "player/vue/src/interaction/RuntimeInteraction.vue",
-    ),
-  );
-  const notation = entries.filter(({ file }) => file === "src/runtime/values/value-text.ts");
-  const source = readFileSync(
-    new URL("../../src/runtime/values/value-text.ts", import.meta.url),
-    "utf8",
-  ).split("\n");
-  // Each stack write by its code, and the text the check reads from it.
-  for (const [write, text] of [
-    ['work.push({ text: ", " })', ","],
-    ['{ text: `${next.index > 1 ? ", " : ""}${name}: ` }', ":"],
-    ['{ text: `${next.index > 1 ? ", " : ""}${quoted(entry.key)}: ` }', ":"],
-    ['{ text: "[" }', "["],
-    ['{ text: "{ " }', "{"],
-    ['{ text: "dict{ " }', "dict{"],
-  ]) {
-    const lines = source.flatMap((code, index) => (code.includes(write) ? [index + 1] : []));
-    assert.equal(lines.length, 1, `The stack write ${write} is on one line of value-text.ts`);
-    assert.ok(
-      notation.some((row) => row.line === lines[0] && row.text === text),
-      `Missing ${JSON.stringify(text)} from the stack write ${write}`,
+  for (const text of ["Internal wording", "Outside wording"])
+    assert.ok(!entries.some((row) => row.text.includes(text)), text);
+  for (const text of [
+    "Wait elapsed",
+    "Continues in {{ seconds }} s",
+    "Press within {{ seconds }} s",
+  ])
+    assert.deepEqual(
+      [
+        ...new Set(
+          entries
+            .filter((row) => row.text === text)
+            .map(({ audience, at }) => `${audience} at ${at.file}`),
+        ),
+      ],
+      ["debug at player/Line.vue"],
+      text,
     );
-  }
+  const lines = read("player/text.ts").split("\n");
+  for (const [text, ...codes] of [
+    [":", 'work.push({ text: "]" }', 'if (value === "") work.push'],
+    ["Press within {{ seconds }} s", "Press within"],
+  ])
+    assert.deepEqual(
+      entries
+        .filter((row) => row.text === text)
+        .map(({ file, line }) => `${file}:${line}`)
+        .sort(),
+      codes
+        .map((code) => `player/text.ts:${lines.findIndex((line) => line.includes(code)) + 1}`)
+        .sort(),
+      text,
+    );
 });
