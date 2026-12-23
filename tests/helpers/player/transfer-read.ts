@@ -4,6 +4,22 @@ import {
   sessionTransferFile,
   type SessionTransfer,
 } from "../../../player/persistence/session-transfer.js";
+import { rewrittenSave } from "../runtime/rewritten-save.js";
+
+/** `transfer` as its session would be exported with `entries` as its saved values, in the file and in its save. */
+export const holding = (
+  transfer: SessionTransfer,
+  entries: SessionTransfer["entries"],
+): SessionTransfer => ({
+  ...transfer,
+  entries,
+  session: {
+    ...transfer.session,
+    checkpointJson: rewrittenSave(transfer.session.checkpointJson, (state) => {
+      state.scriptStorage = entries;
+    }),
+  },
+});
 
 /** A session read for an import, as these tests pass it to a review: its checkpoint stays in the host. */
 export interface SessionRead {

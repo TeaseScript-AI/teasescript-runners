@@ -344,7 +344,7 @@ export function checkedHostSession(session, guard, time = (operation) => operati
   });
 }
 
-/** `text` with a manifest entry's `edits` (or `tapeEdits`) applied in order, as the benchmark README describes them. */
+/** `text` with a manifest entry's `edits` applied in order, as the benchmark README describes them. */
 function edited(text, edits, label) {
   return edits.reduce((result, edit) => {
     const wrong = (what) => new UsageError(`${label}: the edit ${JSON.stringify(edit)} ${what}`);
@@ -397,14 +397,13 @@ export function loadCases(directory = benchmarkDirectory, { all = false, select 
     .filter((entry) => (select ? select.includes(entry.name) : all || !entry.onDemand))
     .map((entry) => {
       // One source per case, read below by the field that names it, so that no field is left unread.
-      const fields = ["file", "edits", "project", "files", "tape", "tapeEdits"];
+      const fields = ["file", "edits", "project", "files", "tape"];
       const named = fields.filter((field) => given(entry, field));
-      const shape = named.filter((field) => !field.startsWith("tape")).join();
-      const tapeShape = named.filter((field) => field.startsWith("tape")).join();
-      if (!["file", "file,edits", "project,files"].includes(shape) || tapeShape === "tapeEdits")
+      const shape = named.filter((field) => field !== "tape").join();
+      if (!["file", "file,edits", "project,files"].includes(shape))
         throw new UsageError(
           `${entry.name}: names ${named.join(", ") || "no source"}; a case takes a \`file\` (and its \`edits\`) ` +
-            "or a `project` and its `files`, and `tapeEdits` only beside a `tape`",
+            "or a `project` and its `files`",
         );
       // A project's files compile together, in the manifest's order, under their paths in the project.
       const files = given(entry, "project")
@@ -414,10 +413,7 @@ export function loadCases(directory = benchmarkDirectory, { all = false, select 
       const source = files
         ? canonicalJson(files)
         : edited(read(entry.file), edits, `${entry.name}: ${entry.file}`);
-      const tapeEdits = given(entry, "tapeEdits") ? entry.tapeEdits : [];
-      const tapeText = given(entry, "tape")
-        ? edited(read(entry.tape), tapeEdits, `${entry.name}: ${entry.tape}`)
-        : null;
+      const tapeText = given(entry, "tape") ? read(entry.tape) : null;
       const tape = tapeText === null ? null : loadTape(tapeText, `${entry.name}: ${entry.tape}`);
       if (tape && entry.units !== tape.filter((call) => call.unit).length)
         throw new UsageError(

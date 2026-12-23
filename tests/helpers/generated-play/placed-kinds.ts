@@ -10,7 +10,6 @@ export const PLACED_KINDS: Readonly<
   delay: { destination: false },
   chatPacingGate: { destination: false },
   interaction: { destination: true },
-  storageWrite: { destination: false },
   capture: { destination: true },
   fileStore: { destination: true, reentry: true },
   lock: { destination: true, reentry: true },

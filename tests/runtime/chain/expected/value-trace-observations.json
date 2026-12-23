@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/value-trace.test.js, after a build","commit":"f57ae50271307eeb9ed4df038e588746107459e7"},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/value-trace.test.js, after a build","commit":"341cdcb95f1ea911de08c4a9995702c6f6e92499"},
 "observations": {
 "a declaration explains a say": {"mode": "run", "label": "operation 3", "observation": {
   "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":1,"firstRecord":2,"lastRecord":2,"nextRecord":3,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
@@ -709,7 +709,7 @@
   "storage": [["edited",3],["kept",1]],
   "variables": [["a",5],["b",7]]
 }},
-"an answer's input, a capture's photos, an acknowledged save and a press": {"mode": "run", "label": "operation 13", "observation": {
+"an answer's input, a capture's photos, a save and a press": {"mode": "run", "label": "operation 11", "observation": {
   "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":20,"firstRecord":4,"lastRecord":23,"nextRecord":24,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
   "records": [
     {"id":4,"epoch":1,"kind":"assignment","target":"n","location":{"path":"main.tease","line":3,"column":5,"endLine":3,"endColumn":11},"sceneTimeMs":0,"preview":"1","previewTruncated":false,"dependencies":[{"id":1,"retained":false}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"n"},"control":null},
@@ -729,34 +729,36 @@
     {"id":18,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":11,"column":1,"endLine":11,"endColumn":19},"sceneTimeMs":0,"preview":"\"test-photo-1\"","previewTruncated":false,"dependencies":[{"id":17,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":14},"variable":null,"control":null},
     {"id":19,"epoch":1,"kind":"storage","target":"total","location":{"path":"main.tease","line":12,"column":1,"endLine":12,"endColumn":22},"sceneTimeMs":0,"preview":"2","previewTruncated":false,"dependencies":[{"id":14,"retained":true}],"omittedDependencies":0,"detail":{"kind":"storage","key":"total","deleted":false,"edited":false},"variable":null,"control":null},
     {"id":20,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":13,"column":8,"endLine":13,"endColumn":13},"sceneTimeMs":0,"preview":"\"2\"","previewTruncated":false,"dependencies":[{"id":14,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
-    {"id":21,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":13,"column":1,"endLine":13,"endColumn":24},"sceneTimeMs":0,"preview":"\"2\"","previewTruncated":false,"dependencies":[{"id":20,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":17},"variable":null,"control":null},
+    {"id":21,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":13,"column":1,"endLine":13,"endColumn":24},"sceneTimeMs":0,"preview":"\"2\"","previewTruncated":false,"dependencies":[{"id":20,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":15},"variable":null,"control":null},
     {"id":22,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":15,"column":10,"endLine":15,"endColumn":11},"sceneTimeMs":1000,"preview":"\"1\"","previewTruncated":false,"dependencies":[{"id":4,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
-    {"id":23,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":15,"column":1,"endLine":15,"endColumn":22},"sceneTimeMs":1000,"preview":"\"n 1\"","previewTruncated":false,"dependencies":[{"id":22,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":20},"variable":null,"control":null}
+    {"id":23,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":15,"column":1,"endLine":15,"endColumn":22},"sceneTimeMs":1000,"preview":"\"n 1\"","previewTruncated":false,"dependencies":[{"id":22,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":18},"variable":null,"control":null}
   ],
   "outputs": [23,21,18,11,10,6],
   "recent": [23,21,18,11,10,6],
   "image": null,
-  "byEvent": [[1,null],[2,null],[3,null],[4,6],[5,null],[6,null],[7,10],[8,11],[9,null],[10,null],[11,null],[12,null],[13,null],[14,18],[15,null],[16,null],[17,21],[18,null],[19,null],[20,23],[21,null]],
+  "byEvent": [[1,null],[2,null],[3,null],[4,6],[5,null],[6,null],[7,10],[8,11],[9,null],[10,null],[11,null],[12,null],[13,null],[14,18],[15,21],[16,null],[17,null],[18,23],[19,null]],
   "storage": [["total",19]],
   "variables": [["n",4],["b",3],["points",8],["count",13],["total",14],["photo",17]]
 }},
-"a button that times out and a save the host fails": {"mode": "run", "label": "operation 5", "observation": {
-  "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":7,"firstRecord":3,"lastRecord":9,"nextRecord":10,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
+"a button that times out and a save": {"mode": "run", "label": "operation 3", "observation": {
+  "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":9,"firstRecord":2,"lastRecord":10,"nextRecord":11,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},
   "records": [
+    {"id":2,"epoch":1,"kind":"temporary","target":null,"location":{"path":"main.tease","line":1,"column":46,"endLine":1,"endColumn":49},"sceneTimeMs":0,"preview":"5 seconds","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
     {"id":3,"epoch":1,"kind":"input","target":null,"location":{"path":"main.tease","line":1,"column":14,"endLine":1,"endColumn":49},"sceneTimeMs":5000,"preview":"5 seconds","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":{"kind":"input","actionId":1,"actionKind":"interaction","interactionKind":"button","outcome":"timedOut"},"variable":null,"control":null},
     {"id":4,"epoch":1,"kind":"declaration","target":"waited","location":{"path":"main.tease","line":1,"column":1,"endLine":1,"endColumn":49},"sceneTimeMs":5000,"preview":"5 seconds","previewTruncated":false,"dependencies":[{"id":3,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"waited"},"control":null},
-    {"id":5,"epoch":1,"kind":"load","target":"k","location":{"path":"main.tease","line":3,"column":9,"endLine":3,"endColumn":29},"sceneTimeMs":5000,"preview":"0","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":{"kind":"load","key":"k","found":false,"defaultEvaluated":true},"variable":null,"control":null},
-    {"id":6,"epoch":1,"kind":"declaration","target":"a","location":{"path":"main.tease","line":3,"column":1,"endLine":3,"endColumn":29},"sceneTimeMs":5000,"preview":"0","previewTruncated":false,"dependencies":[{"id":5,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"a"},"control":null},
-    {"id":7,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":4,"column":8,"endLine":4,"endColumn":14},"sceneTimeMs":5000,"preview":"\"5 seconds\"","previewTruncated":false,"dependencies":[{"id":4,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
-    {"id":8,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":4,"column":18,"endLine":4,"endColumn":19},"sceneTimeMs":5000,"preview":"\"0\"","previewTruncated":false,"dependencies":[{"id":6,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
-    {"id":9,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":4,"column":1,"endLine":4,"endColumn":30},"sceneTimeMs":5000,"preview":"\"5 seconds 0\"","previewTruncated":false,"dependencies":[{"id":7,"retained":true},{"id":8,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":6},"variable":null,"control":null}
+    {"id":5,"epoch":1,"kind":"storage","target":"k","location":{"path":"main.tease","line":2,"column":1,"endLine":2,"endColumn":14},"sceneTimeMs":5000,"preview":"1","previewTruncated":false,"dependencies":[],"omittedDependencies":0,"detail":{"kind":"storage","key":"k","deleted":false,"edited":false},"variable":null,"control":null},
+    {"id":6,"epoch":1,"kind":"load","target":"k","location":{"path":"main.tease","line":3,"column":9,"endLine":3,"endColumn":29},"sceneTimeMs":5000,"preview":"1","previewTruncated":false,"dependencies":[{"id":5,"retained":true}],"omittedDependencies":0,"detail":{"kind":"load","key":"k","found":true,"defaultEvaluated":false},"variable":null,"control":null},
+    {"id":7,"epoch":1,"kind":"declaration","target":"a","location":{"path":"main.tease","line":3,"column":1,"endLine":3,"endColumn":29},"sceneTimeMs":5000,"preview":"1","previewTruncated":false,"dependencies":[{"id":6,"retained":true}],"omittedDependencies":0,"detail":null,"variable":{"scope":"s1","name":"a"},"control":null},
+    {"id":8,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":4,"column":8,"endLine":4,"endColumn":14},"sceneTimeMs":5000,"preview":"\"5 seconds\"","previewTruncated":false,"dependencies":[{"id":4,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
+    {"id":9,"epoch":1,"kind":"interpolation","target":null,"location":{"path":"main.tease","line":4,"column":18,"endLine":4,"endColumn":19},"sceneTimeMs":5000,"preview":"\"1\"","previewTruncated":false,"dependencies":[{"id":7,"retained":true}],"omittedDependencies":0,"detail":null,"variable":null,"control":null},
+    {"id":10,"epoch":1,"kind":"output","target":null,"location":{"path":"main.tease","line":4,"column":1,"endLine":4,"endColumn":30},"sceneTimeMs":5000,"preview":"\"5 seconds 1\"","previewTruncated":false,"dependencies":[{"id":8,"retained":true},{"id":9,"retained":true}],"omittedDependencies":0,"detail":{"kind":"output","eventSequence":3},"variable":null,"control":null}
   ],
-  "outputs": [9],
-  "recent": [9],
+  "outputs": [10],
+  "recent": [10],
   "image": null,
-  "byEvent": [[1,null],[2,null],[3,null],[4,null],[5,null],[6,9],[7,null]],
-  "storage": [],
-  "variables": [["waited",4],["a",6]]
+  "byEvent": [[1,null],[2,null],[3,10],[4,null]],
+  "storage": [["k",5]],
+  "variables": [["waited",4],["a",7]]
 }},
 "a local a block captures, held in a scope's record, at a hold inside its loop": {"mode": "run", "label": "operation 3", "observation": {
   "status": {"epoch":1,"origin":"start","recording":true,"failure":null,"records":2,"firstRecord":1,"lastRecord":2,"nextRecord":3,"truncated":false,"draws":0,"rngAnchorState":610839777,"firstEventSequence":1,"stageImageSet":false},

@@ -11,7 +11,8 @@ import type { Cut, Room } from "../../../persistence/player-data/database.js";
 
 /** What a tab shows (the texts are `tab-message.ts`'s). */
 export type View =
-  | { readonly kind: "opening" | "playing" | "ending" }
+  /** `leaving`: the hallway shows again, its choices waiting for the last keep of the room the player left. */
+  | { readonly kind: "opening" | "playing" | "leaving" | "ending" }
   | { readonly kind: "checking" | "silent" | "failed" | "closed" | "hallway" }
   /** Open in a tab that answers; `waits` while this tab waits for that tab to let it go, else its card asks again. */
   | { readonly kind: "elsewhere"; readonly waits: boolean };
@@ -104,9 +105,13 @@ interface FrameEvents {
   lost(): void;
 }
 
-/** A mounted frame: its begin once ready, and its removal, which settles once the writes it had under way ended. */
+/**
+ * A mounted frame: its begin once ready; its leave, which hides it at once and settles once its last keep ended or took
+ * too long; and its removal, which settles once the writes it had under way ended.
+ */
 export interface Mounted {
   begin(): void;
+  leave(): Promise<void>;
   remove(): Promise<void>;
 }
 
@@ -198,6 +203,8 @@ interface Tenure extends Operation {
   step: number;
   /** Whether its frame's lifetime is ending: the tab waits until it ended, then shows Try again. */
   frameEnding: boolean;
+  /** The player left its room, which keeps its session once more before the tenure ends; `debugOn` as in `leave`. */
+  leaving: { readonly debugOn: DebugOn | undefined } | null;
   /** Its frame's removal, settled once the writes it had under way ended: the lock waits for it. */
   removed: Promise<void>;
   /** Settles once its play lock was given back, after `removed` (its grant's `taking`). */
@@ -550,6 +557,7 @@ export function teaseTabs(
       mounted: null,
       step: 0,
       frameEnding: false,
+      leaving: null,
       removed: Promise.resolve(),
       released: Promise.resolve(),
       outcome,
@@ -677,12 +685,14 @@ export function teaseTabs(
             // A frame whose lifetime ends plays no more: the tab waits until the writes it submitted settled (`lost`).
             if (!own()) return;
             holder.frameEnding = true;
-            if (holder.state === "opening") return;
+            // The hallway shows already where the player left.
+            if (holder.state === "opening" || holder.leaving !== null) return;
             holder.state = "saving";
             publish(holder, { kind: "ending" });
           },
           lost() {
-            if (own()) holder.finish({ kind: "failed" });
+            // Left already: `leave` goes on.
+            if (own() && holder.leaving === null) holder.finish({ kind: "failed" });
           },
         });
       },
@@ -776,10 +786,10 @@ export function teaseTabs(
   });
 
   /**
-   * Takes the player from the room back to the hallway at once, as closing the browser would (92775 on #5853): the room
-   * goes with the tenure, asked nothing; a press still taking the Tease, or a room not yet ready, is cancelled. The lock
-   * goes once the room's writes under way ended. Debug on (`debugOn`) then takes it once for the Debug room's copy, the
-   * hallway not shown; not granted, the tab shows what it found and copies nothing (95473 on #6097).
+   * Takes the player back to the hallway at once (92775 on #5853), whose choices wait while the hidden room keeps its
+   * session once more (150999 on #7789); a press still taking the Tease, or a room not yet ready, is cancelled. The
+   * lock goes once the room's writes ended. Debug on (`debugOn`) then takes it once for the Debug room's copy, no
+   * hallway shown; not granted, the tab shows what it found and copies nothing (95473 on #6097).
    */
   function leave(debugOn?: DebugOn): void {
     const holder = current;
@@ -798,9 +808,28 @@ export function teaseTabs(
       });
       return;
     }
-    if (holder.kind !== "tenure" || !isCurrent(holder) || holder.frameEnding) return;
+    if (holder.kind !== "tenure" || !isCurrent(holder)) return;
+    if (holder.leaving !== null) {
+      // A Back while Debug on's last keep runs cancels the copy.
+      if (debugOn !== undefined || holder.leaving.debugOn === undefined) return;
+      holder.leaving = { debugOn: undefined };
+      publish(holder, { kind: "leaving" });
+      return;
+    }
+    if (holder.frameEnding) return;
     // A Debug on pressed in another lifetime than this tenure's grants nothing (95473 on #6097).
     if (debugOn !== undefined && debugOn.epoch !== holder.epoch) return;
+    if (holder.state !== "playing" || holder.mounted === null) return left(holder, debugOn);
+    holder.leaving = { debugOn };
+    holder.state = "saving";
+    publish(holder, { kind: debugOn === undefined ? "leaving" : "opening" });
+    void holder.mounted.leave().then(() => {
+      if (isCurrent(holder)) left(holder, holder.leaving?.debugOn);
+    });
+  }
+
+  /** Ends the tenure of a room the player left, its last keep made: the hallway, or Debug on's copy (`leave`). */
+  function left(holder: Tenure, debugOn: DebugOn | undefined): void {
     holder.finish({ kind: "hallway" });
     if (debugOn !== undefined) {
       // The Playroom's cut is read as its lifetime retires, behind the writes already in their transaction.

@@ -205,8 +205,7 @@ const ROWS: Readonly<Record<string, StatedPlay>> = {
     says: ["name?", "hi A1", "main"],
     ending: "halted",
   },
-  // A blocking play's finish runs at its end, 5 s, the observation's time, and saves to persistent storage. V30 §27's
-  // contract: the acknowledgement "is accepted at the current scene time", 5 s, before the block's next say.
+  // A blocking play's finish runs at its end, 5 s, the observation's time.
   "a save in a finish block": {
     files: lines(
       "let n = 0",
@@ -220,10 +219,9 @@ const ROWS: Readonly<Record<string, StatedPlay>> = {
       "wait 1 s",
       "exit",
     ),
-    fresh: { persistentScriptStorage: true },
     says: ["saved 1"],
     ending: "halted",
-    timeline: ["5000 stored", "5000 saved 1"],
+    timeline: ["5000 saved 1"],
   },
   // V30 §14: the block shares the function's local, one variable.
   "a cue changing a function's local": {

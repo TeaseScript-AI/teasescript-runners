@@ -48,7 +48,7 @@ class Story {
   /** A session of `source` after its first run. */
   static async of(
     source: string,
-    options: Pick<FreshRuntimeOptions, "persistentScriptStorage" | "wallClockMs"> = {},
+    options: Pick<FreshRuntimeOptions, "wallClockMs"> = {},
   ): Promise<Story> {
     const { held, runner, events } = await generatedRunner(source, options);
     return new Story(held, runner, events);
@@ -306,7 +306,6 @@ const BLOCK_SOURCES = [
     start: (story: Story) => story,
     at: (story: Story, atMs: number) => story.at(atMs),
     due: (story: Story, atMs: number) => story.at(atMs),
-    dueAtMs: () => 1_000,
   },
   {
     name: "media cue",
@@ -314,7 +313,6 @@ const BLOCK_SOURCES = [
     start: (story: Story) => story.load(1, 60_000),
     at: (story: Story, atMs: number) => story.at(atMs, [1, atMs]),
     due: (story: Story, atMs: number) => story.at(atMs, [1, atMs]),
-    dueAtMs: () => 1_000,
   },
   {
     name: "permanent button",
@@ -325,17 +323,14 @@ const BLOCK_SOURCES = [
       assert.equal(story.at(atMs).press(1), "pressed");
       return story;
     },
-    dueAtMs: (atMs: number) => atMs,
   },
 ] as const;
 
 /**
- * Statements that make the main path wait on a foreground action of each kind, keyed by kind so that a new kind needs
- * its rows. Each row gives the deadline at which time settles or times out the action, or `null`, and whether the
- * action waits for the host alone, so that a Playroom's time jump stops at it. A block interrupts the action, which then
- * resumes as it was with `resumesWith` changed, or the action is a host step that the block waits for until the Playroom
- * settles it with `settledBy`; meanwhile scene time stands at the block's due time if the step `holdsCatchUp` (owner
- * decision on #829, 2026-10-11, and the host steps in docs/runtime/TIME-AND-MEDIA.md).
+ * Statements that make the main path wait on a foreground action of each kind; a new kind needs its rows. `awaitsHost`:
+ * a Playroom's time jump stops at it. A block interrupts the action, which resumes as it was with `resumesWith` changed;
+ * or it waits for a host step until the Playroom settles that with `settledBy`, while scene time goes on (owner, #829,
+ * docs/runtime/TIME-AND-MEDIA.md).
  */
 const FOREGROUND_ROWS: {
   readonly [K in RuntimeForegroundActionSnapshot["kind"]]: readonly (
@@ -349,7 +344,6 @@ const FOREGROUND_ROWS: {
         readonly source: string;
         readonly deadlineMs: number | null;
         readonly awaitsHost: boolean;
-        readonly holdsCatchUp: boolean;
         readonly settledBy: Readonly<Record<string, string>>;
       }
   )[];
@@ -408,18 +402,7 @@ const FOREGROUND_ROWS: {
       source: 'let locked = encryptText("x", password: "p", publicKey: false, timeLock: false)',
       deadlineMs: null,
       awaitsHost: true,
-      holdsCatchUp: false,
       settledBy: { kind: "locked", text: "AAAA" },
-    },
-  ],
-  // A block may read the value a write stored, so it runs at its due time once the host acknowledged the write.
-  storageWrite: [
-    {
-      source: 'save 2 as "k"',
-      deadlineMs: null,
-      awaitsHost: true,
-      holdsCatchUp: true,
-      settledBy: { kind: "stored" },
     },
   ],
   capture: [
@@ -427,7 +410,6 @@ const FOREGROUND_ROWS: {
       source: "let photo = takePhoto()",
       deadlineMs: null,
       awaitsHost: true,
-      holdsCatchUp: false,
       settledBy: { kind: "unavailable", reason: "denied" },
     },
   ],
@@ -436,7 +418,6 @@ const FOREGROUND_ROWS: {
       source: 'let file = fileFromBase64("YWJj", default: null)',
       deadlineMs: null,
       awaitsHost: true,
-      holdsCatchUp: false,
       settledBy: { kind: "failed" },
     },
   ],
@@ -455,7 +436,6 @@ test("a block from each source interrupts each foreground action that is no host
         const name = `${source.name} block during ${row.source}`;
         const story = source.start(
           await Story.of(`${source.block}\n${row.source}\nsay "Done.", instant\nexit`, {
-            persistentScriptStorage: true,
             wallClockMs: Date.UTC(2026, 9, 14, 12, 0, 0),
           }),
         );
@@ -468,7 +448,7 @@ test("a block from each source interrupts each foreground action that is no host
           { deadlineMs: row.deadlineMs, awaitsHost: row.awaitsHost },
           name,
         );
-        // A host step is observed late, at 1.5 s, so that a step that holds catch-up keeps scene time behind.
+        // A host step is observed late, at 1.5 s, so that scene time passes the block's due time.
         const observedMs = "resumesWith" in row ? 1_000 : 1_500;
         source.due(story, observedMs);
         // The state at the block's due time saves as it is, an interrupted action and a waiting block alike.
@@ -494,11 +474,7 @@ test("a block from each source interrupts each foreground action that is no host
           assert.equal(story.view.suspendedAtMs, null, name);
           assert.equal(story.view.queuedBlocks, 1, name);
           assert.deepEqual(story.view.foregroundAction, waiting, name);
-          assert.equal(
-            story.view.currentSessionTimeMs,
-            row.holdsCatchUp ? source.dueAtMs(observedMs) : observedMs,
-            name,
-          );
+          assert.equal(story.view.currentSessionTimeMs, observedMs, name);
           const settled = completion(row.settledBy);
           assert.equal(settled.outcome.kind, "completed", name);
           source.at(story, observedMs);

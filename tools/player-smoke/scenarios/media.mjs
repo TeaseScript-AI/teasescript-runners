@@ -15,6 +15,7 @@ import {
   physicalClick,
   pressPoint,
   removeInitScript,
+  savedValues,
   screenshot,
   setInputFiles,
   setViewport,
@@ -842,13 +843,24 @@ export async function cameraScenario(cdp, origin) {
     await physicalClick(cdp, "[data-session-activation] button");
   };
   const takeNewPhoto = () => clickLabelled(cdp, "Take another, Mistress");
-  const savedItem = JSON.stringify('player-storage:["development-camera","camera.photo"]');
-  const savedPhoto = `JSON.parse(localStorage.getItem(${savedItem}) ?? 'null')?.value ?? null`;
+  const savedPhoto = async () =>
+    (await savedValues(cdp, "development-camera"))["camera.photo"] ?? null;
+  /** The saved reference once a keep of the session stored another than `before`. */
+  const nextPhoto = async (before) => {
+    let seen = null;
+    await waitUntil(
+      cdp,
+      async () => (seen = await savedPhoto()) !== before,
+      10_000,
+      "The photo reference was not saved",
+    );
+    return seen;
+  };
   const storedPhotos = () =>
     evaluate(
       cdp,
       `return new Promise((resolve, reject) => {
-        const request = indexedDB.open('teasescript-captured-media');
+        const request = indexedDB.open('teasescript-saved-media');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const database = request.result;
@@ -868,7 +880,7 @@ export async function cameraScenario(cdp, origin) {
   await start();
   await waitFor(cdp, `document.body.innerText.includes('Got you. That one is mine now.')`);
   await waitFor(cdp, `${capturedImages} === 1`, 8_000, "The camera's photo did not show");
-  const first = await value(cdp, savedPhoto);
+  const first = await nextPhoto(null);
   assertEqual(String(first).startsWith("captured-media:"), true, "The photo reference was saved");
   assertEqual((await storedPhotos()).includes(first), true, "The saved photo was stored durably");
 
@@ -883,12 +895,8 @@ export async function cameraScenario(cdp, origin) {
   );
   await takeNewPhoto();
   await waitFor(cdp, `document.body.innerText.includes('Got you. That one is mine now.')`);
-  const second = await value(cdp, savedPhoto);
-  assertEqual(
-    second !== first && String(second).startsWith("captured-media:"),
-    true,
-    "The new photo was saved",
-  );
+  const second = await nextPhoto(first);
+  assertEqual(String(second).startsWith("captured-media:"), true, "The new photo was saved");
 
   // The next mount reclaims the replaced photo, which no saved value references.
   await navigate(cdp, url);
@@ -911,12 +919,21 @@ export async function cameraScenario(cdp, origin) {
     cdp,
     `document.body.innerText.includes('No camera? Then you stay unseen, for now. We go on without a photo.')`,
   );
-  assertEqual(await value(cdp, savedPhoto), second, "A denied camera replaced the saved photo");
+  assertEqual(await savedPhoto(), second, "A denied camera replaced the saved photo");
 
   // A forged reference in saved data is ordinary text: it resolves to no photo, and the script continues.
   await evaluate(
     cdp,
-    `localStorage.setItem(${savedItem}, JSON.stringify({ v: 1, value: 'captured-media:00000000-0000-4000-8000-000000000000:1' }))`,
+    `return new Promise((resolve, reject) => {
+      const opening = indexedDB.open('teasescript-kept-sessions');
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const writing = opening.result.transaction('values', 'readwrite');
+        writing.objectStore('values').put('{"v":1,"value":"captured-media:00000000-0000-4000-8000-000000000000:1"}', ['development-camera', 'camera.photo']);
+        writing.oncomplete = () => { opening.result.close(); resolve(); };
+        writing.onabort = () => { opening.result.close(); reject(writing.error); };
+      };
+    })`,
   );
   await start();
   await waitFor(cdp, `document.body.innerText.includes('Look what I kept from last time.')`);

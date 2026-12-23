@@ -32,10 +32,7 @@ interface Session {
 
 async function session(
   source: string,
-  options: {
-    readonly wallClockMs?: number | null;
-    readonly persistentScriptStorage?: boolean;
-  } = {},
+  options: { readonly wallClockMs?: number | null } = {},
 ): Promise<Session> {
   const build = await generated(source);
   const { wallClockMs = START, ...rest } = options;
@@ -255,45 +252,6 @@ test("Continues recorded before catch-up each apply from their own boundary", as
     "2026-10-04T16:00:01Z",
     "2026-10-05T09:00:01.500Z",
     "2026-10-06T07:00:03.500Z",
-  ]);
-
-  // A held storage acknowledgement keeps scene time at 2 ms while the Playroom observes 100 ms and 120 ms and continues
-  // at each; the 110 ms handler then runs with the first Continue and the end of the script with the second.
-  const held = runSession(
-    await session(
-      [
-        'timer async 1 ms { save 2 as "k"\nsay getAbsoluteDateTime().toISO() }',
-        "timer async 2 ms { say getAbsoluteDateTime().toISO() }",
-        "timer async 110 ms { say getAbsoluteDateTime().toISO() }",
-        "wait 200 ms",
-        "say getAbsoluteDateTime().toISO()",
-        "exit",
-      ].join("\n"),
-      { persistentScriptStorage: true },
-    ),
-  );
-  observe(held, 100);
-  assert.equal(stateOf(held).currentSessionTimeMs, 2);
-  continueAt(held, START + 10_000, NEUTRAL);
-  apply(held, (session) => session.observeTime(120, []));
-  continueAt(held, START + 20_000, NEUTRAL);
-  const write = held.session.view().foregroundAction;
-  assert.ok(write?.kind === "storageWrite");
-  const stored = apply(held, (session) =>
-    session.completeAction({
-      actionId: write.actionId,
-      actionKind: "storageWrite",
-      payload: { kind: "stored" },
-    }),
-  );
-  assert.equal(stored.outcome.kind, "completed");
-  // The main wait stood still for the millisecond the first block held, so it ends at 201 ms.
-  observe(runSession(held), 201);
-  assert.deepEqual(says(held), [
-    iso(START + 2),
-    iso(START + 2),
-    iso(START + 10_010),
-    iso(START + 20_081),
   ]);
 });
 

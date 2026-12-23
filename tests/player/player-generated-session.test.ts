@@ -3,11 +3,9 @@ import test, { before, type TestContext } from "node:test";
 import { effectScope, type Ref } from "vue";
 
 import {
-  keepsImports,
   keptSession,
   memoryKeptSessionStore,
-  sessionImports,
-  type KeptSessionStore,
+  type SavedDataStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
 import { INSTRUCTION_PLAN_FORMAT, INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
@@ -43,7 +41,6 @@ import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import type { PlanStart } from "../helpers/prepared-plan.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
-import { headGenerations } from "../helpers/player/import-storage.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { fixedStartSeeds } from "../helpers/player/start-seed.js";
 import { rewrittenSave } from "../helpers/runtime/rewritten-save.js";
@@ -110,7 +107,7 @@ let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   readonly nextConnection?: () => Promise<PlayerBridge>;
   readonly scriptStorage?: ScriptStorageProvider;
-  readonly keptSessions?: KeptSessionStore;
+  readonly keptSessions?: SavedDataStore;
   readonly sessionImports?: SessionImports;
   readonly room?: "normal" | "debug";
   readonly debug?: boolean;
@@ -267,7 +264,7 @@ function browser(context: TestContext) {
  */
 async function page(
   context: TestContext,
-  kept: KeptSessionStore,
+  kept: SavedDataStore,
   bridge: Promise<PlayerBridge>,
   nextConnection?: () => Promise<PlayerBridge>,
   place: { readonly scope?: string; readonly room?: "debug"; readonly debug?: boolean } = {},
@@ -279,16 +276,9 @@ async function page(
       ...(nextConnection === undefined ? {} : { nextConnection }),
       ...(place.room === undefined ? {} : { room: place.room }),
       ...(place.debug === undefined ? {} : { debug: place.debug }),
-      scriptStorage: {
-        scope: place.scope ?? generatedScope(),
-        load: async () => [],
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
-      },
+      scriptStorage: { scope: place.scope ?? generatedScope(), load: async () => [] },
       keptSessions: kept,
-      // Session imports over the kept sessions, whose values' head is kept in memory.
-      ...(keepsImports(kept) ? { sessionImports: sessionImports(kept, headGenerations()) } : {}),
+      sessionImports: kept,
     }),
   )!;
   context.after(() => scope.stop());
@@ -335,7 +325,7 @@ async function waitsAfterBefore(player: GeneratedHost) {
 }
 
 /** Waits until the store keeps the waiting session of the generated route's scope, with the hidden page's keep. */
-async function keptWaiting(kept: KeptSessionStore) {
+async function keptWaiting(kept: SavedDataStore) {
   for (const within = withinHostTime(); ;) {
     const stored = await kept.session(generatedScope());
     if (stored !== null && stored.events.length > 0) return stored;
@@ -378,6 +368,7 @@ test("a waiting session of generated code kept at the hidden page offers Continu
       snapshotJson: JSON.stringify(save),
       eventsFrom: 0,
       eventsJson: stored.events.map((event) => JSON.stringify(event)),
+      values: { rows: [], changed: [], at: kept.placeSeen(generatedScope()) },
     });
   };
   /** What a reload offers, and why Start shows, once `change` changed the kept session, by the build `bridge` loads. */
@@ -696,13 +687,7 @@ test("a package address prepares only the generated build of the plan the server
     const player = scope.run(() =>
       usePlayerSession({
         bridge,
-        scriptStorage: {
-          scope: `development-package:${id}`,
-          load: async () => [],
-          write: async () => {},
-          replace: async () => {},
-          clear: async () => {},
-        },
+        scriptStorage: { scope: `development-package:${id}`, load: async () => [] },
         keptSessions: memoryKeptSessionStore(),
       }),
     )!;
@@ -975,6 +960,7 @@ test("a session of generated code kept with Debug's flag on continues on a page 
     }),
     eventsFrom: 0,
     eventsJson: stored.events.map((event) => JSON.stringify(event)),
+    values: { rows: [], changed: [], at: kept.placeSeen(generatedScope()) },
   });
   const sent: { readonly op: string; readonly args: unknown }[] = [];
   const bridge = generatedBackend((port) => ({

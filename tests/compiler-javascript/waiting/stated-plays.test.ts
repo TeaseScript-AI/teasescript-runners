@@ -40,7 +40,7 @@ const ROWS: Readonly<Record<string, DriveRow>> = {
     sends: ["load 5000", "observe 2000 []", "observe 1500 [2000]"],
     timeline: [],
   },
-  "a persistent save stored, then a warning and a say stamped after their operations": {
+  "a save, a warning and a say stamped after their operations": {
     source: lines(
       'save 1 as "k"',
       'say "saved", instant',
@@ -49,9 +49,8 @@ const ROWS: Readonly<Record<string, DriveRow>> = {
       'say "x", instant',
       "exit",
     ),
-    fresh: { persistentScriptStorage: true },
-    sends: ["complete storageWrite stored", "observe 1000 []"],
-    timeline: ["0 stored", "0 saved", "0 TSW011", "1000 x"],
+    sends: ["observe 1000 []"],
+    timeline: ["0 saved", "0 TSW011", "1000 x"],
   },
   "a text ask answered A1": {
     source: lines('let a = askText("q")', "say a, instant", "exit"),
@@ -84,7 +83,7 @@ function recording(side: ComparedSession, sends: string[]): ComparedSession {
       return side.reportMediaLoad(mediaId, report);
     },
     completeAction: (request: unknown, options) => {
-      // EVIDENCE: the drive completes only a storage write and a text ask, each with its `actionKind` and `payload`.
+      // EVIDENCE: the drive completes only an ask, with its `actionKind` and `payload`.
       const { actionKind, payload } = request as {
         readonly actionKind: string;
         readonly payload: { readonly kind: string };

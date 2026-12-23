@@ -257,8 +257,6 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/media/media-ranges.test.ts", test: "a null media option the script's own function gives is a compile error at the option", issue: 2720 },
   { file: "tests/runtime/persistence/script-storage.test.ts", test: "a key the script's own function gives as a number or true is a compile error at each storage command", issue: 2768, kind: "differs" },
   { file: "tests/runtime/persistence/script-storage.test.ts", test: "a load the compiler cannot type is checked where its value is stored", issue: 6398, kind: "differs" },
-  { file: "tests/runtime/persistence/script-storage.test.ts", test: "an acknowledged save stores its own copy, which later changes to the variable or a loaded value never reach", issue: 3706 },
-  { file: "tests/runtime/persistence/script-storage.test.ts", test: "host-acknowledged saves seed a new session without losing stored value types", issue: 3965 },
   { file: "tests/runtime/persistence/script-storage.test.ts", test: "same-session loads see saves and copy nested collections in both directions", issue: 3706 },
   { file: "tests/runtime/persistence/script-storage.test.ts", test: "save of a message handle an outside value falls back to fails when the script runs and stores nothing", issue: 4603, kind: "differs" },
   { file: "tests/runtime/persistence/script-storage.test.ts", test: "save of a speaker an outside value falls back to fails when the script runs and stores nothing", issue: 5805 },

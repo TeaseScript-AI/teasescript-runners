@@ -70,20 +70,18 @@ the same 10 seconds, then that card; meanwhile the choices' place stays empty. A
 ended once its events hold an `exit` or a
 `runtimeFailure` (`endsSession` in `player/persistence/kept-sessions.ts`); there is no restart. Keeping is
 asynchronous browser storage, so a step after the last kept point, such as a reload in the moment after an answer or a
-lost engine connection ([session end](#session-end-and-failure)), can be lost. In the normal room a new session
-replaces the session kept before only once its first save is stored, but for a Start over an import whose result is
-unknown: where the browser refuses that save, as a full
-storage does, a reload finds the session kept before as it was (#4506); the debug room's new session discards it first
-(#4565). A state this browser cannot write, such
-as one holding a list too long to save, is not kept, and the session kept before is discarded, in the debug room without
-its saved data and photos, so a reload never goes on from an earlier point as if it were the current one; while the
-session runs or waits, a warning [notice](#playroom-notices) says that a reload would lose it, until a later state is
-kept. A saved-data import of the script discards its kept session
+lost engine connection ([session end](#session-end-and-failure)), can be lost, and what the script saved since goes with
+it: each keep stores the session with its saved values in one write
+([script storage](../../DATA-AND-API.md#script-storage-in-the-browser)). A new session replaces the session kept before
+only once its first save is stored: where the browser refuses that save, as a full storage does, a reload finds the
+session kept before as it was (#4506). A state this browser cannot write, such as one holding a list too long to save,
+is not kept either: the session and values kept before stay, of one earlier moment, and while the session runs or waits,
+a warning [notice](#playroom-notices) says that a reload goes back to it, until a later state is kept (150961 on #7789).
+The player's Stop alone discards the kept session, its saved values staying ([session end](#session-end-and-failure)).
+A saved-data import of the script discards its kept session
 ([transfer](../../DATA-AND-API.md#saved-data-transfer)); a session import replaces it
-([Playroom Settings](OPEN-TOOLS-AND-CHANGE-SETTINGS.md#playroom-settings)). Until the imported values commit, Continue may offer the
-earlier kept session; after the commit and before the finish, the staged import is the candidate for Continue
 ([session transfer](../../DATA-AND-API.md#session-transfer)). A script a host prepares without its plan, such as a
-development scenario, keeps none. The debug room has a start page of its own, with its restarts
+development scenario without storage, keeps none and saves no values. The debug room has a start page of its own, with its restarts
 ([`DEBUGGER.md`](../../DEBUGGER.md#debug-room)). Start and Continue also record the wall clock and the player's time
 zone and numeric date and time presentation, resolved again at each: the account setting when the host supplies one,
 else the browser's. They are session data
@@ -147,17 +145,19 @@ on #6151). The new session replaces the kept one at its first keep, as a Start d
 
 Under the Playroom's choices, **Saved data**, collapsed, opens **Export** and **Import**, and **Clear** where no session
 can continue, in the parent page's own dialogs (owner, 92775 on #5853); the hallway reads again after an import or a
-Clear. The Debug room's Saved data has its own rule ([`DEBUGGER.md`](../../DEBUGGER.md#debug-room)).
+Clear, which deletes the kept session with the saved data. The Debug room's Saved data has its own rule
+([`DEBUGGER.md`](../../DEBUGGER.md#debug-room)).
 Where the hallway offers Continue, Import says that replacing the Tease's saved data ends that session, as in the room.
 A Clear that finds the Tease playing in another tab clears nothing, and the hallway shows the card for it.
 A dialog over the hallway follows the hallway's theme, one over the Playroom the Playroom's.
 
 In the room, the page's title reads "Title · Playroom", or "Title · Debug room" in the Debug room. The browser's Back,
 the sidebar's [Exit](OPEN-TOOLS-AND-CHANGE-SETTINGS.md#left-tools-area) and the Exit of the
-[end and stop dialogs](#session-end-and-failure) return to the hallway at once, with no question and no save, as
-closing the browser would (owner, 92775 on #5853): the session is kept as it goes, and the hallway offers Continue
-from the latest committed keep, which can include one already in its transaction at the leave, and Start where no
-session can continue; its choice is focused, and an Enter held through the leave does not press it. Forward does not
+[end and stop dialogs](#session-end-and-failure) return to the hallway at once, with no question (owner, 92775 on
+#5853). The session ends as it is then and is kept once more, unseen, and the hallway's choices wait for that keep
+(150999 on #7789), after 0.4 seconds in the hallway's waiting state: Continue from it, or from the one before where it
+failed, and Start where no session can continue;
+the choice is focused, and an Enter held through the leave does not press it. Forward does not
 reopen the room. Back before the room is ready cancels the press, and nothing of the session changes.
 
 ## Session end and failure
@@ -238,9 +238,7 @@ these Technical details read "less than a second", whole seconds up to 119, then
 start page, with "Choose Continue to pick up from the last time the Playroom saved your session. You may lose anything you did after that." where a save is kept,
 and **Close**; the start page offers **Continue** or **Start again** in Start's place, as **Exit** over a shown session
 shows it. The
-loss has no error notice. Where the Playroom cannot tell whether a session import committed, it offers **Start again**
-with the owner's warning, and the click reads again first, as Start's does ([session
-transfer](../../DATA-AND-API.md#session-transfer)). The control's click is the activation, as Start's and Continue's
+loss has no error notice. The control's click is the activation, as Start's and Continue's
 are: it replaces the connection, checks the kept session as Continue does, and goes on from it or starts anew; nothing
 else restarts without a click, and a failed attempt opens the dialog again. Debug's view of the stopped session from
 its recording ([Recovery](../../DEBUGGER.md#recording)) shows only while the dialog does. A kept session the check
@@ -264,8 +262,7 @@ opens again once the same wait lasts 15 seconds more. Its **Technical details**,
 how long the page waited while shown, where the session last waited, such as "main.tease, line 12", and the call path
 when Debug's Now tab asked for the calls. The answer
 closes it by itself and play goes on; a stop, the end, or a lost connection takes its place. **Stop this Tease** ends
-the engine's Worker and discards the session this browser keeps for the room, a staged session import included, as for
-a state it cannot keep, so that
+the engine's Worker and discards the session this browser keeps for the room, as for a state it cannot keep, so that
 no Continue runs the same computation again (a reload before the discard has finished can still offer Continue, whose
 wait then shows the dialog again); saved values, and photos a saved value uses, stay. The start page then
 offers Start, whose click opens a fresh connection, as a recovery does. The development preview, which cannot open a
@@ -360,8 +357,9 @@ the bell. A notice whose action is the only way to continue, such as **Enable au
 audio, is labelled **Needs action**, offers no dismiss control, and disappears once its condition resolves.
 
 The current conditions are blocked audio (warning, with **Enable audio**), browser storage unavailable at session start
-(info: saved data could not be loaded), a failed script-storage write (warning, for the run it happened in; a new Start
-withdraws it), a session this browser cannot keep for a reload (warning, withdrawn once a later state is kept), an image
+(info: saved data could not be loaded), a keep the browser refused, as a full storage does (warning, told once, withdrawn
+when a keep succeeds), a session state this browser cannot write or a keep refused for another reason, both with where a
+reload goes back to (warning, withdrawn once a later state is kept), an image
 request that allows only the camera where no camera can be used (warning, withdrawn when the request ends),
 an `importText` dialog's refused Paste or file (warning, withdrawn at the next choice or when the dialog closes; see
 [Foreground interaction presentation](ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation)), a media file

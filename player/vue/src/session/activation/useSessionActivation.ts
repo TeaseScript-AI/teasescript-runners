@@ -75,8 +75,6 @@ type Activation = {
   readonly held: { readonly plan: string; readonly issuer: PlayerBridge };
   /** Why Start shows instead of Continue, where the page has a reason (`useKeptSession`). */
   readonly outdated?: Problem;
-  /** What a Start's click runs before it begins; it begins only where this gives `true` (`useKeptSession`). */
-  readonly recheck?: (owns: () => boolean) => Promise<boolean>;
   /**
    * Whether its session is the chat the Playroom showed before (`showSession`'s `sameChat`): only the Continue that
    * recovers from a lost connection.
@@ -340,8 +338,6 @@ export function useSessionActivation({
     restarting = null;
     // What the player can recover, decided before the activation's state is cleared (`recoveryKind`).
     const shown = session.value;
-    // A click the loss interrupted keeps the check it was to run first.
-    const interrupted = beginning.value ? clickRecheck : undefined;
     const recovery =
       failedRestart !== null && !isDisposed() && replaceable()
         ? ({ kind: "kept" } as const)
@@ -415,7 +411,6 @@ export function useSessionActivation({
     }
     recoveryShown.value = recovery;
     offer.value = null;
-    offerRecheck = recovery.kind === "start" ? interrupted : undefined;
     if (recovery.kind === "start" || recovery.kind === "continue") offer.value = recovery.kind;
     else if (recovery.kind === "kept") {
       // The offer waits for one read of the store, after the keep work under way settled.
@@ -424,8 +419,7 @@ export function useSessionActivation({
         .keptPointFound()
         .then((found) => {
           if (recoveryShown.value !== asked || isDisposed()) return;
-          offer.value = found === true ? "continue" : "start";
-          if (typeof found === "object") offerRecheck = found.recheck;
+          offer.value = found ? "continue" : "start";
         });
     }
     return failedRestart !== null;
@@ -441,19 +435,17 @@ export function useSessionActivation({
     // then offers Start again.
     const found = await keptOwner()
       .keptPointFound()
-      .catch(() => false as const);
+      .catch(() => false);
     if (isDisposed() || token !== activationToken) return;
-    if (found !== true) {
+    if (!found) {
       restarts.stopped(record);
       recoveryShown.value = { kind: "kept" };
       offer.value = "start";
-      if (typeof found === "object") offerRecheck = found.recheck;
       restartStopped();
       return;
     }
     restarting = { record, token };
     clickKind = "continue";
-    clickRecheck = undefined;
     device.reset();
     beginning.value = true;
     const withCamera = options.capabilities?.camera === true && lastStart.value?.camera !== false;
@@ -514,8 +506,6 @@ export function useSessionActivation({
   const recoveryShown = shallowRef<Recovery | null>(null);
   /** What the stop offers once decided: Continue from the run's own save, or Start again; `null` while it reads. */
   const offer = ref<"start" | "continue" | null>(null);
-  /** The check a click on the offered Start runs first, where the offer's read found an import's result unknown. */
-  let offerRecheck: ((owns: () => boolean) => Promise<boolean>) | undefined;
   /** The restarts of the session that continues (#5955). */
   const restarts = useRestarts(notices);
   // The session's end, by `exit` or a script error, ends its restarts and their rows, as a new Start and Exit do.
@@ -554,8 +544,6 @@ export function useSessionActivation({
   });
   // The kind of the Start or Continue the player's click under way began, while `beginning` holds.
   let clickKind: "start" | "continue" = "start";
-  /** The check the click under way runs first (`beginClicked`), which a loss during it hands to the recovery. */
-  let clickRecheck: ((owns: () => boolean) => Promise<boolean>) | undefined;
   /**
    * The page's error reporter: an exception of the Playroom at a page owner's own event (its interface, the hosted
    * script, Debug's rewind, the page-wide trace and random settings), reported for the activation live at that event.
@@ -646,15 +634,8 @@ export function useSessionActivation({
     if (sources !== undefined) scriptSources = sources;
     prepareStart(create);
   }
-  /**
-   * Shows Start for `create`, with `outdated`, why the kept session cannot continue, on the start page, and `recheck`,
-   * what its click runs first.
-   */
-  function prepareStart(
-    create: PlayerSessionStart,
-    outdated?: Problem,
-    recheck?: (owns: () => boolean) => Promise<boolean>,
-  ) {
+  /** Shows Start for `create`, with `outdated`, why the kept session cannot continue, on the start page. */
+  function prepareStart(create: PlayerSessionStart, outdated?: Problem) {
     supersede();
     beginning.value = false;
     startStepping.value = false;
@@ -662,21 +643,16 @@ export function useSessionActivation({
     void options.recorder?.unprepare();
     // A new session needs its own camera; a superseded acquisition never stays open.
     camera.release();
-    activation.value = startRecipe(create, outdated, recheck);
+    activation.value = startRecipe(create, outdated);
     prepareActivation();
   }
-  /** The Start of `create`, with `outdated`, why the kept session cannot continue, and `recheck`, for the start page. */
-  function startRecipe(
-    create: PlayerSessionStart,
-    outdated?: Problem,
-    recheck?: (owns: () => boolean) => Promise<boolean>,
-  ): Activation {
+  /** The Start of `create`, with `outdated`, why the kept session cannot continue, for the start page. */
+  function startRecipe(create: PlayerSessionStart, outdated?: Problem): Activation {
     return {
       kind: "start",
       held: { plan: create.plan, issuer: create.issuer },
       begin: (origin, sent, step, chosen) => startedSession(create, step, origin, sent, chosen),
       ...(outdated === undefined ? {} : { outdated }),
-      ...(recheck === undefined ? {} : { recheck }),
     };
   }
   /**
@@ -793,7 +769,6 @@ export function useSessionActivation({
     beginningPlan.value = lost.value ? null : (pending?.held ?? null);
     const token = activationToken;
     clickKind = kind;
-    clickRecheck = pending?.recheck ?? (lost.value ? offerRecheck : undefined);
     // A Start plays the release latest at its press (#6334): its choice begins now, before any wait, or at its button
     // (`begun`, Debug's Reload and Reset), and is carried.
     const chosen = kind === "start" ? (begun ?? lastStart.value?.fresh?.()) : undefined;
@@ -862,21 +837,12 @@ export function useSessionActivation({
     step: boolean,
     chosen?: StartChoice,
   ): Promise<void> | void {
-    if (lost.value) return recover(kind, token, sample, clickRecheck, chosen);
-    if (pending === null) return;
-    if (pending.recheck === undefined) return startFrom(pending, sample, step, chosen);
-    // What the check offers instead replaces this activation; it issues no store call once this click no longer owns
-    // the page (a write already admitted completes, #4524).
-    return pending
-      .recheck(() => !isDisposed() && token === activationToken)
-      .then((goesOn) => {
-        if (goesOn && !isDisposed() && token === activationToken)
-          return startFrom(pending, sample, step, chosen);
-      });
+    if (lost.value) return recover(kind, token, sample, chosen);
+    if (pending !== null) return startFrom(pending, sample, step, chosen);
   }
   /**
    * The recovery after a loss, a click's or the Playroom's own (`restartBySelf`). A changed camera fact, or a kept
-   * session a click's check refuses, shows Start; a click's failure before the begin offers the choice again. The own
+   * session a click finds refused, shows Start; a click's failure before the begin offers the choice again. The own
    * restart's failure opens the dialog, with Start again only where another page's save replaced the run's own, else
    * Continue; `lose` decides its form when a connection loss interrupts the restart.
    */
@@ -884,7 +850,6 @@ export function useSessionActivation({
     kind: "start" | "continue",
     token: number,
     sample: ClickSample,
-    recheck?: (owns: () => boolean) => Promise<boolean>,
     chosen?: StartChoice,
   ) {
     const owns = () => !isDisposed() && token === activationToken;
@@ -928,7 +893,7 @@ export function useSessionActivation({
       // Start.
       if (create.camera !== offered) {
         endRecovery();
-        prepareStart(create, undefined, recheck);
+        prepareStart(create);
         return;
       }
       let recipe: Activation;
@@ -954,7 +919,7 @@ export function useSessionActivation({
             return ownRestartFailed(found.replaced !== true);
           }
           endRecovery();
-          prepareStart(create, found?.outdated, found?.recheck);
+          prepareStart(create, found?.outdated);
           return;
         }
         // The session the loss stopped goes on: its chat is the one shown before.
@@ -963,16 +928,7 @@ export function useSessionActivation({
         recipe = { ...continueRecipe(found.session, found.keep), sameChat: true };
         // Its recording is decided as a reload's Continue's is; a check not read by the click takes a new root.
         options.recorder?.prepare(found.keep);
-      } else {
-        // A Start offered with a check runs it on the fresh connection; what it offers instead ends the recovery.
-        if (recheck !== undefined) {
-          const goesOn = await recheck(owns);
-          if (isDisposed()) return;
-          if (!goesOn) return endRecovery();
-          if (!owns()) return;
-        }
-        recipe = startRecipe(create);
-      }
+      } else recipe = startRecipe(create);
       // The Playroom's own restart keeps the stopped session as it was, taking no input, until the restored one shows.
       if (restarting?.token !== token) endRecovery();
       // Until its session shows, a begin the fresh host refuses offers the same choice again (`beginFailed`).
@@ -1223,8 +1179,7 @@ export function useSessionActivation({
     if (pending.kind === "continue") restarts.restarted();
     if (pending.kind === "start") {
       restarts.end();
-      keptOwner().forgetKeptPoint();
-      keptOwner().forgetPresentation();
+      keptOwner().startAnew();
     }
   }
 

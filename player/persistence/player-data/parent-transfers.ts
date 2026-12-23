@@ -8,6 +8,7 @@ import { capturedMediaReferencesIn, endsSession } from "../kept-sessions.js";
 import {
   readPlayerTransferFile,
   readPlayerTransferText,
+  refuseOtherValues,
   restoreRefusal,
 } from "../session-transfer-read.js";
 import {
@@ -55,7 +56,7 @@ import type {
   Scope,
   ScopeCut,
 } from "./database.js";
-import { storedEntries } from "./frame-stores.js";
+import { savedValuesOf, storedEntries, storedText } from "../script-storage.js";
 
 /**
  * An import whose review the saved data moved past (a Clear, a keep, a save or another import since) is refused, and its
@@ -228,7 +229,11 @@ export function parentTransfers(host: TransferHost) {
    */
   async function sessionExport(cut: ScopeCut | undefined): Promise<SessionExport> {
     if (cut === undefined || cut.session === null) throw new Error("No session is kept.");
-    const entries = storedEntries(cut.values);
+    // Those its save holds, which its import checks and its Continue brings back.
+    const saved = host.build.openSave(cut.session.save);
+    const held = "refusal" in saved ? null : savedValuesOf(saved.state);
+    if (held === null) throw new Error("The kept session's saved values cannot be read.");
+    const entries = storedEntries(held);
     const events = cut.session.events.map(keptEvent);
     const references = capturedMediaReferencesIn(cut.session.save, events);
     for (const entry of entries)
@@ -450,6 +455,7 @@ export function parentTransfers(host: TransferHost) {
           kind: "start",
           from: 0,
           base: null,
+          changed: [],
           identity: host.build.identity,
           save: checkpointJson,
           events: events.map((event) => JSON.stringify(event)),
@@ -466,6 +472,7 @@ export function parentTransfers(host: TransferHost) {
       const admitted = await host.build.admitSave(keep.opened);
       if ("refusal" in admitted) throw new Refused(admitted.refusal, admitted.error);
       ended = admitted.ended;
+      refuseOtherValues(transfer.entries, [...keep.values]);
     } catch (error) {
       // The save reader's refusal, classified as the direct Playroom classifies it; events that do not read have none.
       if (error instanceof Refused && error.cause !== undefined)
@@ -474,7 +481,6 @@ export function parentTransfers(host: TransferHost) {
     }
     if (ended)
       throw new StorageTransferError("This session has ended, so there is nothing to continue.");
-    const values = valueRows(transfer.entries);
     const made: SessionReview = {
       transfer: read,
       name: transfer.name ?? host.title,
@@ -483,12 +489,7 @@ export function parentTransfers(host: TransferHost) {
     sessionReviews.set(made, {
       reviewed: { keptRevision: cut.keptRevision, savedRevision: cut.savedRevision },
       operationId: randomUuid(),
-      candidate: {
-        keep,
-        values,
-        files,
-        digest: digestOf(["session.import", checkpointJson, values]),
-      },
+      candidate: { keep, files, digest: digestOf(["session.import", checkpointJson]) },
     });
     return made;
   }
@@ -579,9 +580,7 @@ async function savedDataCandidate(
 }
 
 const valueRows = (entries: readonly RuntimeScriptStorageEntrySnapshot[]) =>
-  entries.map(
-    (entry) => [entry.key, serializeValidatedRuntimeJson({ v: 1, value: entry.value })] as const,
-  );
+  entries.map((entry) => [entry.key, storedText(entry.value)] as const);
 
 /** The photos and files the stored values name. */
 function valueReferences(values: ScopeCut["values"]): Set<string> {

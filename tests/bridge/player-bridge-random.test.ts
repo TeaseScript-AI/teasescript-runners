@@ -54,21 +54,6 @@ const STEP_ROUND = lines(
   "wait 5 s",
   "exit",
 );
-/**
- * A medium whose failed load report settles it, and a ranged timer whose round that report's catch-up reaches: the
- * observation before it waits behind the script's storage write.
- */
-const MEDIA_ROUND = lines(
-  'let m = playAudio async "m.mp3" {',
-  "  at 1 s {",
-  '    say "cue", instant',
-  "  }",
-  "}",
-  "let t = timer(duration: (1..=3) s, async: true, repeat: true)",
-  'save 77 as "inside"',
-  "wait 10 s",
-  "exit",
-);
 const OPTIONS = { debugMode: true, wallClockMs: 0, seed: 7 };
 const INTEGER_1_3 = { kind: "integer", min: 1, max: 3 };
 const number = (value: number): RandomOutcome => ({ kind: "number", value });
@@ -162,10 +147,10 @@ const adopt = (at: Host, session: PlayerSession) =>
     { session: session.id, intent: intentOf(at, []) },
     { after: session.id },
   );
-const start = (at: Host, { stepping = false, intent = false, persistent = false } = {}) =>
+const start = (at: Host, { stepping = false, intent = false } = {}) =>
   at.bridge.start(
     at.token,
-    persistent ? { ...OPTIONS, persistentScriptStorage: true } : OPTIONS,
+    OPTIONS,
     false,
     intent ? { owner: at.owner, intent: intentOf(at, []) } : { owner: at.owner },
     undefined,
@@ -335,28 +320,6 @@ const OP_CASES: Readonly<Record<string, OpCase>> = {
       return { at, session, kind: "timerRepeat" };
     },
   },
-  reportMediaLoad: {
-    reaches: ["reportMediaLoad"],
-    play: async () => {
-      const at = await host(MEDIA_ROUND);
-      const session = await start(at, { persistent: true });
-      await at.bridge.request(session, "reportMediaLoad", {
-        mediaId: 1,
-        report: { kind: "loaded", durationMs: 5000 },
-      });
-      await at.bridge.request(session, "observeTime", {
-        atMs: 1000,
-        media: [{ mediaId: 1, segment: 1, progressMs: 1000 }],
-      });
-      await loadForm(at);
-      await control(at, [], session);
-      await at.bridge.request(session, "reportMediaLoad", {
-        mediaId: 1,
-        report: { kind: "failed" },
-      });
-      return { at, session, kind: "timerRepeat" };
-    },
-  },
   debugStep: {
     reaches: ["step"],
     play: async () => {
@@ -423,15 +386,7 @@ test("every runner command that carries the control is reached by an operation's
   const { plan, release } = forms(ROUNDS);
   const runner = (await loadBuildSource(plan, release.table, release.module)).fresh(OPTIONS);
   // The runner's methods that run a command of the session, each given the control; every other method runs none.
-  const CARRIES = [
-    "run",
-    "step",
-    "stepToEvent",
-    "runOn",
-    "observeTime",
-    "reportMediaLoad",
-    "resumeRandomDraw",
-  ];
+  const CARRIES = ["run", "step", "stepToEvent", "runOn", "observeTime", "resumeRandomDraw"];
   const RUNS_NONE: Readonly<Record<string, string>> = {
     constructor: "makes the runner",
     plan: "reads the plan",
@@ -444,6 +399,8 @@ test("every runner command that carries the control is reached by an operation's
     forkInto: "copies the session and its control",
     fork: "copies the session and its control",
     recordContinueCapture: "records the click's capture; no code runs",
+    reportMediaLoad: "the host runs on after each operation, so no due round is left for a report",
+    savedValues: "reads",
     view: "reads",
     stageProjection: "reads",
     mediaPlaybackProjection: "reads",

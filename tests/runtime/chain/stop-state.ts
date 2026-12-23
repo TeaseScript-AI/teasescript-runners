@@ -12,7 +12,7 @@ type Stop = Pick<ReturnType<GeneratedRuntimeSession["inspectState"]>, "state" | 
 /** A fresh session's state with seed 7, in its order: each loop's start is it with the fields that loop's start sets. */
 export const FRESH_STATE = {
   format: "teasescript-runtime-snapshot",
-  version: 99,
+  version: 100,
   globals: [],
   speakers: [],
   defaultSpeaker: null,
@@ -54,12 +54,10 @@ export const FRESH_STATE = {
   settledTimers: [],
   nextTimerId: 1,
   pendingTimerHandlers: [],
-  admittedPresses: [],
   stageImage: null,
   capturedImages: [],
   storedFiles: [],
   scriptStorage: [],
-  scriptStoragePersistent: false,
   settledMedia: [],
   nextMediaId: 1,
   cameraView: null,

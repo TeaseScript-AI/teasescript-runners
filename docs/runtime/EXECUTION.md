@@ -224,7 +224,7 @@ instruction is no operation; running goes to the next stop, without an instructi
 event exists in Debug only (ADR 0028 points 7 and 8).
 
 Normal main-path execution stops at `waiting`; validated operations submit time observations and typed completions.
-An eligible queued timer handler may preempt a pending foreground action other than a storage write at runtime entry
+An eligible queued timer handler may preempt a pending foreground action other than a host step at runtime entry
 under [Timers and scene time](TIME-AND-MEDIA.md#timers-and-scene-time).
 
 ### Runtime sessions
@@ -263,14 +263,12 @@ Playroom does not import it.
   the session waits or has ended.
 - **A sound's end**, `endsAtMs`, is an offer for the next move from this stop, worked out anew at each: the first whole
   millisecond, from the observed time on, at which an observation covers all that is left to play if the playback goes
-  on unchanged. The sound settles once scene time reaches it: a storage write with a block queued behind it holds scene
-  time until the host answers it, and repeating the same observation does not settle the sound. The offer is `null` for
+  on unchanged. The sound settles once scene time reaches it. The offer is `null` for
   media that is paused, not loaded or repeats for ever, in a failed session, and where the session's largest time comes
   first.
-- **A storage write** in a session with persistent storage is a stop like any other: `playOn` stores and acknowledges
-  nothing by itself, time that passes does not end it, and the script goes on once the host completes it as `stored` or
-  `failed`, in this call or, where the host ends the call there, by `completeAction` or a later one. A file store and a
-  lock are the same.
+- **A file store** is a stop like any other: `playOn` answers nothing by itself, time that passes does not end it, and
+  the script goes on once the host completes it, in this call or, where the host ends the call there, by
+  `completeAction` or a later one. A lock is the same.
 - **A refused move** changes nothing and ends the call: `refusal` is the outcome the single operation gives, and the
   session plays on in a next call. `refusal` is `null` where the host ended the call.
 - **A host that throws** ends the session, as anything thrown in an operation does. An operation of the session called

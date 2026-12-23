@@ -234,11 +234,6 @@ const FULLEST_SETTLEMENTS: {
     source: 'playAudio "sounds/bell.mp3"\nexit',
     settle: (s) => s.reportMediaLoad(1, { kind: "failed" }),
   },
-  storageWrite: {
-    source: 'save 2 as "k"\nexit',
-    settle: (s, actionId) =>
-      s.completeAction({ actionId, actionKind: "storageWrite", payload: { kind: "failed" } }),
-  },
   capture: {
     source: "let photo = takePhoto()\nexit",
     settle: (s, actionId) =>
@@ -295,7 +290,6 @@ test("the statement that starts an action of each kind leaves room for its fulle
     const build = await debugBuild(source);
     const session = createFreshGeneratedSession(build, {
       ...FRESH,
-      persistentScriptStorage: true,
       wallClockMs: Date.UTC(2026, 9, 14, 12, 0, 0),
     });
     // Stepped to the statement that starts the action, and saved there: Step, then Run to the first statement's stop.

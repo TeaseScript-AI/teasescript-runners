@@ -118,17 +118,7 @@ const LOADS: readonly (readonly [
     "a key evaluated once, its default saving that key",
     'function keyForLoad {\n  say "key", instant\n  return "k"\n}\nfunction fallback {\n  save 99 as "k"\n  wait 1 s\n  return 7\n}\nsay load(keyForLoad(), default: fallback()), instant\nsay load("k", default: 0), instant',
     [],
-    [
-      ...says("key"),
-      'request storageWrite key="k" value=99',
-      stack(["fallback", "fallback()"]),
-      'complete storageWrite {"kind":"stored"}',
-      'completed storageWrite completed key="k" outcome="stored"',
-      ...waited(1000),
-      ...says("7", "99"),
-      closing(),
-      EMPTY,
-    ],
+    [...says("key"), ...waitedIn("fallback", "fallback()"), ...says("7", "99"), closing(), EMPTY],
     [...WAYS],
   ],
   // `ys[0]`, chosen by the first answer, is copied where the default is stored: the later `removeFirst` changes `ys`
@@ -147,7 +137,7 @@ test("a load's default that runs instructions runs only where nothing fitting is
     assert.equal(
       await wrongRow({
         files: `${source}\nexit`,
-        fresh: { seed: 7, persistentScriptStorage: true, scriptStorage },
+        fresh: { seed: 7, scriptStorage },
         lines,
         stores: { storage: name.includes("saving") ? { k: 99 } : stored(scriptStorage) },
         ways,
@@ -574,7 +564,7 @@ test("a load's or a fromJson's default that repairs a record runs only where the
       await wrongRow({
         files: `${source}\nexit`,
         plan,
-        fresh: { seed: 7, globals, persistentScriptStorage: true, scriptStorage },
+        fresh: { seed: 7, globals, scriptStorage },
         lines,
         stores: { storage: stored(scriptStorage) },
         ways: name.endsWith("not run") ? PLAIN : WAYS,

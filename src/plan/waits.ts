@@ -31,20 +31,23 @@ export interface PlanWaits {
   fileMayWait(file: number): boolean;
 }
 
-/** Whether the instruction can leave the session waiting by itself; every kind is named, so a new kind is decided here. */
-function instructionWaits(instruction: Instruction): boolean {
+/**
+ * How the instruction can leave the session waiting by itself, `null` where it cannot: its resume place comes after it
+ * (`await`), or it runs again with its answer (`reentry`). Every kind is named, so a new kind is decided here alone.
+ */
+export function waitRole(instruction: Instruction): "await" | "reentry" | null {
   switch (instruction.kind) {
     case "say":
       // An instant say shows its message and goes on; any other pacing may hold for reading time.
-      return instruction.pacing !== "instant";
+      return instruction.pacing === "instant" ? null : "await";
     case "wait":
     case "interaction":
     case "capture":
+    case "playMedia":
+      return "await";
     case "fileStore":
     case "lock":
-    case "storageWrite":
-    case "playMedia":
-      return true;
+      return "reentry";
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
@@ -81,15 +84,19 @@ function instructionWaits(instruction: Instruction): boolean {
     case "showCamera":
     case "hideCamera":
     case "showPermanentButton":
+    case "storageWrite":
     case "stopAudio":
     case "goto":
     case "transfer":
     case "exit":
     case "end":
-      return false;
+      return null;
   }
   instruction satisfies never;
-  return true;
+  // EVIDENCE: every kind of the model returns above; a plan from outside it can still hold another at run time.
+  throw new Error(
+    `No wait is known for instruction kind ${String((instruction as Instruction).kind)}.`,
+  );
 }
 
 /** The timer and media methods and property stores whose dispatch reaches a write to the queue of due blocks. */
@@ -335,7 +342,7 @@ export function planWaits(plan: InstructionPlan, flow = new PlanControlFlow(plan
     if (handler === "timer" || handler === "media") depend(region, someTimerOrMediaBlock);
     for (let index = start; index < end; index += 1) {
       const instruction = instructions[index]!;
-      if (instructionWaits(instruction)) {
+      if (waitRole(instruction) !== null) {
         set(region);
         continue;
       }
@@ -372,12 +379,12 @@ export function planWaits(plan: InstructionPlan, flow = new PlanControlFlow(plan
   return Object.freeze({
     waitsAt(index: number): boolean {
       const instruction = instructions[index];
-      return instruction !== undefined && instructionWaits(instruction);
+      return instruction !== undefined && waitRole(instruction) !== null;
     },
     mayWaitAt(index: number): boolean {
       const instruction = instructions[index];
       if (instruction === undefined) return false;
-      if (instructionWaits(instruction)) return true;
+      if (waitRole(instruction) !== null) return true;
       if (startedBlocks.get(index)?.some((node) => value[node] === 1) === true) return true;
       if (instruction.kind !== "callFunction" && instruction.kind !== "transfer") return false;
       return flow.successors(index).some(({ edge }) => {

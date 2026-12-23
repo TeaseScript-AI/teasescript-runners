@@ -21,7 +21,7 @@ import { CODE, EXPECTED } from "./save-fixture.js";
 // order of the reader's steps. A save is the text the runtime wrote; any other text is refused whole.
 
 const COVERED =
-  `{"format":"teasescript-save","version":9,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":1},` +
+  `{"format":"teasescript-save","version":10,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":1},` +
   `"state":{"n":0,"text":"a"}`;
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const CANONICAL = `${COVERED},"checksum":"sha256:${sha256(COVERED)}"}`;
@@ -39,7 +39,7 @@ function refuses(read: () => void, code: string, path: string): void {
 function save(code: Record<string, unknown> = {}, envelope: Record<string, unknown> = {}): string {
   const covered = JSON.stringify({
     format: "teasescript-save",
-    version: 9,
+    version: 10,
     code: { ...CODE, ...code },
     state: {},
     ...envelope,

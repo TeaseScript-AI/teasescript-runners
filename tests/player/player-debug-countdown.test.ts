@@ -97,9 +97,7 @@ test("every reading time counts down, and what follows a message counts down onl
   ]);
   // A pending save owns progress once the reading time before it has ended.
   assert.deepEqual(
-    await countdowns('say "A", 5 s\nsave 1 as "x"\nshowButton "Go"\nexit', [5_000], {
-      persistentScriptStorage: true,
-    }),
+    await countdowns('say "A", 5 s\nsave 1 as "x"\nshowButton "Go"\nexit', [5_000], {}),
     [P(5_000), null],
   );
 });

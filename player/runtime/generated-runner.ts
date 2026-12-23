@@ -258,6 +258,11 @@ class GeneratedPlayerRunner {
     return this.#session.exportSave();
   }
 
+  /** The script's saved values as the session holds them. */
+  savedValues() {
+    return this.#session.savedValues();
+  }
+
   /** Begins its recording at its state now (#3040); one whose state cannot be saved begins frozen, unavailable. */
   beginRecording(): void {
     this.#recorder = CallRecorder.begin(this.#recorded);
@@ -280,8 +285,8 @@ class GeneratedPlayerRunner {
   }
 
   /**
-   * An answer to an ask, a reading time's skip, a capture's photo, a file conversion's or a lock step's answer, or a
-   * storage write's acknowledgement; the session checks an image's and each made file against `capturedMedia`.
+   * An answer to an ask, a reading time's skip, a capture's photo, or a file conversion's or a lock step's answer; the
+   * session checks an image's and each made file against `capturedMedia`.
    */
   completeAction(
     request: unknown,

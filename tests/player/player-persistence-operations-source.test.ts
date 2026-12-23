@@ -71,7 +71,6 @@ const OPERATIONS = [
   "prepareKept",
   "restoreKept",
   "restoreForRecovery",
-  "recheckImport",
   "importSession",
   "readScriptStorage",
   "importSavedData",
@@ -231,16 +230,16 @@ const OUTSIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     installRestored:
       "puts a restored session's photos back in page memory, within its operation's commit: it reaches no store",
     keptPointFound: "a read of the kept session for the offer after a loss: it writes no store",
+    keepsUnfinished: "a read of the kept session for Clear's question: it writes no store",
     "useKeptSession.keptSessionsNow": RESOURCE,
     "useKeptSession.startKeeping": SETUP,
+    editValue: EDIT,
+    clearRoom: EDIT,
+    "useKeptSession.placeSeen": READ,
+    "useKeptSession.goOnInRoom": READ,
   },
   "session/persistence/useSavedValues.ts": {
     useSavedValues: SETUP,
-    "useSavedValues.watchWrites": SETUP,
-    "scriptStorage.load": RESOURCE,
-    "scriptStorage.write": RESOURCE,
-    "scriptStorage.replace": RESOURCE,
-    "scriptStorage.clear": RESOURCE,
     loadScriptStorage: READ,
     scriptStorageOptions: READ,
     applySavedDataEdit: EDIT,
@@ -324,8 +323,6 @@ const DERIVED: Readonly<Record<string, string>> = {
     "whether a hosted frame plays the parent's Debug room, from the options: a flag, no store",
   resolveTemporalContext: "the host's time zone source, from the options: no store",
   decodeImage: "the host's image decoder, from the options: no store",
-  unpairedRefuses:
-    "whether the host keeps sessions without session imports, from the options: a flag, no store",
   keptScope: "the saved values' scope, a name: no store",
   exportCandidate:
     "a debug export's candidate, reading the media store's photos through `readPhoto`: it writes no store",
@@ -878,10 +875,11 @@ const OWNING: Readonly<Record<string, Operated>> = {
   keepOnce: "captureKeep",
   prepareKept: "restoreKept",
   restoreForRecovery: "restoreKept",
-  recheckImport: "restoreKept",
   importSession: "planText",
   importSavedData: "savedDataImport",
 };
+/** The direct edits (`EDIT`) that take an ownership too, for its relief of a full storage alone: none of the family's. */
+const RELIEVED = ["editValue", "clearRoom"];
 
 /**
  * The ownerships an argument of `persistenceOwnership` can give, in `scope`: none or `null` holds the tenure alone,
@@ -936,7 +934,9 @@ function ownerships(source: ts.SourceFile): {
       node.expression.text === "persistenceOwnership"
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-      const maker = places(node, source).find((place) => Object.hasOwn(OWNING, place));
+      const made = places(node, source);
+      if (made.some((place) => RELIEVED.includes(place))) return;
+      const maker = made.find((place) => Object.hasOwn(OWNING, place));
       let scope: ts.Node = node;
       while (scope.parent !== undefined && placeName(scope, source) !== maker) scope = scope.parent;
       const found = maker === undefined ? null : modesOf(node.arguments[0], scope);

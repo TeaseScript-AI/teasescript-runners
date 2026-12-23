@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/blocks.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":99,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/blocks.test.js, after a build","commit":"341cdcb95f1ea911de08c4a9995702c6f6e92499","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a block above a waiting call calls an author function, whose frame stands above its own, also restored and forked at every stop": [
 {"source": "fixture:block-depth", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -1290,92 +1290,6 @@
 "observedSessionTimeMs": 950
 }}
 ], "variables": [{"name":"p","value":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}]}
-],
-"a block queued while a storage write waits, and started once it settled, goes on after the write, as its rows state": [
-{"source": "fixture:block-write-settled", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "given", "operations": [
-{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}},
-{"kind":"actionRequested","sequence":2,"action":{"kind":"storageWrite","actionId":2,"owningInstruction":3,"createdAtMs":0,"key":"seen","value":1,"requestEventSequence":2},"span":{"start":{"offset":68,"line":4,"column":0},"end":{"offset":84,"line":4,"column":16}}}
-], "changed": {
-"nextEventSequence": 3,
-"foregroundAction": {"kind":"storageWrite","actionId":2,"owningInstruction":3,"createdAtMs":0,"key":"seen","value":1,"requestEventSequence":2},
-"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
-"nextActionId": 3,
-"nextTimerId": 2,
-"scriptStoragePersistent": true,
-"status": "waiting"
-}},
-{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":0,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":1000},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}}
-], "changed": {
-"nextEventSequence": 4,
-"currentSessionTimeMs": 1000,
-"observedSessionTimeMs": 1000,
-"backgroundActions": [],
-"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
-"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":1,"dueAtMs":1000,"count":1}]
-}},
-{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"storageWrite","payload":{"kind":"stored"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":4,"completedAtMs":1000}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":4,"completedAtMs":1000},"span":{"start":{"offset":68,"line":4,"column":0},"end":{"offset":84,"line":4,"column":16}}}
-], "changed": {
-"nextEventSequence": 5,
-"foregroundAction": null,
-"lastSettlement": {"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"stored","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":4,"completedAtMs":1000},
-"scriptStorage": [{"key":"seen","value":1}],
-"status": "running"
-}},
-{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":24,"line":0,"column":24},"end":{"offset":67,"line":3,"column":1}},"returnInstruction":4,"interruption":"timer"}], "events": [
-{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":3,"owningInstruction":9,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":30,"line":1,"column":4},"end":{"offset":41,"line":1,"column":15}}}
-], "changed": {
-"nextEventSequence": 6,
-"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":9,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},
-"nextActionId": 4,
-"pendingTimerHandlers": [],
-"status": "waiting"
-}}
-], "variables": [{"name":"t","value":{"kind":"timerHandle","timerId":1}}]},
-{"source": "fixture:block-write-settled", "fresh": {"seed":7,"persistentScriptStorage":true}, "ending": "given", "operations": [
-{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}},
-{"kind":"actionRequested","sequence":2,"action":{"kind":"storageWrite","actionId":2,"owningInstruction":3,"createdAtMs":0,"key":"seen","value":1,"requestEventSequence":2},"span":{"start":{"offset":68,"line":4,"column":0},"end":{"offset":84,"line":4,"column":16}}}
-], "changed": {
-"nextEventSequence": 3,
-"foregroundAction": {"kind":"storageWrite","actionId":2,"owningInstruction":3,"createdAtMs":0,"key":"seen","value":1,"requestEventSequence":2},
-"backgroundActions": [{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":1,"range":null,"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}}],
-"nextActionId": 3,
-"nextTimerId": 2,
-"scriptStoragePersistent": true,
-"status": "waiting"
-}},
-{"operation": {"kind":"observeTime","nowMs":1000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":1000}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":3,"settlement":{"actionId":1,"actionKind":"timer","settlementKind":"finished","timerId":1,"owningInstruction":0,"requestEventSequence":1,"completionEventSequence":3,"completedAtMs":1000},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":67,"line":3,"column":1}}}
-], "changed": {
-"nextEventSequence": 4,
-"currentSessionTimeMs": 1000,
-"observedSessionTimeMs": 1000,
-"backgroundActions": [],
-"settledTimers": [{"timerId":1,"state":"finished","display":"visible","label":null,"persist":false,"repeatDurationMs":null,"elapsedMs":1000}],
-"pendingTimerHandlers": [{"timerId":1,"handlerFunctionId":1,"dueAtMs":1000,"count":1}]
-}},
-{"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"storageWrite","payload":{"kind":"failed"}},"admission":null}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":5,"completedAtMs":1000}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":4,"severity":"warning","code":"TSW014","message":"save could not persist \"seen\", so the previous value is kept.","span":{"start":{"offset":68,"line":4,"column":0},"end":{"offset":84,"line":4,"column":16}}},
-{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":5,"completedAtMs":1000},"span":{"start":{"offset":68,"line":4,"column":0},"end":{"offset":84,"line":4,"column":16}}}
-], "changed": {
-"nextEventSequence": 6,
-"foregroundAction": null,
-"lastSettlement": {"actionId":2,"actionKind":"storageWrite","settlementKind":"completed","outcome":"failed","key":"seen","owningInstruction":3,"requestEventSequence":2,"completionEventSequence":5,"completedAtMs":1000},
-"status": "running"
-}},
-{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":1000}, "calls": [{"kind":"function","functionId":1,"functionName":"timer expiry","callSiteSpan":{"start":{"offset":24,"line":0,"column":24},"end":{"offset":67,"line":3,"column":1}},"returnInstruction":4,"interruption":"timer"}], "events": [
-{"kind":"actionRequested","sequence":6,"action":{"kind":"delay","actionId":3,"owningInstruction":9,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},"span":{"start":{"offset":30,"line":1,"column":4},"end":{"offset":41,"line":1,"column":15}}}
-], "changed": {
-"nextEventSequence": 7,
-"foregroundAction": {"kind":"delay","actionId":3,"owningInstruction":9,"createdAtMs":1000,"deadlineMs":1500,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},
-"nextActionId": 4,
-"pendingTimerHandlers": [],
-"status": "waiting"
-}}
-], "variables": [{"name":"t","value":{"kind":"timerHandle","timerId":1}}]}
 ]
 }
 }

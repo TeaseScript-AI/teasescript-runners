@@ -83,7 +83,6 @@ test("a fresh session refuses invalid external script storage", async () => {
 
 test("fresh storage accepts unordered entries, and a save keeps the sorted view", async () => {
   const { session, restore } = await freshPlay("wait 1 s\nexit", {
-    persistentScriptStorage: true,
     scriptStorage: [
       { key: "z", value: 2 },
       { key: "a", value: 1 },
@@ -95,25 +94,7 @@ test("fresh storage accepts unordered entries, and a save keeps the sorted view"
     { key: "a", value: 1 },
     { key: "z", value: 2 },
   ]);
-  assert.equal(state.scriptStoragePersistent, true);
   assert.deepEqual(restore(session.exportSave()).inspectState(), session.inspectState());
-});
-
-const invalidPersistenceValues = [null, 0, "true", {}, []];
-
-test("a fresh session refuses non-boolean storage persistence", async () => {
-  for (const invalid of invalidPersistenceValues) {
-    await assert.rejects(
-      freshPlay("exit", {
-        // EVIDENCE: intentionally malformed host option exercises the public validation boundary.
-        persistentScriptStorage: invalid as NonNullable<
-          FreshRuntimeOptions["persistentScriptStorage"]
-        >,
-      }),
-      TypeError,
-      JSON.stringify(invalid),
-    );
-  }
 });
 
 test("a builtin result with an unknown field on a tagged value fails as malformed data", () => {

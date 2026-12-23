@@ -13,11 +13,12 @@ import {
   sweepCapturedMedia,
   withCapturedMedia,
   type CapturedMediaLocks,
+  type CapturedMediaStorage,
 } from "../../player/media/captured-media-persistence.js";
+import { persistenceOwnership } from "../../player/persistence/persistence-ownership.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import {
   answerPlayerRuntimeCapture,
-  completePlayerRuntimeStorageWrite,
   type PlayerRuntimeSession,
 } from "../../player/runtime/runtime-adapter.js";
 import { playerRuntimeMedia } from "../../player/runtime/runtime-view.js";
@@ -26,6 +27,7 @@ import type {
   SerializableRuntimeValue,
 } from "../../src/index.js";
 import { generatedStart } from "../helpers/player/generated-builds.js";
+import { savedScriptStorage } from "../helpers/player/state-values.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -34,7 +36,7 @@ const test = skipping(baseTest, import.meta.url);
 const urls = { create: (data: Blob) => `blob:${data.size}`, revoke: () => {} };
 const png = (text: string) => new Blob([text], { type: "image/png" });
 
-// The storage track's provider stand-in: an in-memory durable view with an operation log.
+// A store's saved values, with the changes the store makes of them and a log of its operations.
 class FakeProvider implements ScriptStorageProvider {
   readonly scope = "package";
   readonly entries = new Map<string, SerializableRuntimeValue>();
@@ -60,6 +62,19 @@ class FakeProvider implements ScriptStorageProvider {
     this.entries.clear();
   }
 }
+
+const owner = persistenceOwnership(() => true);
+/** `storage` over `provider`, which stores each change as an import does: the photos it names first, then the values. */
+const promoting = <S extends CapturedMediaStorage>(storage: S, provider: FakeProvider) => ({
+  ...storage,
+  write: (key: string, value: SerializableRuntimeValue) =>
+    storage.replacingWith(owner, [{ key, value }], () => provider.write(key, value)),
+  replace: (entries: readonly RuntimeScriptStorageEntrySnapshot[]) =>
+    storage.replacingWith(owner, entries, () => provider.replace(entries)),
+  clear: () => storage.replacingWith(owner, [], () => provider.clear()),
+});
+const captured = (provider: FakeProvider, media: CapturedMediaStore) =>
+  promoting(withCapturedMedia(provider, media), provider);
 
 const lease = { granted: Promise.resolve("held" as const), release: () => {} };
 const idle: CapturedMediaLocks = {
@@ -106,28 +121,6 @@ test("references are found in every stored value shape, and nothing else counts"
   assert.equal(capturedMediaReferences(null).size, 0);
 });
 
-test("a save stores its photo durably before the value is persisted", async () => {
-  const repository = new FakeMediaRepository();
-  const media = new CapturedMediaStore(repository, urls, "package");
-  const provider = new FakeProvider();
-  const photo = media.add("image", png("photo")).reference;
-  const storage = withCapturedMedia(provider, media);
-  const persistedBefore: number[] = [];
-  const write = provider.write.bind(provider);
-  provider.write = async (key, value) => {
-    persistedBefore.push(repository.size);
-    await write(key, value);
-  };
-  await storage.write("album", { kind: "list", items: [photo] });
-  assert.deepEqual(persistedBefore, [1]);
-  assert.deepEqual(provider.entries.get("album"), { kind: "list", items: [photo] });
-
-  // A photo saved as a dict value is stored durably too.
-  const inDict = media.add("image", png("in a dict")).reference;
-  await storage.write("named", { kind: "dict", entries: [{ key: "shot", value: inDict }] });
-  assert.deepEqual(persistedBefore, [1, 2]);
-});
-
 test("a store works without crypto.randomUUID, which plain-HTTP pages lack", async () => {
   // Browsers offer crypto.randomUUID only in secure contexts; a Playroom served over plain HTTP on a local network must
   // still start and keep its photos.
@@ -141,7 +134,7 @@ test("a store works without crypto.randomUUID, which plain-HTTP pages lack", asy
       photo,
       /^captured-media:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:1$/u,
     );
-    await withCapturedMedia(new FakeProvider(), media).write("photo", photo);
+    await media.promote([photo]);
     assert.equal(repository.size, 1);
   } finally {
     if (original) Object.defineProperty(crypto, "randomUUID", original);
@@ -149,12 +142,12 @@ test("a store works without crypto.randomUUID, which plain-HTTP pages lack", asy
   }
 });
 
-test("a save whose photo cannot be stored is not persisted and keeps the previous value", async () => {
+test("through the test's provider, a write whose photo cannot be stored is refused and keeps the previous value", async () => {
   const repository = new FakeMediaRepository();
   const media = new CapturedMediaStore(repository, urls, "package");
   const provider = new FakeProvider();
   provider.entries.set("photo", "previous");
-  const storage = withCapturedMedia(provider, media);
+  const storage = captured(provider, media);
   const photo = media.add("image", png("photo")).reference;
   repository.failWrites = true;
   await assert.rejects(storage.write("photo", photo), CapturedMediaNotStoredError);
@@ -165,16 +158,16 @@ test("a save whose photo cannot be stored is not persisted and keeps the previou
   await storage.write("photo", photo);
   assert.equal(provider.entries.get("photo"), photo);
   // Values without captured media never need durable media storage.
-  const unstored = withCapturedMedia(provider, new CapturedMediaStore(null, urls, "package"));
+  const unstored = captured(provider, new CapturedMediaStore(null, urls, "package"));
   await unstored.write("score", 3);
   assert.equal(provider.entries.get("score"), 3);
 });
 
-test("storage operations run in issue order, so a clear is never refilled by an earlier save", async () => {
+test("the test's provider runs its operations in issue order, so a clear is never refilled by an earlier write", async () => {
   const repository = new FakeMediaRepository();
   const media = new CapturedMediaStore(repository, urls, "package");
   const provider = new FakeProvider();
-  const storage = withCapturedMedia(provider, media);
+  const storage = captured(provider, media);
   const photo = media.add("image", png("photo")).reference;
   const saving = storage.write("photo", photo);
   const clearing = storage.clear();
@@ -187,7 +180,7 @@ test("a sweep runs only when no Playroom is live, against a fresh read of the sa
   const repository = new FakeMediaRepository();
   const earlier = new CapturedMediaStore(repository, urls, "package");
   const provider = new FakeProvider();
-  const storage = withCapturedMedia(provider, earlier);
+  const storage = captured(provider, earlier);
   const kept = earlier.add("image", png("kept")).reference;
   const dropped = earlier.add("image", png("dropped")).reference;
   await storage.write("a", kept);
@@ -207,7 +200,7 @@ test("a sweep runs only when no Playroom is live, against a fresh read of the sa
   assert.equal(await sweepCapturedMedia(provider, later, idle), true);
   assert.deepEqual(await repository.listReferences("package"), [kept]);
   // Clearing saved data releases the rest at the next sweep.
-  await withCapturedMedia(provider, later).clear();
+  await captured(provider, later).clear();
   await sweepCapturedMedia(provider, later, idle);
   assert.equal(repository.size, 0);
 });
@@ -216,7 +209,7 @@ test("a sweep keeps the stored photos a session kept for a reload uses, and defe
   const repository = new FakeMediaRepository();
   const earlier = new CapturedMediaStore(repository, urls, "package");
   const provider = new FakeProvider();
-  const storage = withCapturedMedia(provider, earlier);
+  const storage = captured(provider, earlier);
   // Saved, then no longer referenced by any saved value, while the kept session still shows it.
   const shown = earlier.add("image", png("shown")).reference;
   await storage.write("photo", shown);
@@ -237,29 +230,20 @@ test("a sweep keeps the stored photos a session kept for a reload uses, and defe
 
 /**
  * Runs a script like the Playroom, on a session of its generated build: answers each `takePhoto()` from `media`, and
- * acknowledges each persistent `save` once `storage` persisted it, or as failed when it rejected; the session where it
- * stopped.
+ * hands `storage` the session's saved values where it stopped, as its keep does; that session.
  */
 async function runWithCamera(
   source: string,
   media: CapturedMediaStore,
-  storage: ScriptStorageProvider,
+  storage: ReturnType<typeof captured>,
 ): Promise<PlayerRuntimeSession> {
-  let { session } = await generatedStart(source, {
-    scriptStorage: await storage.load(),
-    persistentScriptStorage: true,
-  });
+  let { session } = await generatedStart(source, { scriptStorage: await storage.load() });
   for (;;) {
     const action = session.state.foregroundAction;
-    if (action?.kind === "storageWrite") {
-      const stored = await storage.write(action.key, action.value).then(
-        () => true,
-        () => false,
-      );
-      session = completePlayerRuntimeStorageWrite(session, action.actionId, stored).session;
-      continue;
+    if (action?.kind !== "capture") {
+      await storage.replace(savedScriptStorage(session));
+      return session;
     }
-    if (action?.kind !== "capture") return session;
     const reference = media.add("image", png("the photo")).reference;
     session = answerPlayerRuntimeCapture(
       session,
@@ -277,7 +261,7 @@ test("a photo saved in one run is loaded and shown in a later run; a forged refe
   const first = await runWithCamera(
     'let photo: string? = takePhoto()\nif photo != null {\n  save { label: "first", shot: photo } as "album"\n}\nexit',
     firstRun,
-    withCapturedMedia(provider, firstRun),
+    captured(provider, firstRun),
   );
   assert.equal(first.state.foregroundAction, null);
   firstRun.close();
@@ -286,7 +270,7 @@ test("a photo saved in one run is loaded and shown in a later run; a forged refe
   const second = await runWithCamera(
     'let album = load "al" + "bum", default: null\nshowImage album.shot\nexit',
     secondRun,
-    withCapturedMedia(provider, secondRun),
+    captured(provider, secondRun),
   );
   const shown = playerRuntimeMedia(second.state).stage.image;
   assert.ok(shown !== null);
@@ -300,7 +284,7 @@ test("a photo saved in one run is loaded and shown in a later run; a forged refe
   const third = await runWithCamera(
     `save "${forged}" as "fake"\nshowImage load "fa" + "ke", default: null\nexit`,
     secondRun,
-    withCapturedMedia(provider, secondRun),
+    captured(provider, secondRun),
   );
   assert.equal(playerRuntimeMedia(third.state).stage.image, forged);
   secondRun.resolve(forged, "image");
@@ -334,7 +318,7 @@ test("a Playroom prepares persistence by sweeping, then holding the live lock, b
     },
   };
   const media = new CapturedMediaStore(repository, urls, "package");
-  const storage = capturedMediaStorage(provider, media, locks);
+  const storage = promoting(capturedMediaStorage(provider, media, locks), provider);
   const firstStart = storage.load();
   await new Promise((resolve) => setImmediate(resolve));
   // A Start's saved values are read only once the live lock is held.
@@ -345,7 +329,7 @@ test("a Playroom prepares persistence by sweeping, then holding the live lock, b
   // Every later Start reads fresh, so it sees the saves of an earlier run of the same Playroom.
   provider.entries.set("visits", 1);
   assert.deepEqual(await storage.load(), [{ key: "visits", value: 1 }]);
-  // Unmounting finishes an issued save before the live lock is released.
+  // Unmounting finishes an issued replacement of the values before the live lock is released.
   const saving = storage.write("photo", media.add("image", png("photo")).reference);
   const closing = storage.close();
   await new Promise((resolve) => setImmediate(resolve));
@@ -354,21 +338,6 @@ test("a Playroom prepares persistence by sweeping, then holding the live lock, b
   await Promise.all([saving, closing]);
   assert.deepEqual(order, ["sweep", "live lock", "persisted", "released"]);
   await assert.rejects(storage.write("late", 1));
-});
-
-test("without the live lock where locks exist, saved photos are not made durable", async () => {
-  const repository = new FakeMediaRepository();
-  const provider = new FakeProvider();
-  const media = new CapturedMediaStore(repository, urls, "package");
-  const failing: CapturedMediaLocks = {
-    holdLive: () => ({ granted: Promise.resolve("failed"), release: () => {} }),
-    whenIdle: async () => false,
-  };
-  const storage = capturedMediaStorage(provider, media, failing);
-  const photo = media.add("image", png("photo")).reference;
-  await assert.rejects(storage.write("photo", photo), CapturedMediaNotStoredError);
-  assert.equal(repository.size, 0);
-  assert.equal(provider.entries.size, 0);
 });
 
 test("without durable storage a stored reference is missing at once, so presentation does not retry", async () => {
@@ -415,30 +384,12 @@ test("references are found in a stored value too wide for a spread", () => {
   );
 });
 
-test("a save whose photo cannot be stored fails atomically and the script keeps the previous value", async () => {
-  const repository = new FakeMediaRepository();
-  const provider = new FakeProvider();
-  provider.entries.set("photo", "previous");
-  const media = new CapturedMediaStore(repository, urls, "package");
-  repository.failWrites = true;
-  const finished = await runWithCamera(
-    'let photo = takePhoto()\nsave photo as "photo"\nlet seen: string? = load "photo", default: null\nsay "${seen}", instant\nexit',
-    media,
-    withCapturedMedia(provider, media),
-  );
-  assert.equal(provider.entries.get("photo"), "previous");
-  assert.deepEqual(
-    finished.events.flatMap((event) => (event.kind === "say" ? [event.text] : [])),
-    ["previous"],
-  );
-});
-
 test("a replacement stores every photo its values reference before any value is replaced", async () => {
   const repository = new FakeMediaRepository();
   const media = new CapturedMediaStore(repository, urls, "package");
   const provider = new FakeProvider();
   provider.entries.set("previous", "kept until replaced");
-  const storage = withCapturedMedia(provider, media);
+  const storage = captured(provider, media);
   const first = media.add("image", png("first")).reference;
   const second = media.add("image", png("second")).reference;
   const unsaved = media.add("image", png("not saved")).reference;
@@ -479,7 +430,7 @@ test("without the live lease a replacement with photos is refused, and the sweep
     holdLive: () => ({ granted: Promise.resolve("failed"), release: () => {} }),
     whenIdle: async () => (sweeps++, false),
   };
-  const storage = capturedMediaStorage(provider, media, locks);
+  const storage = promoting(capturedMediaStorage(provider, media, locks), provider);
   const photo = media.add("image", png("photo")).reference;
   await assert.rejects(
     storage.replace([{ key: "photo", value: photo }]),
@@ -497,7 +448,7 @@ test("without the live lease a replacement with photos is refused, and the sweep
 test("flushing waits for issued storage work and keeps storage open", async () => {
   const provider = new FakeProvider();
   const media = new CapturedMediaStore(new FakeMediaRepository(), urls, "package");
-  const storage = capturedMediaStorage(provider, media, idle);
+  const storage = promoting(capturedMediaStorage(provider, media, idle), provider);
   let releaseWrite = () => {};
   const write = provider.write.bind(provider);
   provider.write = async (key, value) => {

@@ -134,77 +134,52 @@ that get no further hardening, only a repair where ordinary play breaks (owner, 
 ### Script storage in the browser
 
 The Playroom persists TeaseScript `save`/`load`/`delete` values
-([§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)) through a host-owned, asynchronous
-`ScriptStorageProvider` for one storage scope (`player/persistence/script-storage.ts`); the runtime boundary is
+([§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)) for one storage scope, which it reads
+through a `ScriptStorageProvider` (`player/persistence/script-storage.ts`) and changes only through the store that also
+keeps the scope's session; the runtime boundary is
 [Runtime script storage](runtime/VALUES-AND-STORAGE.md#script-storage). The host chooses a stable, opaque scope per
-script and player. Before each Start the Playroom loads the scope; during the session it persists every pending write
-through the provider and then reports it to the runtime, which keeps the previous value when the write failed. When
-loading fails, for example because the browser denies storage, the session plays session-local and nothing is kept for a
-later run. In the [debug room](DEBUGGER.md#debug-room) the session uses the debug room's own saved values instead, which
-an export never takes. Script storage is separate from the session the Playroom keeps for a reload
-([Session start and user activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)) and from durable
-checkpoint persistence (#469).
+script and player. Before each Start the Playroom loads the scope. During the session a `save` or `delete` counts at
+once in the script and waits for nothing; the values reach the browser with the session's place, in the one write that
+keeps the session for a reload
+([Session start and user activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)),
+at its moments and at the session's end. Both are then of one moment: stored, both are new; refused, both stay as they
+were, a [notice](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#playroom-notices) tells the player, and the next keep
+tries again (owner, 150266 on #7203). When loading fails at a Start, for example because the browser denies storage, the
+session plays session-local and nothing is kept for a later run; a continued session goes on from the values of its own
+save and is kept with them. In the [debug room](DEBUGGER.md#debug-room) the session uses the
+debug room's own saved values instead, which an export never takes. Script storage is separate from durable checkpoint
+persistence (#469).
 
-The browser-local provider keeps one local-storage item per key, holding `{ v: 1, value }`; it validates items as
-external input and skips unreadable ones. Items are named `player-storage:` plus the JSON array `[scope, key]` until
-the scope is first replaced or cleared. A provider can replace all values of its scope at once, and clearing is an
-empty replacement: the browser-local provider stages the new values as a generation, named
-`player-storage-generation:` plus `[scope, generation, key]`, then publishes it by writing the head item
-`player-storage-head:` plus the JSON scope, holding `{ v: 1, generation }`. From then on only that generation holds
-the scope's values, so a replacement that fails, for example on quota, keeps every previous value; an unreadable head
-makes the scope unreadable rather than revealing older values, until a replacement repairs it. Each operation runs
-synchronously within one browser task; after publishing, a replacement attempts to remove only the generation it
-displaced. Tabs are not coordinated: a save from another open tab of the same script can still change replaced values,
-or land in a displaced generation and be lost.
-A [session import](#session-transfer) publishes a fresh generation, also for values equal to the stored ones or none,
-and that head's write commits it. Before the head, a durable import writes a marker: its name is
-`player-storage-import:` plus the JSON array `[scope, generation]`, and its value the literal `"1"`. It holds no value
-and neither admits nor finishes an import by itself, but tells a later page that an import of that generation may have
-committed. It goes once its import is finished, dropped or discarded, or, where that removal was refused, once a read
-of the kept sessions that read its name before the record finds no stage of its generation.
-The import stages its session in the scope's
-`teasescript-kept-sessions` record as `staged`: `{ generation, planJson, snapshotJson, marks, eventCount, photos,
-added }`, with `release` when the target plan belongs to a release (#6334), which its finish writes with the plan; its
-events go as text under `[scope, "staged", n]` and the photos it `added` beside the scope's. The record
-may hold a staged import and no session. A [saved-data import](#saved-data-transfer) stages `{ generation, kind:
-"discard" }` instead: selected, the scope keeps no session, and its finish deletes the record. A staged member of
-neither form is damaged data: no reader takes it, and no finish deletes or installs anything. A page of an earlier
-build reads a selected discard as no session to continue (Start with the imported values); its keeps and whole-values
-replacements are refused until a write of a page of this build finishes it. A head that names the staged generation
-selects it, whatever the values hold
-since; one that names another leaves it unselected, and a read that can decide the scope drops it, checking its
-generation and selection again in the drop's transaction, and reads again where the stage became selected or another
-stood in its place meanwhile. Every whole-values replacement of a scope a Playroom of this build makes, Clear,
-a saved-data import and rewind's adoption included, is refused by its own transaction where a stage stands; it then
-settles that import and replaces once more, or is refused. A keep or discard of the record is refused while one is
-staged, but for the explicit discards, the Stop's and a state's that cannot be kept, which take it too; a first save so
-refused settles the import and saves once more. With no stage, none of these writes needs a separate read
-of the kept sessions first, as before session imports. Where the kept-session database's connection closed for another
-page's upgrade, a whole-values replacement replaces only where its scan of the import markers succeeds and finds none of
-its scope. Named exceptions to an import's
-whole-or-nothing outcome: the player's Start over an import whose
-result is unknown where a stage stands ([session transfer](#session-transfer)), which gives it up as the Stop does; two
-tabs, where one can supersede an import the other committed after reading an earlier head, and, if a Start over an
-unknown import could identify no generation, its discard or first-keep retry can remove an import another tab staged in
-the meantime, and the import's dialog reports its own commit over the Continue of whatever session the scope keeps,
-while an owed finish and its successor take another tab's finished import of an equal snapshot for their own (#4518);
-a page of a build before staged session imports between the commit and the finish, which
-reads the earlier session with the imported values and whose keep or discard can make that pair permanent (no version
-change, coordinator ruling on #4261); a kept store in page memory, which a reload empties.
-Providers treat values as ordinary TeaseScript values and never interpret them, for example as media references; a
-layer such as durable captured media wraps a provider instead and stores the media that written or replacing values
-reference before persisting them. For one Playroom, the wrapper runs provider operations in issue order, so a clear
-cannot be refilled by an earlier write. If promotion rejects with `CapturedMediaNotStoredError`, no values are written
-or replaced and the host reports `storageWrite` failed. The wrapper deletes no media; `sweepCapturedMedia` reclaims
-unreferenced media separately. Clearing or replacing a scope affects only that script's stored values, never a
-running session's own view. Debug's storage editor writes one key through the same provider and captured-media layer,
-as a script `save` does; only once that write succeeded does it change a running session's view
-([DEBUGGER.md](DEBUGGER.md#playroom-debug)). Adopting a state Debug's rewind restored replaces the scope's values with
-that state's view through the same provider and layer; the rewind history itself is temporary diagnostic data in an
-IndexedDB database of its own, deleted with the history ([DEBUGGER.md](DEBUGGER.md#rewind)). The Playroom has no storage
-quota of its own: free storage is a [minimum requirement](ui/DESIGN-AND-REVIEW-UI.md#supported-sizes-and-capability),
-and [ADR 0032](decisions/0032-speakers-as-objects.md#9-saving-does-not-block) decision 9 says what happens when it is
-full (not built: #7203).
+The browser keeps a scope's saved values and the session the Playroom keeps for it in one IndexedDB database,
+`teasescript-kept-sessions` (`player/persistence/kept-sessions.ts`), so that one transaction can replace both. Its
+`values` store holds each value as the JSON text `{ v: 1, value }` under `[scope, key]`; a load validates them as
+external input and skips unreadable ones. One writer makes every change of the values, each a choice about the kept
+session too, in one transaction; refused, for example on quota, every value and the session stay:
+
+- A **keep** installs the session and the values it changed since its last keep, or since it began. A value it did not
+  change stays as it is stored, also one written from outside the session or one this Playroom cannot read.
+- An **import** replaces every value and the session, or ends the kept one where it brings none.
+- **Clear** removes every value and the session, Continue offered or not, with the photos kept beside them.
+- **Debug's edit** of a value without a running session changes that value alone, and only where the stored one is still
+  the one it started from and no session is kept or its last event proves that it ended (`exit` or `runtimeFailure`), as
+  the kept one's Continue would bring its own values back.
+
+A session belongs to the place it began at: once an import, a Clear or a new debug room of this page replaced that, its
+next keep is refused. Tabs are not coordinated (#8062): the keep of another open tab of the same script replaces the
+session, and the values its own session changed. A database connection the browser closed is opened again at the next
+operation. Where the browser refuses IndexedDB, the kept sessions last as long as the page and no value is saved, as
+where loading fails. Data of an earlier version of the database, and values an earlier build kept in local storage, are
+not carried over ([project phase](../README-FIRST.md)). The photos and files those values name stay in the earlier
+build's own database: its page and this one never delete each other's.
+The stores treat values as ordinary TeaseScript values and never interpret them, for example as media references: the
+page stores the photos a change's values name before the change (`capturedMedia.promote`), and where one cannot be
+stored (`CapturedMediaNotStoredError`) makes no change. A photo a refused change left behind is stored again by the
+next, or reclaimed by `sweepCapturedMedia`, as every photo no value or session names. Debug's storage editor gives a
+running session its edit, which that session's next keep stores ([DEBUGGER.md](DEBUGGER.md#playroom-debug)). Debug's
+rewind history is temporary diagnostic data in an IndexedDB database of its own, deleted with the history
+([DEBUGGER.md](DEBUGGER.md#rewind)). The Playroom has no storage quota of its own: free storage is a
+[minimum requirement](ui/DESIGN-AND-REVIEW-UI.md#supported-sizes-and-capability), and a refused keep tells the player
+([ADR 0032](decisions/0032-speakers-as-objects.md#9-saving-does-not-block) decision 9).
 
 ### Saved-data transfer
 
@@ -266,16 +241,11 @@ property name or value, or dict key or value, gets the new one. The values then 
 once, with key order kept, and the session the Playroom kept for the script
 ([Session start and user activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)) ends with them, so its
 next session starts with the imported values. The photos are stored first, under the scope's live lock as a Playroom of
-it holds; the import then stages a discard of the kept session (an earlier import settled first) and the values' head
-that selects it commits both, a reload in between included ([script storage](#script-storage-in-the-browser)). The
-finish deletes the kept session and the photos only it used; a refused one is owed to a later write, and every
-reader offers Start meanwhile. When the photos, the stage or the values cannot be stored, the script keeps its previous
-data and session. A scope whose kept sessions take no session imports refuses. With the kept sessions in this page's
-memory (IndexedDB did not open), the import takes the same steps there: a session kept durably before can come back
-with the imported values once a later page opens IndexedDB (#4944). Scripts replace one after
-another, and a failure of one leaves the others to continue, so the import reports which scripts kept their previous
-data. Earlier media records are never overwritten, and photos left unreferenced are reclaimed
-later.
+it holds; then one transaction replaces the values and deletes the kept session with the photos only it used
+([script storage](#script-storage-in-the-browser)). When the photos cannot be stored or that transaction is refused, the
+script keeps its previous data and session. Scripts replace one after another, and a failure of one leaves the others to
+continue, so the import reports which scripts kept their previous data. Earlier media records are never overwritten, and
+photos left unreferenced are reclaimed later.
 
 ### Session transfer
 
@@ -322,12 +292,11 @@ For this script's scope, a different name makes the direct Playroom refresh the 
 review, even when cached. The build can come from the browser's cache.
 The Worker that read the file keeps the checkpoint under its ticket and prepares the named build beside the running
 plan. Review checks the save on that build. The page and both stores stay as they were. Confirmation requires the
-original page plan, release and live Worker. Once the saved values commit, the page adopts the target plan, sources
-and media together, even if the import's finish is still owed. A reload then takes the release from the selected
-stage, as it takes the session.
+original page plan, release and live Worker. Once the import committed, the page adopts the target plan, sources and media
+together; a reload takes the release from the kept session.
 
-`checkpoint` is the session's save, its text as its build wrote it, unchanged; `events` are the events that led to it, from which the transcript is rebuilt; `entries` are the script's saved values,
-read after the saves the session issued; `media` holds, once each, every photo, recording, or file that the checkpoint,
+`checkpoint` is the session's save, its text as its build wrote it, unchanged; `events` are the events that led to it, from which the transcript is rebuilt; `entries` are the script's saved values
+as that checkpoint holds them, which a file whose two differ is refused for as damaged; `media` holds, once each, every photo, recording, or file that the checkpoint,
 the events, or the values reference and this browser holds, under that reference, with its kind, type, width and height
 or duration where it has them, and bytes. Any other reference stays ordinary text and is only counted. The session
 exported is the one that runs or waits, or the one Continue goes on with; a debug room's session stays in its browser,
@@ -349,35 +318,20 @@ the save's code is its build, as a kept session's must be. What each refusal tel
 After the player confirms, unless a refusal stops the import first, a session of the script in progress ends. Each
 medium is held under its own reference, so
 nothing in the checkpoint changes. The import takes effect whole or not at all, a reload in between included: with the
-engine's state and the plan's text read, nothing of the new import written before (an earlier import is settled first),
-it stages the session, with every medium only it uses,
-beside the one the Playroom keeps for the script; then the values replace the script's saved data at once, their
-media stored first, as a save stores them, and that replacement's head commits the import
-([script storage](#script-storage-in-the-browser)). From then on the staged session is the one Continue goes on with,
-on the start page and after a reload ([Session start and user
-activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)), also while its finish, which makes it the kept
-session and discards the earlier one with the media only that used, is refused and owed to a later read or keep. When
-the session or a medium cannot be staged, or the values cannot be saved, nothing is imported, and the earlier session
-and values stay. An earlier import not settled yet is settled first, or nothing is imported.
-Where a read the page needs fails, or the engine leaves an import's restore unanswered (a selected stage's, or that of a
-checkpoint the page's own commit or a marker the head names shows imported), the page cannot tell whether an import
-committed and writes nothing for it: a warning notice says "Session imported, but this browser can't
-open it right now. Reload the page to continue. Start begins a new session with its saved data instead." (the owner's
-words), which the import's dialog shows as well when its own import committed, and Start stays offered. Its click reads
-again first and offers what it then finds instead; over a result still unknown, Start discards before it begins only
-where a stage stands: the stage of the generation a read showed, else the one its own transaction finds, with the kept
-session and the marker. Where that discard is refused, its first keep makes it before anything else, and stops on
-another stage. Once it discarded, the run's keeps publish over the empty record it left until one is accepted, and keep
-nothing where another tab kept a session there meanwhile. A click the host's loss interrupts makes no write through
-its check after the loss, but one already under way completes (#4524), and a second loss during the recovery's
-checked Start can leave the start page offering nothing until a reload (#4525). Where no stage stands, as over a finished import, Start is
-the ordinary Start,
-whose first keep replaces the kept session in its publish's own transaction, the new session's photos stored before
+engine's state and the plan's text read and the media of its values stored, as a save stores them, one transaction
+replaces the script's saved values and the session the Playroom keeps for it, with the media only each used
+([script storage](#script-storage-in-the-browser)). Refused, nothing is imported, and the earlier session and values
+stay. From then on the imported session is the one Continue goes on with, on the start page and after a reload
+([Session start and user activation](ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)).
+Where the page cannot read or restore the session it just imported, the import's dialog says "Session imported, but this
+browser can't open it right now. Reload the page to continue. Start begins a new session with its saved data instead."
+(the owner's words), and the start page offers Start. In two tabs, an import's dialog reports its own commit over the
+Continue of whatever session the scope keeps then (#4518).
+
+A Start's first keep replaces the kept session in its publish's own transaction, the new session's photos stored before
 it: a publish refused, or a page closed before it, leaves the earlier checkpoint, and so does a photo the storage cannot
-hold beside the earlier session's (#4564). With the kept sessions in page memory, a marker
-of the script, or a refused read of the markers, makes its result unknown: Start plays in page memory, the stage and
-the marker stay, and Clear, a saved-data or session import and the photo sweep of the script are refused until a page
-that opens the store settles it.
+hold beside the earlier session's (#4564). That transaction is refused where a photo it names is no longer stored, as
+after another tab's import, and the next keep stores it again.
 
 #### Refusals of an import or a kept session
 
@@ -446,8 +400,8 @@ the parent does not answer. The parent page is the Tease's hallway (`ui/playroom
 the Playroom; the title
 and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground,
 `/dev-package/<id>/hallway.json`, read from what the published script reads). A hosted Playroom's Settings offer the
-saved data's Export and Import; the hosted normal room's Clear is the hallway's, under its Saved data (92775 on #5853).
-The parent shows Export and Import on its own page, above the frame, and asks the Debug room's Clear as well; in the
+saved data's Export, Import and Clear; the hallway's Saved data has them too (92775 on #5853).
+The parent shows Export and Import on its own page, above the frame, and asks Clear there; in the
 Debug room Export and Import take the Playroom's saved data, and an import there leaves the Debug session playing.
 
 Not built (#1995): the parent page asks the browser by default, with `navigator.storage.persist()`, to hold on to the
@@ -504,14 +458,17 @@ writes before it settled (`selection-gate.ts`): a Start or Restart protects the 
 first full keep commits over that revision, refusing a discard or an append meanwhile (`stale`), so that a capture's
 failure or a Stop never deletes it; a Continue owns the revision it restored from the start. A committed keep or
 discard gives the lifetime the revision its receipt names, which every later keep, append or discard must find in its
-transaction (`stale` otherwise). Clear and an import act under their own review and tenure. The Debug room's Clear from
-the hallway commits under the Tease's epoch at both revisions the hallway read (`stale` otherwise) and deletes the
-room's session, events, saved values and files.
+transaction (`stale` otherwise). Clear and an import act under their own review and tenure. Clear, of either room, the
+hallway's under the Tease's epoch and the room's own under its lifetime's, commits at both revisions it was asked at
+(`stale` otherwise) and deletes the room's session, events, saved values and files together.
 
 The Exit of the room's sidebar and of its end and stop dialogs sends `{ kind: "teasescript-frame-exit" }`; a retired
-lifetime's is ignored. That Exit and the browser's Back leave the room at once, as closing the browser would (owner,
-92775 on #5853): the parent asks the room nothing, removes the frame and retires its port, and shows the hallway, which
-offers what was last kept. A write not yet in its transaction is then refused; one inside it commits or aborts whole,
+lifetime's is ignored. That Exit and the browser's Back leave the room at once, with no question (owner, 92775 on
+#5853): the parent hides the frame, shows the hallway and sends `{ kind: "teasescript-parent-leave" }`; the room keeps
+its session once more as it is, ends it, so that nothing plays on, and answers `{ kind: "teasescript-frame-left" }`
+once that keep ended, stored or not. The parent then removes the frame and retires its port, and the hallway offers
+what is kept: its Start and Continue wait for that keep (150999 on #7789), for at most the ten seconds it waits for its
+own read. A write not yet in its transaction when the port retires is refused; one inside it commits or aborts whole,
 and the Tease's lock goes only once those ended. The hallway's read sees them, as the database starts it only after
 every write transaction begun before it ended (93306 on #6099). Back while a parent dialog shows, nothing confirmed,
 closes it and leaves; Back during a confirmed import waits for its commit or refusal, which a leave must not leave
@@ -528,7 +485,7 @@ transaction, and the Playroom's selected save must continue by the hallway's rul
 tab takes it once; its claim must be the epoch right after the Playroom's, and one commit (`PlayerData.copyInto`,
 receipt kind `room.copy`) copies the Playroom's session, values and selected files into the Debug room only while the
 attempt is current, both cuts are unmoved and a session is kept at the source. The Debug room then opens with Continue,
-the hallway not shown between; the moments since the Playroom's last keep are not carried, as with Back. Otherwise
+the hallway not shown between, from the Playroom's last keep, made as it leaves. Otherwise
 nothing is copied: a take not granted shows what it found with no choice, anything else the hallway, a storage failure
 the card, whose Try again reads the hallway. Nothing takes again for the press.
 
@@ -551,17 +508,17 @@ parent's page); a refusal writes nothing.
 | Operation | Payload | Result |
 | --- | --- | --- |
 | `session.read` | `{}` | `{ selection, keptRevision }`: `null`, or the kept session's build `identity`, its `save`, its `events` as JSON texts, its history `marks` and its `recording` cut (DEBUGGER.md "Recording") or `null`; with the kept revision it is of |
-| `keep` | `operationId`; `kind` `start` (from event 0, replacing the selection) or `append`; `from`; `base` (an append's kept revision, the highest its lifetime read or a receipt of its own showed; `null` on a start); `identity` (`null` on an append keeps the stored one); `save`; the new `events`; `marks`; `recording`; `files`, the files this lifetime staged that the save or events name | receipt |
+| `keep` | `operationId`; `kind` `start` (from event 0, replacing the selection) or `append`; `from`; `base` (an append's kept revision, the highest its lifetime read or a receipt of its own showed; `null` on a start); `changed`, the keys of the saved values its run changed since its last keep or since it began; `identity` (`null` on an append keeps the stored one); `save`, from which the same commit writes the `changed` values, deleting a key it does not hold; the new `events`; `marks`; `recording`; `files`, the files this lifetime staged that the save or events name | receipt; its saved revision moved only where a value changed |
 | `session.discard` | `operationId` | receipt |
 | `values.read` | `{}` | `{ entries, savedRevision, files }`: each key with its stored text `{"v":1,"value":…}` in key order, and the references of the files this lifetime may read |
-| `values.write` | `operationId`, `key`, the stored text or `null` to delete, `files`, the files this lifetime staged that the value names | receipt |
+| `values.edit` | Debug's edit of one value while no session runs: `operationId`, `key`, the stored text or `null` to delete, `expected`, the stored text the edit started from or `null` for none (`stale` where another is stored), `files`, the files this lifetime staged that the value names | receipt; `unfinished` while a session that may still play is kept |
 | `media.read` | `reference` | `{ record }`, a captured-media record with its bytes this lifetime may read, or `null` |
 | `media.stage` | `operationId`, `record` | receipt |
 | `media.release` | `operationId`, `reference` | receipt |
 | `operation.status` | `operationId` | `{ status: "committed", receipt }` or `{ status: "notCommitted" }` |
-| `saved.revision` | `clearId`, the Clear's id | `{ savedRevision }`, after every write the frame issued before it; a Clear's first request, which reserves the page for it as it arrives (refused `declined` where the lifetime may not take the page, `malformed` where it began a Clear of that id already) |
+| `saved.revision` | `clearId`, the Clear's id | `{ keptRevision, savedRevision }`, after every write the frame issued before it; a Clear's first request, which reserves the page for it as it arrives (refused `declined` where the lifetime may not take the page, `malformed` where it began a Clear of that id already) |
 | `saved.clearDropped` | `clearId` | `{}`: the frame could not prepare that Clear (its recordings not marked), and the page's reservation for it alone ends |
-| `saved.clear` | `operationId` (the Clear's id its `saved.revision` named), `savedRevision` (the one the frame read), `recordings` (how many it marked), `listDigest` (of their names) | receipt; `declined` where that Clear holds no reservation |
+| `saved.clear` | `operationId` (the Clear's id its `saved.revision` named), `keptRevision` and `savedRevision` (those it answered), `endsSession` (whether a session the player can go on with ends, which the question says), `recordings` (how many it marked), `listDigest` (of their names) | receipt; `declined` where that Clear holds no reservation; `stale` where a revision moved |
 | `deletion.owed` | `{}` | `{ owed }`: each Clear whose deletion is owed, as `{ clearId, revision }`, the saved revision its commit left |
 | `deletion.done` | `operationId`, `clearId`, `revision` | receipt |
 | `transfer.open` | `kind` (`export` or `import`); `view`: the Tease's `title`, `sessionInProgress`, `sessionExport` (why the session cannot be exported now: `noSessions`, `debugRoom`, `changing` or `notRunning`, else `null`) and `debugRoom` (which the parent sets from the lifetime's room); the dialog takes the Playroom's scope in either room | `{ opened }` |
@@ -596,15 +553,11 @@ another lifetime staged is
 file this lifetime staged and nothing selected. Files a discard, a start or a write leaves unnamed stay stored until a
 later cleanup (#5671).
 
-`saved.clear` asks the player on the parent's page, in a dialog above the frame, with the sentence and buttons of the
-Playroom's own Clear; a decline is `declined`. It compares the saved revision the frame sent it at (`stale`), and
-refuses where the Playroom would offer Continue (`unavailable`): one of the bound build whose save the build admits as
-a restore, not ended by its save or its last event (`exit` or `runtimeFailure`). That decision is read before the
-question and compared at the commit: where only the kept selection moved, it is made again within the same
-confirmation, so a newer ended keep still clears and a newly offered Continue refuses. Its transaction removes the
-Tease's saved values and advances the saved revision; the kept session, its events and every file stay, so a photo
-another value or Tease names is not deleted. Clear also owes the deletion of what the frame keeps for the Tease, its
-debug recordings, which follows the commit so that a held recording does not hold up Clear (#5423). Before it sends the
+`saved.clear` asks the player on the parent's page, in a dialog above the frame, with the hallway's own question
+(`ClearConfirm.vue`); a decline is `declined`. Its transaction compares the revisions the frame sent it at (`stale`)
+and deletes what the hallway's Clear does, the room's session, events, saved values and files (156207 on #8059). A room
+whose session that ended then goes to the hallway. Clear also owes the deletion of what the frame keeps for the Tease,
+its debug recordings, which follows the commit so that a held recording does not hold up Clear (#5423). Before it sends the
 Clear, the frame lists the script's recordings under their recording order and writes a row with the Clear's id into
 each one's own database, on disk first; a listing or row it cannot make sends no Clear, and a Clear declined or refused
 takes its rows down. Where it marked any, the Clear's transaction writes its own mark under its id and the revision it
@@ -709,8 +662,8 @@ still focusable) does nothing, and the text shows once a hand-over being checked
 
 The frame posts each mutation as it is asked, with its operation id, and its `operation.status` right after it. The
 parent takes requests in arrival order, before any preparation waits: a write's transaction opens once the earlier
-writes it conflicts with ended, and passes the others. Writes conflict on the kept session (keeps, discards and Clear),
-on a saved value's key (Clear on every key), on a file reference that a stage or release changes and another stage,
+writes it conflicts with ended, and passes the others. Writes conflict on the kept session (keeps, discards,
+edits and Clear), on a file reference that a stage or release changes and another stage,
 release, keep or saved value names, and on a repeated operation id; a keep and a saved value naming the same file do
 not, and `deletion.done` conflicts with nothing but its id. A read follows the earlier
 writes of what it reads. The parent answers a status with the outcome of the attempt this port received under its id,

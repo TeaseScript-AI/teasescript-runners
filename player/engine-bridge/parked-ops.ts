@@ -41,7 +41,6 @@ export const PARKED_OPS = {
   importText: "refused",
   draftImport: "refused",
   pressPermanentButton: "refused",
-  completeStorageWrite: "refused",
   applyStorageEdit: "refused",
   answerCapture: "refused",
   answerFileStore: "refused",

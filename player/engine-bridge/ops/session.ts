@@ -61,7 +61,7 @@ import {
   type SessionObservation,
 } from "../recording/export-observation.js";
 import type { BridgeOp, BridgeOps, HostSession, OpOutcome } from "../worker-host.js";
-import type { SaveCapture } from "../save-spacing.js";
+import { SAVE_CONTEXT_VERSION, type SaveCapture } from "../save-spacing.js";
 import type { HeldBuild } from "../../runtime/generated-runner.js";
 import type { SessionTrace } from "../trace-ownership.js";
 import { debugFormOf } from "./debug-form.js";
@@ -290,7 +290,7 @@ export class HeldSession implements HostSession, ObservedSession {
       revision: this.revision,
       delivered: this.#delivered,
       context: {
-        version: 1,
+        version: SAVE_CONTEXT_VERSION,
         owner: this.#owner,
         planToken: this.planToken,
         marks: this.#marks,
@@ -458,7 +458,6 @@ export interface StartOptions {
   /** The session's generator seed; without one the engine's default (`FreshRuntimeOptions.seed`). */
   readonly seed?: number;
   readonly scriptStorage?: readonly RuntimeScriptStorageEntrySnapshot[];
-  readonly persistentScriptStorage?: boolean;
   readonly temporalContext?: TemporalContext;
   readonly wallClockMs?: number;
   readonly debugMode?: boolean;
@@ -469,7 +468,6 @@ export interface StartOptions {
 const START_OPTIONS = [
   "seed",
   "scriptStorage",
-  "persistentScriptStorage",
   "temporalContext",
   "wallClockMs",
   "debugMode",
@@ -487,7 +485,6 @@ export interface StartArguments {
   readonly options: {
     readonly seed?: number;
     readonly scriptStorage?: readonly object[];
-    readonly persistentScriptStorage?: boolean;
     readonly temporalContext?: object;
     readonly wallClockMs?: number;
     readonly debugMode?: boolean;
@@ -524,7 +521,6 @@ function isStartOptions(value: unknown): value is StartArguments["options"] {
     exactly(value, [], START_OPTIONS) &&
     absentOr(value, "seed", (seed) => typeof seed === "number") &&
     absentOr(value, "scriptStorage", (entries) => everyItem(entries, isRecord)) &&
-    absentOr(value, "persistentScriptStorage", (on) => typeof on === "boolean") &&
     absentOr(value, "temporalContext", isRecord) &&
     absentOr(value, "wallClockMs", isEpochTime) &&
     absentOr(value, "debugMode", (on) => typeof on === "boolean") &&

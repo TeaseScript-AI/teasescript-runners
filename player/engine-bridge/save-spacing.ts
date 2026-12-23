@@ -3,6 +3,9 @@ import type { RandomHistorySnapshot, RandomNext } from "../debug/random-decision
 import type { ArtifactOrigin } from "./artifact-reference.js";
 import type { HostSession } from "./worker-host.js";
 
+/** The version of `SaveContext`; a changed meaning or field takes the next number. */
+export const SAVE_CONTEXT_VERSION = 1;
+
 /**
  * What a save needs besides itself to go on as the session went on (#3040 plan row 3, design round 10), field by
  * field below. Data only: it crosses the Worker's port, and replay makes the control's callbacks again from its history
@@ -10,7 +13,7 @@ import type { HostSession } from "./worker-host.js";
  */
 export interface SaveContext {
   /** The context's own version, which a reader checks before any field. */
-  readonly version: 1;
+  readonly version: typeof SAVE_CONTEXT_VERSION;
   readonly owner: number | null;
   readonly planToken: string;
   readonly marks: HistoryMarks;

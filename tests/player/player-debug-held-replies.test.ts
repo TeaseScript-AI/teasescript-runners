@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test, { before, type TestContext } from "node:test";
 import { watch } from "vue";
 
-import { keepsImports } from "../../player/persistence/kept-sessions.js";
 import type { SessionTransfer } from "../../player/persistence/session-transfer.js";
+import { storedText } from "../../player/persistence/script-storage.js";
 import {
   browser,
   FORMS,
@@ -324,9 +324,8 @@ async function heldFormRead(context: TestContext): Promise<Held> {
   return held(p, wire, "loadDebugForm", () => p.player.statementSteps.form({ plan, issuer }));
 }
 /**
- * Stores whose next read of a kept session (the normal room's observation or `session`, the debug room's `session`),
- * once `hold()` was called, waits until the returned promise's release: a preparation's read before it offers Start or
- * Continue.
+ * Stores whose next read of a kept session, once `hold()` was called, waits until the returned promise's release: a
+ * preparation's read before it offers Start or Continue.
  */
 function gatedStores(repositories: Stores = stores()) {
   let next: ((release: () => void) => void) | null = null;
@@ -338,9 +337,6 @@ function gatedStores(repositories: Stores = stores()) {
       if (take !== null) await new Promise<void>((resolve) => take(resolve));
       return read(...args);
     };
-  // The normal room reads its kept session in one observation, through the session imports over this store.
-  const kept = repositories.keptSessions;
-  if (keepsImports(kept)) kept.observe = gated(kept.observe.bind(kept));
   repositories.keptSessions = {
     ...repositories.keptSessions,
     session: gated(repositories.keptSessions.session.bind(repositories.keptSessions)),
@@ -389,13 +385,17 @@ async function heldContinue(
 /** I: a session import committing in the normal room, its commit's reply held. */
 async function heldImport(context: TestContext, repositories: Stores = stores()) {
   // The script keeps a value and a session of its own, which an import that does not take effect leaves as they are.
-  await repositories.scriptStorage.write("earlier", 1);
   await repositories.keptSessions.publish(SCOPE, {
     planJson: '{"earlier":"plan"}',
     snapshotJson: '{"earlier":"state"}',
     eventsFrom: 0,
     events: [],
     eventsJson: [],
+    values: {
+      rows: [["earlier", storedText(1)]],
+      changed: ["earlier"],
+      at: repositories.keptSessions.placeSeen(SCOPE),
+    },
     marks: { editedWhileDebugging: null, rewoundWhileDebugging: null },
   });
   const transfer = await stoppedTransfer(context);
@@ -407,12 +407,11 @@ async function heldImport(context: TestContext, repositories: Stores = stores())
   });
   return { ...hold, importing, transfer };
 }
-/** The script's own saved values, kept session and staged import, as stored. */
+/** The script's own saved values and kept session, as stored. */
 async function keptState(repositories: Stores) {
   return {
     values: await repositories.scriptStorage.load(),
     session: await repositories.keptSessions.session(SCOPE),
-    staged: await repositories.keptSessions.staged(SCOPE),
   };
 }
 /** H: a Playroom error at the first stop, the halt's acknowledgement held. */
@@ -1366,15 +1365,15 @@ const CELLS: Readonly<Record<Cell, (context: TestContext) => Promise<void>>> = {
     release();
     await importing;
     assert.equal(p.player.activation.value, "continue");
-    // A saved-data import of the script, held at the switch of its values' head: it replaces the keep and offers Start.
+    // A saved-data import of the script, held at its transaction: it replaces the keep and offers Start.
     const repositories = stores();
     let replacing: ((release: () => void) => void) | null = null;
-    const gate = repositories.keptSessions.gate.bind(repositories.keptSessions);
-    repositories.keptSessions.gate = async (...args: Parameters<typeof gate>) => {
+    const { replaceScope } = repositories.keptSessions;
+    repositories.keptSessions.replaceScope = async (...args: Parameters<typeof replaceScope>) => {
       const take = replacing;
       replacing = null;
       if (take !== null) await new Promise<void>((resolve) => take(resolve));
-      return gate(...args);
+      return replaceScope(...args);
     };
     const transfer = await stoppedTransfer(context);
     const q = await importer(context, replies(), transfer, repositories);

@@ -686,12 +686,15 @@ export const DIAGNOSTIC_CODES = {
     "Media that could not be played",
     "docs/runtime/TIME-AND-MEDIA.md#stage-image-and-media-playback",
   ),
-  TSW014: entry(
-    ["runtime"],
-    "warning",
-    "Storage write that could not persist",
-    "docs/runtime/VALUES-AND-STORAGE.md#script-storage",
-  ),
+  TSW014: {
+    ...entry(
+      ["runtime"],
+      "warning",
+      "Storage write that could not persist",
+      "docs/decisions/0031-data-across-teases-and-players.md#2-another-teases-saved-data-load-and-save-with-teaseid",
+    ),
+    retired: true,
+  },
   TSW015: entry(
     ["runtime"],
     "warning",

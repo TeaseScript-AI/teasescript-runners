@@ -88,7 +88,7 @@ defineExpose({ focusIfIdle });
           }}</PlayerActionButton>
           <template v-if="debugRoom && startAnew">
             <p class="mt-4 text-center text-sm text-balance text-muted-foreground">
-              Reload deletes the debug session and keeps what it saved. Reset deletes both.
+              Reload replaces the debug session and keeps what it saved. Reset deletes both.
             </p>
             <div class="flex flex-col gap-2 sm:flex-row">
               <Button

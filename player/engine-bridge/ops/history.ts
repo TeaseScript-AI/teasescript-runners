@@ -78,8 +78,6 @@ export interface HistoryDelta {
 export interface StorageCapture {
   readonly revision: number;
   readonly entries: readonly RuntimeScriptStorageEntrySnapshot[];
-  /** Whether the state's saved values are persistent: only then does an adoption write them. */
-  readonly persistent: boolean;
 }
 
 /**

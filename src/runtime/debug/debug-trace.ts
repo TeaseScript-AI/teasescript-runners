@@ -467,7 +467,6 @@ interface Stage {
   readonly nextId: number;
   readonly decisionSerial: number;
   readonly draws: number;
-  readonly pendingStorage: TraceStore["pendingStorage"];
   readonly stageImageId: number | null;
   readonly stageImageSet: boolean;
   readonly lastRandom: TraceRecord | null;
@@ -508,14 +507,6 @@ export class TraceStore {
   #outputs = new Map<number, number>();
   #stageImageId: number | null = null;
   #stageImageSet = false;
-  pendingStorage: {
-    readonly actionId: number;
-    readonly key: string;
-    readonly value: SerializableRuntimeValue;
-    readonly instruction: number;
-    readonly deps: DebugDependencies;
-    readonly control: number | null;
-  } | null = null;
   #lastRandom: TraceRecord | null = null;
   #stage: Stage | null = null;
   /** Whether an operation records now, from `open` to `close`. */
@@ -614,7 +605,6 @@ export class TraceStore {
     this.#outputs = new Map();
     this.#stageImageId = null;
     this.#stageImageSet = false;
-    this.pendingStorage = null;
     this.#lastRandom = null;
     this.#stage = null;
     this.#truncated = false;
@@ -1223,12 +1213,7 @@ export class TraceStore {
   }
 
   /** A write to the session's storage view: the script's, or a debugging tool's edit, which has no causes. */
-  storage(
-    key: string,
-    value: SerializableRuntimeValue,
-    edited = false,
-    control: number | null | undefined = undefined,
-  ): void {
+  storage(key: string, value: SerializableRuntimeValue, edited = false): void {
     // A key longer than a preview is not indexed: a later load of it shows no recorded save.
     this.write(
       "storage",
@@ -1238,35 +1223,8 @@ export class TraceStore {
       null,
       Object.freeze({ kind: "storage", key: clip(key), deleted: value === null, edited }),
       edited ? emptyDependencies() : this.acc,
-      edited ? null : control,
+      edited ? null : undefined,
     );
-  }
-
-  /** A persistent write waits for the host; its causes and the decision it happens under wait with it. */
-  awaitStorage(actionId: number, key: string, value: SerializableRuntimeValue): void {
-    if (this.#failure !== null || this.#instruction === null) return;
-    try {
-      this.pendingStorage = {
-        actionId,
-        key,
-        value,
-        instruction: this.#instruction,
-        deps: copyDependencies(this.acc),
-        control: this.#control(),
-      };
-    } catch (error) {
-      this.#fail(error);
-    }
-  }
-
-  storageSettled(actionId: number, stored: boolean): void {
-    const pending = this.pendingStorage;
-    if (this.#failure !== null || pending?.actionId !== actionId) return;
-    this.pendingStorage = null;
-    if (!stored) return;
-    this.#instruction = pending.instruction;
-    this.acc = pending.deps;
-    this.storage(pending.key, pending.value, false, pending.control);
   }
 
   output(eventSequence: number, text: string, deps: DebugDependencies): void {
@@ -1351,7 +1309,6 @@ export class TraceStore {
       nextId: this.#nextId,
       decisionSerial: this.#decisionSerial,
       draws: this.#draws,
-      pendingStorage: this.pendingStorage,
       stageImageId: this.#stageImageId,
       stageImageSet: this.#stageImageSet,
       lastRandom: this.#lastRandom,
@@ -1402,7 +1359,6 @@ export class TraceStore {
       for (const decision of this.#decisions)
         if (decision.id !== null && decision.id >= stage.nextId) decision.id = null;
       this.#draws = stage.draws;
-      this.pendingStorage = stage.pendingStorage;
       this.#stageImageId =
         stage.stageImageId !== null && this.#find(stage.stageImageId) !== undefined
           ? stage.stageImageId

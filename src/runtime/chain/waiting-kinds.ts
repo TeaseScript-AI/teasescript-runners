@@ -8,7 +8,6 @@ import type { SessionState } from "../entries/library.js";
 import { FILE_STORE } from "../entries/file-store.js";
 import { LOCK } from "../entries/locks.js";
 import { MEDIA_PLAYBACK } from "../entries/media.js";
-import { STORAGE_WRITE } from "../entries/storage.js";
 import { waitEntries, type WaitEntries } from "../entries/wait.js";
 import {
   type Answerable,
@@ -41,7 +40,7 @@ export type WaitingKind = RuntimeForegroundActionSnapshot["kind"];
 type RoutedKind = Answerable<PlaceOwner>["kind"];
 
 /** A session field a save holds empty until an admitted family lists it. */
-export type FamilyField = "capturedImages" | "storedFiles" | "scriptStorage";
+export type FamilyField = "capturedImages" | "storedFiles";
 
 /** What a family's entries are made from: the session's state, its build, its chain's calls and its blocks' creators. */
 export interface FamilySession {
@@ -157,7 +156,6 @@ const WAITING_KINDS = {
   chatPacingGate: READING_TIME,
   interaction: ASK,
   mediaPlayback: MEDIA_PLAYBACK,
-  storageWrite: STORAGE_WRITE,
   capture: CAPTURE,
   fileStore: FILE_STORE,
   lock: LOCK,
@@ -176,7 +174,6 @@ export type FamilyEntries = EntriesOf<"delay"> &
   EntriesOf<"chatPacingGate"> &
   EntriesOf<"interaction"> &
   EntriesOf<"mediaPlayback"> &
-  EntriesOf<"storageWrite"> &
   EntriesOf<"capture"> &
   EntriesOf<"fileStore"> &
   EntriesOf<"lock">;
