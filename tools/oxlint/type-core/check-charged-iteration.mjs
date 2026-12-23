@@ -18,6 +18,7 @@
  * class field initialization or iterator machinery), a retained maker handed on as a value whose call no longer
  * resolves to its declaration. Narrowing also trusts constructor aliases. Kept text has its own check.
  */
+import { readdirSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { Project, ts } from "ts-morph";
 
@@ -38,36 +39,38 @@ const ADAPTER = new Set([
   "regionalOptions",
 ]);
 
-const CHARGED_FILES = [
-  OBJECTS_FILE,
-  "src/type-inference/core/narrowing/narrowings.ts",
-  "src/type-inference/core/narrowing/laminar.ts",
-  "src/type-inference/core/narrowing/events.ts",
-  "src/type-inference/core/narrowing/routes.ts",
-  "src/type-inference/core/narrowing/route-tests.ts",
-  "src/type-inference/core/narrowing/route-candidates.ts",
-  "src/type-inference/core/narrowing/route-entries.ts",
-  "src/type-inference/core/narrowing/route-holding.ts",
-  "src/type-inference/core/narrowing/statement-tree.ts",
-  "src/type-inference/core/narrowing/proofs.ts",
-  "src/type-inference/core/narrowing/loop-exits.ts",
-  "src/type-inference/core/narrowing/loop-exit-admission.ts",
-  "src/type-inference/core/narrowing/mentions.ts",
-  "src/type-inference/core/narrowing/proof-query.ts",
-  "src/type-inference/core/narrowing/validity.ts",
-  "src/type-inference/core/flow-graph/live-paths.ts",
-  "src/type-inference/core/region/binder.ts",
-  "src/type-inference/core/region/dependence.ts",
-  "src/type-inference/core/region/eligible.ts",
-  "src/type-inference/core/region/producers.ts",
-  "src/type-inference/core/region/receiving.ts",
-  "src/type-inference/core/region/request.ts",
-  "src/type-inference/core/region/source-calls.ts",
-  "src/type-inference/core/region/source-type.ts",
-  "src/type-inference/core/region/specialize.ts",
-  "src/type-inference/core/region/widening.ts",
-  BACKEND,
-];
+/** The folders whose every module is checked, a new one too, but those `UNCHECKED` names. */
+const CHARGED_FOLDERS = ["src/type-inference/core/narrowing/", REGION];
+const UNCHECKED = new Set([
+  // a fixed table of the value kinds, and lookups in it
+  "src/type-inference/core/narrowing/kind-bits.ts",
+  // charges its walks, but not each body on entry
+  "src/type-inference/core/narrowing/transport.ts",
+  // itself the charge of each regional unit: an entry charge would count the unit twice
+  `${REGION}debit.ts`,
+  // interfaces alone, whose bodies stand elsewhere: a call of a member needs its row
+  `${REGION}input.ts`,
+  // walks a node's fields: its callers charge a copy by its text, and `visit` a walk for names by record and list member
+  `${REGION}syntax-walks.ts`,
+]);
+/** The checked modules of folders the lint does not take whole. */
+const CHARGED_FILES = [OBJECTS_FILE, "src/type-inference/core/flow-graph/live-paths.ts", BACKEND];
+/** Whether the lint checks the module at `path`, from the repository's root. */
+const isChargedModule = (path) =>
+  CHARGED_FILES.includes(path) ||
+  (path.endsWith(".ts") &&
+    !UNCHECKED.has(path) &&
+    CHARGED_FOLDERS.some((folder) => path.startsWith(folder)));
+/** The modules the lint checks in the repository at `root`. */
+export const chargedModules = (root) =>
+  [
+    ...CHARGED_FILES,
+    ...CHARGED_FOLDERS.flatMap((folder) =>
+      readdirSync(resolve(root, folder), { recursive: true }).map(
+        (file) => folder + file.split(sep).join("/"),
+      ),
+    ),
+  ].filter(isChargedModule);
 
 const ITERATION_FILE = "src/type-inference/core/charged-iteration.ts";
 const CHARGE = "src/type-inference/core/budget.ts:WorkLedger.charge";
@@ -868,7 +871,7 @@ const REGION_BOUNDARIES = [
 
 /** The checker's configured scope, so a fixture can run through it as `checkChargedIteration` does. */
 export const CONFIGURED = Object.freeze({
-  files: CHARGED_FILES,
+  files: chargedModules(resolve(import.meta.dirname, "../../..")),
   iteration: ITERATION_FILE,
   charge: CHARGE,
   outside: OUTSIDE,
@@ -880,13 +883,12 @@ export function checkChargedIteration(root) {
     tsConfigFilePath: resolve(root, "tsconfig.json"),
     skipAddingFilesFromTsConfig: true,
   });
-  for (const file of CHARGED_FILES) project.addSourceFileAtPath(resolve(root, file));
+  const files = chargedModules(root);
+  for (const file of files) project.addSourceFileAtPath(resolve(root, file));
   project.resolveSourceFileDependencies();
   return chargedIterationDiagnostics(project.getProgram().compilerObject, root, {
-    files: CHARGED_FILES,
-    iteration: ITERATION_FILE,
-    charge: CHARGE,
-    outside: OUTSIDE,
+    ...CONFIGURED,
+    files,
   });
 }
 
