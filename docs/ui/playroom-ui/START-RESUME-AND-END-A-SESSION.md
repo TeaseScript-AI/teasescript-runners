@@ -180,7 +180,10 @@ Playroom stops the session until the next Start: it no longer runs, observes tim
 dropped. However a session ends or stops, work a service already began for it, such as a photo, a lock's key derivation
 or a stored file's read, can settle after it ends, and its answer is not sent; the next session can begin its own photo,
 lock or file step meanwhile (#4377). The next Start's or Continue's own camera request still waits for one the browser
-has not answered yet, such as an open permission prompt. The dialog opens when a session fails as it plays, not for a failure Debug's [rewind](../../DEBUGGER.md#rewind)
+has not answered yet, such as an open permission prompt. When such an exception stopped a session and its engine is then
+lost, also while the stop still waits for the engine's answer, the exception's dialog stays, without the loss's facts.
+Its **Close** gives the loss its turn as below: the Playroom restarts the session, or the loss's dialog opens (#3143).
+The dialog opens when a session fails as it plays, not for a failure Debug's [rewind](../../DEBUGGER.md#rewind)
 restores where rewind runs, and at the Playroom's error stop. After a script error it says "This Tease stopped" and "The
 creator needs to fix an error in this Tease.", without advice to reload a Tease that holds the same error (#5823); after
 a Playroom exception, "The Playroom ran into an error" and "The session stopped. This Tease did not cause

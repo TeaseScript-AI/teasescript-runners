@@ -2,7 +2,6 @@ import { beforePlace, heldAt, instructionOfPlace, placeIn } from "../../plan/ins
 import type { PlanDestination } from "../../plan/model.js";
 import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { type GeneratedBuild, inRegion, regionOf, instructionRegionOf } from "../chain/build.js";
-import { waitsForStore } from "../chain/blocks.js";
 import { tablePlace } from "../chain/places.js";
 import type { ChainFrame, GeneratedState, SlotValue } from "../chain/chain.js";
 import { RuntimeFault } from "../errors.js";
@@ -128,14 +127,7 @@ export function awaitEntries(
   state: SessionState<GeneratedState>,
   build: Pick<
     GeneratedBuild<unknown>,
-    | "awaits"
-    | "places"
-    | "plan"
-    | "regionSlots"
-    | "rows"
-    | "instructionRegions"
-    | "placeRegions"
-    | "unstoredHandles"
+    "awaits" | "places" | "plan" | "regionSlots" | "rows" | "instructionRegions" | "placeRegions"
   >,
   calls: ChainCalls,
 ): AwaitEntries {
@@ -167,10 +159,7 @@ export function awaitEntries(
       if (heldAt(build.rows.places, place)?.some((row) => row.role === "boundary") !== true)
         throw new Error(`The place ${place} is no boundary of the plan.`);
       ownResume(place);
-      return (
-        blockMayStart(state.snapshot, state.execution.blockRunning) &&
-        !waitsForStore(build, state.snapshot, calls.chain.at(-1), place)
-      );
+      return blockMayStart(state.snapshot, state.execution.blockRunning);
     },
     save: (frame, place, values) => {
       running(frame);

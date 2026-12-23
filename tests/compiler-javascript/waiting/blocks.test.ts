@@ -13,7 +13,6 @@ import {
   warning,
 } from "../played.js";
 import { type Row, wrongRow } from "./played-rows.js";
-import { Session } from "../../runtime/media/media-session.js";
 import {
   completed,
   creatorWrite,
@@ -479,54 +478,6 @@ test("a zero timer's block starts after the statement that stores its handle, an
     if (message !== null) wrong.push(`${name}: ${message}`);
   }
   assert.deepEqual(wrong, []);
-});
-
-/** From 1 to 4 s a timer's block runs, over the load of a sound the script plays at 1 s. */
-const BUSY = "timer async 500 ms {\n  timer async 500 ms {\n    wait 3 s\n  }\n}\nwait 1 s\n";
-
-test("a sound's block that comes due while another block runs over its load starts after its handle is stored (#8388)", async () => {
-  for (const restoring of [false, true]) {
-    const issue = await Session.of(
-      `${BUSY}let m = playAudio async "b.mp3" {\n  at 1 s {\n    show()\n  }\n}\nsay "after", instant\nwait 20 s\nexit\nfunction show {\n  say "show \${m.state}", instant\n}`,
-      { restoring },
-    );
-    issue.at(500).at(1000).load(1, 10_000).at(2000, [1, 1000]).at(4000, [1, 3000]);
-    // V30 §22, Cues: every block of the sound sees its name, including inside a function.
-    assert.deepEqual(issue.said(), ["show running", "after"]);
-
-    // The block stops the bell, not the music `m` held before.
-    const bell = await Session.of(
-      `let music = playAudio async "music.mp3"\nlet m = music\n${BUSY}m = playAudio async "bell.mp3" {\n  at 1 s {\n    m.stop()\n  }\n}\nsay "music \${music.state}, bell \${m.state}", instant\nexit`,
-      { restoring },
-    );
-    bell.load(1, 10_000).at(500, [1, 500]).at(1000, [1, 1000]).load(2, 10_000);
-    bell.at(2000, [1, 2000], [2, 1000]).at(4000, [1, 4000], [2, 3000]);
-    assert.deepEqual(bell.said(), ["music running, bell stopped"]);
-  }
-});
-
-test("a module of generator 92, which asks for no block after that store, plays as it did when it was made (#8388)", async () => {
-  // Its block reads no handle, so it was right: it runs before the next line, and is not lost at the exit.
-  const source = `let count = 0\n${BUSY}let bell = playAudio async "b.mp3" {\n  at 1 s {\n    count += 1\n  }\n}\nsay "count \${count}", instant\nexit`;
-  const question = /if \(rt\.due\(\d+\)\) \{[^}]*\}/gu;
-  for (const old of [false, true])
-    for (const restoring of [false, true]) {
-      const session = await Session.of(source, {
-        restoring,
-        made: (program) => {
-          assert.equal(program.module.match(question)?.length, 1);
-          return old
-            ? {
-                ...program,
-                module: program.module.replace(question, ""),
-                table: { ...program.table, generator: 92 },
-              }
-            : program;
-        },
-      });
-      session.at(500).at(1000).load(1, 10_000).at(2000, [1, 1000]).at(4000, [1, 3000]);
-      assert.deepEqual(session.said(), ["count 1"], `generator 92: ${old}`);
-    }
 });
 
 /**

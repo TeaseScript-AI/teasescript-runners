@@ -42,10 +42,7 @@ import type { CatchUpState } from "./catch-up-state.js";
 /**
  * Whether a queued block may start now in a session's catch-up state; `blockRunning` says whether a block runs now in
  * the state it is given. It takes the state so that a caller on the per-instruction path passes a function and builds
- * none. It does not see that a play's own block waits for the store of the play's handle (`waitsForStore`,
- * `../chain/blocks.ts`): who starts a block, or says that one starts next, asks that too (the driver's turn, `rt.due`,
- * the event hold's `blockDue`). The others need not: only running on reaches that store, so a host operation that
- * finds a block queued is right to ask for a run first, and no answer's release and no statement stop stands before it.
+ * none.
  */
 export function blockMayStart<Owner extends object, S extends CatchUpState<Owner>>(
   state: S,

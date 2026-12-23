@@ -88,11 +88,6 @@ export interface ResumeRow {
 export interface ResumeRows {
   /** Every resume place of the plan with its rows, one per role, places ascending. */
   readonly places: ReadonlyMap<ResumePlace, readonly ResumeRow[]>;
-  /**
-   * The resume places from a play's await up to its statement's store of its handle (`storeOfPlay`), each with the
-   * temporary that holds the handle until then: no block of that play starts there (V30, Cues; #8388).
-   */
-  readonly unstored: ReadonlyMap<ResumePlace, number>;
 }
 
 /** The resume places of a plan with their roles, places ascending: the one enumeration of where a frame is saved. */
@@ -144,16 +139,7 @@ export function resumeRows(plan: InstructionPlan, waits: PlanWaits): ResumeRows 
       roles.map((role) => resumeRow(plan, regionOf, place, role)),
     );
   }
-  const unstored = new Map<ResumePlace, number>();
-  plan.instructions.forEach((instruction, index) => {
-    if (instruction.kind !== "playMedia" || instruction.destinationTemporary === null) return;
-    const store = storeOfPlay(plan.instructions, index);
-    if (store === null) return;
-    for (let at = index; at < store; at += 1)
-      for (const place of [startedPlace(at), beforePlace(at + 1)])
-        if (places.has(place)) unstored.set(place, instruction.destinationTemporary);
-  });
-  return { places, unstored };
+  return { places };
 }
 
 /**
@@ -215,28 +201,23 @@ function resumeRow(
  * Where a block instruction `index` may make due (`mayStartBlockWithoutWaitingAt`) may start (#3718), `null` for
  * nowhere: `"destination"` above the frame its transition installs, where the driver runs the queue; `"way"` where an
  * `if`'s or a loop's head leads (`wayPlaces`); `"boundary"` at `2(i + 1)`. Where a statement stores the handle of the
- * timer it starts, the store has the boundary, so the block reads the new timer (V30, Expiry blocks; #7873). A stored
- * play with blocks has one there too, for a block of it that came due during its wait (`storeOfPlay`; #8388), and a
- * video keeps the one of its own for the video it replaced.
+ * timer it starts, the store has the boundary, so the block reads the new timer (V30, Expiry blocks; #7873).
  */
 export function blockStartAfter(
   instructions: readonly Instruction[],
   index: number,
   waits: PlanWaits,
 ): "boundary" | "destination" | "way" | null {
-  const start = startOfStoredHandle(instructions, index);
-  if (
-    start !== null &&
-    (instructions[start]!.kind === "startTimer"
-      ? waits.mayStartBlockWithoutWaitingAt(start)
-      : storeOfPlay(instructions, start) === index)
-  )
-    return "boundary";
+  const start = startOfStoredTimer(instructions, index);
+  if (start !== null && waits.mayStartBlockWithoutWaitingAt(start)) return "boundary";
   if (!waits.mayStartBlockWithoutWaitingAt(index)) return null;
   const instruction = instructions[index]!;
   switch (instruction.kind) {
-    case "startTimer":
-      return storeOfHandle(instructions, index) === null ? "boundary" : null;
+    case "startTimer": {
+      let next = index + 1;
+      while (instructions[next]?.kind === "clearTemporary") next += 1;
+      return startOfStoredTimer(instructions, next) === index ? null : "boundary";
+    }
     case "callFunction":
     case "returnValue":
     case "transfer":
@@ -293,34 +274,18 @@ export function blockStartAfter(
   return "boundary";
 }
 
-/** The instruction that binds or assigns the handle of the play with blocks at `index` as it is, else `null`. */
-function storeOfPlay(instructions: readonly Instruction[], index: number): number | null {
-  const play = instructions[index];
-  return play?.kind === "playMedia" && (play.cues.length > 0 || play.finishFunctionId !== null)
-    ? storeOfHandle(instructions, index)
-    : null;
-}
-
-/** The instruction that binds or assigns the handle of the timer or media started at `index` as it is, else `null`. */
-function storeOfHandle(instructions: readonly Instruction[], index: number): number | null {
-  let next = index + 1;
-  while (instructions[next]?.kind === "clearTemporary") next += 1;
-  return startOfStoredHandle(instructions, next) === index ? next : null;
-}
-
 /**
- * The `startTimer` or `playMedia` whose handle instruction `index` binds or assigns as it is, else `null`. Between the
- * two the lowering puts only the clears of its operands (`lowerTimerTask`, `lowerMediaTask`).
+ * The `startTimer` whose handle instruction `index` binds or assigns as it is, else `null`. Between the two the lowering
+ * puts only the clears of the timer's operands (`lowerTimerTask`).
  */
-function startOfStoredHandle(instructions: readonly Instruction[], index: number): number | null {
+function startOfStoredTimer(instructions: readonly Instruction[], index: number): number | null {
   const store = instructions[index];
   if (store?.kind !== "declareBinding" && store?.kind !== "assign") return null;
   if (store.value.kind !== "temporary") return null;
   let at = index - 1;
   while (instructions[at]?.kind === "clearTemporary") at -= 1;
   const start = instructions[at];
-  return (start?.kind === "startTimer" || start?.kind === "playMedia") &&
-    start.destinationTemporary === store.value.temporaryId
+  return start?.kind === "startTimer" && start.destinationTemporary === store.value.temporaryId
     ? at
     : null;
 }

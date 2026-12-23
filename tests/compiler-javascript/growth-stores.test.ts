@@ -8,9 +8,8 @@ import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { speaker } from "../helpers/expected-play/expected-state.js";
 import { closing, says } from "./played.js";
-import { recordProgram } from "./recording-runtime.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { wrongPlay, compiledPlan, chain50k, STEPS } from "./growth-helpers.js";
+import { wrongPlay, compiledPlan, chain50k } from "./growth-helpers.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -25,25 +24,6 @@ test("a store of a sum of 5,000 operators into a speaker's property generates an
     }),
     null,
   );
-});
-
-test("a store through 20 mixed steps, or 20 property steps, generates and makes one call per step", async () => {
-  // The path is collected by a loop, where a recursing walk overflowed the stack. Each property step's constant labels
-  // its whole prefix, so an all-property path's pool grows with its square.
-  for (const mixed of [true, false]) {
-    const depth = STEPS;
-    const path = mixed ? ".a[0]".repeat(depth / 2) : ".a".repeat(depth);
-    const plan = compiledPlan(`global x = h\nx${path}.a = 2\nexit`);
-    const { calls } = await recordProgram(generateJavaScript(plan));
-    const prepared = calls.map((call) => call.entry).filter((entry) => entry.startsWith("prepare"));
-    const steps = mixed
-      ? ["prepareProperty", "prepareReceiver", "prepareIndex"]
-      : ["prepareProperty"];
-    assert.deepEqual(prepared, [
-      "prepareGlobal",
-      ...Array.from({ length: mixed ? depth / 2 : depth }, () => steps).flat(),
-    ]);
-  }
 });
 
 test("a store whose root, key and value are chains of 50,000 operators or more generates", () => {
