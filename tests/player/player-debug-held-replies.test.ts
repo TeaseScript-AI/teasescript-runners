@@ -1614,7 +1614,7 @@ const CELLS: Readonly<Record<Cell, (context: TestContext) => Promise<void>>> = {
     assert.deepEqual(deciding(wire, from), ["transferCommit"]);
     assert.deepEqual(await keptState(repositories), before, "the script's data stays as it was");
   },
-  "Loss × H": restartOver(heldHalt),
+  "Loss × H": restartOver(heldHalt, true),
 
   // Debug room reload (Rl): through its composable action, it retires at the session's end and starts fresh,
   // unarmed; the held reply installs nothing.
@@ -1794,9 +1794,13 @@ function lossOver(fixture: Fixture, ownsBrowser = true) {
 /**
  * L over `fixture`'s held reply, where the run kept its own save: the loss retires the reply, and the Playroom restarts
  * the session by itself, without a dialog (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md, "Session end and
- * failure"); the restored session reads the Debug setting as it stands when it begins.
+ * failure"); the restored session reads the Debug setting as it stands when it begins. Behind the dialog of an error of
+ * the Playroom itself (`errorDialog`), the loss takes its turn once that closes.
  */
-function restartOver(fixture: (context: TestContext, options: PageOptions) => Promise<Held>) {
+function restartOver(
+  fixture: (context: TestContext, options: PageOptions) => Promise<Held>,
+  errorDialog = false,
+) {
   return async (context: TestContext) => {
     browser(context);
     const fresh = replies();
@@ -1806,6 +1810,12 @@ function restartOver(fixture: (context: TestContext, options: PageOptions) => Pr
     const lost = deciding(wire, from);
     const before = p.debug.active.value;
     p.lose();
+    if (errorDialog) {
+      await until(() => p.player.hostError.value !== null, "the error's dialog", "host");
+      p.player.stopDialogOpened(true);
+      await quiet();
+      p.player.stopDialogOpened(false);
+    }
     await until(() => restored !== null, "the restart's restore", "host");
     release();
     await quiet();
