@@ -5,6 +5,7 @@ import { once } from "node:events";
 import {
   chmodSync,
   closeSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -1525,15 +1526,18 @@ test("TEASESCRIPT_LISTED_SINCE prints only the entries the list adds or moves si
  * `FAKE_WAIT=open` ends nothing and says NOT ENDED.
  */
 const FAKE_QUEUE = `import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 const state = join(process.env.FAKE_QUEUE, "jobs.json");
 const jobs = existsSync(state) ? JSON.parse(readFileSync(state, "utf8")) : [];
 const [command, ...args] = process.argv.slice(2);
 const option = (name) => args[args.indexOf(name) + 1];
 if (command === "submit") {
   const id = String(jobs.length + 1).padStart(14, "0");
+  const inputs = join(process.env.FAKE_QUEUE, "in", id);
+  mkdirSync(inputs, { recursive: true });
+  if (args.includes("--in")) copyFileSync(option("--in"), join(inputs, basename(option("--in"))));
   jobs.push({ id, owner: option("--owner"), campaign: option("--campaign"), name: option("--name"), state: "queued",
     exit: null, checkouts: { "": option("--checkout") }, command: args.slice(args.indexOf("--") + 1) });
   console.log(id);
@@ -1552,7 +1556,8 @@ if (command === "submit") {
     const out = join(homedir(), "jobs/results", job.owner, job.campaign, job.id, "out");
     mkdirSync(out, { recursive: true });
     const checkout = JSON.parse(process.env.FAKE_CHECKOUTS)[job.checkouts[""]];
-    const ran = spawnSync(job.command[0], job.command.slice(1), { env: { ...process.env, SX_CHECKOUT: checkout, SX_OUT: out, SX_JOB: job.id } });
+    const inputs = join(process.env.FAKE_QUEUE, "in", job.id);
+    const ran = spawnSync(job.command[0], job.command.slice(1), { env: { ...process.env, SX_CHECKOUT: checkout, SX_OUT: out, SX_JOB: job.id, SX_IN: inputs } });
     const lost = () => ${String(/^✖ \S+\.test\.js \([0-9.]+ms\)\n {2}'test failed'$/mu)}.test(readFileSync(join(out, "listed.txt"), "utf8"));
     job.exit = ran.status === 0 && lost() ? 83 : ran.status;
     job.state = job.exit === 0 ? "done" : "failed";
@@ -1639,6 +1644,7 @@ test("main-listing makes a commit's listing once from queue jobs that run only t
           HOME: queue,
           SX_JOB: fake,
           FAKE_QUEUE: queue,
+          GITHUB_CI_PORT: "1",
           FAKE_CHECKOUTS: JSON.stringify({
             [mainCommit]: main.directory,
             [headCommit]: head.directory,
@@ -1657,10 +1663,13 @@ test("main-listing makes a commit's listing once from queue jobs that run only t
         .map((call) => call.split(" ")[1]);
     const open = run(["list", headCommit], { FAKE_WAIT: "open" });
     assert.equal(open.status, 3, open.stderr);
-    assert.match(open.stderr, /have not ended; run the same command again/u);
+    assert.match(
+      open.stderr,
+      /^main-listing: NOT ENDED: .* lose their place .* background command \(timeout \d+ ms\): node \S+\/main-listing\.mjs list b{40}$/mu,
+    );
     const comparison = run(["compare", "--commit", headCommit, "--main", mainCommit]);
-    // (the head holds entries as refused that fail with no refusal, the check's, #7288)
-    assert.equal(comparison.status, 1, comparison.stderr);
+    // (the entries the head holds as refused that fail with no refusal, the check's, #7288, are main's too)
+    assert.equal(comparison.status, 0, comparison.stderr);
     // (the head's two jobs, waited on again, main's, and the head's whole suite, as one of its entries has no test)
     assert.match(
       comparison.stderr,
@@ -1703,7 +1712,8 @@ passing at main too 4:
   listed #${FIXTURE_ISSUE} tests/listed/helped.test.ts › registered by a helper
   listed #9101 tests/listed/titles.test.ts › parse
   listed #9103 tests/listed/titles.test.ts › parse: invalid input
-refused, met no refusal at head ${unmet.length}:
+refused, met no refusal at head 0:
+refused, met no refusal at main too ${unmet.length}:
 ${unmet.map((line) => `  ${line}`).join("\n")}
 `,
     );
@@ -1770,6 +1780,254 @@ ${unmet.map((line) => `  ${line}`).join("\n")}
     );
     assert.equal(submitted().length, before + 1 + 2 + 8);
     assert.ok(existsSync(listingOf(olderCommit)));
+  } finally {
+    for (const directory of [main.directory, head.directory, queue])
+      rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+/** The driver of GitHub's runs for `main-listing.mjs`: it prints its port, notes each request in a file and answers them in turn. */
+const FAKE_DRIVER = `import { createServer } from "node:net";
+import { appendFileSync } from "node:fs";
+const answers = JSON.parse(process.argv[1]);
+const server = createServer((socket) => socket.once("data", (data) => {
+  appendFileSync(process.argv[2], data);
+  socket.end(JSON.stringify(answers.shift()) + "\\n");
+}));
+server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+`;
+
+test("main-listing keeps the listing GitHub made of a commit and queues nothing; where GitHub does not make it whole it says why and queues its jobs, which a later request waits on without asking again; a patch is not asked", async () => {
+  const queue = mkdtempSync(resolve(tmpdir(), "main-listing-github-"));
+  const listOf = (file: string) =>
+    `const LISTED = [\n  { file: "${file}", test: "held", issue: 7 },\n];\n`;
+  const files = ["tests/a.test.ts", "tests/player/b.test.ts"];
+  const outcomes = files.map((file) => ({ issue: 7, file, test: "held", outcome: "fails" }));
+  const left = (found: typeof outcomes) => ({
+    passed: "made there",
+    files: {
+      "record.json": JSON.stringify({
+        complete: true,
+        outcomes: found,
+        refusals: [],
+        unrefused: [],
+      }),
+    },
+  });
+  // (the third lacks the outcome of the second list's entry)
+  const answers = [left(outcomes), { here: "no minutes" }, left(outcomes.slice(0, 1))];
+  const requests = resolve(queue, "requests");
+  const driver = spawn(
+    process.execPath,
+    ["--input-type=module", "-e", FAKE_DRIVER, JSON.stringify(answers), requests],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  try {
+    const early = once(driver, "exit").then(() => assert.fail("the driver ended early"));
+    early.catch(() => {});
+    const port = String((await Promise.race([once(driver.stdout, "data"), early]))[0]).trim();
+    const sources = resolve(queue, "sources");
+    const git = (...args: string[]) => {
+      const ran = spawnSync("git", args, { cwd: sources, encoding: "utf8" });
+      assert.equal(ran.status, 0, ran.stderr);
+      return ran.stdout.trim();
+    };
+    mkdirSync(resolve(sources, "tests/helpers"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    for (const [at, name] of ["core-refusals.ts", "player-refusals.ts"].entries())
+      writeFileSync(resolve(sources, "tests/helpers", name), listOf(files[at]!));
+    git("add", "-A");
+    const [made, refused, partial] = ["one", "two", "three"].map((message) => {
+      const who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+      git(...who, "commit", "-q", "--allow-empty", "-m", message);
+      return git("rev-parse", "HEAD");
+    });
+    const fake = resolve(queue, "sx-job.mjs");
+    writeFileSync(fake, `#!${process.execPath}\n${FAKE_QUEUE}`);
+    chmodSync(fake, 0o755);
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [resolve("tools/test-runner/main-listing.mjs"), ...args], {
+        cwd: sources,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          HOME: queue,
+          SX_JOB: fake,
+          FAKE_QUEUE: queue,
+          FAKE_WAIT: "open",
+          GITHUB_CI_PORT: port,
+        },
+      });
+    const submits = () =>
+      existsSync(resolve(queue, "calls"))
+        ? readFileSync(resolve(queue, "calls"), "utf8").match(/^submit .*$/gmu)?.length
+        : 0;
+    const kept = run("list", made!);
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.match(kept.stderr, /^main-listing: [0-9a-f]{12}: GitHub: made there$/mu);
+    const listing = JSON.parse(readFileSync(kept.stdout.trim(), "utf8"));
+    assert.deepEqual(listing.outcomes, outcomes);
+    assert.deepEqual(
+      listing.entries,
+      files.map((file) => ({ file, test: "held", issue: 7, kind: "refused" })),
+    );
+    assert.ok(!submits());
+    const here = run("list", refused!);
+    assert.equal(here.status, 3, here.stderr);
+    assert.match(here.stderr, /^main-listing: [0-9a-f]{12}: GitHub: not there: no minutes$/mu);
+    assert.equal(submits(), 2);
+    const again = run("list", refused!);
+    assert.equal(again.status, 3, again.stderr);
+    assert.doesNotMatch(again.stderr, /GitHub/u);
+    assert.equal(submits(), 2);
+    const without = run("list", partial!);
+    assert.equal(without.status, 3, without.stderr);
+    assert.match(without.stderr, /: made there, but the files .* gave 1 entries no outcome/u);
+    assert.equal(submits(), 4);
+    const patch = resolve(queue, "change.patch");
+    writeFileSync(patch, "a change\n");
+    assert.equal(run("compare", "--patch", patch, "--onto", made!).status, 3);
+    const asked = readFileSync(requests, "utf8").trim().split("\n");
+    assert.deepEqual(
+      asked.map((request) => JSON.parse(request)),
+      [made, refused, partial].map((head) => ({ listing: true, head })),
+    );
+  } finally {
+    driver.kill();
+    rmSync(queue, { recursive: true, force: true });
+  }
+});
+
+test("main-listing compare --matching plays only the held files whose text matches at main or at the head, says that it is a part, keeps no listing of it, and reads a commit's kept one (#8435)", () => {
+  const main = listedTree();
+  const head = listedTree();
+  const queue = mkdtempSync(resolve(tmpdir(), "main-listing-matching-"));
+  const sources = resolve(queue, "sources");
+  const git = (...args: string[]) => {
+    const ran = spawnSync("git", args, { cwd: sources, encoding: "utf8", env: main.inherited });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout.trim();
+  };
+  const forms = "tests/listed/forms.test.ts";
+  const commit = (text: string) => {
+    writeFileSync(resolve(sources, forms), text);
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "step");
+    return git("rev-parse", "HEAD");
+  };
+  try {
+    for (const tree of [main, head])
+      symlinkSync(resolve("tools"), resolve(tree.directory, "tools"));
+    const compiled = resolve(head.directory, "dist/tests/listed/forms.test.js");
+    writeFileSync(
+      compiled,
+      readFileSync(compiled, "utf8").replace(/^test\("fails".*$/mu, 'test("fails", () => {});'),
+    );
+    // (at main one entry passes that fails at the head with no refusal)
+    const compiledMain = resolve(main.directory, "dist/tests/listed/forms.test.js");
+    writeFileSync(
+      compiledMain,
+      readFileSync(compiledMain, "utf8").replace(
+        /^test\("tears down".*$/mu,
+        'test("tears down", () => {});',
+      ),
+    );
+    cpSync(resolve(main.directory, "tests"), resolve(sources, "tests"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    const mainCommit = commit("a form the change touches\n");
+    const headCommit = commit("another form\n");
+    const fake = resolve(queue, "sx-job.mjs");
+    writeFileSync(fake, `#!${process.execPath}\n${FAKE_QUEUE}`);
+    chmodSync(fake, 0o755);
+    const compare = (pattern: string, variables: NodeJS.ProcessEnv = {}) =>
+      spawnSync(
+        process.execPath,
+        [resolve("tools/test-runner/main-listing.mjs"), "compare", "--commit", headCommit].concat([
+          "--main",
+          mainCommit,
+          "--matching",
+          pattern,
+        ]),
+        {
+          cwd: sources,
+          encoding: "utf8",
+          env: {
+            ...main.inherited,
+            HOME: queue,
+            SX_JOB: fake,
+            FAKE_QUEUE: queue,
+            GITHUB_CI_PORT: "1",
+            FAKE_CHECKOUTS: JSON.stringify({
+              [mainCommit]: main.directory,
+              [headCommit]: head.directory,
+            }),
+            ...variables,
+          },
+        },
+      );
+    const calls = () => readFileSync(resolve(queue, "calls"), "utf8").split("\n").filter(Boolean);
+    const none = compare("no held text");
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /matches none of the 7 held files$/mu);
+    assert.ok(!existsSync(resolve(queue, "calls")));
+    const open = compare("the change", { FAKE_WAIT: "open" });
+    assert.equal(open.status, 3, open.stderr);
+    assert.match(open.stderr, /NOT ENDED: .* --matching 'the change'$/mu);
+    const part = compare("the change");
+    // (the refused entry that fails with no refusal at the head alone)
+    assert.equal(part.status, 1, part.stderr);
+    const [first = "", mainLine = "", headLine = "", ...sections] = part.stdout.split("\n");
+    assert.match(first, /^A PART: the entries of 1 of 7 held files, .* \/the change\/mu /u);
+    assert.match(mainLine, /^main [0-9a-f]{12} \(job \d+\): 4 entries, 4 refused, 0 differs$/u);
+    assert.match(headLine, /^head [0-9a-f]{12} \(job \d+\): 4 entries, 4 refused, 0 differs$/u);
+    assert.equal(
+      sections.join("\n"),
+      `added 0:
+removed 0:
+moved 0:
+freed 1:
+  listed #${FIXTURE_ISSUE} ${forms} › fails
+other outcomes changed 1:
+  listed #${FIXTURE_ISSUE} ${forms} › tears down: passes at main, fails at head
+passing at main too 1:
+  listed #${FIXTURE_ISSUE} ${forms} › passes
+refused, met no refusal at head 1:
+  listed #${FIXTURE_ISSUE} ${forms} › tears down
+refused, met no refusal at main too 1:
+  listed #${FIXTURE_ISSUE} ${forms} › parent
+`,
+    );
+    // (one job a commit, which the second request took from the first, and which played that file alone)
+    assert.equal(calls().filter((call) => call.startsWith("submit ")).length, 2);
+    for (const id of readdirSync(resolve(queue, "in")))
+      assert.equal(
+        readFileSync(resolve(queue, "in", id, "files.txt"), "utf8"),
+        "dist/tests/listed/forms.test.js\n",
+      );
+    const store = resolve(queue, "work/listings/listed-files");
+    assert.deepEqual(
+      readdirSync(store).filter((name) => name.endsWith(".json")),
+      [],
+    );
+    // (main's kept listing, of a tree without the check, which gives one of the part's entries no outcome)
+    const outcomes = ["passes", "fails", "parent"].map((name) => ({
+      issue: FIXTURE_ISSUE,
+      file: forms,
+      test: name,
+      outcome: "passes",
+    }));
+    const kept = resolve(store, `${mainCommit}.json`);
+    writeFileSync(kept, JSON.stringify({ entries: [], outcomes, refusals: [], unrefused: null }));
+    const read = compare("the change").stdout;
+    assert.ok(read.includes(`(${kept}): 4 entries`), read);
+    assert.match(read, /^refused, met no refusal at head 2:$/mu);
+    assert.match(read, /^main's tree records no check of refused entries, so /mu);
+    assert.ok(
+      read.endsWith(
+        `no outcome in this part 1:\n  at main: listed #${FIXTURE_ISSUE} ${forms} › tears down\n`,
+      ),
+      read,
+    );
   } finally {
     for (const directory of [main.directory, head.directory, queue])
       rmSync(directory, { recursive: true, force: true });

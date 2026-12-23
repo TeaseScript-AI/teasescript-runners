@@ -209,7 +209,8 @@ test("both runs name with its command each suite they leave that the change can 
   const suite = "pnpm run --silent build:focused && node tools/test-output-filter.mjs";
   const held =
     "not run held tests the change frees (an entry left in the held lists for one fails; push the commit first, and " +
-    'start it on the LXC, not in a job): node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
+    "start it on the LXC, not in a job; --matching REGEX answers sooner, for the held files a pattern of the changed forms " +
+    'matches): node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"';
   const core = `not run the type core's suite: ${suite} dist/tests/type-core dist/tests/type-core-production`;
   for (const [changed, runner, named] of [
     ["src/type-inference/core/answers.ts", false, [held, core]],
