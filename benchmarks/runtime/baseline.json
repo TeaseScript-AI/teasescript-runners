@@ -63,25 +63,25 @@
         {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":5},"events":2,"eventsDigest":"8260cc871b427fba850d7bcc8c0fae626315ae830938f786a5a6a3fb066ea6b6","stateDigest":"9f4669e3a44954e11b8f7adff26afe1c7da3d455b8aa011578c3b8e2a49043da"}
       ]
     },
-    "battleship-three-hits-500": {
-      "sourceSha256": "6827d210a074230e1ec5ddf601dcb9cb0e62abd79e75784767e134c67f387ce8",
-      "said": ["Battleship benchmark: Thinking","Battleship benchmark: Thinking.","Battleship benchmark: Thinking..","Battleship benchmark: Thinking...","Battleship benchmark: Thinking....","Battleship benchmark: Thinking.....","Battleship benchmark: Thinking......","Battleship benchmark: Thinking.......","Battleship benchmark: Thinking........","Battleship benchmark: Thinking.........","B5"],
+    "garden-lamps-500": {
+      "sourceSha256": "0109d9d69f7a36734c72ca433ffed1f48ff6cf761e5a6f91b7becd1064513c4e",
+      "said": ["garden:500:27454:4:52:53,19,11,75,34:100000110000000001000011100000000001000100000000000000100000000001011000010000000"],
       "cuts": [
-        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":1874213333},"events":12,"eventsDigest":"6a4c1cfe62946f7d2c20964d9abeb41451161d213a92ecc8b7d301af1f4a2256","stateDigest":"abe0d388c289d3cc942047f30f2d247fe7d0af3a0b13864095afade0c2672ae1"}
+        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":2484818846},"events":2,"eventsDigest":"e19b79c92e17cf60d828b96bdef3e0b361cca68075218bc8d851ddfdc8b47b20","stateDigest":"59ae9862dc1f20e1f1fbccd3e5bda31b13bd5a25ba5b43357d063f9949c57fd2"}
       ]
     },
-    "battleship-empty": {
-      "sourceSha256": "bbf16a02563faa462d8890e0905a78058fd2b85f477f4445a66a1d38a08b2a73",
-      "said": ["Battleship benchmark: Thinking","Battleship benchmark: Thinking.","Battleship benchmark: Thinking..","Battleship benchmark: Thinking...","Battleship benchmark: Thinking....","Battleship benchmark: Thinking.....","Battleship benchmark: Thinking......","Battleship benchmark: Thinking.......","Battleship benchmark: Thinking........","Battleship benchmark: Thinking.........","D4"],
+    "garden-lamps-no-hedges": {
+      "sourceSha256": "27507b6a7d4f649c7ae65c4cc6eb762cc7069f2699a45855b3a8c56fa16a32d1",
+      "said": ["garden:10000:809040:113:65:36,73,7,67,35:000000000000000000000000000000000000000000000000000000000000000000000000000000000"],
       "cuts": [
-        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":870874580},"events":12,"eventsDigest":"76e927b02f0a2ab71bae0fd608045df158f2b5d03f6d1a589b9c89b04e45cfb7","stateDigest":"a7101bd571602ab329d1980a15b1ce9c9e4cba4d7fd5a427894d47638ca4be65"}
+        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":542348648},"events":2,"eventsDigest":"2072db363dd57e531fe6c13bd366ba85c2d362ef7b51c8e3e840d182389b245a","stateDigest":"8db68a425840cccc437492c8e9bd37e2901a4413765966f01e2a3d63fe552675"}
       ]
     },
-    "battleship-three-hits": {
-      "sourceSha256": "94795fe9720e6bdb74a0b8b75b519cb81cf40a71f0f402596d872ad970d0962d",
-      "said": ["Battleship benchmark: Thinking","Battleship benchmark: Thinking.","Battleship benchmark: Thinking..","Battleship benchmark: Thinking...","Battleship benchmark: Thinking....","Battleship benchmark: Thinking.....","Battleship benchmark: Thinking......","Battleship benchmark: Thinking.......","Battleship benchmark: Thinking........","Battleship benchmark: Thinking.........","B5"],
+    "garden-lamps": {
+      "sourceSha256": "6e764497dd5f1ff5ad9beb95b0bfe69f8a08c6793e56933868d12499112eeb79",
+      "said": ["garden:10000:561996:61:54:29,61,80,10,51:100000110000000001000011100000000001000100000000000000100000000001011000010000000"],
       "cuts": [
-        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":2593107734},"events":12,"eventsDigest":"5619803c45efb478470939cedb7f01e9ff96f3d6be007f31a7f402f5d8d6f676","stateDigest":"f3414a2fc9eff98d7fd101c19b5b77683002ae99260dac4a64b9cc711656d59d"}
+        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":2523631085},"events":2,"eventsDigest":"db4168b3983fa21ba4e7b3fba1d9c35bd46cd4e168f12c24381b8b8ba36d6b7b","stateDigest":"bf160aad95f968572332275bfa1d7357ce51d8cc8bfac614cef0a652699923b3"}
       ]
     },
     "wait-1024-20": {
@@ -579,29 +579,27 @@
         {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":5},"events":2,"eventsDigest":"0090080f0b232bc59c5d0663e257058298610706c2290943c453e5cca892d13c","stateDigest":"f312041513c7ef74e2b77190e3d3d73d0ea2897eb26c68ba12fdcd42ef8391f0"}
       ]
     },
-    "battleship-cooperative-150": {
-      "sourceSha256": "f67b8f7892f1fec4ee25a9aba308261b406fce24671f9a69675e18f7fcdb8c90",
-      "said": ["Battleship benchmark: Thinking","Battleship benchmark: Thinking.","Battleship benchmark: Thinking..","Battleship benchmark: Thinking...","Battleship benchmark: Thinking....","Battleship benchmark: Thinking.....","Battleship benchmark: Thinking......","Battleship benchmark: Thinking.......","Battleship benchmark: Thinking........","Battleship benchmark: Thinking.........","placements:150:attempts:9968","B5"],
+    "garden-lamps-rests-150": {
+      "sourceSha256": "698b840bb98ed6ec0e720db45d6f5d413433049b066351c23852607ceb71a066",
+      "said": ["garden:150:8236:2:51:16,28,74,47,58:100000110000000001000011100000000001000100000000000000100000000001011000010000000"],
       "cuts": [
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":820497200},"events":2,"eventsDigest":"e512547809e423615d351bf92ebade9d20c49e4495d3bbcfc7043fba08116c5f","stateDigest":"4b77fbc795db7308eae6b94417e26081101ab5e27b49d5d95c16f8701c3712da"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":820497200},"events":1,"eventsDigest":"1bfe8ddb0ed4a2433c716ee626fed6f3129e909e1c4a6f7cd2010e0d63c700be","stateDigest":"282d96d74d51c45d315bae2ecd2894077aaeb7e4ef98e46940dcead1e4780e7c","outcome":"observed","outcomeDigest":"2b10af2c60b4238c9f6580577b2717b4e27dafcaa86238c9da5d0a07904cd38a"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":587989505},"events":2,"eventsDigest":"a33e0f2a643be92ea696c43ab50bc4d10d2527e60aab538f71f6afdfdd250465","stateDigest":"dccefecdd3defcd6a5878d0eae064427b6f801638938777729b91cf5faf1c974"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":587989505},"events":1,"eventsDigest":"595b5c91cc36c6501428090d403c38e6ceb349408b722436c88fef06d5f1c8dc","stateDigest":"f1ec39e4f5ad9fc6f638f63837e2c21eb5fce503f3f78e33d4bb2073bd48fe16","outcome":"observed","outcomeDigest":"d53497b4e0a776d1c0f623daa87ea669ac721710214d56f6d0f5b550c0e700f4"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":3211894375},"events":2,"eventsDigest":"34c81fda26bdf3da78e0f086c826fe78db95fa4cc54b9917cd9c1f8560928aa1","stateDigest":"c1b2003fb33372f3e01e08435a036aff4899304587f52d537a58fde23ae9a32d"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":3211894375},"events":1,"eventsDigest":"58c6d584bcd8af8e6bc0715364b895ebacc378634de61883fff920ba4a7f48b2","stateDigest":"7b482f016de56579d95b7ebe1bc634a97bd3dfbe5cb3bd9ae409a4d4f3dde808","outcome":"observed","outcomeDigest":"f7e9996c347f33a9f3036e506f71c98e13aa878e5fab0cf497c47300a5ddc013"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":3776941624},"events":2,"eventsDigest":"05f1a9ffed5b5304087bb8cb6715ed4261db94ddeb1821fbc97c1865ae9d5038","stateDigest":"1ccf99256043b1c4f5dbbd956aa5631c6d0601569899cdb65f72e0e36d8f87f1"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":3776941624},"events":1,"eventsDigest":"0e8a0705465b0dcb35744863295adfe403f2c38518e9c0cfcb133b7d8016997a","stateDigest":"0dd1ba5f6d5009f0787a6e68d6361e90e2429a83367b329fe06400461046818c","outcome":"observed","outcomeDigest":"4febac6e7ac38ddcdce7487276cb6d46b6afe58a66988678b3898e01fd1de72e"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":2984157004},"events":3,"eventsDigest":"f98fd35f9beeffe78069982af4d87303c9ddfeac932d73ffba721827c4b6baf9","stateDigest":"931ef8b854470d77a91480faf35e09f07d4f820d4324988a3c3a84eb771272b4"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":2984157004},"events":1,"eventsDigest":"5584ff7cf00047054868991532f3c36e6ccdcdcb2e35cf5061fa6e454e14e252","stateDigest":"8b4c55ca8ad7d8e103f206087606700a6a9f4cbc823a959ba23e7adc716661c6","outcome":"observed","outcomeDigest":"6fb9ecd99dbe51e9d8cc88cef52692179e82ed8d966760aac0a47dbfc9c59f9b"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":2045762563},"events":1,"eventsDigest":"21e0011b429c22d9373855604a799c2fe36ee4f177572a29b78051210a40bc12","stateDigest":"47b0236c747a89a3313e468db23431eaadba468755bd3e056964fe404c0de4cd"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":2045762563},"events":1,"eventsDigest":"bdbb8427dc60dedf4422cc5ff332b7d1cf2710e1dfde7b5f424d21134ca832fa","stateDigest":"da34a7c9cc92acb3971ec4c27d982c3f1a266e7cf5664f0318400636c70eec41","outcome":"observed","outcomeDigest":"b70c40823040d2a57847cd9251ea72dfaafe10e1c3e06bf6cea1c6621a9709af"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":1686678326},"events":2,"eventsDigest":"249d4381a626a969f91076119c4edae7c9c9fcc7639cd3076a2287ce57b29499","stateDigest":"e01e99785c0ee7164d194527ce0961bfda83f8fcd208910786041b7a041bce5a"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":1686678326},"events":1,"eventsDigest":"2058acd11e877f6e32b6ceaae46adea32e2a5a6fbe52bb8229f736a1ac487d25","stateDigest":"e9047dca83655a05b6c9d06f066b99f36af0e44e0192b7131c4febcac07f77d7","outcome":"observed","outcomeDigest":"04f6eaed7da3e68da1e75ae3a4bbb8b5dcd15133b69336d532ef490b888d5d4c"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":2542757065},"events":2,"eventsDigest":"69be6de34f8a49c596ba2215211da6453c853bc29a23605a683a1bafea35af94","stateDigest":"4a775a1bc5c3d9fcbb8befceadc8a7d7f42e140e7d1fc8618e0dcf614d536b7a"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":2542757065},"events":1,"eventsDigest":"d0d33fe0bf0f739f98d96b63c59bfece5ea68e6e854286deda8b580df826dd96","stateDigest":"2c1732d358b0346b2237ff448c122b73e39490f05b4006a0e5d0fcfd8db7e88d","outcome":"observed","outcomeDigest":"bbaf9cd600036b25e975815791e285769f63ef4294afedd30c85923529c9c70b"},
-        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":1289318886},"events":2,"eventsDigest":"ad03bd3351284b0ebd6ed0120bf920c4581b0163330a5723aa338a71803340dc","stateDigest":"0371620fe763974d574dfd04120b9d37365cb6f5ec1a032b355bb4343a36a777"},
-        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":1289318886},"events":1,"eventsDigest":"48bcadd4bfcfec8684ecb5e425f389a1b49733c725aa1bdf52c3070408390b73","stateDigest":"c2273a0793b45bdcb7e8be0b5d8882eb38cb085b8770ded3dc4ba67db2f7f7aa","outcome":"observed","outcomeDigest":"1557bbd47659a3ac70985242d5619518c26f9698ad66119b9e098233ddb555ab"},
-        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":1967100775},"events":4,"eventsDigest":"da88ef9a9fce2d0de9e7081cdd410968b71fc5b33f3e758e116f61bccff36193","stateDigest":"2c374adab23ffc9d1847657a527638b1003132a8c291a167d26cb05870015b53"}
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":3284290443},"events":1,"eventsDigest":"d2ddd8fbef2858e1883518932e56e27d6e8786d37853d3e2d0c4c145d16a4590","stateDigest":"576a3e539a122c0c44d49586a41ff49244d8ff32d5e423106520017c5f32bfb2"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":3284290443},"events":1,"eventsDigest":"3ab62c3c6c46a09883564c118b1fba99f2bb605dfceae365c8ec83b192a14517","stateDigest":"f0f7ae96fa7644606507daf1bbdc27370931d8ed81fd582ead47bacdc7b74e4c","outcome":"observed","outcomeDigest":"2b10af2c60b4238c9f6580577b2717b4e27dafcaa86238c9da5d0a07904cd38a"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":2978412449},"events":1,"eventsDigest":"f2fdaefcf1d2acc2c716c6ce421a55f90ae1ae1a313e10f7feb798f14be83357","stateDigest":"462fb0d8d30b743b815033a96beae87aa203c7fb85849eaebf4d68af199a2565"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":2978412449},"events":1,"eventsDigest":"38c1fc58a18be67c4e0db77e24bbcca82a3c62df9edcf3935543cb67da689d4a","stateDigest":"2801772f690c7f4e1dedf2448fca94dc092c6d2821749acba7c222f6346883e0","outcome":"observed","outcomeDigest":"d53497b4e0a776d1c0f623daa87ea669ac721710214d56f6d0f5b550c0e700f4"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":2042589104},"events":1,"eventsDigest":"5cdb919de2b2864d27c1a75d13c17bb9e7b7e5f3c0259c57b8dd95968f8dd362","stateDigest":"b59ce3789c55c287c084871188f3282a8b80fe2966e58fd08078aeccc638d925"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":2042589104},"events":1,"eventsDigest":"c3e1b85bca715b734dada689207019aeecd53c66192c4026f75c98c343221c73","stateDigest":"01ae1c8955ebe911e0658c574247e73b77084d19af8609a4276219ed0c019d7d","outcome":"observed","outcomeDigest":"f7e9996c347f33a9f3036e506f71c98e13aa878e5fab0cf497c47300a5ddc013"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":139970807},"events":1,"eventsDigest":"79717e867dbe5a34a7141a77d49ee85938eade3611e9fc31a1c4e3080ec95faa","stateDigest":"61be646e9bdb4479c033fad0d222aefaded5ceb901e179ae25c02bd85d9c513b"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":139970807},"events":1,"eventsDigest":"3e5beda058ca1f9fad269ef0df4d03d5cc6f81daf34dd62623d9d7921899f4f2","stateDigest":"7ab680ba1f71a84d7f5edf8bc117a89894259cbf174690997c6160be0bf270a9","outcome":"observed","outcomeDigest":"4febac6e7ac38ddcdce7487276cb6d46b6afe58a66988678b3898e01fd1de72e"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":164358340},"events":1,"eventsDigest":"6314b924f241713f1130457e10a82653b295fb6e68ef7b227a5d8b53600da04f","stateDigest":"1ceebe45decfe28de0ac0cfa4dbc6db5ddbe5c782dafe13edfc3a8d93100b27c"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":164358340},"events":1,"eventsDigest":"a135fcf2a69c838555c4d70ddafe5199cdf2ff054574ed09a1f212bf556a0509","stateDigest":"8dfc20ff21134dc377f33cae27a9f2f4d2cb8ae77e5e0f4206619e85bcdad539","outcome":"observed","outcomeDigest":"6fb9ecd99dbe51e9d8cc88cef52692179e82ed8d966760aac0a47dbfc9c59f9b"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":1827596797},"events":1,"eventsDigest":"a3753471b42ded04de256e3fd156a958e2d38eb604183524ab6b391b6f1f800b","stateDigest":"e121e1980b0026d1a63245a5b1ff4a2e2d038cc4df3aba95a1bd4f7dad2983ef"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":1827596797},"events":1,"eventsDigest":"4e7179c6ecac5c5bcaa9824b4b47423c0f73acd7f71422a44cdcdfb11da7514e","stateDigest":"d76213d10c3f66282f915abecdadbf39cb092278f1ea7788279e5864667b0334","outcome":"observed","outcomeDigest":"b70c40823040d2a57847cd9251ea72dfaafe10e1c3e06bf6cea1c6621a9709af"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":3001683225},"events":1,"eventsDigest":"19806112e08d81f6dc971852f7ab5ae05611a95bf98f3d51986ec64faac280ad","stateDigest":"08e6e4e213b919483824799f16ee2e2917e7ab46d39640256360c8f49ce520ab"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":3001683225},"events":1,"eventsDigest":"079977f8800e0cfd67d3a59ed04b5983b4e766cacb580337b469f4e09ea2dc40","stateDigest":"edbde744f9c3f8e1b10db84bfd379f0cc689ff12b0957ef17302217e93c909be","outcome":"observed","outcomeDigest":"04f6eaed7da3e68da1e75ae3a4bbb8b5dcd15133b69336d532ef490b888d5d4c"},
+        {"kind":"run","status":"waiting","rng":{"algorithm":"xorshift32-v1","state":3152772131},"events":1,"eventsDigest":"def30081c24d5a9f815ad78dd2f8c8fdbd8ca78bf82cdbc5bb7ddc0c99a16787","stateDigest":"27c32c24c7a918cbb0779b66ba95e7d1146adaebab45bb67bbadd8e02af4d2e1"},
+        {"kind":"observe","status":"running","rng":{"algorithm":"xorshift32-v1","state":3152772131},"events":1,"eventsDigest":"0029ac044e3987be79238bead9b325a6eeaa19d95118d70e3fcfbe006e0ed191","stateDigest":"5c9edb7fdac574f40bb47b5e27ad90a307f0e82c8656163d9d2f5ec2b3305b56","outcome":"observed","outcomeDigest":"bbaf9cd600036b25e975815791e285769f63ef4294afedd30c85923529c9c70b"},
+        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":810361878},"events":2,"eventsDigest":"196ae47feb96421f2a17d47beb6fcfa69d3fb8f20b0ced3e4a572baa192f11a7","stateDigest":"4232d6ea03fd21611cc47b9f852d339e821bcadefeec0f944fe412add327658d"}
       ]
     },
     "text-tail-64k": {

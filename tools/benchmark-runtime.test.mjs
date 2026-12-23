@@ -728,7 +728,7 @@ test("malformed tapes and edits, a case that does not name one source, a tape wh
 });
 
 // The #1797 workloads' statements against `benchmarks/runtime/references.mjs`, without any runtime: each text is
-// computed from the case's own parameter and tape, and the cooperative Battleship's two counts agree.
+// computed from the case's own parameter and tape, and the garden's moves and rests agree with its counts.
 test("every workload text the manifest states is its independent reference's", () => {
   const directory = fileURLToPath(new URL("../benchmarks/runtime/", import.meta.url));
   const read = (file) => fs.readFileSync(path.join(directory, file), "utf8");
@@ -771,18 +771,15 @@ test("every workload text the manifest states is its independent reference's", (
     assert.equal(entry.sourceSha256, baseline[entry.name].sourceSha256, entry.name);
     assert.equal(entry.tapeSha256, baseline[entry.name].tapeSha256, entry.name);
   }
-  for (const name of ["battleship-cooperative-150"]) {
-    const [, placements, attempts] = baseline[name].said
-      .at(-2)
-      .match(/^placements:(\d+):attempts:(\d+)$/);
-    assert.equal(Number(placements), parameter(name, "nTries"), name);
-    assert.equal(Number(placements), cases[name].units, name);
-    assert.equal(
-      baseline[name].cuts.filter((cut) => cut.kind === "observe").length,
-      Math.floor(Number(attempts) / 1000),
-      `${name}: one 10 ms rest per 1,000 placement attempts`,
-    );
-  }
+  const rests = "garden-lamps-rests-150";
+  const [, moves, steps] = baseline[rests].said.at(-1).match(/^garden:(\d+):(\d+):/);
+  assert.equal(Number(moves), parameter(rests, "moves"));
+  assert.equal(Number(moves), cases[rests].units);
+  assert.equal(
+    baseline[rests].cuts.filter((cut) => cut.kind === "observe").length,
+    Math.floor(Number(steps) / 1000),
+    `${rests}: one 10 ms rest per 1,000 steps of light`,
+  );
 });
 
 test("--cpu reports interleaved samples and never fails on CPU", async (t) => {
