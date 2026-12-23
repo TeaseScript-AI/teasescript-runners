@@ -1,177 +1,21 @@
-// One job of a CI run on GitHub's free runners (docs/testing/RUN-CHECKS-AND-RECORD-EVIDENCE.md, "CI on GitHub"), in a
-// checkout of the head's files whose only parent is the base's, after `pnpm install`:
-//
-//   node tools/check/github-job.mjs checks        what check-2 runs before its tests, and the Playroom's type check
-//   node tools/check/github-job.mjs shard-I-of-N  the build, then the compiled tests' shard I of N, shared out evenly
-//
-// Together the jobs run what `.forgejo/workflows/ci.yml`'s check-1 and check-2 run on the full path, but for their
-// reported steps that read real history. Every part runs, whatever failed before it, but the tests after a failed build.
-//
-// Its last line is `ci-result {JSON}`, by which the driver on our side judges the job (the agents' tools, github_ci.py):
-// `job`; `tree`, the tree it ran on; `ended`, `passed` or `failed`; `suite`, how many test files the whole suite has,
-// which `checks` counts in `tests/` and a shard in `dist/tests/`; of a shard `files`, those that ran, `failed`, those of
-// them that failed, and `tests`, node:test's counts; and of `checks` `names`, the sha256 of the suite's compiled files,
-// sorted, one a line, and `reported`, the text of what never fails (the reading route's size). A job that prints no such
-// line proves nothing: a part that a signal ended (out of memory, a limit) ends this script with exit 3 and without the
-// line, so our own runners do the work.
-//
-// Exit status: 0 passed, 1 failed, 2 usage, 3 no verdict.
+// Runs the recorder's own test alone, and prints which checked forms of libc's calls this machine's libraries take.
+import { execFileSync, spawnSync } from "node:child_process";
 
-import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { EVEN, suiteTestFiles } from "../test-runner/test-shards.mjs";
-
-/** `checks`' parts: each its name in the report and its command, `BASE` the base's commit. */
-export const CHECKS = [
-  ["pretest", "pnpm", "run", "check:pretest"],
-  ["comment-limits", "node", "tools/oxlint/comments/check-comment-limits.mjs", "--base", "BASE"],
-  ["imports-waiting-list", "node", "tools/repository-checks/imports.mjs", "--base", "BASE"],
-  ["generator-version", "node", "tools/generated-comparison/version.mjs", "--base", "BASE"],
-  ["typecheck-player", "pnpm", "run", "typecheck:player"],
-];
-
-const SHARD = /^shard-(\d+)-of-(\d+)$/u;
-/**
- * The heap every Node process of a job may use, as on our CI runners: Node's own choice follows the machine's memory, and
- * `growth-stores.test.ts` ran out of the 2 GB it gives on a machine of 8 GB.
- */
-const HEAP = "--max-old-space-size=4096";
-/** The exit a shell gives a command a signal ended is above this. */
-const SIGNALLED = 128;
-
-/** What the shards together must have run: the compiled files of the test files in `tests/`, counted and by name. */
-export function suiteOf(sources) {
-  const files = sources.map((file) => file.replace(/\.ts$/u, ".js")).sort();
-  return {
-    suite: files.length,
-    names: createHash("sha256").update(files.join("\n")).digest("hex"),
-  };
+const says = (command, ...given) =>
+  execFileSync(command, given, { encoding: "utf8", maxBuffer: 2 ** 28 }).split("\n");
+const libraries = says("ldd", process.execPath).flatMap(
+  (line) => /=> (\S+\/lib\S*)/u.exec(line)?.[1] ?? [],
+);
+for (const path of [process.execPath, ...libraries]) {
+  const taken = says("nm", "-D", path)
+    .flatMap((line) => /^ +U ([^@\s]+)/u.exec(line)?.[1] ?? [])
+    .filter((name) => /_chk$|^__open.*_2$/u.test(name));
+  console.log(`checked forms ${path}: ${taken.join(" ") || "none"}`);
 }
-
-/** node:test's counts in a run's output (`ℹ tests 3600`), of its last summary. */
-export function testCounts(output) {
-  const counts = {};
-  for (const [, name, count] of output.matchAll(
-    /^ℹ (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gmu,
-  ))
-    counts[name] = Number(count);
-  return counts;
-}
-
-/** Runs a command, its output passed on and kept: whether it passed, `null` where a signal ended it, and the output. */
-function part(command, args, env = {}) {
-  return new Promise((resolve) => {
-    let output = "";
-    const child = spawn(command, args, {
-      env: { ...process.env, NODE_OPTIONS: HEAP, ...env },
-      stdio: ["ignore", "pipe", "inherit"],
-    });
-    child.stdout.setEncoding("utf8").on("data", (chunk) => {
-      process.stdout.write(chunk);
-      output += chunk;
-    });
-    child.on("error", () => resolve({ passed: null, output }));
-    child.on("close", (code) =>
-      resolve({ passed: code === null || code > SIGNALLED ? null : code === 0, output }),
-    );
-  });
-}
-
-/** A failed part's output as `ci-failures.mjs` reads a failed step's: from its failing tests on, or whole without any. */
-export function failureOf(output) {
-  const at = output.search(/^✖ failing tests:$/mu);
-  return at === -1 ? output : output.slice(at);
-}
-
-/**
- * `part`, then its name and outcome on a line as `run-parallel.mjs` writes a step's; a failed one's failure stands again
- * below that line, where `ci-failures.mjs` looks: steps of the part's own may have ended what stands above it.
- */
-async function named(name, command, args, env) {
-  const from = performance.now();
-  const result = await part(command, args, env);
-  if (result.passed !== null)
-    console.log(
-      `\n[${name}] ${result.passed ? "PASS" : "FAIL"} (${((performance.now() - from) / 1000).toFixed(2)}s)`,
-    );
-  if (result.passed === false) process.stdout.write(failureOf(result.output));
-  return result;
-}
-
-/** The `checks` job's result: its parts one after another, each named with its outcome as `run-parallel.mjs` names one. */
-async function checks() {
-  const base = spawnSync("git", ["rev-parse", "HEAD^"], { encoding: "utf8" }).stdout.trim();
-  const passed = [];
-  for (const [name, command, ...args] of CHECKS) {
-    // (check:pretest names its own steps)
-    const result = await (name === "pretest" ? part : named.bind(null, name))(
-      command,
-      args.map((arg) => (arg === "BASE" ? base : arg)),
-    );
-    if (result.passed === null) return null;
-    passed.push(result.passed);
-  }
-  const route = await part("node", ["tools/reading-route-size.mjs", "--base", base]);
-  return {
-    passed: passed.every(Boolean),
-    ...suiteOf(suiteTestFiles("tests", ".test.ts")),
-    reported: route.output.slice(0, 8000),
-  };
-}
-
-/** The result of `job`, shard `index` of `count`: the build, then its tests. */
-async function shard(job, index, count) {
-  const build = await named(`${job}-build`, "pnpm", ["run", "build:tree"], {
-    BUILD_SOURCEMAPS: "0",
-  });
-  if (build.passed === null) return null;
-  if (!build.passed) return { passed: false, suite: null, files: [], tests: {} };
-  const seconds = join(mkdtempSync(join(tmpdir(), "github-job-")), "seconds.json");
-  const tests = await named(
-    job,
-    process.execPath,
-    ["tools/test-output-filter.mjs", `--shard=${index}/${count}:even`],
-    {
-      BUILD_SOURCEMAPS: "0",
-      TEST_FILES_AT_ONCE: String(EVEN.testFilesAtOnce),
-      TEST_IN_FLIGHT_LATE_SECONDS: "540",
-      TEST_FILE_SECONDS: seconds,
-    },
-  );
-  // (the runner writes the seconds as it ends: without them it did not end by itself)
-  if (tests.passed === null || !existsSync(seconds)) return null;
-  const ran = JSON.parse(readFileSync(seconds, "utf8"));
-  return {
-    passed: tests.passed,
-    suite: suiteTestFiles("dist/tests", ".test.js").length,
-    files: Object.keys(ran.seconds).sort(),
-    failed: ran.failed,
-    tests: testCounts(tests.output),
-  };
-}
-
-if (import.meta.main) {
-  const job = process.argv[2] ?? "";
-  const [, index, count] = SHARD.exec(job) ?? [];
-  if (process.argv.length !== 3 || (job !== "checks" && index === undefined)) {
-    console.error("usage: node tools/check/github-job.mjs checks | shard-I-of-N");
-    process.exit(2);
-  }
-  const result = job === "checks" ? await checks() : await shard(job, index, count);
-  if (result === null) {
-    console.error(
-      `github-job: ${job}: a part was ended by a signal or could not start: no verdict`,
-    );
-    process.exitCode = 3;
-  } else {
-    const { passed, ...rest } = result;
-    const tree = spawnSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).stdout.trim();
-    console.log(
-      `ci-result ${JSON.stringify({ job, tree, ended: passed ? "passed" : "failed", ...rest })}`,
-    );
-    process.exitCode = passed ? 0 : 1;
-  }
-}
+console.log(says("cc", "--version")[0]);
+const run = spawnSync(
+  process.execPath,
+  ["--test", "--test-reporter=spec", "tools/test-runner/inputs/record.test.mjs"],
+  { stdio: "inherit" },
+);
+process.exitCode = run.status ?? 3;
