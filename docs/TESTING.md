@@ -211,7 +211,8 @@ It runs in two regimes:
   under a small cap the heap is smaller than the reserve of the oracle's questions (`questionRoomOf`,
   `tests/helpers/type-core-oracles-answers.ts`) and a file's
   questions stop as `memory` at once; with the heap fixed, a cap too small is a kill the queue retries, not a test's
-  result. The last line exits 0 when every type-core file was
+  result. The last line, which runs in any checkout, since a survey holds the list of its commit's files, exits 0 when
+  every type-core file was
   surveyed with no refusal and no frozen write; the tests' own outcome is the jobs' exits. `RETAINED_FREEZE=all` freezes
   every file without the survey's notes; `check-changed --quick` runs the type-core test files a change touches so,
   the quickest first up to 60 s by CI's measure, and names the rest.

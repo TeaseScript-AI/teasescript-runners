@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   fstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -444,6 +445,13 @@ if (fullSuite && SX_OUT && ownTree)
 // (focused-run runs this filter again, which compacts its own output; a pipe on standard input reaches it through this
 // one, below)
 const compact = !fullOutput && focusedRun === undefined;
+// (a survey carries the type-core files of the checkout it ran in, for its count: `tools/retained-survey.mjs`)
+const { RETAINED_SURVEY } = process.env;
+if (RETAINED_SURVEY && focusedRun === undefined) {
+  const suite = suiteTestFiles("tests", ".test.ts").filter((path) => path.startsWith("type-core/"));
+  mkdirSync(RETAINED_SURVEY, { recursive: true });
+  writeFileSync(join(RETAINED_SURVEY, "suite.json"), `${JSON.stringify({ suite })}\n`);
+}
 const child =
   focusedRun === undefined
     ? spawn(process.execPath, nodeArguments, {

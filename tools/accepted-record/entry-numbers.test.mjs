@@ -95,7 +95,6 @@ test("the next number is above main's and every open head's, and a number two si
     });
     assert.equal(stderr.text, "");
     assert.equal(status, 0);
-    assert.equal(git("for-each-ref", "refs/entry-numbers/"), ""); // (its own refs removed)
     assert.deepEqual(stdout.text.split("\n"), [
       "next: r4-7",
       "#10 and #12 each add r4-3 (a.md, a.md)",
@@ -122,6 +121,50 @@ test("the next number is above main's and every open head's, and a number two si
       0,
     );
     assert.equal(moved.text, "next: r4-10\n");
+
+    // a head pushed from another checkout is fetched, into no ref; what the last run read is kept by page, and a
+    // record that is not whole, or that another reader wrote, is not used
+    const other = join(root, "other");
+    git("clone", "-q", "-b", "main", join(root, "origin.git"), other);
+    appendFileSync(join(other, RECORD, "a.md"), entry(12, "Twelve."));
+    git("-C", other, "commit", "-qam", "r4-12");
+    git("-C", other, "push", "-q", "origin", "HEAD:refs/pull/15/head");
+    const refs = git("for-each-ref");
+    const next = async () => {
+      const said = output();
+      const { fetch } = fakeForge({ pulls: [{ number: 15 }] });
+      await run({ env: FORGE_ENV, fetch, stdout: said, stderr: said, cwd: work });
+      return said.text;
+    };
+    assert.equal(await next(), "next: r4-13\n");
+    assert.equal(git("for-each-ref"), refs);
+    // (a list that changes between its pages' answers is read again, and refused where it goes on changing)
+    for (const [changes, status, said] of [
+      [1, 0, /^next: r4-13\n$/u],
+      [3, 2, /^the list of open pull requests changed at each of 3 readings\n$/u],
+    ]) {
+      const { fetch } = fakeForge({ pulls: [{ number: 15 }] });
+      const gone = fakeForge({ pulls: [] }).fetch;
+      let first = 0;
+      const changing = (url, ...rest) =>
+        (url.endsWith("page=1") && ++first <= changes ? gone : fetch)(url, ...rest);
+      const out = output();
+      assert.equal(
+        await run({ env: FORGE_ENV, fetch: changing, stdout: out, stderr: out, cwd: work }),
+        status,
+      );
+      assert.match(out.text, said);
+    }
+    const kept = join(work, ".git/entry-numbers.json");
+    const record = readFileSync(kept, "utf8");
+    const planted = record.replaceAll('["12"', '["40"');
+    writeFileSync(kept, planted);
+    assert.equal(await next(), "next: r4-41\n");
+    for (const text of [planted.replace(/"reader":"./u, '"reader":"x'), planted.slice(0, -9)]) {
+      writeFileSync(kept, text);
+      assert.equal(await next(), "next: r4-13\n");
+      assert.equal(readFileSync(kept, "utf8"), record);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
