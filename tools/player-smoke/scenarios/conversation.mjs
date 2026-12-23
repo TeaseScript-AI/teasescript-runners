@@ -13,6 +13,7 @@ import {
   navigate,
   physicalClick,
   pressAt,
+  pressEscape,
   pressPoint,
   pressSpace,
   removeInitScript,
@@ -24,6 +25,7 @@ import {
 } from "../driver.mjs";
 import { hitAtCentre } from "../hit-at-centre.mjs";
 import { PAGE_CLOCK, advanceClock } from "../page-clock.mjs";
+import { openSettings } from "./debug-recording.mjs";
 
 // The test package `conversation` on the built Playroom, played by generated code with trusted input, so the Start click
 // is the user activation its audio relies on. Checks rely on the package's authored text and timer labels.
@@ -782,8 +784,20 @@ export async function messageUpdatesScenario(cdp, origin) {
     "false|false",
     "The counter, grown and rendered, before its time",
   );
+  // Under an open dialog the change is spoken too: the region is not hidden from a screen reader there (#8443).
+  await openSettings(cdp);
   await advanceClock(cdp, 3_600_000);
   await waitFor(cdp, counterGrown, 10_000, "The counter's change was not announced");
+  assertEqual(
+    await value(
+      cdp,
+      `!!document.querySelector('[data-player-settings]') && document.querySelector('[data-message-update-announcement]').closest('[aria-hidden="true"]') === null`,
+    ),
+    true,
+    "The announcement is hidden under Settings",
+  );
+  await pressEscape(cdp);
+  await waitFor(cdp, `!document.querySelector('[data-player-settings]')`);
   assertEqual(await value(cdp, entries), 43, "A changed message added an entry");
   // Scroll up step by step past the changed counter: the text in view moves exactly as far as each step.
   const rect = await pressPoint(cdp, viewport);

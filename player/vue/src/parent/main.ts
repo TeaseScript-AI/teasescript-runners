@@ -115,6 +115,8 @@ const data = new PlayerData({
 const status = document.createElement("div");
 status.className = "tab-status";
 status.setAttribute("role", "status");
+// Kept open to a screen reader under this page's dialogs, which hide what has no `aria-live` of its own.
+status.setAttribute("aria-live", "polite");
 const hall = hallway(status);
 const press = (choice: Chosen, room: Room) => void enter(choice, room);
 document.body.append(hall.layer, status);

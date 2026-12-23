@@ -244,6 +244,12 @@ export async function debugRewindScenario(cdp, origin) {
   await backToFirst(cdp);
   await openSettings(cdp);
   await waitFor(cdp, visible('[data-player-setting="debug-menu"]'));
+  // Settings hides none of the regions that are there only to speak (#8443).
+  const muted = await value(
+    cdp,
+    `[...document.querySelectorAll('.sr-only[role="status"]')].filter((region) => region.closest('[aria-hidden="true"]')).map((region) => region.outerHTML)`,
+  );
+  expect(muted.length === 0, "status regions hidden under Settings", muted);
   await physicalClick(cdp, '[data-player-setting="debug-menu"]');
   await pressEscape(cdp);
   // Settings closes before the next click, which it would otherwise take.

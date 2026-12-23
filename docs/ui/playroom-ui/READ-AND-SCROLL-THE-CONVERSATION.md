@@ -149,9 +149,10 @@ inside the message that had focus, such as a link, focus moves to the message it
 stop only until focus leaves it. Because a changed message may be out of view or already read, the Playroom speaks
 changes that live play produces from a polite status region outside the transcript list, as `speaker: text`, or `message
 cleared` for empty text: coalesced per message to its latest text, one at a time, at most one each second and the same
-message at most once every five seconds, and not when the visible text is what was last shown or spoken. Start,
-Continue, and states that Debug's rewind shows speak nothing of their history. The intervals are accessibility tuning of
-the Playroom, not limits a script can observe.
+message at most once every five seconds, and not when the visible text is what was last shown or spoken. A popup or
+another dialog of the same page does not hide the region from a screen reader. Start, Continue, and states that Debug's
+rewind shows speak nothing of their history. The intervals are accessibility tuning of the Playroom, not limits a script
+can observe.
 
 A script message can also leave the conversation through its handle's `remove()` (#836). From then on the transcript
 leaves it out, also in history, after Continue, and in the states Debug's rewind shows: it takes no row and no list
