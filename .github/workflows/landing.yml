@@ -1,6 +1,7 @@
 # One CI run of a landing. Its source is central-queue/github-landing.yml of the agents' tools repository; github_ci.py
 # puts it on the default branch `runs` and is the only one to start it. What a job runs is the files' own:
-# tools/check/github-job.mjs. Everything here is public: the inputs and the logs. No secret, and no artifact.
+# tools/check/github-job.mjs. Everything here is public: the inputs, the logs, and of each shard one artifact, the names
+# and hashes of what its test files took in. No secret.
 name: Landing
 run-name: landing ${{ inputs.id }}
 
@@ -12,6 +13,7 @@ on:
       tree: { required: true, description: "The tree id it must have" }
       jobs: { required: true, description: 'JSON: ["checks","shard-1-of-4", ...], a job for each' }
       start_by: { required: true, description: "Epoch seconds: a job that begins later runs nothing" }
+      record: { required: false, default: "", description: "The commit here that holds what an earlier run's test files took in" }
 
 permissions:
   contents: read
@@ -57,10 +59,25 @@ jobs:
       - name: Run the job
         env:
           JOB: ${{ matrix.job }}
+          RECORD: ${{ inputs.record }}
+          JOB_OUT: ${{ runner.temp }}/out
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
           echo "$(date +%s) $(head -n 1 /proc/stat)" >> "$RUNNER_TEMP/stat"
+          mkdir "$JOB_OUT"
+          if [ -n "$RECORD" ] && [ "$JOB" != checks ] && git fetch -q --depth=1 origin "$RECORD" &&
+            git show FETCH_HEAD:record.json > "$RUNNER_TEMP/record.json"; then
+            export TEST_RECORD="$RUNNER_TEMP/record.json"
+          fi
           node tools/check/github-job.mjs "$JOB"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: startsWith(matrix.job, 'shard-')
+        continue-on-error: true
+        with:
+          name: record-${{ matrix.job }}
+          path: ${{ runner.temp }}/out/record.json
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Say how busy the cores were
         if: always()
         run: | # (/proc/stat: user nice system idle iowait irq softirq steal)
