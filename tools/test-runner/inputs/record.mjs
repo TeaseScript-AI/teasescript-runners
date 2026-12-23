@@ -38,7 +38,7 @@ const sha = (data) => createHash("sha256").update(data).digest("hex").slice(0, 3
  * the test runner alone something: no test file gets them.
  */
 const OF_ONE_JOB =
-  /^(?:GITHUB_|RUNNER_|ACTIONS_|SYSTEMD_|INPUT_|STATE_|(?:INVOCATION_ID|JOURNAL_STREAM|JOB|JOB_OUT|RECORD|TEST_RECORD|TEST_FITS|TEST_LEAVE_OUT|TEST_INPUTS|TEST_FILE_SECONDS|TEST_FILES_AT_ONCE|TEST_IN_FLIGHT_LATE_SECONDS|HCA_CLOUD_PROVIDER|SGX_AESM_ADDR)$)/u;
+  /^(?:GITHUB_|RUNNER_|ACTIONS_|SYSTEMD_|INPUT_|STATE_|(?:INVOCATION_ID|JOURNAL_STREAM|JOB|JOB_OUT|RECORD|TEST_RECORD|TEST_RECORD_THERE|TEST_FITS|TEST_LEAVE_OUT|TEST_INPUTS|TEST_FILE_SECONDS|TEST_FILES_AT_ONCE|TEST_IN_FLIGHT_LATE_SECONDS|HCA_CLOUD_PROVIDER|SGX_AESM_ADDR)$)/u;
 /** One that says only what the runner has checked, and which a shard without a Playroom test does not set. */
 const SAYS_CHECKED = "PLAYER_BUNDLE_CHECKED";
 
@@ -73,8 +73,14 @@ const OF_THE_MACHINE =
 /** Anything else there, and the network a machine stands in (a link into `/run` on some): each may have its own. */
 const OF_ONE_MACHINE = /^\/(?:(?:proc|sys|dev|run)(?:\/|$)|etc\/resolv\.conf$)/u;
 
-/** Reads what stands in the tree at `root` now, each input once: its state as a text, and whether it changed since `began`. */
-function treeReader(root, env) {
+/** What `fitting` takes to be `there` as the record has it: the machine, its environment and all outside the checkout. */
+const OF_THERE = /^(?:job (?:environment|node|machine)$|(?:at|list) \/)/u;
+
+/**
+ * Reads what stands in the tree at `root` now, each input once: its state as a text. gitModes: a mode is what git and a
+ * build give it on GitHub's machines, whatever this one has made of it.
+ */
+function treeReader(root, env, gitModes = false) {
   const contents = new Map();
   const content = (path) => {
     if (!contents.has(path)) contents.set(path, sha(readFileSync(path)));
@@ -93,7 +99,8 @@ function treeReader(root, env) {
       const leads = target === undefined ? "nothing" : at(realpathSync(path));
       return `link ${JSON.stringify(readlinkSync(path))} to ${leads}`;
     }
-    const mode = (own.mode & 0o7777).toString(8);
+    const runs = own.isDirectory() || (own.mode & 0o100) !== 0;
+    const mode = gitModes ? (runs ? "755" : "644") : (own.mode & 0o7777).toString(8);
     if (own.isDirectory()) return `folder ${mode}`;
     return own.isFile() ? `file ${mode} ${content(path)}` : "neither a file nor a folder";
   };
@@ -393,10 +400,19 @@ export function carried(record, earlier, left) {
 /**
  * The test files among `files` that `record` fits in the tree at `root`, for each other recorded one a changed input
  * (`changed`), and what the whole job fixes that differs, so that none fits (`shared`: a text, or null).
+ *
+ * there: the record is of GitHub's jobs, and this machine asks which files such a job would leave out in this tree. Then
+ * only what the tree itself holds is compared. A file that fits passed there, whether or not it would pass here.
  */
-export function fitting(record, files, { root = process.cwd(), env = process.env } = {}) {
-  const stateOf = treeReader(realpathSync(root), env);
-  const same = record.states.map(([input, state]) => stateOf(input) === state);
+export function fitting(
+  record,
+  files,
+  { root = process.cwd(), env = process.env, there = false } = {},
+) {
+  const stateOf = treeReader(realpathSync(root), env, there);
+  const same = record.states.map(
+    ([input, state]) => (there && OF_THERE.test(input)) || stateOf(input) === state,
+  );
   const names = record.states.map(([input]) => input);
   const shared = record.states
     .filter(([input], number) => input.startsWith("job ") && !same[number])

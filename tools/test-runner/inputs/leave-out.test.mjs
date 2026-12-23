@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -22,6 +30,10 @@ test(
   (t) => {
     const cwd = mkdtempSync(join(tmpdir(), "leave-out-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    // (the modes of a checkout on GitHub's machines)
+    const umask = process.umask(0o022);
+    t.after(() => process.umask(umask));
+    chmodSync(cwd, 0o755);
     const write = (name, text) => {
       mkdirSync(dirname(join(cwd, name)), { recursive: true });
       writeFileSync(join(cwd, name), text);
@@ -106,6 +118,20 @@ test(
     assert.match(
       shard("1/1", first.record, other).output,
       /left out: 0 of this shard's 5; none can fit, as this differs for all: job environment \(/u,
+    );
+
+    // (a record of GitHub's jobs on a machine of ours: another environment and other modes, but the same tree)
+    const ours = { ...other, TEST_RECORD_THERE: "1" };
+    chmodSync(join(cwd, "data/c.txt"), 0o444);
+    assert.deepEqual(shard("1/1", next.record, asked).left, [], "elsewhere a mode counts");
+    assert.deepEqual(shard("1/1", next.record, ours).left, ["third.test.js"]);
+    chmodSync(join(cwd, "data/c.txt"), 0o755);
+    assert.deepEqual(shard("1/1", next.record, ours).left, [], "whether it is a program counts");
+    chmodSync(join(cwd, "data/c.txt"), 0o644);
+    write("package.json", '{"type":"module","private":true}');
+    assert.match(
+      shard("1/1", next.record, ours).output,
+      /left out: 0 of this shard's 5; none can fit, as this differs for all: job install \(/u,
     );
   },
 );

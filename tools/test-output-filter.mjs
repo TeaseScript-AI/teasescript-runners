@@ -167,12 +167,17 @@ if (arguments_.some((argument) => argument.startsWith("--shard"))) {
 }
 // (without `TEST_FULL_OUTPUT`: a test that runs this filter itself chooses its own output)
 // (nor the listed run's own variables, which a listed body's child processes inherit: `watched` in the held list)
+// (nor the earlier run's record, by which this filter alone leaves files out)
 const {
   TEST_FULL_OUTPUT: _,
   [SAYS_REFUSAL]: _says,
   PLAYER_BUNDLE_CHECKED: _checked,
   TEASESCRIPT_LISTED_SINK: _sink,
   TEASESCRIPT_LISTED_IDS: _ids,
+  TEST_RECORD: _record,
+  TEST_RECORD_THERE: _there,
+  TEST_FITS: _fits,
+  TEST_LEAVE_OUT: _leave,
   ...environment
 } = process.env;
 // (#1072 R21, R28: every test process imports the retained-state instrument's preload, which installs it in the
@@ -220,19 +225,20 @@ if (fullSuite) {
   if (shard !== null && own.length === 0)
     emptyShard = `${emptyShardOf(`${shard.index}/${shard.count}`, files.length)}; give --shard=i/N with a smaller N`;
   // (`TEST_FITS` takes which of the suite's files the earlier run's record `TEST_RECORD` fits here, by the environment
-  // they get, and which of this shard's are left out for it: with `TEST_LEAVE_OUT=1` those that fit, else none. All run
-  // where the two cannot be compared)
+  // they get, and which of this shard's are left out for it: with `TEST_LEAVE_OUT=1` those that fit, else none. With
+  // `TEST_RECORD_THERE=1` those that a job on GitHub would leave out. All run where the two cannot be compared)
   if (process.env.TEST_RECORD !== undefined && process.env.TEST_FITS !== undefined)
     try {
       const record = JSON.parse(readFileSync(process.env.TEST_RECORD, "utf8"));
       const { fits, changed, shared } = fitting(record, files, {
         env: testEnvironment(environment),
+        there: process.env.TEST_RECORD_THERE === "1",
       });
       const fit = new Set(process.env.TEST_LEAVE_OUT === "1" ? fits : []);
       const left = own.filter((file) => fit.has(file));
       writeFileSync(
         process.env.TEST_FITS,
-        JSON.stringify({ run: record.run, fits, changed, shared, left }),
+        JSON.stringify({ run: record.run, of: files.length, fits, changed, shared, left }),
       );
       console.log(
         `ℹ ${fits.length} of ${files.length} test files passed before with the same inputs, by the record of run ${record.run}; ` +
