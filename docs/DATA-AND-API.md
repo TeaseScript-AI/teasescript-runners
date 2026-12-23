@@ -437,11 +437,8 @@ without migration in this phase (`README-FIRST.md`, "Project phase"). The addres
 parent takes the player, the Tease (its storage scope), the frame's origin, the build it reads keeps against and
 whether it offers Debug (`debug` in the launch, absent: no) from the host, never from the address or a message, and the
 room from the hallway's choice: `normal`, the Playroom, or `debug`, whose frame's address adds `room=debug`. On the
-playground (`PARENT_PORT`; for `PLAYGROUND_PACKAGES`, the port after `PORT` unless it is named) the parent page is
-`/?package=<id>` on that port, and a tab that opens `/player/?package=<id>` is sent there, so that every link opens the
-same Playroom (#8243). `direct`, `dev` or `room` in that address keeps the direct Playroom, as does plain HTTP from
-another machine, where the parent page has no secure context and does not open; the direct one's sessions, saved values
-and photos are its own and not the parent's. The launch is the parent's `/launch.json`, and the build is the package's generated build as the
+playground (`PARENT_PORT`) the parent page is
+`/?package=<id>` on that port, the launch is its `/launch.json`, and the build is the package's generated build as the
 parent page reads it on load and again at a failed opening's Try again; the parent's origin serves the app's assets and those builds as data, and no package file. The Playroom's server names the parent's origin at
 `/player/hosting.json`, and a framed Playroom whose server names one keeps its data only there, opening no Tease when
 the parent does not answer. The parent page is the Tease's hallway (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`

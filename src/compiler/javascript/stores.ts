@@ -390,6 +390,16 @@ export function assignmentCode(
   const joins =
     joinsInPlace(instruction, readsOwnLive(generation, instruction)) &&
     !changesHeld(instruction, target.name);
+  // Part checks are generated for a store into a global, a top-level, a local or a loop variable; one into a parameter
+  // or a media block's handle, which no compilation gives, is refused.
+  if (
+    instruction.partChecks !== undefined &&
+    read.kind !== "global" &&
+    read.variable.kind !== "root" &&
+    read.variable.kind !== "local" &&
+    read.variable.kind !== "loop"
+  )
+    throw new GenerationRefused("instruction:assign:part-checks", index);
   // A name that resolves as a global is one the plan declares, which `assignGlobal` stores a copy into at the target's
   // place.
   if (read.kind === "global") {

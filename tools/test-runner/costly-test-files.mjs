@@ -8,7 +8,6 @@
 /** Each compiled type-core test file's seconds, and every other's of 10 s or more, costliest first. */
 export const costlyTestSeconds = {
   "type-core/candidate/type-core-candidate-own-fields.test.js": 304,
-  "type-core/candidate/type-core-function-places.test.js": 200,
   "type-core/written/type-core-written-matrices.test.js": 191,
   "type-core/sharing/type-core-sharing-differential.test.js": 172,
   "type-core/work/type-core-work-c.test.js": 171,
@@ -136,6 +135,7 @@ export const costlyTestSeconds = {
   "type-core/type-core-answers.test.js": 7,
   "type-core/candidate/type-core-candidate-ask-form.test.js": 7,
   "type-core/type-core-identity-view-family.test.js": 7,
+  "type-core/candidate/type-core-function-places.test.js": 7,
   "type-core/candidate/type-core-candidate-null-member-reads.test.js": 6,
   "type-core/candidate/type-core-candidate-null-tested-store.test.js": 6,
   "type-core/candidate/type-core-candidate-dicts.test.js": 6,

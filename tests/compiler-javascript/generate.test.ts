@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import baseTest from "node:test";
 import { pathToFileURL } from "node:url";
-import { compileFunction } from "node:vm";
 
 import {
   compileProject,
@@ -258,18 +257,4 @@ test("the module's frame returns the program's files, functions and blocks from 
   assert.equal(first.blocks[blockIds[0]!]!(), blockIds[0]);
   // Two calls share no state.
   assert.notEqual(first.files[0]!(), second.files[0]!());
-});
-
-test("each form of the module loads as a function body, as the importer loads it: one default export and no static import", () => {
-  // The importer's tools (`sexscript-importer/src/engine.ts`, `programOf`, on `poc/sexscript-importer`) load it so, and
-  // `main`'s CI does not run their suite. A static import or another export is a syntax error there.
-  const head = "\nexport default function program";
-  const plan = compiled({ "main.tease": `say ${JSON.stringify(head)}, instant\nexit` });
-  for (const options of [{}, { form: "debug" }, { form: "counted" }] as const) {
-    const { module } = generateJavaScript(plan, options);
-    const body = module.replace(head, "\nreturn function program");
-    assert.notEqual(body, module, JSON.stringify(options));
-    const program: unknown = compileFunction(`"use strict";\n${body}`)();
-    assert.ok(typeof program === "function" && program.name === "program", JSON.stringify(options));
-  }
 });

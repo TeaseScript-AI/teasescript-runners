@@ -244,7 +244,7 @@ try {
           plain: (tease, page) =>
             opened(
               context,
-              `http://127.0.0.1:${hosted.ports.frame}/player/?package=${tease}&direct`,
+              `http://127.0.0.1:${hosted.ports.frame}/player/?package=${tease}`,
               page,
               px,
             ),

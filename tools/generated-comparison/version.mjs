@@ -8,15 +8,6 @@
 //   node tools/generated-comparison/version.mjs --base REV --same-release
 //   node tools/generated-comparison/version.mjs write        (from a built checkout)
 //
-// `write` compiles the whole set, so on the agents' host it starts nothing and prints this (`RENEW`): a queue job on your
-// worktree, its uncommitted changes too, writes both files, and the `files:` line near its end names their FOLDER. Leave
-// both files alone until they are back: the copy replaces a program you add meanwhile.
-//
-//   sx-job submit --owner <you> --wait --max 50m --worktree-onto $(git merge-base HEAD origin/main) -- bash -c '
-//     cd "$SX_CHECKOUT" && node tools/generated-comparison/version.mjs write &&
-//     cp tests/fixtures/generator-version/{outputs.txt,programs.jsonl} "$SX_OUT"'
-//   cp FOLDER/{outputs.txt,programs.jsonl} tests/fixtures/generator-version/
-//
 // The set is `tests/fixtures/generator-version/programs.jsonl`: one project per line, `{ files, options }` for
 // `compileProject`, sorted by key, the first 16 hex digits of the line's SHA-256: the distinct compilations of at most
 // 20,000 characters, with a plan, that the tests under `tests/compiler-javascript/` made at the seven commits #3294's
@@ -51,8 +42,6 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { heavyToolRoute } from "../test-runner/focused-run-route.mjs";
-
 const OUTPUTS = "tests/fixtures/generator-version/outputs.txt";
 const PROGRAMS = "tests/fixtures/generator-version/programs.jsonl";
 const DIGEST = /^[0-9a-f]{16}$/u;
@@ -61,27 +50,6 @@ const USAGE =
   "usage: node tools/generated-comparison/version.mjs --base REV [--same-release] | write";
 
 class CannotRun extends Error {}
-
-/** How an agent renews the record: the header's queue command, and the copy back. */
-export const RENEW = `sx-job submit --owner <you> --wait --max 50m --worktree-onto $(git merge-base HEAD origin/main) -- bash -c '
-  cd "$SX_CHECKOUT" && node tools/generated-comparison/version.mjs write &&
-  cp tests/fixtures/generator-version/{outputs.txt,programs.jsonl} "$SX_OUT"'
-cp FOLDER/{outputs.txt,programs.jsonl} tests/fixtures/generator-version/`;
-
-/** What a reader of `RENEW` has to know. */
-export const RENEW_NOTE =
-  "FOLDER is the one the job's `files:` line names; leave both files alone until they are back, as the copy replaces a " +
-  "program you add meanwhile";
-
-/** Why `write` does not start on the agents' host, inside its focused-run neither; undefined where it runs. */
-const writeRefusal = (env) =>
-  heavyToolRoute(
-    { ...env, FOCUSED_RUN_INSIDE: undefined },
-    env.FOCUSED_RUN_COMMAND || undefined,
-  ) === undefined
-    ? undefined
-    : "write compiles the whole set, so on this host it runs only as a queue job, on your worktree with its uncommitted " +
-      `changes (${RENEW_NOTE}):\n${RENEW}`;
 
 /** A record's text as its version and its rows by key; `where` names it in an error. */
 export function parsedRecord(text, where) {
@@ -143,7 +111,7 @@ export function versionFailures(base, head, { sameRelease = false } = {}) {
         `${base.version}, as ${moved
           .slice(0, 3)
           .map(([key]) => key)
-          .join(", ")}: move it, then renew the record (${RENEW_NOTE}):\n${RENEW}`,
+          .join(", ")}: move it`,
     );
   if (otherRelease.length > 0)
     failures.push(
@@ -177,8 +145,6 @@ function baseRecord(rev) {
 }
 
 async function write() {
-  const refusal = writeRefusal(process.env);
-  if (refusal !== undefined) throw new CannotRun(refusal);
   const load = (file) => import(pathToFileURL(path.resolve("dist", file)).href);
   const { GENERATOR_VERSION } = await load("src/compiler/javascript/model.js");
   const { outputsText } = await load("tests/helpers/generated-play/generator-outputs.js");

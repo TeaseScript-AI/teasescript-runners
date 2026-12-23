@@ -246,9 +246,6 @@ async function chain(
 
 const writes = (forge) => forge.state.writes.map(({ method, path }) => `${method} ${path}`);
 const RELEASED = `turn: holder=none main=m written=2 by=${PLACE}`;
-const COUNTERS =
-  "the landing's counters are queue job job0001: sx-job wait job0001 --max 50m && " +
-  `jq -c 'del(.sites)' ~/jobs/results/landing-check/landing-${BRANCH.replace("/", "-")}/job0001/stdout`;
 
 test("a green check, a job whose runner was lost run again, lands the list under the turn, land gives the turn back, and the last line names what the cleanup left", async () => {
   const repo = setup();
@@ -317,7 +314,7 @@ test("a green check, a job whose runner was lost run again, lands the list under
   assert.equal(
     result.last,
     `land-chain: landed #102 at ${head.sha} as ${merge}; 1 left: no clone at ${clone} (LANDING_CLONE): ` +
-      `its branches and worktrees not looked at; ${COUNTERS}; ${RELEASED}`,
+      `its branches and worktrees not looked at; ${RELEASED}`,
   );
 });
 

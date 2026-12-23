@@ -171,10 +171,9 @@ and not an identity rebase. While a pull request waits on a design round, its la
 ## Structure and friction
 
 You own the structure of the whole: each pull request can be reasonable while the whole drifts. After each landing its
-cleanup queues `node tools/counters.mjs --json --base <main before the landing>` on the landed `main` and names the
-job; the landing's builder keeps the output with the landing's evidence and reports it with the landed commit. Compare
-its counters and its list of files with the last output kept, and ask the question
-[Code structure](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#code-structure)
+builder runs `node tools/counters.mjs --json --base <main before the landing>` on the landed `main`, keeps the output
+with the landing's evidence and reports it with the landed commit. Compare its counters and its list of files with the
+last output kept, and ask the question [Code structure](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#code-structure)
 asks of each file over 2,000 lines the landing added lines to or brought over, which the report's
 `structureQuestionChanges` lists; keep the answer as one line in your overview. Where the answer is a split that makes
 the architecture easier to follow, plan it as its own pull request, scheduled between packages. Before a package, the

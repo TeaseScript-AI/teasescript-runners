@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { isolateGit } from "../fixture-git.mjs";
-import { parsedRecord, RENEW, versionFailures } from "./version.mjs";
+import { parsedRecord, versionFailures } from "./version.mjs";
 
 isolateGit();
 
@@ -123,8 +123,6 @@ test("write names how many rows have no plan and each program new against the re
   const { status, stdout } = spawnSync(process.execPath, [tool, "write"], {
     cwd: folder,
     encoding: "utf8",
-    // (as in a queue job, on the agents' host too)
-    env: { ...process.env, SX_JOB: "1" },
   });
   const line =
     [planned, refused, added].sort((a, b) => (key(a) < key(b) ? -1 : 1)).indexOf(added) + 1;
@@ -138,28 +136,4 @@ test("write names how many rows have no plan and each program new against the re
       ],
     ],
   );
-});
-
-test("on the agents' host write starts nothing, inside its focused-run neither, and gives the header's queue command; in a job and elsewhere it runs (#8250)", () => {
-  const header = readFileSync(tool, "utf8").replaceAll(/^\/\/ {3}/gmu, "");
-  assert.ok(header.includes(`\n${RENEW}\n`), RENEW);
-  // (a folder without a build: a write that starts fails on its first import)
-  const folder = mkdtempSync(path.join(tmpdir(), "generator-version-host-"));
-  folders.push(folder);
-  const write = (variables) =>
-    spawnSync(process.execPath, [tool, "write"], {
-      cwd: folder,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, FOCUSED_RUN_COMMAND: tool, ...variables },
-    });
-  for (const variables of [{}, { FOCUSED_RUN_INSIDE: "1" }]) {
-    const refused = write(variables);
-    assert.equal(refused.status, 2, refused.stderr);
-    assert.ok(refused.stderr.endsWith(`:\n${RENEW}\n`), refused.stderr);
-  }
-  for (const variables of [{ SX_JOB: "1" }, { FOCUSED_RUN_COMMAND: path.join(folder, "none") }]) {
-    const started = write(variables);
-    assert.equal(started.status, 1, started.stderr);
-    assert.match(started.stderr, /ERR_MODULE_NOT_FOUND/u);
-  }
 });
