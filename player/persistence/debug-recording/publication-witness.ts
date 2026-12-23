@@ -23,11 +23,13 @@ export class Receipt implements WireReceipt {
 /**
  * What the player sees of `session` (design report, #3040 comment 64190): its state (the interaction and draft,
  * scene time, stage, media, storage view), facts, call view, marks and incident. Without connection-local IDs (session,
- * plan token, run, history) and without what its events give (transcript, speakers), which the events rows hold.
+ * plan token, run, history), without what its events give (transcript, speakers), which the events rows hold, and
+ * without the count of the flow's breaks, which begins again at the save a replay starts from (`FlowBreaks`).
  */
 function normalizedPublication(session: Shown) {
+  const { flowBreaks: _flowBreaks, ...state } = session.state;
   return {
-    state: session.state,
+    state,
     facts: session.facts,
     callView: session.callView,
     marks: session.marks,

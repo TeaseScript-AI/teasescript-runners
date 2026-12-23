@@ -38,6 +38,7 @@ import {
   type GeneratedState,
   runningBlock,
 } from "./chain.js";
+import type { FlowBreaks } from "./driver.js";
 import type { GeneratedBuild } from "./build.js";
 import type { DebugMarks } from "./debug-marks.js";
 
@@ -62,6 +63,8 @@ export interface GeneratedSessionView {
   readonly suspendedAction: BlockInterruption["suspendedAction"];
   /** The scene time the running block started at, or `null` while none runs. */
   readonly suspendedAtMs: number | null;
+  /** How often the flow broke since the session started or was restored (`FlowBreaks`). */
+  readonly flowBreaks: number;
   readonly cameraView: RuntimeCameraViewSnapshot | null;
   readonly queuedBlocks: number;
   readonly debugMode: boolean;
@@ -72,6 +75,7 @@ export interface GeneratedSessionView {
 export function generatedView(
   state: GeneratedState,
   chain: readonly ChainFrame[],
+  flow: FlowBreaks,
 ): GeneratedSessionView {
   return copyPlainData(
     {
@@ -88,6 +92,7 @@ export function generatedView(
       backgroundActions: state.backgroundActions,
       suspendedAction: runningBlock(chain)?.interruption.suspendedAction ?? null,
       suspendedAtMs: runningBlock(chain)?.interruption.startedAtMs ?? null,
+      flowBreaks: flow.count,
       cameraView: state.cameraView,
       queuedBlocks: state.pendingTimerHandlers.length,
       debugMode: state.debugMode,

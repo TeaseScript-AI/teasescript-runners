@@ -115,10 +115,22 @@ Standard keyboard behavior is:
   a message or a link in it, act only on a fresh press, one that began after the interaction or the message appeared
   and is not a held key's repeat, so the Space that skips a message never also answers the button that appears after
   it, and a held Enter never submits the next field. A Space held in the empty composer skips one message after
-  another. A button ignores Enter and Space held down since before focus reached it. A tap or click, likewise,
-  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once the
-  control showed, so no press answers a question the player could not see yet (#7702). From then on it counts at any
-  moment, also while the controls still come in (owner, 2026-12-23, #8027);
+  another. A button ignores Enter and Space held down since before focus reached it;
+- a button that stands there takes a tap or a click at any moment, also while it comes in (owner, 2026-12-23, #8027).
+  The press is for the button it began on and for no other, wherever the buttons have moved when it ends. One that began
+  beside them answers nothing, unless the browser gives the tap to a button nearby, as Safari does, and that button has
+  not moved meanwhile. Neither does one that began before the interaction's controls showed, since nobody means a button
+  they cannot see yet (#7702).
+  A `showButton` whose own time ran out and that the script shows again at once, as at each beat of a metronome, is for
+  the player one button that stays: it does not come in again, and a press on it counts also where its time runs out
+  meanwhile. That holds while it reads the same, or while nothing was said in between, when only a number in its text
+  changes; one without a letter, such as a bare number, is another button at each change. So where a loop shows "Done"
+  for one task after another, a press at the last moment of one counts for the next.
+  Between two beats it also stands while the script waits for a sound to load or a save, which the player does not see; a
+  video that starts ends it. Every other question waits for its own press, also the button of the script's next line and
+  one that a jump (`goto`) leads to, and so does the button itself once another question interrupted it. A press between
+  two beats that such a question follows answers nothing. A press that the engine takes before that counts for the button
+  it began on;
 - Page Up and Page Down scroll the conversation wherever focus is in the session, also in a composer with text, but not
   in the composer's date and time fields, which use them. Home, End, Arrow Up and Arrow Down scroll it where there is
   nothing to edit: with focus on nothing, a button, a link, the conversation or a message, or in the composer's empty
@@ -228,8 +240,9 @@ answer without an image." A request without `allowSkip: true` shows no Skip.
   the same action, and so does a fresh Space in the empty composer or on the conversation, since its button is always
   preselected; other text does not;
 - a primary click on unrelated/blank Playroom space does **not** activate `showButton`;
-- a `showButton` timeout removes the button without a transcript message; the Playroom observes time at the timeout
-  so the button disappears on schedule;
+- a `showButton` timeout adds no transcript message; the Playroom observes time at the timeout, so the button leaves on
+  schedule, unless it stays as
+  [Input growth, focus, and keyboard behavior](#input-growth-focus-and-keyboard-behavior) says;
 - while any mandatory foreground interaction is active, other composer text does not advance ordinary canonical script
   execution. In the deterministic first POC it is an invalid attempt and the same interaction remains active with the
   accepted validation/retry behavior. A future LLM clarification/interpretation layer may consume non-matching text

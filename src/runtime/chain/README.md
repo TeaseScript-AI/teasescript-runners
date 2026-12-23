@@ -472,7 +472,12 @@ and a running block's interruption from it, and `generatedCallStack` reads its f
 button busy; `runnable` holds for a ready or running session, and for a waiting one when a queued block may start
 (`blockMayStart`), and never while a draw is pending. The
 view (`GeneratedSessionView`, `host-operations.ts`) holds `place` for its instruction; `suspendedAtMs` is the running
-block's start.
+block's start. `flowBreaks` counts how often the flow broke: at a `goto` of a label or a file, at an `end` that abandoned
+a block, at the return of a block that asked a question, and at each question of another statement than the last one's: the
+places of the chain's frames tell, so a function's statement is another one for each place that calls it. A host can so
+tell a statement that asks again, as in a loop, from another question, which the events alone do not always show. A fork
+takes the count along; no save holds it, so a restored session counts from 0 again, a block that runs at the restore counts
+as having asked, and a Debug recording's witness leaves the count out (`normalizedPublication`).
 `callStack` gives the active calls outermost first, the bottom root none: each function frame from its caller's `callFunction` at the caller's place `2i` and the plan's definition; a called file's root frame,
 or the one a `goto` in it put in its place, `kind: "file"` with no function, from the
 file `call` at the caller's place `2i`, its span the call's and its return instruction `i + 1`; a block frame as a timer's, a button's or a media block, from its handler's definition, with interruption `"timer"`, `"button"`
