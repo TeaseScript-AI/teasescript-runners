@@ -1851,10 +1851,12 @@ async function check(ctx, list, changes) {
     else if (stores.held === 0 && stores.coming > 0) out(`head stores: none yet; ${coming}`);
     else if (stores.held === 0)
       out(
-        "no head store: the baseline will be filled, not adopted " +
-          (stores.jobs === 0
-            ? `(no job matches ${list.adopt})`
-            : `(none of ${jobs} holds out/head-store/)`),
+        storedReplay(ctx, list, built.tip)
+          ? "head stores: none to adopt: the replayed head's store is complete"
+          : "no head store: the baseline will be filled, not adopted " +
+              (stores.jobs === 0
+                ? `(no job matches ${list.adopt})`
+                : `(none of ${jobs} holds out/head-store/)`),
       );
     else out(`head stores: ${stores.held} of ${jobs}${stores.coming > 0 ? `; ${coming}` : ""}`);
   }
@@ -1940,10 +1942,23 @@ const keepsKey = (compared) => compared.lines.length === 1;
 const movesCode = (compared) => compared.status !== 0;
 
 /**
+ * Whether the store of the head LIST's landing replay ran on is complete already, and of the code of `tip`'s baseline
+ * key: made on GitHub for the replay (`compiler-replay submit --github`), which leaves no job a head store to adopt.
+ * Where spacing and plain comments part the two keys, cleanup carries the store over.
+ */
+function storedReplay(ctx, list, tip) {
+  const replayed = list.changes.at(-1)?.replayed;
+  if (replayed === undefined) return false;
+  const key = baselineComparison(ctx)(replayed, tip);
+  if (key.error !== undefined || movesCode(key)) return false;
+  return sxFill(ctx.env, ["baseline-status", replayed, "--capped"]).status === 0;
+}
+
+/**
  * The refusal of a landing from `main` to `tip` that moves main's baseline key while no job of LIST's "adopt" campaign
  * holds or will write a head store: cleanup cannot adopt one, and a full fill may follow the merge (#5958). None where
- * only spacing and plain comments move it, with `--fill-after`, with no campaign named, or where the key or the queue
- * cannot be read (check names those).
+ * only spacing and plain comments move it, with `--fill-after`, with no campaign named, where the replayed head's store
+ * is there already (`storedReplay`), or where the key or the queue cannot be read (check names those).
  */
 function unadoptable(ctx, list, main, tip) {
   if (ctx.fillAfter || list.adopt === undefined) return undefined;
@@ -1951,6 +1966,7 @@ function unadoptable(ctx, list, main, tip) {
   if (key.error !== undefined || !movesCode(key)) return undefined;
   const stores = headStores(ctx.env, list.adopt);
   if (stores.error !== undefined || stores.held > 0 || stores.coming > 0) return undefined;
+  if (storedReplay(ctx, list, tip)) return undefined;
   return (
     `the landing moves main's baseline key and no job of ${list.adopt} holds or will write a head store: cleanup ` +
     "cannot adopt one, and the landed baseline may need a full fill after the merge. Run the landing replay first " +

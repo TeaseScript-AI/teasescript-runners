@@ -189,6 +189,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         "--baseline",
         "--store",
         "--capped",
+        "--github",
       ],
       [
         "compiler-replay.mjs",

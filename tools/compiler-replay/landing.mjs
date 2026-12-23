@@ -10,9 +10,10 @@
 // the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
 // that is there with other files than the batch's is refused (2) and left as it is. The
 // prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
-// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped` (capped: up to 256, none of
-// copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the rest,
-// `docs/testing/`) under the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
+// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped --github` (capped: up to 256, none
+// of copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the
+// rest, `docs/testing/`; `--github`: the areas on GitHub's runners where `sx-fill` takes them, which it prints) under
+// the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
 // `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
 // that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
@@ -339,6 +340,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
         "--baseline",
         "--store",
         "--capped",
+        "--github",
       ],
     ],
     ...(replay.evidence === null

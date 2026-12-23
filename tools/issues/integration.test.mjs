@@ -2630,6 +2630,31 @@ test("assemble and land refuse a landing that moves the baseline key where no jo
     const adoptable = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
     assert.deepEqual([adoptable.status, adoptable.stderr], [0, ""], JSON.stringify(list));
   }
+  // (or where the store of the head that was replayed is there already, made on GitHub, under the key that lands)
+  jobs([plain]);
+  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho complete\n");
+  chmodSync(placesOf(repo).SX_FILL, 0o755);
+  const unnamed = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
+  assert.deepEqual([unnamed.status, unnamed.stderr.match(refusal) !== null], [2, true]);
+  repo.list.changes.at(-1).replayed = landing.head.sha;
+  const there = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
+  assert.deepEqual([there.status, there.stderr], [0, ""]);
+  // (also where comments alone part the replayed head's key from it: cleanup carries that store over)
+  git(repo.work, "branch", "replay", "move/b");
+  repo.list.changes.at(-1).replayed = commitOn(repo, "replay", {
+    [wrap]: "// a comment\nexport const wrap = 2;\n",
+  });
+  git(repo.checkout, "fetch", "-q", "origin", "replay");
+  const commented = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
+  assert.deepEqual([commented.status, commented.stderr], [0, ""]);
+  // (not where that head's store is incomplete, or its key and the one that lands hold other code)
+  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho incomplete; exit 1\n");
+  const unfinished = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
+  assert.deepEqual([unfinished.status, unfinished.stderr.match(refusal) !== null], [2, true]);
+  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho complete\n");
+  repo.list.changes.at(-1).replayed = git(repo.bare, "rev-parse", "main");
+  const another = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
+  assert.deepEqual([another.status, another.stderr.match(refusal) !== null], [2, true]);
   const misplaced = await integration(repo, forge, ["check", "LIST", "--fill-after"]);
   assert.equal(misplaced.status, 2);
   assert.match(misplaced.stderr, /^--fill-after goes with assemble and land$/mu);

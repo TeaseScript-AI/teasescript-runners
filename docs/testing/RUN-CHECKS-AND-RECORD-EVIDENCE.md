@@ -222,7 +222,7 @@ fill a full store of the base for it, unless `--fill` asks for that (#7764). The
 `evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
 them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
 replay against the store
-(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
+(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped --github`) run
 capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by
 generator, size and check (#7282: 17 `copies` generators at 256, and `landing-chain-narrow-read-work`'s stops at 64
