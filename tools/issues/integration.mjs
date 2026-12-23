@@ -10,6 +10,7 @@ import {
   listAt,
   mayChangePictures,
   screensLine,
+  touchesApproved,
 } from "../player-pictures/approved.mjs";
 import {
   compareRun,
@@ -152,11 +153,13 @@ check     before the approval, writing nothing; a change may list no "approval" 
           comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
           one above it), whether the landing replay on "replayed" stands for it
           (tools/same-code.mjs --baseline, run each time on the commit built from main's tip then; a replay to run
-          again fails the item), where the commit changes a row of tools/player-pictures/approved/, a comment or
-          review on its pull request with a line "Screens: small, pairs after landing at <head>", the
-          coordinator's, or "Owner decision: screens approved at <head>", <head> its head's SHA or a prefix of 8
-          hex digits or more (#7503; the tool checks that a line is there, not which one fits; a missing one fails
-          the item), check-changed --quick's checks against
+          again fails the item), where the commit changes or removes a row of tools/player-pictures/approved/, a
+          comment or review on its pull request with a line "Owner decision: screens approved at <head>", which any
+          change of an approved screen needs, however small, or the coordinator's "Screens: visibly broken on main,
+          repaired at <head>", for a repair of only what anybody who looks sees is broken (docs/ui/PLAYROOM-UI.md,
+          owner 2026-12-23), <head> its head's SHA or a prefix of 8 hex digits or more (#7503; the tool checks that a
+          line is there, not which one fits; a missing one fails the item; a commit that only adds rows needs none,
+          and land records its pictures for the owner to see), check-changed --quick's checks against
           the commit below it, as queue jobs (SX_JOB, default sx-job; owner landing-check, campaign landing-<branch>)
           submitted together and waited for once, named on standard error, with the pictures' job below, up to M
           minutes (--wait, by default ${QUICK_MINUTES}, at most ${BUDGET_MINUTES}; an earlier check's job of the same
@@ -697,16 +700,18 @@ const oneLineOf = (text) => {
 
 /**
  * The screens of a landing (#7503; `commits` on `main`, in order), as USAGE's check describes them; with `submit`,
- * missing pictures are asked of the queue. `lines` and `kinds` (where its rows change) go per change; `job` takes
- * missing pictures, `coming` is the refusal that says only that, `parted` that of the pictures there that differ.
+ * missing pictures are asked of the queue. `lines` and `reports` (where its rows change and it may land: `{ text,
+ * unseen }`, what its pull request is told, and whether the owner sees it only then) go per change; `job` takes missing
+ * pictures, `coming` is the refusal that says only that, `parted` that of the pictures there that differ.
  */
 async function screensOf(ctx, list, changes, commits, main, submit) {
   const git = (args, input) => ctx.git(args, {}, input);
   const tip = commits.at(-1);
   const refusals = [];
   const lines = [];
-  const kinds = [];
-  const rows = commits.map((sha) => changedRows(listAt(git, `${sha}^`), listAt(git, sha)));
+  const reports = [];
+  const before = commits.map((sha) => listAt(git, `${sha}^`));
+  const rows = commits.map((sha, index) => changedRows(before[index], listAt(git, sha)));
   const touched = commits.map(
     (sha, index) =>
       rows[index].length > 0 ||
@@ -723,7 +728,7 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       lines: changes.map(() => `screens: ${why}`),
       landing: `screens: ${why}`,
       refusals,
-      kinds,
+      reports,
     };
   }
   const inputs = inputKey(git, tip);
@@ -780,10 +785,25 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
   for (const [index, change] of changes.entries()) {
     if (rows[index].length === 0) {
       lines.push("screens: no approved row changes");
-      kinds.push(undefined);
+      reports.push(undefined);
       continue;
     }
-    const changed = `${count(rows[index].length, "approved picture")} change (${rows[index].join(", ")})`;
+    const altered = touchesApproved(rows[index], before[index], before[0]);
+    const added = count(rows[index].length - altered.length, "new picture");
+    if (altered.length === 0) {
+      lines.push(
+        `screens: ${added}, no approved one changed: a new design needs the owner's look at its prototype, which this ` +
+          "does not check",
+      );
+      reports.push({
+        text: `Screens: ${added}, no approved one changed; the owner sees them now`,
+        unseen: true,
+      });
+      continue;
+    }
+    const changed =
+      `${count(altered.length, "approved picture")} change (${altered.join(", ")})` +
+      (altered.length === rows[index].length ? "" : `, ${added}`);
     // (a Forgejo issue's comments come in one reply, as sinceOrder reads them)
     const comments = await forgeRequest(
       ctx.forge,
@@ -799,25 +819,39 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       true,
     );
     const found = new Set(items.map((item) => screensLine(item.body, change.head)));
-    const kind = found.has("owner") ? "owner" : found.has("small") ? "small" : undefined;
-    kinds.push(kind);
-    if (kind === undefined) {
+    if (found.has("owner")) {
+      lines.push(`screens: ${changed}; the owner approved them`);
+      reports.push({
+        text: "Screens: its approved pictures changed (approved by the owner)",
+        unseen: false,
+      });
+    } else if (found.has("repair")) {
+      const broken = "a visible break on main, repaired: the pairs go to the owner";
+      lines.push(`screens: ${changed}; ${broken} after landing`);
+      reports.push({
+        text: `Screens: its approved pictures changed (${broken} now)`,
+        unseen: true,
+      });
+    } else {
+      const old = items.some((item) => /^[*_\s]*Screens: small\b/imu.test(item.body ?? ""));
       const why =
-        `${changed}; it lands once ${change.key} carries "Screens: small, pairs after landing at ` +
-        `${change.head}" (the coordinator's) or "Owner decision: screens approved at ${change.head}"`;
+        `${changed}; it lands once ${change.key} carries the line that fits. ` +
+        `"Owner decision: screens approved at ${change.head}": the owner saw this change of an approved screen, ` +
+        `which even a small touch needs before it lands. ` +
+        `"Screens: visibly broken on main, repaired at ${change.head}", the coordinator's: main's screen is broken ` +
+        `for anybody who looks, and the change repairs only that.` +
+        (old ? ` Its line "Screens: small, …" no longer counts (owner, 2026-12-23).` : "");
       refusals.push(`${change.key}: ${why}`);
       lines.push(`screens: ${why}`);
-    } else
-      lines.push(
-        `screens: ${changed}; ${kind === "owner" ? "the owner approved them" : "small: their pairs go to the owner after landing"}`,
-      );
+      reports.push(undefined);
+    }
   }
   const landing =
     result !== undefined
       ? `screens of what lands: ${reviewed === undefined ? "pictured" : `the pictures of ${reviewed.key}'s review at ${short(reviewed.head)}, taken`} ` +
         `by queue job ${result.job}, against main ${short(main)}: ${page}`
       : "screens of what lands: none taken";
-  return { lines, landing, refusals, kinds, page, job, coming, parted };
+  return { lines, landing, refusals, reports, page, job, coming, parted };
 }
 
 /**
@@ -1459,18 +1493,16 @@ async function land(ctx, list, changes, holder, by) {
   if (screens.refusals.length > 0) return { refusals: screens.refusals };
   const { page } = screens;
   const included = changes.map((change, index) => {
-    const kind = screens.kinds[index];
+    const shown = screens.reports[index];
     const reports = [
       change.overLimit ? overLimitReport(change.overLimit) : undefined,
-      kind === undefined
-        ? undefined
-        : `Screens: its approved pictures changed (${kind === "owner" ? "approved by the owner" : "small: the pairs go to the owner now"}): ${page}`,
+      shown === undefined ? undefined : `${shown.text}: ${page}`,
     ].filter((report) => report !== undefined);
     return {
       pull: change.pull,
       sha: chain.commits[index],
       report: reports.length === 0 ? undefined : reports.join("\n\n"),
-      ...(kind === "small" ? { page } : {}),
+      ...(shown?.unseen ? { page } : {}),
     };
   });
   const turn = turnScript(ctx.env);
@@ -1496,15 +1528,15 @@ async function land(ctx, list, changes, holder, by) {
   ctx.out.write(`#${number} merged at ${head}\n`);
   // After the merge each step runs on; what failed is reported and left to the caller.
   const failed = [];
-  // (the pairs a small change lands without the owner's look, for the tooling coordinator's hourly check to pass on)
-  const small = included.filter((each) => each.page !== undefined);
-  if (small.length > 0)
+  // (the pictures that land without the owner's look, for the tooling coordinator's hourly check to pass on)
+  const unseen = included.filter((each) => each.page !== undefined);
+  if (unseen.length > 0)
     try {
       const at = new Date().toISOString();
       const address = (pull) => `${repositoryUrl(ctx.forge)}/pulls/${pull}`;
       recordLanded(
         ctx.screens,
-        small.map(({ pull, sha, page }) => ({
+        unseen.map(({ pull, sha, page }) => ({
           at,
           pull,
           address: address(pull),
@@ -1513,10 +1545,12 @@ async function land(ctx, list, changes, holder, by) {
         })),
       );
       ctx.out.write(
-        `screens: the pairs of ${count(small.length, "small change")} recorded for the owner\n`,
+        `screens: the pictures of ${count(unseen.length, "change")} recorded for the owner\n`,
       );
     } catch (error) {
-      failed.push(`recording the small changes' pairs in ${ctx.screens.folder}: ${error.message}`);
+      failed.push(
+        `recording the pictures for the owner in ${ctx.screens.folder}: ${error.message}`,
+      );
     }
   for (const { pull, sha, report } of included)
     try {

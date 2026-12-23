@@ -98,7 +98,7 @@ ${parts.join("\n")}
 `;
 }
 
-/** The store's index: the pair pages of small changes that landed (`{ at, pull, address, commit, page }`), as given. */
+/** The store's index: the pair pages that landed before the owner saw them (`{ at, pull, address, commit, page }`). */
 export function landedPage(rows) {
   const items = rows.map(
     ({ at, pull, address, commit, page }) =>
@@ -107,8 +107,8 @@ export function landedPage(rows) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Landed screen changes</title><style>${STYLE}</style></head>
-<body><h1>Small screen changes that landed, newest first</h1>
-<p class="facts">Each landed before the owner saw it; its page shows the approved pictures and the new ones.</p>
+<body><h1>Screen changes that landed before the owner saw them, newest first</h1>
+<p class="facts">Each page shows the approved pictures and the new ones.</p>
 ${items.length === 0 ? "<p>None yet.</p>" : `<ul>\n${items.join("\n")}\n</ul>`}
 </body></html>
 `;

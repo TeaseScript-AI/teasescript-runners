@@ -63,6 +63,8 @@ if (command === "submit") {
     checkouts: { "": value("--checkout") },
     patch_from_commit: { "": value("--patch-from-commit") },
     command: rest.slice(rest.indexOf("--") + 1),
+    // (as the real queue, until the job has ended)
+    result_dir: null,
   }));
   if (env.QUEUE_NEVER || takesPictures(id)) write(id, { state: "pending" });
   else if (env.QUEUE_RUNNING) write(id, { state: "running" });
@@ -1195,21 +1197,25 @@ const grey = (value) => {
 
 /**
  * A list whose #102 changes the Playroom (`player/x.css`), main's approved set one state with grey 10 at the phone size;
- * `recorded`, the grey #102 records for it, if any. `pictured(value)` keeps a whole set of pictures of what the list
- * lands, that state's picture a grey (null: not pictured), as a result in the store with main's picture, before the
- * assembly with `before`; `line(repo)`, a comment on #102 there before it (700).
+ * #102 records the greys `recorded` for it and `added` for a new state. `pictured(value)` keeps what the list lands as
+ * a whole set in the store, the first state's picture a grey (null: not pictured), before the assembly with `before`;
+ * `line(repo)`: a comment on #102 there before it (700).
  */
-async function screened({ recorded, before, line } = {}) {
+async function screened({ recorded, added, before, line } = {}) {
   let pictured;
+  const row = (value) => `360x667\t${grey(value).hash}\thttp://forge.test/owner/repo/pulls/102\n`;
   const landed = await landable(
     {
       start: { "player/x.css": "x\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
       second: "player/x.css",
       extra:
-        recorded === undefined
+        recorded === undefined && added === undefined
           ? undefined
           : {
-              [SCREEN]: `360x667\t${grey(recorded).hash}\thttp://forge.test/owner/repo/pulls/102\n`,
+              ...(recorded === undefined ? {} : { [SCREEN]: row(recorded) }),
+              ...(added === undefined
+                ? {}
+                : { [SCREEN.replace("start-page", "new-page")]: row(added) }),
             },
     },
     (repo) => {
@@ -1223,7 +1229,7 @@ async function screened({ recorded, before, line } = {}) {
         const folder = join(repo.root, "screens");
         mkdirSync(join(folder, "results"), { recursive: true });
         mkdirSync(join(folder, "pictures"), { recursive: true });
-        for (const kept of value === null ? [10] : [10, value])
+        for (const kept of [10, value ?? 10, added ?? 10])
           writeFileSync(join(folder, "pictures", `${grey(kept).hash}.png`), grey(kept).bytes);
         writeFileSync(
           join(folder, "results", `${inputs}.json`),
@@ -1233,7 +1239,10 @@ async function screened({ recorded, before, line } = {}) {
             // (a reused run, compared with an earlier main: #102's head, whose set may already hold the new picture)
             main: repo.b,
             page: "http://pictures.test/runs/job1/",
-            pictures: { "start-page-360x667": value === null ? null : grey(value).hash },
+            pictures: {
+              "start-page-360x667": value === null ? null : grey(value).hash,
+              ...(added === undefined ? {} : { "new-page-360x667": grey(added).hash }),
+            },
             missing: [],
           }),
         );
@@ -1271,30 +1280,34 @@ test("a change that may alter a picture lands only once what lands is pictured, 
   });
 });
 
-test("a change to approved screens lands only once its pull request carries a line naming its head, and the landing names the page and records a small one's pairs once", async () => {
+test("a change to approved screens lands only once its pull request carries a line naming its head, no longer the one for a small change, and the landing names the page and records a repair's pairs once", async () => {
   const { repo, forge, env, listFile } = await screened({
     recorded: 20,
     before: 20,
-    line: (repo) => `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`,
+    line: (repo) => `Screens: visibly broken on main, repaired at ${repo.b.slice(0, 12)}`,
   });
   const line = forge.state.comments.find((comment) => comment.id === 700);
   // a line naming an earlier head is none
-  line.body = `Screens: small, pairs after landing at ${repo.bFirst}`;
+  line.body = `Screens: visibly broken on main, repaired at ${repo.bFirst}`;
   const check = await integration(repo, forge, ["check", listFile], env);
   assert.equal(check.status, 2, check.stdout);
   assert.match(
     blockOf(check.stdout, "#102"),
-    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries "Screens: small, pairs after landing at \w{40}" \(the coordinator's\) or "Owner decision: screens approved at \w{40}"$/mu,
+    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries the line that fits\. "Owner decision: screens approved at \w{40}": .* "Screens: visibly broken on main, repaired at \w{40}", the coordinator's: .* repairs only that\.$/mu,
   );
   assert.match(blockOf(check.stdout, "#101"), /^ {2}screens: no approved row changes$/mu);
   assert.match(
     check.stdout,
     /^screens of what lands: pictured by queue job job1, against main \w+: http:\/\/pictures\.test\/pairs\/\w{32}\/$/mu,
   );
+  line.body = `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`;
   const refused = await integration(repo, forge, LAND(listFile), env);
   assert.equal(refused.status, 2, refused.stderr);
-  assert.match(refused.stderr, /^#102: 1 approved picture change/mu);
-  line.body = `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`;
+  assert.match(
+    refused.stderr,
+    /^#102: 1 approved picture change.* Its line "Screens: small, …" no longer counts \(owner, 2026-12-23\)\.$/mu,
+  );
+  line.body = `Screens: visibly broken on main, repaired at ${repo.b.slice(0, 12)}`;
   // the page the owner gets shows main's approved picture beside what lands: refused while the store lacks it, landed
   // once it is kept again
   const mainPicture = join(repo.root, "screens", "pictures", `${grey(10).hash}.png`);
@@ -1311,7 +1324,7 @@ test("a change to approved screens lands only once its pull request carries a li
     (write) => write.path === "/issues/102/comments" && write.method === "POST",
   );
   const [, page] =
-    /^Landed in #103 as \w+\n\nScreens: its approved pictures changed \(small: the pairs go to the owner now\): http:\/\/pictures\.test\/(pairs\/\w{32})\/$/u.exec(
+    /^Landed in #103 as \w+\n\nScreens: its approved pictures changed \(a visible break on main, repaired: the pairs go to the owner now\): http:\/\/pictures\.test\/(pairs\/\w{32})\/$/u.exec(
       landed.body.body,
     ) ?? [];
   assert.ok(page, landed.body.body);
@@ -1326,11 +1339,43 @@ test("a change to approved screens lands only once its pull request carries a li
   assert.match(
     pairs,
     new RegExp(
-      `^\\S+Z #102 landed as \\w{40}, small: its pairs http://pictures\\.test/${page}/$`,
+      `^\\S+Z #102 landed as \\w{40} before the owner saw it: its pairs http://pictures\\.test/${page}/$`,
       "u",
     ),
   );
   assert.deepEqual(landedSince(store, stamp), []);
+});
+
+test("a change that only adds pictures lands without a line, recorded for the owner; one that alters an approved picture too needs the line", async () => {
+  const { repo, forge, env, listFile } = await screened({ added: 30, before: 10 });
+  const check = await integration(repo, forge, ["check", listFile], env);
+  assert.match(
+    blockOf(check.stdout, "#102"),
+    /^ {2}screens: 1 new picture, no approved one changed: a new design needs the owner's look at its prototype, which this does not check$/mu,
+  );
+  const result = await integration(repo, forge, LAND(listFile), env);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const said = forge.state.writes.find((write) => write.path === "/issues/102/comments");
+  assert.match(
+    said.body.body,
+    /\n\nScreens: 1 new picture, no approved one changed; the owner sees them now: http:\/\/pictures\.test\/pairs\/\w{32}\/$/u,
+  );
+  const store = { folder: join(repo.root, "screens") };
+  assert.equal(landedSince(store, join(repo.root, "stamp")).length, 1);
+
+  const both = await screened({
+    recorded: 20,
+    added: 30,
+    before: 20,
+    line: (repo) => `Screens: visibly broken on main, repaired at ${repo.b}`,
+  });
+  both.forge.state.comments.find((comment) => comment.id === 700).body = "Read.";
+  const refused = await integration(both.repo, both.forge, LAND(both.listFile), both.env);
+  assert.equal(refused.status, 2, refused.stderr);
+  assert.match(
+    refused.stderr,
+    /^#102: 1 approved picture change \(start-page-360x667\), 1 new picture; it lands once #102 carries the line/mu,
+  );
 });
 
 /** A folder a pictures job leaves as its out/: the one state's picture, main's approved one, with this `outcome`. */
