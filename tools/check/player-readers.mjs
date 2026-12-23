@@ -486,6 +486,12 @@ const SITES = [
     ],
   ],
   [
+    "tests/runtime/chain/held-rows.test.ts",
+    false,
+    "the expected plays' rows under tests/runtime/",
+    ['globSync("tests/runtime/*/expected/*.json")'],
+  ],
+  [
     "tests/runtime/chain/session.test.ts",
     false,
     "tests/helpers/generated-waiting/modules/",

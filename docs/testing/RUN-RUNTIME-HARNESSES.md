@@ -11,6 +11,9 @@ give; the comparison with the interpreter was retired (#1695). [The folder's REA
 gives how a play presses buttons and samples due work, and the known holes.
 An expected file may key a frozen row by its test's title (`tests/runtime/entries/expected/paced-say.json`), so a
 renamed title renames that key too.
+A record run keeps the rows of a held test. `tests/runtime/chain/held-rows.test.ts` plays each of them on its own, from
+its source, so that one a change leaves behind fails the suite: renew that row by hand. It does not see a row that the
+compiler refuses, nor the tests it names, whose plays take more than the source.
 
 ## Implemented Phase 1 deterministic property harness
 
