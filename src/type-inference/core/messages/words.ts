@@ -242,12 +242,13 @@ export function argumentFixOf(
   text: string,
 ): string {
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
-  const { takes } = rule;
+  const { takes, parameter } = rule;
   if (kind === undefined) return "";
   if (takes === "list" || takes === "collection")
     return kind === "range" || (kind === "set" && takes === "list") ? ` ${listCopyFix(text)}` : "";
+  if (parameter === null || takes === "dict" || takes === "object") return "";
   return argumentFix(
-    { name: rule.parameter, kind: takes === "integer" ? "count" : takes },
+    { name: parameter, kind: takes === "integer" ? "count" : takes },
     kind === "string" || kind === "integer" || kind === "number" || kind === "boolean"
       ? kind
       : null,
@@ -348,7 +349,7 @@ export function operandRule(rule: OperandRuled, text: string): string {
         ? "A 'for' loop with a key and a value goes through a dict"
         : FOR_SOURCE_RULE;
     case "argument":
-      return `${rule.callee}() needs ${described(rule.domain)} for '${rule.parameter}'`;
+      return `${rule.callee}() needs ${described(rule.domain)}${rule.parameter === null ? "" : ` for '${rule.parameter}'`}`;
     case "elements":
       return ELEMENT_RULES[rule.callee].rule;
     case "choice":

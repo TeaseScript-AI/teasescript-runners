@@ -440,6 +440,15 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
         "text.",
     ],
   ],
+  // C13's list, dict or line of a built-in function (#6431): its parameter only where the name says more than the kind
+  [
+    'let xs: integer[]? = null\nsay "${average(xs)}"\nexit\n',
+    ["E TSV043 'xs': average() needs a list, but 'xs' is null."],
+  ],
+  [
+    'let line: object? = null\nsay "${predict(line, 5)}"\nexit\n',
+    ["E TSV043 'line': predict() needs an object for 'line', but 'line' is null."],
+  ],
   // C13's iterable
   [
     "for x in 1 { }\nexit\n",

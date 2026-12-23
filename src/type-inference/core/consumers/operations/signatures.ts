@@ -1,5 +1,10 @@
 import { dictMethod } from "../../../../dict-operations.js";
 import { listMethod, type ListParameterKind } from "../../../../list-methods.js";
+import {
+  isListFunction,
+  LIST_FUNCTION_CONTRACTS,
+  type ListFunction,
+} from "../../../../list-function-rules.js";
 import { isTextMethod, TEXT_METHODS, type TextParameterKind } from "../../../../text-operations.js";
 import {
   orderedFamily,
@@ -12,6 +17,8 @@ import { isExternal, isOpaque, requiredKind } from "../../admission.js";
 import type { Consumers } from "../../consumers.js";
 import { REFERENCE } from "../../contract.js";
 import { labelBelow } from "../../contract/labels.js";
+import { kindedCallOf } from "../../contract/operations.js";
+import { weightedOrLineOf } from "../../contract/weighted-line-results.js";
 import { keptParts, keptSteps, READ_DEPTH_LIMIT } from "../../budget.js";
 import type { FlowNode } from "../../flow-graph.js";
 import { type Item, type ItemTag } from "../../items.js";
@@ -20,11 +27,20 @@ import { propertyNames } from "../../property-names.js";
 import { offendingKinds, type DiagnosticRule } from "../../result.js";
 import { error } from "../reports/diagnostics.js";
 import { hasMethod } from "../kinds.js";
-import { domainItems, keyLabel, ownSpan, quietKinds, receiverKinds, shownLabel } from "../names.js";
+import {
+  domainItems,
+  keyLabel,
+  kindsOf,
+  ownSpan,
+  quietKinds,
+  receiverKinds,
+  shownLabel,
+} from "../names.js";
 import { consume } from "./operands.js";
 import { obligation, warning } from "../reports/warnings.js";
 
-// A built-in method's arguments and the elements it reads, against what its signature takes.
+// A built-in method's arguments and the elements it reads, and the list, dict or line a built-in function reads, against
+// what its signature takes.
 
 type Takes = Extract<DiagnosticRule, { rule: "argument" }>["takes"];
 
@@ -59,6 +75,15 @@ const KINDS: Readonly<Record<Takes, readonly ValueKind[]>> = {
   integer: ["integer"],
   list: ["list"],
   collection: ["list", "set"],
+  dict: ["dict"],
+  object: ["object"],
+};
+
+/** What a list function's first argument is, by what its contract takes (`ListFunction`). */
+const SOURCE_TAKES: Readonly<Record<ListFunction["takes"], Takes>> = {
+  values: "list",
+  points: "list",
+  line: "object",
 };
 
 /** The kinds whose methods' contracts type their arguments: text, lists, sets and dicts. */
@@ -136,6 +161,50 @@ export function methodArguments(
       rule,
       whole: taking.every(([, each]) => each === "integer"),
     });
+  });
+}
+
+/**
+ * What a list function of one list, or `randomWeighted`, takes first, with the parameter's name where it says more than
+ * the kind does (`predict`'s line); `null` for any other operation.
+ */
+function sourceOf(
+  walk: Consumers,
+  c: Extract<ValueConstraint, { kind: "operation" }>,
+): { readonly name: string; readonly takes: Takes; readonly parameter: string | null } | null {
+  const { program } = walk.pass;
+  const chosen = weightedOrLineOf(c, program);
+  if (chosen?.name === "randomWeighted")
+    return { name: chosen.name, takes: chosen.weighted ? "list" : "dict", parameter: null };
+  const kinded = kindedCallOf(c, program);
+  const name = chosen?.name ?? (kinded === null || kinded.compared === null ? null : kinded.name);
+  if (name === null || !isListFunction(name)) return null;
+  const contract: ListFunction = LIST_FUNCTION_CONTRACTS[name];
+  const takes = SOURCE_TAKES[contract.takes];
+  const parameter = contract.parameters[0]!;
+  return { name, takes, parameter: parameter === takes ? null : parameter };
+}
+
+/**
+ * The list, dict or line a built-in function reads (`sourceOf`), where it may be `null` (V30 §13, §16; #6431). An
+ * argument of another wrong kind stays the run's to refuse.
+ */
+export function listSource(
+  walk: Consumers,
+  c: Extract<ValueConstraint, { kind: "operation" }>,
+  node: FlowNode,
+): void {
+  const read = sourceOf(walk, c);
+  const source = c.arguments[0];
+  if (read === null || source === undefined) return;
+  if (!kindsOf(walk, source, node).some((item) => item.tag === "null")) return;
+  const { name, takes, parameter } = read;
+  const domain = KINDS[takes];
+  consume(walk, source, node, c.site, {
+    need: new Set(domain),
+    against: domain,
+    what: `the first argument of ${name}`,
+    rule: { rule: "argument", callee: name, parameter, domain, takes },
   });
 }
 
