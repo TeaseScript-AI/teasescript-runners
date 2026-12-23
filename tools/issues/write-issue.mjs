@@ -18,13 +18,18 @@ const MAX_ATTACHMENTS = 10;
 // A comment's place for an attachment's address: "](attach:NAME)", a Markdown link's or picture's target; text that
 // only quotes "(attach:NAME)" is no place.
 const ATTACH_PLACE = /\]\(attach:([^()\s]+)\)/gu;
+// A checklist's box: a list item's marker, its brackets with the mark, and its text.
+const BOX = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]\s+([^\r\n]*)/u;
+const ITEM = /^\s*(?:[-*+]|\d+[.)])\s/u;
+const FENCE = /^\s*(`{3,}|~{3,})(.*)/u;
 
 // The one way an agent comments on, replaces the body of, labels, closes or reopens an issue or pull request, attaches
 // files to one (a screen's picture, uploaded to the forge's attachments of that issue or pull request and shown from
 // there), and retitles an issue, never a pull request (docs/DEVELOPMENT-WORKFLOW.md#issue-sizing).
 const USAGE = `usage:
   node tools/issues/write-issue.mjs '#N' [--title TITLE] [--comment-file FILE|-]
-    [--body-file FILE|-] [--add-label NAME]... [--remove-label NAME]... [--attach FILE]...
+    [--body-file FILE|- | [--tick TEXT]... [--untick TEXT]...]
+    [--add-label NAME]... [--remove-label NAME]... [--attach FILE]...
     [--close [--reason TEXT] | --reopen] [--dry-run]
 
 #N              the issue or pull request, as "#N" (quoted, or the shell reads a comment) or "N"
@@ -32,6 +37,10 @@ const USAGE = `usage:
                 title goes through pull-request.mjs edit
 --comment-file  a comment to add, "-" for standard input
 --body-file     the new body, replacing the whole old one, "-" for standard input
+--tick          tick the box of the body's checklist whose line holds TEXT, or whose whole text is TEXT, and leave
+                the rest of the body as it is; refused, naming the boxes, where none or more than one does, or it is
+                ticked already; repeatable
+--untick        the same, taking the tick off
 --add-label     a forge label to put on it, by name, refused where it carries it already or would then carry two
                 area labels; repeatable
 --remove-label  a label to take off it, by name, refused where it does not carry it; repeatable; removals are
@@ -62,6 +71,8 @@ const OPTIONS = {
   title: { type: "string" },
   "comment-file": { type: "string" },
   "body-file": { type: "string" },
+  tick: { type: "string", multiple: true, default: [] },
+  untick: { type: "string", multiple: true, default: [] },
   "add-label": { type: "string", multiple: true, default: [] },
   "remove-label": { type: "string", multiple: true, default: [] },
   attach: { type: "string", multiple: true, default: [] },
@@ -71,6 +82,68 @@ const OPTIONS = {
   "dry-run": { type: "boolean", default: false },
   help: { type: "boolean", default: false },
 };
+
+/**
+ * The boxes of the checklists in `lines`, each `{ index, at, ticked, text }`, `at` its mark's column. A box in a code
+ * block is none: a fenced one, or a line indented by four or more where no list is open.
+ */
+function boxesOf(lines) {
+  const boxes = [];
+  let fence;
+  let list = false;
+  for (const [index, line] of lines.entries()) {
+    const [, mark, rest] = FENCE.exec(line) ?? [];
+    if (fence !== undefined) {
+      if (mark?.startsWith(fence) && rest.trim() === "") fence = undefined;
+      continue;
+    }
+    if (mark !== undefined) {
+      fence = mark;
+      continue;
+    }
+    const indented = /^(?: {4}| {0,3}\t)/u.test(line);
+    if (ITEM.test(line) && (list || !indented)) list = true;
+    else if (/^\S/u.test(line)) list = false;
+    const [, before, tick, text] = (list && BOX.exec(line)) || [];
+    if (text !== undefined)
+      boxes.push({ index, at: before.length, ticked: tick !== " ", text: text.trim() });
+  }
+  return boxes;
+}
+
+/**
+ * `body` with the box each of `marks` (`{ text, ticked }`) names ticked or not, as USAGE says; or `refusals`, one per
+ * mark that names no box, several, one another mark names, or one that stands so already.
+ */
+function marked(body, marks) {
+  // (each line with its own end)
+  const lines = body.split(/(?<=\n|\r(?!\n))/u);
+  const boxes = boxesOf(lines);
+  const list = (some) => some.map((box) => `\n  [${box.ticked ? "x" : " "}] ${box.text}`).join("");
+  const refusals = [];
+  const taken = new Set();
+  for (const { text, ticked } of marks) {
+    const wanted = text.trim();
+    const whole = boxes.filter((box) => box.text === wanted);
+    const found = whole.length > 0 ? whole : boxes.filter((box) => box.text.includes(wanted));
+    const [box] = found;
+    const refuse = (why) => refusals.push(`${ticked ? "--tick" : "--untick"} "${wanted}": ${why}`);
+    if (wanted === "") refuse("give text of the box's line");
+    else if (boxes.length === 0) refuse("the body has no box");
+    else if (box === undefined) refuse(`no box holds that text; the boxes:${list(boxes)}`);
+    else if (found.length > 1)
+      refuse(`${found.length} boxes hold that text; give more of one:${list(found)}`);
+    else if (taken.has(box)) refuse(`another mark names that box too:${list(found)}`);
+    else if (box.ticked === ticked)
+      refuse(`that box is ${ticked ? "ticked" : "not ticked"} already`);
+    else {
+      taken.add(box);
+      const line = lines[box.index];
+      lines[box.index] = line.slice(0, box.at) + (ticked ? "x" : " ") + line.slice(box.at + 1);
+    }
+  }
+  return { body: lines.join(""), refusals };
+}
 
 /**
  * Runs the tool; returns its exit status. `readText(path)` reads a text file ("-": standard input), `readBytes(path)` a
@@ -108,10 +181,15 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
   const title = values.title?.trim();
   const adds = [...new Set(values["add-label"])];
   const removes = [...new Set(values["remove-label"])];
+  const marks = [
+    ...values.tick.map((text) => ({ text, ticked: true })),
+    ...values.untick.map((text) => ({ text, ticked: false })),
+  ];
   if (
     title === undefined &&
     commentFile === undefined &&
     bodyFile === undefined &&
+    marks.length === 0 &&
     adds.length === 0 &&
     removes.length === 0 &&
     values.attach.length === 0 &&
@@ -119,8 +197,11 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
     !values.reopen
   )
     refusals.push(
-      "no action: give --title, --comment-file, --body-file, --add-label, --remove-label, --attach, --close or --reopen",
+      "no action: give --title, --comment-file, --body-file, --tick, --untick, --add-label, --remove-label, --attach, " +
+        "--close or --reopen",
     );
+  if (bodyFile !== undefined && marks.length > 0)
+    refusals.push("--body-file replaces the whole body: tick its boxes in the file");
   if (values.title !== undefined)
     refusals.push(...titleRefusals(values.title).map((why) => `--title: ${why}`));
   for (const name of adds.filter((each) => removes.includes(each)))
@@ -261,6 +342,11 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
       stderr.write(`${labelRefusals.join("\n")}\n`);
       return 2;
     }
+    const ticked = marks.length === 0 ? undefined : marked(item.body ?? "", marks);
+    if (ticked?.refusals.length > 0) {
+      stderr.write(`${ticked.refusals.join("\n")}\n`);
+      return 2;
+    }
     // A pull request's body and state change through Forgejo's pull-request endpoint.
     const edit = `/${pull ? "pulls" : "issues"}/${number}`;
     const shownText = (text) => `:\n${text.endsWith("\n") ? text : `${text}\n`}`;
@@ -283,6 +369,18 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readT
         () => "body replaced",
         shownText(texts["body-file"]),
       ]);
+    if (ticked !== undefined) {
+      const said = marks.map(
+        (mark) => `${mark.ticked ? "ticked" : "unticked"} "${mark.text.trim()}"`,
+      );
+      writes.push([
+        "PATCH",
+        edit,
+        { body: ticked.body },
+        () => said.join(", "),
+        `: ${said.join(", ")}\n`,
+      ]);
+    }
     // (a pull request's labels too go through the issue's endpoint; removals first, so that a failed write leaves no
     // second area label)
     for (const name of removes)

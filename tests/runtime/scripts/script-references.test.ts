@@ -270,7 +270,7 @@ test("a script(...) with literal text is checked like a file target, and a compu
   assert.deepEqual(check('let next = script("/rooms/hall.tease")\nexit'), [
     [
       "TSV057",
-      "'/rooms/hall.tease' is not a package file path: the path has an empty folder name. Separate folders with a single '/'. Did you mean the file 'rooms/hall.tease'?",
+      "'/rooms/hall.tease' is not a package file path: the path has an empty folder name. Separate folders with a single '/'.",
     ],
   ]);
   assert.deepEqual(check('let next = script("rooms/*.tease")\nexit'), [

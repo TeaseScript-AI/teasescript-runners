@@ -530,7 +530,11 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     it is on `main` (owner, 2026-12-22); which one, and when, is `sx-fill`'s to say.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
-  - Each area and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is
+  - Area jobs that only compare two stores (`--computed`, and `--github` where GitHub makes the store) take several shards
+    each, in at most 8 jobs (`tools/compiler-replay/bundles.mjs`), a landing's as light jobs. `collect`, `landing-read`
+    and `rerun-shard` go by the shard all the same: its id is `<job>/<shard>`, its results are in that job's
+    `out/shards/<shard>/`, and its rerun is a job of its own.
+  - Each area shard and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is
     `tools/compiler-replay/facts.mjs`'s header.
 - **`collect <prefix> --owner <owner> [--results <folder>] [--json <file>] [--replace <job>=<job>]... [--full-sizes]`:**
   the campaigns' results.

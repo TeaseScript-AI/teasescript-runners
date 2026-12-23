@@ -31,11 +31,25 @@ test("where the route refuses a value alone in a context, it refuses the command
     }
   };
   let refused = 0;
+  // (the positions share their sampled values: a source of a value alone is compiled once in each mode)
+  const alones = new Map<string, string | null>();
+  const refusalAlone = (
+    row: Sample["row"],
+    source: string,
+    mode: (typeof HELD_MODES)[number],
+  ): string | null => {
+    const key = `${mode.name} ${JSON.stringify(filesOf(row, source))}`;
+    const known = alones.get(key);
+    if (known !== undefined) return known;
+    const given = refusal(row, source, mode);
+    alones.set(key, given);
+    return given;
+  };
   // (a command's operand: the readers of a unit's amount and of a built-in's argument run first, `judge`)
   for (const sample of IN_CONTEXTS.filter((each) => refusalOf(each.row)[0] === TABLE_REFUSAL))
     for (const context of Object.keys(CONTEXTS))
       for (const mode of HELD_MODES) {
-        const alone = refusal(
+        const alone = refusalAlone(
           sample.row,
           inContext(sample, `let v = ${sample.value}`, context),
           mode,

@@ -13,6 +13,7 @@ import {
 const SLIPS: readonly KnownSlip[] = [
   {
     name: "a label with a letter missing",
+    poor: "#8114 steps 3a and 3b",
     slip: `let rounds = 0
 label beginning
 say "a"
@@ -20,7 +21,7 @@ rounds += 1
 if rounds < 2 { goto begining }
 say "done"
 exit`,
-    hears: "Did you mean the label 'beginning'?",
+    hears: "Did you mean 'beginning'?",
     line: 5,
     errors: 1,
     from: "goto begining",
@@ -57,10 +58,11 @@ exit`,
   },
   {
     name: "a variable without its last letter, near a word of another tool",
+    poor: "#8114 step 3a",
     slip: `let inputs = ["a", "b"]
 for one in input { say one }
 exit`,
-    hears: "Did you mean the variable 'inputs'?",
+    hears: "Did you mean 'inputs'?",
     line: 2,
     errors: 1,
     from: "in input",
@@ -126,12 +128,13 @@ exit`,
   },
   {
     name: "'then' before the block",
+    poor: "#8114 step 2b",
     slip: `let x = 5
 if x > 3 then {
   say "big"
 }
 exit`,
-    hears: "needs no 'then' before it",
+    hears: ["'then'", "Leave"],
     line: 2,
     errors: 1,
     from: "then {",
@@ -145,13 +148,14 @@ exit`,
   },
   {
     name: "'then' with the block on the next line",
+    poor: "#8114 step 2b",
     slip: `let x = 5
 if x > 3 then
 {
   say "big"
 }
 exit`,
-    hears: "needs no 'then' before it",
+    hears: ["'then'", "Leave"],
     line: 2,
     errors: 1,
     from: " then\n",
@@ -165,6 +169,7 @@ exit`,
   },
   {
     name: "'then' and a statement in place of the first of two blocks",
+    poor: "#8114 step 2c",
     slip: `let x = 5
 if x > 3 then say "big" else { say "small" }
 exit`,
@@ -320,7 +325,7 @@ if n < 2 {
 
 say "Next"
 exit`,
-    hears: "Write its '}' after the last line that belongs to the block",
+    hears: "Expected '}' to close the block",
     line: 6,
     errors: 1,
     from: `"Small"

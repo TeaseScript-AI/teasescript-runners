@@ -123,6 +123,7 @@ import { pathToFileURL } from "node:url";
 import { ROOT, Usage, usage } from "./compiler-replay/common.mjs";
 import { submit } from "./compiler-replay/submit.mjs";
 import { collect } from "./compiler-replay/collect.mjs";
+import { runShards } from "./compiler-replay/bundles.mjs";
 import { rerunShard, rerunStalls } from "./compiler-replay/reruns.mjs";
 import { aside, asideRun } from "./compiler-replay/aside.mjs";
 import { evidence } from "./compiler-replay/evidence.mjs";
@@ -160,7 +161,8 @@ function parse(step, argv) {
       if (REPEATED.includes(argument))
         options[argument.slice(2)] = [...(options[argument.slice(2)] ?? []), value];
       else if (argument !== "--replace") options[argument.slice(2)] = value;
-      else if (/^[0-9a-f]{14}=[0-9a-f]{14}$/u.test(value)) options.replace.push(value.split("="));
+      else if (/^[0-9a-f]{14}(?:\/[\w-]+)?=[0-9a-f]{14}(?:\/[\w-]+)?$/u.test(value))
+        options.replace.push(value.split("="));
       else throw usage(step, `--replace takes <failed job>=<rerun job>, not ${value}`);
     } else positional.push(argument);
   }
@@ -181,6 +183,7 @@ async function planChecksStep({ positional }) {
 const STEPS = {
   submit,
   collect,
+  "run-shards": runShards,
   "rerun-shard": rerunShard,
   "rerun-stalls": rerunStalls,
   aside,

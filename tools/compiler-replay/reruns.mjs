@@ -3,7 +3,8 @@
 // is not there): its `bash -c` script opens with `: replaces <job>;`, which `collect` reads from the rerun's record
 // (`meta.json`'s `command`, kept verbatim), refusing one that names a job outside its shard. `<job>` may itself be a
 // rerun, or an earlier attempt's folder (`<id>.attempt<n>`), taken as its job (`jobIdOf`); it is refused when `<job>` is
-// not in the campaigns or ran another script or trees. `<base>` and `<head>` go
+// not in the campaigns or ran another script or trees. A shard of a job that ran several (`bundles.mjs`) is
+// `<id>/<shard>`, as `collect` and `landing-read` name it; its rerun is a job of its own. `<base>` and `<head>` go
 // to the queue as full SHAs: what this clone resolves each to, else the job's recorded commit it is a hexadecimal
 // prefix of. The rerun reads the plan the job read (its `--in-result plan`). `--host` pins the worker.
 //
@@ -150,9 +151,12 @@ export async function rerunShard({ positional: [prefix, givenBase, givenHead, gi
   if (given === undefined || options.owner === undefined) throw usage("rerun-shard");
   const id = jobIdOf(given);
   const results = resultsOf(prefix, options);
-  const job = ["areas", "set"]
-    .flatMap((kind) => jobsOf(results, `${prefix}-${kind}`).map((j) => ({ ...j, kind })))
-    .find((j) => j.id === id);
+  const jobs = ["areas", "set"].flatMap((kind) =>
+    jobsOf(results, `${prefix}-${kind}`).map((j) => ({ ...j, kind })),
+  );
+  const job = jobs.find((j) => j.id === id);
+  if (jobs.some((j) => j.id.startsWith(`${id}/`)))
+    throw new Usage(`${id} ran several shards: name the one to run again, ${id}/<shard>`);
   if (job === undefined) throw new Usage(`${id} is not a job of ${prefix}-areas or ${prefix}-set`);
   // (each commit a full SHA, both compared and submitted, so the queue never reads a name again: the one this clone
   // resolves the name to, else the job's recorded commit the name is a prefix of, else the name, which then differs)

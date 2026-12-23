@@ -119,10 +119,7 @@ test("a bounded load takes one key and the option 'default:', and names what is 
     ],
     ['let v = load("k", default: 1, default: 2)', "TSP040 0:30 Duplicate load option 'default'."],
     // The earlier grouped-key fallback is now a bounded load followed by a stray option.
-    [
-      'let v = load ("k"), default: 1',
-      "TSP002 0:18 The statement is already complete before ','. Either something is missing there, or ',' does not belong on this line.",
-    ],
+    ['let v = load ("k"), default: 1', "TSP002 0:18 Expected a newline after the statement."],
   ] as const) {
     assert.deepEqual(diagnostics(source), [error, next], source);
   }

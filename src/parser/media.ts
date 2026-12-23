@@ -17,7 +17,6 @@ import { startsCallForm, type ReservedIdentifier } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
-import { findBlock, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
@@ -400,12 +399,6 @@ function isMediaCueStart(parser: Parser): boolean {
   return false;
 }
 
-/** Whether the next cue starts here, inside the block of the one before it. */
-function atNextCue(parser: Parser): ReturnType<AtFollower> {
-  if (!isMediaCueStart(parser)) return null;
-  return parser.peek(1).kind === TokenKind.LeftParenthesis ? "certain" : "word";
-}
-
 function* parseMediaCue(parser: Parser): ParseTask<MediaCue | null> {
   const keyword = parser.advance();
   const kind: MediaCue["kind"] =
@@ -430,11 +423,15 @@ function* parseMediaCue(parser: Parser): ParseTask<MediaCue | null> {
       return null;
     }
   }
-  if (!findBlock(parser, `Expected '{' to start the ${keyword.lexeme} cue block.`, true)) {
+  if (!parser.check(TokenKind.LeftBrace)) {
+    parser.reportInsertion(
+      parserDiagnosticCode.expectedBlock,
+      `Expected '{' to start the ${keyword.lexeme} cue block.`,
+    );
     parser.synchronizeStatement(true);
     return null;
   }
-  const body = yield* parseChild(parser.parseBlock(atNextCue));
+  const body = yield* parseChild(parser.parseBlock());
   if (body === null) return null;
   return Object.freeze({
     kind,

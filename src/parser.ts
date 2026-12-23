@@ -42,21 +42,12 @@ import { lex } from "./lexer.js";
 import { readMisplacedHeader, readScriptHeader, type ScriptHeader } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { TokenKind, type Token } from "./token.js";
-import {
-  findBlock,
-  followerHere,
-  missingBeforeFollower,
-  openAtEnd,
-  type AtFollower,
-  type Braces,
-} from "./parser/blocks.js";
 import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import {
   copySpan,
   delimiterClosers,
   isExpressionStart,
-  isAssignmentOperator,
   isWord,
   spanFrom,
 } from "./parser/tokens.js";
@@ -111,7 +102,6 @@ import {
   parseReturnStatement,
 } from "./parser/declarations.js";
 import { parseTypeTask, typeName } from "./parser/types.js";
-import { afterStatementMessage, statementEndMessage } from "./parser/statement-end.js";
 import {
   numberLiteral,
   parseCollectionLiteralElements,
@@ -207,8 +197,6 @@ interface SharedParse {
   readonly openers: readonly (TokenKind | undefined)[];
   /** For each opening delimiter, the index of the delimiter that closes it, once one is looked up. */
   closers: ReadonlyMap<number, number> | null;
-  /** The braces of the file, or `null` until a missing `}` asks for them. */
-  braces: Braces | null;
   /**
    * The `say` values and statement blocks that a speculation read, by token position. Telling a mode or skip word from
    * a value, or the bounded text of a `say` statement from a grouped value, parses ahead, over every `say` and block
@@ -243,8 +231,6 @@ interface SharedParse {
   source: string | null;
   /** How many characters the parses that prove those fixes may still read. */
   proofBudget: number;
-  /** The offsets at which the lexer reported an error. */
-  lexerErrors: ReadonlySet<number>;
 }
 /** A point in a parse, from which `Parser.reportMissing` tells what a failed part reported. */
 export interface ParseMark {
@@ -367,7 +353,6 @@ function parseSource(source: string, offers: boolean): ParseResult {
     const lexed = lex(source, regexStarts);
     const header = readScriptHeader(lexed);
     const parser = new Parser(header.programTokens);
-    parser.shared.lexerErrors = new Set(lexed.diagnostics.map(({ span }) => span.start.offset));
     // A lexer error may lie outside the statement that a proof reads, so with one no fix is proved.
     if (offers && lexed.diagnostics.length === 0) {
       parser.shared.source = source;
@@ -444,16 +429,6 @@ export class Parser {
   public storageDelimiters: ReadonlySet<StorageDelimiter> = NO_STORAGE_DELIMITERS;
   /** Inside `()`, `[]`, or an object literal, where a line break does not end an expression (V30 §1). */
   public insideDelimiters = false;
-  /**
-   * The index at which the condition of an `if` or `while` starts, or the part of it after a grouping `(`, `not`, `and`
-   * or `or`: the comparison that starts there may have `=` for `==`. Whatever else a condition holds, such as an argument
-   * or the question of a compact ask, starts elsewhere.
-   */
-  #conditionPart = -1;
-  /** The `=` right after a value inside another, as in `askText "Name?" = "Bo"`, which the outer one does not compare. */
-  #equalOfInnerValue = -1;
-  /** The index of a word that starts the next clause or cue, unless a statement starts with it (see `AtFollower`). */
-  #followerWord = -1;
   /** The values before a `calendar` without a unit, so that after a `say` mode or skip word, `calendar` is the text. */
   public readonly unitlessCalendars = new WeakSet<Expression>();
   /**
@@ -480,7 +455,6 @@ export class Parser {
     shared: SharedParse = {
       openers: innermostOpeners(tokens),
       closers: null,
-      braces: null,
       parsedParts: new Map(),
       recoveredStrings: new WeakSet(),
       faultyOtherwise: new WeakSet(),
@@ -489,7 +463,6 @@ export class Parser {
       followUps: new WeakSet(),
       source: null,
       proofBudget: 0,
-      lexerErrors: new Set(),
     },
   ) {
     this.shared = shared;
@@ -959,50 +932,35 @@ export class Parser {
     return true;
   }
 
-  /**
-   * A statement block; statements inside it are not part of an enclosing cue position or switch subject. A `}` missing
-   * before what `atFollower` tells is reported there.
-   */
-  public *parseBlock(atFollower?: AtFollower): ParseTask<Block | null> {
-    if (!this.atColonBlock() && !findBlock(this, "Expected '{' to start the block.")) return null;
+  /** A statement block; statements inside it are not part of an enclosing cue position or switch subject. */
+  public *parseBlock(): ParseTask<Block | null> {
     return yield* parseChild(
-      this.asStatements(this.parseOnce("block", this.#parseBlockStatements(atFollower))),
+      this.asStatements(this.parseOnce("block", this.#parseBlockStatements())),
     );
   }
 
-  *#parseBlockStatements(atFollower: AtFollower | undefined): ParseTask<Block | null> {
+  *#parseBlockStatements(): ParseTask<Block | null> {
     if (this.atColonBlock()) return yield* parseChild(this.#parseIndentedBlock());
-    const leftBrace = this.advance();
+    if (!this.match(TokenKind.LeftBrace)) {
+      this.reportInsertion(parserDiagnosticCode.expectedBlock, "Expected '{' to start the block.");
+      return null;
+    }
+    const leftBrace = this.previous();
     this.skipNewlines();
-    return yield* parseChild(this.finishBraceBlock(leftBrace, atFollower));
+    return yield* parseChild(this.finishBraceBlock(leftBrace));
   }
 
   /** The statements of a block up to its closing brace, after its `{` and the newlines that follow it. */
-  public *finishBraceBlock(leftBrace: Token, atFollower?: AtFollower): ParseTask<Block | null> {
+  public *finishBraceBlock(leftBrace: Token): ParseTask<Block | null> {
     const statements: Statement[] = [];
     while (!this.check(TokenKind.RightBrace) && !this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;
       const diagnosticCount = this.diagnostics.length;
-      const follower = atFollower === undefined ? null : followerHere(this, leftBrace, atFollower);
-      this.#followerWord = follower === "word" ? startIndex : -1;
-      const statement = follower === "certain" ? null : yield* parseChild(this.parseStatement());
-      if (follower !== null && this.current === startIndex) {
-        this.reportToken(
-          parserDiagnosticCode.expectedStatement,
-          missingBeforeFollower(this, leftBrace),
-          this.peek(),
-        );
-        this.#recordBlock(leftBrace, this.peek());
-        this.#returnToLineEnd();
-        return this.#block(leftBrace, statements);
-      }
+      const statement = yield* parseChild(this.parseStatement());
       if (statement !== null) statements.push(statement);
       this.endStatement(startIndex, diagnosticCount, true);
     }
-    return this.closeBlock(leftBrace) ? this.#block(leftBrace, statements) : null;
-  }
-
-  #block(leftBrace: Token, statements: Statement[]): Block {
+    if (!this.closeBlock(leftBrace)) return null;
     return Object.freeze({
       kind: "block",
       statements: Object.freeze(statements),
@@ -1051,7 +1009,8 @@ export class Parser {
         next.span.start.column <= indent
       ) {
         // The line break before the next line stays for the statement that holds the block.
-        this.#returnToLineEnd();
+        if (this.tokens[this.current - 1]!.kind === TokenKind.Newline)
+          this.current = this.shared.newlineRuns.starts[this.current - 1]!;
         break;
       }
       this.skipNewlines();
@@ -1074,8 +1033,12 @@ export class Parser {
       this.synchronizeStatement();
       return null;
     }
-    if (isAssignmentOperator(this.peek())) {
-      const operatorKind = this.advance().kind;
+    if (
+      this.match(TokenKind.Equal) ||
+      this.match(TokenKind.PlusEqual) ||
+      this.match(TokenKind.MinusEqual)
+    ) {
+      const operatorKind = this.previous().kind;
       const operator: AssignmentStatement["operator"] =
         operatorKind === TokenKind.PlusEqual
           ? "+="
@@ -1111,11 +1074,6 @@ export class Parser {
       !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
     ) {
       if (expression.kind === "identifier") {
-        // The word alone, without a unit after it, is no statement: it is given back as the start of what follows.
-        if (this.current - 1 === this.#followerWord) {
-          this.current = this.#followerWord;
-          return null;
-        }
         this.reportSpan(
           parserDiagnosticCode.expectedStatement,
           // `fallback` was a statement until an end always returned to a call.
@@ -1157,12 +1115,6 @@ export class Parser {
     } finally {
       this.blockEndsCompactInteraction = enclosing;
     }
-  }
-
-  /** The condition of an `if` or `while`, a block head in which an `=` is reported and read as `==`. */
-  public parseCondition(): Expression | null {
-    this.#conditionPart = this.current;
-    return this.parseBlockHead();
   }
 
   public parseExpression(): Expression | null {
@@ -1215,7 +1167,6 @@ export class Parser {
 
   public *parseOr(): ParseTask<Expression | null> {
     const diagnosticCount = this.diagnostics.length;
-    const inCondition = this.current === this.#conditionPart;
     const expression = yield* parseChild(
       this.#parseLogical("or", TokenKind.KeywordOr, TokenKind.Pipe, () =>
         this.#parseLogical("and", TokenKind.KeywordAnd, TokenKind.Ampersand, () =>
@@ -1226,7 +1177,6 @@ export class Parser {
     // Nothing outside binds to the whole expression, so only now are the readings of an unclear `otherwise` in it whole.
     if (expression !== null && this.diagnostics.length === diagnosticCount + 1)
       this.#offerOtherwiseReadings(expression, diagnosticCount);
-    if (!inCondition && this.check(TokenKind.Equal)) this.#equalOfInnerValue = this.current;
     return expression;
   }
 
@@ -1237,13 +1187,11 @@ export class Parser {
     symbol: TokenKind,
     parseOperand: () => ParseTask<Expression | null>,
   ): ParseTask<Expression | null> {
-    const inCondition = this.current === this.#conditionPart;
     let expression = yield* parseChild(parseOperand());
     while (expression !== null) {
       const token = this.#matchOperator(word) ?? this.#matchSymbol(symbol, "oneOrTwo");
       if (token === null) break;
       this.skipContinuationNewlines();
-      if (inCondition) this.#conditionPart = this.current;
       const mark = this.mark();
       const right = yield* parseChild(parseOperand());
       if (right === null) {
@@ -1260,12 +1208,10 @@ export class Parser {
 
   *#parseNot(): ParseTask<Expression | null> {
     const operators: Token[] = [];
-    const inCondition = this.current === this.#conditionPart;
     while (this.matchNot()) {
       operators.push(this.previous());
       this.skipContinuationNewlines();
     }
-    if (inCondition) this.#conditionPart = this.current;
     const mark = this.mark();
     let expression = yield* parseChild(this.#parseComparison());
     if (expression === null) {
@@ -1283,23 +1229,14 @@ export class Parser {
 
   *#parseComparison(): ParseTask<Expression | null> {
     const diagnosticCount = this.diagnostics.length;
-    // An assignment below an unfinished condition, as below `if ready and`, starts its line.
-    const comparesWithEqual =
-      this.current === this.#conditionPart && this.previous().kind !== TokenKind.Newline;
     const left = yield* parseChild(this.#parseOtherwise());
     if (left === null) return null;
     let expression: Expression;
     if (this.check(TokenKind.KeywordIs)) {
       expression = yield* parseChild(this.#parseTypeTestTask(left));
       if (expression !== left) this.#reportOtherwiseOperand(expression, left);
-    } else if (
-      isComparisonKind(this.peek().kind) ||
-      (comparesWithEqual &&
-        this.diagnostics.length === diagnosticCount &&
-        !isOtherwise(left) &&
-        (yield* parseChild(this.#atEqualForComparison())))
-    ) {
-      const operator = this.#comparisonOperator();
+    } else if (isComparisonKind(this.peek().kind)) {
+      const operator = this.advance();
       // `===` and `!==` of other languages, which are read as `==` and `!=`.
       if (
         (operator.kind === TokenKind.EqualEqual || operator.kind === TokenKind.BangEqual) &&
@@ -1356,49 +1293,6 @@ export class Parser {
       }
     }
     return expression;
-  }
-
-  /**
-   * Whether `==` would do for the `=` here, after a value that may be compared: another such value starts on the line,
-   * without errors, and no second comparison follows. An `=` before an operator, as in `=>`, or before the block is
-   * another mistake.
-   */
-  *#atEqualForComparison(): ParseTask<boolean> {
-    if (
-      !this.check(TokenKind.Equal) ||
-      this.current === this.#equalOfInnerValue ||
-      !isExpressionStart(this.peek(1))
-    )
-      return false;
-    const speculative = this.#speculation(this.current + 1);
-    speculative.insideDelimiters = this.insideDelimiters;
-    speculative.blockEndsCompactInteraction = this.blockEndsCompactInteraction;
-    const right = yield* parseChild(speculative.#parseOtherwise());
-    return (
-      right !== null &&
-      !isOtherwise(right) &&
-      speculative.diagnostics.length === 0 &&
-      !isComparisonKind(speculative.peek().kind) &&
-      !speculative.check(TokenKind.KeywordIs) &&
-      !speculative.check(TokenKind.Equal)
-    );
-  }
-
-  /** Reads a comparison operator, or an `=` in its place, which is reported and read as `==`. */
-  #comparisonOperator(): Token {
-    const operator = this.advance();
-    if (operator.kind !== TokenKind.Equal) return operator;
-    this.diagnostics.push(
-      createDiagnostic(
-        DiagnosticSeverity.Error,
-        this.insideDelimiters
-          ? parserDiagnosticCode.expectedDelimiter
-          : parserDiagnosticCode.expectedBlock,
-        "'=' gives a variable a value. Write '==' to compare two values.",
-        createSourceSpan(operator.span.start, operator.span.start),
-      ),
-    );
-    return Object.freeze({ kind: TokenKind.EqualEqual, lexeme: "==", span: operator.span });
   }
 
   /**
@@ -2233,7 +2127,6 @@ export class Parser {
       });
     }
     if (this.match(TokenKind.LeftParenthesis)) {
-      if (this.current - 1 === this.#conditionPart) this.#conditionPart = this.current;
       return yield* parseChild(this.withinDelimiters(parseParenthesized(this, token)));
     }
     if (this.match(TokenKind.LeftBracket)) {
@@ -2438,14 +2331,9 @@ export class Parser {
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
     message: string,
   ): void {
-    this.#returnToLineEnd();
-    this.reportInsertion(code, message);
-  }
-
-  /** Gives back the newlines just skipped. */
-  #returnToLineEnd(): void {
     if (this.current > 0 && this.previous().kind === TokenKind.Newline)
       this.current = this.shared.newlineRuns.starts[this.current - 1]!;
+    this.reportInsertion(code, message);
   }
 
   /**
@@ -2457,7 +2345,7 @@ export class Parser {
     if (this.current === start) this.advance();
     // Recovery has already stopped at the next statement.
     if (this.recoveredAtStatementBoundary) this.recoveredAtStatementBoundary = false;
-    else this.#finishStatement(start, inBlock);
+    else this.finishStatement(inBlock);
     this.#settleFixOffers(start, diagnosticCount, !inBlock);
     let end = this.current;
     // A statement with an error may be unfinished, such as one that ends in a comma or misses a list's `]`, so it also
@@ -2480,28 +2368,20 @@ export class Parser {
     if (!closed)
       this.reportInsertion(
         parserDiagnosticCode.expectedRightBrace,
-        openAtEnd(this, "block", leftBrace, leftBrace),
+        "Expected '}' to close the block.",
       );
-    this.#recordBlock(leftBrace, closed ? this.previous() : this.peek());
-    return closed;
-  }
-
-  /** Records the range of a statement block, from after its `leftBrace` to `end`, the token that ends it. */
-  #recordBlock(leftBrace: Token, end: Token): void {
     this.statementRanges.push(
       Object.freeze({
         kind: "block",
         start: leftBrace.span.end.offset,
-        end: end.span.start.offset,
+        end: (closed ? this.previous() : this.peek()).span.start.offset,
       }),
     );
+    return closed;
   }
 
-  /**
-   * Stops at the line break, `}`, or end of file after the statement that started at token `start`, reporting what
-   * stands there instead, unless an error stands at that place already, and skipping the rest of its line.
-   */
-  #finishStatement(start: number, inBlock: boolean): void {
+  /** Stops at the line break, `}`, or end of file after a statement, reporting and skipping the rest of its line. */
+  public finishStatement(inBlock: boolean): void {
     if (
       this.check(TokenKind.Newline) ||
       this.check(TokenKind.EndOfFile) ||
@@ -2509,29 +2389,11 @@ export class Parser {
     ) {
       return;
     }
-    if (!this.#reportedHere())
-      this.reportInsertion(
-        parserDiagnosticCode.expectedStatementEnd,
-        statementEndMessage({
-          tokens: this.tokens,
-          at: this.current,
-          start,
-          startsStatement: this.isRecoveredTopLevelStatement() || this.check(TokenKind.KeywordWait),
-        }) ?? afterStatementMessage(this.shared.source, this.tokens, this.current),
-      );
-    this.synchronizeStatement(inBlock);
-  }
-
-  /** Whether the lexer reported the next token, or the last error stands between the last token read and that one. */
-  #reportedHere(): boolean {
-    const last = this.diagnostics.at(-1);
-    const next = this.peek().span.start.offset;
-    if (this.shared.lexerErrors.has(next)) return true;
-    return (
-      last !== undefined &&
-      last.span.start.offset >= this.lastEnd() &&
-      last.span.start.offset <= next
+    this.reportInsertion(
+      parserDiagnosticCode.expectedStatementEnd,
+      "Expected a newline after the statement.",
     );
+    this.synchronizeStatement(inBlock);
   }
 
   public skipMalformedBlock(): void {
