@@ -354,9 +354,15 @@ export function localCalendarOffsetMessage(
   target: "date" | "datetime",
   duration: StoredCalendarDuration,
 ): string {
-  return target === "date"
-    ? `A date moves only by calendar units, not by ${formatDuration(duration)}. A date has no clock time, so leave out the ${formatDuration(duration.milliseconds)}.`
-    : `A date and time moves only by calendar units, not by ${formatDuration(duration)}. Convert it with toAbsoluteDateTime() for elapsed time.`;
+  const moved = formatDuration(duration);
+  const exact = formatDuration(duration.milliseconds);
+  if (target === "date")
+    return `A date moves only by calendar units, not by ${moved}. A date has no clock time, so leave out the ${exact}.`;
+  const first =
+    duration.months === 0 && duration.days === 0
+      ? "Call .toAbsoluteDateTime() on the date and time"
+      : `Apply ${formatDuration(calendarDuration({ ...duration, milliseconds: 0 }))} first, call .toAbsoluteDateTime() on the result`;
+  return `A date and time moves only by calendar units, not by ${moved}. ${first}, and apply ${exact} to that. To get a date and time back, call .toDateTime() on the end result.`;
 }
 
 /**

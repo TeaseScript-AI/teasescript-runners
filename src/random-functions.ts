@@ -42,6 +42,8 @@ export type RandomFunction = {
       readonly takes: "range";
       readonly parameters: readonly ["range"];
       readonly result: "integer";
+      /** As a `NumberSignature`'s. */
+      readonly tooMany: string;
     }
   | {
       /**
@@ -110,6 +112,8 @@ export const RANDOM_CONTRACTS = {
     domains: [],
     sample: (_, draw) => draw(),
     support: () => ({ kind: "unit" }),
+    tooMany:
+      "'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random' after a non-empty list gives one of its elements.",
     summary: "Gives a random number from 0 up to, but not including, 1.",
   },
   chance: {
@@ -129,6 +133,7 @@ export const RANDOM_CONTRACTS = {
     takes: "range",
     parameters: ["range"],
     result: "integer",
+    tooMany: "'randomInteger(1..=6)' gives a whole number from 1 through 6.",
     summary:
       "Gives a random whole number of a range: randomInteger(1..=6) gives 1 through 6, and randomInteger(0..items.length) an index of a list. The range decides whether its end is included.",
   },

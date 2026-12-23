@@ -531,17 +531,19 @@ function matchStep<V>(
   }
 }
 
-/** A plain-language description of the values of `type`, in the compiler's wording. */
+/**
+ * A plain-language description of the values of `type`, in the compiler's wording. It says each member once: the check
+ * of a load's default adds `null` to a type that may hold it already.
+ */
 export function describeType(type: TypePlan): string {
-  return unionMembers(type)
-    .map((member) => {
-      if (member.kind === "list" || member.kind === "set" || member.kind === "dict")
-        return member.element === null
-          ? `a ${member.kind}`
-          : `a ${member.kind} (${typeName(member)})`;
-      return member.kind === "never" ? "no value" : VALUE_KINDS[member.kind].description;
-    })
-    .join(" or ");
+  const described = unionMembers(type).map((member) => {
+    if (member.kind === "list" || member.kind === "set" || member.kind === "dict")
+      return member.element === null
+        ? `a ${member.kind}`
+        : `a ${member.kind} (${typeName(member)})`;
+    return member.kind === "never" ? "no value" : VALUE_KINDS[member.kind].description;
+  });
+  return [...new Set(described)].join(" or ");
 }
 
 /** The members of `type` in order, or `type` itself where it is no union; nested unions only add members. */

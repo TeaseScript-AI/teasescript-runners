@@ -275,7 +275,9 @@ function paired(part: (typeof PARTS)[number], [written, kind]: readonly [string,
   const fix =
     kind === "text" || kind === "readable"
       ? ` Convert the text first with ${part.convert}(...).`
-      : "";
+      : part.kind === "time" && kind === "null"
+        ? " toDateTime(value) converts one value, and its named argument 'default:' takes the result for a value that does not convert."
+        : "";
   const argument: Argument =
     kind === "outside" || kind === part.kind
       ? { value, offset, today: null }
