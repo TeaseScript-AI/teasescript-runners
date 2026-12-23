@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 // (/opt/teasescript-agents/teasescript-main/MAINTAINER.md, "focused-run"), or its queue alone, and their environment.
 // Accepted residual (#4787): pnpm's exact hook at the end of NODE_OPTIONS goes, whoever put it there.
 
-/** focused-run on the LXC; for the test filter alone, FOCUSED_RUN_COMMAND, a path, replaces it. */
+/** focused-run on the LXC; for the test filter and version.mjs's `write`, FOCUSED_RUN_COMMAND, a path, replaces it. */
 const FOCUSED_RUN = "/opt/teasescript-agents/teasescript-main/focused-run";
 /** focused-run's FAST_FILES, over which named test files make its heavy lane; here it bounds the paths a run resolves to. */
 const FAST_FILES = 5;

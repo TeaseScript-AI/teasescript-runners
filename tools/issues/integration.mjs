@@ -53,8 +53,10 @@ import {
   commitItems,
   headingsOf,
   headStores,
+  landingCampaign,
   logDeleted,
   QUICK_MINUTES,
+  queueCounters,
   queueQuickChecks,
   some,
   sxFill,
@@ -243,6 +245,10 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
             In the clone LANDING_CLONE (default ~/src/wqaed401/teasescript-platform), each worktree on the branch is
             left, and named: worktrees are their owners'. The clone's branch is left, and named: Git cannot delete it
             safely while a builder works in the clone.
+          - tools/counters.mjs on the landed main against main before it, which the landing's report carries
+            (docs/ORCHESTRATION.md "Structure and friction"), as a queue job (SX_JOB, default sx-job; owner
+            landing-check, campaign landing-<branch>), named with the command that waits for it and prints its report;
+            where the queue does not take it, left, with the whole command that submits it.
           Exit 1 only when a step failed.
 --remote  the forge's git remote (default origin)
 --dry-run assemble, drop and land: check and print what would be done; write nothing to the forge or LIST (check is
@@ -2071,7 +2077,7 @@ function quickRuns(ctx, changes, commits, main, branch, beside) {
       : queueQuickChecks(
           { ...ctx, env: { ...ctx.env, ...AS_STORED } },
           main,
-          `landing-${branch.replaceAll("/", "-")}`,
+          landingCampaign(branch),
           requests,
           { minutes: ctx.waitMinutes, beside },
         );
@@ -2346,6 +2352,18 @@ async function cleanup(ctx, list, changes) {
     } catch (error) {
       say("failed", `branch ${target.name}: ${error.message}`);
     }
+  // (a job, not a run here: half a minute or more on several cores, #8250)
+  const counters = queueCounters(ctx, landingCampaign(list.branch), parent, merge);
+  if (counters.unable !== undefined)
+    say(
+      "left",
+      `the landing's counters: ${counters.unable}; to submit them: ${counters.command.map(quote).join(" ")}`,
+    );
+  else
+    say(
+      counters.earlier ? "already" : "done",
+      `the landing's counters are queue job ${counters.job}: ${counters.read}`,
+    );
   ctx.out.write(
     `cleanup of #${number}: ${Object.entries(counts)
       .filter(([, n]) => n > 0)

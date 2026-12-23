@@ -2143,7 +2143,7 @@ function sharedClone(repo) {
 
 const day = () => new Date().toISOString().slice(0, 10);
 
-test("land's cleanup deletes and logs the landed branches, leaves a clean worktree at the landed head that it does not run in, names the clone's branches, takes the label off and adopts for a key the oracle library alone moved (#5182), past an earlier pull request of the branch closed unmerged; run again past others' landings, it finds all done", async () => {
+test("land's cleanup deletes and logs the landed branches, leaves a clean worktree at the landed head that it does not run in, names the clone's branches, takes the label off, adopts for a key the oracle library alone moved (#5182) and queues the landing's counters, past an earlier pull request of the branch closed unmerged; run again past others' landings, it finds all done", async () => {
   const wrap = "tests/helpers/type-core-oracles-wrap.ts";
   const { repo, forge, head, env, listFile } = await landable({
     inputs: ["c.txt"],
@@ -2215,7 +2215,25 @@ test("land's cleanup deletes and logs the landed branches, leaves a clean worktr
     ),
     result.stdout,
   );
-  assert.match(result.stdout, /^cleanup of #103: 5 done, 1 already, 3 left\n/mu);
+  const counters =
+    "the landing's counters are queue job fake0001: sx-job wait fake0001 --max 50m && " +
+    "jq -c 'del(.sites)' ~/jobs/results/landing-check/landing-integration-o4-1/fake0001/stdout\n";
+  assert.ok(
+    result.stdout.endsWith(`\ndone: ${counters}cleanup of #103: 6 done, 1 already, 3 left\n`),
+    result.stdout,
+  );
+  const submits = () =>
+    readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter(([command]) => command === "submit");
+  const before = git(repo.bare, "rev-parse", `${merge}^1`);
+  const script = `cd "$SX_CHECKOUT" && node tools/counters.mjs --json --base ${before}`;
+  assert.deepEqual(
+    submits().map((words) => words.slice(words.indexOf("--checkout"))),
+    [["--checkout", merge, "--", "bash", "-c", script]],
+  );
 
   const writesBefore = forge.state.writes.length;
   // as Forgejo names a merged pull request's head once its branch is deleted
@@ -2244,6 +2262,8 @@ test("land's cleanup deletes and logs the landed branches, leaves a clean worktr
   assert.deepEqual([again.status, again.stderr], [0, ""]);
   assert.doesNotMatch(again.stdout, /^(done|failed): /mu);
   assert.match(again.stdout, /^cleanup of #103: \d+ already, 3 left\n$/mu);
+  assert.ok(again.stdout.includes(`\nalready: ${counters}`), again.stdout);
+  assert.equal(submits().length, 1);
   assert.equal(forge.state.writes.length, writesBefore);
 
   // with no landing recording exactly the list, none is the list's
@@ -2898,4 +2918,30 @@ test("check lists each comment and review on each change written or edited since
     ],
   ])
     assert.ok(blockOf(result.stdout, key).includes(lines), result.stdout);
+});
+test("where the queue does not take the landing's counters, cleanup leaves them with the whole command; a later one submits them, and again where that job failed", async () => {
+  const { repo, forge, env, listFile } = await landable();
+  const queue = placesOf(repo).SX_JOB;
+  const working = readFileSync(queue, "utf8");
+  writeFileSync(queue, "#!/bin/sh\necho 'sx-job submit: no dispatcher' >&2\nexit 2\n");
+  const result = await integration(repo, forge, LAND(listFile), env);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const [before, merge] = git(repo.bare, "rev-parse", "main^1", "main").split("\n");
+  assert.ok(
+    result.stdout.includes(
+      "left: the landing's counters: sx-job submit refused (exit 2): sx-job submit: no dispatcher; to submit them: " +
+        "sx-job submit --owner landing-check --campaign landing-integration-o4-1 --name counters --class light " +
+        `--timeout 10m --checkout ${merge} -- bash -c ` +
+        `'cd "$SX_CHECKOUT" && node tools/counters.mjs --json --base ${before}'\n`,
+    ),
+    result.stdout,
+  );
+  writeFileSync(queue, working);
+  const later = await integration(repo, forge, ["cleanup", listFile]);
+  assert.match(later.stdout, /^done: the landing's counters are queue job fake0001: /mu);
+  const state = join(`${queue}.jobs`, "fake0001", "state.json");
+  const failed = { ...JSON.parse(readFileSync(state, "utf8")), state: "failed", exit: 1 };
+  writeFileSync(state, JSON.stringify(failed));
+  const again = await integration(repo, forge, ["cleanup", listFile]);
+  assert.match(again.stdout, /^done: the landing's counters are queue job fake0002: /mu);
 });
