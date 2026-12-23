@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<controlsystems_project name="MilovanaAlternative" schema_version="1.0" last_updated="2026-12-04">
+<controlsystems_project name="MilovanaAlternative" schema_version="1.0" last_updated="2026-12-23">
   <wishlist_policy>
     <memory_note>Project memory is disabled. This XML file is the persistent wishlist artifact for this conversation.</memory_note>
     <retention_rule>Never delete a wish. When abandoned or superseded, change its status to retired or superseded and add a dated history note explaining why.</retention_rule>
@@ -866,6 +866,20 @@
       </tags>
       <history>
         <event date="2026-12-15" type="created">Added from owner brainstorming on robust, composable TeaseScript mods and Debug-room-assisted authoring. Text approved by the owner on 2026-12-15 (#6807, comment 113723).</event>
+      </history>
+    </wish>
+    <wish id="W-065" status="active">
+      <title>A Tease for two or more players, each on their own device or together at one</title>
+      <description>Owner intent: Two or more players can play one Tease together, for example a couple, and how each of them reacts steers the story. Each can play on their own device, also when they are on opposite sides of the world, and your partner can operate your sex toy. The same Tease can also be played on one device: it then runs in one Playroom and one chat, the questions to everyone are asked there, and an answer counts for the player the question was put to. Each person can have their own accent colour, for example, so that you see whose message is whose. The creator has a speaker for each player (player 1 and player 2). To tell all of them something, the creator gives a list as the speaker, and everyone in it sees the text. A question goes to one player at a time: to ask both, the creator asks it twice, once for each, and the story waits until both answers are in. One question to both would give a list of answers back, which makes choices hard, so "for now" it stays with one speaker. Existing example (owner): EOS Teases on Milovana for couples, played in one browser on one screen, where the text says which of the two it is for and who has to respond, and both answer their own questions. Owner's thoughts on how players find each other (not decided): each has an account, or one of them makes a temporary pair code and gives it to the other. To rethink for this (owner): the idea that the player is the one who follows the story. Related: devices working together, W-012.</description>
+      <tags>
+        <tag>multiplayer</tag>
+        <tag>cross-device</tag>
+        <tag>speakers</tag>
+        <tag>playroom</tag>
+        <tag>teasescript</tag>
+      </tags>
+      <history>
+        <event date="2026-12-23" type="created">On 23 December 2026, the owner asked their assistant to record this wish with the ideas they had described in two messages. Approved by the owner on 2026-12-23.</event>
       </history>
     </wish>
   </wishes>

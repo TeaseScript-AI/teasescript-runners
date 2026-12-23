@@ -291,6 +291,13 @@ subsystems may still have different maturity levels.
       (14 places in 10 converted units).
   - **Reference:** Owner, 2026-10-12: not needed before the Beta, because the current output works.
 
+- [ ] **Consider: small servers of our own near the players**
+  - **Outcome:** Consider running small servers near players to relay traffic they cannot read between devices that
+    cannot connect directly, such as a phone on 4G and a PC at home. They could also serve as our own CDN, caching the
+    media most players use to speed up loading and reduce the load on the main server, especially for video.
+  - **Trigger:** Once we have users and there is a need, as we approach Stable (owner, 2026-12-23).
+  - **Reference:** [`WISHES.xml` W-003 and W-021](../../WISHES.xml).
+
 ## Release Candidate
 
 **Goal:** Validate a specific candidate containing the scope selected for the first stable release.
