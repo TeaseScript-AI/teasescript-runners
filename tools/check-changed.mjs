@@ -1019,7 +1019,8 @@ function suitesLeft(touched, rest) {
           {
             name: "held tests the change frees",
             detail:
-              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job",
+              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job; " +
+              "--matching REGEX answers sooner, for the held files a pattern of the changed forms matches",
             command:
               'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',
           },
