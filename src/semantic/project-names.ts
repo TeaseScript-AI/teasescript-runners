@@ -17,6 +17,7 @@ import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
 import { LEAVES_TYPES_CHECKABLE, semanticCode, type NamePassCode } from "./diagnostics.js";
+import { ProjectFiles } from "./nearest-file.js";
 import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js";
 
 /** The project scope: host globals, then the globals, speakers, and global functions of every file. */
@@ -179,6 +180,12 @@ export class ProjectNames {
               order: null,
             },
           });
+  }
+
+  #projectFiles: ProjectFiles | null = null;
+
+  public get projectFiles(): ProjectFiles {
+    return (this.#projectFiles ??= new ProjectFiles(this.labels.keys()));
   }
 
   /** Whether a file sets the default speaker anywhere, which a message without `as` needs for its `speaker`. */

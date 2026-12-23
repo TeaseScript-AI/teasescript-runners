@@ -98,6 +98,21 @@ test("a place of several types names the part of a value that does not fit it (T
     );
 });
 
+test("a load's default that does not fit is told each type of its key once (TSR058)", () => {
+  for (const [type, fallback] of [
+    ["integer", "start"],
+    ["integer?", "start"],
+    ["integer?", "first()"],
+  ] as const)
+    assert.equal(
+      playValid(
+        `let start = fromJson("\\"ten\\"", default: null)\nfunction first { return start }\nlet kept: ${type} = load("kept", default: ${fallback})\nsay "\${first() == null}"\nexit`,
+        { warnings: ["TSV041"] },
+      ).failure?.message,
+      'Storage key "kept" holds a whole number (integer) or null, so it cannot take text (string) "ten".',
+    );
+});
+
 test("an empty list in ${...} is named where it has a name", () => {
   const message = (text: string): string | undefined =>
     playValid(

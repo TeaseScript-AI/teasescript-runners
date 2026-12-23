@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { Project, ts } from "ts-morph";
 
-import { CONFIGURED, chargedIterationDiagnostics } from "./check-charged-iteration.mjs";
+import {
+  CONFIGURED,
+  chargedIterationDiagnostics,
+  chargedModules,
+} from "./check-charged-iteration.mjs";
 
 const ITERATION = `
 import type { WorkLedger } from "./budget.js";
@@ -412,14 +419,33 @@ export function charged(items: readonly number[]): number {
   assert.deepEqual(lines, [8]);
 });
 
-test("the configured checker covers narrowing's mentions.ts and validity.ts: an uncharged body is rejected (#7340)", () => {
-  // (through the configured scope itself: dropping either file from it lets the uncharged body pass, and this fails)
-  for (const file of [
-    "src/type-inference/core/narrowing/mentions.ts",
-    "src/type-inference/core/narrowing/validity.ts",
-  ])
+test("the checker covers each module of narrowing/ and region/, a new one too, but those it names (#7340, #7648)", () => {
+  const root = mkdtempSync(join(tmpdir(), "charged-modules-"));
+  try {
+    const core = "src/type-inference/core";
+    for (const file of ["narrowing/new.ts", "narrowing/deep/new.ts", "region/new.ts"].concat(
+      ["narrowing/kind-bits.ts", "narrowing/README.md", "region/debit.ts", "solver.ts"], // (not checked)
+    )) {
+      mkdirSync(dirname(join(root, core, file)), { recursive: true });
+      writeFileSync(join(root, core, file), "");
+    }
+    const named = ["contract/objects.ts", "flow-graph/live-paths.ts", "backend.ts"];
     assert.deepEqual(
-      configuredLines(file, "\nexport function uncharged(): number {\n  return 1;\n}\n"),
+      chargedModules(root).sort(),
+      [...named, "narrowing/new.ts", "narrowing/deep/new.ts", "region/new.ts"]
+        .map((file) => `${core}/${file}`)
+        .sort(),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // (through the configured scope itself: dropping either file from it lets the uncharged body pass, and this fails)
+  for (const file of ["mentions.ts", "validity.ts"])
+    assert.deepEqual(
+      configuredLines(
+        `src/type-inference/core/narrowing/${file}`,
+        "\nexport function uncharged(): number {\n  return 1;\n}\n",
+      ),
       [2],
     );
 });
