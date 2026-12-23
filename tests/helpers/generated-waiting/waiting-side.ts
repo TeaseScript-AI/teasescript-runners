@@ -43,7 +43,7 @@ import type {
   RuntimeInteractionResultHandoffSnapshot,
   RuntimeSnapshot,
 } from "../../../src/runtime/snapshot/state.js";
-import { compileProject, compileSource, compileSourceWithBackend } from "../../../src/compiler.js";
+import { compileProject, compileSourceWithBackend } from "../../../src/compiler.js";
 import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { compileValidPlan } from "../compile-valid-plan.js";
 import type { ComparedSession } from "../generated-play/generated-side.js";
@@ -126,25 +126,12 @@ export function waitingPlan(name: string, warnings?: readonly string[]): Instruc
     ? compileValidProject(folder, warnings ?? [])
     : compileValidPlan(
         readFileSync(`${folder}.tease`, "utf8"),
-        fixtureOptions(name),
+        {
+          ...FIXTURE_COMPILE_OPTIONS,
+          ...(FIXTURE_IMAGES[name] === undefined ? {} : { images: FIXTURE_IMAGES[name] }),
+        },
         warnings ?? FIXTURE_WARNINGS[name] ?? [],
       );
-}
-
-/** The plan of fixture `name`, compiled as the fixtures are, whatever the compiler warns of; `null` where it refuses it. */
-export function fixturePlan(name: string): InstructionPlan | null {
-  const folder = `${MODULES}/${name}`;
-  return (
-    existsSync(folder)
-      ? compiledProject(folder)
-      : compileSource(readFileSync(`${folder}.tease`, "utf8"), fixtureOptions(name))
-  ).plan;
-}
-
-/** What the `.tease` of fixture `name` is compiled with. */
-function fixtureOptions(name: string): Parameters<typeof compileSource>[1] {
-  const images = FIXTURE_IMAGES[name];
-  return { ...FIXTURE_COMPILE_OPTIONS, ...(images === undefined ? {} : { images }) };
 }
 
 /**
@@ -189,22 +176,20 @@ const FIXTURE_WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "block-dispatch": ["TSV043"],
 };
 
-/** The project in `folder`, its `.tease` files, `main.tease` first, compiled as a fixture's `.tease` is. */
-function compiledProject(folder: string): ReturnType<typeof compileProject> {
+/**
+ * The project in `folder`, its `.tease` files, `main.tease` first, compiled as a fixture's `.tease` is, with no
+ * diagnostics but its `FIXTURE_WARNINGS` and `warnings`, by code in compiler order.
+ */
+function compileValidProject(folder: string, warnings: readonly string[]): InstructionPlan {
   const names = readdirSync(folder)
     .filter((file) => file.endsWith(".tease"))
     .sort((left, right) =>
       left === "main.tease" ? -1 : right === "main.tease" ? 1 : left.localeCompare(right),
     );
-  return compileProject(
+  const result = compileProject(
     names.map((path) => ({ path, source: readFileSync(`${folder}/${path}`, "utf8") })),
     FIXTURE_COMPILE_OPTIONS,
   );
-}
-
-/** `compiledProject`'s plan, with no diagnostics but its `FIXTURE_WARNINGS` and `warnings`, by code in compiler order. */
-function compileValidProject(folder: string, warnings: readonly string[]): InstructionPlan {
-  const result = compiledProject(folder);
   const allowed = FIXTURE_WARNINGS[basename(folder)] ?? [];
   const others = result.diagnostics.filter((diagnostic) => !allowed.includes(diagnostic.code));
   if (warnings.length === 0) assert.deepEqual(others, []);

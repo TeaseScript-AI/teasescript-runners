@@ -24,7 +24,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ROOT, Usage, jsonWriter, labelOf, usage } from "./common.mjs";
-import { storedName } from "../../tests/families/baseline-key.mjs";
 import { coverageText, ranWhole, rowPlace } from "../../tests/families/coverage.mjs";
 import { readText } from "../../tests/families/base-record.mjs";
 import { decode } from "../../tests/families/frames.mjs";
@@ -397,7 +396,7 @@ export function treesFault(plan, stored, [base, head]) {
         ? same(part.trees.base, base)
         : stored.has(part.part)
           ? same(stored.get(part.part), base.identity)
-          : same(part.trees.base, { stored: storedName(base.identity) });
+          : same(part.trees.base, { stored: base.identity.src });
     if (!ran) return `the base tree is not the plan's ${part.part}'s`;
   }
   return undefined;

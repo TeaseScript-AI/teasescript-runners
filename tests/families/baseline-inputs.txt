@@ -67,7 +67,6 @@ src/operation-check-support.ts
 src/operation-checks.ts
 src/parse-continuation.ts
 src/parser.ts
-src/parser/ask-surroundings.ts
 src/parser/asks.ts
 src/parser/buttons-and-popups.ts
 src/parser/control-flow.ts

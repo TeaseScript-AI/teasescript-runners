@@ -508,14 +508,14 @@ test("a stored value of another type is ignored with a warning, kept, and replac
     [{ key: "level", value: "high" }],
   );
   const warning =
-    'Storage key "level" is loaded as a whole number (integer) here, but the saved value is text (string) "high". This load uses its default, and the saved value is kept.';
+    'Storage key "level" is loaded as a whole number (integer) here, but the saved value is text (string). This load uses its default, and the saved value is kept.';
   // Each warning names its load's type, `integer?` for `raw` (V30 §25); a load through a computed key has no type, so it
   // returns the stored value as it is.
   assert.deepEqual(warnings(result.events), [
     ["TSW016", warning],
     [
       "TSW016",
-      'Storage key "level" is loaded as a whole number (integer) or null here, but the saved value is text (string) "high". This load uses its default, and the saved value is kept.',
+      'Storage key "level" is loaded as a whole number (integer) or null here, but the saved value is text (string). This load uses its default, and the saved value is kept.',
     ],
   ]);
   assert.equal(binding(result.session, "level"), 1);
@@ -549,7 +549,7 @@ test("a stored value of another type is ignored with a warning, kept, and replac
   assert.deepEqual(warnings(kept.events), [
     [
       "TSW016",
-      'Storage key "scores" is loaded as a list (integer[]) here, but the saved value has text (string) "two" at [1]. This load uses its default, and the saved value is kept.',
+      'Storage key "scores" is loaded as a list (integer[]) here, but the saved value has text (string) at [1]. This load uses its default, and the saved value is kept.',
     ],
   ]);
   assert.deepEqual(binding(kept.session, "scores"), { kind: "list", items: [0] });

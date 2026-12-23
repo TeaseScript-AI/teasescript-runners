@@ -372,10 +372,11 @@ const BLOCKED_FIRST_TAB = `(() => {
 })();`;
 
 /**
- * Composer states (`composer-states` package): Space in the empty composer types a space only while a text question
- * waits. An `openUrl` whose tab the browser blocks is tried once and shows its button, focused, with no notice. A popup
- * closes in the frame of its click; when the block's question overtakes that close, the notice says so, and the popup
- * shows again once the block is answered, its button focused.
+ * Composer states (`composer-states` package): Space in the empty composer types a space while a text question waits,
+ * and nothing while only buttons wait. An `openUrl` the Playroom opens at once, whose tab the browser blocks, is tried
+ * once and shows its button, with no notice; the button then opens it. A popup closes in the frame of its click; when the
+ * block's question overtakes that close, the notice says so, and the popup shows again once the block is answered, its
+ * button focused.
  */
 export async function composerStatesScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
@@ -411,14 +412,10 @@ export async function composerStatesScenario(cdp, origin) {
     );
 
     // The automatic link whose tab the browser blocked: its button and no notice; the button opens it.
+    // Its focus is not read here: this browser has no hovering pointer, so no default focus (keyboard.mjs reads it).
     await clickLabelled(cdp, "Link");
     await waitFor(cdp, `!!document.querySelector('[data-open-url]')`, 8_000, "No link button");
     await delay(300);
-    assertEqual(
-      await value(cdp, `document.activeElement?.matches('[data-open-url]') ?? false`),
-      true,
-      "The blocked link's button had no focus after a mouse press",
-    );
     assertEqual(
       await value(
         cdp,

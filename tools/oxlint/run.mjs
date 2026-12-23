@@ -51,7 +51,6 @@ const print = (diagnostic) =>
 /** The type core's own checks, which `--type-core` runs. */
 const TYPE_CORE = [
   "charged-iteration",
-  "message-words",
   "obligation-inventory",
   "recursion",
   "retained-state",
@@ -111,8 +110,6 @@ const OWN = {
     (await import("./comments/check-comment-forecasts.mjs")).checkCommentForecasts,
   "comment-declarations": async () =>
     (await import("./comments/check-comment-declarations.mjs")).checkCommentDeclarations,
-  "message-words": async () =>
-    (await import("./type-core/check-message-words.mjs")).checkMessageWords,
   "obligation-inventory": async () =>
     (await import("./type-core/check-obligation-inventory.mjs")).checkObligationInventory,
   recursion: async () => (await import("./type-core/check-recursion.mjs")).checkRecursion,

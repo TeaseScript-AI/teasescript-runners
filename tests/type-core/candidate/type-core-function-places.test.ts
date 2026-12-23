@@ -2,6 +2,7 @@
 // (`tests/helpers/type-core/function-places.ts`), and every read of a written parameter in its body, in every mode.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import baseTest from "node:test";
 
 import type { CompilationResult } from "../../../src/compiler.js";
@@ -224,4 +225,136 @@ test("a diagnostic the route takes from a function's transfers is V30's over all
   };
   for (const row of DERIVED_ROWS) check(row);
   for (const row of SPELLED_CONTROLS) check(row);
+});
+
+/** The two function-place refusals' words, as their module renders them, each with another wording of it. */
+const REWORDED: readonly (readonly [string, string])[] = [
+  [
+    "a check or a diagnostic at a function's parameter or result without a written type",
+    "a check or a diagnostic at an untyped parameter or result of a function",
+  ],
+  [
+    "a diagnostic that depends on an answer taken from a function's transfers",
+    "a diagnostic whose answer comes from what a function's transfers carry",
+  ],
+];
+
+/** A source with its host globals, and whether the route's listings of its gates are published too. */
+type Hosted = readonly [source: string, globals: readonly string[], listed?: true];
+
+/**
+ * Each source's candidate compile, and where `listed` its gates and screen census, published whole (`JSON`), in a
+ * process of its own; with `reword`, the words of `REWORDED` changed in the module that renders them, that module's
+ * count of changes beside.
+ */
+function publishedApart(
+  sources: readonly Hosted[],
+  reword: boolean,
+): { edits: number; out: string[] } {
+  const words = new URL(
+    "../../../src/type-inference/core/check-result/slice-index.js",
+    import.meta.url,
+  ).href;
+  const compiler = new URL("../../../src/compiler.js", import.meta.url).href;
+  const core = new URL("../../../src/type-inference/core/backend.js", import.meta.url).href;
+  const backend = new URL("../../../src/type-inference/backend.js", import.meta.url).href;
+  const analysis = new URL("../../helpers/type-core-analysis.js", import.meta.url).href;
+  const script = `
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+let edits = 0;
+if (${reword})
+  registerHooks({
+    load(url, context, next) {
+      const result = next(url, context);
+      if (url !== ${JSON.stringify(words)}) return result;
+      let source = String(result.source);
+      for (const [from, to] of ${JSON.stringify(REWORDED)}) {
+        const parts = source.split(JSON.stringify(from));
+        edits += parts.length - 1;
+        source = parts.join(JSON.stringify(to));
+      }
+      return { ...result, source };
+    },
+  });
+const { compileSourceWithBackend } = await import(${JSON.stringify(compiler)});
+const { CandidateOutsideSlice, CORE_BACKEND, coreGates, coreScreenCensus } = await import(
+  ${JSON.stringify(core)}
+);
+const { TypeAnalysisRefused } = await import(${JSON.stringify(backend)});
+const { coreRequest } = await import(${JSON.stringify(analysis)});
+const settled = (run) => {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof CandidateOutsideSlice || error instanceof TypeAnalysisRefused)) throw error;
+    return { refused: error };
+  }
+};
+const out = JSON.parse(readFileSync(0, "utf8")).map(([source, globals, listed]) => {
+  const request = () => coreRequest([{ path: "main.tease", source }], globals);
+  return JSON.stringify({
+    compiled: settled(() => {
+      const { plan, diagnostics } = compileSourceWithBackend(source, { globals }, CORE_BACKEND);
+      return { plan, diagnostics };
+    }),
+    ...(listed
+      ? { gates: settled(() => coreGates(request())), census: settled(() => coreScreenCensus(request())) }
+      : {}),
+  });
+});
+process.stdout.write(JSON.stringify({ edits, out }));
+`;
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    input: JSON.stringify(sources),
+    encoding: "utf8",
+    maxBuffer: 1 << 30,
+  });
+  assert.equal(child.status, 0, child.stderr);
+  // EVIDENCE: fixture: the child writes one JSON object of its count and its compiles.
+  return JSON.parse(child.stdout) as { edits: number; out: string[] };
+}
+
+/**
+ * Scripts whose function places the route answers otherwise than the cells: per call, the listing's lift deciding its
+ * retry without environments (`pair`); by a check the parameter's value chooses (#2768, accepted record r4-540).
+ */
+const LISTED: readonly Hosted[] = [
+  [
+    'function pair(a, b) {\n  return a + b\n}\nsay pair(1, 2)\nsay pair("x", "y")\nexit\n',
+    [],
+    true,
+  ],
+  [
+    'function announce(old, fresh) {\n  wait 1 ms\n  old = fresh\n  say old, instant\n}\nannounce(0, score)\nannounce("New", badge)\nexit',
+    ["score", "badge"],
+    true,
+  ],
+];
+
+// #7231: whether the route answers a refusal per call, over all calls or by a chosen check, and which refusals the
+// listings lift, read its reason, never its words, so a wording of its own changes the words alone.
+test("the function-place refusals reworded, every cell and row keeps its plan and diagnostics, and the listed scripts their gates and census, only their words changed", () => {
+  const sources: Hosted[] = [
+    ...[
+      ...[CELLS, TRANSFER_CELLS, COMPOSED_CELLS, USE_CELLS, MARK_CELLS].flat(),
+      ...PARAMETER_ROWS,
+      ...DERIVED_ROWS,
+      ...SPELLED_CONTROLS,
+    ].map((row): Hosted => [row.source, ["hostValue"]]),
+    ...LISTED,
+  ];
+  const plain = publishedApart(sources, false);
+  const reworded = publishedApart(sources, true);
+  assert.equal(reworded.edits, REWORDED.length);
+  for (const [from, to] of REWORDED)
+    assert.ok(
+      reworded.out.some((published) => published.includes(to)),
+      `no compile shows the rewording of "${from}"`,
+    );
+  sources.forEach(([source], i) => {
+    let back = reworded.out[i]!;
+    for (const [from, to] of REWORDED) back = back.split(to).join(from);
+    assert.equal(back, plain.out[i], source);
+  });
 });

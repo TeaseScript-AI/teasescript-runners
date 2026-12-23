@@ -4,8 +4,11 @@ import { mayChangeHeld, mayChangeValue } from "./effect-facts.js";
 import { instructionExpressions } from "./instruction-expressions.js";
 import type { InstructionPlan } from "./model.js";
 import { planNames, type PlanNames } from "./names.js";
-import { temporaryRuns } from "./temporary-runs.js";
-import { instructionKilledTemporaries, temporariesLiveBefore } from "./temporary-uses.js";
+import {
+  instructionKilledTemporaries,
+  requiredInstructionTemporaries,
+  temporariesLiveBefore,
+} from "./temporary-uses.js";
 
 const NONE: ReadonlySet<number> = new Set();
 
@@ -42,23 +45,23 @@ export function heldRootWrites(
     for (const id of temporaries) if (rootOf.has(id)) (found ??= new Set()).add(id);
     return found ?? NONE;
   };
-  const { instructionOf, readsOf, ways } = temporaryRuns(plan, flow);
-  // `null` where the node's temporaries end; a node with no way on still reads its own.
-  const waysOn = (
-    node: number,
-  ): readonly { readonly node: number | null; readonly edge: null }[] =>
-    ways[node]!.length === 0
-      ? [{ node: null, edge: null }]
-      : ways[node]!.map((way) => ({ node: way.carries ? way.node : null, edge: null }));
+  const ways = (index: number) =>
+    flow
+      .successors(index)
+      .map(({ edge, target }) => ({
+        node: edge.kind === "call" || edge.kind === "transfer" ? null : target,
+        edge: null,
+      }));
   const live = solveBackward<ReadonlySet<number>, null>({
-    nodeCount: ways.length,
-    successors: waysOn,
+    nodeCount: plan.instructions.length,
+    successors: ways,
     join: setUnion,
     equals: sameSet,
-    transfer: (node, _edge, after) => {
+    transfer: (index, _edge, after) => {
+      const instruction = plan.instructions[index]!;
       const before = temporariesLiveBefore(
-        rooted(readsOf(node)),
-        instructionKilledTemporaries(plan.instructions[instructionOf(node)]!),
+        rooted(requiredInstructionTemporaries(instruction, null)),
+        instructionKilledTemporaries(instruction),
         after ?? NONE,
       );
       return before.size === 0 ? null : before;
@@ -67,7 +70,7 @@ export function heldRootWrites(
   const writes: number[] = [];
   plan.instructions.forEach((instruction, index) => {
     const held = new Set<number>();
-    for (const { node } of waysOn(index))
+    for (const { node } of ways(index))
       for (const id of node === null ? NONE : (live[node] ?? NONE)) held.add(rootOf.get(id)!);
     if (held.size === 0) return;
     const written = names.declaredAt(index).map(({ id }) => id);

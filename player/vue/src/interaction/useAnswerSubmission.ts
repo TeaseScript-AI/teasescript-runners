@@ -33,7 +33,7 @@ import {
 } from "../session/runtime-input.js";
 import type { ComposerState } from "./useComposerState.js";
 import { refusalMessage } from "./answerNotices.js";
-import { openFieldText, presentedForm, type FormUpdates } from "./useFormUpdates.js";
+import { presentedForm, type FormUpdates } from "./useFormUpdates.js";
 
 /*
  * The answers the player gives (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Composer and foreground interactions"): each is
@@ -530,10 +530,8 @@ export function useAnswerSubmission(host: {
     const action = presentedForm(host.session());
     if (action === null || action.ui.kind !== "form" || action.form === undefined) return;
     if (pending.value !== null || closed()) return;
-    const shown = host.composer.formDraft();
-    const draft = shown?.text;
-    const intent: InputIntent = (current) =>
-      intents.formSubmit(openFieldText(current, shown), input)(current);
+    const draft = host.composer.formDraft()?.text;
+    const intent = intents.formSubmit(draft, input);
     if (host.forms.unacknowledged(action.actionId) > 0)
       return begin(action, typed ? "chat" : "formSubmit", null, typed, intent);
     let state = action.form;

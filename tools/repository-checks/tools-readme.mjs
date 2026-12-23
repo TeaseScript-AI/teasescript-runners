@@ -43,7 +43,6 @@ const COMMAND =
 /** The entries directly in `tools/` that are no tool, each with what uses it. */
 export const SUPPORT = {
   "activation-work-checks.mjs": "the Playroom's session-work census test",
-  "armed-test/": "armed-test.mjs and the tests of its lists, whose steps it holds",
   "check-changed-test-support.mjs": "check-changed's tests",
   "clean-compiled-tests.mjs": "build-typescript.mjs",
   "compiler-replay/": "compiler-replay.mjs, whose steps it holds",

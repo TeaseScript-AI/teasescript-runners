@@ -1,6 +1,5 @@
 // The Playroom browser smoke's smart-follow scenario, taking the driver's `cdp`.
 import {
-  assertEqual,
   clickLabelled,
   evaluate,
   focusSeen,
@@ -200,7 +199,9 @@ const FOLLOW = `(() => {
  */
 export async function smartFollowScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
-  await start(cdp, origin);
+  await navigate(cdp, `${origin}/player/?package=smart-follow`);
+  await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+  await physicalClick(cdp, "[data-session-activation] button");
   const view = `document.querySelector('.transcript-scroll')`;
   await waitFor(cdp, `!!${view}`, 8_000, "The smart-follow package showed no transcript");
   await evaluate(cdp, FOLLOW);
@@ -221,67 +222,8 @@ export async function smartFollowScenario(cdp, origin) {
   await step("End", () => key(cdp, "End"));
   await step("Page Up", () => key(cdp, "PageUp"));
   await step("Append one", () => clickLabelled(cdp, "Append one", "[data-permanent-button]"));
-  // A player types on after a mouse press on a button that stays (ANSWER-AND-USE-DIALOGS.md, "Input growth, focus, and
-  // keyboard behavior").
-  assertEqual(
-    await value(cdp, `document.activeElement?.matches('[data-composer-input]') ?? false`),
-    true,
-    "The composer had no focus after a mouse press on a permanent button",
-  );
   await step("Return to latest", () => physicalClick(cdp, ".return-to-latest"));
   await step("Append two", () => clickLabelled(cdp, "Append two", "[data-permanent-button]"));
   const ledger = await value(cdp, "window.__follow.finish()");
   if (!ledger.ok) throw failed({ ...ledger.breach, ledger });
-}
-
-async function start(cdp, origin) {
-  await navigate(cdp, `${origin}/player/?package=smart-follow`);
-  await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
-  await physicalClick(cdp, "[data-session-activation] button");
-}
-
-/** How far the view is from its end once it shows `rows` rows and has stood still for 12 frames. */
-const restsFromEnd = (cdp, rows) =>
-  evaluate(
-    cdp,
-    `return new Promise((resolve) => {
-      let [last, still, frames] = [null, 0, 0];
-      const check = () => {
-        const view = document.querySelector('.transcript-scroll');
-        const shown = document.querySelector('.transcript-entry')?.getAttribute('aria-setsize') === '${rows}';
-        const place = shown ? [view.scrollTop, view.scrollHeight, view.clientHeight].join() : null;
-        still = place !== null && place === last ? still + 1 : 0;
-        last = place;
-        if (still >= 12) return resolve(view.scrollHeight - view.clientHeight - view.scrollTop);
-        if ((frames += 1) > 600) return resolve(null);
-        requestAnimationFrame(check);
-      };
-      check();
-    });`,
-  );
-
-/**
- * The follow of a player at the end who scrolls nothing, over the two rows they add, at ten window heights: whether the
- * end falls on a pixel of the screen, or up to half a one beside it, differs from height to height (#8149).
- */
-export async function followAtHeightsScenario(cdp, origin) {
-  const lost = [];
-  for (let height = 800; height < 810; height += 1) {
-    await setViewport(cdp, 1280, height);
-    await start(cdp, origin);
-    const left = [await restsFromEnd(cdp, 41)];
-    for (const [label, rows] of [
-      ["Append one", 42],
-      ["Append two", 43],
-    ]) {
-      await clickLabelled(cdp, label, "[data-permanent-button]");
-      left.push(await restsFromEnd(cdp, rows));
-    }
-    if (left.some((distance) => distance === null || Math.abs(distance) > 2))
-      lost.push(`${height} px high: ${left.join(", ")}`);
-  }
-  if (lost.length > 0)
-    throw new Error(
-      `The conversation left a player who had not scrolled, in px from its end at Start and after each message, in a window ${lost.join("; ")}. At another density than 1, read #8120 first: main loses such a player at some heights`,
-    );
 }

@@ -167,11 +167,6 @@ export interface Generation {
   blockLabels: number;
   /** Each consumer of a handed-off result, by its instruction, and the boundary `Q` after it (`handOff`). */
   readonly boundaries: Map<number, ResumePlace>;
-  /**
-   * The boundaries met so far that end a construct holding no entered place, so no switch of its own: the walk writes
-   * their case where the sequence around the construct goes on, as a destination's.
-   */
-  readonly ending: Set<ResumePlace>;
   /** The await's resume place `R` of each handed-off temporary whose consumer `handOff` accepted, by the temporary. */
   readonly handoffs: Map<number, ResumePlace>;
   readonly dispatches: boolean;
@@ -491,7 +486,6 @@ function generated(
       expressionSlots: 0,
       blockLabels: 0,
       boundaries: new Map(),
-      ending: new Set(),
       handoffs: new Map(),
       dispatches: ranges.some(({ nested }) => nested),
       positions,
@@ -706,6 +700,9 @@ function endedCode(generation: Generation, index: number, target: number): strin
   return [...ended].map((slot) => `${slot} = undefined;`);
 }
 
+/** Frame-leaving kinds the boundary guard refuses. */
+const LEAVES: ReadonlySet<string> = new Set(["returnVoid", "exit", "end", "goto"]);
+
 /** The places of `Generation.destinations`. */
 function destinationPlaces(plan: InstructionPlan, waits: PlanWaits): ReadonlySet<ResumePlace> {
   const places = new Set<ResumePlace>();
@@ -837,9 +834,9 @@ function rootCode(
       instruction: (index, depth, switched) => {
         unheld(index);
         const boundary = generation.boundaries.get(index);
-        // A block may start at the boundary after the instruction (`dueCode`), whose case is the walk's after a default's
-        // bind (`Generation.destinations`), and in a sequence that is no switch's, which the boundary then ends. After a
-        // call, a return or a file transfer it starts where the driver installs.
+        // A block may start at the boundary after the instruction (`dueCode`), refused first where no case can stand: in a
+        // sequence that is no switch's, or after an instruction that returns; a default's bind's case is the walk's
+        // (`Generation.destinations`). After a call, a return or a file transfer it starts where the driver installs.
         const place = beforePlace(index + 1);
         const { kind } = instructions[index]!;
         let due: string[] | null = null;
@@ -847,9 +844,10 @@ function rootCode(
           boundary === undefined &&
           blockStartAfter(instructions, index, generation.waits) === "boundary"
         ) {
-          if (!switched) generation.ending.add(place);
-          due =
-            switched && !generation.destinations.has(place) ? resumeCase(generation, place) : [];
+          if (generation.destinations.has(place)) due = [];
+          else if (!switched || LEAVES.has(kind))
+            throw new GenerationRefused(`instruction:${kind}:due`, index);
+          else due = resumeCase(generation, place);
         }
         // A file conversion's or a lock's visit is its re-entry's, after `case R:` (`reentryCode`).
         const code = [
@@ -883,7 +881,7 @@ function rootCode(
       ways: (index, value) => wayDue(generation, index, value),
       destinations: generation.destinationPositions,
       destination: (index) =>
-        generation.destinations.has(beforePlace(index)) || generation.ending.has(beforePlace(index))
+        generation.destinations.has(beforePlace(index))
           ? {
               place: generation.positions.of(beforePlace(index)),
               lines: resumeCase(generation, beforePlace(index)),

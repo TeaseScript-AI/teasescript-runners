@@ -10,7 +10,6 @@ import {
   restoreGeneratedSession,
 } from "../../../src/runtime/chain/session.js";
 import { checkedOutcome, type RandomOutcome } from "../../../src/runtime/random/random-control.js";
-import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { playValid } from "../../helpers/runtime/emitted-play.js";
 import { built } from "../chain/paused-draws.js";
 import { skipping } from "../../helpers/core-refusals.js";
@@ -87,14 +86,13 @@ test("a domain of a random function's numbers fails alike when the compiler can 
       ["TSR039", message],
       call,
     );
-    // The compiler gives the runtime's text when it sees all the numbers, and when it sees only those the domain reads,
-    // here in a function no one calls (a warning, ADR 0021 rule 1.11).
+    // The compiler gives the runtime's text when it sees all the numbers, and when it sees only those the domain reads.
     const at = reads.length === 1 ? String(values[reads[0]!]) : undefined;
     assert.deepEqual(diagnostics(`say ${call}\nexit`), [["TSV043", message, at ?? call]], call);
     const seen = `${name}(${values.map((value, position) => (reads.includes(position) ? value : "n")).join(", ")})`;
     assert.deepEqual(
       diagnostics(`function draw(n) {\n    return ${seen}\n}\nexit`),
-      [["TSV043", `${message} ${PARKED_SENTENCE}`, at ?? seen]],
+      [["TSV043", message, at ?? seen]],
       seen,
     );
   }

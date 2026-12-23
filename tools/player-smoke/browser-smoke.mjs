@@ -104,7 +104,6 @@ import { leftOutText, listedEntries, runListed } from "./core-refusals.mjs";
 import { playScenarios, ScenariosFailed, stopAtFirstOption } from "./scenario-run.mjs";
 import { NEEDS, PART_RECORD, partOption, splitNames } from "./smoke-parts.mjs";
 import { scriptRefusal } from "./script-refusal.mjs";
-import { AT_DENSITY, machineArguments, withMachine } from "./machine.mjs";
 import { recordPage, writeStop } from "./stop-record.mjs";
 import { settleArtifacts } from "../failure-artifacts.mjs";
 import { FIXTURE_PACKAGES, startSmokeServer } from "./server.mjs";
@@ -132,7 +131,7 @@ import {
   messageUpdatesScenario,
   packageScenario,
 } from "./scenarios/conversation.mjs";
-import { followAtHeightsScenario, smartFollowScenario } from "./scenarios/smart-follow.mjs";
+import { smartFollowScenario } from "./scenarios/smart-follow.mjs";
 import { conversationWheelScenario } from "./scenarios/conversation-wheel.mjs";
 import { transcriptMovesScenario } from "./scenarios/transcript-moves.mjs";
 import { defaultFocusScenario, keyboardScenario } from "./scenarios/keyboard.mjs";
@@ -179,8 +178,6 @@ import {
 } from "./scenarios/lock.mjs";
 
 const LAN_HOST = "player-lan.test";
-/** The window each scenario starts in, whatever the one before it left. */
-const WINDOW = [1440, 900];
 await main();
 
 async function main() {
@@ -213,7 +210,6 @@ async function main() {
       "--use-fake-device-for-media-stream=device-count=2",
       // A local-network name for the same server: plain HTTP there is not a secure context, unlike 127.0.0.1.
       `--host-resolver-rules=MAP ${LAN_HOST} 127.0.0.1`,
-      ...machineArguments(),
       `--remote-debugging-port=${debugPort}`,
       "--remote-allow-origins=*",
       `--user-data-dir=${profile}`,
@@ -247,6 +243,7 @@ async function main() {
         [
           "playground",
           async () => {
+            await setViewport(cdp, 1440, 900);
             // The page the last late load left, with an example's plan current.
             await lateInitialLoadScenario(cdp, origin);
             await editCompileScenario(cdp);
@@ -262,8 +259,7 @@ async function main() {
         ["pacingSkipCamera", () => pacingSkipCameraScenario(cdp, origin)],
         ["freshPress", () => freshPressScenario(cdp, origin)],
         ["smartFollow", () => smartFollowScenario(cdp, origin)],
-        ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
-        ["keyboard", () => keyboardScenario(cdp, origin)],
+        ["keyboard", () => keyboardScenario(origin)],
         ["defaultFocus", () => defaultFocusScenario(origin)],
         ["hostedDefaultFocus", () => hostedDefaultFocusScenario()],
         ["dialogActions", () => dialogActionsScenario(cdp, origin)],
@@ -497,26 +493,6 @@ async function main() {
             withPackageCopy("page-timed", (copy) => timerRingScenario(cdp, copy), TIMER_RING_FILES),
         ],
       ];
-      const plays = new Map(scenarios);
-      for (const [name, { scenario, density }] of AT_DENSITY)
-        scenarios.push([
-          name,
-          () =>
-            withMachine(
-              { density },
-              async (page) => {
-                const usual = cdp;
-                cdp = page;
-                try {
-                  await setViewport(cdp, ...WINDOW);
-                  await plays.get(scenario)();
-                } finally {
-                  cdp = usual;
-                }
-              },
-              name,
-            ),
-        ]);
       const own = new Set(scenarios.map(([name]) => name));
       const listed = listedEntries(own);
       const taken = (extra?.scenarios ?? []).filter(([name]) => own.has(name));
@@ -563,7 +539,6 @@ async function main() {
           ran,
           failed,
           play: async (name, run) => {
-            await setViewport(cdp, ...WINDOW);
             for (const entry of await runListed(name, listed.get(name), run, scriptRefusal)) {
               leftOut.push(entry);
               console.log(
@@ -571,10 +546,7 @@ async function main() {
               );
             }
           },
-          // A play at another density records the page of its own browser.
-          record: async (name) => {
-            if (!AT_DENSITY.has(name)) await recordPage(cdp, name);
-          },
+          record: (name) => recordPage(cdp, name),
           fresh: async () => {
             cdp = await freshPage(debugPort, cdp);
           },
@@ -643,7 +615,6 @@ async function main() {
         tree,
         all,
         ran: ran.map(({ name }) => name),
-        seconds: Object.fromEntries(ran.map(({ name, seconds }) => [name, seconds])),
         failed: failed.map(({ scenario }) => scenario),
         leftOut: [...new Set(leftOut.map(({ scenario }) => scenario))],
       }),

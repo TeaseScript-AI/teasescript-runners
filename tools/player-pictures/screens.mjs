@@ -11,7 +11,7 @@
 // run: pictures the head merged with main (main's tip, or SHA) as one queue job on the desktop worker (the merge as
 //   the patch of main's checkout, `pictures.mjs` there at both sizes), waits for it, then compares as below. Exit 0
 //   when every picture is the head's approved row's, 1 when one is not or a state was not pictured, 2 when it cannot
-//   run, 3 when the job has not ended within the wait: no failure, and its last line is the command that goes on.
+//   run.
 // compare: a job of that kind already run, `pictures.mjs` on its checkout or on its --patch-from-commit, which the
 //   queue names: those are what it pictured, so nothing else is taken on trust (it takes no --head or --main, and
 //   refuses a job with another patch or merge). It refuses a run that is not a whole
@@ -31,9 +31,9 @@
 // steady: whether the same states pictured in several runs (`pictures.mjs` output folders, whole or not) give the same
 //   pixels or differ within rendering noise (`png.mjs`' `alike`); with --into, the differences of each picture that
 //   does not agree, as PNG files.
-// landed: each pair page landed before the owner saw it, since the stamp in FILE (integration.mjs land records them in
-//   the store's `landed.tsv`, and the store's index page lists them, newest first), one line each, printed once: FILE
-//   then holds the count of lines printed. A FILE that does not exist yet stands for none printed.
+// landed: each small change's pair page landed since the stamp in FILE (integration.mjs land records them in the store's
+//   `landed.tsv`, and the store's index page lists them, newest first), one line each, printed once: FILE then holds
+//   the count of lines printed. A FILE that does not exist yet stands for none printed.
 //   A landing's page (`landingPage`, `pairs/<key>/`) compares what lands with the approved set of the main it lands
 //   on, written once per pictures and set, whichever main a reused run was compared with.
 //
@@ -58,7 +58,6 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { forgeFromEnvironment, forgeRequest, repositoryUrl } from "../issues/forge.mjs";
-import { quote } from "../issues/turn.mjs";
 import {
   APPROVED,
   compareToList,
@@ -473,8 +472,8 @@ export function steadiness(folders, into) {
 }
 
 /**
- * Records in the store the pair pages that landed before the owner saw them, `{ at, pull, address, commit, page }`
- * each, and writes the store's index page of all of them, newest first.
+ * Records in the store the pair pages of small changes that landed, `{ at, pull, address, commit, page }` each, and
+ * writes the store's index page of all of them, newest first.
  */
 export function recordLanded(store, landed) {
   mkdirSync(store.folder, { recursive: true });
@@ -511,13 +510,13 @@ export function landedSince(store, stamp) {
     .slice(seen)
     .map(
       ({ at, pull, commit, page }) =>
-        `${at} #${pull} landed as ${commit} before the owner saw it: its pairs ${page}`,
+        `${at} #${pull} landed as ${commit}, small: its pairs ${page}`,
     );
 }
 
-function queue(args, env, cwd = root, fine = [0, 1]) {
+function queue(args, env, cwd = root) {
   const ran = spawnSync(env.SX_JOB || "sx-job", args, { encoding: "utf8", env, cwd });
-  if (!fine.includes(ran.status))
+  if (ran.status !== 0 && ran.status !== 1)
     throw new Error(
       `sx-job ${args[0]}: exit ${ran.status}: ${`${ran.stderr ?? ""}${ran.stdout ?? ""}`.trim().split("\n").at(-1)}`,
     );
@@ -560,17 +559,13 @@ export function jobOf(id, env, cwd = root) {
   return {
     id,
     state: job.state,
-    // (null until the job has ended)
-    out: job.result_dir ? join(job.result_dir, "out") : undefined,
+    out: job.result_dir === undefined ? undefined : join(job.result_dir, "out"),
     main,
     commit: job.patch_from_commit?.[""] ?? main,
   };
 }
 
-/**
- * Submits the pictures job of `commit`, a commit here that descends from `main`, on the desktop worker; its id. It goes
- * first in the queue (`--for review`): a reviewer, the owner or a landing waits for the pictures.
- */
+/** Submits the pictures job of `commit`, a commit here that descends from `main`, on the desktop worker; its id. */
 export function submitPictures(env, { owner, campaign, name, main, commit }, cwd = root) {
   const submitted = queue(
     [
@@ -585,8 +580,6 @@ export function submitPictures(env, { owner, campaign, name, main, commit }, cwd
       name,
       "--timeout",
       "45m",
-      "--for",
-      "review",
       "--checkout",
       main,
       ...(commit === main ? [] : ["--patch-from-commit", commit]),
@@ -693,18 +686,15 @@ async function main(argv, env) {
       "-m",
       `Pictures of ${head} on ${mainSha}`,
     ]);
-    const name = `screens-${head.slice(0, 12)}`;
     const id = submitPictures(env, {
       owner: values.owner,
-      // (each head's own, so that a stop or a wait by campaign meets no other builder's pictures)
-      campaign: name,
-      name,
+      campaign: "screens",
+      name: `screens-${head.slice(0, 12)}`,
       main: mainSha,
       commit,
     });
     console.log(`pictures of ${head} on main ${mainSha}: queue job ${id}`);
-    // (exit 3: not ended within the bound)
-    queue(["wait", id, "--max", "55m"], env, root, [0, 1, 3]);
+    queue(["wait", id, "--max", "55m"], env);
     job = jobOf(id, env);
   } else {
     if (!values.job) throw new Error("compare takes --job");
@@ -719,19 +709,6 @@ async function main(argv, env) {
         git(["log", "-1", "--format=%s", job.commit]),
       )?.[1];
     }
-  }
-  if (!["done", "failed", "cancelled"].includes(job.state)) {
-    const own = [
-      ["--pull", pull],
-      ["--approved", values.approved],
-    ].filter(([, given]) => given);
-    console.log(
-      `queue job ${job.id} has not ended (${job.state}). That is no failure, and it stays queued: do not submit it ` +
-        `again. To go on, as one background command (timeout 3300000 ms):\n` +
-        `sx-job wait ${job.id} --max 50m; node tools/player-pictures/screens.mjs compare --job ${job.id}` +
-        own.map(([option, given]) => ` ${option} ${quote(String(given))}`).join(""),
-    );
-    return 3;
   }
   if (job.out === undefined || !existsSync(join(job.out, "pictures.json")))
     throw new Error(`queue job ${job.id} (${job.state}) left no pictures`);

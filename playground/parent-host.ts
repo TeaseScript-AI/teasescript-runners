@@ -17,13 +17,9 @@ export interface HostingPorts {
   readonly parent: number;
 }
 
-/**
- * The origin of `port` under the name `request` was sent to, as a URL normalizes it: `localhost` where it has no `Host`
- * header, or one that no URL can be made from.
- */
+/** The origin of `port` under the name `request` was sent to, as a URL normalizes it. */
 function originAt(request: IncomingMessage, scheme: string, port: number): string {
-  const named = `${scheme}://${request.headers.host ?? "localhost"}`;
-  const url = new URL(URL.canParse(named) ? named : `${scheme}://localhost`);
+  const url = new URL(`${scheme}://${request.headers.host ?? "localhost"}`);
   url.port = String(port);
   return url.origin;
 }
@@ -38,49 +34,11 @@ function sendJson(response: ServerResponse, body: unknown): void {
   response.end(text);
 }
 
-/** The request's path and its query from the first question mark on: a package's name may hold another. */
-function pathAndQuery(request: IncomingMessage): [path: string, query: string] {
-  const url = request.url ?? "/";
-  const at = url.indexOf("?");
-  return at < 0 ? [url, ""] : [url.slice(0, at), url.slice(at)];
-}
-
-/**
- * The query fields that keep the Playroom's own page in a tab: `direct` asks for it, `dev` is the development preview,
- * and `room` a room of that page.
- */
-const OWN_PAGE = ["direct", "dev", "room"];
-
-/**
- * The parent page's address where a tab asks for a package's Playroom (`/player/`, `/player` or `/player/index.html`), so
- * that every link opens the same Playroom (#8243); null for any other request, such as the parent's own frame. To plain
- * HTTP on another machine a browser names no destination, and the parent page, which needs a secure context, does not
- * open there: that link keeps the Playroom's own page.
- */
-function hallwayOf(request: IncomingMessage, ports: HostingPorts): string | null {
-  if (request.headers["sec-fetch-dest"] !== "document") return null;
-  const [path, query] = pathAndQuery(request);
-  const asked = new URLSearchParams(query);
-  const id = asked.get("package");
-  if (!/^\/player(?:\/(?:index\.html)?)?$/u.test(path) || id === null) return null;
-  if (OWN_PAGE.some((field) => asked.has(field))) return null;
-  return `${originAt(request, ports.scheme, ports.parent)}/?package=${encodeURIComponent(id)}`;
-}
-
-/**
- * The Playroom's listener with `/player/hosting.json`, which names the parent page allowed to hold its data, and with a
- * tab that opens a package's Playroom sent to that parent page.
- */
+/** The Playroom's listener with `/player/hosting.json`, which names the parent page allowed to hold its data. */
 export function framedListener(listener: RequestListener, ports: HostingPorts): RequestListener {
   return (request, response) => {
     if (request.url?.split("?", 1)[0] === "/player/hosting.json")
       return sendJson(response, { parentOrigin: originAt(request, ports.scheme, ports.parent) });
-    const hallway = hallwayOf(request, ports);
-    if (hallway !== null) {
-      response.writeHead(302, { location: hallway, "cache-control": "no-store" });
-      response.end();
-      return;
-    }
     return listener(request, response);
   };
 }
@@ -105,7 +63,9 @@ export function parentListener(
   launch: { readonly debug?: boolean } = { debug: true },
 ): RequestListener {
   return (request, response) => {
-    const [path, query] = pathAndQuery(request);
+    const url = request.url ?? "/";
+    const at = url.indexOf("?");
+    const [path, query] = at < 0 ? [url, ""] : [url.slice(0, at), url.slice(at)];
     if (path === "/launch.json")
       return sendJson(response, {
         frameOrigin: originAt(request, ports.scheme, ports.frame),

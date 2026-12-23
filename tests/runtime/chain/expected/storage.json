@@ -112,7 +112,7 @@
 ], "variables": [{"name":"count","value":0},{"name":"name","value":"none"},{"name":"gone","value":-1}]},
 {"source": "fixture:storage", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"count","value":"many"},{"key":"name","value":"Ada"}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string) \"many\". This load uses its default, and the saved value is kept.","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":44,"line":0,"column":44}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":20,"line":0,"column":20},"end":{"offset":44,"line":0,"column":44}}},
 {"kind":"actionRequested","sequence":2,"action":{"kind":"storageWrite","actionId":1,"owningInstruction":1,"createdAtMs":0,"key":"count","value":1,"requestEventSequence":2},"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":70,"line":1,"column":25}}}
 ], "changed": {
 "nextEventSequence": 3,
@@ -159,7 +159,7 @@
 ], "variables": [{"name":"count","value":0},{"name":"name","value":"Ada"},{"name":"gone","value":-1}]},
 {"source": "fixture:storage", "fresh": {"seed":7,"scriptStorage":[{"key":"count","value":4},{"key":"name","value":1}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"name\" is loaded as text (string) here, but the saved value is a whole number (integer) 1. This load uses its default, and the saved value is kept.","span":{"start":{"offset":82,"line":2,"column":11},"end":{"offset":110,"line":2,"column":39}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"name\" is loaded as text (string) here, but the saved value is a whole number (integer). This load uses its default, and the saved value is kept.","span":{"start":{"offset":82,"line":2,"column":11},"end":{"offset":110,"line":2,"column":39}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"none","spans":[],"ending":""}]}],"visibleText":"none"},"text":"none","span":{"start":{"offset":111,"line":3,"column":0},"end":{"offset":128,"line":3,"column":17}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"-1","spans":[],"ending":""}]}],"visibleText":"-1"},"text":"-1","span":{"start":{"offset":181,"line":6,"column":0},"end":{"offset":198,"line":6,"column":17}}},
 {"kind":"exit","sequence":4,"span":{"start":{"offset":199,"line":7,"column":0},"end":{"offset":203,"line":7,"column":4}}}
@@ -265,7 +265,7 @@
 ], "variables": [{"name":"level","value":3},{"name":"other","value":4}]},
 {"source": "fixture:storage-default-waits", "fresh": {"seed":7,"scriptStorage":[{"key":"level","value":"x"},{"key":"other","value":1.5}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"level\" is loaded as a number here, but the saved value is text (string) \"x\". This load uses its default, and the saved value is kept.","span":{"start":{"offset":60,"line":4,"column":20},"end":{"offset":102,"line":4,"column":62}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"level\" is loaded as a number here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":60,"line":4,"column":20},"end":{"offset":102,"line":4,"column":62}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Level?","spans":[],"ending":""}]}],"visibleText":"Level?"},"text":"Level?","span":{"start":{"offset":83,"line":4,"column":43},"end":{"offset":102,"line":4,"column":62}}},
 {"kind":"actionRequested","sequence":3,"action":{"kind":"interaction","interactionKind":"number","actionId":1,"owningInstruction":3,"expectedResult":"number","target":"standardChat","speakerId":null,"ui":{"kind":"number","hint":null,"accessibleName":{"kind":"localizedDefault","key":"number"}},"createdAtMs":0,"timeoutMs":null,"requestEventSequence":3},"span":{"start":{"offset":83,"line":4,"column":43},"end":{"offset":102,"line":4,"column":62}}}
 ], "changed": {
@@ -286,7 +286,7 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"slow","callSiteSpan":{"start":{"offset":138,"line":5,"column":35},"end":{"offset":144,"line":5,"column":41}},"returnInstruction":14,"interruption":null}], "events": [
-{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW016","message":"Storage key \"other\" is loaded as a whole number (integer) here, but the saved value is a number 1.5. This load uses its default, and the saved value is kept.","span":{"start":{"offset":115,"line":5,"column":12},"end":{"offset":144,"line":5,"column":41}}},
+{"kind":"developerWarning","sequence":6,"severity":"warning","code":"TSW016","message":"Storage key \"other\" is loaded as a whole number (integer) here, but the saved value is a number. This load uses its default, and the saved value is kept.","span":{"start":{"offset":115,"line":5,"column":12},"end":{"offset":144,"line":5,"column":41}}},
 {"kind":"actionRequested","sequence":7,"action":{"kind":"delay","actionId":2,"owningInstruction":26,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":7},"span":{"start":{"offset":18,"line":1,"column":2},"end":{"offset":26,"line":1,"column":10}}}
 ], "changed": {
 "nextEventSequence": 8,
@@ -413,7 +413,7 @@
 ], "variables": [{"name":"quick","value":{"kind":"object","properties":[{"name":"volume","value":3},{"name":"theme","value":"light"}]}},{"name":"slow","value":{"kind":"object","properties":[{"name":"volume","value":3},{"name":"theme","value":"dark"}]}}]},
 {"source": "fixture:storage-repair", "fresh": {"seed":7,"scriptStorage":[{"key":"settings","value":{"kind":"object","properties":[{"name":"volume","value":"loud"},{"name":"theme","value":"blue"}]}}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"fresh","callSiteSpan":{"start":{"offset":195,"line":6,"column":37},"end":{"offset":202,"line":6,"column":44}},"returnInstruction":5,"interruption":null}], "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded with 'volume' as a whole number (integer) here, but the saved value has text (string) \"loud\" there. This load takes 'volume' from its default, and the saved value is kept.","span":{"start":{"offset":78,"line":4,"column":12},"end":{"offset":132,"line":4,"column":66}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded with 'volume' as a whole number (integer) here, but the saved value has text (string) there. This load takes 'volume' from its default, and the saved value is kept.","span":{"start":{"offset":78,"line":4,"column":12},"end":{"offset":132,"line":4,"column":66}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"blue","spans":[],"ending":""}]}],"visibleText":"blue"},"text":"blue","span":{"start":{"offset":133,"line":5,"column":0},"end":{"offset":157,"line":5,"column":24}}},
 {"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":1,"owningInstruction":15,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":3},"span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":27,"line":1,"column":10}}}
 ], "changed": {
@@ -434,7 +434,7 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"developerWarning","sequence":5,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded with 'volume' as a whole number (integer) here, but the saved value has text (string) \"loud\" there. This load takes 'volume' from its default, and the saved value is kept.","span":{"start":{"offset":169,"line":6,"column":11},"end":{"offset":203,"line":6,"column":45}}},
+{"kind":"developerWarning","sequence":5,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded with 'volume' as a whole number (integer) here, but the saved value has text (string) there. This load takes 'volume' from its default, and the saved value is kept.","span":{"start":{"offset":169,"line":6,"column":11},"end":{"offset":203,"line":6,"column":45}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":6,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"blue","spans":[],"ending":""}]}],"visibleText":"blue"},"text":"blue","span":{"start":{"offset":204,"line":7,"column":0},"end":{"offset":227,"line":7,"column":23}}},
 {"kind":"exit","sequence":7,"span":{"start":{"offset":228,"line":8,"column":0},"end":{"offset":232,"line":8,"column":4}}}
 ], "changed": {
@@ -444,9 +444,9 @@
 ], "variables": [{"name":"quick","value":{"kind":"object","properties":[{"name":"volume","value":1},{"name":"theme","value":"blue"}]}},{"name":"slow","value":{"kind":"object","properties":[{"name":"volume","value":5},{"name":"theme","value":"blue"}]}}]},
 {"source": "fixture:storage-repair", "fresh": {"seed":7,"persistentScriptStorage":true,"scriptStorage":[{"key":"settings","value":"x"}]}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [{"kind":"function","functionId":1,"functionName":"fresh","callSiteSpan":{"start":{"offset":195,"line":6,"column":37},"end":{"offset":202,"line":6,"column":44}},"returnInstruction":5,"interruption":null}], "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded as an object here, but the saved value is text (string) \"x\". This load uses its default, and the saved value is kept.","span":{"start":{"offset":78,"line":4,"column":12},"end":{"offset":132,"line":4,"column":66}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded as an object here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":78,"line":4,"column":12},"end":{"offset":132,"line":4,"column":66}}},
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":2,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"light","spans":[],"ending":""}]}],"visibleText":"light"},"text":"light","span":{"start":{"offset":133,"line":5,"column":0},"end":{"offset":157,"line":5,"column":24}}},
-{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded as an object here, but the saved value is text (string) \"x\". This load uses its default, and the saved value is kept.","span":{"start":{"offset":169,"line":6,"column":11},"end":{"offset":203,"line":6,"column":45}}},
+{"kind":"developerWarning","sequence":3,"severity":"warning","code":"TSW016","message":"Storage key \"settings\" is loaded as an object here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":169,"line":6,"column":11},"end":{"offset":203,"line":6,"column":45}}},
 {"kind":"actionRequested","sequence":4,"action":{"kind":"delay","actionId":1,"owningInstruction":15,"createdAtMs":0,"deadlineMs":1000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":4},"span":{"start":{"offset":19,"line":1,"column":2},"end":{"offset":27,"line":1,"column":10}}}
 ], "changed": {
 "nextEventSequence": 5,
@@ -506,7 +506,7 @@
 ], "variables": [{"name":"mode","value":2},{"name":"which","value":"k"},{"name":"loose","value":"text"}]},
 {"source": "fixture:storage-faults", "fresh": {"seed":7,"scriptStorage":[{"key":"which","value":"k"},{"key":"k","value":"text"},{"key":"count","value":"bad"}]}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string) \"bad\". This load uses its default, and the saved value is kept.","span":{"start":{"offset":209,"line":9,"column":20},"end":{"offset":237,"line":9,"column":48}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW016","message":"Storage key \"count\" is loaded as a number here, but the saved value is text (string). This load uses its default, and the saved value is kept.","span":{"start":{"offset":209,"line":9,"column":20},"end":{"offset":237,"line":9,"column":48}}},
 {"kind":"runtimeFailure","sequence":2,"code":"TSR058","message":"Storage key \"count\" holds a number or null, so it cannot take text (string) \"text\".","path":"main.tease","span":{"start":{"offset":232,"line":9,"column":43},"end":{"offset":237,"line":9,"column":48}}}
 ], "changed": {
 "nextEventSequence": 3,

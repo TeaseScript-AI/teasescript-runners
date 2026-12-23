@@ -179,9 +179,6 @@ export function queue(args) {
 export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
-/** The seconds of a comparison job's limit its facts step (`facts.mjs`) leaves to the rest of the job (#2729). */
-export const FACTS_MARGIN = 900;
-
 /**
  * A dry run's jobs, each the arguments `sx-job submit` would get: the count of each campaign, with the level its jobs
  * name where they name one, one command whole, and a file that holds every one, a JSON array a line beginning

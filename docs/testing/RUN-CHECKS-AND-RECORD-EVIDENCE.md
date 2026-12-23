@@ -100,8 +100,7 @@ remain implementation, review, and explicitly assigned audit responsibilities.
 
 A pull request into `main` takes CI's `short` path when its changes are all documents, its `player` path when they
 are the Playroom's files with or without documents, and the `full` one otherwise (owner, 2026-11-17, 2026-12-18). An
-integration branch's pull request (`integration/*`) always takes `full`, so what lands is tested whole, but for test files
-that passed before with the same inputs ([CI on GitHub](#ci-on-github)).
+integration branch's pull request (`integration/*`) always takes `full`, so what lands is tested whole.
 `tools/check/ci-path.mjs` decides, in CI's first job (`classify`), from git's diff of the base's and the head's whole
 trees, each path made of ordinary names (letters, digits, `.`, `_`, `-`, none hidden):
 
@@ -149,7 +148,7 @@ head and of its merge base with `main` as two commits without our history, messa
 and check-2 run (`tools/check/github-job.mjs`): the checks before the tests as one job, the compiled tests as four shards.
 
 - It passed: check-1 and check-2 are skipped, and `ci-wait.py`'s line says that the full path ran on GitHub. That is a
-  full run, whether or not it left test files out as below.
+  full run.
 - A check or a test failed: the job `github` fails with the log, which `ci-failures.mjs` reads as any other. Nothing runs
   again, and nobody needs GitHub to repair the change.
 - Anything else (no answer, a lost job, a limit, a text in the files that must not become public): the job says why, and
@@ -159,17 +158,6 @@ What stays on our runners: the `short` and `player` paths; a run started by hand
 measured (`measure-test-files.mjs`); and a pull request of its own that changes a test file declaring a regression case,
 as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
 `player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
-
-**A landing there does not run a test file that an earlier landing or the daily run of `main` passed with the same
-content in everything it read, listed or looked for**, on the disk, in the environment and of the machine; every other
-one runs. Each shard records that of the files it runs (`tools/test-runner/inputs/record.mjs`). A file that starts a
-program other than Node, or whose inputs cannot all be told, has no record and always runs. So a green landing means of
-each test file that it ran, or passed before with the same inputs, and its line in the job `github` counts both and names
-the run the record is of.
-
-What a record cannot hold is seen again in the daily run of `main`, which leaves nothing out: what depends on time, load
-or chance, on a file's times, or on the processor's model and the machine's name. When that run fails on a file that
-landings had left out, or none has passed for two days, landings run every test file again. Our own runners always do.
 
 ## Checks and corpora by component
 
@@ -234,7 +222,7 @@ fill a full store of the base for it, unless `--fill` asks for that (#7764). The
 `evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
 them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
 replay against the store
-(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped --github`) run
+(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
 capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by
 generator, size and check (#7282: 17 `copies` generators at 256, and `landing-chain-narrow-read-work`'s stops at 64

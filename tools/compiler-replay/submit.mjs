@@ -50,11 +50,6 @@
 // a record; with `--computed` such a head is refused too.
 // `--baseline --computed`, the daily full run, compares the base's full store with the head's (`submitComputed`,
 // `run.mjs --computed`): no head seed, no seconds to estimate, and only the set computes.
-// `--github`, a landing's (`landing-submit`), asks `sx-fill landing` with the head seed's job to have the head's capped
-// store made on GitHub's runners (`onGitHub`). Where it says yes, the area jobs are such comparisons, capped, each
-// waiting for the head's store; where it says no, they run here as without the option. The set runs here either way.
-// Comparisons of two stores go several shards to a job (`bundles.mjs`), in the areas' order, not the longest first; the
-// job ends 1 where a shard did not end 0. Every other shard is a job of its own.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -79,11 +74,9 @@ import {
 } from "../../tests/families/baselines.mjs";
 import { SIZE_CAP, generatorsOf, placeOf, placesOf } from "../../tests/families/sources.mjs";
 import { sxFill } from "../issues/landing-steps.mjs";
-import { bundled } from "./bundles.mjs";
 import { campaignRecords } from "./campaign-records.mjs";
 import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import {
-  FACTS_MARGIN,
   FIRST_RUN_MEM,
   ROOT,
   SHARDS,
@@ -104,6 +97,8 @@ import {
 const TARGET = 900;
 /** Each job's time limit, as the queue takes it and in seconds. */
 const LIMIT = { text: "5h", seconds: 5 * 3600 };
+/** The seconds of each job's limit `facts.mjs` leaves to the rest of the job (#2729). */
+const FACTS_MARGIN = 900;
 
 /**
  * The facts step a comparison job ends with (`facts.mjs`, #2729), `--within` the seconds the job's limit leaves after
@@ -337,12 +332,7 @@ export function submissions(
       "--shards",
       String(kept),
       ...(baseline
-        ? // (a landing's comparison waits for the head's store, still being made; the base's was complete before that)
-          [
-            "--needs-baseline",
-            capped && computed !== undefined ? head : base,
-            ...(capped ? ["--capped"] : []),
-          ]
+        ? ["--needs-baseline", base, ...(capped ? ["--capped"] : [])]
         : ["--commit", `base=${base}`]),
       ...(stores ? ["--in-result", `seed=${stored.seed}`] : []),
       ...planned,
@@ -488,9 +478,7 @@ export function splitOf(base, { costs, full = false, admit }, read = (file) => r
   }
   const files = workRecordsIn(folder);
   if (files.length === 0 && costs !== undefined)
-    throw new Usage(
-      `--costs ${costs} holds no job's record with seconds (a comparison of two stores has none)`,
-    );
+    throw new Usage(`--costs ${costs} holds no job's work record`);
   // (each record read once and whole, #2880: one that does not read so is named, never measured in part)
   const records = [];
   const unread = [];
@@ -726,16 +714,6 @@ export async function submit({ positional: [given, head], options }) {
       "submit",
       "--computed compares two full stores and runs no area: give --baseline, not --store, --capped, --fill or --costs",
     );
-  if (options.github && !(options.store && options.capped))
-    throw usage(
-      "submit",
-      "--github has a landing's capped store made on GitHub: give --baseline --store --capped",
-    );
-  if (options.github && options.fill)
-    throw usage(
-      "submit",
-      "--github compares with the base's store, complete already: drop --fill, or --github",
-    );
   const prefix = options.campaign ?? `replay-${head.slice(0, 9)}`;
   const cases = casesFile();
   const apart = areasApart(ROOT, head);
@@ -860,23 +838,18 @@ export function levelOf(options, isSet = false) {
 
 /**
  * The submissions' shards, in one batch, each at `levelOf`'s level, the set's with their `records`; with `--dry`,
- * printed after the jobs of `dry`. Areas that only compare two stores (`compares`) go several to a job (`bundled`).
+ * printed after the jobs of `dry`.
  */
-function queueAll(all, sized, options, prefix, { records, dry, compares = false }) {
+function queueAll(all, sized, options, prefix, { records, dry }) {
   // (one batch, one process: the queue keeps its lines' order among one owner's jobs)
-  const isSet = (args) => args[args.indexOf("--campaign") + 1] === `${prefix}-set`;
-  const shards = batchOf(all, sized);
-  const areas = compares ? shards.filter((args) => !isSet(args)) : [];
-  const few = bundled(areas);
-  const jobs = [...few, ...shards.filter((args) => !areas.includes(args))].map((args) => [
-    ...levelOf(options, isSet(args)),
+  const shards = batchOf(all, sized).map((args) => [
+    ...levelOf(options, args[args.indexOf("--campaign") + 1] === `${prefix}-set`),
     ...withRecord(args, records),
   ]);
-  const packed = compares ? `, ${few.length} of them for the areas' ${areas.length} shards` : "";
-  process.stdout.write(`jobs: ${jobs.length} in one batch${packed}\n`);
-  if (options.dry) printDry([...dry, ...jobs]);
+  process.stdout.write(`jobs: ${shards.length} in one batch\n`);
+  if (options.dry) printDry([...dry, ...shards]);
   else
-    for (const id of queueBatch(jobs, (text) => process.stderr.write(text)))
+    for (const id of queueBatch(shards, (text) => process.stderr.write(text)))
       process.stdout.write(`${id}\n`);
   process.stdout.write(`campaigns: ${prefix}-plan, ${prefix}-set, ${prefix}-areas\n`);
 }
@@ -939,7 +912,7 @@ function submitComputed(given, givenHead, { options, prefix, cases }) {
   const dry = [];
   const plan = queuePlan(base, head, settings, options, dry);
   const jobs = submissions(base, head, { ...settings, plan });
-  queueAll(jobs, undefined, options, prefix, { dry, compares: true });
+  queueAll(jobs, undefined, options, prefix, { dry });
 }
 
 /**
@@ -1057,7 +1030,6 @@ async function submitStored(
     prefix,
     baseline: true,
     baseSrc,
-    computed: options.github ? onGitHub(seed, baseSrc, head, options.dry) : undefined,
     stored: { seed, shards, kept },
     cases,
     full: !capped,
@@ -1065,33 +1037,5 @@ async function submitStored(
   };
   const plan = queuePlan(base, head, settings, options, dry);
   const jobs = submissions(base, head, { ...settings, plan });
-  const compares = settings.computed !== undefined;
-  // (comparisons in their plain order, not by seconds: each replay's jobs then hold the shards of the last one's, by
-  // which the queue knows their memory)
-  queueAll(jobs, compares ? undefined : sized, options, prefix, { records, dry, compares });
-}
-/**
- * `--github`: asks `sx-fill landing` with the head seed's job for the head's capped store from GitHub's runners. The
- * store's name, which the area jobs then compare, or undefined where they run here; it prints which, and why.
- */
-function onGitHub(seed, baseSrc, head, dry) {
-  let why = staleList(head);
-  const computed = why === undefined ? baselineNameOf(head) : undefined;
-  if (computed === baseSrc) why = "a worker holds one store of the two, which share a folder";
-  // (a full store holds runs that a capped comparison leaves out, and `run.mjs` refuses it there)
-  if (why === undefined && storeOf(head, true).kind === "full")
-    why = "the head has a full store already, which a capped comparison does not read";
-  if (why === undefined && !dry) {
-    const asked = sxFill(process.env, ["landing", seed]);
-    if (asked.status !== 0) why = asked.said;
-    else process.stdout.write(`${asked.said}\n`);
-  }
-  process.stdout.write(
-    why !== undefined
-      ? `areas: run on our workers: ${why}\n`
-      : dry
-        ? "areas: asked of GitHub without --dry (sx-fill landing); below, as they run here where it refuses\n"
-        : `areas: the head's store ${computed} from GitHub, compared with the base's ${baseSrc}\n`,
-  );
-  return why === undefined && !dry ? computed : undefined;
+  queueAll(jobs, sized, options, prefix, { records, dry });
 }

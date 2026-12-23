@@ -26,7 +26,6 @@ export const costlyTestSeconds = {
   "player/player-session-work-census.test.js": 70,
   "player/player-keep-ownership.test.js": 68,
   "language-tooling/refusal-count-tool.test.js": 68,
-  "type-core/candidate/type-core-rewording.test.js": 60,
   "player/player-connection-loss-recovery.test.js": 59,
   "type-core/type-core-property-names.test.js": 48,
   "compiler-javascript/frame-slots.test.js": 48,

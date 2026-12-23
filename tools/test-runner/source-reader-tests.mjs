@@ -5,7 +5,7 @@
 // a function of the checkout's folder that gives the paths; a new one goes here, or its reading module in
 // `UNSELECTED_READERS` (#5250: `test-uses.test.mjs` finds each). A documentation path selects only a test
 // whose `documents` it is under (#4432). A listed file that does not exist fails the selection.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
 /**
@@ -42,11 +42,6 @@ const cited = (root, table) =>
         .map(([, file]) => file)
         .filter((file) => existsSync(join(root, file)))
     : [];
-
-/** The version check's test files, each a part of its set (`generator-version-parts.ts`). */
-const VERSION_TESTS = ["", "-2", "-3"].map(
-  (part) => `compiler-javascript/generator-version${part}.test.ts`,
-);
 
 /**
  * What the accepted record's resolved names (its README, after "Resolved names:") are read in: each listed `.ts` path,
@@ -100,41 +95,20 @@ export const SOURCE_READER_TESTS = {
     what: "the read positions and fixed-result operators the screen admits for a written union",
     reads: ["src/type-inference/core/slice-syntax/union-reads.ts"],
   },
-  "type-core/candidate/type-core-rewording.test.ts": {
-    what: "each module the compiler loads, whose messages it rewords as they load, and the texts the types of src/ name",
-    // (all of `src/`, but of `src/runtime/` the modules the compiler loads alone)
-    reads: (root) => [
-      ...(existsSync(join(root, "src"))
-        ? readdirSync(join(root, "src"), { withFileTypes: true })
-        : []
-      )
-        .filter(({ name }) => name !== "runtime")
-        .map((each) => `src/${each.name}${each.isDirectory() ? "/" : ""}`),
-      ...valueImports(root, ["src/compiler.ts"]).filter((path) => path.startsWith("src/runtime/")),
-    ],
-  },
   "semantic/diagnostic-codes.test.ts": {
     what: "every code the sources name, and each code's section in the documents that explain it",
     reads: ["src/"],
     documents: ["docs/"],
   },
-  ...Object.fromEntries(
-    VERSION_TESTS.map((file) => [
-      file,
-      {
-        what: "what the compilation and the generator give for its part of the version check's set, in its record",
-        reads: (root) => [
-          ...valueImports(
-            root,
-            VERSION_TESTS.map((test) => `tests/${test}`),
-          ),
-          "tests/fixtures/generator-version/",
-          "package.json",
-          "pnpm-lock.yaml",
-        ],
-      },
-    ]),
-  ),
+  "compiler-javascript/generator-version.test.ts": {
+    what: "what the compilation and the generator give for each program of the version check's set, in its record",
+    reads: (root) => [
+      ...valueImports(root, ["tests/compiler-javascript/generator-version.test.ts"]),
+      "tests/fixtures/generator-version/",
+      "package.json",
+      "pnpm-lock.yaml",
+    ],
+  },
   "runtime/chain/trace-inventory.test.ts": {
     what: "the functions and methods its rows name in the src/runtime/ files src/runtime/chain/session.ts reaches, by a TypeScript program over every module that file imports, tsconfig.json, package.json and the TypeScript pnpm-lock.yaml pins",
     reads: ["src/", "tsconfig.json", "package.json", "pnpm-lock.yaml"],
