@@ -47,11 +47,11 @@ function reaches(files, target, tests) {
 /**
  * The error that names a stale or missing Playroom test bundle and the command that rebuilds it, when the test files
  * `files` (paths of compiled files or folders, relative to the working directory) load Playroom modules through the
- * loader of the checkout `root`; `null` where it matches the checkout, `undefined` where no file needs it.
+ * loader of the checkout `root`; `null` otherwise.
  */
 export async function stalePlayerBundle(files, root = repository) {
   const loader = join(root, "dist/tests/helpers/player-modules.js");
-  if (!reaches(files, loader, join(root, "dist/tests"))) return undefined;
+  if (!reaches(files, loader, join(root, "dist/tests"))) return null;
   const { staleBundle } = await import(
     pathToFileURL(join(root, "dist/player/vue/test-modules-sources.js")).href
   );
