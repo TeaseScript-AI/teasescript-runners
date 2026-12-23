@@ -231,7 +231,9 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
             (a capped store of that key counts, as a capped landing replay's adopted one or a carried one):
             sx-fill adopt --campaign ADOPT (SX_FILL, default sx-fill), its start and end printed; left without
             "adopt"; where the key's files differ in spacing and plain comments only, sx-fill carry of main's store
-            from that parent instead, with or without "adopt". One after which baseline-status still calls it
+            from that parent instead, with or without "adopt". An adoption that stored the replay under the key of a
+            commit LIST names as "replayed", which differs from the merge's in spacing and plain comments only, is
+            carried over from there. One after which baseline-status still calls it
             incomplete (an adopt whose tree build ran out of time, say) failed, and the last line names the landed
             main and that command;
           - each change's branch and the integration branch deleted on the forge: each only at the landed head, a
@@ -2232,7 +2234,8 @@ async function cleanup(ctx, list, changes) {
       });
   }
 
-  const key = baselineComparison(ctx)(parent, merge);
+  const compare = baselineComparison(ctx);
+  const key = compare(parent, merge);
   if (key.error !== undefined)
     say(
       "failed",
@@ -2257,17 +2260,40 @@ async function cleanup(ctx, list, changes) {
         `${what}, and LIST names no "adopt" campaign: sx-fill adopt --campaign '<the landing replay's>'`,
       );
     else {
+      // runs sx-fill with `words`, its start and end printed; its command and the landed baseline's status after it
+      const store = (name, words) => {
+        const command = [ctx.env.SX_FILL || "sx-fill", ...words].map(quote).join(" ");
+        ctx.out.write(`${name}: ${command} starts at ${new Date().toISOString()}\n`);
+        const ran = sxFill(ctx.env, words);
+        ctx.out.write(
+          `${name}: ended at ${new Date().toISOString()}, exit ${ran.status}:\n    ${ran.said}\n`,
+        );
+        return { command, after: sxFill(ctx.env, ["baseline-status", merge, "--capped"]) };
+      };
       // (the store of the main it landed on holds the same code's results: under its new key it needs no fill, #8119)
-      const [name, done, words] = carries
-        ? ["carry", "carried over", ["carry", parent, merge]]
-        : ["adoption", "adopted", ["adopt", "--campaign", list.adopt]];
-      const command = [ctx.env.SX_FILL || "sx-fill", ...words].map(quote).join(" ");
-      ctx.out.write(`${name}: ${command} starts at ${new Date().toISOString()}\n`);
-      const ran = sxFill(ctx.env, words);
-      ctx.out.write(
-        `${name}: ended at ${new Date().toISOString()}, exit ${ran.status}:\n    ${ran.said}\n`,
-      );
-      const after = sxFill(ctx.env, ["baseline-status", merge, "--capped"]);
+      let [name, done] = carries ? ["carry", "carried over"] : ["adoption", "adopted"];
+      let { command, after } = carries
+        ? store(name, ["carry", parent, merge])
+        : store(name, ["adopt", "--campaign", list.adopt]);
+      // (an adoption stores a replay under the key of the commit it ran on, which comments alone can part from the
+      // merge's: at #7976's landing the same adoption was advised again, and could not help)
+      const replays =
+        carries || after.status !== 1
+          ? []
+          : [...new Set(changes.map((change) => change.replayed))].filter(Boolean);
+      for (const sha of replays)
+        if (!present(ctx, sha))
+          ctx.spawn(["fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, sha]);
+      const lost = replays.filter((sha) => !present(ctx, sha));
+      // (each in turn, also after a failed adoption: it may have stored one replay of several, or an earlier run did)
+      for (const sha of replays) {
+        const moved = lost.includes(sha) ? { error: "not here" } : compare(sha, merge);
+        if (after.status !== 1 || moved.error !== undefined || movesCode(moved) || keepsKey(moved))
+          continue;
+        const carried = store("carry", ["carry", sha, merge]);
+        [name, done] = ["adoption and carry", `carried over from the replayed ${short(sha)}`];
+        [command, after] = [`${command}; ${carried.command}`, carried.after];
+      }
       if (after.status === 0)
         say(
           "done",
@@ -2277,7 +2303,10 @@ async function cleanup(ctx, list, changes) {
         absent = `; no complete baseline of the landed main ${merge}: run ${command}`;
         say(
           "failed",
-          `${what}; the ${name} left the baseline of ${short(merge)} incomplete: ${after.said}`,
+          `${what}; the ${name} left the baseline of ${short(merge)} incomplete: ${after.said}` +
+            (lost.length === 0
+              ? ""
+              : `; the replayed ${lost.map(short).join(", ")} is not here: whether its store carries over is not judged`),
         );
       } else
         say(

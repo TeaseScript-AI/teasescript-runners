@@ -1758,9 +1758,10 @@ test("check names a refusal, a failed diff --check, the scan's lines, baseline i
 /**
  * A stand-in sx-fill: baseline-status says complete once adopt or carry has run (carry refuses a commit without a store,
  * `carries: false`), a capped store (`capped`) only with --capped,
- * as sx-fill does; each call's words in `<script>.calls`.
+ * as sx-fill does; each call's words in `<script>.calls`. `replayed`: adopt fails, and stored this commit's key alone,
+ * from which alone carry then works.
  */
-function fakeSxFill(repo, { capped = false, carries = true } = {}) {
+function fakeSxFill(repo, { capped = false, carries = true, replayed } = {}) {
   const script = placesOf(repo).SX_FILL;
   const complete = capped
     ? '[ "$3" = --capped ] && { echo "complete, capped at 256"; exit 0; }; echo "its capped store only"; exit 1'
@@ -1769,7 +1770,9 @@ function fakeSxFill(repo, { capped = false, carries = true } = {}) {
     script,
     '#!/bin/sh\necho "$*" >> "$0.calls"\ncase "$1" in\n' +
       `  baseline-status) [ -e "$0.adopted" ] && { ${complete}; }; echo "not complete"; exit 1 ;;\n` +
-      '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\n' +
+      (replayed === undefined
+        ? '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\n'
+        : `  adopt) echo "one job refused"; exit 1 ;;\n  carry) [ "$2" = ${replayed} ] || { echo "no store"; exit 1; } ;;\nesac\ncase "$1" in\n`) +
       `  carry) ${carries ? 'touch "$0.adopted"; echo carried; exit 0' : "echo no store; exit 1"} ;;\nesac\nexit 2\n`,
   );
   chmodSync(script, 0o755);
@@ -2699,6 +2702,58 @@ function commitOn(repo, branch, files) {
   git(repo.work, "switch", "-q", "main");
   return head;
 }
+
+test("cleanup carries an adoption over from the replayed commit's key where comments alone part it from the merge's, and not where code does (at #7976's landing)", async () => {
+  const wrap = "tests/helpers/type-core-oracles-wrap.ts";
+  for (const [replayedCode, carries] of [
+    [2, true],
+    [3, false],
+    [null, false],
+  ]) {
+    const { repo, forge, env, listFile } = await landable({
+      start: {
+        "tests/helpers/type-core-oracles.ts": 'export * from "./type-core-oracles-wrap.js";\n',
+        [wrap]: "// one\nexport const wrap = 1;\n",
+      },
+      extra: { [wrap]: "// two\nexport const wrap = 2;\n" },
+    });
+    sharedClone(repo);
+    git(repo.work, "branch", "replay", "move/b");
+    // (null: a commit neither here nor on the forge any more)
+    const replay = (comment) =>
+      commitOn(repo, "replay", { [wrap]: `// ${comment}\nexport const wrap = ${replayedCode};\n` });
+    const storeless = replayedCode === null ? undefined : replay("a replay without a store");
+    const replayed = replayedCode === null ? "0".repeat(40) : replay("the one adopted");
+    repo.list.adopt = "replay-1";
+    repo.list.changes[0].replayed = storeless;
+    repo.list.changes[1].replayed = replayed;
+    writeFileSync(listFile, JSON.stringify(repo.list));
+    const calls = fakeSxFill(repo, { replayed });
+    const result = await integration(repo, forge, LAND(listFile), env);
+    const merge = git(repo.bare, "rev-parse", "main");
+    const status = `baseline-status ${merge} --capped`;
+    const adopt = "adopt --campaign replay-1";
+    assert.equal(result.status, carries ? 0 : 1, result.stdout + result.stderr);
+    assert.deepEqual(calls(), [
+      status,
+      adopt,
+      status,
+      ...(carries
+        ? [`carry ${storeless} ${merge}`, status, `carry ${replayed} ${merge}`, status]
+        : []),
+    ]);
+    assert.ok(
+      result.stdout.includes(
+        carries
+          ? `; carried over from the replayed ${short(replayed)}: the baseline of ${short(merge)} is complete\n`
+          : `; no complete baseline of the landed main ${merge}: run ${placesOf(repo).SX_FILL} ${adopt}\n`,
+      ),
+      result.stdout,
+    );
+    const lost = `; the replayed ${short(replayed)} is not here: whether its store carries over is not judged\n`;
+    assert.equal(result.stdout.includes(lost), replayedCode === null, result.stdout);
+  }
+});
 
 test("check counts the inputs listed at main or at the head, naming one the change adds or deletes (#4770)", async () => {
   const repo = setup({ inputs: ["b.txt", "old.mjs"], start: { "old.mjs": "export {};\n" } });
