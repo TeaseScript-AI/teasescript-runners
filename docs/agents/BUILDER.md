@@ -15,8 +15,9 @@ a sexual interactive story: the repository must be mirrorable on GitHub without 
 2026-12-06). A single line or a word of a Tease is fine, a word for a body part included, as long as it is not made
 sexual. What an agent may see is another matter: a Tease's pictures and text are normal imagery, kink, bondage, BDSM and
 sex included. Nobody needs to look for it on purpose, judge a Tease's content, or act as if they may not see it (owner,
-2026-12-16, 2026-12-22). Minors are not okay (owner, 2026-12-22): a Tease that makes a minor part of sex is not worked
-with; take another.
+2026-12-16, 2026-12-22). Every converted Tease is normal material to work with: a school, a uniform or a file name
+proves nothing. Minors are not okay (owner, 2026-12-22): if a Tease you are working with plainly makes a minor part of
+sex, stop working with it and tell your coordinator.
 
 ## Turns cost the whole context
 
