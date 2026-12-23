@@ -486,8 +486,8 @@ cannot look up, absent or otherwise, is not checked; the queue's `--data` limits
 set in 16 shards and every area above, each in the shards its sizing or its base baseline's PLAN gives; the replay
 steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's inputs, in order:
 
-- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store [--capped [--github]]] [--fill] |
-  --baseline --computed | --two-trees] [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
+- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store] [--fill] | --two-trees]
+  [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
   wherever the base has a store of the sizes asked; `--baseline` is refused where it has none, unless `--fill` has the
   queue fill one (#7764).
   It queues `<prefix>-plan` (with `--baseline`, after `<prefix>-head-seed`), then `<prefix>-set` and
@@ -503,38 +503,16 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     `sx-fill adopt`: capped (#5829, `run.mjs --capped`), up to `SIZE_CAP`, none of `copies`' heap shards, whose jobs
     it does not queue, and none of the runs `daily-runs.json` names (#7282), into a capped store (below), its jobs
     needing a store of either kind (`--needs-baseline …
-    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, which needs
-    the full store. `--store`, a landing's (`--capped`), queues every job at the queue's level
+    --capped`); every size with `--full-sizes`, or with `--store` without `--capped`, the daily full run, which needs
+    the full store. `--store`, a landing's (`--capped`) or the daily run, queues every job at the queue's level
     `landing` unless `--priority` names another.
   - The set runs the head alone in each shard whose base an earlier run of the last 40 hours holds, a landing's or
-    another owner's too (`base-records.mjs`, #7779), and both trees elsewhere, with `--two-trees`, `--store` or
-    `--computed`; a line says how many shards read which campaigns, and `collect` which shard read which job. A base outside `main`
+    another owner's too (`base-records.mjs`, #7779), and both trees elsewhere, with `--two-trees` or with `--store`; a
+    line says how many shards read which campaigns, and `collect` which shard read which job. A base outside `main`
     whose `baseline-inputs.txt` is stale reads neither a store nor a record, as its key may name another build.
-  - `--baseline --computed`, the daily full run, compares two finished full stores, the base's and the head's, and runs
-    no area again (`run.mjs --computed`): there is no head seed and nothing to adopt, each area job reads both stores and ends in
-    seconds, and only the set computes, at the level `background` unless `--priority` names another. A store that is
-    missing, incomplete or capped is refused with its reason, by `submit` and again by each job. `collect` says first
-    that the areas come from two stores, and which. The rows are those a run of the head would give, but for what no
-    store keeps: milliseconds, peak heaps, so no note on a run near its memory cap, a stops run's places, which run a
-    crash cut, the work of a run the safety net ended, and whether a source ran twice, so a `retried` of 0 says nothing there. Two
-    commits whose stores share a folder name, apart only in their lockfile or oracle library, are refused: a worker
-    holds one of the two at a time.
-  - `--github`, a landing's (`landing-submit`), has the head's capped store made on GitHub's free runners: `submit` asks
-    `sx-fill landing` with the head seed's job. Where it says yes, the area jobs are such comparisons, capped, each held
-    until the head's store is complete (`--needs-baseline <head> --capped`), so what no store keeps is missing there
-    too, and no job leaves a store to adopt: the store is there under the head's key. Where it says no, or the head has a
-    full store already, which a capped comparison does not read, `submit` prints
-    why and the areas run here as without it. The set runs here either way. A fill that GitHub gives up goes on here;
-    if that fails too, `sx-fill` makes the waiting jobs a full store, which they refuse (exit 2): submit the replay
-    again, and its areas run here. Only a landing's batch may go there before
-    it is on `main` (owner, 2026-12-22); which one, and when, is `sx-fill`'s to say.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
-  - Area jobs that only compare two stores (`--computed`, and `--github` where GitHub makes the store) take several shards
-    each, in at most 8 jobs (`tools/compiler-replay/bundles.mjs`), a landing's as light jobs. `collect`, `landing-read`
-    and `rerun-shard` go by the shard all the same: its id is `<job>/<shard>`, its results are in that job's
-    `out/shards/<shard>/`, and its rerun is a job of its own.
-  - Each area shard and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is
+  - Each area and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is
     `tools/compiler-replay/facts.mjs`'s header.
 - **`collect <prefix> --owner <owner> [--results <folder>] [--json <file>] [--replace <job>=<job>]... [--full-sizes]`:**
   the campaigns' results.
@@ -585,9 +563,7 @@ Before any shard runs, the plan job (`plan.mjs <base> <head> --out plan.json [--
 <name>=<N>[:<costs file>] | --area <name>=items … [--full-sizes]`) writes what the replay owes: for every area of the
 head tree (`areasOf`), and the corpus with `--set`, its places in order, their slots (by index, by a costs file, by
 the store's PLAN with `--baseline`, which refuses a costs file, or none for a pool), with `--baseline` the cases a
-generator leaves out of the store (`leftOut`, with why, which `landing-read` names), what the part compares, its trees (a
-stored base by its `src`, oracle library and lock, so that a job on a worker that holds another store under the same
-folder's name is refused) and an area's `scope` (`{ maxSize: 256 }`, or `null` with
+generator leaves out of the store (`leftOut`, with why, which `landing-read` names), what the part compares, its trees and an area's `scope` (`{ maxSize: 256 }`, or `null` with
 `--full-sizes`; capped, `{ maxSize: 256, capped: true }`, its comparison's `daily` each run it leaves to the daily
 comparison as `{ generator, size, check, sources }`, where it leaves any, as its jobs' records name them). Its sha256
 names it. It runs on both built trees, as the set's jobs do. `collect` and `landing-read` print after the cap's line,

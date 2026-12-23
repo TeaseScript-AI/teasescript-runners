@@ -279,20 +279,6 @@ test("probe --compare-route exits 1 where something fails and 2 on outputs it do
     );
 });
 
-test("an error beside a refusal in one output is listed where the other holds what stands beside its refusals too, and fails nothing (#7834)", () => {
-  const head = output(record("a", { ...refused, shown: [error] }));
-  for (const [shown, said] of [
-    [
-      { shown: [] },
-      `"a" [${ALL}]: + diagnostic error TSV041 main.tease:3:1\n1 of 1 cases differ, 0 fail\n`,
-    ],
-    [{}, "0 of 1 cases differ, 0 fail\n"],
-  ]) {
-    const run = compare(output(record("a", { ...refused, ...shown })), head);
-    assert.deepEqual([run.status, run.stdout], [0, said], run.stderr);
-  }
-});
-
 test("probe --compare-route --pairs compares each pair's second case with its first in one output, a span moved by the pair's shift or not at all, a place's column so, and equal checks kept as far as any pairing allows", () => {
   const span = (line, offset, end) => ({ ...check(line, "string"), offset, end });
   const twin = (shift, moved) =>

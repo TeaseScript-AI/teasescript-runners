@@ -11,10 +11,7 @@ export function bindingGate(declaration: Declaration | undefined): boolean {
   return declaration === undefined || declaration.typeAnnotation === null;
 }
 
-/**
- * An assignment in a function's body: gated where it stores into a parameter of no written type, or into its property.
- * That refuses no store by itself: its readers leave out a check there, or refuse a finding (`untypedFunctionPlace`).
- */
+/** An assignment in a function's body: gated where it stores into a parameter of no written type. */
 export function bodyGate(declaration: Declaration | undefined): boolean {
   return declaration?.kind === "functionParameter" && declaration.typeAnnotation === null;
 }

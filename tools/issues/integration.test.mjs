@@ -63,8 +63,6 @@ if (command === "submit") {
     checkouts: { "": value("--checkout") },
     patch_from_commit: { "": value("--patch-from-commit") },
     command: rest.slice(rest.indexOf("--") + 1),
-    // (as the real queue, until the job has ended)
-    result_dir: null,
   }));
   if (env.QUEUE_NEVER || takesPictures(id)) write(id, { state: "pending" });
   else if (env.QUEUE_RUNNING) write(id, { state: "running" });
@@ -465,12 +463,6 @@ const asReview =
     ];
   };
 
-/** Two files that hold the numbers of a snapshot, a save and a browser store. */
-const FORMATS_AT = (snapshot, save, database) => ({
-  "src/format.ts": `export const SNAPSHOT_FORMAT = "s";\nexport const SNAPSHOT_VERSION = ${snapshot};\nexport const SAVE_VERSION = ${save};\n`,
-  "player/kept.ts": `const DATABASE_VERSION = ${database};\n`,
-});
-
 const REFUSALS = [
   [
     "a change whose body has no Rounds line",
@@ -498,7 +490,7 @@ const REFUSALS = [
       git(repo.work, "commit", "-q", "-am", "Another contract");
       git(repo.work, "push", "-q", "origin", "main");
     },
-    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
+    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18$/mu,
   ],
   [
     "a stacked change that moves the engine interface number back below the one it builds on (#6019)",
@@ -523,30 +515,7 @@ const REFUSALS = [
       for (const comment of repo.forge.comments)
         comment.body = comment.body.replaceAll(before, head);
     },
-    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
-  ],
-  [
-    "a change that moves two of a file's formats and a store's own number to those main took since its base (#8139)",
-    { start: FORMATS_AT(99, 9, 2), extra: FORMATS_AT(100, 10, 3) },
-    (repo) => {
-      for (const [path, text] of Object.entries(FORMATS_AT(100, 10, 3)))
-        writeFileSync(join(repo.work, path), text);
-      git(repo.work, "commit", "-q", "-am", "Another contract");
-      git(repo.work, "push", "-q", "origin", "main");
-      // (settings that change what `git grep` prints)
-      for (const [setting, value] of [
-        ["grep.lineNumber", "true"],
-        ["grep.column", "true"],
-        ["color.ui", "always"],
-      ])
-        git(repo.work, "config", setting, value);
-    },
-    new RegExp(
-      "^#102 moves DATABASE_VERSION from 2 to 3, but main has 3 and it builds on 2: move it to 4 \\(player/kept\\.ts\\)\\n" +
-        "#102 moves SNAPSHOT_VERSION from 99 to 100, .*: move it to 101 \\(src/format\\.ts\\)\\n" +
-        "#102 moves SAVE_VERSION from 9 to 10, .*: move it to 11 \\(src/format\\.ts\\)$",
-      "mu",
-    ),
+    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18$/mu,
   ],
   [
     "an approval that names another head",
@@ -1197,25 +1166,21 @@ const grey = (value) => {
 
 /**
  * A list whose #102 changes the Playroom (`player/x.css`), main's approved set one state with grey 10 at the phone size;
- * #102 records the greys `recorded` for it and `added` for a new state. `pictured(value)` keeps what the list lands as
- * a whole set in the store, the first state's picture a grey (null: not pictured), before the assembly with `before`;
- * `line(repo)`: a comment on #102 there before it (700).
+ * `recorded`, the grey #102 records for it, if any. `pictured(value)` keeps a whole set of pictures of what the list
+ * lands, that state's picture a grey (null: not pictured), as a result in the store with main's picture, before the
+ * assembly with `before`; `line(repo)`, a comment on #102 there before it (700).
  */
-async function screened({ recorded, added, before, line } = {}) {
+async function screened({ recorded, before, line } = {}) {
   let pictured;
-  const row = (value) => `360x667\t${grey(value).hash}\thttp://forge.test/owner/repo/pulls/102\n`;
   const landed = await landable(
     {
       start: { "player/x.css": "x\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
       second: "player/x.css",
       extra:
-        recorded === undefined && added === undefined
+        recorded === undefined
           ? undefined
           : {
-              ...(recorded === undefined ? {} : { [SCREEN]: row(recorded) }),
-              ...(added === undefined
-                ? {}
-                : { [SCREEN.replace("start-page", "new-page")]: row(added) }),
+              [SCREEN]: `360x667\t${grey(recorded).hash}\thttp://forge.test/owner/repo/pulls/102\n`,
             },
     },
     (repo) => {
@@ -1229,7 +1194,7 @@ async function screened({ recorded, added, before, line } = {}) {
         const folder = join(repo.root, "screens");
         mkdirSync(join(folder, "results"), { recursive: true });
         mkdirSync(join(folder, "pictures"), { recursive: true });
-        for (const kept of [10, value ?? 10, added ?? 10])
+        for (const kept of value === null ? [10] : [10, value])
           writeFileSync(join(folder, "pictures", `${grey(kept).hash}.png`), grey(kept).bytes);
         writeFileSync(
           join(folder, "results", `${inputs}.json`),
@@ -1239,10 +1204,7 @@ async function screened({ recorded, added, before, line } = {}) {
             // (a reused run, compared with an earlier main: #102's head, whose set may already hold the new picture)
             main: repo.b,
             page: "http://pictures.test/runs/job1/",
-            pictures: {
-              "start-page-360x667": value === null ? null : grey(value).hash,
-              ...(added === undefined ? {} : { "new-page-360x667": grey(added).hash }),
-            },
+            pictures: { "start-page-360x667": value === null ? null : grey(value).hash },
             missing: [],
           }),
         );
@@ -1280,34 +1242,30 @@ test("a change that may alter a picture lands only once what lands is pictured, 
   });
 });
 
-test("a change to approved screens lands only once its pull request carries a line naming its head, no longer the one for a small change, and the landing names the page and records a repair's pairs once", async () => {
+test("a change to approved screens lands only once its pull request carries a line naming its head, and the landing names the page and records a small one's pairs once", async () => {
   const { repo, forge, env, listFile } = await screened({
     recorded: 20,
     before: 20,
-    line: (repo) => `Screens: visibly broken on main, repaired at ${repo.b.slice(0, 12)}`,
+    line: (repo) => `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`,
   });
   const line = forge.state.comments.find((comment) => comment.id === 700);
   // a line naming an earlier head is none
-  line.body = `Screens: visibly broken on main, repaired at ${repo.bFirst}`;
+  line.body = `Screens: small, pairs after landing at ${repo.bFirst}`;
   const check = await integration(repo, forge, ["check", listFile], env);
   assert.equal(check.status, 2, check.stdout);
   assert.match(
     blockOf(check.stdout, "#102"),
-    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries the line that fits\. "Owner decision: screens approved at \w{40}": .* "Screens: visibly broken on main, repaired at \w{40}", the coordinator's: .* repairs only that\.$/mu,
+    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries "Screens: small, pairs after landing at \w{40}" \(the coordinator's\) or "Owner decision: screens approved at \w{40}"$/mu,
   );
   assert.match(blockOf(check.stdout, "#101"), /^ {2}screens: no approved row changes$/mu);
   assert.match(
     check.stdout,
     /^screens of what lands: pictured by queue job job1, against main \w+: http:\/\/pictures\.test\/pairs\/\w{32}\/$/mu,
   );
-  line.body = `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`;
   const refused = await integration(repo, forge, LAND(listFile), env);
   assert.equal(refused.status, 2, refused.stderr);
-  assert.match(
-    refused.stderr,
-    /^#102: 1 approved picture change.* Its line "Screens: small, …" no longer counts \(owner, 2026-12-23\)\.$/mu,
-  );
-  line.body = `Screens: visibly broken on main, repaired at ${repo.b.slice(0, 12)}`;
+  assert.match(refused.stderr, /^#102: 1 approved picture change/mu);
+  line.body = `Screens: small, pairs after landing at ${repo.b.slice(0, 12)}`;
   // the page the owner gets shows main's approved picture beside what lands: refused while the store lacks it, landed
   // once it is kept again
   const mainPicture = join(repo.root, "screens", "pictures", `${grey(10).hash}.png`);
@@ -1324,7 +1282,7 @@ test("a change to approved screens lands only once its pull request carries a li
     (write) => write.path === "/issues/102/comments" && write.method === "POST",
   );
   const [, page] =
-    /^Landed in #103 as \w+\n\nScreens: its approved pictures changed \(a visible break on main, repaired: the pairs go to the owner now\): http:\/\/pictures\.test\/(pairs\/\w{32})\/$/u.exec(
+    /^Landed in #103 as \w+\n\nScreens: its approved pictures changed \(small: the pairs go to the owner now\): http:\/\/pictures\.test\/(pairs\/\w{32})\/$/u.exec(
       landed.body.body,
     ) ?? [];
   assert.ok(page, landed.body.body);
@@ -1339,43 +1297,11 @@ test("a change to approved screens lands only once its pull request carries a li
   assert.match(
     pairs,
     new RegExp(
-      `^\\S+Z #102 landed as \\w{40} before the owner saw it: its pairs http://pictures\\.test/${page}/$`,
+      `^\\S+Z #102 landed as \\w{40}, small: its pairs http://pictures\\.test/${page}/$`,
       "u",
     ),
   );
   assert.deepEqual(landedSince(store, stamp), []);
-});
-
-test("a change that only adds pictures lands without a line, recorded for the owner; one that alters an approved picture too needs the line", async () => {
-  const { repo, forge, env, listFile } = await screened({ added: 30, before: 10 });
-  const check = await integration(repo, forge, ["check", listFile], env);
-  assert.match(
-    blockOf(check.stdout, "#102"),
-    /^ {2}screens: 1 new picture, no approved one changed: a new design needs the owner's look at its prototype, which this does not check$/mu,
-  );
-  const result = await integration(repo, forge, LAND(listFile), env);
-  assert.deepEqual([result.status, result.stderr], [0, ""]);
-  const said = forge.state.writes.find((write) => write.path === "/issues/102/comments");
-  assert.match(
-    said.body.body,
-    /\n\nScreens: 1 new picture, no approved one changed; the owner sees them now: http:\/\/pictures\.test\/pairs\/\w{32}\/$/u,
-  );
-  const store = { folder: join(repo.root, "screens") };
-  assert.equal(landedSince(store, join(repo.root, "stamp")).length, 1);
-
-  const both = await screened({
-    recorded: 20,
-    added: 30,
-    before: 20,
-    line: (repo) => `Screens: visibly broken on main, repaired at ${repo.b}`,
-  });
-  both.forge.state.comments.find((comment) => comment.id === 700).body = "Read.";
-  const refused = await integration(both.repo, both.forge, LAND(both.listFile), both.env);
-  assert.equal(refused.status, 2, refused.stderr);
-  assert.match(
-    refused.stderr,
-    /^#102: 1 approved picture change \(start-page-360x667\), 1 new picture; it lands once #102 carries the line/mu,
-  );
 });
 
 /** A folder a pictures job leaves as its out/: the one state's picture, main's approved one, with this `outcome`. */
@@ -1801,12 +1727,10 @@ test("check names a refusal, a failed diff --check, the scan's lines, baseline i
 });
 
 /**
- * A stand-in sx-fill: baseline-status says complete once adopt or carry has run (carry refuses a commit without a store,
- * `carries: false`), a capped store (`capped`) only with --capped,
- * as sx-fill does; each call's words in `<script>.calls`. `replayed`: adopt fails, and stored this commit's key alone,
- * from which alone carry then works.
+ * A stand-in sx-fill: baseline-status says complete once adopt has run, a capped store (`capped`) only with --capped,
+ * as sx-fill does; each call's words in `<script>.calls`.
  */
-function fakeSxFill(repo, { capped = false, carries = true, replayed } = {}) {
+function fakeSxFill(repo, { capped = false } = {}) {
   const script = placesOf(repo).SX_FILL;
   const complete = capped
     ? '[ "$3" = --capped ] && { echo "complete, capped at 256"; exit 0; }; echo "its capped store only"; exit 1'
@@ -1815,10 +1739,7 @@ function fakeSxFill(repo, { capped = false, carries = true, replayed } = {}) {
     script,
     '#!/bin/sh\necho "$*" >> "$0.calls"\ncase "$1" in\n' +
       `  baseline-status) [ -e "$0.adopted" ] && { ${complete}; }; echo "not complete"; exit 1 ;;\n` +
-      (replayed === undefined
-        ? '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\n'
-        : `  adopt) echo "one job refused"; exit 1 ;;\n  carry) [ "$2" = ${replayed} ] || { echo "no store"; exit 1; } ;;\nesac\ncase "$1" in\n`) +
-      `  carry) ${carries ? 'touch "$0.adopted"; echo carried; exit 0' : "echo no store; exit 1"} ;;\nesac\nexit 2\n`,
+      '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\nesac\nexit 2\n',
   );
   chmodSync(script, 0o755);
   return () => readFileSync(`${script}.calls`, "utf8").trim().split("\n");
@@ -2188,7 +2109,7 @@ function sharedClone(repo) {
 
 const day = () => new Date().toISOString().slice(0, 10);
 
-test("land's cleanup deletes and logs the landed branches, leaves a clean worktree at the landed head that it does not run in, names the clone's branches, takes the label off, adopts for a key the oracle library alone moved (#5182) and queues the landing's counters, past an earlier pull request of the branch closed unmerged; run again past others' landings, it finds all done", async () => {
+test("land's cleanup deletes and logs the landed branches, leaves a clean worktree at the landed head that it does not run in, names the clone's branches, takes the label off and adopts for a key the oracle library alone moved (#5182), past an earlier pull request of the branch closed unmerged; run again past others' landings, it finds all done", async () => {
   const wrap = "tests/helpers/type-core-oracles-wrap.ts";
   const { repo, forge, head, env, listFile } = await landable({
     inputs: ["c.txt"],
@@ -2260,25 +2181,7 @@ test("land's cleanup deletes and logs the landed branches, leaves a clean worktr
     ),
     result.stdout,
   );
-  const counters =
-    "the landing's counters are queue job fake0001: sx-job wait fake0001 --max 50m && " +
-    "jq -c 'del(.sites)' ~/jobs/results/landing-check/landing-integration-o4-1/fake0001/stdout\n";
-  assert.ok(
-    result.stdout.endsWith(`\ndone: ${counters}cleanup of #103: 6 done, 1 already, 3 left\n`),
-    result.stdout,
-  );
-  const submits = () =>
-    readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line))
-      .filter(([command]) => command === "submit");
-  const before = git(repo.bare, "rev-parse", `${merge}^1`);
-  const script = `cd "$SX_CHECKOUT" && node tools/counters.mjs --json --base ${before}`;
-  assert.deepEqual(
-    submits().map((words) => words.slice(words.indexOf("--checkout"))),
-    [["--checkout", merge, "--", "bash", "-c", script]],
-  );
+  assert.match(result.stdout, /^cleanup of #103: 5 done, 1 already, 3 left\n/mu);
 
   const writesBefore = forge.state.writes.length;
   // as Forgejo names a merged pull request's head once its branch is deleted
@@ -2307,8 +2210,6 @@ test("land's cleanup deletes and logs the landed branches, leaves a clean worktr
   assert.deepEqual([again.status, again.stderr], [0, ""]);
   assert.doesNotMatch(again.stdout, /^(done|failed): /mu);
   assert.match(again.stdout, /^cleanup of #103: \d+ already, 3 left\n$/mu);
-  assert.ok(again.stdout.includes(`\nalready: ${counters}`), again.stdout);
-  assert.equal(submits().length, 1);
   assert.equal(forge.state.writes.length, writesBefore);
 
   // with no landing recording exactly the list, none is the list's
@@ -2675,31 +2576,6 @@ test("assemble and land refuse a landing that moves the baseline key where no jo
     const adoptable = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
     assert.deepEqual([adoptable.status, adoptable.stderr], [0, ""], JSON.stringify(list));
   }
-  // (or where the store of the head that was replayed is there already, made on GitHub, under the key that lands)
-  jobs([plain]);
-  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho complete\n");
-  chmodSync(placesOf(repo).SX_FILL, 0o755);
-  const unnamed = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
-  assert.deepEqual([unnamed.status, unnamed.stderr.match(refusal) !== null], [2, true]);
-  repo.list.changes.at(-1).replayed = landing.head.sha;
-  const there = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
-  assert.deepEqual([there.status, there.stderr], [0, ""]);
-  // (also where comments alone part the replayed head's key from it: cleanup carries that store over)
-  git(repo.work, "branch", "replay", "move/b");
-  repo.list.changes.at(-1).replayed = commitOn(repo, "replay", {
-    [wrap]: "// a comment\nexport const wrap = 2;\n",
-  });
-  git(repo.checkout, "fetch", "-q", "origin", "replay");
-  const commented = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
-  assert.deepEqual([commented.status, commented.stderr], [0, ""]);
-  // (not where that head's store is incomplete, or its key and the one that lands hold other code)
-  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho incomplete; exit 1\n");
-  const unfinished = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
-  assert.deepEqual([unfinished.status, unfinished.stderr.match(refusal) !== null], [2, true]);
-  writeFileSync(placesOf(repo).SX_FILL, "#!/bin/sh\necho complete\n");
-  repo.list.changes.at(-1).replayed = git(repo.bare, "rev-parse", "main");
-  const another = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
-  assert.deepEqual([another.status, another.stderr.match(refusal) !== null], [2, true]);
   const misplaced = await integration(repo, forge, ["check", "LIST", "--fill-after"]);
   assert.equal(misplaced.status, 2);
   assert.match(misplaced.stderr, /^--fill-after goes with assemble and land$/mu);
@@ -2727,55 +2603,6 @@ test("check says nothing of head stores where the landing keeps main's baseline 
   assert.equal(existsSync(`${queue}.calls`), false, "the campaign's status was asked");
 });
 
-test("a landing that moves the baseline key in spacing and plain comments only needs no replay and no adopt campaign: check passes, and land carries main's stored baseline over; where that leaves none, its last line gives the command (#8119)", async () => {
-  const wrap = "tests/helpers/type-core-oracles-wrap.ts";
-  const { repo, forge, env, listFile } = await landable({
-    start: {
-      "tests/helpers/type-core-oracles.ts": 'export * from "./type-core-oracles-wrap.js";\n',
-      [wrap]: "// one\nexport const wrap = 1;\n",
-    },
-    extra: { [wrap]: "// two\nexport const wrap = 1;\n" },
-  });
-  sharedClone(repo);
-  // a campaign without a head store, as the landing would otherwise be refused for (#5958)
-  repo.list.adopt = "replay-1";
-  writeFileSync(listFile, JSON.stringify(repo.list));
-  const checked = await integration(repo, forge, ["check", listFile], env);
-  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
-  for (const line of [
-    "  baseline key: moves from main's in spacing and plain comments only (1 file): no landing replay is due",
-    "adoption: none: the landing moves main's baseline key in spacing and plain comments only; cleanup carries main's " +
-      "stored baseline over (sx-fill carry)",
-  ])
-    assert.ok(checked.stdout.includes(`${line}\n`), checked.stdout);
-  assert.doesNotMatch(checked.stdout, /head store/u);
-
-  const before = git(repo.bare, "rev-parse", "main");
-  const calls = fakeSxFill(repo, { carries: false });
-  const without = await integration(repo, forge, LAND(listFile), env);
-  const merge = git(repo.bare, "rev-parse", "main");
-  const carry = `carry ${before} ${merge}`;
-  assert.equal(without.status, 1, without.stdout + without.stderr);
-  assert.ok(
-    without.stdout.includes(
-      `; no complete baseline of the landed main ${merge}: run ${placesOf(repo).SX_FILL} ${carry}\n`,
-    ),
-    without.stdout,
-  );
-  fakeSxFill(repo);
-  const carried = await integration(repo, forge, ["cleanup", listFile], env);
-  assert.deepEqual([carried.status, carried.stderr], [0, ""], carried.stdout);
-  assert.ok(
-    carried.stdout.includes(
-      "done: the landing moves main's baseline key (1 file, in spacing and plain comments only); carried over: the " +
-        `baseline of ${short(merge)} is complete\n`,
-    ),
-    carried.stdout,
-  );
-  const status = `baseline-status ${merge} --capped`;
-  assert.deepEqual(calls(), [status, carry, status, status, carry, status]);
-});
-
 /** Commits `files` (`null` deletes one) on `branch` of `repo`'s work and pushes it; its new head. */
 function commitOn(repo, branch, files) {
   git(repo.work, "switch", "-q", branch);
@@ -2792,58 +2619,6 @@ function commitOn(repo, branch, files) {
   git(repo.work, "switch", "-q", "main");
   return head;
 }
-
-test("cleanup carries an adoption over from the replayed commit's key where comments alone part it from the merge's, and not where code does (at #7976's landing)", async () => {
-  const wrap = "tests/helpers/type-core-oracles-wrap.ts";
-  for (const [replayedCode, carries] of [
-    [2, true],
-    [3, false],
-    [null, false],
-  ]) {
-    const { repo, forge, env, listFile } = await landable({
-      start: {
-        "tests/helpers/type-core-oracles.ts": 'export * from "./type-core-oracles-wrap.js";\n',
-        [wrap]: "// one\nexport const wrap = 1;\n",
-      },
-      extra: { [wrap]: "// two\nexport const wrap = 2;\n" },
-    });
-    sharedClone(repo);
-    git(repo.work, "branch", "replay", "move/b");
-    // (null: a commit neither here nor on the forge any more)
-    const replay = (comment) =>
-      commitOn(repo, "replay", { [wrap]: `// ${comment}\nexport const wrap = ${replayedCode};\n` });
-    const storeless = replayedCode === null ? undefined : replay("a replay without a store");
-    const replayed = replayedCode === null ? "0".repeat(40) : replay("the one adopted");
-    repo.list.adopt = "replay-1";
-    repo.list.changes[0].replayed = storeless;
-    repo.list.changes[1].replayed = replayed;
-    writeFileSync(listFile, JSON.stringify(repo.list));
-    const calls = fakeSxFill(repo, { replayed });
-    const result = await integration(repo, forge, LAND(listFile), env);
-    const merge = git(repo.bare, "rev-parse", "main");
-    const status = `baseline-status ${merge} --capped`;
-    const adopt = "adopt --campaign replay-1";
-    assert.equal(result.status, carries ? 0 : 1, result.stdout + result.stderr);
-    assert.deepEqual(calls(), [
-      status,
-      adopt,
-      status,
-      ...(carries
-        ? [`carry ${storeless} ${merge}`, status, `carry ${replayed} ${merge}`, status]
-        : []),
-    ]);
-    assert.ok(
-      result.stdout.includes(
-        carries
-          ? `; carried over from the replayed ${short(replayed)}: the baseline of ${short(merge)} is complete\n`
-          : `; no complete baseline of the landed main ${merge}: run ${placesOf(repo).SX_FILL} ${adopt}\n`,
-      ),
-      result.stdout,
-    );
-    const lost = `; the replayed ${short(replayed)} is not here: whether its store carries over is not judged\n`;
-    assert.equal(result.stdout.includes(lost), replayedCode === null, result.stdout);
-  }
-});
 
 test("check counts the inputs listed at main or at the head, naming one the change adds or deletes (#4770)", async () => {
   const repo = setup({ inputs: ["b.txt", "old.mjs"], start: { "old.mjs": "export {};\n" } });
@@ -2988,30 +2763,4 @@ test("check lists each comment and review on each change written or edited since
     ],
   ])
     assert.ok(blockOf(result.stdout, key).includes(lines), result.stdout);
-});
-test("where the queue does not take the landing's counters, cleanup leaves them with the whole command; a later one submits them, and again where that job failed", async () => {
-  const { repo, forge, env, listFile } = await landable();
-  const queue = placesOf(repo).SX_JOB;
-  const working = readFileSync(queue, "utf8");
-  writeFileSync(queue, "#!/bin/sh\necho 'sx-job submit: no dispatcher' >&2\nexit 2\n");
-  const result = await integration(repo, forge, LAND(listFile), env);
-  assert.deepEqual([result.status, result.stderr], [0, ""]);
-  const [before, merge] = git(repo.bare, "rev-parse", "main^1", "main").split("\n");
-  assert.ok(
-    result.stdout.includes(
-      "left: the landing's counters: sx-job submit refused (exit 2): sx-job submit: no dispatcher; to submit them: " +
-        "sx-job submit --owner landing-check --campaign landing-integration-o4-1 --name counters --class light " +
-        `--timeout 10m --checkout ${merge} -- bash -c ` +
-        `'cd "$SX_CHECKOUT" && node tools/counters.mjs --json --base ${before}'\n`,
-    ),
-    result.stdout,
-  );
-  writeFileSync(queue, working);
-  const later = await integration(repo, forge, ["cleanup", listFile]);
-  assert.match(later.stdout, /^done: the landing's counters are queue job fake0001: /mu);
-  const state = join(`${queue}.jobs`, "fake0001", "state.json");
-  const failed = { ...JSON.parse(readFileSync(state, "utf8")), state: "failed", exit: 1 };
-  writeFileSync(state, JSON.stringify(failed));
-  const again = await integration(repo, forge, ["cleanup", listFile]);
-  assert.match(again.stdout, /^done: the landing's counters are queue job fake0002: /mu);
 });

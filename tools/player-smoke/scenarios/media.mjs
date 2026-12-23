@@ -26,7 +26,6 @@ import {
   waitUntil,
 } from "../driver.mjs";
 import { layoutWindow } from "../layout-shift.mjs";
-import { readPng } from "../../player-pictures/png.mjs";
 import { FIXTURE_PACKAGES } from "../server.mjs";
 
 const capturedImages = `[...document.querySelectorAll('img')].filter((image) => image.src.startsWith('blob:') && image.complete && image.naturalWidth > 0).length`;
@@ -988,52 +987,7 @@ export async function viewfinderScenario(cdp, origin) {
     10_000,
     "A camera whose frames stopped did not open again",
   );
-  await selfTimerReads(cdp, origin);
   await cdp.call("Browser.resetPermissions");
-}
-
-/**
- * The self-timer's count reads over a black and over a white picture (#8037): late in a second, some of the number
- * stands at a contrast of 3 or more to the picture, WCAG's figure for large text. A copy held still beside the running
- * count is pictured, so that no number changes meanwhile.
- */
-async function selfTimerReads(cdp, origin) {
-  await navigate(cdp, `${origin}/player/?package=kept-photo`);
-  await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
-  await physicalClick(cdp, "[data-session-activation] button");
-  await pressForeground(cdp, "Open camera");
-  await waitFor(cdp, `document.querySelector('[data-stage-camera] video')?.readyState >= 2`);
-  await pressForeground(cdp, "Self-timer (5 s)");
-  await waitFor(cdp, `!!document.querySelector('[data-image-capture-countdown]')`);
-  const box = await evaluate(
-    cdp,
-    `const count = document.querySelector('.image-capture-countdown');
-    const copy = count.cloneNode(true);
-    count.after(copy);
-    count.style.visibility = 'hidden';
-    for (const animation of copy.firstElementChild.getAnimations()) { animation.pause(); animation.currentTime = 900; }
-    const { left, top, width, height } = copy.firstElementChild.getBoundingClientRect();
-    return { x: left, y: top, width, height, scale: 1 };`,
-  );
-  // The grey bytes at a contrast of 3 to black (0.1 relative luminance) and to white (0.3).
-  for (const [picture, filter, reads] of [
-    ["black", "brightness(0)", (byte) => byte >= 89],
-    ["white", "brightness(0) invert(1)", (byte) => byte <= 149],
-  ]) {
-    await value(
-      cdp,
-      `(document.querySelector('[data-stage-camera] video').style.filter = '${filter}', 0)`,
-    );
-    const { rgba } = readPng(await screenshot(cdp, { clip: box }));
-    let read = 0;
-    for (let at = 0; at < rgba.length; at += 4)
-      if ([rgba[at], rgba[at + 1], rgba[at + 2]].every(reads)) read++;
-    const share = read / (rgba.length / 4);
-    if (share < 0.02)
-      throw new Error(
-        `The self-timer's count cannot be read over a ${picture} picture: ${(share * 100).toFixed(1)} % of its box stands out`,
-      );
-  }
 }
 
 // On a package address of the development server the built Playroom grants itself the camera. With fake capture

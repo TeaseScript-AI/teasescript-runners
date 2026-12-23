@@ -595,7 +595,7 @@ export function readFrom(folder) {
   return [real, ...(isOwned(path.dirname(real)) ? [path.dirname(path.dirname(real))] : [])];
 }
 
-export const inputsApart = (header, text) => {
+const inputsApart = (header, text) => {
   const [ours, theirs] = [header, text].map((part) => part.split("\n").slice(1, 5));
   return ours
     .filter((field, index) => field !== theirs[index])

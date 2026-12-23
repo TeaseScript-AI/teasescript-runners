@@ -857,7 +857,7 @@ function fieldOrder(names: Iterable<string>, below: RecordsBelow, index: SliceIn
   ];
 }
 
-/** The `default:` a built-in call's value falls back on, or `null`; not a parameter's default. */
+/** The `default:` a call's value falls back on, or `null`. */
 function defaultOf(call: CallExpression): Expression | null {
   return (
     call.arguments.find(

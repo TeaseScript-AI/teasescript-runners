@@ -320,9 +320,9 @@ round is admitted, before its variables bind; a resume uses the one in the frame
 unsets the slot. `rt.startTimer`'s and `rt.playMedia`'s last operand is the array of `captures`' records, `[]` for
 none, each its frame's
 for that name and binding it, one per scope (`../entries/README.md` says what the entry checks). A store
-sets the field and notifies no reference. A join into a shared variable offers `appendField` only where no stop, call or
-change of its own list lies between the left's read and the join; otherwise it keeps a copy of the left from its read
-and joins and stores the ordinary way.
+sets the field and notifies no reference. A join offers `appendField` only where no stop or call lies between the
+left's read and the join; otherwise it keeps a copy of the left from its read (`prepareValue`) and joins and stores the
+ordinary way.
 
 **The build load** refuses, as `GeneratedBuildRefused`, a module whose table has the field `unadmitted` (`unadmitted
 form`), unless the field is `"stop"` and the caller asks for it by the option `unadmitted: "stop"`, as only a test

@@ -1,4 +1,4 @@
-import type { Expression, InteractionExpression } from "./ast.js";
+import type { InteractionExpression } from "./ast.js";
 
 /** The named arguments of each basic ask and of `askForm`, in the order the message suggests them. */
 const ASK_OPTIONS: readonly string[] = ["prefill", "hint"];
@@ -42,18 +42,6 @@ export function requiredAskOptionNames(
 /** The key a prepared request stores a named argument under: `askBooleans` keeps its earlier name for `prefill:`. */
 export function requestKey(kind: InteractionExpression["interactionKind"], name: string): string {
   return kind === "booleans" && name === "prefill" ? "defaults" : name;
-}
-
-/**
- * The fix for a `load` without a `default:` whose key is a compact `askChoice` that took the `default:` as its last
- * button after others (V30 §25), or `undefined` for any other key.
- */
-export function choiceTookDefaultFix(key: Expression): string | undefined {
-  if (key.kind !== "interactionExpression" || key.options.length < 2) return undefined;
-  const last = key.options.at(-1)!.value;
-  return last?.kind === "identifier" && last.name === "default"
-    ? `The askChoice took 'default:' as one more button. Inside 'load(...)', put parentheses around the askChoice, as in '(askChoice a: "One", b: "Two")', and write ', default:' after them.`
-    : undefined;
 }
 
 /** Why a form of no fields is none. */

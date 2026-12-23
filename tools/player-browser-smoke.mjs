@@ -5,11 +5,6 @@
 // (`player-smoke/queue-only.mjs`, before the smoke's own modules, `player-smoke/browser-smoke.mjs`, load).
 // What it covers: docs/testing/VERIFY-PLAYROOM-AND-BRIDGE.md.
 //
-// Its browser is a desktop's, with a mouse that hovers; a page loaded in a window narrower than 600 px is on a phone,
-// with touch (`setViewport`). The scenarios that place the conversation or a dialog play again at other screen
-// densities, each named after its scenario and its density in percent, as in smartFollowAt150
-// (`player-smoke/machine.mjs`).
-//
 // PLAYER_SMOKE_ONLY=photoColour,camera runs only the scenarios it names (each scenario's name without "Scenario"; the
 // technical playground's steps are `playground`), in the smoke's order, with the ones they need; an unknown name fails
 // and lists the known ones. Unset, every scenario runs but those `player-smoke/core-refusals.mjs` leaves out while a

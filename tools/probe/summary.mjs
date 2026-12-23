@@ -13,8 +13,7 @@
 // input, with `(<build> <continuation>)` where the record plays it on paths, its end, its failure's code and place, on
 // a `--route` line also its message, `«<message>»`, and `said ` and the lines it said, joined by ` + ` and cut after
 // 200 characters with `…`), and `--at`'s items where given. A refusal reads `refused: <what>`, on a `--route` line
-// `refused: <what> at <place> «<text>»`, then `, because <because>` where the record gives the refusal's reason, and
-// the diagnostics beside the refusal (`shown`) where it has any, as `shown beside it <severity> <code> <place>`, and an
+// `refused: <what> at <place> «<text>»`, then `, because <because>` where the record gives the refusal's reason, and an
 // answer that threw `threw: <error>`. Diagnostics' messages are left out.
 // A line break in a side or an answer is written `\n` (and `\` as `\\`), so each line is one line. It judges nothing.
 
@@ -89,14 +88,16 @@ const oneLine = (text) =>
 /** A `--route` answer, with its `--at` items whatever its outcome. */
 function answerText(answer) {
   const parts = [];
-  if (answer.outcome === "refused") {
-    parts.push(refusalText(answer.refusal ?? {}));
-    const beside = listOf(answer.shown).map(diagnosticText);
-    if (beside.length > 0) parts.push(listed("shown beside it", beside));
-  } else if (answer.outcome === "threw") parts.push(`threw: ${answer.error}`);
+  if (answer.outcome === "refused") parts.push(refusalText(answer.refusal ?? {}));
+  else if (answer.outcome === "threw") parts.push(`threw: ${answer.error}`);
   else {
     parts.push(answer.outcome ?? "?");
-    parts.push(listed("diagnostics", listOf(answer.diagnostics).map(diagnosticText)));
+    parts.push(
+      listed(
+        "diagnostics",
+        listOf(answer.diagnostics).map((d) => `${d.severity} ${d.code} ${d.at}`),
+      ),
+    );
     if (answer.checks !== undefined)
       parts.push(listed("checks", listOf(answer.checks).map(checkText)));
     if (answer.runs !== undefined)
@@ -105,8 +106,6 @@ function answerText(answer) {
   if (answer.items !== undefined) parts.push(`items ${JSON.stringify(answer.items)}`);
   return parts.join("; ");
 }
-
-const diagnosticText = (d) => `${d.severity} ${d.code} ${d.at}`;
 
 function refusalText({ what, at, text, limit, because }) {
   const reason = because === undefined ? "" : `, because ${because}`;

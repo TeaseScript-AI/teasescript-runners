@@ -34,7 +34,7 @@ import {
 } from "../../values/value-predicates.js";
 import { describeValue, VALUE_KINDS } from "../../values/value-kinds.js";
 import { ROUND_COUNT_FIX } from "../../loop-rules.js";
-import type { FieldPath, FieldStep, JsonMisfit, MissingField } from "./expected-reading.js";
+import type { FieldPath, FieldStep, MissingField } from "./expected-reading.js";
 import { copySpan } from "../../plan/source-location.js";
 
 type Span = SourceSpan | PlanSourceLocation;
@@ -141,12 +141,12 @@ function checkValueType<V>(
   span: Span,
   expression: boolean,
 ): void {
-  const mismatch = findMisfittingPart(parts, value, check.type);
+  const mismatch = findTypeMismatch(parts, value, check.type);
   if (mismatch === null) return;
   const taken =
     mismatch.path === ""
       ? describeShownParts(parts(value))
-      : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
+      : `${describeParts(parts(value))} with ${typeof mismatch.value === "number" ? `${describeValue(mismatch.value)} ` : ""}${describeShownParts(parts(mismatch.value))} at ${mismatch.path}`;
   const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
   throw new RuntimeFault(
     "TSR058",
@@ -228,12 +228,6 @@ function describeShownParts<V>(read: TypeParts<V>): string {
   return isTypeLeaf(read) ? describeShownValue(read) : VALUE_KINDS[read.kind].description;
 }
 
-/** A value that does not fit, or a part of one, as a message names it: a number with its type too, `a number 1.5`. */
-function describeMisfit<V>(parts: (value: V) => TypeParts<V>, value: V): string {
-  const shown = describeShownParts(parts(value));
-  return typeof value === "number" ? `${describeValue(value)} ${shown}` : shown;
-}
-
 /** Whether `read` is a leaf: neither a list, set, dict nor object (which no leaf record's kind names). */
 function isTypeLeaf<V>(read: TypeParts<V>): read is TypeLeaf {
   if (typeof read !== "object" || read === null) return true;
@@ -296,19 +290,20 @@ export function storedValueMismatch(
   value: SerializableRuntimeValue,
   type: TypePlan,
 ): string | null {
-  const mismatch = findMisfittingPart(canonicalParts, value, type);
+  const mismatch = findTypeMismatch(canonicalParts, value, type);
   if (mismatch === null) return null;
   const saved =
     mismatch.path === ""
-      ? `is ${describeMisfit(canonicalParts, value)}`
-      : `has ${describeMisfit(canonicalParts, mismatch.value)} at ${mismatch.path}`;
+      ? `is ${describeValue(value)}`
+      : `has ${describeValue(mismatch.value)} at ${mismatch.path}`;
   return `Storage key ${JSON.stringify(key)} is loaded as ${describeType(type)} here, but the saved value ${saved}. This load uses its default, and the saved value is kept.`;
 }
 
 /** A path from the value read as the warnings show it: `items[0].amount`, `["a"].n`. */
-function fieldPathText(path: FieldPath | null): string {
+function fieldPathText(field: MissingField): string {
   const steps: FieldStep[] = [];
-  for (let link = path; link !== null; link = link.up) steps.push(link.step);
+  for (let link: FieldPath | null = field.path; link !== null; link = link.up)
+    steps.push(link.step);
   let text = "";
   for (const step of steps.reverse())
     text +=
@@ -326,8 +321,9 @@ function fieldPathText(path: FieldPath | null): string {
  * load keeps (V30 §25, `StorageLoadExpressionPlan.repair`).
  */
 export function storedFieldMismatch(key: string, field: MissingField): string {
-  const name = fieldPathText(field.path);
-  const saved = savedInstead(field, name);
+  const name = fieldPathText(field);
+  const saved =
+    field.found === undefined ? `has no '${name}'` : `has ${describeValue(field.found)} there`;
   if (field.omitted === true)
     return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. Its default has no '${name}', so this load keeps the saved one.`;
   return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. This load takes '${name}' from its default, and the saved value is kept.`;
@@ -335,50 +331,42 @@ export function storedFieldMismatch(key: string, field: MissingField): string {
 
 /** The developer warning `TSW016` for a load whose default has nothing for a part that needs it (#5087). */
 export function storedAbandonedReading(key: string, field: MissingField): string {
-  const name = fieldPathText(field.path);
-  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${savedInstead(field, name)}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
+  const name = fieldPathText(field);
+  const saved =
+    field.found === undefined ? `has no '${name}'` : `has ${describeValue(field.found)} there`;
+  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
 }
 
-/** What the saved value holds at `field`, named `name`, instead: nothing, or the value or the part that does not fit. */
-function savedInstead(field: MissingField, name: string): string {
-  if (field.found === undefined) return `has no '${name}'`;
-  const mismatch = findMisfittingPart(canonicalParts, field.found, field.type);
-  return mismatch === null || mismatch.path === ""
-    ? `has ${describeMisfit(canonicalParts, field.found)} there`
-    : `has ${describeMisfit(canonicalParts, mismatch.value)} at '${name}${mismatch.path}'`;
-}
-
-/**
- * The developer warning `TSW020` for JSON that `fromJson` cannot read as `type`, not even by field, because of `misfit`
- * in it; the call gives its default.
- */
-export function jsonKindMismatch(type: TypePlan, misfit: JsonMisfit): string {
-  return `'fromJson(...)' reads this JSON as ${describeType(type)}, but ${jsonInstead(misfit, null)}, so the call gives its default.`;
-}
-
-/** What the JSON holds instead of the part at `read` (`null`: the whole JSON): `misfit`, that part or one inside it. */
-function jsonInstead({ path, found }: JsonMisfit, read: FieldPath | null): string {
-  if (found === undefined) return `the JSON has no '${fieldPathText(path)}'`;
-  const shown = describeMisfit(canonicalParts, found);
-  return path === read ? `it is ${shown}` : `it has ${shown} at '${fieldPathText(path)}'`;
+/** The developer warning `TSW020` for JSON of another kind than `fromJson` reads it as, which gives its default. */
+export function jsonKindMismatch(value: SerializableRuntimeValue, type: TypePlan): string {
+  const mismatch = findTypeMismatch(canonicalParts, value, type);
+  const found =
+    mismatch === null || mismatch.path === ""
+      ? `it is ${describeValue(value)}`
+      : `it has ${describeValue(mismatch.value)} at '${mismatch.path}'`;
+  return `'fromJson(...)' reads this JSON as ${describeType(type)}, but ${found}, so the call gives its default.`;
 }
 
 /**
  * The developer warning `TSW020` for a part of JSON that `fromJson` takes from its default: a field missing or of
  * another type, or an element of another kind; or for a field of another type its default's record omits, which the
- * call leaves out. `misfit` is what does not fit in the part.
+ * call leaves out.
  */
-export function jsonFieldMismatch(field: MissingField, misfit: JsonMisfit): string {
-  const name = fieldPathText(field.path);
-  const found = jsonInstead(misfit, field.path);
+export function jsonFieldMismatch(field: MissingField): string {
+  const name = fieldPathText(field);
+  const found =
+    field.found === undefined ? `the JSON has no '${name}'` : `it is ${describeValue(field.found)}`;
   if (field.omitted === true)
     return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found}. Its default has no '${name}', so the call leaves it out.`;
   return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found}, so the call takes '${name}' from its default.`;
 }
 
 /** The developer warning `TSW020` for JSON whose default has nothing for a part that needs it (#5087). */
-export function jsonAbandonedReading(field: MissingField, misfit: JsonMisfit): string {
-  return `'fromJson(...)' reads '${fieldPathText(field.path)}' of this JSON as ${describeType(field.type)}, but ${jsonInstead(misfit, field.path)} and the default has nothing to take it from, so the call gives its default.`;
+export function jsonAbandonedReading(field: MissingField): string {
+  const name = fieldPathText(field);
+  const found =
+    field.found === undefined ? `the JSON has no '${name}'` : `it is ${describeValue(field.found)}`;
+  return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${found} and the default has nothing to take it from, so the call gives its default.`;
 }
 
 interface TypeMismatch<V> {
@@ -438,28 +426,6 @@ function findTypeMismatch<V>(
     frames.pop();
   }
   return fits ? null : mismatch;
-}
-
-/**
- * `findTypeMismatch` for a message: where it reports a list, set, dict or object at a union, the part inside it that the
- * union's one member of its kind does not take. With several such members no one part is wrong, and the value stays.
- */
-function findMisfittingPart<V>(
-  parts: (value: V) => TypeParts<V>,
-  value: V,
-  type: TypePlan,
-): TypeMismatch<V> | null {
-  let found = findTypeMismatch(parts, value, type);
-  while (found !== null && found.type.kind === "union") {
-    const read = parts(found.value);
-    if (isTypeLeaf(read)) break;
-    const sameKind = unionMembers(found.type).filter((member) => member.kind === read.kind);
-    if (sameKind.length !== 1) break;
-    const inside = findTypeMismatch(parts, found.value, sameKind[0]!);
-    if (inside === null) break;
-    found = { ...inside, path: found.path + inside.path };
-  }
-  return found;
 }
 
 function matchFrame<V>(value: V, type: TypePlan, step: string): MatchFrame<V> {
@@ -531,33 +497,27 @@ function matchStep<V>(
   }
 }
 
-/**
- * A plain-language description of the values of `type`, in the compiler's wording. It says each member once: the check
- * of a load's default adds `null` to a type that may hold it already.
- */
+/** A plain-language description of the values of `type`, in the compiler's wording. */
 export function describeType(type: TypePlan): string {
-  const described = unionMembers(type).map((member) => {
-    if (member.kind === "list" || member.kind === "set" || member.kind === "dict")
-      return member.element === null
-        ? `a ${member.kind}`
-        : `a ${member.kind} (${typeName(member)})`;
-    return member.kind === "never" ? "no value" : VALUE_KINDS[member.kind].description;
-  });
-  return [...new Set(described)].join(" or ");
-}
-
-/** The members of `type` in order, or `type` itself where it is no union; nested unions only add members. */
-function unionMembers(type: TypePlan): Exclude<TypePlan, { kind: "union" }>[] {
-  const members: Exclude<TypePlan, { kind: "union" }>[] = [];
+  // A union's members are described one after another; nested unions only add members.
+  const descriptions: string[] = [];
   const pending: TypePlan[] = [type];
   while (pending.length > 0) {
     const current = pending.pop()!;
-    if (current.kind !== "union") members.push(current);
-    else
+    if (current.kind === "union") {
       for (let index = current.members.length - 1; index >= 0; index -= 1)
         pending.push(current.members[index]!);
+    } else if (current.kind === "list" || current.kind === "set" || current.kind === "dict") {
+      descriptions.push(
+        current.element === null ? `a ${current.kind}` : `a ${current.kind} (${typeName(current)})`,
+      );
+    } else {
+      descriptions.push(
+        current.kind === "never" ? "no value" : VALUE_KINDS[current.kind].description,
+      );
+    }
   }
-  return members;
+  return descriptions.join(" or ");
 }
 
 /** The type as an annotation writes it, such as `integer[]` or `string?`, built without native recursion. */

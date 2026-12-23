@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import baseTest from "node:test";
-import { CHILD_BOUND_MS } from "../helpers/child-bound.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -13,13 +12,16 @@ const test = skipping(baseTest, import.meta.url);
 // The compiled test runs from dist/tests; the tool lives in tools/ at the checkout root.
 const probe = fileURLToPath(new URL("../../../tools/probe.mjs", import.meta.url));
 
-function runProbe(source: string, args: readonly string[], timeout?: number) {
-  return spawnProbe([...args, "-"], source, timeout);
+function runProbe(source: string, args: readonly string[]) {
+  return spawnProbe([...args, "-"], source);
 }
 
-/** (60 s by default, so that a probe that hangs in every test fails them all before the runner stops the file.) */
-function spawnProbe(args: readonly string[], input?: string, timeout = 60_000) {
-  const child = spawnSync(process.execPath, [probe, ...args], { input, encoding: "utf8", timeout });
+function spawnProbe(args: readonly string[], input?: string) {
+  const child = spawnSync(process.execPath, [probe, ...args], {
+    input,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
   return { status: child.status, stdout: child.stdout, stderr: child.stderr };
 }
 
@@ -141,13 +143,9 @@ test("probe refuses a player profile it cannot use", () => {
 });
 
 test("probe --json output stays complete through a pipe", () => {
-  // Far more than comes through an early exit (on Linux 146,176 bytes did), which would cut the JSON off: long lines, as
-  // each event costs time.
-  const line = "x".repeat(2_000);
-  const source = `for i in 1..=300 { say "${line}", instant }\nexit\n`;
-  const result = runProbe(source, ["--run", "--json"], CHILD_BOUND_MS);
+  // Enough events for more than one pipe buffer, so an early exit would cut the JSON off.
+  const result = runProbe("for i in 1..=3000 { wait 1 ms }\nexit\n", ["--run", "--json"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.length > 500_000);
   const output: { run: { status: string; events: string[] } } = JSON.parse(result.stdout);
   assert.equal(output.run.status, "halted");
   assert.equal(output.run.events.at(-1), "exit");

@@ -368,18 +368,13 @@ const TIMER_BLOCK = (...body: string[]) => [
 ];
 
 /**
- * [the source's lines, the says and faults its play gives, the module's kept copies of a `+=` current value and its
+ * [the source's lines, the says and faults both engines give, the module's kept copies of a `+=` current value and its
  * joins offered in place to a variable, the project's other files by path].
  */
-type AcrossCall = readonly [
-  readonly string[],
-  readonly string[],
-  number,
-  number,
-  Record<string, string>?,
-];
-
-const ACROSS_CALLS: Record<string, AcrossCall> = {
+const ACROSS_CALLS: Record<
+  string,
+  readonly [readonly string[], readonly string[], number, number, Record<string, string>?]
+> = {
   // A local, a parameter or a loop variable no block shares, and a top-level variable that no block and no function the
   // join's calls reach writes or may change: no copy.
   "a local, the call waiting": [
@@ -581,9 +576,23 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
     0,
     2,
   ],
-  // The copy kept: a block's change of a local it shares, a top-level variable a block, a function a block calls, or a
-  // function a call of the join (an omitted default's included) reaches writes, stores into through a path, or changes
-  // in place; and a path, whose steps may reach a speaker (#5144).
+  // The copy kept: a change in place in the call's argument, a block's change of a local it shares, a top-level variable
+  // a block, a function a block calls, or a function a call of the join (an omitted default's included) reaches writes,
+  // stores into through a path, or changes in place; and a path, whose steps may reach a speaker (#5144).
+  "a local the call's argument changes in place": [
+    [
+      ...F,
+      "function g: integer[] {",
+      "  let xs = [7, 8]",
+      "  xs += [f(xs.removeFirst())]",
+      "  return xs",
+      "}",
+      "say g(), instant",
+    ],
+    ["[7, 8, 70]"],
+    1,
+    0,
+  ],
   "a local a block shares and changes during the call": [
     [
       ...LONG,
@@ -767,63 +776,6 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
   ],
 };
 
-/** Joins through a call or an ask whose right side also takes an item from a list, by whose list it is. */
-const TAKING_ITEMS: Record<string, AcrossCall> = {
-  "a local, from another list after an ask": [
-    [
-      "let pool = [7, 8, 9]",
-      "repeat 2 {",
-      "  let xs = [1]",
-      '  xs += [askInteger("n?"), pool.removeFirst()]',
-      "  say xs, instant",
-      "}",
-    ],
-    ["n?", "[1, 1, 7]", "n?", "[1, 1, 8]"],
-    0,
-    1,
-  ],
-  "a top-level variable, from another list before a call": [
-    [
-      ...F,
-      "let xs = [1]",
-      "let pool = [7, 8]",
-      "xs += [pool.removeFirst(), f(2)]",
-      "say xs, instant",
-    ],
-    ["[1, 7, 20]"],
-    0,
-    1,
-  ],
-  "a local, from its own list after a call": [
-    [
-      ...F,
-      "function g {",
-      "  let xs = [7, 8]",
-      "  xs += [f(2), xs.removeFirst()]",
-      "  say xs, instant",
-      "}",
-      "g()",
-    ],
-    ["[7, 8, 20, 7]"],
-    0,
-    0,
-  ],
-  "a local, from its own list in the call's argument": [
-    [
-      ...F,
-      "function g: integer[] {",
-      "  let xs = [7, 8]",
-      "  xs += [f(xs.removeFirst())]",
-      "  return xs",
-      "}",
-      "say g(), instant",
-    ],
-    ["[7, 8, 70]"],
-    1,
-    0,
-  ],
-};
-
 /** The programs of `ACROSS_CALLS` whose plays press every shown button (`GeneratedPlayInput.presses`). */
 const PRESSED = new Set(["a top-level variable a button's block writes during the call"]);
 
@@ -834,10 +786,9 @@ const WAYS = {
   forked: { forkAtStops: true },
 } as const;
 
-/** What `rows`' modules and plays give other than they state, one line per difference. */
-async function wrongAcrossCalls(rows: Record<string, AcrossCall>): Promise<string[]> {
+test("a += through an author call keeps a copy of its left only where a call or a block may change it, giving the values it states (#3669)", async () => {
   const failures: string[] = [];
-  for (const [name, [source, lines, copies, offers, others = {}]] of Object.entries(rows)) {
+  for (const [name, [source, lines, copies, offers, others = {}]] of Object.entries(ACROSS_CALLS)) {
     const result = compileProject([
       { path: "main.tease", source: [...source, "exit"].join("\n") },
       ...Object.entries(others).map(([path, text]) => ({ path, source: text })),
@@ -874,13 +825,5 @@ async function wrongAcrossCalls(rows: Record<string, AcrossCall>): Promise<strin
         failures.push(`${name} (${way}): ${played.ended} ${JSON.stringify(said)}`);
     }
   }
-  return failures;
-}
-
-test("a += through an author call keeps a copy of its left only where a call or a block may change it, giving the values it states (#3669)", async () => {
-  assert.deepEqual(await wrongAcrossCalls(ACROSS_CALLS), []);
-});
-
-test("a += whose right side has a call or an ask and takes an item from a list keeps its left's value, by a copy only where the list is its own (#8013)", async () => {
-  assert.deepEqual(await wrongAcrossCalls(TAKING_ITEMS), []);
+  assert.deepEqual(failures, []);
 });

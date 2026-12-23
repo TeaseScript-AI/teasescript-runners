@@ -1,7 +1,7 @@
 # Tab-separated: the stage (screen or after: a TSC014 refusal's sentence; diagnostic, behaviour or crash: an answer that differs), what, the issue whose landing lifts it, and when, where one sentence has more than one (#5692; the list: tests/helpers/core-refusals.ts).
 screen	a store into a speaker's own property	2819
 screen	the name 'playerProfile'	2720	a field of the player profile that is no person field: V30's compile error, which the refusal stands in for (settings, toys and hardcore are not built)
-screen	this ask	2720	a literal prefill or form descriptor V30 calls wrong (TSV039, TSV043): a compile error the refusal stands in for
+screen	this ask	2720	a literal prefill or form descriptor V30 calls wrong (TSV039, TSV043), or any prefill on askPassword: a compile error the refusal stands in for
 screen	this call expression	2720	a method call in a shape its receiver's kind does not take: a compile error the refusal stands in for
 screen	this call expression	3706	another method call: a grouped callee, or a call still refused at an add past the screen
 screen	this call expression	6562	a call that gives a built-in that takes arguments a name it does not take
@@ -72,7 +72,8 @@ diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or 
 diagnostic	TSV035	6416	a code the registry gives the type checker, which reports neither it nor TSV049 (it answers TSV043 and TSV078)
 diagnostic	TSV035	6850	a number combined with a duration, which gets TSV043 and another text
 diagnostic	TSV036	6848	a cue's position the compiler knows, which plans and stops when the script runs
-diagnostic	TSV038	6847	a key the compiler sees is no text behind a sign, which plans and stops with TSR054
+diagnostic	TSV038	6847	a key the compiler sees is no text, at a load or behind a sign, which plans and stops with TSR054
+diagnostic	TSV038	2768	a key a call of an untyped function gives as a number or true, which plans where V30 gives the error
 diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into

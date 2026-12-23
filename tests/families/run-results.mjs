@@ -79,44 +79,6 @@ export const storable = (result) => {
   return { ...result, value };
 };
 
-/**
- * The reply a source's child gave, from the line a store keeps of it (`run.mjs --computed`): its ended runs with their
- * units and allowance, and how it ended. What no line holds is left out: each run's milliseconds (null) and peak heap, a
- * stops run's `stops`, and the run a crash cut. `outside`: how a line names the safety net reached outside its runs.
- */
-export function replyOf({ runs, stalled, thrown, uncharged, cut }, outside) {
-  const parted = (run) => {
-    const [mode, ...check] = run.split(" ");
-    return { mode, check: check.join(" ") };
-  };
-  const spentOn = (run, { work, allowance, questions }) => ({
-    ...parted(run),
-    work: [work],
-    allowance: [allowance],
-    ms: [null],
-    ...(questions === undefined ? {} : { questions: [questions] }),
-  });
-  const results = Object.entries(runs).map(
-    ([run, { work: _w, allowance: _a, questions: _q, ...result }]) => ({ ...parted(run), result }),
-  );
-  return {
-    runs: results,
-    spent: [
-      ...Object.entries(runs).map(([run, result]) => spentOn(run, result)),
-      ...(cut === undefined ? [] : [{ ...spentOn(cut.run, cut), running: 0 }]),
-    ],
-    parsed: !results.some(({ result }) => result.value?.unparsed === true),
-    ...(stalled === undefined ? {} : { stalled }),
-    ...(thrown === undefined ? {} : { thrown }),
-    ...(uncharged === undefined
-      ? {}
-      : { uncharged: uncharged === outside ? {} : parted(uncharged) }),
-    ...(cut === undefined
-      ? {}
-      : { cutAt: { tree: 0, ...parted(cut.run) }, over: { ...parted(cut.run), ...cut } }),
-  };
-}
-
 /** Whether `stops` is the oracle's decision stops (`stopSet`'s `stops`): `[pass, label, path, ordinal]` each. */
 const decisionStops = (stops) =>
   Array.isArray(stops) &&

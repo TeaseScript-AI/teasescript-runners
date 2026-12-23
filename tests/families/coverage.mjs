@@ -35,7 +35,7 @@ export function planRead(file) {
 
 /**
  * Why a job's slot is not the plan's, else `undefined`: `places` in the order the job would run them, each of `trees`
- * `comparedOf`'s or a stored base's `{ stored: <its storedName> }`, `assignment` of a plan part's form, `scope` the
+ * `comparedOf`'s or a stored base's `{ stored: <its baseline's name> }`, `assignment` of a plan part's form, `scope` the
  * job's cap (`{ maxSize }`, `null` for every size).
  */
 export function slotFault(plan, name, slot, places, comparison, trees, assignment, scope) {

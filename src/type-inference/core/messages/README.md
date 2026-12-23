@@ -10,8 +10,7 @@ Entry points: production code outside this folder enters through `../messages.ts
 `../check-result/check-result.ts`); the modules here import one another, and tests import some of them directly.
 
 It reads a diagnostic's record and the source text, and two side records the consumers keep beside a diagnostic's rule,
-never in it: the load with a default that a store warning's fix names (`originOf`,
-`../consumers/reports/origins.ts`) and a copy-decided store's
+never in it: a store warning's origin (`originOf`, `../consumers/reports/origins.ts`) and a copy-decided store's
 declared bindings (`bindingsOf`, `../consumers/stores/bindings.ts`). Its other value imports from the core are helpers,
 constants and memos: `fits` (`../admission.ts`), `REFERENCE` (`../contract.ts`), `propertyName` (`../program.ts`),
 `selectsElement` (`../method-categories.ts`), `staticTypeOfPlan` (`../storage/plan-types.ts`), and `Retained` with

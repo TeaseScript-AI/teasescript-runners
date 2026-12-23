@@ -830,7 +830,6 @@ function listedInputs(touched, mergeBase) {
  */
 const TYPE_CORE_READS = {
   "charged-iteration": (path) => path.startsWith(CORE),
-  "message-words": (path) => path.startsWith("src/") && !path.startsWith("src/runtime/"),
   "obligation-inventory": (path) => path.startsWith(CORE),
   recursion: (path) =>
     path.startsWith(CORE) ||
@@ -1795,9 +1794,8 @@ async function main() {
     );
   else if (handedTo !== undefined) {
     process.stderr.write(
-      "check-changed: on this host it runs through focused-run, which says where; a `timeout` around it, or " +
-        "FOCUSED_RUN_WITHIN=SECONDS, bounds the wait alone: a job the queue took by then stays there, and the last " +
-        "line names it\n",
+      "check-changed: on this host it runs through focused-run, which says where; a `timeout` around it stops its " +
+        "queue job: bound the wait with FOCUSED_RUN_WITHIN=SECONDS (focused-run's --within)\n",
     );
     process.exitCode = await handOff(
       handedTo,

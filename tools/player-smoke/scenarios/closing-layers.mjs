@@ -87,8 +87,7 @@ async function finishExit(cdp) {
   await waitFor(cdp, `!document.querySelector('${held}')`);
 }
 
-/** Presses `target` while `layer` leaves: once it has gone, the focus is, or comes, on `focused`. */
-async function pressDuringExit(cdp, layer, target, { hideDock = false, focused = target } = {}) {
+async function pressDuringExit(cdp, layer, target, hideDock = false) {
   await waitFor(cdp, visible(layer));
   await pressEscape(cdp);
   await waitFor(cdp, visible(`${layer}[data-state=closed]`));
@@ -107,22 +106,21 @@ async function pressDuringExit(cdp, layer, target, { hideDock = false, focused =
     await pressEscape(cdp);
     await waitFor(cdp, `!document.querySelector('${panel}')`);
   } else {
-    await waitFor(
-      cdp,
-      `document.activeElement.matches('${focused}')`,
-      4_000,
-      `${layer}, leaving, kept the focus from ${focused}`,
+    assertEqual(
+      await value(cdp, `document.activeElement.matches('${target}')`),
+      true,
+      `${layer} moved focus`,
     );
   }
 }
 
 async function checkTools(cdp) {
   await physicalClick(cdp, "[data-settings-trigger]");
-  await pressDuringExit(cdp, "[data-player-settings]", bell, { hideDock: true });
+  await pressDuringExit(cdp, "[data-player-settings]", bell, true);
   await physicalClick(cdp, showTools);
   await physicalClick(cdp, '[data-tools-focus^="launcher:"]');
   await physicalClick(cdp, ".panel-settings-trigger");
-  await pressDuringExit(cdp, "[data-slot=dropdown-menu-content]", bell, { hideDock: true });
+  await pressDuringExit(cdp, "[data-slot=dropdown-menu-content]", bell, true);
   await setViewport(cdp, 420, 900);
   await waitFor(cdp, visible('[data-player-horizontal="constrained"]'));
   await physicalClick(cdp, showTools);
@@ -243,17 +241,13 @@ export async function closingRecovery(cdp, origin) {
   await waitFor(cdp, visible("[data-notice-level]"));
   await physicalClick(cdp, bell);
   await physicalClick(cdp, "[data-notice-action]");
-  // The mouse leaves typing in the composer while a question waits (ANSWER-AND-USE-DIALOGS.md, "Input growth, focus,
-  // and keyboard behavior").
-  await pressDuringExit(cdp, "[data-restart-details]", theme, { focused: "[data-composer-input]" });
+  await pressDuringExit(cdp, "[data-restart-details]", theme);
   await waitForKept(cdp, "One point");
   await loseEngines(cdp, "again");
-  // With no question left the start page's Continue takes the focus the mouse left on nothing.
-  const recover = "[data-session-start][data-connection-recover]";
-  await pressDuringExit(cdp, "[data-session-error-dialog]", theme, { focused: recover });
-  await waitFor(cdp, visible(recover));
+  await pressDuringExit(cdp, "[data-session-error-dialog]", theme);
+  await waitFor(cdp, visible("[data-session-start][data-connection-recover]"));
   assertEqual(
-    await value(cdp, `document.activeElement.matches('${recover}')`),
+    await value(cdp, `document.activeElement.matches('${theme}')`),
     true,
     "Recovery moved focus",
   );

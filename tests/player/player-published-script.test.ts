@@ -28,7 +28,6 @@ import {
   until,
   type KeepHost,
 } from "../helpers/player/keep-host.js";
-import { withinHostTime } from "../helpers/player/worker-topology.js";
 
 // The hosted Playroom with `?package=<id>` (#2708, a proof of concept), as the development preview: the package as the
 // server published it, played by the generated build of its files (#1695), through the real server, loaders,
@@ -124,9 +123,9 @@ async function keptFormat(at: ReturnType<typeof browser>) {
 
 /** Waits until `at` keeps a session. */
 async function keptIn(at: ReturnType<typeof browser>) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while ((await at.kept.session(SCOPE)) === null) {
-    assert.ok(within(), "the session was not kept");
+    assert.ok(Date.now() < deadline, "the session was not kept");
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

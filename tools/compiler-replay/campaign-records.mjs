@@ -6,7 +6,7 @@
 // those, the landing replay that stored the base's baseline (a job of that plan holds `out/head-store/<baseline name>`)
 // first, then the newest by its attempts' latest `submitted`. A job whose `meta.json` does not read counts as one that
 // did not run out. Records are taken, ranked and reported by their plan, never by their folder; a folder is only where
-// they are found. A comparison of two stores (`run.mjs --computed`) ran nothing and times nothing: none of its is taken.
+// they are found.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { areaOf, countIn, ranOut, scriptOf, slotIn } from "./results.mjs";
@@ -60,7 +60,6 @@ export function campaignRecords(results, areas, { name, full }) {
           !areas.includes(area) ||
           slotIn(job) === null ||
           !ranOut(record, AREA_EXITS) ||
-          scriptOf(record)?.includes(" --computed ") === true ||
           (full && scriptOf(record)?.includes(" --full-sizes ") !== true) ||
           !existsSync(file)
         )

@@ -52,9 +52,6 @@ an answer stops being the one asked for.
 | What does the variable allow over all stores? | `Answers.place(id, path).contract`: its written type, else every kind stored into it, with a collection's `elements`; a path asks below the place. | Not the value at a read: after `let a: number = 3`, `at` answers the read `a` with `integer` and the place allows `number`; which one a change needs depends on its use. `decidedNumberUse` (`consumers/operations/operands.ts`) composes both for one use, and leaves out parameters, guarded reads and reads the proof query proves. |
 | Which argument feeds which parameter, with which neighbours? | `CallSite.actuals` (`invocations/call-site.ts`): a call's actuals by parameter; `Arrivals` (`invocations/arrivals.ts`): every call with its arguments, the writers of each variable, and `reacher`, which facts arrived together at a function's parameters per chain of calls; `transferAt` (`check-result/slice-index.ts`) and `Answers.transferPlace`: where an argument, a default or a return lands. Compare the judge in `FunctionPlaces` (`check-result/function-places.ts`) and `composeDirect` (`function-requirements/compose.ts`). | A supplied `null` is an actual, an omitted parameter takes its default, a dead call's argument is a `dead argument` transfer, and a relayed read stands for its formal's values. `reacher` follows only a chain of calls each made whenever its function runs, outside blocks, never back into a function it is answering, with each fact proved, and gives a reason for any other. The judge leaves a guarded item unjudged; `composeDirect` skips a parameter its function stores into, and keeps verdicts and coverage, not which actuals came together. |
 | Which call reaches this use, and which check runs? | One live call and no recursion: `DefinitionLists.singleSite` (a function's parameter, under Where to look); at a call, `Answers.applied`: whether its callee's environment answers it (`application`, `invocations/environments.ts`); inside a function, `Answers.oneEnvironment`: the function, where it has one live call and one environment; a retry per call: `specialize` (`region/specialize.ts`); the checks a plan gets: `runtimeChecks` (`check-result/runtime-plan.ts`). | Elsewhere an unwritten parameter's read joins all its calls (`keyContract`). An environment binds only scalars or `null` as arguments of a live call outside block code, a read only where it gives one non-null item at the call. |
-| Has this list an element here? | `selection` (`consumers/operations/projections.ts`): the element contract, else the exact value at the node; an `empty` item says it may have none. | A test of `.length` narrows nothing (`testForm`, `narrowing/narrowings.ts`); only a list the fold knows empty decides one (`check-result/ruled-out-selections.ts`). What `selection` finds is not published: the read checks itself (`readChecksItself`, `result.ts`). |
-| What does this argument's property hold? | `Answers.valueContract` at the argument's node, with the path `[propertyStep(name)]`. | Every kind the property's type allows, not the value at this call. `Arrivals.reacher` keeps one fact per argument: ask two properties of one argument with a reacher each, or as one fact that holds both. |
-| Where does a built-in list method have its parts? | Its contract: `src/list-methods.ts`. Its run: `src/runtime/values/collection-operations.ts` for a read, `src/runtime/entries/methods.ts` with `src/runtime/native/operations/collection-changes.ts` for a change. For results start in `method-categories.ts`. The collector handles `add`, `addAll` and `get`. See `values.ts` for `intersection` and `difference`, and its `joinOperands` branch for `union`. Its argument types: `LIST_TAKES` (`consumers/operations/signatures.ts`). A count's or an index's whole-number check: by the method's name, in `operation` (`consumers/operations/operations.ts`; `get`'s in `operations` there), with its sentence in `COUNT_RULES` (`messages/words.ts`). A known wrong value: `staticDiagnostics` (`check-result/check-result.ts`). | A new method left out of `operation` gets no count check, and nothing says so. A known wrong value is an error only where the call itself shows it ([`argument-values.ts`](check-result/argument-values.ts)'s header, #7439); `removeAt`, `repeat` and text counts still follow a variable, so do not copy them. |
 
 ## Where to look
 
@@ -77,11 +74,7 @@ an answer stops being the one asked for.
   one live call and no recursion (`DefinitionLists.singleSite`), the exact path may answer a read from that argument
   (`exact-path.ts`, X3), a written parameter's too. Where it does not, `contract/key-contract.ts` (`keyContract`) gives
   a written parameter its written type and an unwritten one its arguments' join, with an unknown of the deferred reason
-  when `singleSite` does not hold. Admission too counts an argument as a store that decides its parameter only where
-  `singleSite` holds. A default is judged once, at the function, not at each call that omits it
-  ([V30 §11](../../../docs/specifications/accepted-syntaxes-v30.md#11-function-definitions)). ADR 0021 rule 1.5 types
-  an unwritten parameter per call; the core joins its calls. The answers per call start elsewhere: the rows on arguments
-  and calls [above](#which-query-answers-a-question), and `check-result/per-call-stores.ts` for a store in the body.
+  when `singleSite` does not hold. ADR 0021 rule 1.5 types an unwritten parameter per call; the core joins its calls.
   The reads from a call to its callee's result and parameters, and the four facts read of a function as a whole
   (`singleSite`, a default, the deferred parameters and result), go through `invocations/` (its README).
 - A speaker's fields: the collector declares each speaker and its field stores (`speakerStore`, `../collector.ts`, with
@@ -116,10 +109,8 @@ an answer stops being the one asked for.
 
 `CORE_BACKEND.analyze` first answers the errors read from syntax alone (`syntaxErrorOutcome`), as `coreOutcome` and
 `coreGates` do: a written type the union rule refuses with its TSV075 errors (`writtenTypeResult`, from
-`writtenTypeErrors`, `written.ts`), else a built-in call whose arguments V30 calls wrong by their syntax alone, with its
-TSV020, TSV022 or TSV043 errors (`callShapeResult`, `check-result/call-shapes.ts`, #5697: their number and names, a
-malformed written public key, a lock's openers all `false`; other known values are judged by the check result, later, in
-`knownArgumentErrors` and `staticDiagnostics`); it then refuses
+`writtenTypeErrors`, `written.ts`), else a built-in call in a shape V30 calls wrong with its TSV020, TSV022 or TSV043
+errors (`callShapeResult`, `check-result/call-shapes.ts`, #5697); it then refuses
 syntax outside the slice (`outsideSyntax`, `slice-syntax.ts`, the first refusal of
 `syntaxRefusals`, whose walk past it `tools/refusal-count.mjs` reads); `coreOutcome` reads each
 identity call as its argument (`identityView`, `identity-view.ts`) and runs `analyseCore` (`answers.ts`). That indexes

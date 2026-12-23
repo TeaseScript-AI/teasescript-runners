@@ -27,7 +27,7 @@ import { typeKinds } from "../contract/terms.js";
 import { literalCollectionRounds, literalRounds } from "../flow-graph.js";
 import { isIdentity } from "../identity-view.js";
 import { type FallbackUses } from "./otherwise.js";
-import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
+import { statementPlace, type SliceIndex } from "./slice-index.js";
 import {
   bucketsOfTag,
   listingOf,
@@ -108,7 +108,7 @@ export function publishedWays(
           ? []
           : node.kind === "interactionExpression"
             ? node.interactionKind === "choice"
-              ? choiceButtons(node, fold)?.map((button) => button.value)
+              ? choiceButtons(node, fold)
               : undefined
             : wrap(fold.scalar(node));
       listing =
@@ -378,7 +378,7 @@ export function publishedWays(
  * The statements that cannot run (`WayFacts.cannotRun`), by place, so the view's result needs no translation; each by
  * where it stands (`statementPlace`), as `unreachable` finds what never runs. A function's declaration runs nothing where
  * it stands. An identity function's body is left out: the view reads each call of it as the argument, so the graph
- * never enters the body, called or not. With them the right sides of `and` and `or` that cannot run, each by its node.
+ * never enters the body, called or not.
  */
 export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<string> {
   const program = answers.program();
@@ -397,12 +397,6 @@ export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<
     const place = statementPlace(answers, index, statement);
     if (place === null || !program.mayRun(place))
       found.add(placeKey(index.fileOf(statement), statement.span));
-  }
-  for (const expression of index.expressions) {
-    if (!isLazy(expression)) continue;
-    const node = flowNodeAt(answers, index, expression.right);
-    if (node !== undefined && !program.mayRun(node))
-      found.add(placeKey(index.fileOf(expression), expression.right.span));
   }
   return found;
 }

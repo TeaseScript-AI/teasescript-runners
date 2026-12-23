@@ -59,7 +59,7 @@ state.
   - `occupied-destinations.ts` (`occupiedCallDestinations`): the author calls some path reaches with their destination
     set, whose return the runtime's chain driver meets as a defect (`src/runtime/chain/README.md`, "The driver"); plan
     validation refuses each. It shares `temporary-runs.ts`, the run decomposition and persistent set, with
-    `temporary-initialization.ts`; `held-roots.ts` reads the same nodes and what each reads.
+    `temporary-initialization.ts`.
   - `expression-children.ts` and `instruction-expressions.ts`: what a plan expression or instruction reads, for the
     compiler's flow checks (`src/compiler/project-flow.ts`, `src/speaker-flow.ts`) and the runtime. Plan validation,
     `effect-facts.ts` here and the compiler's lowering read the first; the runtime's random control

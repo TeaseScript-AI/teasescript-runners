@@ -849,20 +849,13 @@ test("the full suite fails on a file whose process ended before its tests were d
   const directory = mkdtempSync(resolve(tmpdir(), "test-output-filter-"));
   // (with the seconds file CI keeps, which names each failed file for a red integration run's report)
   const seconds = resolve(directory, "seconds.json");
-  // (and as in a queue job on this tree, whose results name each file the run was given, #8135)
-  const environment: NodeJS.ProcessEnv = {
-    ...process.env,
-    TEST_FILE_SECONDS: seconds,
-    SX_OUT: directory,
-    SX_CHECKOUT: directory,
-  };
+  const environment: NodeJS.ProcessEnv = { ...process.env, TEST_FILE_SECONDS: seconds };
   delete environment.NODE_TEST_CONTEXT;
   mkdirSync(resolve(directory, "dist/tests"), { recursive: true });
   // Each of these reports a test of its own: one named by its file's path, one a helper registers, one importing another
   // test file, whose results are the importer's only (#2155's round 1).
   const files: Record<string, string> = {
-    // (a suite that a test itself runs would else write over the job's list)
-    "a.test.js": `require("node:test")("a", () => require("node:assert").equal(process.env.TEST_FILES_NAMED, undefined));`,
+    "a.test.js": `require("node:test")("a", () => {});`,
     "named.test.js": `require("node:test")(__filename, () => {});`,
     "helper.js": `module.exports = () => require("node:test")("from a helper", () => {});`,
     "helped.test.js": `require("./helper.js")();`,
@@ -870,44 +863,20 @@ test("the full suite fails on a file whose process ended before its tests were d
     "imported.test.js": `require("node:test")("imported", () => {});`,
     // (a test registered from a microtask: node:test reports it with its entry file but no source location)
     "deferred.test.js": `queueMicrotask(require("node:test").bind(null, "deferred", () => {}));`,
-    "todo.test.js": `require("node:test").todo("a failing todo", () => { throw new Error("not yet"); });`,
   };
   for (const [file, source] of Object.entries(files))
     writeFileSync(resolve(directory, "dist/tests", file), source);
-  const run = (...shard: string[]) =>
-    spawnSync(process.execPath, [filterPath, "--full-output", ...shard], {
+  const run = () =>
+    spawnSync(process.execPath, [filterPath, "--full-output"], {
       cwd: directory,
       encoding: "utf8",
       env: environment,
     });
   const early = "did not run all its tests";
-  const namedFiles = (name = "test-files.txt") =>
-    readFileSync(resolve(directory, name), "utf8").split("\n").filter(Boolean).sort();
-  const passed = Object.keys(files)
-    .filter((file) => file.endsWith(".test.js"))
-    .map((file) => `dist/tests/${file}\tpassed`);
   try {
     const alone = run();
     assert.equal(alone.status, 0, alone.stderr);
     assert.ok(!alone.stderr.includes(early), alone.stderr);
-    assert.deepEqual(namedFiles(), [...passed].sort());
-    // (one in another folder than the job's tree, as a test's own, leaves the job's list alone)
-    rmSync(resolve(directory, "test-files.txt"));
-    environment.SX_CHECKOUT = tmpdir();
-    assert.equal(run().status, 0);
-    assert.equal(existsSync(resolve(directory, "test-files.txt")), false);
-    environment.SX_CHECKOUT = directory;
-    // (a shard names its own files, under its own name)
-    assert.deepEqual(
-      [1, 2].map((index) => run(`--shard=${index}/2:even`).status),
-      [0, 0],
-    );
-    const shards = [1, 2].map((index) => namedFiles(`test-files-${index}-of-2.txt`));
-    assert.ok(
-      shards.every((lines) => lines.length > 0),
-      JSON.stringify(shards),
-    );
-    assert.deepEqual(shards.flat().sort(), [...passed].sort());
     // (its process ends before its test reports: `node:test` passes it as its file entry alone)
     writeFileSync(
       resolve(directory, "dist/tests/exit.test.js"),
@@ -918,7 +887,6 @@ test("the full suite fails on a file whose process ended before its tests were d
     assert.ok(beside.stderr.includes(`dist/tests/exit.test.js ${early}`), beside.stderr);
     assert.equal(beside.stderr.split(early).length, 2, beside.stderr);
     assert.deepEqual(JSON.parse(readFileSync(seconds, "utf8")).failed, ["exit.test.js"]);
-    assert.deepEqual(namedFiles(), [...passed, "dist/tests/exit.test.js\tfailed"].sort());
     // (its first test is reported before its process ends in the second: the third never runs)
     writeFileSync(
       resolve(directory, "dist/tests/exit.test.js"),
@@ -2125,15 +2093,9 @@ test(
     const calls = resolve(directory, "calls");
     writeFileSync(
       focusedRun,
-      `#!/bin/sh\nprintf '%s\\n' "$@" > '${calls}'\nenv > '${calls}.env'\n` +
-        `while [ "\${1#-}" != "$1" ]; do [ "$1" != --within ] || shift; shift; done\nFOCUSED_RUN_INSIDE=1 "$@"\n`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${calls}'\nenv > '${calls}.env'\nwhile [ "\${1#-}" != "$1" ]; do shift; done\nFOCUSED_RUN_INSIDE=1 "$@"\n`,
     );
     chmodSync(focusedRun, 0o755);
-    // (a `ps` that lists nothing: no `timeout` this suite runs under is seen)
-    const noTimeout = resolve(directory, "bin");
-    mkdirSync(noTimeout);
-    writeFileSync(resolve(noTimeout, "ps"), "#!/bin/sh\n");
-    chmodSync(resolve(noTimeout, "ps"), 0o755);
     const started = resolve(directory, "started");
     mkdirSync(resolve(directory, "dist/tests"), { recursive: true });
     writeFileSync(
@@ -2148,7 +2110,7 @@ test(
     );
     // (a fixed environment, so that no setting of the caller's changes what the fixture runs; PATH for the stand-in)
     const environment: NodeJS.ProcessEnv = {
-      PATH: `${noTimeout}:${process.env.PATH}`,
+      PATH: process.env.PATH,
       FOCUSED_RUN_COMMAND: focusedRun,
     };
     const run = (args: string[], variables: NodeJS.ProcessEnv = {}) =>
@@ -2178,14 +2140,6 @@ test(
       const bounded = run([], { FOCUSED_RUN_WITHIN: "900" });
       assert.equal(bounded.status, 0, bounded.stderr);
       assert.equal(readFileSync(calls, "utf8").split("\n")[0], process.execPath);
-      // (as a `timeout` around the filter does, #8111)
-      const timed = spawnSync("timeout", ["900", process.execPath, filterPath], {
-        cwd: directory,
-        encoding: "utf8",
-        env: { ...environment, PATH: process.env.PATH },
-      });
-      assert.equal(timed.status, 0, timed.stderr);
-      assert.match(readFileSync(calls, "utf8"), /^--within\n\d+\n/u);
       rmSync(calls);
       const here = run(["--local", "--full-output"]);
       assert.equal(here.status, 0, here.stderr);
@@ -2355,48 +2309,6 @@ test(
       writeFileSync(resolve(directory, "bound"), "");
       const bounded = run();
       assert.deepEqual([bounded.status, bounded.stdout.endsWith(pending), runs()], [3, true, 3]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  },
-);
-
-test(
-  "a stopped suite run lists each file it cut off or never started without a result, and one whose list cannot be written runs its tests all the same (#8135)",
-  { skip: process.platform === "win32" },
-  () => {
-    const directory = mkdtempSync(resolve(tmpdir(), "test-output-filter-"));
-    const [stops, next] = ["a.test.cjs", "b.test.cjs"].map((name) => resolve(directory, name));
-    // (its parent is the runner)
-    writeFileSync(
-      stops!,
-      `require("node:test")("stops the run", () => { process.kill(process.ppid, "SIGTERM"); return new Promise(() => setInterval(() => {}, 1000)); });`,
-    );
-    writeFileSync(next!, `require("node:test")("b", () => {});`);
-    const run = (list: string, ...files: string[]) => {
-      const environment: NodeJS.ProcessEnv = {
-        ...process.env,
-        TEST_FILES_AT_ONCE: "1",
-        TEST_FILES_NAMED: resolve(directory, list),
-      };
-      delete environment.NODE_TEST_CONTEXT;
-      const runner = resolve(process.cwd(), "tools/test-runner/run-test-files.mjs");
-      return spawnSync(process.execPath, [runner, ...files], {
-        encoding: "utf8",
-        env: environment,
-      });
-    };
-    try {
-      const stopped = run("list.txt", stops!, next!);
-      assert.equal(stopped.status, 1, stopped.stderr);
-      assert.equal(
-        readFileSync(resolve(directory, "list.txt"), "utf8"),
-        [stops, next].map((file) => `${file}\tno result: the run did not end\n`).join(""),
-      );
-      const unwritten = run("absent/list.txt", next!);
-      assert.equal(unwritten.status, 0, unwritten.stderr);
-      assert.match(unwritten.stdout, /ℹ pass 1/);
-      assert.match(unwritten.stderr, /^run-test-files: the list of its test files: ENOENT/mu);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

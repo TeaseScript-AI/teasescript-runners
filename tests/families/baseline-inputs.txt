@@ -60,7 +60,6 @@ src/lock-rules.ts
 src/loop-rules.ts
 src/message-markup.ts
 src/message-presentation.ts
-src/nearest-name.ts
 src/numeric-functions.ts
 src/object-properties.ts
 src/operand-rules.ts
@@ -68,9 +67,7 @@ src/operation-check-support.ts
 src/operation-checks.ts
 src/parse-continuation.ts
 src/parser.ts
-src/parser/ask-surroundings.ts
 src/parser/asks.ts
-src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
 src/parser/control-flow.ts
 src/parser/declarations.ts
@@ -80,7 +77,6 @@ src/parser/finite-literals.ts
 src/parser/literals.ts
 src/parser/media.ts
 src/parser/say.ts
-src/parser/statement-end.ts
 src/parser/storage.ts
 src/parser/syntax-nodes.ts
 src/parser/tag-queries.ts
@@ -167,12 +163,10 @@ src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
-src/semantic/nearest-file.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts
 src/semantic/transfers.ts
-src/semantic/unknown-names.ts
 src/short-circuit-warnings.ts
 src/shown-text-rules.ts
 src/source.ts

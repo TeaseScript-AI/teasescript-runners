@@ -5,11 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { BOUND_SECONDS } from "../runner-test-support.mjs";
 import { FROZEN_STOP_MS, trackInFlight } from "./test-in-flight.mjs";
-
-/** How long a run here may take to come to its end by itself, which no passing run waits out. */
-const BOUND_MS = BOUND_SECONDS * 1000;
 
 /**
  * A tracker on hand-made events and a hand-set clock: `emit(type, data)`, `at(ms)`, `look()`, the lines written, and in
@@ -242,7 +238,7 @@ test("a real hung file is named down to its hung subtest from node:test's own ev
       "  process.stdout.write(line);",
       '  if (line.includes(" › inner hangs")) controller.abort();',
       "};",
-      `setTimeout(() => controller.abort(), ${BOUND_MS}).unref();`,
+      "setTimeout(() => controller.abort(), 5_000).unref();",
       "trackInFlight((type, listener) => stream.on(type, listener), { after: 200, look: 50, write });",
       'stream.on("data", () => {});',
     ].join("\n");
@@ -252,7 +248,7 @@ test("a real hung file is named down to its hung subtest from node:test's own ev
     const result = spawnSync(process.execPath, [follower], {
       env,
       encoding: "utf8",
-      timeout: 2 * BOUND_MS,
+      timeout: 15_000,
     });
     const lines = result.stdout.split("\n").filter(Boolean);
     assert.match(
@@ -266,9 +262,9 @@ test("a real hung file is named down to its hung subtest from node:test's own ev
 });
 
 // The other file's test waits until the follower has seen the first fail, so a stop that ended every file's process
-// would fail it. The machine's load decides how soon each file's test begins and how soon the runner reports a stopped
-// file's end: so the follower's clock stands until the first file's test has ended and the other's has begun, and its
-// `end` does nothing. Its own child with the file as last argument is no runner's and must survive.
+// would fail it. How soon the runner reports a stopped file's end depends on the machine's load, so the follower's
+// `end` does nothing; it cancels its run after 10 s, which fails the other file too. Its own child with the file as last
+// argument is no runner's and must survive.
 test(
   "a real file whose process outlives its tests is stopped with the process it started and fails, while the run's other file passes",
   { skip: process.platform !== "linux" && "the stop reads Linux's /proc" },
@@ -314,14 +310,11 @@ test(
         `writeFileSync(${JSON.stringify(control)}, String(other.pid));`,
         "other.unref();",
         "const controller = new AbortController();",
-        `setTimeout(() => (process.stdout.write("cancelled\\n"), controller.abort()), ${BOUND_MS}).unref();`,
+        'setTimeout(() => (process.stdout.write("cancelled\\n"), controller.abort()), 10_000).unref();',
         "const { signal } = controller;",
         `const stream = run({ files: ${JSON.stringify([lingers, passes])}, concurrency: 2, isolation: "process", signal });`,
         "const write = (line) => process.stdout.write(line);",
-        'const awaited = new Set(["test:complete leaves a process running", "test:dequeue passes"]);',
-        "const now = () => (awaited.size === 0 ? 2_000 : 0);",
-        "trackInFlight((type, listener) => stream.on(type, listener), { stopAfter: 2_000, look: 100, write, now, end: () => {} });",
-        'for (const type of ["test:complete", "test:dequeue"]) stream.on(type, ({ name }) => awaited.delete(`${type} ${name}`));',
+        "trackInFlight((type, listener) => stream.on(type, listener), { stopAfter: 2_000, look: 100, write, end: () => {} });",
         'stream.on("test:pass", (data) => data.nesting === 0 && write(`pass ${data.name}\\n`));',
         'stream.on("test:fail", (data) => {',
         "  if (data.nesting !== 0) return;",
@@ -336,7 +329,7 @@ test(
       const result = spawnSync(process.execPath, [follower], {
         env,
         encoding: "utf8",
-        timeout: 2 * BOUND_MS,
+        timeout: 15_000,
       });
       const lines = result.stdout.split("\n").filter(Boolean);
       assert.match(
@@ -348,10 +341,9 @@ test(
       assert.ok(lines.includes("pass passes"), lines.join("\n"));
       assert.ok(!lines.includes("cancelled"), lines.join("\n"));
       const pid = Number(readFileSync(started, "utf8"));
-      // (an ended process stays visible until its new parent reaps it)
       const wait = new Int32Array(new SharedArrayBuffer(4));
-      const until = performance.now() + BOUND_MS;
-      while (alive(pid) && performance.now() < until) Atomics.wait(wait, 0, 0, 50);
+      // (an ended process stays visible until its new parent reaps it)
+      for (let tries = 0; tries < 40 && alive(pid); tries += 1) Atomics.wait(wait, 0, 0, 50);
       assert.ok(!alive(pid), `the process the file started, ${pid}, still runs`);
       assert.ok(alive(Number(readFileSync(control, "utf8"))), "the follower's own child was ended");
     } finally {

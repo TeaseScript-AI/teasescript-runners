@@ -201,7 +201,7 @@ export function literalNull(program: AnalysisInput, fallback: PlaceId): boolean 
   return expression !== undefined && unwrap(expression).kind === "nullLiteral";
 }
 
-/** The value of a built-in call's `default:` argument, not a parameter's default (`DefinitionIndex.defaultOf`). */
+/** The value of a `default:` named argument. */
 export function defaultOf(c: ValueConstraint): PlaceId | undefined {
   return "named" in c ? c.named.find((argument) => argument.name === "default")?.value : undefined;
 }

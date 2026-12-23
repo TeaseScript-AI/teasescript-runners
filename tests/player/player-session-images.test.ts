@@ -24,7 +24,7 @@ import { FakeMediaRepository } from "../helpers/player/media/fake-media-reposito
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
-import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
+import { inProcessBackend } from "../helpers/player/worker-topology.js";
 import { keptState } from "../helpers/player/state-values.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -163,9 +163,9 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 const anyImage = { types: null, mime: null };
 
 async function until(condition: () => boolean, message: string) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (!condition()) {
-    assert.ok(within(), message);
+    assert.ok(Date.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

@@ -99,7 +99,7 @@
 ], "variables": [{"name":"plain","value":"{\"a\":1}"},{"name":"keep","value":true},{"name":"photo","value":""},{"name":"kept","value":"[\"\"]"},{"name":"late","value":"late"},{"name":"bad","value":"bad"}]},
 {"source": "fixture:file-json-typed", "fresh": {"seed":7}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but it is text (string) \"old\", so the call takes 'age' from its default.","span":{"start":{"offset":15,"line":0,"column":15},"end":{"offset":159,"line":0,"column":159}}},
+{"kind":"developerWarning","sequence":1,"severity":"warning","code":"TSW020","message":"'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but it is text (string), so the call takes 'age' from its default.","span":{"start":{"offset":15,"line":0,"column":15},"end":{"offset":159,"line":0,"column":159}}},
 {"kind":"actionRequested","sequence":2,"action":{"kind":"fileStore","actionId":1,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":2,"operation":"store","files":[{"type":"image/png","base64":"iVBORw0KGgoAAAANSUhEUg=="}],"references":[]},"span":{"start":{"offset":175,"line":1,"column":15},"end":{"offset":252,"line":1,"column":92}}}
 ], "changed": {
 "nextEventSequence": 3,

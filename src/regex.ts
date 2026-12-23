@@ -226,7 +226,10 @@ export function replacementParts(
         names ??= regexGroupNames(source);
         group = names.get(name);
         if (group === undefined)
-          return { ok: false, problem: missingNameMessage(messageText(name), isGroupName(name)) };
+          return {
+            ok: false,
+            problem: `'$<${messageText(name)}>' in the replacement refers to a group named '${messageText(name)}', but this regex has no group of that name. Name a group with '(?<${messageText(name)}>...)', or write '$$' for a '$'.`,
+          };
         end = close + 1;
       } else text += "$";
     } else {
@@ -256,19 +259,6 @@ function missingGroupMessage(digits: string, groups: number): string {
       ? "'$0' for the whole match"
       : `'$0' for the whole match or ${groups === 1 ? "'$1' for its group" : `'$1' to '$${groups}' for its groups`}`;
   return `'$${messageText(digits)}' in the replacement refers to group ${messageText(digits)}, but this regex has ${has}. Write ${use}, or '$$' for a '$'.`;
-}
-
-/** Whether RE2 takes `name` as the name of a group. */
-function isGroupName(name: string): boolean {
-  return compileRegexProgram(`(?<${name}>)`, "").ok;
-}
-
-/** Why `$<name>` refers to no group: the regex has none of that name, or, where it is not `possible`, no regex can. */
-function missingNameMessage(name: string, possible: boolean): string {
-  const reference = `'$<${name}>' in the replacement refers to a group named '${name}'`;
-  return possible
-    ? `${reference}, but this regex has no group of that name. Name a group with '(?<${name}>...)', or write '$$' for a '$'.`
-    : `${reference}, but the name of a group has only unaccented letters, digits, and '_'. Write '$$' for each '$' that is text.`;
 }
 
 /**

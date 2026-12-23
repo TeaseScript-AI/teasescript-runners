@@ -14,8 +14,6 @@ import {
   heavyToolRoute,
   queuedLine,
   smokeRefusal,
-  timeoutLeft,
-  waitOptions,
 } from "./focused-run-route.mjs";
 
 /** A temporary folder holding a stand-in `focused-run` file, removed after `t`. */
@@ -113,10 +111,7 @@ test(
     chmodSync(command, 0o755);
     const env = { PATH: process.env.PATH ?? "", npm_lifecycle_event: "check" };
     const lines = () => readFileSync(seen, "utf8").trimEnd().split("\n");
-    // (no `timeout` above, whatever this suite runs under)
-    const waits = waitOptions(env, null);
-    const quick = ["/w/tools/check-changed.mjs", ["--quick"], env, folder, waits];
-    assert.equal(await handOff(command, ...quick), 7);
+    assert.equal(await handOff(command, "/w/tools/check-changed.mjs", ["--quick"], env, folder), 7);
     assert.deepEqual(lines(), [
       "--wait",
       process.execPath,
@@ -128,38 +123,6 @@ test(
     assert.equal(await handOff(command, "/w/s.mjs", [], within, folder), 128 + 15);
     assert.deepEqual(lines(), [process.execPath, "/w/s.mjs", "0"]);
     assert.equal(await handOff(join(folder, "absent"), "/w/s.mjs", [], env, folder), 2);
-  },
-);
-
-test(
-  "a `timeout` around a hand-off bounds focused-run's wait to the time it leaves, through a shell and past its options too, so that it does not end the run and its queue job (#8111)",
-  { skip: process.platform === "win32" },
-  () => {
-    const route = pathToFileURL(join(import.meta.dirname, "focused-run-route.mjs")).href;
-    const probe = `import(${JSON.stringify(route)}).then((m) => console.log(m.waitOptions({}).join(" ")))`;
-    const waits = (...before) => {
-      const [command, ...rest] = [...before, process.execPath, "-e", probe];
-      const ran = spawnSync(command, rest, { encoding: "utf8" });
-      const [option, seconds] = ran.stdout.trim().split(" ");
-      assert.equal(option, "--within", ran.stdout + ran.stderr);
-      return Number(seconds);
-    };
-    // (100 s: less than a `timeout` around this suite; what ran before the probe looked is off, up to a minute on a
-    // loaded worker)
-    for (const before of [
-      ["timeout", "100"],
-      ["timeout", "-k", "5", "--signal=INT", "1e2", "nice"],
-      ["timeout", "-vk", "5", "--kill-after", "7", "100s"],
-      ["timeout", "7200", "sh", "-c", 'timeout 100 "$@"; exit $?', "sh"],
-      ["timeout", "100", "timeout", "2h"],
-    ]) {
-      const seconds = waits(...before);
-      assert.ok(seconds <= 100 && seconds > 40, `${before.join(" ")}: ${seconds}`);
-    }
-    assert.deepEqual(waitOptions({ FOCUSED_RUN_WITHIN: "300" }, 5), []);
-    assert.deepEqual(waitOptions({}, null), ["--wait"]);
-    // (init, above which nothing runs)
-    assert.equal(timeoutLeft(1), null);
   },
 );
 

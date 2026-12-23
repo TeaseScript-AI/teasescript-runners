@@ -202,8 +202,6 @@ const SHARD_OF = "(?:0|[1-9]\\d*)/[1-9]\\d*";
 const SLOT = text(new RegExp(`^(?:${SHARD_OF}|items [0-9a-f]{16})$`, "u"), "slot");
 // (a rerun's record is of the plan of its index, and of no slot)
 const PLANNED = nullable({ digest: SHA, part: "t+", slot: nullable(SLOT) });
-// (the two stores a record's rows come from, by their `src/` trees: `run.mjs --computed`)
-const COMPUTED = { base: "t+", head: "t+" };
 
 /** Each kind's form at each position: its header's payload, a row, its closing line's payload, its end's payload. */
 export const FORMS = {
@@ -218,7 +216,6 @@ export const FORMS = {
       roots: list("t", 1, 2),
       "baseline?": "t",
       "store?": "t",
-      "computed?": COMPUTED,
       "only?": "t",
       units: nullable("n+"),
       "stored?": { units: nullable("n+") },
@@ -284,7 +281,6 @@ export const FORMS = {
       node: "t",
       "stored?": "t",
       "verified?": "bool",
-      "computed?": COMPUTED,
     },
     end: { rows: "n", digest: SHA, differences: nullable({ rows: "n", digest: SHA }) },
   },

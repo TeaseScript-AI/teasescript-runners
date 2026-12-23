@@ -123,8 +123,8 @@ function foundAt(
 }
 
 /**
- * The errors of the values an argument shows, by the four rules above alone: every one at an element written in it,
- * one at the argument itself, as the run stops at its first.
+ * The errors of the values an argument shows: every one at an element written in it, one at the argument itself, as the
+ * run stops at its first.
  */
 export function argumentValueProblems(
   node: ArgumentNode,

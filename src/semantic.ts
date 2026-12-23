@@ -21,7 +21,6 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
-import { choiceTookDefaultFix } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -55,7 +54,6 @@ import {
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
 import { changesElements, reordersList } from "./list-methods.js";
-import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
@@ -88,12 +86,6 @@ import {
   validateTransferTarget,
   type TargetFiles,
 } from "./semantic/transfers.js";
-import {
-  assignmentQuestion,
-  functionQuestion,
-  speakerQuestion,
-  variableQuestion,
-} from "./semantic/unknown-names.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -259,40 +251,6 @@ interface PendingHandler {
   /** Where the block runs, for the initialization check: in `origin`, when `created` runs. */
   readonly origin: FlowContext;
   readonly created: Statement;
-}
-
-/** A use in a block, `handler`, of a variable that the file declares after creating it; `unknown` is the plain error. */
-interface LaterName {
-  readonly code: NamePassCode;
-  readonly use: Identifier;
-  readonly unknown: string;
-  readonly handler: PendingHandler;
-}
-
-const FIXED_VALUES: ReadonlySet<Expression["kind"]> = new Set<Expression["kind"]>([
-  "booleanLiteral",
-  "nullLiteral",
-  "numberLiteral",
-  "durationLiteral",
-  "stringLiteral",
-  "listLiteral",
-  "setLiteral",
-  "objectLiteral",
-  "dictLiteral",
-  "parenthesizedExpression",
-  "unaryExpression",
-  "binaryExpression",
-  "rangeExpression",
-]);
-
-/** Whether an expression has the same value wherever it stands: it reads nothing, calls nothing and asks nothing. */
-function isFixedValue(expression: Expression): boolean {
-  const work = [expression];
-  for (let current = work.pop(); current !== undefined; current = work.pop()) {
-    if (!FIXED_VALUES.has(current.kind)) return false;
-    for (const child of expressionChildren(current)) work.push(child);
-  }
-  return true;
 }
 
 /** The public members serve `validateProjectSemantics` and `semantic/`, and are internal to the compiler. */
@@ -462,7 +420,6 @@ export class SemanticValidator {
       this.#validateHandler(handler);
     }
     this.#handler = null;
-    for (const later of this.#laterNames) this.#reportLaterName(program, later);
     this.#collectCaptures();
   }
 
@@ -496,36 +453,19 @@ export class SemanticValidator {
   /** The block whose statements are being validated, or `null` outside blocks. */
   #handler: PendingHandler | null = null;
 
-  /** The uses in blocks of variables that the file declares after creating the block, for `#reportLaterName`. */
-  readonly #laterNames: LaterName[] = [];
-
-  /** Where the file declares variables below its top level, by name: in functions, branches, loops and blocks. */
-  readonly #innerDeclarations = new Map<string, number[]>();
-
   /**
    * The locals by which a block created here shares variables with this code: those visible now, so not one declared
    * later in the same scope, under the file's or the project's names.
    */
   #captureScope(scope: SemanticScope): SemanticScope {
     const outer = this.#outerScope();
-    const captures = new SemanticScope(outer, true, this.#seenOfFile(scope));
+    const captures = new SemanticScope(outer, true);
     for (let current: SemanticScope | null = scope; current !== null && current !== outer;) {
       for (const [name, binding] of current.bindings)
         if (!captures.bindings.has(name)) captures.bindings.set(name, binding);
       current = current.parent;
     }
     return captures;
-  }
-
-  /**
-   * How many of the file's names a block created here sees: in a function all, in a block those that block sees, else
-   * those declared so far, with the name of the top-level `let` that creates it (V30 §14, §27).
-   */
-  #seenOfFile(scope: SemanticScope): number {
-    if (this.#handler !== null) return this.#handler.scope.seen;
-    if (this.#context.kind === "function") return Infinity;
-    const own = scope === this.#root && this.#statement?.kind === "letStatement" ? 1 : 0;
-    return this.#root.bindings.size + own;
   }
 
   #pendHandler(
@@ -603,18 +543,6 @@ export class SemanticValidator {
 
   /** The labels of the file, which stand only in its outer scope. */
   readonly labels = new Set<string>();
-
-  #labelNames: NameIndex | null = null;
-
-  get labelNames(): NameIndex {
-    return (this.#labelNames ??= new NameIndex(this.labels));
-  }
-
-  /** Whether a declaration of a global or speaker is checked: questions there offer only host and project variables. */
-  get #inSessionDeclaration(): boolean {
-    const kind = this.#statement?.kind;
-    return kind === "globalStatement" || kind === "speakerDeclaration";
-  }
 
   #handlerOwner: "timer" | "media" | "button" = "timer";
 
@@ -1140,17 +1068,10 @@ export class SemanticValidator {
       const binding = scope.resolve(target.name);
       this.#recordRootAccess(target.name, binding, target.span);
       if (binding === undefined) {
-        if (
-          !this.#reportFileName(target.name, target.span) &&
-          !this.#isLaterName(
-            semanticCode.unknownAssignment,
-            target,
-            `Cannot assign to unknown variable '${target.name}'.`,
-          )
-        )
+        if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}`,
+            `Cannot assign to unknown variable '${target.name}'.`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1295,21 +1216,12 @@ export class SemanticValidator {
             );
           } else if (
             !this.#reportFileName(expression.name, expression.span) &&
-            !this.#isLaterName(
-              semanticCode.unknownVariable,
-              expression,
-              `Unknown variable '${expression.name}'.`,
-            ) &&
             !this.#reportForeignName(expression.name, expression.span)
           ) {
             const renamed = RENAMED_VALUES.get(expression.name);
             this.report(
               semanticCode.unknownVariable,
-              `Unknown variable '${expression.name}'.${
-                renamed === undefined
-                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration)
-                  : ` Use '${renamed}'.`
-              }`,
+              `Unknown variable '${expression.name}'.${renamed === undefined ? "" : ` Use '${renamed}'.`}`,
               expression.span,
             );
           }
@@ -1378,8 +1290,7 @@ export class SemanticValidator {
             missingDefaultMessage(
               `load(${key === undefined ? "key" : JSON.stringify(key)}, default: value)`,
               "for a key that has not been saved",
-              choiceTookDefaultFix(expression.key) ??
-                "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
+              "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
             ),
             expression.span,
             true,
@@ -1404,7 +1315,6 @@ export class SemanticValidator {
           scope.resolve(expression.callee.name)?.declaration !== undefined;
         // Only an author function's parameters are known here; for every other callee a repeated name is still an error.
         if (!authorFunction) validateDistinctNamedArguments(this, expression);
-        let argumentSpeaker = contextualSpeaker;
         // Grouping a method does not detach it from its receiver: `(text.trim)()` calls `text.trim()`.
         const method = unwrap(expression.callee);
         // A list or dict of the player profile changes in place as one of anything else does, also when a list is
@@ -1454,11 +1364,11 @@ export class SemanticValidator {
                 );
           } else if (isAskImageCall(expression)) {
             validateAskImageArguments(this, expression);
-            // `speaker` in its mode and in every argument is the asking speaker, as in a basic ask.
-            argumentSpeaker = this.#contextualSpeaker(expression.speaker ?? null, scope);
+            // `askImage` has no `as`, so the default speaker asks: `speaker` in its mode and in every argument is that
+            // speaker, as in a basic ask.
             if (expression.presentation !== undefined)
               yield* compileChild(
-                this.#validateExpressionTask(expression.presentation, scope, argumentSpeaker),
+                this.#validateExpressionTask(expression.presentation, scope, "speaker"),
               );
           } else if (name === "openUrl" || name === "exportText") {
             // A statement of its own is an `openUrlStatement` or an `exportTextStatement`.
@@ -1518,9 +1428,7 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#inSessionDeclaration
-                    ? ""
-                    : functionQuestion(name, scope, this.#builtins);
+                  : "";
             this.report(
               semanticCode.unknownFunction,
               `Unknown function '${name}'.${hint}`,
@@ -1571,6 +1479,7 @@ export class SemanticValidator {
             );
           }
         }
+        const argumentSpeaker = isAskImageCall(expression) ? "speaker" : contextualSpeaker;
         for (const argument of expression.arguments) {
           // `copyFrom` takes the player profile as a whole; the type check reports any other form of it.
           if (
@@ -1739,11 +1648,6 @@ export class SemanticValidator {
       this.report(PROTECTED_NAME_CODE, protectedNameMessage(name, "other"), span);
       return false;
     }
-    if (scope !== this.#root) {
-      const inner = this.#innerDeclarations.get(name);
-      if (inner === undefined) this.#innerDeclarations.set(name, [span.start.offset]);
-      else inner.push(span.start.offset);
-    }
     if (scope.declare(name, declaration === undefined ? { kind } : { kind, declaration }))
       return true;
     const project = scope.resolve(name)?.project;
@@ -1808,56 +1712,6 @@ export class SemanticValidator {
   }
 
   /**
-   * Whether a block cannot see `use` because its file declares that name after creating the block (V30 §14). Its error is
-   * then reported once every declaration of the file is known, which its advice depends on.
-   */
-  #isLaterName(code: NamePassCode, use: Identifier, unknown: string): boolean {
-    if (this.#handler === null || !this.#root.bindings.has(use.name)) return false;
-    this.#laterNames.push({ code, use, unknown, handler: this.#handler });
-    return true;
-  }
-
-  /**
-   * Where the block, or one around it, declares the name itself, it is that variable the block does not know yet. Else
-   * the advice is what compiles: to move a `let` of a fixed value to just above the top-level statement that creates the
-   * block, unless code in between has a variable of that name or a label, from which a `goto` sets it anew; or to use
-   * the name in a function, which sees the whole file.
-   */
-  #reportLaterName(program: Program, { code, use, unknown, handler }: LaterName): void {
-    let outermost = handler;
-    while (outermost.parent !== null) outermost = outermost.parent;
-    const { origin } = outermost;
-    const { start, end } = outermost.block.span;
-    const declared = this.#root.bindings.get(use.name)?.site;
-    const top = origin.kind === "root" ? program.statements[origin.statement]!.span.start : start;
-    const isDeclaredWithin = (from: number, to: number): boolean =>
-      this.#innerDeclarations.get(use.name)?.some((at) => from <= at && at < to) === true;
-    if (isDeclaredWithin(start.offset, end.offset)) {
-      this.report(code, unknown, use.span);
-      return;
-    }
-    const moves =
-      declared?.kind === "letStatement" &&
-      isFixedValue(declared.initializer) &&
-      !isDeclaredWithin(top.offset, declared.span.start.offset) &&
-      !program.statements.some(
-        ({ kind, span }) =>
-          kind === "labelStatement" &&
-          top.offset < span.start.offset &&
-          span.start.offset < declared.span.start.offset,
-      );
-    this.report(
-      code,
-      `'${use.name}' is declared below this ${handler.owner}, and its block sees only the variables declared above it. ${
-        moves
-          ? `Move 'let ${use.name}' to just above line ${top.line + 1}.`
-          : `Use '${use.name}' in a function that the block calls: a function sees every variable of its file.`
-      }`,
-      use.span,
-    );
-  }
-
-  /**
    * Reports a name of another language that no declaration takes, as `None`, or, where it is `called`, `range(5)`
    * (`FOREIGN_FORMS`), or returns `false`.
    */
@@ -1870,11 +1724,7 @@ export class SemanticValidator {
 
   #validateSpeakerReference(name: string, span: SourceSpan, scope: SemanticScope): boolean {
     if (scope.resolve(name)?.kind === "speaker") return true;
-    this.report(
-      semanticCode.unknownSpeaker,
-      `Unknown speaker '${name}'.${speakerQuestion(name, scope)}`,
-      span,
-    );
+    this.report(semanticCode.unknownSpeaker, `Unknown speaker '${name}'.`, span);
     return false;
   }
 
@@ -1959,9 +1809,7 @@ function visitExpression(
                 current.label,
                 ...showButtonOptions(current).map((option) => option.value),
               ]
-            : current.kind === "callExpression" && current.speaker !== undefined
-              ? [current.speaker, ...expressionChildren(current)]
-              : expressionChildren(current);
+            : expressionChildren(current);
     for (let i = children.length - 1; i >= 0; i--) work.push(children[i]!);
   }
 }

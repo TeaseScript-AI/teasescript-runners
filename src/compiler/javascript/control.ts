@@ -120,7 +120,7 @@ type Task =
     }
   /**
    * The end of a sequence that ends before instruction `index`, inside its construct: a destination's case there; with
-   * `mark`, then the mark before `index`, a `while`'s `loopStart`, whose condition follows its head's switch.
+   * `mark`, instead, the mark before `index`, a `while`'s `loopStart`, whose condition follows its head's switch.
    */
   | {
       readonly kind: "end";
@@ -269,8 +269,8 @@ export function constructCode(
   while (tasks.length > 0) {
     const task = tasks.pop()!;
     if (task.kind === "end") {
-      destinationCase(task.index, task.indent, task.switched);
       if (task.mark === true) markCase(task.index, task.indent, task.switched);
+      else destinationCase(task.index, task.indent, task.switched);
       continue;
     }
     if (task.kind === "labels") {

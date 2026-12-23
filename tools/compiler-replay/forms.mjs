@@ -249,7 +249,6 @@ export const FORMS = {
     packageShards: "count",
     bound: { timeout: "count", memory: "count" },
     tests: list("name"),
-    checks: optional("false"),
     jobs: list({ id: "job", name: "job name", part: "part" }, 1),
     inputs: { corpus: "path|null", packages: map("digest16", "package id") },
   },

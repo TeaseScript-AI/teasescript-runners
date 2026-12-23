@@ -43,8 +43,7 @@ while a `refused` row of `tests/helpers/core-refusals.ts` or `player-refusals.ts
 
 A warning records its kind: one V30 keeps (outside data, a place without a written type), or one that stands only
 because the checker lacks a rule. Phase 2 lowers the second kind, counted by kind over the converted Teases, the
-repository's own scripts and the generated families (over a folder of packages, the base's and the head's side by side:
-"warnings by kind" of `tools/refusal-count.mjs run`). A change that removes a warning shows the proof or the compile
+repository's own scripts and the generated families. A change that removes a warning shows the proof or the compile
 error that replaces it, and one that moves a warning to the first kind says why. A run-time check covers what was not
 proved, not the whole value again. A construct the checker does not model leaves every value it can affect unproved:
 no ground to refuse the script, and none to keep a proof made without it.

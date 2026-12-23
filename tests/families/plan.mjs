@@ -4,8 +4,7 @@
 // A replay's plan (#3304; `tests/families/README.md`, "A replay's plan"), written once, by the plan job, before any
 // shard runs: every area of the head tree (`areasOf`), each `--area` its count of shards, by index or by a costs file,
 // and with `--set` the corpus (`CASES_JSON`) in that many shards; each part's trees as its jobs name them, the areas'
-// base, with `--baseline`, as the store of the base tree is named (`storedName`), whose folder NAME must be, and each
-// area's sources as `generatorsOf` selects them at its
+// base by its stored baseline's name with `--baseline`, and each area's sources as `generatorsOf` selects them at its
 // scope, the cap (`SIZE_CAP`) unless `--full-sizes`; with `--baseline`, an area's shards are its store's PLAN's
 // (`planBins`, a costs file refused), the cases its generators leave out not among its places but listed with why
 // (`leftOut`), #5561. Prints the plan's digest and each part's count of places; exit 2 refused. (A command apart from
@@ -15,7 +14,7 @@
 // nor the runs it leaves to the daily comparison (`cappedRun`, #7282), which its comparison names as `daily`.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { comparedOf, storedName } from "./baseline-key.mjs";
+import { comparedOf } from "./baseline-key.mjs";
 import { apartOf, areasOf, cappedRun, DEFAULTS, planBins } from "./baselines.mjs";
 import { PLAN, planText } from "./coverage.mjs";
 import { REPLAY_PLAN } from "./frame-forms.mjs";
@@ -167,12 +166,7 @@ if (apart.length > 0)
   refused(`the plan owes every area of the head tree once: ${apart.join(", ")}`);
 // (the set always runs two built trees)
 const built = { base: comparedOf(baseRoot), head: comparedOf(head) };
-if (stored !== undefined && stored !== built.base.identity.src)
-  refused(`--baseline ${stored}: ${baseRoot}'s store is ${built.base.identity.src}`);
-const areaTrees =
-  stored === undefined
-    ? built
-    : { base: { stored: storedName(built.base.identity) }, head: built.head };
+const areaTrees = stored === undefined ? built : { base: { stored }, head: built.head };
 const parts = [];
 try {
   for (const folder of folders)

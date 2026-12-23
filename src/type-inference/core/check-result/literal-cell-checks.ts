@@ -48,10 +48,7 @@ const CONSTANTS = new Set([
   "durationLiteral",
   "regexLiteral",
 ]);
-/**
- * The methods a call on a collection literal may make in such a region (`ORDERED`'s list for a call), each added once
- * its order is shown to keep a cell's check in place. A method not listed keeps its refusal; none is ruled out.
- */
+/** The methods a call on a collection literal may make in such a region (`ORDERED`'s list for a call). */
 export const ORDERED_METHODS: ReadonlySet<string> = new Set([
   "contains",
   "get",

@@ -14,7 +14,6 @@ import {
   type ListMethod,
 } from "../../list-methods.js";
 import type { ReadingDictMethod } from "../../dict-operations.js";
-import { ROUND_COUNT_FIX } from "../../loop-rules.js";
 import { LIST_JOIN } from "../../text-operations.js";
 import { checkCollectionLength, MAX_COLLECTION_LENGTH } from "./collection-size.js";
 import { fault } from "../errors.js";
@@ -27,7 +26,6 @@ import {
   serializableSetContains,
   valueKey,
 } from "./serializable-values.js";
-import { describeShownValue } from "./value-types.js";
 import { toCanonical } from "../native/values/codec.js";
 import { nativeReadEquality } from "../native/values/equality.js";
 import { NativeSet } from "../native/values/native-set.js";
@@ -386,13 +384,11 @@ function readValues<V extends Readable>(
     case "take":
     case "takeLast": {
       const count = positional[0]!;
-      // A number that is not whole is of another type than a count, as the compiler sees it. Rounding a negative one can
-      // still leave it below 0, so `countProblem` words that.
-      if (typeof count !== "number" || (count >= 0 && !Number.isInteger(count)))
+      // A number that is not whole is of another type than a count, as the compiler sees it.
+      if (typeof count !== "number" || !Number.isInteger(count))
         throw fault(
           "TSV043",
-          listArgumentMessage(name, "count", describeShownValue(reading.shown(count)), "other") +
-            (typeof count === "number" ? ROUND_COUNT_FIX : ""),
+          listArgumentMessage(name, "count", describeValue(reading.shown(count)), "other"),
           span,
         );
       const problem = countProblem(name, count);

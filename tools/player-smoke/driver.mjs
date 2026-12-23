@@ -491,34 +491,13 @@ export async function click(cdp, selector) {
   await evaluate(cdp, `document.querySelector(${JSON.stringify(selector)}).click()`);
 }
 
-// By connection, whether a page loaded in its window is on a phone (`setViewport`), and those `pointersFor` gave touch.
-const phoneWindows = new WeakMap();
-const givenTouch = new WeakSet();
-
-/**
- * The window at `width` × `height` page pixels, at the density the browser started with (`machine.mjs`). A page loaded
- * or reloaded in it is on a phone, with touch for the mouse, where the window is narrower than 600 px, unless `touch`
- * says otherwise; the page shown keeps its pointers, as a window a player resizes does.
- */
-export async function setViewport(cdp, width, height, { touch = width < 600 } = {}) {
+export async function setViewport(cdp, width, height) {
   await cdp.call("Emulation.setDeviceMetricsOverride", {
     width,
     height,
-    deviceScaleFactor: 0,
+    deviceScaleFactor: 1,
     mobile: width < 600,
   });
-  phoneWindows.set(cdp, touch);
-}
-
-/**
- * Gives the page about to load the pointers of its window, by `call`: null where they stay, else the switch. Chromium's
- * touch emulation, switched off, also from a page that had none, leaves that page no pointer until the next load.
- */
-function pointersFor(cdp, call) {
-  const touch = phoneWindows.get(cdp) === true;
-  if (touch === givenTouch.has(cdp)) return null;
-  givenTouch[touch ? "add" : "delete"](cdp);
-  return call("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: 1 });
 }
 
 // The databases a visit starts without: the sessions the Playroom keeps for scripts (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md
@@ -536,18 +515,12 @@ export const FIRST_VIEW_MS = 30_000;
 // The connections that sent a navigation or a reload since their last wait (`waitFor`, `waitUntil`, `settled`).
 const loadedSinceWait = new WeakSet();
 
-/**
- * `connection`, whose navigations and reloads it now notes: each gives its page the window's pointers (`setViewport`),
- * and the first wait after it takes `FIRST_VIEW_MS`. Touch that a scenario switches on itself stays on until it ends it.
- */
+/** `connection`, whose navigations and reloads it now notes, so that the first wait after each takes `FIRST_VIEW_MS`. */
 export function noteLoads(connection) {
   const call = connection.call.bind(connection);
   connection.call = (method, params) => {
-    if (method === "Emulation.setTouchEmulationEnabled") givenTouch.delete(connection);
-    if (method !== "Page.navigate" && method !== "Page.reload") return call(method, params);
-    loadedSinceWait.add(connection);
-    const switched = pointersFor(connection, call);
-    return switched === null ? call(method, params) : switched.then(() => call(method, params));
+    if (method === "Page.navigate" || method === "Page.reload") loadedSinceWait.add(connection);
+    return call(method, params);
   };
   return connection;
 }
@@ -710,8 +683,8 @@ export async function reservePort() {
   return port;
 }
 
-// A loaded worker has taken more than 30 s to start Chromium (#8149); a fast start waits no longer for this bound.
-const BROWSER_START_MS = 90_000;
+// A busy desktop worker has taken more than 5 s to start Chromium (#3203); a fast start waits no longer for this bound.
+const BROWSER_START_MS = 30_000;
 
 export async function waitForTarget(port, bound = BROWSER_START_MS) {
   const started = performance.now();

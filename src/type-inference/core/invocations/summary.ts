@@ -38,7 +38,6 @@ export class FunctionSummaries {
     return this.lists.singleSite(fn);
   }
 
-  /** The default a function's parameter declares, not a built-in call's `default:`. */
   public defaultOf(parameter: PlaceId): Definition | undefined {
     return this.definitions.defaultOf(parameter);
   }

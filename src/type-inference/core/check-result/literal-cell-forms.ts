@@ -2,7 +2,7 @@
  * The expression forms a literal cell's check may stand on: shared by the cell rules (`literal-cell-checks.ts`,
  * `literal-cell-rule.ts`) and the reservation before any pass (`reserve.ts`), which the rules' own imports reach.
  */
-/** The value forms a cell's check is carried on (`cellCheck`; the lowering's `#chooseCheck` puts one on a read too). */
+/** The value forms a cell's check is carried on (`cellCheck`, lowered with the expression). */
 export const CARRIED: ReadonlySet<string> = new Set([
   "identifier",
   "propertyAccessExpression",

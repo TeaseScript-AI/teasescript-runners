@@ -18,7 +18,6 @@ import { startsCallForm } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
-import { findBlock } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
@@ -175,7 +174,7 @@ function* parseCallOnlyCommand<Kind extends string>(
 }
 
 export function* parseShowButtonStatement(parser: Parser): ParseTask<ShowButtonStatement | null> {
-  const parts = yield* parseChild(parseShowButtonParts(parser, true));
+  const parts = yield* parseChild(parseShowButtonParts(parser));
   if (parts === null) return null;
   if (parser.check(TokenKind.Comma)) {
     parser.reportSpan(
@@ -189,13 +188,10 @@ export function* parseShowButtonStatement(parser: Parser): ParseTask<ShowButtonS
 }
 
 /**
- * `showButton [as speaker] label [, background: colour] [, timeout: duration]`, or the same in parentheses. A comma that
- * is not followed by one of the two options is left to the enclosing statement, list, call, or object.
+ * `showButton [as speaker] label [, background: colour] [, timeout: duration]`. A comma that is not followed by one
+ * of the two options is left to the enclosing statement, list, call, or object.
  */
-export function* parseShowButtonParts(
-  parser: Parser,
-  statement = false,
-): ParseTask<ShowButtonParts | null> {
+export function* parseShowButtonParts(parser: Parser): ParseTask<ShowButtonParts | null> {
   const command = parser.advance();
   let asSpan: SourceSpan | null = null;
   let speaker: Identifier | null = null;
@@ -209,21 +205,13 @@ export function* parseShowButtonParts(
     speaker = parser.identifier(parser.advance());
   }
   if (parser.check(TokenKind.LeftParenthesis)) {
-    const bounded = yield* parseChild(parseBoundedButton(parser, command));
-    reportLateSpeaker(parser);
-    // Inside a list, a call or an object, the comma and a name after it are its own.
-    const offset = parser.insideDelimiters ? null : parser.offsetAfterComma();
-    if (offset !== null && (statement || buttonOptionAt(parser, offset) !== null)) {
-      parser.reportSpan(
-        parserDiagnosticCode.unsupportedInteractionForm,
-        "showButton(...) takes everything inside its parentheses, as in 'showButton(\"Continue\", timeout: 5 s)'.",
-        parser.peek().span,
-      );
-      parser.synchronizeStatement();
-    }
-    return bounded === null
-      ? null
-      : { commandSpan: copySpan(command.span), asSpan, speaker, ...bounded };
+    parser.reportSpan(
+      parserDiagnosticCode.unsupportedInteractionForm,
+      "Parenthesized showButton arguments are not supported in the compact interaction syntax.",
+      parser.peek().span,
+    );
+    parser.synchronizeStatement();
+    return null;
   }
   const mark = parser.mark();
   const label = yield* parseChild(parser.parseOr());
@@ -244,7 +232,12 @@ export function* parseShowButtonParts(
     offset = parser.offsetAfterComma()
   ) {
     const name = parser.peek(offset);
-    const option = buttonOptionAt(parser, offset);
+    const option =
+      name.kind === TokenKind.Identifier &&
+      SHOW_BUTTON_OPTIONS.includes(name.lexeme) &&
+      parser.peek(offset + 1).kind === TokenKind.Colon
+        ? name.lexeme
+        : null;
     if (option === null) break;
     for (let skipped = 0; skipped < offset + 2; skipped += 1) parser.advance();
     const mark = parser.mark();
@@ -275,7 +268,14 @@ export function* parseShowButtonParts(
       requireExactDuration(parser, value, "A showButton timeout");
     }
   }
-  reportLateSpeaker(parser);
+  if (parser.check(TokenKind.KeywordAs) && !parser.atStorageDelimiter()) {
+    parser.reportSpan(
+      parserDiagnosticCode.unsupportedInteractionForm,
+      "The 'as speaker' clause must appear immediately after 'showButton'.",
+      parser.peek().span,
+    );
+    parser.synchronizeStatement();
+  }
   const last = [background, timeout].reduce<Expression>(
     (latest, option) =>
       option !== null && option.span.end.offset > latest.span.end.offset ? option : latest,
@@ -289,103 +289,6 @@ export function* parseShowButtonParts(
     background,
     timeout,
     span: spanFrom(command.span, last.span),
-  };
-}
-
-/** The option of `showButton` that the token at `offset` names, before its `:`. */
-function buttonOptionAt(parser: Parser, offset: number): string | null {
-  const name = parser.peek(offset);
-  return name.kind === TokenKind.Identifier &&
-    SHOW_BUTTON_OPTIONS.includes(name.lexeme) &&
-    parser.peek(offset + 1).kind === TokenKind.Colon
-    ? name.lexeme
-    : null;
-}
-
-function reportLateSpeaker(parser: Parser): void {
-  if (!parser.check(TokenKind.KeywordAs) || parser.atStorageDelimiter()) return;
-  parser.reportSpan(
-    parserDiagnosticCode.unsupportedInteractionForm,
-    "The 'as speaker' clause must appear immediately after 'showButton'.",
-    parser.peek().span,
-  );
-  parser.synchronizeStatement();
-}
-
-/**
- * The parentheses of `showButton("Continue", 5 s)` or `showButton(text: "Continue", timeout: 5 s)` (V30 §21), where a
- * second value without a name is the timeout. An option before `text:` is not built (#7574): the text is always
- * evaluated first.
- */
-function* parseBoundedButton(
-  parser: Parser,
-  command: Token,
-): ParseTask<Pick<ShowButtonParts, "label" | "background" | "timeout" | "span"> | null> {
-  const call = yield* parseChild(
-    parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
-  );
-  const named = call.arguments.findIndex((argument) => argument.kind === "namedArgument");
-  // A value without a name after a named one is already reported.
-  if (
-    named !== -1 &&
-    call.arguments.slice(named).some((argument) => argument.kind === "positionalArgument")
-  )
-    return null;
-  const [text, , third] = call.arguments;
-  const refuse = (message: string, span: SourceSpan): null => {
-    parser.reportSpan(parserDiagnosticCode.unsupportedInteractionForm, message, span);
-    return null;
-  };
-  const late = call.arguments.find(
-    (argument, index) =>
-      index > 0 && argument.kind === "namedArgument" && argument.name.name === "text",
-  );
-  if (text === undefined || (text.kind === "namedArgument" && text.name.name !== "text"))
-    return late === undefined
-      ? refuse(
-          "showButton(...) needs its text, as in 'showButton(\"Continue\", timeout: 5 s)'.",
-          call.span,
-        )
-      : refuse(
-          "showButton(...) does not support an option before 'text:' yet. Write the text first, as in 'showButton(text: \"Continue\", timeout: 5 s)'.",
-          late.span,
-        );
-  if (late !== undefined)
-    return refuse("showButton(...) takes one text. Remove one of the two.", late.span);
-  if (third?.kind === "positionalArgument")
-    return refuse(
-      "showButton(...) takes only its text and its timeout without a name. Name the colour, as in 'background: \"gold\"'.",
-      third.span,
-    );
-  const parts = parser.boundedArguments(
-    command,
-    {
-      ...call,
-      arguments: call.arguments.map((argument, index) =>
-        index === 0
-          ? { kind: "positionalArgument", value: text.value, span: text.span }
-          : index === 1 &&
-              text.kind === "positionalArgument" &&
-              argument.kind === "positionalArgument"
-            ? {
-                ...argument,
-                kind: "namedArgument",
-                name: { kind: "identifier", name: "timeout", span: argument.span },
-              }
-            : argument,
-      ),
-    },
-    SHOW_BUTTON_OPTIONS,
-    parserDiagnosticCode.unsupportedInteractionForm,
-  );
-  if (parts === null) return null;
-  const timeout = parts.options.get("timeout") ?? null;
-  if (timeout !== null) requireExactDuration(parser, timeout, "A showButton timeout");
-  return {
-    label: text.value,
-    background: parts.options.get("background") ?? null,
-    timeout,
-    span: spanFrom(command.span, call.span),
   };
 }
 
@@ -428,13 +331,11 @@ export function* parseShowPermanentButtonParts(
     else parser.synchronizeStatement();
     return null;
   }
-  if (
-    !findBlock(
-      parser,
+  if (!parser.check(TokenKind.LeftBrace)) {
+    parser.reportInsertion(
+      parserDiagnosticCode.expectedBlock,
       "Expected '{' with what the button does when clicked, such as 'showPermanentButton \"Stop\" { goto stopped }'.",
-      true,
-    )
-  ) {
+    );
     parser.synchronizeStatement();
     return null;
   }
@@ -534,6 +435,7 @@ function* parsePermanentButtonBlock(
       parser.peek(),
     );
     parser.synchronizeStatement(true);
+    parser.finishStatement(true);
     parser.skipNewlines();
   }
   return yield* parseChild(parser.finishBraceBlock(leftBrace));

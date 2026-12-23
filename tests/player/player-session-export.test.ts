@@ -32,7 +32,7 @@ import { readForImport, type SessionRead } from "../helpers/player/transfer-read
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
-import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
+import { inProcessBackend } from "../helpers/player/worker-topology.js";
 import { SAVE_FORMAT, SAVE_VERSION } from "../../src/runtime/snapshot/snapshot-format.js";
 import { skipping } from "../helpers/core-refusals.js";
 import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
@@ -191,9 +191,9 @@ async function page(
 }
 
 async function until(condition: () => boolean | Promise<boolean>, message: string) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (!(await condition())) {
-    assert.ok(within(), message);
+    assert.ok(Date.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

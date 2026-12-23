@@ -34,7 +34,7 @@ import type { SessionRead } from "./transfer-read.js";
 import type { SessionTransfer } from "../../../player/persistence/session-transfer.js";
 import { loadPlayerModule } from "../player-modules.js";
 import { loadHostFacade } from "./host-sessions.js";
-import { inProcessBackend, withinHostTime } from "./worker-topology.js";
+import { inProcessBackend } from "./worker-topology.js";
 
 // What Start leaves out of its own frame (#1707): the zone the browser names is captured early. Start and Continue
 // still record the zone and clock as they are at the click, and the stored bytes and saves stay as they were.
@@ -309,11 +309,10 @@ export async function mount(
 /** Lets the tasks queued so far run, such as what an activation prepares. */
 export const tasks = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** Waits until `condition` holds, which it does in every test that passes; else fails with `message`. */
 export async function until(condition: () => boolean, message: string) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (!condition()) {
-    assert.ok(within(), message);
+    assert.ok(Date.now() < deadline, message);
     await tasks();
   }
 }

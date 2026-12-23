@@ -1,4 +1,0 @@
-let picture = fileFromBase64("iVBORw0KGgoAAAANSUhEUg==", default: "")
-say "Stored.", instant
-let answer = askText "And now?"
-exit

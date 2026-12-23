@@ -10,12 +10,10 @@
 // the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
 // that is there with other files than the batch's is refused (2) and left as it is. The
 // prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
-// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped --github` (capped: up to 256, none
-// of copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the
-// rest, `docs/testing/`; `--github`: the areas on GitHub's runners where `sx-fill` takes them, which it prints) under
-// the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
-// `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
-// that fails while `sx-job status` lists no job of `<prefix>-*`
+// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped` (capped: up to 256, none of
+// copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the rest,
+// `docs/testing/`) under the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
+// `<prefix>-evidence`. A step that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
 // submitted again; one that fails with a job queued, or the queue unread, stays recorded. LIST gets "adopt"
 // `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
@@ -30,21 +28,14 @@
 // capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
 // then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282). A change given a
 // `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
-// one given a `--packages-ledger` of `<owner>/<prefix>` and no `--ledger` has its set read from that prefix as a ledger
-// for the set alone, as the `evidence` command queues both there (#7801): only where that run's evidence report finds
-// its set whole (`setNotRun`). Where the other part cannot be read, or the one given is a saved file, the first line says
-// which part no ledger was read for, and why.
-// Without `CASES_JSON` it reads the cases file the submission recorded, checked by its digest. The remainder comes
+// where that cannot be read, or its ledger is a saved file, the first line says that no packages ledger was read for
+// it. Without `CASES_JSON` it reads the cases file the submission recorded, checked by its digest. The remainder comes
 // first: what no ledger can hold (a changed cases digest, a failed job, a part run short, a run's exceptions,
 // unanswered, uncompared or uncharged sources, sources cut by memory on both sides (#5561), each unparsed one but those
 // this checkout's generators of its area name (`meantUnparsed`, a note), stalls, unread records or facts, a source a tree threw on or failed or skipped in its
 // facts, an aside row apart, packages evidence not whole), each differing source no ledger
-// names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
-// mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
-// packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
-// never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`). Of several
-// ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
-// layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
+// names, by part and class, one a ledger names under another class, each package line no packages ledger names, and
+// each change given no ledger. A source is its part and place (`rowPlace`): identities only, never source text. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
 // name, in its part, is in the same class: a builder's replay runs sizes up to 256 unless `--full-sizes`, a landing
 // replay before #5829 every size (#5429). A ledger's area place recorded before its generator was renamed is read under its id, as
@@ -78,8 +69,6 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
-import { PACKAGES_LACK } from "./evidence-report.mjs";
-import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
 import {
   generatorFolders,
@@ -341,7 +330,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
         "--baseline",
         "--store",
         "--capped",
-        "--github",
       ],
     ],
     ...(replay.evidence === null
@@ -360,8 +348,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               "--areas",
               "",
               "--two-trees",
-              "--priority",
-              "landing",
               ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],
@@ -514,16 +500,6 @@ export async function landingRead({ positional: [folder], options }, given = con
     return 3;
   }
   keepEarlier(folder, replay.prefix);
-  // (a failed job of several shards, `bundles.mjs`, as those: each that failed is then named, and rerun alone)
-  const areas = `${replay.prefix}-areas`;
-  const shards = jobsOf(resultsOf(replay.prefix, { owner: record.owner }), areas);
-  jobs = jobs.flatMap((job) => {
-    const own = shards.filter(({ id }) => id.startsWith(`${job.id}/`));
-    if (job.state === "done" || own.length === 0) return [job];
-    return own.map(({ id, name, record: { exit, outcome } }) => {
-      return { id, name, campaign: areas, state: exit === 0 ? "done" : "failed", exit, outcome };
-    });
-  });
   const batch = reportOf(
     ctx,
     "collect",
@@ -548,70 +524,35 @@ export async function landingRead({ positional: [folder], options }, given = con
     );
   const ledgersRead = read(ledgers, "collect", "ledger");
   const packagesRead = read(packageLedgers, "evidence-report", "packages-ledger");
-  // (each part from the other's prefix, where that alone is named: its reports added to `into`, their sources, and
-  // why the rest have none)
-  const beside = (
-    named,
-    other,
-    given,
-    { step, name, into, lacks, before = () => undefined, read: part = (r) => r },
-  ) => {
-    const sources = new Map(named);
-    const unread = [];
-    for (const pull of changes) {
-      if (named.has(pull) || !other.has(pull)) continue;
-      const source = other.get(pull);
-      if (source.endsWith(".json")) {
-        unread.push(`#${pull} (its ${given} is a saved file)`);
+  const packageSources = new Map(packageLedgers);
+  const unread = [];
+  // (a change's packages from its ledger's own prefix, where no packages ledger is named; none where that fails)
+  for (const pull of changes) {
+    if (packageLedgers.has(pull) || !ledgers.has(pull)) continue;
+    const source = ledgers.get(pull);
+    if (source.endsWith(".json")) {
+      unread.push(`#${pull} (its ledger is a saved file)`);
+      continue;
+    }
+    try {
+      const report = reportOf(
+        ctx,
+        "evidence-report",
+        source,
+        path.join(folder, `packages-ledger-${pull}.json`),
+      );
+      // (a report of checks alone, or of an unread manifest, holds no packages to read)
+      if (report.parts?.packages === undefined) {
+        unread.push(`#${pull} (${source}: its evidence report holds no packages)`);
         continue;
       }
-      try {
-        let report;
-        let lack = before(pull);
-        if (lack === undefined) {
-          report = reportOf(ctx, step, source, path.join(folder, `${name}-${pull}.json`));
-          lack = lacks(report);
-        }
-        if (lack !== undefined) {
-          unread.push(`#${pull} (${source}: ${lack})`);
-          continue;
-        }
-        into.set(pull, part(report));
-        sources.set(pull, `${source} (its ${given}'s)`);
-      } catch (error) {
-        if (!(error instanceof Usage)) throw error;
-        unread.push(`#${pull} (${source}: ${error.message.split("\n")[0]})`);
-      }
+      packagesRead.set(pull, report);
+      packageSources.set(pull, `${source} (its ledger's)`);
+    } catch (error) {
+      if (!(error instanceof Usage)) throw error;
+      unread.push(`#${pull} (${source}: ${error.message.split("\n")[0]})`);
     }
-    return { sources, unread };
-  };
-  // (a report of checks alone, or of an unread manifest, holds no packages to read)
-  const packages = beside(packageLedgers, ledgers, "ledger", {
-    step: "evidence-report",
-    name: "packages-ledger",
-    into: packagesRead,
-    lacks: (r) =>
-      r.parts?.packages === undefined ? "its evidence report holds no packages" : undefined,
-  });
-  // (a set its own evidence report does not find whole is no ledger: `collect` alone would read a record of another
-  // corpus, #8049)
-  const setLacks = (pull) => {
-    const report = packagesRead.get(pull);
-    if (report.manifest !== null && !report.manifest.set)
-      return "its evidence run asked for no set";
-    const [first, ...more] = report.setNotRun;
-    return first === undefined
-      ? undefined
-      : `its set is not whole: ${first}${more.length === 0 ? "" : ` (+${more.length} more)`}`;
-  };
-  const set = beside(ledgers, packageLedgers, "packages ledger", {
-    step: "collect",
-    name: "ledger",
-    into: ledgersRead,
-    before: setLacks,
-    lacks: () => undefined,
-    read: ({ set: own, classed }) => ({ set: own, classed: { set: classed?.set } }),
-  });
+  }
   const reading = readOut({
     replay,
     owner: record.owner,
@@ -623,8 +564,8 @@ export async function landingRead({ positional: [folder], options }, given = con
     ledgers: ledgersRead,
     packageLedgers: packagesRead,
     renamed,
-    sources: { ledger: set.sources, packages: packages.sources, notes },
-    unread: { set: set.unread, packages: packages.unread },
+    sources: { ledger: ledgers, packages: packageSources, notes },
+    unread,
     meant: Object.values(batch.areas ?? {}).some((counts) => counts.unparsed > 0)
       ? await meantUnparsed(ROOT)
       : new Set(),
@@ -653,52 +594,24 @@ async function meantUnparsed(root) {
 }
 
 /**
- * Each differing source of a collect report, once, by `key`: `{ part, place, classes, what, modes }`, classes null without
- * facts, `what` what differs over its modes (a set source's `setDifference`, an area's `apartIn`); an area's place under
- * its generator's id by `renamed` (`renamedPlace`), its classes those of the place the report holds; `modes` a set
- * source's differences by mode.
+ * Each differing source of a collect report, once, by `key`: `{ part, place, classes, what }`, classes null without
+ * facts, `what` a set source's differing parts (`setDifference`) over its modes; an area's place under its generator's
+ * id by `renamed` (`renamedPlace`), its classes those of the place the report holds.
  */
 function placesOf(r, renamed = new Map()) {
   const places = new Map();
-  const add = (part, held, what, d) => {
+  const add = (part, held, what) => {
     const place = renamedPlace(renamed, part, held);
     // (a report collected before #5759 names today's outcome last, which no class holds now)
     const classes = r.classed?.[part]?.[held]?.replace(/ \| today .*$/u, "") ?? null;
-    const of = places.get(key(part, place)) ?? { part, place, classes, what: [], modes: new Map() };
+    const of = places.get(key(part, place)) ?? { part, place, classes, what: [] };
     if (what !== undefined && !of.what.includes(what)) of.what = [...of.what, what].sort();
-    if (d !== undefined) of.modes.set(d.mode, d);
     places.set(key(part, place), of);
   };
-  for (const d of r.differences ?? []) add(d.area, d.place, apartIn(d));
-  for (const d of r.set?.differences ?? []) add("set", d.place, d.what, d);
+  for (const d of r.differences ?? []) add(d.area, d.place);
+  for (const d of r.set?.differences ?? []) add("set", d.place, d.what);
   return places;
 }
-
-/**
- * What an area difference differs in: a publication's first differing part (`publicationHashes`' order), any other
- * check by its name, a publication one side refused whole; undefined in a report that gives no part.
- */
-function apartIn(d) {
-  if (d.check !== undefined && d.check !== "publication") return d.check;
-  if (d.refused !== undefined) return "refused";
-  if (d.routeOnly || d.part === "route") return "route alone";
-  if (typeof d.part !== "number") return undefined;
-  return `${["answers", "record"][d.part] ?? "occurrences"}${d.route === "apart" ? " and route" : ""}`;
-}
-
-/**
- * What of set source `p`'s differences none of `holders`, its places in the ledgers, has apart in the same mode, as
- * `<mode> <parts>`: several changes' together may hold a batch's. A saved report from before #7801 names no parts:
- * beside one, a mode is on record where its word (`setDifference`) is the same.
- */
-const unrecorded = (p, holders) =>
-  [...p.modes].flatMap(([mode, d]) => {
-    const theirs = holders.flatMap((own) => own.modes.get(mode) ?? []);
-    if (theirs.some((own) => (own.fields && d.fields ? false : own.what === d.what))) return [];
-    const held = new Set(theirs.flatMap((own) => own.fields ?? []));
-    const left = (d.fields ?? [d.what]).filter((field) => !held.has(field));
-    return left.length === 0 ? [] : [`${mode} ${left.join(", ")}`];
-  });
 
 /** A place's identity as printed on one line: its parts, a SHA-256 cut to 12 digits. */
 const identity = (place) => {
@@ -751,7 +664,7 @@ function smallerSizeOf(p, sized) {
   }
   return undefined;
 }
-/** A source's group in the reading: its part, class and what differs. */
+/** A source's group in the reading: its part, class and, in the set, what differs. */
 const groupOf = (p) =>
   `${p.part}: ${classText(p.classes)}${p.what.length === 0 ? "" : ` (${p.what.join(", ")})`}`;
 /** A class in which a tree threw, failed, or the facts step skipped the source. */
@@ -762,8 +675,7 @@ const AREA_FAULTS = ["exceptions", "unanswered", "uncompared", "uncharged"];
 const packageLines = (r) => [
   ...Object.entries(r?.parts ?? {}).flatMap(([part, p]) => [
     ...(p.moved ?? []).map((line) => `${part}: moved: ${line}`),
-    // (a report from before #7843 holds what differs in the questions alone among its differences, in the same words)
-    ...[...(p.differences ?? []), ...(p.asked ?? [])].map((line) => `${part}: ${line}`),
+    ...(p.differences ?? []).map((line) => `${part}: ${line}`),
   ]),
   ...(r?.work ?? []),
 ];
@@ -810,7 +722,7 @@ export function readOut({
   packageLedgers,
   renamed = new Map(),
   sources,
-  unread = { set: [], packages: [] },
+  unread = [],
   meant = new Set(),
 }) {
   const cannot = [];
@@ -906,21 +818,13 @@ export function readOut({
   }
 
   const places = placesOf(batch);
-  // (in LIST's order, so that a source's first ledger is the first layer it differs at)
-  const theirs = new Map(
-    changes
-      .filter((pull) => ledgers.has(pull))
-      .map((pull) => [pull, placesOf(ledgers.get(pull), renamed)]),
-  );
+  const theirs = new Map([...ledgers].map(([pull, r]) => [pull, placesOf(r, renamed)]));
   const sized = new Map([...theirs].map(([pull, own]) => [pull, sizesOf(own)]));
   const unheld = [];
   const bySize = [];
   const reclassed = [];
-  const beyond = [];
-  const firstAt = new Map();
   for (const p of places.values()) {
     const holders = [...theirs].filter(([, own]) => own.has(key(p.part, p.place)));
-    if (holders.length > 0) firstAt.set(p, holders[0][0]);
     if (holders.length === 0) {
       const smaller = smallerSizeOf(p, sized);
       if (smaller === undefined) unheld.push(p);
@@ -931,16 +835,6 @@ export function readOut({
       if (p.classes !== null && there !== p.classes)
         reclassed.push(`${p.part}: ${p.classes} (#${pull}: ${classText(there)})`);
     }
-    if (p.part !== "set" || holders.length === 0) continue;
-    const left = unrecorded(
-      p,
-      holders.map(([, own]) => own.get(key(p.part, p.place))),
-    );
-    if (left.length > 0)
-      beyond.push({
-        group: `${groupOf(p)}, not in ${holders.map(([pull]) => `#${pull}`).join(", ")}: ${left.join("; ")}`,
-        place: p.place,
-      });
   }
   // (a line matches by its package's input where both reports give one, else as it is)
   const packaged = new Set(
@@ -967,10 +861,6 @@ export function readOut({
     );
   for (const [group, members] of grouped(reclassed, (text) => text))
     item(`another class in its ledger: ${group}: ${members.length}`);
-  for (const [group, members] of grouped(beyond, (b) => b.group))
-    item(
-      `another difference in its ledger: ${group}: ${members.length}: ${some(members.map((b) => identity(b.place)))}`,
-    );
   for (const [group, members] of grouped(packagesUnheld, (line) => line.replace(PACKAGE, "")))
     item(
       `in no packages ledger: ${group}: ${members.length}: ${some(members.map((line) => PACKAGE.exec(line)?.[1] ?? line))}`,
@@ -981,12 +871,8 @@ export function readOut({
     );
   const lines = [
     `Landing replay ${replay.prefix}: batch ${replay.batch} on main ${replay.main}` +
-      ["set", "packages"]
-        .filter((part) => unread[part].length > 0)
-        .map((part) => `; no ${part} ledger read for ${unread[part].join(", ")}`)
-        .join(""),
+      (unread.length === 0 ? "" : `; no packages ledger read for ${unread.join(", ")}`),
     ...(batch.capped == null ? [] : [cappedText(batch.capped), ...dailyLines(batch.capped)]),
-    ...(evidence === null ? [] : [PACKAGES_LACK]),
     "",
     "Remainder:",
     ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),
@@ -1011,32 +897,14 @@ export function readOut({
         `markdown ledger ${sources.notes.get(pull) ?? "not named"}`,
     );
 
-  const groups = new Map(
-    [...theirs].map(([pull, own]) => [
-      pull,
-      new Map(
-        grouped([...own.values()], groupOf).map(([group, members]) => [group, members.length]),
-      ),
-    ]),
-  );
-  lines.push(
-    "",
-    "Classes (batch's sources; each ledger's of them / its own in the class, where it has any; the first change whose replay has each apart, in whatever it differs):",
-  );
+  lines.push("", "Classes (batch's sources; each ledger's of them / its own in the class):");
   for (const [group, members] of grouped([...places.values()], groupOf)) {
-    const shares = [...theirs].flatMap(([pull, own]) => {
+    const shares = [...theirs].map(([pull, own]) => {
       const held = members.filter((p) => own.has(key(p.part, p.place))).length;
-      const its = groups.get(pull).get(group) ?? 0;
-      return held + its === 0 ? [] : [`#${pull} ${held}/${its}`];
+      const its = [...own.values()].filter((p) => groupOf(p) === group).length;
+      return `#${pull} ${held}/${its}`;
     });
-    const firsts = [...theirs.keys()].flatMap((pull) => {
-      const first = members.filter((p) => firstAt.get(p) === pull);
-      return first.length === 0 ? [] : [`#${pull} ${first.length}`];
-    });
-    lines.push(
-      `${group}: ${members.length}${shares.length === 0 ? "" : `; ${shares.join(", ")}`}` +
-        (theirs.size < 2 || firsts.length === 0 ? "" : `; first apart at ${firsts.join(", ")}`),
-    );
+    lines.push(`${group}: ${members.length}${shares.length === 0 ? "" : `; ${shares.join(", ")}`}`);
   }
 
   for (const [group, members] of grouped(bySize, (p) => `#${p.pull}: ${groupOf(p)}`))

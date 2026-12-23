@@ -87,10 +87,10 @@ defineProps<{ view: ImageCaptureView }>();
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  /* White with a dark edge in both modes: the picture behind decides what reads, not the page's mode (#8037). */
-  color: white;
-  -webkit-text-stroke: 0.08em black;
-  paint-order: stroke fill;
+  color: var(--media-text);
+  text-shadow:
+    0 0 0.08em var(--media-surface),
+    0 0.02em 0.06em var(--media-shadow);
   pointer-events: none;
 }
 .image-capture-countdown > span {
@@ -102,16 +102,18 @@ defineProps<{ view: ImageCaptureView }>();
     transform: scale(1.4);
   }
   20% {
-    opacity: 1;
+    opacity: 0.9;
     transform: scale(1);
   }
   to {
+    opacity: 0.35;
     transform: scale(0.8);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .image-capture-countdown > span {
     animation: none;
+    opacity: 0.8;
   }
 }
 </style>

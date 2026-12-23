@@ -335,9 +335,9 @@ export function keptPrefixes(work: WorkLedger, key: Key): Key[] {
 
 /**
  * What a definition does to its key: a whole store (a declaration, an assignment, a loop variable's binding, a
- * parameter's argument or default, a return); an `add` or `addAll`; a `clear`; a removal, which leaves every element
- * possible (`weaken`); or a fixed value (`const`: a parameter's fully written type, which answers its reads instead of
- * its arguments and default, `answeredTransfer`; a function's `null` where its body ends; a dict loop's text key).
+ * parameter's argument or default, a return); an `add` or `addAll` of its collection; a `clear`; a removal, which
+ * leaves every element possible (`weaken`); or a fixed value (`const`: a function's result `null` where its body ends
+ * without one, a dict loop's text key).
  */
 export type DefinitionKind = "whole" | "add" | "clear" | "weaken" | "const";
 
@@ -1231,7 +1231,7 @@ export class DefinitionIndex {
     return out;
   }
 
-  /** The `const` definitions: a parameter's fully written type, a function's result `null`, a dict loop's text key. */
+  /** A function's result `null` where its body ends without a value, a dict loop's text key. */
   #constants(): void {
     const program = this.program;
     for (const fn of program.functions) {
@@ -1915,10 +1915,7 @@ export class DefinitionLists {
     return certain;
   }
 
-  /**
-   * A function with one live call site and no recursion binds its parameters exactly. Admission counts an argument as a
-   * store into its parameter only then: of two live calls, even alike, neither argument decides it.
-   */
+  /** A function with one live call site and no recursion binds its parameters exactly. */
   public singleSite(fn: number | undefined): boolean {
     if (fn === undefined) return false;
     const known = this.#singleSite.get(fn);

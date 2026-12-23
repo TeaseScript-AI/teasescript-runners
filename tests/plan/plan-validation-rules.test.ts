@@ -480,22 +480,6 @@ test("a variable is not declared under a name already declared where it stands",
     assert.deepEqual(errors(renamed(project, local, name)), [
       ["TSC002", `$.instructions[${local}].name`, DECLARED],
     ]);
-  // A block's own `let` named like a top-level variable declared before the block was created; one declared after it, or
-  // after the block that creates it, is another variable.
-  const below = plan(
-    "let a = 1\ntimer async 1 s {\n  let x = 1\n  timer async 1 s { let x2 = 1 }\n}\nlet b = 2\nexit",
-  );
-  const [outer, nested] = ["x", "x2"].map((name) =>
-    below.instructions.findIndex(
-      (instruction) => instruction.kind === "declareBinding" && instruction.name === name,
-    ),
-  );
-  for (const own of [outer!, nested!]) {
-    assert.deepEqual(errors(renamed(below, own, "a")), [
-      ["TSC002", `$.instructions[${own}].name`, DECLARED],
-    ]);
-    assert.deepEqual(errors(renamed(below, own, "b")), []);
-  }
   // What compiles stays valid: a global function's local named like a function of the file, sibling and closed
   // scopes that reuse a name, and a top-level `let` after a closed scope's of the same name.
   plan(

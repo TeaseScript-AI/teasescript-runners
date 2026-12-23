@@ -4,10 +4,7 @@ import type { DiagnosticRule, Obligation } from "../../result.js";
 /** Obligations of parts of one whole outside value. They share its warning, never its check. */
 export const outsideParts = new WeakSet<Obligation>();
 
-/**
- * The load with a default that a store warning's value is, as the checker's definitions prove it (#1468, `loadOrigin`):
- * it serves the fix that names that load. A value of any other source has none.
- */
+/** The load with a default a store warning's value is, as the checker's definitions prove it (#1468, `loadOrigin`). */
 export interface StoreOrigin {
   readonly load: SourceSite;
   /** The variable holding it. */
@@ -27,7 +24,7 @@ export function proveOrigin(rule: DiagnosticRule, origin: StoreOrigin): void {
   origins.set(rule, origin);
 }
 
-/** The load proved for `rule`, else `undefined`, also where its value has another source. */
+/** The origin proved for `rule`, else `undefined`. */
 export function originOf(rule: DiagnosticRule): StoreOrigin | undefined {
   return origins.get(rule);
 }

@@ -38,10 +38,6 @@
 // file that writes it: the code between two imports is placed as any statement. Lines after OLD's last statement go
 // with it.
 //
-// One declaration goes to no single file: the listed tests' wrapper (`const test = skipping(baseTest, import.meta.url);`,
-// tests/helpers/core-refusals.ts), whose URL names the test file it stands in. It is written, with the comments above it
-// that no range holds, into each file whose statements read it, whatever range holds its own lines.
-//
 // Refused, writing nothing (exit 2): a leading `//` line of OLD in no range (it would be lost), a comment above an
 // import in none and not directly above it, one directly above an import no file writes, one that ends on an import's
 // line, or one within an import or after it on its line (the import, written from its bindings, would drop it); a
@@ -49,20 +45,17 @@
 // nor a declaration and in no range; a declaration no test reaches; statements of two files on one line; a range that
 // overlaps another, cuts a statement's own lines, holds an import or crosses from OLD's leading `//` lines into the
 // body; a file whose statement reads one placed in another file that is neither the setup module (for a file other than
-// it) nor named by its `"reads"`; the listed tests' wrapper read in a file that is no `*.test.ts` or the like, such as a
-// setup module whose helper calls `test`; a `"reads"` entry that is not another file of the split; reads that form a
-// cycle between files (each named with one name it reads); a path outside the repository; a target that exists at REV
-// and is not OLD; a missing header; a `renames.json` beside ASSIGN that is no such map. On success it removes OLD from
-// the working tree unless OLD is a target, and prints each file written with its line count. Prettier is not run:
-// format the written files afterwards. Beside ASSIGN it writes
+// it) nor named by its `"reads"`; a `"reads"` entry that is not another file of the split; reads that form a cycle
+// between files (each named with one name it reads); a path outside the repository; a target that exists at REV and is
+// not OLD; a missing header. On success it removes OLD from the working tree unless OLD is a target, and prints each
+// file written with its line count. Prettier is not run: format the written files afterwards. Beside ASSIGN it writes
 // `renames.json`, OLD to every written file (`{ "renames": { OLD: [FILE, …] } }`), the map `pure-move-check --renames`
-// and `move-sweep --renames` read; one that stands there, from another file's split, keeps its entries and gains this
-// one, which replaces an earlier entry for OLD. Last it lists each string in OLD's code outside an import or export
-// declaration that starts with `./` or `../` and went to a file in another folder than OLD's (`relative paths to read:
-// N`, then each with its file and OLD line): a path relative to the file, which the move may break and the tool cannot
-// tell from data, for the builder to read.
+// and `move-sweep --renames` read. Last it lists each string in OLD's code outside an import or export declaration that
+// starts with `./` or `../` and went to a file in another folder than OLD's (`relative paths to read: N`, then each
+// with its file and OLD line): a path relative to the file, which the move may break and the tool cannot tell from
+// data, for the builder to read.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ts } from "ts-morph";
 
@@ -82,26 +75,10 @@ function leadingComments(lines) {
   return at;
 }
 
-/** Whether `node` declares the listed tests' wrapper: one name, `skipping(NAME, import.meta.url)`. */
-function wrapsListedTests(node) {
-  const [declaration, second] = ts.isVariableStatement(node)
-    ? node.declarationList.declarations
-    : [];
-  const call = declaration?.initializer;
-  return (
-    second === undefined &&
-    call !== undefined &&
-    ts.isCallExpression(call) &&
-    call.expression.getText() === "skipping" &&
-    call.arguments[1]?.getText() === "import.meta.url"
-  );
-}
-
 /**
  * OLD's structure: its imports (each with its first and last line, its bindings and specifier), and its other
- * top-level statements, each a test (`test`, its number and title) or a declaration (`names`; `wrapper`, the listed
- * tests'), with its own first line (`own`, after its doc comments), its last line, and the top-level names it reads
- * (`reads`).
+ * top-level statements, each a test (`test`, its number and title) or a declaration (`names`), with its own first line
+ * (`own`, after its doc comments), its last line, and the top-level names it reads (`reads`).
  */
 function scan(file, text) {
   const host = ts.createCompilerHost({});
@@ -197,7 +174,6 @@ function scan(file, text) {
       names: names.map((name) => name.text),
       title: title && ts.isStringLiteralLike(title) ? title.text : undefined,
       type: ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node),
-      wrapper: wrapsListedTests(node),
       own: lineOf(node.getStart(source)),
       last: lineOf(node.end),
     });
@@ -270,10 +246,7 @@ function namedRanges(old, nodes, lead, targets) {
   };
 }
 
-/**
- * The file each of OLD's lines goes to, by the assignment's ranges, tests and the declaration rule; a Set of files for
- * the listed tests' wrapper (`files` of its statement).
- */
+/** The file each of OLD's lines goes to, by the assignment's ranges, tests and the declaration rule. */
 function place(old, lines, assign) {
   const lead = leadingComments(lines);
   const setup = assign.setup.path;
@@ -334,9 +307,7 @@ function place(old, lines, assign) {
       own.every((file) => file === own[0]),
       `line ${statement.own}: a range cuts the statement's lines ${statement.own}-${statement.last}`,
     );
-    if (statement.wrapper)
-      for (let line = statement.own; line <= statement.last; line += 1) ranged.delete(line);
-    else if (own[0] !== undefined) statement.file = own[0];
+    if (own[0] !== undefined) statement.file = own[0];
     else if (statement.test !== undefined) statement.file = fileOfTest.get(statement.test);
   }
   // The declarations: by the files whose placed statements read them, until nothing changes.
@@ -348,23 +319,12 @@ function place(old, lines, assign) {
         for (const name of statement.reads)
           (readers.get(name) ?? readers.set(name, new Set()).get(name)).add(statement.file);
     for (const statement of old.statements) {
-      if (statement.names.length === 0 || statement.wrapper || ranged.has(statement.own)) continue;
+      if (statement.names.length === 0 || ranged.has(statement.own)) continue;
       const files = new Set(statement.names.flatMap((name) => [...(readers.get(name) ?? [])]));
       const file =
         files.size === 0 ? undefined : files.size > 1 || files.has(setup) ? setup : [...files][0];
       if (file !== statement.file) [statement.file, changed] = [file, true];
     }
-  }
-  for (const wrapper of old.statements.filter((s) => s.wrapper)) {
-    const [name] = wrapper.names;
-    const readers = old.statements.filter((s) => s.file !== undefined && s.reads.has(name));
-    wrapper.files = new Set(readers.map((s) => s.file));
-    refuseUnless(readers.length > 0, `line ${wrapper.own}: ${name}: no test reaches it`);
-    for (const { own, file } of readers)
-      refuseUnless(
-        /\.test\.[cm]?[jt]s$/u.test(file),
-        `line ${own}: ${file} reads ${name}, the listed tests' wrapper, which names no listed test there: give that code the test function as an argument, or place it in a test file`,
-      );
   }
   // (each file reads the setup module, and the files its `reads` names, and no other; the reads form no cycle)
   const mayRead = new Map(targets.map(([file, spec]) => [file, new Set(spec.reads ?? [])]));
@@ -376,14 +336,13 @@ function place(old, lines, assign) {
       );
   const edges = new Map(targets.map(([file]) => [file, new Map()]));
   for (const statement of old.statements) {
-    if (statement.wrapper) continue;
     refuseUnless(
       statement.file !== undefined,
       `line ${statement.own}: ${statement.names.length === 0 ? "a statement that is neither a test nor a declaration, in no range" : `${statement.names.join(", ")}: no test reaches it`}`,
     );
     for (const name of statement.reads) {
-      const { file: target, wrapper } = byName.get(name);
-      if (wrapper || target === statement.file) continue;
+      const target = byName.get(name).file;
+      if (target === statement.file) continue;
       refuseUnless(
         (target === setup && statement.file !== setup) || mayRead.get(statement.file).has(target),
         `line ${statement.own}: ${statement.file} reads ${name}, placed in ${target}${mayRead.get(statement.file).size > 0 ? ", which its reads do not name" : ""}`,
@@ -400,7 +359,6 @@ function place(old, lines, assign) {
   // An import's own lines, and the comment lines directly above it in no range, are written again with it in each file
   // that writes it; above those, only blank lines may go unplaced.
   const fileOf = new Map(ranged);
-  const filesOf = (statement) => [...(statement.files ?? [statement.file])].sort().join(" ");
   let from = lead + 1;
   let previous;
   for (const node of nodes) {
@@ -434,18 +392,17 @@ function place(old, lines, assign) {
         previous === undefined ||
           previous.import ||
           node.own > previous.last ||
-          filesOf(previous) === filesOf(node),
+          previous.file === node.file,
         `line ${node.own}: statements of two files on one line`,
       );
       for (let line = from; line <= node.last; line += 1)
-        if (!fileOf.has(line)) fileOf.set(line, node.files ?? node.file);
+        if (!fileOf.has(line)) fileOf.set(line, node.file);
     }
     from = Math.max(from, node.last + 1);
     previous = node;
   }
-  const final = old.statements.at(-1);
   for (let line = from; line <= lines.length; line += 1)
-    if (!fileOf.has(line)) fileOf.set(line, final?.files ?? final?.file);
+    if (!fileOf.has(line)) fileOf.set(line, old.statements.at(-1)?.file);
   return { fileOf, lead, byName };
 }
 
@@ -505,12 +462,10 @@ function render(old, lines, assign, { fileOf, lead, byName }) {
   // (a declaration another file reads gains `export `)
   const exportLines = new Set(
     old.statements
-      .filter(
-        (s) =>
-          !s.wrapper &&
-          s.names.some((name) =>
-            old.statements.some((other) => other.file !== s.file && other.reads.has(name)),
-          ),
+      .filter((s) =>
+        s.names.some((name) =>
+          old.statements.some((other) => other.file !== s.file && other.reads.has(name)),
+        ),
       )
       .filter((s) => !lines[s.own - 1].startsWith("export "))
       .map((s) => s.own),
@@ -529,7 +484,7 @@ function render(old, lines, assign, { fileOf, lead, byName }) {
         (spec.header === null && file !== setup),
       `${file}: no header sentence`,
     );
-    const statements = old.statements.filter((s) => s.file === file || s.files?.has(file));
+    const statements = old.statements.filter((s) => s.file === file);
     const uses = new Set(statements.flatMap((s) => [...s.uses]));
     const header = [];
     for (let line = 1; line <= lead; line += 1)
@@ -571,10 +526,7 @@ function render(old, lines, assign, { fileOf, lead, byName }) {
     }
     const body = [];
     for (let line = lead + 1; line <= lines.length; line += 1)
-      if (
-        fileOf.get(line) === file ||
-        (fileOf.get(line) instanceof Set && fileOf.get(line).has(file))
-      )
+      if (fileOf.get(line) === file)
         body.push(exportLines.has(line) ? `export ${lines[line - 1]}` : lines[line - 1]);
     while (body[0] === "") body.shift();
     const parts = [header, imports, body].filter((part) => part.length > 0);
@@ -586,22 +538,6 @@ function render(old, lines, assign, { fileOf, lead, byName }) {
       `line ${entry.comment}: a comment above the import at line ${entry.first}, which no file writes`,
     );
   return texts;
-}
-
-/** The renames `file` holds from earlier splits, `{}` where there is none. */
-function earlierRenames(file) {
-  if (!existsSync(file)) return {};
-  let renames;
-  try {
-    ({ renames } = JSON.parse(readFileSync(file, "utf8")));
-  } catch (error) {
-    throw new Refused(`cannot read ${file}, to which this split adds: ${error.message}`);
-  }
-  refuseUnless(
-    renames !== null && typeof renames === "object" && !Array.isArray(renames),
-    `${file}, to which this split adds, holds no { "renames": { … } }`,
-  );
-  return renames;
 }
 
 /** Runs the tool with `argv` in `cwd`; returns the exit status. */
@@ -670,11 +606,6 @@ export function main(argv, cwd = process.cwd(), print = console.log) {
     const old = scan(assign.old, text);
     const placed = place(old, lines, assign);
     const texts = render(old, lines, assign, placed);
-    const map = path.join(path.dirname(positional[0]), "renames.json");
-    const renames = {
-      ...earlierRenames(path.resolve(cwd, map)),
-      [assign.old]: [...texts.keys()].sort(),
-    };
     for (const file of texts.keys())
       if (file !== assign.old) {
         let tracked = true;
@@ -694,9 +625,12 @@ export function main(argv, cwd = process.cwd(), print = console.log) {
       rmSync(path.join(top, assign.old), { force: true });
       print(`${assign.old}: removed`);
     }
-    writeFileSync(path.resolve(cwd, map), `${JSON.stringify({ renames }, null, 2)}\n`);
-    const splits = Object.keys(renames).length;
-    print(`${map}: the renames map${splits === 1 ? "" : `, of ${splits} files`}`);
+    const map = path.join(path.dirname(positional[0]), "renames.json");
+    writeFileSync(
+      path.resolve(cwd, map),
+      `${JSON.stringify({ renames: { [assign.old]: [...texts.keys()].sort() } }, null, 2)}\n`,
+    );
+    print(`${map}: the renames map`);
     const moved = [...new Set(old.relative)].filter(
       (line) => path.posix.dirname(placed.fileOf.get(line)) !== path.posix.dirname(assign.old),
     );

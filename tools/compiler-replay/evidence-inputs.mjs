@@ -28,7 +28,6 @@
 //       label (`packageLabels`), which the report also shows in place of its id, so that no folder name reaches its lines.
 //   (3) Every file is read through `load`, which turns any failure into a reason.
 // A missing manifest, or no prefix, is a usage error: 2; so is a manifest path the system cannot resolve (a link loop).
-// So is a manifest of another run than the prefix asked: its report would be that run's (#8049).
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -240,18 +239,14 @@ export function loadInputs(file, results) {
     };
   const manifest = read.value;
   const unavailable = [];
-  // (of those, what concerns the checks' or the packages' campaign alone)
-  const besideSet = [];
   const names = manifest.jobs.map((j) => j.name);
   const twice = names.filter((n, i) => names.indexOf(n) !== i);
   if (twice.length > 0)
     unavailable.push(`manifest: jobs named twice: ${[...new Set(twice)].join(", ")}`);
-  // (a run queued with `--no-checks` has no checks job, and its report says so)
-  const checked = manifest.checks !== false;
   const asked = new Set([
     ...(manifest.set ? ["plan", "set", "owed"] : []),
     ...(manifest.packages.length > 0 ? ["packages"] : []),
-    ...(checked ? ["checks"] : []),
+    "checks",
   ]);
   const stray = manifest.jobs.filter((j) => !asked.has(j.part)).map((j) => j.name);
   if (stray.length > 0) unavailable.push(`manifest: jobs of a part not asked: ${stray.join(", ")}`);
@@ -270,17 +265,12 @@ export function loadInputs(file, results) {
   for (const part of asked) {
     const campaign = path.join(results, `${manifest.prefix}-${part}`);
     const listed = load(campaign, () => (existsSync(campaign) ? readdirSync(campaign) : []));
-    const of = part === "checks" || part === "packages" ? besideSet : [];
-    const fault = (reason) => {
-      unavailable.push(reason);
-      of.push(reason);
-    };
-    if (listed.reason !== undefined) fault(listed.reason);
+    if (listed.reason !== undefined) unavailable.push(listed.reason);
     // (the queue keeps a job's earlier attempts beside its result, `<id>.attempt<n>` and `<id>.superseded<time>`: the
     // job's own, never read)
     for (const id of listed.value ?? [])
       if (!ids.has(id.replace(/\.(?:attempt|superseded)\d+$/u, "")))
-        fault(`${manifest.prefix}-${part}: ${id} is no job this manifest submitted`);
+        unavailable.push(`${manifest.prefix}-${part}: ${id} is no job this manifest submitted`);
   }
   const jobs = (part) => manifest.jobs.filter((j) => j.part === part);
   const parts = {};
@@ -356,7 +346,7 @@ export function loadInputs(file, results) {
       inputs: manifest.inputs.packages,
     };
   }
-  let checks = checked ? "no checks job recorded" : null;
+  let checks = "no checks job recorded";
   if (jobs("checks").length === 1) {
     const job = jobOf(manifest, results, jobs("checks")[0]);
     if (job.reason !== undefined) checks = job.reason;
@@ -388,13 +378,7 @@ export function loadInputs(file, results) {
     part.unavailable = part.unavailable.map(show);
     part.shards = part.shards.map((s) => ({ ...s, unavailable: show(s.unavailable) }));
   }
-  return {
-    manifest: shown,
-    unavailable: unavailable.map(show),
-    besideSet: besideSet.map(show),
-    parts,
-    checks: show(checks),
-  };
+  return { manifest: shown, unavailable: unavailable.map(show), parts, checks: show(checks) };
 }
 
 /** `evidence-report`: print the report; with `--json`, write it. */
@@ -409,10 +393,7 @@ export function evidenceReportStep({ positional: [prefix], options }) {
         "collect one `submit` queued",
     );
   const results = resultsOf(prefix, options);
-  const inputs = loadInputs(file, results);
-  if (inputs.manifest !== null && inputs.manifest.prefix !== prefix)
-    throw new Usage(`${file} records the run ${inputs.manifest.prefix}, not ${prefix}`);
-  const r = evidenceReport(inputs);
+  const r = evidenceReport(loadInputs(file, results));
   process.stdout.write(
     reportLines(r)
       .map((line) => `${line}\n`)

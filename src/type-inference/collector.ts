@@ -83,7 +83,8 @@ const CHANGING: ReadonlySet<string> = new Set(receiverChangingMethodNames());
 
 /**
  * Whether a method of `name` changes the collection it is called on in place: a list's, a set's or a dict's that adds,
- * removes, clears or reorders. The collector records its `mutate` by this rule.
+ * removes, clears or reorders. The collector records its `mutate` by this rule; the contract's worklist and the changed
+ * copies' check read it too.
  */
 export function changesCollection(name: string): boolean {
   return CHANGING.has(name);

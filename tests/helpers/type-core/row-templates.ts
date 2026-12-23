@@ -620,7 +620,6 @@ export const CONVERSION_INPUTS: Readonly<Record<string, string>> = {
 const EXPRESSION_OPERANDS: Readonly<
   Partial<Record<SyntaxKind, Readonly<Record<string, readonly string[]>>>>
 > = {
-  loadExpression: { key: ["let x = load(hostValue, default: 0)"] },
   callExpression: {
     ...Object.fromEntries(
       Object.entries(CONVERSION_INPUTS).flatMap(([name, text]) => [

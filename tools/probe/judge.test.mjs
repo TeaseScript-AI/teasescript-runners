@@ -229,7 +229,6 @@ test("errors and warnings at a place pass on that code of that severity there an
   const wrong = answer(at("error", "main.tease:6:5"), at("warning", "main.tease:8:9"));
   const second = { errors: ["TSV043 at main.tease:8"] };
   const twin = { errors: ["TSV043 at main.tease:6", "TSV043 at main.tease:8:9"] };
-  const gone = `refused ${JSON.stringify(refused.refusal.what)} at ${refused.refusal.at}`;
   assert.deepEqual(
     [
       [second, answer(at("error", "main.tease:8:9"))],
@@ -256,13 +255,6 @@ test("errors and warnings at a place pass on that code of that severity there an
         { errors: ["TSV020"], warnings: ["TSV043 at main.tease:8"] },
         answer(at("error", "main.tease:8:5")),
       ],
-      // (what stands beside a refusal, too; an output from before the probe gave it says the outcome alone, #7834)
-      [second, { ...refused, shown: [at("error", "main.tease:6:5")] }],
-      [
-        { plan: true, warnings: ["TSV043 at main.tease:8"] },
-        { ...refused, shown: [at("warning", "main.tease:9:1")] },
-      ],
-      [second, refused],
     ].map(([want, got]) => line(want, got)),
     [
       "as expected",
@@ -279,9 +271,6 @@ test("errors and warnings at a place pass on that code of that severity there an
       "wanted a plan, got errors TSV043@main.tease:8:5; warning TSV043 at main.tease:8 is an error",
       "wanted errors TSV043 at main.tease:6, got plan TSV043@main.tease:6:5,TSV043@main.tease:9:5; error TSV043 at main.tease:6 is a warning; no warning TSV043 at main.tease:8; warning TSV043 at main.tease:6:5 not expected; warning TSV043 at main.tease:9:5 not expected",
       "wanted errors TSV020, got errors TSV043@main.tease:8:5; warning TSV043 at main.tease:8 is an error",
-      `wanted errors TSV043 at main.tease:8, got ${gone}; no error TSV043 at main.tease:8; error TSV043 at main.tease:6:5 not expected`,
-      `wanted a plan, got ${gone}; no warning TSV043 at main.tease:8; warning TSV043 at main.tease:9:1 not expected`,
-      `wanted errors TSV043 at main.tease:8, got ${gone}`,
     ],
   );
   assert.throws(() => line({ errors: ["TSV043 at main.tease"] }, both), /not one of/u);

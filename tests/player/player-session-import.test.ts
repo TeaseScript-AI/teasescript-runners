@@ -29,7 +29,7 @@ import { FakeMediaRepository } from "../helpers/player/media/fake-media-reposito
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { sourceStart, type PlanStart } from "../helpers/prepared-plan.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
-import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
+import { inProcessBackend } from "../helpers/player/worker-topology.js";
 
 interface ImportScript {
   readonly scope: string;
@@ -225,9 +225,9 @@ const isTransferError = (error: unknown): error is Error =>
   error instanceof Error && error.name === "StorageTransferError";
 
 async function until(condition: () => boolean, message: string) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (!condition()) {
-    assert.ok(within(), message);
+    assert.ok(Date.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

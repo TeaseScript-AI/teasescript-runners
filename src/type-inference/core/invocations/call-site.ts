@@ -13,8 +13,7 @@ export interface CallBinding {
 }
 
 /**
- * A call as the program indexes it, before any pass. `node` is where its result is read, after the callee ran; the node
- * that enters the callee is `callIn` of the flow graph's own `CallSite` (`flow-graph/model.ts`). The
+ * A call as the program indexes it, before any pass: its constraint, its node and its function's signature. The
  * readers that run before a pass reach the callee's result and parameters through it.
  */
 export class CallSite {

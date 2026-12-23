@@ -572,7 +572,7 @@ test("storage operands evaluate in source order, and what a present load or an a
       "exit",
     ].join("\n"),
     // The compiler cannot check here yet the types `mark`'s list receives, nor those of its answers at the storage.
-    { warnings: ["TSV078", "TSV078", "TSV078", "TSV078", "TSV078"] },
+    { warnings: ["TSV078", "TSV078", "TSV078"] },
   );
   assert.equal(status, "halted");
   assert.deepEqual(binding(session, "order"), {
@@ -732,23 +732,18 @@ test("save rejects a message handle at the top level and nested with the compile
 
 test("a declared load ignores a stored value of another type and uses its default", () => {
   for (const [type, fallback, value, saved] of [
-    ["number", "2.5", "stored", 'is text (string) "stored"'],
-    ["integer", "7", 1.5, "is a number 1.5"],
+    ["number", "2.5", "stored", "is text (string)"],
+    ["integer", "7", 1.5, "is a number"],
     [
       "string[]",
       '["fallback"]',
       { kind: "list", items: ["a", 1] },
-      "has a whole number (integer) 1 at [1]",
+      "has a whole number (integer) at [1]",
     ],
-    ["integer set", "set[7]", { kind: "set", items: [1, 1.5] }, "has a number 1.5 at [1]"],
-    ["date", 'toDate("2026-01-01")', "2026-10-02", 'is text (string) "2026-10-02"'],
-    ["time", 'toTime("18:45")', "12:00", 'is text (string) "12:00"'],
-    [
-      "datetime",
-      'toDateTime("2026-01-01T12:00")',
-      "2026-10-02T12:00:00Z",
-      'is text (string) "2026-10-02T12:00:00Z"',
-    ],
+    ["integer set", "set[7]", { kind: "set", items: [1, 1.5] }, "has a number at [1]"],
+    ["date", 'toDate("2026-01-01")', "2026-10-02", "is text (string)"],
+    ["time", 'toTime("18:45")', "12:00", "is text (string)"],
+    ["datetime", 'toDateTime("2026-01-01T12:00")', "2026-10-02T12:00:00Z", "is text (string)"],
   ] satisfies readonly (readonly [string, string, SerializableRuntimeValue, string])[]) {
     const result = playValid(`let value: ${type} = load "k", default: ${fallback}\nexit`, {
       scriptStorage: [{ key: "k", value }],

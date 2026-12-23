@@ -163,9 +163,7 @@ useEventListener(
   },
 );
 const capsLockId = useId();
-const { triggerResize } = useTextareaAutosize({ element: textareaElement, input: value });
-// The empty field is as high as its hint, which it holds only once the update is in the page.
-watch(() => props.placeholder, triggerResize, { flush: "post" });
+useTextareaAutosize({ element: textareaElement, input: value });
 const conditions = usePlayerConditions();
 const suppressSoftwareKeyboard = ref(false);
 const effectiveInputMode = computed(() =>

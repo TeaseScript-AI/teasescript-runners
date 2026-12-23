@@ -527,36 +527,6 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
   foreignForm("False", "false", "let done = false", { name: true }),
 ]);
 
-/** The invisible characters that a creator most often pastes along, by the name that a message gives them. */
-const INVISIBLE_CHARACTER_NAMES: ReadonlyMap<string, string> = new Map([
-  ["\r", "carriage return"],
-  ["\u00a0", "no-break space"],
-  ["\u00ad", "soft hyphen"],
-  ["\u200b", "zero-width space"],
-  ["\u2028", "line separator"],
-  ["\u2029", "paragraph separator"],
-  ["\u202f", "narrow no-break space"],
-  ["\ufeff", "byte order mark"],
-]);
-
-/**
- * What an error says about `character` where it cannot be seen: its name, and what the creator may write instead. Only
- * the creator knows whether something belongs there: `not`, U+200B, `ice` can mean `not ice` and `notice`. `undefined`
- * for a character that shows, and for a space, a tab, and a newline.
- */
-export function invisibleCharacter(character: string): string | undefined {
-  if (/[ \t\n]/u.test(character)) return undefined;
-  const code = `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
-  const name = INVISIBLE_CHARACTER_NAMES.get(character);
-  if (/\p{Zs}/u.test(character))
-    return `The space here is a ${name ?? "special space"} (${code}), not a normal space. Delete it, and type a normal space if one belongs there.`;
-  if (/[\r\v\f\u0085\u2028\u2029]/u.test(character))
-    return `The line break here is a ${name ?? "special line break"} (${code}), not a normal line break. Delete it, and press Enter if a new line belongs there.`;
-  if (/[\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(character))
-    return `An invisible character stands here, a ${name ?? "special character"} (${code}). Delete it, and type a normal space if one belongs there.`;
-  return undefined;
-}
-
 /** Temporary direct-call bridge for implemented Platform Standard Library helpers. */
 export const PLATFORM_STANDARD_LIBRARY_PRELUDE = Object.freeze(["escapeMarkup"] as const);
 

@@ -118,10 +118,7 @@ export const ROLES = {
 /** The recorded parts that are work figures: the charge trace and the ledger's counters (`packages.mjs`). */
 export const WORK = new Set(["counts", "trace"]);
 
-/**
- * The part `role`'s runs are apart at: the first of its parts `differs` holds, a work part only where no other is. The
- * questions asked are each role's last part, so runs apart at them have every other result part equal.
- */
+/** The part `role`'s runs are apart at: the first of its parts `differs` holds, a work part only where no other is. */
 export const apartAt = (role, differs) =>
   ROLES[role].find((part) => !WORK.has(part) && differs(part)) ??
   ROLES[role].find((part) => WORK.has(part) && differs(part)) ??
@@ -241,10 +238,9 @@ export function observationText(o) {
 }
 
 /**
- * A source from its modes (`[{ mode, base, head, apart, fields?, route? }]`, each `route` `{ base, head, apart,
- * fields? }`, each `base` and `head` an observation), its modes' cells in `role` (`set` or `analysis`) and each route's
- * as a route cell: `{ base, head, cells }`, each tree's class by the header's order, and every cell `{ mode, role,
- * observed, fields, ... }`, `fields` every field apart (`records.mjs`), which no verdict reads.
+ * A source from its modes (`[{ mode, base, head, apart, route? }]`, each `route` `{ base, head, apart }`, each `base`
+ * and `head` an observation), its modes' cells in `role` (`set` or `analysis`) and each route's as a route cell:
+ * `{ base, head, cells }`, each tree's class by the header's order, and every cell `{ mode, role, observed, ... }`.
  */
 export function compareSource(role, modes) {
   const cells = modes.flatMap((m) => [
@@ -252,7 +248,6 @@ export function compareSource(role, modes) {
       mode: m.mode,
       role,
       observed: [m.base, m.head],
-      ...(m.fields === undefined ? {} : { fields: m.fields }),
       ...compareCell(role, m.base, m.head, m.apart),
     },
     ...(m.route === undefined
@@ -262,7 +257,6 @@ export function compareSource(role, modes) {
             mode: m.mode,
             role: "route",
             observed: [m.route.base, m.route.head],
-            ...(m.route.fields === undefined ? {} : { fields: m.route.fields }),
             ...compareCell("route", m.route.base, m.route.head, m.route.apart),
           },
         ]),

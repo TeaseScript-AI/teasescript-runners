@@ -38,9 +38,8 @@ const TEXT_TAKES: Readonly<Record<TextParameterKind, Takes | null>> = {
 };
 
 /**
- * What a list's or set's method's parameter takes, by its kind (`ListParameter`), `null` for no check here: a `value`
- * takes anything; an `index` and a `count` are checked in `operations.ts`, by the method's name (`removeAt`, `take`,
- * `takeLast`; `get` by its constraint), so a new method with one is added there, or its argument goes unchecked.
+ * What a list's or set's method's parameter takes, by its kind (`ListParameter`): any value (`value`), an index and a
+ * count are no argument check's.
  */
 const LIST_TAKES: Readonly<Record<ListParameterKind, Takes | null>> = {
   value: null,

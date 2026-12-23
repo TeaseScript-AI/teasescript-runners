@@ -92,9 +92,8 @@ export function planNames(plan: InstructionPlan, flow = new PlanControlFlow(plan
 /**
  * The name problems, in walk order, of a plan whose instructions, jumps, labels and loop controls passed plan
  * validation (`validateWholePlanRules`). A name is taken where visible in the region's scopes, among the block's shared
- * variables, at its file's top level (from its `let` on there, whole in a file function's region, and in a block's
- * what stood there where the block was created), as a global, speaker or global function, or outside a global function
- * as a function of the file.
+ * variables, at its file's top level (from its `let` on there, whole in a file function's or block's region), as a
+ * global, speaker or global function, or outside a global function as a function of the file.
  */
 export function planNameProblems(
   plan: InstructionPlan,
@@ -125,8 +124,6 @@ function walkNames(
   const shared = new Map<number, Map<string, Variable>>();
   const selfHandles = new Map<number, Variable>();
   const rootsOfFiles = plan.files.map(() => new Map<string, Variable>());
-  /** For a block a file's top level creates, directly or through blocks: the ID from which its file's variables are later. */
-  const laterFrom = new Map<number, number>();
   /** Blocks in the order their creating instructions were walked. */
   const blockQueue: number[] = [];
 
@@ -165,14 +162,13 @@ function walkNames(
     }[] = [{ names: [], closesAt: null, opens: { kind: "region", at: start } }];
     const blockShares = definition === null ? undefined : shared.get(definition.id);
     const fileRoot = definition === null || definition.global ? null : rootsOfFiles[file]!;
-    const later = (definition === null ? undefined : laterFrom.get(definition.id)) ?? Infinity;
     const ownFunctions = definition?.global === true ? null : fileFunctions[file]!;
     const bind = (name: string, kind: Variable["kind"], site: DeclarationSite | null): Variable => {
       if (
         site !== null &&
         (visible.has(name) ||
           blockShares?.has(name) === true ||
-          (fileRoot?.get(name)?.id ?? Infinity) < later ||
+          fileRoot?.has(name) === true ||
           projectNames.has(name) ||
           ownFunctions?.has(name) === true)
       )
@@ -224,7 +220,6 @@ function walkNames(
         });
         for (const block of blocks) {
           shared.set(block, blockShared);
-          laterFrom.set(block, root === null ? later : variables.length);
           blockQueue.push(block);
         }
       }

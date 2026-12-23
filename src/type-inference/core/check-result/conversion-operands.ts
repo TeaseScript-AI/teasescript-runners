@@ -1,10 +1,5 @@
 import type { CallExpression, Expression } from "../../../ast.js";
-import {
-  CONVERSIONS,
-  isConversion,
-  valueConversionTakesKind,
-  type ValueConversion,
-} from "../../../conversions.js";
+import { CONVERSIONS, isConversion, valueConversionTakesKind } from "../../../conversions.js";
 import { unwrap } from "../../../expression-children.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
 import type { ValueKind } from "../../../values/value-kinds.js";
@@ -17,11 +12,10 @@ import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**
  * A conversion's value by every kind that may reach it, `null` included (V30 §13, #4960, report 55345 on #4943): `fails`
- * where none converts, `converts` where one may and a run is proved to bring one, `unsure` where that value may also not
- * convert, which V30 warns of (#4938), `defaulted` beside a `default:` proved of its row's kinds; `base` for any other
- * value, which keeps the base's rules. A value that may be `null` stays `converts`: its error is an open question.
+ * where none converts, `converts` where one may and a run is proved to bring one, `defaulted` beside a `default:` proved
+ * of its row's kinds; `base` for any other value, which keeps the base's rules.
  */
-type ConversionOperand = "fails" | "converts" | "unsure" | "defaulted" | "base";
+type ConversionOperand = "fails" | "converts" | "defaulted" | "base";
 
 /**
  * Whether a run is proved to bring a kind: `true`; `false`; or the route query's answer for the kind at a read
@@ -100,26 +94,10 @@ export function conversionOperand(
         converting.length === domain.size ||
         converting.some((kind) => supported(answers, domain.get(kind)!))
       )
-        classed = {
-          class:
-            domain.has("null") || alwaysConverts(answers, conversion, domain)
-              ? "converts"
-              : "unsure",
-          items: [],
-        };
+        classed = { class: "converts", items: [] };
     }
   known.set(operand, classed);
   return classed;
-}
-
-/** Whether every value of `domain`'s kinds converts: kinds the conversion takes, text only where it gives text. */
-function alwaysConverts(answers: Answers, conversion: ValueConversion, domain: Domain): boolean {
-  answers.messageWork(domain.size);
-  return [...domain.keys()].every(
-    (kind) =>
-      valueConversionTakesKind(conversion, kind) &&
-      (kind !== "string" || conversion.result === "string"),
-  );
 }
 
 /**

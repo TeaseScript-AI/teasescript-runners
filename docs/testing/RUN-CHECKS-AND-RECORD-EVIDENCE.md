@@ -159,11 +159,6 @@ measured (`measure-test-files.mjs`); and a pull request of its own that changes 
 as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
 `player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
 
-Each shard also records what its test files took in from the disk, the environment and the machine
-(`tools/test-runner/inputs/record.mjs`), and says which of them an earlier passed run recorded with the same inputs. This
-is a trial: every test file still runs. A file that starts a program other than Node, or whose inputs cannot all be told,
-gets no record.
-
 ## Checks and corpora by component
 
 Each row defines that component's [evidence levels](../DEVELOPMENT-WORKFLOW.md#evidence); each level includes the ones
@@ -227,20 +222,19 @@ fill a full store of the base for it, unless `--fill` asks for that (#7764). The
 `evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
 them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
 replay against the store
-(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped --github`) run
+(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
 capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by
 generator, size and check (#7282: 17 `copies` generators at 256, and `landing-chain-narrow-read-work`'s stops at 64
 and 128; a generator no row names runs whole); the set, the packages and the checks run as before. Their jobs need the
 base's store of either kind, the landing stores a capped one (`tests/families/README.md`), and `collect`'s first line
 names the cap and how many runs the daily run owes the replay, a line for each row after it. The daily run on `main`
-(from 03:00Z) covers what they leave out: every size and the heap shards. It has `main`'s full store filled, then
-compares it with the previous day's, running no area again (`submit <a commit of that store> <main> --baseline
---computed`, then `collect --full-sizes`, whose exit 1, `apart`, is a difference). Its read-out says first that the
-areas come from two stores, and which, then names, under `newly at a limit:`, each run the store answered whose head
-now meets the cost limit (`TSC012`) or fails for memory, which is a difference. A replay that runs its head's areas
-itself also names a run that comes near its memory cap, which is advisory; no store keeps a peak, so the daily run
-names none. A replay against the store reads the areas' generators in the checkout
+(from 03:00Z, at background priority) runs what they leave out: every size and the heap shards, against the previous
+day's full store, writing the full store (`submit <a commit of that store> <main> --baseline --store --priority
+background`, then `collect --full-sizes`, whose exit 1, `apart`, is a
+difference). Its read-out names first, under `newly at a limit:`, each run the store answered whose head now
+meets the cost limit (`TSC012`) or fails for memory, which is a difference, or comes near its memory cap, which is
+advisory: the store keeps no peak of its base. A replay against the store reads the areas' generators in the checkout
 that submits it, which must be the head's (`tests/families/`, untracked and ignored files too): a landing whose batch
 changes a file under `tests/families/` submits from a checkout of the batch. So a size above 256 runs nowhere
 before a change lands: a change to the type checker's work ledger (`src/type-inference/core/budget.ts`), or one whose

@@ -311,8 +311,8 @@ export class NarrowingEvents {
   /**
    * Whether G answers a read at `node` (r4-403), or the first failing condition's word: both live (`dead-code`), G
    * dominating it (`branch`), one boundary (`label`, `call`), no event between (its word; `loop` in a loop around the
-   * read only; `CoreProgram.effectNode` says where a method's stands), no block's interference (`handler`), no
-   * reference (`unmodelled`). Without `kinds` no store preserves; for a loop at G, the read or between, see `#along`.
+   * read only), no block's interference (`handler`), no reference on the path (`unmodelled`). Without `kinds` no store
+   * preserves; for the bounded event path, where a loop lies at G, the read or between, see `#along`.
    */
   public *holds(
     g: Narrowing,

@@ -6,7 +6,6 @@ import type {
   AssignmentStatement,
   Block,
   ImportTextExpression,
-  InteractionExpression,
   ObjectLiteral,
 } from "../../src/ast.js";
 import { parse } from "../../src/parser.js";
@@ -630,6 +629,13 @@ const CONDITIONS: readonly Condition[] = [
   },
   {
     row: "interactionExpression",
+    condition: "no `prefill:` on `askPassword`",
+    source: 'let r = askPassword("q", prefill: hostValue)',
+    at: 'askPassword("q", prefill: hostValue)',
+    what: "this ask",
+  },
+  {
+    row: "interactionExpression",
     condition: "a literal prefill in parentheses is read as the literal",
     source: 'let r = askText("q", prefill: (2))',
     at: 'askText("q", prefill: (2))',
@@ -920,12 +926,11 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   binaryExpression: { open: ["let v~ = ^@ + @"] },
   rangeExpression: { open: ["let v~ = ^@..@"] },
   interactionExpression: {
-    refused: ["let v~ = ^askText(@, prefill: 2, hint: @)"],
+    refused: ["let v~ = ^askPassword(@, prefill: @)"],
     open: [
       "let v~ = ^askChoice a: @, b: @, prefill: @",
       "let v~ = ^askForm @, fields: { a: @, b: @ }, cancel: @",
       "let v~ = ^askText(@, hint: @)",
-      "let v~ = ^askPassword(@, prefill: @)",
       "let v~ = ^askText bubble(color: @, background: @) @, hint: @, prefill: @",
     ],
   },
@@ -1021,20 +1026,14 @@ const isBlock = (node: AnyNode): node is Block => node.kind === "block";
 const isObjectLiteral = (node: AnyNode): node is ObjectLiteral => node.kind === "objectLiteral";
 const isImport = (node: AnyNode): node is ImportTextExpression =>
   node.kind === "importTextExpression";
-const isAsk = (node: AnyNode): node is InteractionExpression =>
-  node.kind === "interactionExpression";
-/**
- * An ask's or an import's literal number `prefill:`, the scalar its refused form needs (`askPrefillAdmitted`,
- * `importPrefillAdmitted`).
- */
+/** An import's literal number `prefill:`, the scalar its refused form needs (`importPrefillAdmitted`). */
 const refusedPrefill = (node: AnyNode, held: AnyNode): boolean =>
+  isImport(node) &&
   held.kind === "numberLiteral" &&
-  ((isAsk(node) && node.prefill === held) ||
-    (isImport(node) &&
-      node.arguments.some(
-        (given) =>
-          given.kind === "namedArgument" && given.name.name === "prefill" && given.value === held,
-      )));
+  node.arguments.some(
+    (given) =>
+      given.kind === "namedArgument" && given.name.name === "prefill" && given.value === held,
+  );
 const isNode = (value: unknown): value is AnyNode =>
   typeof value === "object" &&
   value !== null &&

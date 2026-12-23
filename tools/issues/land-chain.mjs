@@ -102,8 +102,7 @@ it; a turn.sh that cannot write leaves it held, and the last line says NOT relea
 owner's hold: check for one before starting.
 
 The last line says what happened, the landed main whose baseline the cleanup's adoption left incomplete with the
-command that adopts it, each item the cleanup left (kept, with why), the queue job of the landing's counters with the
-command that waits for it and prints its report, and the turn's line after it. Exit status: 0
+command that adopts it, each item the cleanup left (kept, with why), and the turn's line after it. Exit status: 0
 landed; 1 red, an error, landed with steps left to do by hand, or the turn NOT released (above); 2 refused;
 3 the turn not taken, or CI or the pictures not done in time; 130 SIGINT, 143 SIGTERM, when the signal stopped it.
 `;
@@ -631,7 +630,6 @@ async function chain(ctx, listPath, place, minutes, started) {
     },
   });
   const left = [...said.matchAll(/^left: (.+)$/gmu)].map((match) => match[1]);
-  const counters = said.match(/^(?:done|already): (the landing's counters are .+)$/mu)?.[1];
   // (the cleanup's last line, as integration.mjs cleanup ends it)
   const absent = said.match(/^cleanup of #\d+: [^;\n]*(; no complete baseline .+)$/mu)?.[1] ?? "";
   let result;
@@ -643,7 +641,6 @@ async function chain(ctx, listPath, place, minutes, started) {
           at,
           merge: pull.merge_commit_sha,
           left,
-          counters,
         }
       : { outcome: landed === 2 ? "refused" : "error", at };
   } catch (error) {
@@ -653,9 +650,7 @@ async function chain(ctx, listPath, place, minutes, started) {
   return { ...result, absent };
 }
 
-const leftOf = (r) =>
-  (r.left.length === 0 ? "" : `; ${r.left.length} left: ${r.left.join("; ")}`) +
-  (r.counters === undefined ? "" : `; ${r.counters}`);
+const leftOf = (r) => (r.left.length === 0 ? "" : `; ${r.left.length} left: ${r.left.join("; ")}`);
 const SUMMARY = {
   landed: [0, (r) => `landed ${r.at} as ${r.merge}${leftOf(r)}`],
   "landed, not done": [

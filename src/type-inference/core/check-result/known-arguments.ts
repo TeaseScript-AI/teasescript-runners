@@ -63,10 +63,10 @@ function argumentsOf(call: CallExpression): {
 }
 
 /**
- * V30 §4, §13: each call of a function with numeric domains (`domainsOf`; methods are `staticDiagnostics`') whose known
- * values its contract refuses, where the run faults (TSR036, TSR039): TSV043 with the runtime's sentence, at the one
- * argument the first such domain reads, else at the call; else a `pow` without a result, at the call. A draw from an
- * empty range is planned (V30 §6; TSV046 where both bounds are written numbers) and stops the run (TSR041, #5691).
+ * V30 §4, §13: each call of a slice built-in whose known values its contract refuses, where the run faults (TSR036,
+ * TSR039), as TSV043 with the runtime's sentence: the call's first such domain, at the one argument it reads, else at
+ * the call; else a `pow` without a result, at the call. A draw from an empty range is not one: V30 §6 plans it, with
+ * TSV046 where both bounds are written as numbers, and the draw stops the run (TSR041, #5691).
  */
 export function knownArgumentErrors(
   index: SliceIndex,

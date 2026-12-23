@@ -23,8 +23,7 @@
 #   <out>/shards.tsv, one line per shard to store (`<area>\t<i>\t<N>`).
 # - `compute` stores one shard from the seed baseline into <out> (an existing folder, the job's $SX_OUT), from a new
 #   copy of the seed in its scratch (`import`, `compiled`, then the tree's runner at the seed PLAN's limits, its unit
-#   multiple and safety net, with `--work`, and `--capped` where the seed is a capped store's (`baselines.mjs seed
-#   --capped`), under sx-sandbox where it is found, only the scratch and <out> writable). A
+#   multiple and safety net, with `--work`, under sx-sandbox where it is found, only the scratch and <out> writable). A
 #   stall is a run over the unit limit (or out of memory), the same on every machine (#1647), so it is stored once, with
 #   no run alone (#1612's reruns at twice a time limit are gone; `baselines.mjs` still reads a baseline stored before).
 #   Then <out>/<name>/ is that copy's MANIFEST, PLANs and shard (`import`), <out>/stalls.json lists each stall
@@ -111,8 +110,6 @@ if [ "${1:-}" = compute ]; then
     "$seed/$area/PLAN")
   [ -n "$limits" ] || fail "its seed PLAN $seed/$area/PLAN has no unit limits line (a seed before #1647?)"
   read -r units limit <<< "$limits"
-  capped=()
-  if sed -n 6p "$seed/MANIFEST" | grep -q '^capped '; then capped=(--capped); fi
   # the shard stored into a new copy of the seed baseline, named by this tree's build, under sx-sandbox where it is
   # found (only the scratch and <out>, where the runner writes its record, writable): whether it then counts
   copy() {
@@ -121,7 +118,7 @@ if [ "${1:-}" = compute ]; then
     node "$state" import "$1" "${seed%/*}" >&2 && node "$state" compiled "$tree" "$1" >&2 || return 1
     ended=$("${sandbox[@]}" env TMPDIR="$work" FAMILIES_UNITS="$units" FAMILIES_TIMEOUT="$limit" \
       ${FAMILIES_READY:+FAMILIES_READY="$FAMILIES_READY"} node "$runner" \
-      "$folder" "$tree" --store "$1" --shard "$i/$n" --work "$out/$area.${i}of${n}.work.jsonl" "${capped[@]}" | tee /dev/stderr |
+      "$folder" "$tree" --store "$1" --shard "$i/$n" --work "$out/$area.${i}of${n}.work.jsonl" | tee /dev/stderr |
       tail -n 1)
     grep -q '"verified":true' <<< "$ended" && [ -f "$1/$src/$area/${i}of${n}.runs.jsonl" ]
   }

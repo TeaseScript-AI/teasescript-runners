@@ -1163,36 +1163,6 @@ test("a block a default's last bind or an if's or while's test makes due starts 
   await playsAsStated(HEADS);
 });
 
-const YES = "function yes: boolean {\n  return true\n}\n";
-/**
- * An `and` or `or` that calls on its left and pauses a timer on its right (#7984). The right side's store ends the body
- * it stands in, which holds no other place, so the block starts where the statement goes on: before the statement's own
- * rest, a `while`'s test after its head, a default's bind. The head runs again only in the next round.
- */
-const RIGHT_SIDES: Readonly<Record<string, Transition>> = {
-  "an and, a line before and after it": rooted(
-    `${YES}${near()}let n = 1\nlet r = yes() and t.pause() == null\nn += 1\nsay "\${r} \${n}", instant${END}`,
-    "true 2",
-  ),
-  "an or's false way in an if, nested in an and": rooted(
-    `${YES}${near()}if yes() and (not yes() or t.pause() != null) {\n  say "yes", instant\n} else {\n  say "no", instant\n}${END}`,
-    "no",
-  ),
-  "a while's head": rooted(
-    `${YES}${near()}let n = 0\nwhile yes() and [t.pause()].length + n < 2 {\n  n += 1\n  say "round \${n}", instant\n}${END}`,
-    "round 1",
-    PAUSED,
-  ),
-  "a default, a later one absent": main(
-    `${YES}function f(x = yes() and t.pause() == null, y = 2) {\n  say "f \${x} \${y}", instant\n}\n${near()}f()${END}`,
-    [...nearLines(), ...dispatched([["f", "f()"]]), ...says("f true 2"), ...after()],
-  ),
-};
-
-test("a block the right side of an and or an or makes due after a call on its left starts where the statement goes on, plainly, restored and forked, in both forms (#7984)", async () => {
-  await playsAsStated(RIGHT_SIDES);
-});
-
 const ROUND = '{\n  say "round", instant\n}';
 const W = 'function w {\n  wait 2 ms\n  say "w", instant\n}\n';
 const OTHER = { "other.tease": 'say "other", instant\nwait 2 ms\nend' };

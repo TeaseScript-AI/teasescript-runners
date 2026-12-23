@@ -127,21 +127,25 @@ test("a dynamic prefill is evaluated once after the hint and survives a save", a
   assert.deepEqual([variable(trace, "answer"), variable(trace, "calls")], [20, 2]);
 });
 
-/** The error at an ask's `default:`, which names both what the ask takes and where a conversion's default goes. */
-const noDefault = (ask: string) =>
-  `${ask} has no 'default:'. Use 'prefill:'. If the default belongs to a conversion or load around the question, put the question in parentheses, as in '(${ask} "..."), default: ...'.`;
-
 test("a prefill the compiler knows is wrong is a compile error that names the fix", () => {
   const cases = [
     // The earlier name of an ask's prefill (owner decision on #512, 2026-10-08), also written first.
-    ['let answer = askText "Name?", default: "Ada"', "TSP032", noDefault("askText")],
-    ['let answer = askText default: "Ada"', "TSP032", noDefault("askText")],
+    [
+      'let answer = askText "Name?", default: "Ada"',
+      "TSP032",
+      "askText has no 'default:'. Use 'prefill:'.",
+    ],
+    ['let answer = askText default: "Ada"', "TSP032", "askText has no 'default:'. Use 'prefill:'."],
     [
       'let answer = askBooleans defaults: [true], texts: ["A"]',
       "TSP032",
       "askBooleans has no 'defaults:'. Use 'prefill:'.",
     ],
-    ["let answer = askNumber(default: 3)", "TSP032", noDefault("askNumber")],
+    [
+      "let answer = askNumber(default: 3)",
+      "TSP032",
+      "askNumber has no 'default:'. Use 'prefill:'.",
+    ],
     [
       'let answer = askBooleans "Which?", texts: ["A"], defaults: [true]',
       "TSP032",

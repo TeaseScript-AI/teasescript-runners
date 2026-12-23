@@ -249,18 +249,19 @@ reverses one says so in its first line and may show the replacement, and product
 or waits (owner, 2026-12-08). What the owner approved for a screen holds until he decides otherwise, so it does not
 drift away from him unnoticed. A better idea is welcome: it goes to him as a proposal beside the current design, judged
 on its own merits rather than on a coordinator's requirements, and nothing waits on it meanwhile (owner, 2026-12-19).
-Any other open choice within an agent's authority is made by common sense, judged against the current architecture and
-the guidance and perspectives in [`IMPLEMENTATION-AND-REVIEW.md`](review-and-audit/IMPLEMENTATION-AND-REVIEW.md) and
-[`DESIGN-AND-REVIEW-UI.md`](ui/DESIGN-AND-REVIEW-UI.md) (or another fitting expert perspective where no rule covers it):
-what is cheap to build and easy to change or remove afterwards is built and landed, except on a screen he approved
-(below), and the owner is asked afterwards, with a screenshot where it shows, the item open (`owner: input`) until he
-answers; landing it is not his approval. An order of his with several elements for one screen or one piece of work comes
-back to him once, whole: each point holds for every state of that screen unless he says otherwise, and no step in
-between is put to him as a question, since a result shown in steps asks him the same question several times (owner,
-2026-12-18); one picture, or a before and after pair, of visible work under way goes to him as soon as there is one or
-when something needs his judgment (owner, 2026-12-19). He is asked beforehand only when the choice is expensive to build
-or costly to change afterwards; a change that depends on a choice costly to change afterwards holds its landing (`owner:
-blocking`) (owner, 2026-12-15).
+Any other open choice within an agent's authority is made by common sense, judged
+against the current architecture and the guidance and perspectives in
+[`IMPLEMENTATION-AND-REVIEW.md`](review-and-audit/IMPLEMENTATION-AND-REVIEW.md) and
+[`DESIGN-AND-REVIEW-UI.md`](ui/DESIGN-AND-REVIEW-UI.md) (or another fitting expert perspective where no rule covers
+it): what is cheap to build and easy to change or remove afterwards is built and landed, and the owner is asked
+afterwards, with a screenshot where it shows, the item open (`owner: input`) until he answers; landing it is not his
+approval. An order of his with several elements for one screen or one piece of work comes back to him once, whole: each
+point holds for every state of that screen unless he says otherwise, and no step in between is put to him as a
+question, since a result shown in steps asks him the same question several times (owner, 2026-12-18); one picture, or
+a before and after pair, of visible work under way goes to him as soon as there is one or when something needs his
+judgment (owner, 2026-12-19). He is asked beforehand only when the choice is expensive to build or costly to change
+afterwards; a change that depends on a choice costly to change afterwards holds its landing (`owner: blocking`) (owner,
+2026-12-15).
 
 Before a question goes to him, look whether V30, the ADRs, the topic document or an owner decision on an issue already
 answers it, or a nearly identical one. What he decided is not asked again, unless it turns out to cause a problem or you
@@ -273,11 +274,10 @@ why (owner, 2026-12-02, 2026-12-05, 2026-12-22, #7203).
 see, without holding the Playroom back. Nothing he approved should change without him seeing it, and nobody should spend
 days building a design he then finds ugly. So a new design is first tried cheaply as a prototype, made with care for
 every element, and he sees it before it is built. A small touch that is easy to undo just lands, and he sees it
-afterwards, except on a screen he approved: there he sees it first, and only what is visibly broken is repaired without
-asking (owner, 2026-12-23). Keep only as many prototypes open as he can look at, since each one falls further behind
-`main`. The steps that carry this out are means; they stand in [Design from the
-function](ui/DESIGN-AND-REVIEW-UI.md#design-from-the-function), and how a maker and a sparring partner make a design in
-[Design by sparring](ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring).
+afterwards. Keep only as many prototypes open as he can look at, since each one falls further behind `main`. The steps
+that carry this out are means; they stand in
+[Design from the function](ui/DESIGN-AND-REVIEW-UI.md#design-from-the-function), and how a maker and a sparring
+partner make a design in [Design by sparring](ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring).
 
 ## Review routes
 
@@ -467,14 +467,14 @@ starts: V30, an ADR, an owner decision or a design he approved that leaves the q
 or a ruling reads more strictly than it says. A builder who meets a rule with more than one reading asks its coordinator
 instead of choosing one, and a coordinator that rules on the second failure quotes the sentence that decides it, or
 names the gap where none does. Where none does and the choice is the owner's to make beforehand (the language's
-behaviour always; what a player sees unless it is a small touch that is easy to undo on a screen he has not approved,
-which [Normal flow](#normal-flow) lets land and shows him afterwards), the coordinator stops spending rounds on it and
-puts it to him at once as a decision that work waits on, never inside an update. The issue that asks for the decision
-gets `owner: blocking`, a task that only waits on it says "Depends on #N", and the note to his assistant holds that one
-question alone: the sentence or the gap, the readings, and what a creator or player meets under each in one small case.
-Until he answers, the forms in question keep the base's behaviour and only work that does not depend on the choice goes
-on. Any other choice is made as [Normal flow](#normal-flow) says. Where the rule is clear and a fact the mechanism lacks
-is the cause, the steps above go on unchanged (owner, 2026-12-20,
+behaviour always; what a player sees unless it is a small touch that is easy to undo, which [Normal flow](#normal-flow)
+lets land and shows him afterwards), the coordinator stops spending rounds on it and puts it to him at once as a
+decision that work waits on, never inside an update. The issue that asks for the decision gets `owner: blocking`, a task
+that only waits on it says "Depends on #N", and the note to his assistant holds that one question alone: the sentence or
+the gap, the readings, and what a creator or player meets under each in one small case. Until he answers, the forms in
+question keep the base's behaviour and only work that does not depend on the choice goes on. Any other choice is made as
+[Normal flow](#normal-flow) says. Where the rule is clear and a fact the mechanism lacks is the cause, the steps above
+go on unchanged (owner, 2026-12-20,
 [#7542](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7542)).
 
 A scope cut splits its residual:
@@ -674,9 +674,6 @@ and the landing builder runs it again at landing unless the landed tree and the 
 `tools/same-code.mjs` shows that the keys differ only because of spacing and plain comments in the code that contributes
 to the baseline key (owner, 2026-11-20, 2026-11-29). The builder reads the replay out against the changes' comparison
 ledgers and reports what no ledger holds; the coordinator judges that remainder before the landing order.
-Its packages part compares the core's research route alone: it shows that the analysis of the converted packages stands,
-not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can
-change a plan. A change to one of those gives the count over the packages (`tools/refusal-count.mjs`) beside it (#7905).
 `tools/compiler-replay.mjs`'s `landing-submit`, `landing-read` and `landing-cleanup` queue the replay, read it against
 each change's own replay, and after the landing delete its branches and the clone's branches `cleanup` leaves.
 `landing-submit` needs `main`'s stored baseline: `sx-fill wait <main commit> --capped`, as a background command, returns
@@ -721,7 +718,6 @@ changes that touch one path unless the later one's head descends from the earlie
 change whose commit fails; `land` merges it with a merge commit, closes each included pull request with "Landed in #M as
 <commit>", and cleans up what it can prove landed: the landed branches deleted on the forge (each deletion logged),
 `in progress` off the closed issues, and the landed `main`'s baseline adopted when the landing moves its baseline key;
-or carried over from the old key where only spacing and plain comments move it;
 it names what it leaves, always the worktrees on a landed branch, which are their owners', and the shared clone's
 branches, for the landing builder to remove when no other builder works there. `cleanup` runs that part again;
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as

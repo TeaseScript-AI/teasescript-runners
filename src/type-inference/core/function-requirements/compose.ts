@@ -91,9 +91,9 @@ interface Actual {
 
 /**
  * The verdicts of every direct use of a parameter without a written type, with each call's actuals judged through
- * `judge` alone (`FunctionPlaces`; it joins a variable's value here with all its contract allows, `null` too): every
- * actual (but a relayed read, its formal's), default and fixed operand reaches the analysis only through it. A read in
- * a test's guard region of it (`guarded`) is no relay: it reaches `judge`, which leaves it unjudged (#2768).
+ * `judge` alone: every actual (but a relayed read, which stands for its formal's), default and fixed operand the
+ * composition reads reaches the analysis only through it. A read in a test's guard region of it (`guarded`) is no
+ * relay: it reaches `judge`, which leaves it unjudged (#2768).
  */
 export function composeDirect(
   program: CoreProgram,

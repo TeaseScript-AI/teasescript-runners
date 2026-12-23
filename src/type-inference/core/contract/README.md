@@ -9,6 +9,15 @@ function of the same name here, such as `contractOf`, `contractRead` and `receiv
 `frontier/` answers the reads below a push, `prefix-index/` a prefix's stores and layers. Admission and the consumers
 also use its key cursors (`key-ids.ts`), labels (`labels.ts`) and written types as terms (`terms.ts`).
 
+What a place's stores can bring it (`storedKinds`, `stored-kinds.ts`, #7239): per place and level (its value, or the
+elements of a list or dict it holds), `complete` with the kinds and where a value that is not whole enters, else
+`incomplete`. It reads every constraint before any liveness filter, a dead call's argument included; an unwritten
+parameter is complete only where each call as written (`sourceInventory`, `../region/source-calls.ts`) has its
+constraint, and a read takes its variable's kinds through `validity` (`../narrowing/validity.ts`), a proof passing only
+exactly the whole numbers it leaves. It admits literal and written numbers and `null`, one level of a list or dict,
+`+ - * / %` and a numeric written call result; anything else, and a value no source grounds, is incomplete. No
+production reader asks it.
+
 It reads the definitions (`../definitions.ts`), the exact path, `../indexes/` and the solver, and, through its pass, the
 value side's `Values.narrowingMark` and `Values.proofOf` (`classes.ts`) and `Values.valueItems` (`gather.ts`,
 `literal-index.ts`, `value-kinds.ts`); from `../values.ts` it imports only the type `ReadRoute`. It imports nothing from

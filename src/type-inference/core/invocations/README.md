@@ -4,8 +4,7 @@ The reads that go from a call to its callee's result and parameters, the four fa
 a whole, which arguments arrived together, and the store gate's verdicts (ADR 0021 rule 1.5; #3844, #7245).
 
 - `call-site.ts`, `CallSite`: one per call, made when the program is indexed (`CoreProgram.callSites`, by the call's
-  result value). It holds the call's constraint, the node its result is read at (`node`; the callee is entered at the
-  flow graph's `callIn`) and its callee's signature, and binds an argument to its
+  result value). It holds the call's constraint, its node and its callee's signature, and binds an argument to its
   parameter by position or by name (`formalOf`; a call's arguments by parameter, `actuals`; each with its expression
   as written, `null` for an unmatched or doubled one, `bindings`: one walk for both). Readers that run before
   any pass use it: the consumption index, the definitions' argument bindings, the nesting routes, a function's
@@ -25,8 +24,7 @@ a whole, which arguments arrived together, and the store gate's verdicts (ADR 00
 - `summary.ts`, `FunctionSummaries`: one per pass (`CorePass.summaries`). It gives what the pass knows of a function as
   a whole: `singleSite`, a parameter's default, and the deferred parameters and result that `CoreAnswers` reports.
 - `gate.ts`: `bindingGate` refuses a transfer (an argument, a default, a `return`) where the destination has no
-  declaration or no written type. `bodyGate` tells whether an assignment in a function body stores into an
-  untyped parameter or its property; without a finding or a check there, that store compiles.
+  declaration or no written type. `bodyGate` refuses an assignment to an untyped parameter in a function body.
   `carriesPartChecks` identifies the stores where lowering can attach part checks, a `let` or an assignment.
 - `environments.ts`, `Environments` (`CorePass.environments`) and `appliedResult` (#2768 step 3a): a live call, at a
   file's top level or in a function's body, of a function with no written result type that stores only into its own

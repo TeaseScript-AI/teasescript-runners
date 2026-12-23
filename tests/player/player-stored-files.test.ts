@@ -26,7 +26,6 @@ import {
   topologyBridge,
   type Topology,
   inProcessBackend,
-  withinHostTime,
 } from "../helpers/player/worker-topology.js";
 
 /*
@@ -253,9 +252,12 @@ async function playInPlayer(
   transport?.assertTopology();
   host.prepare(await sourceStart(host.bridge, source, () => host.scriptStorageOptions()));
   await host.activate();
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (host.session.value?.state.status !== "halted") {
-    assert.ok(within(), `the session did not end: ${host.session.value?.state.status}`);
+    assert.ok(
+      Date.now() < deadline,
+      `the session did not end: ${host.session.value?.state.status}`,
+    );
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   const ended = host.session.value;

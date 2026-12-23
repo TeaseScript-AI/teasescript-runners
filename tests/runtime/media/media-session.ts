@@ -13,7 +13,6 @@ import {
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import { runtimeTimedWork } from "../../../src/runtime/operations/timed-work.js";
-import { CHILD_BOUND_MS } from "../../helpers/child-bound.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { loadPlay } from "../../helpers/expected-play/trace.js";
 
@@ -212,8 +211,8 @@ process.stdout.write(JSON.stringify({ outcome: observed.outcome.kind, said, save
 
 /**
  * `session`, a session of `source`, observed at `nowMs` with media 1's progress `progressMs` and run in a child from its
- * save, which must finish within `CHILD_BOUND_MS`: committing silent passes one at a time would take days, so the bound
- * is a regression bound, not a target. Gives the said lines and the save's state.
+ * save, which must finish within 20 s: committing silent passes one at a time would take days, so the bound is a
+ * regression bound, not a target. Gives the said lines and the save's state.
  */
 export function boundedCatchUp(
   source: string,
@@ -230,7 +229,7 @@ export function boundedCatchUp(
       reports: [{ mediaId: 1, segment: session.activeMedia(1)!.segment, progressMs }],
     }),
     encoding: "utf8",
-    timeout: CHILD_BOUND_MS,
+    timeout: 20_000,
   });
   assert.equal(child.error, undefined, `catch-up to ${nowMs} ms must finish within the bound`);
   assert.equal(child.status, 0, child.stderr);

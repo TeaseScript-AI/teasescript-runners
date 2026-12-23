@@ -35,7 +35,7 @@ import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade } from "../helpers/player/host-sessions.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
-import { inProcessBackend, withinHostTime } from "../helpers/player/worker-topology.js";
+import { inProcessBackend } from "../helpers/player/worker-topology.js";
 
 // The kept session's lifecycle around its preparation and the saved-data import (#1862, #1863): a preparation that
 // something later replaced shows nothing and puts back no photo, and an import replaces a script's values only once
@@ -288,9 +288,9 @@ const prepare = async (host: Host, held: string) =>
   });
 
 async function until(condition: () => boolean | Promise<boolean>, message: string) {
-  const within = withinHostTime();
+  const deadline = Date.now() + 2_000;
   while (!(await condition())) {
-    assert.ok(within(), message);
+    assert.ok(Date.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

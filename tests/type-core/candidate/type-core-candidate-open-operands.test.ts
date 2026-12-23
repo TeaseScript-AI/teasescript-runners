@@ -109,10 +109,6 @@ interface Row {
 const ROWS: Readonly<Record<string, Row>> = {
   "saveStatement:key": { statement: (x) => `save 1 as ${x}`, values: ['"a"', '"b"'] },
   "deleteStatement:key": { statement: (x) => `delete ${x}`, values: ['"a"', '"b"'] },
-  "loadExpression:key": {
-    statement: (x) => `let read = load(${x}, default: 0)`,
-    values: ['"a"', '"b"'],
-  },
   "waitStatement:amount": { statement: (x) => `wait ${x} s`, values: ["1", "2"] },
   "showImageStatement:image": {
     statement: (x) => `showImage ${x}`,
@@ -141,10 +137,9 @@ const CELLS = Object.keys(OPERAND_POSITIONS).flatMap((kind) =>
 const inFunction = (statement: string, calls: readonly string[], parameters = "v"): string =>
   `${statement.includes("carry(") ? CARRY : ""}function f(${parameters}) {\n  ${statement}\n}\n${calls.map((call) => `f(${call})\n`).join("")}`;
 
-test("#4320: the table's open forms are the accepted ones: a read at a save's, a delete's and a load's key, a read and a call at a wait's amount, a read, a call and an element read at an image", () => {
+test("#4320: the table's open forms are the accepted ones: a read at a save's and a delete's key, a read and a call at a wait's amount, a read, a call and an element read at an image", () => {
   assert.deepEqual(CELLS.map(({ id, form }) => `${id} ${form}`).sort(), [
     "deleteStatement:key read",
-    "loadExpression:key read",
     "saveStatement:key read",
     "showImageStatement:image call",
     "showImageStatement:image element",
@@ -171,7 +166,6 @@ test("#4320: at each row's open forms, an operand a function's joined answer lea
       const expected: Readonly<Record<string, Partial<typeof after>>> = {
         saveStatement: { storage: JSON.stringify(stored.map(({ key }) => ({ key, value: 1 }))) },
         deleteStatement: { storage: "[]" },
-        loadExpression: { storage: JSON.stringify(stored) },
         showImageStatement: { image: "b.jpg" },
       };
       assert.deepEqual({ ...after, ...expected[kind] }, after, source);
@@ -197,12 +191,6 @@ const WRONG: Readonly<
     [true, "TSR054", true],
     [null, "TSR054", false],
   ],
-  loadExpression: [
-    [7, "TSR054", true],
-    [2.5, "TSR054", true],
-    [true, "TSR054", true],
-    [null, "TSR054", false],
-  ],
   waitStatement: [
     ["x", "TSR027", true],
     [true, "TSR027", true],
@@ -220,7 +208,6 @@ test("V30 §13, V30 §22, V30 §25 and V30 §27: at each row, a value of a kind 
   const fitting: Readonly<Record<string, Host>> = {
     saveStatement: "k",
     deleteStatement: "k",
-    loadExpression: "k",
     waitStatement: 2,
     showImageStatement: "a.jpg",
   };
@@ -265,7 +252,6 @@ test("V30 §13, V30 §22, V30 §25 and V30 §27: at each row, a value of a kind 
     const effect = new Map<string, unknown>([
       ["saveStatement", { storage: JSON.stringify([{ key: "k", value: 1 }]), image: null }],
       ["deleteStatement", { storage: "[]", image: null }],
-      ["loadExpression", { storage: JSON.stringify(kept), image: null }],
       ["waitStatement", [2000]],
       ["showImageStatement", { storage: JSON.stringify(kept), image: "a.jpg" }],
     ]);

@@ -816,19 +816,17 @@ test("a word that came with its value from another line names that value's origi
 test("the developer warning for JSON that does not fit fromJson's expected type keeps the form (TSW020)", () => {
   const integer = { kind: "integer" } as const;
   assert.equal(
-    jsonKindMismatch(integer, { path: null, found: "x" }),
-    `'fromJson(...)' reads this JSON as a whole number (integer), but it is text (string) "x", so the call gives its ` +
+    jsonKindMismatch("x", integer),
+    "'fromJson(...)' reads this JSON as a whole number (integer), but it is text (string), so the call gives its " +
       "default.",
   );
-  const text = { path: { step: "age", up: null }, found: "x", type: integer };
   assert.equal(
-    jsonFieldMismatch(text, text),
-    `'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but it is text (string) "x", so the call ` +
+    jsonFieldMismatch({ path: { step: "age", up: null }, found: "x", type: integer }),
+    "'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but it is text (string), so the call " +
       "takes 'age' from its default.",
   );
-  const missing = { path: { step: "age", up: null }, found: undefined, type: integer };
   assert.equal(
-    jsonFieldMismatch(missing, missing),
+    jsonFieldMismatch({ path: { step: "age", up: null }, found: undefined, type: integer }),
     "'fromJson(...)' reads 'age' of this JSON as a whole number (integer), but the JSON has no 'age', so the call " +
       "takes 'age' from its default.",
   );

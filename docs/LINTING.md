@@ -298,24 +298,6 @@ layer on purpose, to observe the core (`type-core-held-host.ts` defines accessor
 are outside the rule, which reads only type inference. A type-inference author who needs a refused form takes it to the
 coordinator; there is no waiting list and no local disable.
 
-## Decisions by a message's words
-
-`tools/oxlint/type-core/check-message-words.mjs` keeps the compiler from deciding by its own words (#8077): a builder who
-rewords a message must not change a plan, a code or a place. It refuses, in `src/` outside the messages' own folder
-(`core/messages/`), the runtime and the generator, a comparison with, a search in, or a key made of a diagnostic's
-`message`, a refusal's `what` or `gate`, or an owed check's `target` or `on`. It follows the text through variables,
-fields, parameters and results, and back to the name that is put into such a field; its header gives the forms it admits
-and what it cannot see.
-
-Refused? Give the fact a field of its own with a closed type, and read that. A `what` typed as a list of literals is such
-a field, so comparing it passes. The uses that stand today are in the check's `LISTED`, each with the step of #8077 that
-removes it; an entry whose use is gone is refused. Work on the words themselves, such as cutting a full stop, belongs in
-`core/messages/`.
-
-What it cannot see, the reworded compiles hold for the messages their scripts publish: `type-core-rewording.test.ts`
-compiles them with every message of the compiler reworded in six ways (`tests/helpers/type-core/rewording/`) and compares
-plans, codes and places.
-
 ## Recursion
 
 `tools/oxlint/type-core/check-recursion.mjs` refuses, under `src/type-inference/core/` and `src/compiler/javascript/`, a

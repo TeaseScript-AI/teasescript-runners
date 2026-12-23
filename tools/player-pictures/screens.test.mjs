@@ -7,13 +7,11 @@ import { after, test } from "node:test";
 import { deflateSync } from "node:zlib";
 import {
   APPROVED,
-  changedRows,
   inputKey,
   listAt,
   mayChangePictures,
   screensLine,
   splitName,
-  touchesApproved,
 } from "./approved.mjs";
 import { differences, pixelHash, readPng, writePng } from "./png.mjs";
 import {
@@ -110,37 +108,18 @@ test("the differences mark each differing pixel and the box around them, and non
 
 test("a line names the head at a line's start in either form; another head or a line in a sentence is none", () => {
   const head = "0123456789abcdef0123456789abcdef01234567";
-  const repair = "Screens: visibly broken on main, repaired at";
-  assert.equal(screensLine(`${repair} 0123456789ab`, head), "repair");
+  assert.equal(screensLine("Screens: small, pairs after landing at 0123456789ab", head), "small");
   assert.equal(screensLine("**Owner decision:** screens approved at 01234567.", head), "owner");
-  assert.equal(screensLine(`${repair} 01234568`, head), undefined);
-  assert.equal(screensLine(`${repair} 0123456`, head), undefined);
-  // (the coordinator's line until 2026-12-23)
-  assert.equal(screensLine("Screens: small, pairs after landing at 0123456789ab", head), undefined);
+  assert.equal(screensLine("Screens: small, pairs after landing at 01234568", head), undefined);
+  assert.equal(screensLine("Screens: small, pairs after landing at 0123456", head), undefined);
   assert.equal(
     screensLine("He said Owner decision: screens approved at 0123456789ab", head),
     undefined,
   );
-  assert.equal(screensLine(`Not yet: ${repair} 0123456789ab`, head), undefined);
-});
-
-test("a picture touches an approved one where the commit's parent or main has it, so one that an earlier change of the landing removed is not new", () => {
-  const [row, other] = [
-    { hash: "a", approval: "x" },
-    { hash: "b", approval: "x" },
-  ];
-  const main = new Map([["page-1x1", row]]);
-  const removed = new Map();
-  const restored = new Map([
-    ["page-1x1", other],
-    ["new-1x1", row],
-  ]);
-  assert.deepEqual(touchesApproved(changedRows(main, removed), main, main), ["page-1x1"]);
-  const changed = changedRows(removed, restored);
-  assert.deepEqual(changed, ["new-1x1", "page-1x1"]);
-  assert.deepEqual(touchesApproved(changed, removed, main), ["page-1x1"]);
-  // (the first set of a repository without one)
-  assert.deepEqual(touchesApproved(changedRows(null, restored), null, null), []);
+  assert.equal(
+    screensLine("Not yet: Screens: small, pairs after landing at 0123456789ab", head),
+    undefined,
+  );
 });
 
 test("a change to documents, tests or other tools shows in no picture; one to the Playroom, its packages or the pictures does", () => {
@@ -362,48 +341,4 @@ test("a landing's page shows what lands against the set of the main it lands on,
     readFileSync(join(folder, earlier.page.slice(store.url.length), "index.html"), "utf8"),
     /<h2>Changed/u,
   );
-});
-test("run submits a head's pictures ahead of other work under a campaign of its own; where they have not ended by its wait's bound, it and compare exit 3 with the command that goes on", () => {
-  const [queue, calls] = [join(TEMP, "sx-job-waits"), join(TEMP, "calls")];
-  const head = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: import.meta.dirname,
-    encoding: "utf8",
-  }).trim();
-  const job = JSON.stringify([
-    // (as the queue gives a job that has not ended)
-    {
-      id: "j1",
-      state: "pending",
-      result_dir: null,
-      checkouts: { "": head },
-      command: PICTURES_COMMAND,
-    },
-  ]);
-  writeFileSync(
-    queue,
-    `#!/bin/sh\necho "$*" >> '${calls}'\ncase "$1" in\n  submit) echo j1 ;;\n  wait) exit 3 ;;\n  status) echo '${job}' ;;\nesac\n`,
-    { mode: 0o755 },
-  );
-  const identity = { GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@test" };
-  const env = { ...process.env, SX_JOB: queue, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@test" };
-  const screens = (...args) =>
-    spawnSync(process.execPath, [join(import.meta.dirname, "screens.mjs"), ...args], {
-      encoding: "utf8",
-      env: { ...env, ...identity },
-    });
-  const goOn =
-    "\nsx-job wait j1 --max 50m; node tools/player-pictures/screens.mjs compare --job j1";
-  const ran = screens("run", "--head", head, "--main", head, "--owner", "o");
-  assert.deepEqual([ran.status, ran.stderr], [3, ""]);
-  assert.match(ran.stdout, /^queue job j1 has not ended \(pending\)\. That is no failure/mu);
-  assert.ok(ran.stdout.endsWith(`${goOn}\n`), ran.stdout);
-  const name = `screens-${head.slice(0, 12)}`;
-  assert.ok(
-    readFileSync(calls, "utf8").startsWith(
-      `submit --host desktop --owner o --campaign ${name} --name ${name} --timeout 45m --for review `,
-    ),
-  );
-  const again = screens("compare", "--job", "j1", "--pull", "7", "--approved", "HEAD^{tree}");
-  assert.deepEqual([again.status, again.stderr], [3, ""]);
-  assert.ok(again.stdout.endsWith(`${goOn} --pull 7 --approved 'HEAD^{tree}'\n`), again.stdout);
 });

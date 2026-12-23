@@ -741,7 +741,7 @@ const internal = (position: Position, ingress: Ingress, item: ItemClass): boolea
   ingress.startsWith("result") &&
   item === "outside";
 
-/** The grammar's exclusion: the parentheses of `showButton (x)` are the button's own (V30 §21), so none are around `x`. */
+/** The grammar's exclusion: `showButton (x)` is a parenthesized form V30 §21 defers (TSP032). */
 const excluded = (position: Position, wrapper: Wrapper): boolean =>
   wrap(wrapper, "x").startsWith("(") && position.kind.startsWith("showButton");
 

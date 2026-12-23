@@ -311,56 +311,6 @@ test("with claims.tsv beside the mutants, plants.tsv gives each one's claim, nam
     assert.equal(readFileSync(join(root, name), "utf8"), "kept\n", `a refused --out keeps ${name}`);
 });
 
-/** TEST as commands end: it refuses a value it takes for a stale build's, or names a failure as the smoke or Node does. */
-const REFUSES = `import { readFileSync } from "node:fs";
-const { add } = await import("./lib.mjs");
-const said = {
-  2: "Error: The Playroom build dist/player-app is older than value.ts: run \`pnpm run build:tree\`.",
-  3: "player-browser-smoke: FAIL camera: no picture\\nplayer-browser-smoke: FAIL photo2: none\\n" +
-    "player-browser-smoke: FAIL 2 of 3 scenarios failed: camera, photo2",
-  4: "✖ the source has one value (0.4ms)",
-  5: "not ok 1 - unfinished # TODO",
-  6: "not ok 1 - unfinished # todo later\\nnot ok 2 - real \\\\# hash",
-}[/= (\\d)/.exec(readFileSync("value.ts", "utf8"))[1]];
-if (said) console.log(said);
-process.exit(said || add(1, 2) !== 3 ? 1 : 0);
-`;
-
-test("with --build none, a failure that names no test, or only a TODO, is no kill of a mutant a build reads, but a verdict that says what to do; one that names a test or a smoke scenario is, as any of a file no build reads and any after a build (#8097)", (t) => {
-  const root = fixture(t, { "check.mjs": REFUSES });
-  edit(root, "a-refused", "value.ts", "value = 1", "value = 2");
-  edit(root, "b-scenarios", "value.ts", "value = 1", "value = 3");
-  edit(root, "c-source", "value.ts", "value = 1", "value = 4");
-  edit(root, "d-script", "lib.mjs", "a + b", "a - b");
-  edit(root, "e-todo", "value.ts", "value = 1", "value = 5");
-  edit(root, "f-past-todo", "value.ts", "value = 1", "value = 6");
-  const names = ["a-refused", "b-scenarios", "c-source", "d-script", "e-todo", "f-past-todo"];
-  const claims = names.map((name) => `${name}\tc\n`).join("");
-  writeFileSync(join(root, "mutants", "claims.tsv"), claims);
-  const plants = () => readFileSync(join(root, "out", "plants.tsv"), "utf8").split("\n");
-
-  const unbuilt = run(root, ARGS.with(ARGS.indexOf("node build.mjs"), "none"));
-  assert.equal(unbuilt.status, 1, unbuilt.stdout + unbuilt.stderr);
-  assert.deepEqual(plants(), [
-    "c\ta-refused\tnot built and no failing test named\t\t",
-    "c\tb-scenarios\tkilled\tcamera; photo2\t",
-    "c\tc-source\tkilled\tthe source has one value\t",
-    "c\td-script\tkilled\t\t",
-    "c\te-todo\tnot built and no failing test named\t\t",
-    "c\tf-past-todo\tkilled\treal # hash\t",
-    "",
-  ]);
-  assert.match(
-    unbuilt.stdout,
-    /^a-refused: not built and no failing test named, [\d.]+ s: exit 1; a build reads value\.ts: leave out --build none; .*a-refused\.out \(diff /mu,
-  );
-  assert.match(unbuilt.stdout, /6 run: 2 not built and no failing test named, 4 killed;/u);
-
-  const built = run(root);
-  assert.equal(built.status, 0, built.stdout + built.stderr);
-  assert.equal(plants()[0], "c\ta-refused\tkilled\t\t");
-});
-
 test("a TEST that edits a mutated file stops the set and keeps the record until the file is settled", (t) => {
   const edits = `import { appendFileSync as edit } from "node:fs";\nif (process.env.SX_MUTANT === "a-sum") edit("lib.mjs", "//\\n");\n`;
   const root = fixture(t, { "check.mjs": edits + CHECK });

@@ -24,7 +24,6 @@ import { semanticCode } from "./diagnostics.js";
 import { staticText, unwrap } from "../expression-children.js";
 import { interpolatedTexts } from "./expressions.js";
 import type { SemanticScope } from "./scope.js";
-import { unknownFileMessage, unknownLabelMessage } from "./unknown-names.js";
 
 /**
  * Why a `goto` or `call` cannot name a label of a file, or a `script(...)` reference one (V30 §29): a file starts at its
@@ -68,7 +67,7 @@ export function validateTransferTarget(
           ? `A global function can run in any file, so it cannot go to label '${label}' of '${path}'. Put the part after the label in a file of its own and 'goto' that file, or in a global function that does the work and returns.`
           : validator.labels.has(label)
             ? null
-            : unknownLabelMessage(validator, label);
+            : `This file has no label '${label}'. Add 'label ${label}' in the outer level of the file.`;
     if (problem === null) return true;
     validator.report(
       transfer === "callFileStatement" ? semanticCode.invalidFileTarget : semanticCode.invalidLabel,
@@ -94,7 +93,7 @@ export function validateTransferTarget(
   if (problem !== null) {
     validator.report(
       semanticCode.invalidFileTarget,
-      unknownFileMessage(validator, target.path, problem, transfer, true),
+      `'${target.path}' is not a package file path: ${problem}.`,
       target.pathSpan,
     );
     return false;
@@ -103,7 +102,7 @@ export function validateTransferTarget(
     if (reportUnreadableFiles(validator, target.path, target.pathSpan)) return false;
     validator.report(
       semanticCode.invalidFileTarget,
-      unknownFileMessage(validator, target.path, null, transfer, true),
+      `The project has no file '${target.path}'. Paths start at the package root, such as "rooms/hall.tease".`,
       target.pathSpan,
     );
     return false;
@@ -159,11 +158,13 @@ export function validateScriptReference(
     return;
   const problem = isPathGlob(path)
     ? `A glob cannot be inside script(...). To pick a random file, write ${transfer === "callFileStatement" ? "call" : "goto"} ${JSON.stringify(path)} directly.`
-    : pathProblem !== null || !validator.project.labels.has(path)
-      ? unknownFileMessage(validator, path, pathProblem, transfer, false)
-      : transfer === "gotoStatement" && validator.project.declarationsOnly.has(path)
-        ? declarationsOnlyMessage(path)
-        : null;
+    : pathProblem !== null
+      ? `'${path}' is not a package file path: ${pathProblem}.`
+      : !validator.project.labels.has(path)
+        ? `The project has no file '${path}'. Paths start at the package root, such as "rooms/hall.tease".`
+        : transfer === "gotoStatement" && validator.project.declarationsOnly.has(path)
+          ? declarationsOnlyMessage(path)
+          : null;
   if (problem !== null) {
     validator.report(semanticCode.invalidFileTarget, problem, pathArgument.span);
     return;

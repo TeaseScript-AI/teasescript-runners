@@ -1,5 +1,4 @@
 import type { Expression, Statement } from "../../../ast.js";
-import { type Diagnostic, DiagnosticSeverity } from "../../../diagnostics.js";
 import type { Answers } from "../answers.js";
 import type { CheckedDiagnostic, StaticErrorRule } from "../result.js";
 import { isStatement } from "../slice-syntax/union-reads.js";
@@ -44,15 +43,6 @@ const STATIC_FAULTS: Readonly<Record<StaticErrorRule["rule"], "parks" | "stays">
 /** The sentence a parked fault's warning adds to its error's. */
 export const PARKED_SENTENCE =
   "This code cannot run yet, so this is a warning; once it can run, it is an error.";
-
-/** An error that rule 1.11 parks, as the warning the compiler reports. */
-export function parkedOf(error: Diagnostic): Diagnostic {
-  return {
-    ...error,
-    severity: DiagnosticSeverity.Warning,
-    message: `${error.message} ${PARKED_SENTENCE}`,
-  };
-}
 
 const DECIDED = new WeakMap<CheckedDiagnostic, boolean>();
 

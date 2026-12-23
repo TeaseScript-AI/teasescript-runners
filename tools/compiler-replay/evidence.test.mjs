@@ -78,32 +78,6 @@ test("evidence queues the plan job, then the set under that plan with its owed j
       dryJobs(alone.stdout).map((args) => args[args.indexOf("--name") + 1]),
       ["checks"],
     );
-    // (each job at the level asked, a landing's; without one, at its campaign's: #7818)
-    const all = ["--owner", "o", "--campaign", "l", "--packages", folder, "--package-shards", "2"];
-    for (const [level, said] of [
-      [["--priority", "landing"], " at landing"],
-      [[], ""],
-    ]) {
-      const { stdout } = run(head, head, ...all, "--two-trees", "--dry", ...level);
-      const jobs = { plan: 1, set: 16, owed: 1, packages: 2, checks: 1 };
-      const counted = Object.entries(jobs).map(([part, n]) => `l-${part} ${n}${said}`);
-      assert.ok(stdout.includes(`dry, nothing queued: ${counted.join(", ")}\n`), stdout);
-      for (const args of dryJobs(stdout))
-        assert.deepEqual(args.slice(1, 1 + level.length), level, args.join(" "));
-    }
-    // (the packages without the checks job; refused where a test file or nothing else is asked, #7843)
-    const bare = ["--owner", "o", "--areas", "", "--no-checks", "--dry"];
-    const packaged = run(head, head, ...bare, "--packages", folder, "--package-shards", "1");
-    const [only, ...more] = dryJobs(packaged.stdout);
-    assert.deepEqual([only.includes("packages-0of1"), more], [true, []]);
-    for (const [given, why] of [
-      [[], /--no-checks without the set or a package asks for nothing/u],
-      [["--packages", folder, "--tests", "dist/a.test.js"], /--tests run in the checks job/u],
-    ]) {
-      const refused = run(head, head, ...bare, ...given);
-      assert.equal(refused.status, 2);
-      assert.match(refused.stderr, why);
-    }
     // (the set without CASES_JSON: refused before its manifest is claimed or anything queued, #3207)
     const unset = unsetCases(head, head, "--owner", "o", "--campaign", "u");
     assert.equal(unset.status, 2);
@@ -123,13 +97,9 @@ test("evidence queues the plan job, then the set under that plan with its owed j
       "2",
       "--tests",
       "dist/plan=<plan id>.test.js",
-      "--priority",
-      "landing",
     );
     assert.equal(queued.status, 0, queued.stderr);
     const [planned, batch] = calls();
-    assert.deepEqual(planned.args.slice(0, 3), ["submit", "--priority", "landing"]);
-    assert.ok(batch.lines.every((line) => line.startsWith("'--priority' 'landing' '--name' ")));
     assert.equal(planned.args[planned.args.indexOf("--campaign") + 1], "p-plan");
     assert.match(planned.args.at(-1), /tests\/families\/plan\.mjs" .* --set 16 /u);
     const planId = "11111111000000";

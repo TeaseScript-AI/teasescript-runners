@@ -15,8 +15,7 @@
 // not. A run's other fields, `scriptTimeMs` among them, are listed only. `byOutcome` (`--by-outcome`) keeps a moved
 // refusal and an error turned plan among the other differences, for a caller that compares refused cases by their
 // outcome only. Then the other differences, then `N of M cases differ, K fail`. A line is `"<case>" [<modes>]: <what>`,
-// the modes that give it joined by ` / `. The diagnostics beside a refusal on both (`shown`) are listed as an answer's
-// own and fail nothing; where one output is from before the probe gave them, they are not compared.
+// the modes that give it joined by ` / `.
 // `--compare-route --plans-kept <base> <head>` (`plansKept`) counts the case-modes the base plans that the head keeps
 // identical: a line for each it does not keep, of what moved, every difference above that a plan can show (outcome,
 // diagnostics, checks, runs, `--at`'s items; a list's entries paired whatever their order), `only in base` where the
@@ -56,7 +55,7 @@ const OUTCOME_FIELDS = new Map([
   ["refused", ["refusal"]],
   ["threw", ["error"]],
 ]);
-const LISTS = ["diagnostics", "checks", "runs", "shown"];
+const LISTS = ["diagnostics", "checks", "runs"];
 /** A run's fields whose change fails, beside one output's run alone. */
 const RUN_OUTCOME = ["status", "summary", "threw"];
 
@@ -219,10 +218,7 @@ function answerDifferences(a, b, how) {
     out.push([false, `error ${json(a.error)} → ${json(b.error)}`]);
   // (an outcome without diagnostics or checks holds none, so a changed outcome lists each one lost or added)
   const key = (d) => `${d.severity} ${d.code} ${d.at}`;
-  const beside = a.shown !== undefined && b.shown !== undefined;
-  const diagnostics = beside
-    ? pairedDiagnostics({ diagnostics: a.shown }, { diagnostics: b.shown }, shift)
-    : pairedDiagnostics(a, b, shift);
+  const diagnostics = pairedDiagnostics(a, b, shift);
   for (const d of diagnostics.lost) out.push([false, `- diagnostic ${key(d)}`]);
   for (const d of diagnostics.added) out.push([false, `+ diagnostic ${key(d)}`]);
   for (const [d, e] of diagnostics.kept) {
@@ -534,7 +530,6 @@ function readable(answer, at) {
     "items",
     ...own,
     ...(answer.outcome === "plan" ? ["runs"] : []),
-    ...(answer.outcome === "refused" ? ["shown"] : []),
   ]);
   const problems = [
     ...Object.keys(answer)

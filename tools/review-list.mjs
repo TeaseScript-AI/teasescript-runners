@@ -13,12 +13,9 @@
 // lines' direction. In a test file the base has, a line the change adds or removes outside every test (a helper, a
 // table, a loop that makes rows; a blank or comment line aside) is `changed outside tests`, credited to no test: one
 // line per file, naming its one contiguous range of the head's lines, or how many there are and the lines they span.
-// An added or changed test that a held list (`HELD_LISTS`: `tests/helpers/core-refusals.ts`, `player-refusals.ts`) names
-// at the head, by its file, alone or left out whole, is skipped while it fails, so its rows are no evidence: its item
-// says so with the issue it waits for (`listedOf`). It says "may be" where the list holds a title the test's template
-// can give, or its title under a helper's file (an entry of a file that is no test file), which may register another
-// test of that title. A line below the tests says how to see whether any other test is skipped so, before a report
-// names it as what guards something (#8348).
+// An added or changed test that `tests/helpers/core-refusals.ts` lists at the head, under its file or under the helper
+// that registers it (an entry of a file that is no test file), is skipped while it fails, so its rows are no evidence:
+// its item names the issue it waits for (`listedOf`), and a template title, each issue of the titles it can give.
 // An export is a name a changed non-test file exports at the head and not at the base. Each list
 // is numbered, for a report to answer item by item. Untracked files count as added whole; it says first how many
 // (#4394: copies of `dist` in a reviewer's worktree listed about 92,000 comments). Exit status: 0, or 2 when it cannot run.
@@ -185,9 +182,9 @@ function tests(path, text) {
 }
 
 /**
- * What a test item adds where `entries` (the held lists' at the head) list the test of `path` whose title's literal
- * pieces are `parts` (`tests`): under `path`, whole (`*`) or by its title, or under a helper's file, a template title by
- * each title its pieces can give, any text between them, as the header says; else nothing.
+ * What a test item adds where `entries` (`core-refusals.ts`' at the head) list the test of `path` whose title's
+ * literal pieces are `parts` (`tests`): under `path` or a helper's file, by its title, or a template title by each
+ * title its pieces can give, any text between them, as the header says; else nothing.
  */
 function listedOf(entries, path, parts) {
   const matches =
@@ -198,23 +195,18 @@ function listedOf(entries, path, parts) {
             `^${parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join(".*")}$`,
             "su",
           ).test(test);
-  const held = entries.filter(
-    ({ file, test }) =>
-      (file === path && test === "*") ||
-      ((file === path || !file.endsWith(".test.ts")) && matches(test)),
-  );
-  if (held.length === 0) return "";
-  const own = held.filter(
-    ({ file, test }) => file === path && (test === "*" || parts.length === 1),
-  );
-  const shown = own.length > 0 ? own : held;
-  const issues = [...new Set(shown.map(({ issue }) => issue))].sort((a, b) => a - b);
-  const waits =
-    `waits for ${issues.map((issue) => `#${issue}`).join(", ")}, ` +
-    [...new Set(shown.map(({ list }) => list.split("/").at(-1)))].join(", ");
-  return own.length > 0
-    ? ` (SKIPPED while it fails, no evidence: ${waits})`
-    : ` (may be SKIPPED, then no evidence: a title that fits it ${waits})`;
+  const issues = [
+    ...new Set(
+      entries
+        .filter(({ file, test }) => (file === path || !file.endsWith(".test.ts")) && matches(test))
+        .map(({ issue }) => issue),
+    ),
+  ].sort((a, b) => a - b);
+  if (issues.length === 0) return "";
+  const named = issues.map((issue) => `#${issue}`).join(", ");
+  return parts.length === 1
+    ? ` (listed in core-refusals.ts: waits for ${named})`
+    : ` (titles of it listed in core-refusals.ts: waiting for ${named})`;
 }
 
 /**
@@ -329,7 +321,6 @@ export function reviewList(root, base) {
     unitComments: unitItems,
     unread,
     tests: testItems,
-    held: entries.length,
     exports: exportItems,
   };
 }
@@ -371,12 +362,6 @@ function main(args) {
   ]) {
     out.push("", `## ${heading}: ${items.length}`);
     items.forEach((item, at) => out.push(`${at + 1}. ${item}`));
-    if (heading === "Changed tests" && items.length > 0 && result.held > 0)
-      out.push(
-        `${result.held} tests or whole test files ("*") are skipped while they fail. Before you name a test as what ` +
-          "guards something, see that it is none of them, by its file, or the helper's that registers it: " +
-          "rg -F tests/ITS/FILE.test.ts tests/helpers/*-refusals.ts",
-      );
     if (heading === "Changed comments" && result.unread.length > 0)
       out.push(
         `Embedded code not read (a template literal with substitutions, escapes, another tag or a syntax error): ${result.unread.join(", ")}`,

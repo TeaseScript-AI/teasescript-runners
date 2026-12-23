@@ -55,8 +55,6 @@ interface Witness {
    * span may cover the operand).
    */
   readonly elsewhere?: string;
-  /** The row admits an outside value without a word, until #5754 warns of one there. */
-  readonly outsideSilent?: true;
 }
 
 const ARGUMENT = "an argument that its built-in checks";
@@ -447,16 +445,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
     [null, "TSR058"],
   ),
-  // (V30 §13 "Type conversion", §35: the other conversions take their own kinds and text that reads as one)
-  "callExpression toBoolean.value": textConversion("toBoolean", "true", "", [[true, ["true"]]]),
-  "callExpression toDate.value": textConversion("toDate", "2026-01-01", ".toISO()"),
-  "callExpression toTime.value": textConversion("toTime", "14:30", ".toISO()"),
-  "callExpression toDateTime.value": textConversion("toDateTime", "2026-01-01T14:30", ".toISO()"),
-  "callExpression toAbsoluteDateTime.value": textConversion(
-    "toAbsoluteDateTime",
-    "2026-01-01T14:30:00Z",
-    ".toISO()",
-  ),
   // (V30 §13 "Type conversion": two or more values of one kind `min` and `max` compare; a value of another kind,
   // `null` included, stops the run, TSR059)
   "callExpression min.value": minMax("min", [[1, ["1"]]]),
@@ -801,7 +789,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     saysBeforeFault: ["v"],
   },
   "deleteStatement key": storageKey("delete (_)"),
-  "loadExpression key": storageKey("let x = load((_), default: 0)"),
   // (V30 §37, ADR 0018: a say's pacing is an exact duration, not negative; an evaluated "instant" is text, #5741)
   "sayStatement pacing": pacing('say "a", _'),
   "sayExpression pacing": pacing('let m = say("a", _)'),
@@ -1178,25 +1165,6 @@ function conversion(
   };
 }
 
-/** A conversion of `text`, which `shown` after the call says again; other text, a number and `null` stop the run. */
-function textConversion(
-  name: string,
-  text: string,
-  shown: string,
-  runs: Witness["runs"] = [],
-): Witness {
-  return {
-    ...conversion(
-      name,
-      [[text, [text]], ...runs, ["x", "TSR058"], [2, "TSR058"]],
-      [null, "TSR058"],
-    ),
-    source: `say "\${${name}(${UNSETTLED})${shown}}"\nexit\n`,
-    valid: JSON.stringify(text),
-    outsideSilent: true,
-  };
-}
-
 /**
  * A run of `plan` with `hostValue`: what it says and its fault (`CODE@start`). Where the use waits `waitsMs`, a run that
  * stops at a wait has said nothing and goes on once that time has passed, and not before.
@@ -1242,11 +1210,9 @@ test("a lifted position's unsettled value warns at the operand and plays V30's d
               `${d.severity} ${d.code}@${d.span.start.offset}:${d.span.end.offset} ${d.runCheck?.kind}: ${d.runCheck?.gate}`,
             ],
       ),
-      witness.outsideSilent
-        ? []
-        : [
-            `warning ${witness.warning ?? "TSV078"}@${at}:${at + UNSETTLED.length} ${witness.acts ? "creator can act" : "checker lacks a rule"}: ${witness.gate}`,
-          ],
+      [
+        `warning ${witness.warning ?? "TSV078"}@${at}:${at + UNSETTLED.length} ${witness.acts ? "creator can act" : "checker lacks a rule"}: ${witness.gate}`,
+      ],
       name,
     );
     const faultAt = witness.source.indexOf(witness.faultAt);
@@ -1287,7 +1253,7 @@ test("a known kind that fits beside an unsettled value lifts with it (decision 8
           ? []
           : [`${d.code}@${d.span.start.offset}:${d.span.end.offset}`],
       ),
-      witness.outsideSilent ? [] : [`${witness.warning ?? "TSV078"}@${at}:${at + operand.length}`],
+      [`${witness.warning ?? "TSV078"}@${at}:${at + operand.length}`],
       name,
     );
   }
@@ -1386,8 +1352,7 @@ test("the checker's own warning at a lifted operand stands in for TSV078, and bo
     properties: [{ name: "n", value }],
   });
   for (const [name, witness] of Object.entries(WITNESSES)) {
-    // (a row that admits an outside value without a word has no gate for the read's warning to record)
-    if (witness.unparenthesized || witness.outsideSilent) continue;
+    if (witness.unparenthesized) continue;
     const source = witness.source.replace(UNSETTLED, OPERAND);
     const result = insideSlice(() => candidate(source));
     assert.notEqual(result?.plan ?? null, null, name);

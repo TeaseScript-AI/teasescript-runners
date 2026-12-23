@@ -6,26 +6,7 @@
   "by": "player-bridge-generated-recorder (overlay.patch, write-records.mjs)",
   "overlaySha256": "06665c1fd38e379fd7638f4295d3dc1b5b2205e2a4e76260459b0f4646368d51",
   "node": "v26.13.0",
-  "job": "11240154569b74",
-  "corrected": [
-   {
-    "issue": 6016,
-    "steps": [
-     "first start 1",
-     "first reportMediaLoad 1",
-     "second restoreKept 1",
-     "second continue 1",
-     "second reportMediaLoad 1",
-     "second observeTime 1",
-     "second observeTime 2",
-     "second reportMediaLoad 2"
-    ],
-    "fields": [
-     "state.media[].playheadPass",
-     "state.media[].firstPassEndProgressMs"
-    ]
-   }
-  ]
+  "job": "11240154569b74"
  },
  "omitted": [
   "events",

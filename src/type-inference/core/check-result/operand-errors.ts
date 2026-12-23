@@ -36,12 +36,7 @@ import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
 import type { CoreCode } from "../result.js";
 import { SHOWS } from "../slice-builtins.js";
-import {
-  operandRules,
-  positionsOf,
-  type OperandRule,
-  STORAGE_KEY,
-} from "../slice-syntax/operand-rules.js";
+import { operandRules, positionsOf, type OperandRule } from "../slice-syntax/operand-rules.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
@@ -49,7 +44,7 @@ import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
  * (`ASK_POSITIONS`), an import or a tag query's list each of whose kinds fails at its position, for every value or by
  * its type (ADR 0021 rules 1.8, 1.10: `fails`), in `ARGUMENT_KIND_RULES`' sentence where it has one, and the values its
- * own rule refuses where the call shows them (`argument-values.ts`); and a storage key that fails so (V30 §25).
+ * own rule refuses where the call shows them (`argument-values.ts`).
  */
 
 /** An operand's error: its code, its sentence and its site. */
@@ -76,14 +71,10 @@ const ASK_POSITIONS: ReadonlySet<string> = new Set([
 
 const ERRORS = new WeakMap<Answers, ReadonlyMap<Expression, readonly OperandError[]>>();
 
-const STORAGE_KEY_MESSAGE = "Storage key must be a string.";
-/** V30 §25's sentence at a `load`, whose key may be a comparison meant for the loaded value. */
-const LOAD_KEY_MESSAGE = `${STORAGE_KEY_MESSAGE} To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`;
-
 /**
- * The errors of each operand of the program's calls, asks, imports, tag queries and storage commands that this module
- * gives, by the operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`,
- * the values the source shows.
+ * The errors of each operand of the program's calls, asks, imports and tag queries that this module gives, by the
+ * operand; `types`, the facts' type of each expression, asked only where an operand fails, and `shown`, the values
+ * the source shows.
  */
 export function operandErrors(
   answers: Answers,
@@ -140,16 +131,6 @@ export function operandErrors(
       const error = described(answers, index, node, position, operand, items, typed());
       if (error !== null) errors.set(operand, [{ ...error, site: index.site(operand) }]);
     }
-  }
-  for (const node of [...index.statements, ...index.loads]) {
-    const load = node.kind === "loadExpression";
-    if (!load && node.kind !== "saveStatement" && node.kind !== "deleteStatement") continue;
-    const site = index.site(node.key);
-    if (sites.erredStartingWithin(site)) continue;
-    if (fails(answers, index, "key", node.key, STORAGE_KEY) !== null)
-      errors.set(node.key, [
-        { code: "TSV038", message: load ? LOAD_KEY_MESSAGE : STORAGE_KEY_MESSAGE, site },
-      ]);
   }
   ERRORS.set(answers, (found = errors));
   return found;

@@ -9,7 +9,6 @@ import {
   noteLoads,
   pressPoint,
   reservePort,
-  setViewport,
   value,
   waitFor,
   waitForBrowser,
@@ -133,39 +132,6 @@ test("a page load is waited for past 8 s, and a page that does not load stops th
 // On the real clock: the mocked one runs no promise work between two timers due at once.
 test("a read held as long as the page's limit stops the run as a page load", async () => {
   await assert.rejects(loaded(page({ heldMs: 200 }), 200), /The page did not load within/u);
-});
-
-test("a page has the pointers of the window it loads in, and keeps them through a resize", async () => {
-  const switched = [];
-  const page = viewAfterLoads(0);
-  const cdp = noteLoads({
-    call(method, params) {
-      if (method === "Emulation.setTouchEmulationEnabled") switched.push(params.enabled);
-      return page.call(method, params);
-    },
-  });
-  const load = async (...window) => {
-    await setViewport(cdp, ...window);
-    await navigate(cdp, "x");
-    return switched.splice(0);
-  };
-  // Chromium takes the mouse from a page whose touch is switched off, also where it had none (#8149).
-  assert.deepEqual(await load(1440, 900), []);
-  await setViewport(cdp, 360, 667);
-  assert.deepEqual(switched, []);
-  assert.deepEqual(await load(360, 667, { touch: false }), []);
-  assert.deepEqual(await load(360, 667), [true]);
-  assert.deepEqual(await load(392, 745), []);
-  assert.deepEqual(await load(1440, 900), [false]);
-  // A reload is a load too.
-  await setViewport(cdp, 360, 780);
-  await cdp.call("Page.reload");
-  assert.deepEqual(switched.splice(0), [true]);
-  // The next scenario's window is a desktop's, and it asks for touch itself, as `screenEdge` does.
-  await setViewport(cdp, 1440, 900);
-  await cdp.call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  await navigate(cdp, "x");
-  assert.deepEqual(switched, [true]);
 });
 
 /**

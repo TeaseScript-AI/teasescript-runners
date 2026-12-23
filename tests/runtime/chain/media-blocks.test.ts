@@ -582,8 +582,7 @@ const ROWS: readonly (readonly [string, string, readonly Step[], string])[] = [
   [
     "media-cue-pass",
     "two passes run their start, timed and end cues each, every block reading its own handle, then the finish once",
-    // The first pass ends at 2000.25 ms, between two whole milliseconds (#5009).
-    [run, load(1, 2000), run, seen(0, [1, 0]), run, seen(4000.5, [1, 4000]), run, rest],
+    [run, load(1, 2000), run, seen(0, [1, 0]), run, seen(4000, [1, 4000]), run, rest],
     "wait loaded, start 0 seconds, one, end 2 seconds, start 0 seconds, one, media 1 finished, end 4 seconds, finish finished, exit",
   ],
   [

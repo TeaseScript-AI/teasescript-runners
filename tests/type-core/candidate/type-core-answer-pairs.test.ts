@@ -293,18 +293,14 @@ test("each entry refuses a record outside its kind's shape: a new kind, a key ou
     "a stated key outside the list",
   );
   // (a check's field that holds no check, stated and compiled alike, so that only the shape tells it)
-  const checkedAs = (field: string) => ({
+  const unchecked = {
     ...ACTUAL,
-    checks: [{ ...ACTUAL.checks[0]!, field }, ...ACTUAL.checks.slice(1)],
-  });
-  const unchecked = checkedAs("span");
+    checks: [{ ...ACTUAL.checks[0]!, field: "span" }, ...ACTUAL.checks.slice(1)],
+  };
   assert.deepEqual(compare(unchecked, negativeAnswer(unchecked)), [
     "candidate: stated check: field holds 'span', not check field",
     "candidate: check: field holds 'span', not check field",
   ]);
-  // (a literal cell's check, #4695)
-  const cell = checkedAs("cellCheck");
-  assert.deepEqual(compare(cell, negativeAnswer(cell)), []);
   // (what a stated record may leave out: a place's file in `main.tease`, the checks)
   assert.ok("refused" in REFUSED);
   const { file: _file, ...unfiled } = REFUSED;
