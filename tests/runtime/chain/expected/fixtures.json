@@ -2787,7 +2787,7 @@
 "nextEventSequence": 16,
 "currentSessionTimeMs": 10000,
 "foregroundAction": {"kind":"delay","actionId":5,"owningInstruction":6,"createdAtMs":5000,"deadlineMs":15000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":7},
-"backgroundActions": [{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"tick.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[{"kind":"beforeEnd","offsetMs":0,"functionId":2}],"finishFunctionId":null,"segment":1,"committedProgressMs":10000,"positionMs":0,"elapsedMs":10000,"passesCompleted":1,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":10000,"progressMs":10000}]}}],
+"backgroundActions": [{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"tick.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[{"kind":"beforeEnd","offsetMs":0,"functionId":2}],"finishFunctionId":null,"segment":1,"committedProgressMs":10000,"positionMs":0,"elapsedMs":10000,"passesCompleted":1,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":10000,"progressMs":10000}]}}],
 "nextActionId": 8,
 "lastSettlement": {"actionId":7,"actionKind":"delay","settlementKind":"completed","owningInstruction":12,"requestEventSequence":9,"completionEventSequence":11,"deadlineMs":6000,"completedAtMs":6000},
 "nextTimerId": 2,
@@ -2801,7 +2801,7 @@
 "currentSessionTimeMs": 15000,
 "observedSessionTimeMs": 15000,
 "foregroundAction": null,
-"backgroundActions": [{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"tick.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[{"kind":"beforeEnd","offsetMs":0,"functionId":2}],"finishFunctionId":null,"segment":1,"committedProgressMs":10000,"positionMs":0,"elapsedMs":10000,"passesCompleted":1,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":10000,"progressMs":10000},{"atMs":15000,"progressMs":15000}]}}],
+"backgroundActions": [{"kind":"media","actionId":3,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":4,"media":{"mediaId":2,"media":"audio","source":"tick.mp3","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[{"kind":"beforeEnd","offsetMs":0,"functionId":2}],"finishFunctionId":null,"segment":1,"committedProgressMs":10000,"positionMs":0,"elapsedMs":10000,"passesCompleted":1,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":10000,"progressMs":10000},{"atMs":15000,"progressMs":15000}]}}],
 "lastSettlement": {"actionId":5,"actionKind":"delay","settlementKind":"completed","owningInstruction":6,"requestEventSequence":7,"completionEventSequence":16,"deadlineMs":15000,"completedAtMs":15000},
 "status": "running"
 }},
@@ -3506,7 +3506,7 @@
 ], "changed": {
 "nextEventSequence": 20,
 "foregroundAction": {"kind":"chatPacingGate","actionId":10,"owningInstruction":15,"createdAtMs":20000,"deadlineMs":22700,"skippable":true,"requestEventSequence":19},
-"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":20000,"progressMs":20000}]}}],
+"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":20000,"progressMs":20000}]}}],
 "nextActionId": 11,
 "settledMedia": [{"mediaId":3,"source":"short.mp3","state":"finished","durationMs":10000,"volume":1,"positionMs":10000,"elapsedMs":10000},{"mediaId":1,"source":"a.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":20000},{"mediaId":2,"source":"b.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":0}],
 "status": "waiting"
