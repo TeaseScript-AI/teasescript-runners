@@ -605,4 +605,4 @@ Rejected. A wait exercises suspension, deadline persistence, restore, host obser
 - The first implementation remains narrow, but the schema reserves the accepted foreground/background separation.
 - Camera resource lifetime, media persistence, chat-output pacing, and time-integrity hooks require separate designs and
   are tracked outside this ADR. A Tease declares no capabilities: they follow from its TeaseScript
-  and its libraries ([ADR 0030](0030-capabilities-follow-from-teasescript.md), once #5969 builds it).
+  ([ADR 0030](0030-capabilities-follow-from-teasescript.md), once #5969 builds it).

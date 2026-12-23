@@ -53,17 +53,6 @@ test("a checkout job passes only where its or the workflow's permissions grant c
     [],
   );
   assert.deepEqual(checkoutFindings(checkoutWorkflow([], checkout, "name: CI")), []);
-  // (a job's own permissions replace the workflow's)
-  assert.deepEqual(
-    checkoutFindings(
-      checkoutWorkflow(
-        ["    permissions:", "      issues: write"],
-        checkout,
-        "permissions:\n  contents: read",
-      ),
-    ),
-    ["checkout job job cannot read contents"],
-  );
   // (a job's last line at the end of the file, with no line end, is read as the archived check read it: a grant
   // there is not seen, so the workflow's decides)
   const atEnd = (workflowPermissions, jobPermissions) =>

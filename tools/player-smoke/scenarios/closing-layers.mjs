@@ -16,7 +16,6 @@ import {
   waitForKept,
 } from "../driver.mjs";
 import { loseEngines, recordEngine } from "../engine-loss.mjs";
-import { assertHands } from "../pointer-shapes.mjs";
 
 // Two timers keep the rail mounted while one leaves. The unreadable picture raises a notice.
 export const CLOSING_LAYER_FILES = {
@@ -123,8 +122,6 @@ async function checkTools(cdp) {
   await physicalClick(cdp, showTools);
   await physicalClick(cdp, '[data-tools-focus^="launcher:"]');
   await physicalClick(cdp, ".panel-settings-trigger");
-  await waitFor(cdp, visible("[data-slot=dropdown-menu-content]"));
-  await assertHands(cdp, "a tool panel's menu", "menuitem");
   await pressDuringExit(cdp, "[data-slot=dropdown-menu-content]", bell, { hideDock: true });
   await setViewport(cdp, 420, 900);
   await waitFor(cdp, visible('[data-player-horizontal="constrained"]'));

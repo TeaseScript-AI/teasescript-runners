@@ -45,8 +45,6 @@ interface StepsHost {
   readonly notices: Readonly<Ref<readonly { readonly key: string; readonly message: string }[]>>;
   dismissNotice(key: string): void;
   stopUnanswered(): void;
-  /** Whether the stop dialog is open, as the shell reports it (`PlayerSessionHost.stopDialogOpened`). */
-  stopDialogOpened(open: boolean): void;
   clearScriptStorage(): Promise<boolean>;
   readonly permanentButtons: Readonly<Ref<readonly { readonly busy: boolean }[]>>;
   pressPermanentButton(buttonId: number): Promise<void>;

@@ -164,7 +164,7 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     ["let v = [(1 +, 3]", ["TSP012"], [3], ["let", "exit"]],
     ["let v = dict{[1\n}", ["TSP017"], [], ["let", "exit"]],
     ["let v = [{a [1,\n2]\n}, 3]", ["TSP005", "TSP017", "TSP001"], [2], ["let", "exit"]],
-    ["if true { let v = { a: 1) }", ["TSP017"], [1], ["if", "exit"]],
+    ["if true { let v = { a: 1) }", ["TSP017", "TSP002"], [1], ["if", "exit"]],
     ["let v = [dict{[1]]:3}, 4]", ["TSP005"], [4], ["let", "exit"]],
     [
       'let v = [showPermanentButton "A" { save f(1] as "key" }, 3]',

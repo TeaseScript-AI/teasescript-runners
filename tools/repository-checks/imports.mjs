@@ -480,7 +480,7 @@ const PROJECTS = {
 };
 
 /** Why the check cannot run: exit 2. */
-export class CannotRun extends Error {}
+class CannotRun extends Error {}
 
 /** Git's list of the code files this check reads, relative to the top folder. */
 function codeFiles() {
@@ -597,7 +597,7 @@ function readWaitingList() {
  * The waiting list, as `read` gives its text and `where` names it: each entry a cycle (`cycle`, `waits`) or a crossing
  * (`file`, `imports`, `waits`, and `pending` where an open pull request makes it), or exit 2.
  */
-export function waitingList(read = readWaitingList, where = WAITING) {
+function waitingList(read = readWaitingList, where = WAITING) {
   let entries;
   try {
     entries = JSON.parse(read());
@@ -637,7 +637,7 @@ export function waitingList(read = readWaitingList, where = WAITING) {
  * index entry naming no commit is refused), and the list there must be a regular file, present and well formed. With no
  * check there whose boundaries this file reads, `rules` is this check's own: no rule is new.
  */
-export function baseCheck(rev) {
+function baseCheck(rev) {
   const git = (...args) =>
     execFileSync("git", args, {
       encoding: "utf8",
@@ -945,7 +945,7 @@ export function judge(results, waiting) {
  * The argument list as one of the forms the check accepts: none, `--groups`, `--base REV`, or the internal `--cruise
  * root|vue`; null for any other list.
  */
-export function argumentsForm(args) {
+function argumentsForm(args) {
   if (args.length === 0) return { form: "check" };
   if (args.length === 1 && args[0] === "--groups") return { form: "check", groups: true };
   if (args.length === 2 && args[0] === "--base") return { form: "base", rev: args[1] };
