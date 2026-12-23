@@ -5,8 +5,10 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { playScript } from "../../autoplayer/play.js";
+import { LIMITS } from "../../autoplayer/world.js";
 
-// The planning document's own examples (docs/planning/AUTOPLAYER.md), each played for a set number of steps.
+// Small examples, among them the planning document's own (docs/planning/AUTOPLAYER.md), each played for a set number of
+// steps.
 
 const cache = mkdtempSync(join(tmpdir(), "autoplayer-"));
 after(() => rmSync(cache, { recursive: true }));
@@ -47,4 +49,36 @@ test("says which code it did not reach, and calls nothing unreachable that ran",
   const { unreached, contradictions } = await play("out-of-reach", 500);
   assert.deepEqual(unreached, ["main.tease:4", "main.tease:5"]);
   assert.equal(contradictions, 0);
+});
+
+test("says how much code lies behind a crash no session gets past", async () => {
+  const { findings, unreached } = await play("empty-shelf", 200);
+  assert.deepEqual(unreached, ["main.tease:5", "main.tease:6"]);
+  assert.deepEqual(
+    findings.map(({ kind, at, behind }) => [kind, at, behind > 0]),
+    [["crash", "main.tease:4", true]],
+  );
+});
+
+test("gets eleven of twelve guesses right by looking before it answers", async () => {
+  assert.equal((await play("quiz", 5_000)).percent, 100);
+});
+
+test("knows what a small random range and a key built from it leave closed", async () => {
+  const { percent, percentOfAll, contradictions } = await play("three-rooms", 300);
+  assert.deepEqual([percent, percentOfAll < 100, contradictions], [100, true, 0]);
+});
+
+test("plays the same through playOn as wait by wait, over a resumed sound and a stored file", async () => {
+  const played = async (name: string, playOn: boolean) => {
+    LIMITS.playOn = playOn;
+    const { percent, sessions, ends, findings, longestSessionHours } = await play(name, 300);
+    return { percent, sessions, ends, findings, longestSessionHours };
+  };
+  for (const name of ["resumed-tune", "stored-file"]) {
+    const through = await played(name, true);
+    assert.deepEqual(through, await played(name, false), name);
+    assert.deepEqual([through.findings, through.ends > 0], [[], true], name);
+  }
+  LIMITS.playOn = true;
 });

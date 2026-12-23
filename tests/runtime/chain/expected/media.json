@@ -113,7 +113,7 @@
 ], "changed": {
 "nextEventSequence": 20,
 "foregroundAction": {"kind":"chatPacingGate","actionId":10,"owningInstruction":15,"createdAtMs":20000,"deadlineMs":22700,"skippable":true,"requestEventSequence":19},
-"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":20000,"progressMs":20000}]}}],
+"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":20000,"progressMs":20000}]}}],
 "nextActionId": 11,
 "settledMedia": [{"mediaId":3,"source":"short.mp3","state":"finished","durationMs":10000,"volume":1,"positionMs":10000,"elapsedMs":10000},{"mediaId":1,"source":"a.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":20000},{"mediaId":2,"source":"b.mp3","state":"stopped","durationMs":10000,"volume":1,"positionMs":0,"elapsedMs":0}],
 "status": "waiting"
@@ -125,7 +125,7 @@
 "currentSessionTimeMs": 22700,
 "observedSessionTimeMs": 22700,
 "foregroundAction": null,
-"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":20000,"progressMs":20000},{"atMs":22700,"progressMs":22700}]}}],
+"backgroundActions": [{"kind":"media","actionId":7,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":10,"media":{"mediaId":4,"media":"video","source":"film.mp4","state":"running","loaded":true,"durationMs":10000,"startAtMs":0,"endAtMs":null,"volume":1,"repeat":{"kind":"indefinite"},"cues":[],"finishFunctionId":null,"segment":1,"committedProgressMs":20000,"positionMs":0,"elapsedMs":20000,"passesCompleted":2,"segmentPositionMs":0,"segmentPasses":0,"segmentElapsedMs":0,"startCuesPending":false,"points":[{"atMs":0,"progressMs":0},{"atMs":20000,"progressMs":20000},{"atMs":22700,"progressMs":22700}]}}],
 "lastSettlement": {"actionId":10,"actionKind":"chatPacingGate","settlementKind":"completed","owningInstruction":15,"requestEventSequence":19,"completionEventSequence":20,"deadlineMs":22700,"completedAtMs":22700},
 "status": "running"
 }},

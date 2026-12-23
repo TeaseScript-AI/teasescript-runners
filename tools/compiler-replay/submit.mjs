@@ -50,6 +50,9 @@
 // a record; with `--computed` such a head is refused too.
 // `--baseline --computed`, the daily full run, compares the base's full store with the head's (`submitComputed`,
 // `run.mjs --computed`): no head seed, no seconds to estimate, and only the set computes.
+// `--github`, a landing's (`landing-submit`), asks `sx-fill landing` with the head seed's job to have the head's capped
+// store made on GitHub's runners (`onGitHub`). Where it says yes, the area jobs are such comparisons, capped, each
+// waiting for the head's store; where it says no, they run here as without the option. The set runs here either way.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -332,7 +335,12 @@ export function submissions(
       "--shards",
       String(kept),
       ...(baseline
-        ? ["--needs-baseline", base, ...(capped ? ["--capped"] : [])]
+        ? // (a landing's comparison waits for the head's store, still being made; the base's was complete before that)
+          [
+            "--needs-baseline",
+            capped && computed !== undefined ? head : base,
+            ...(capped ? ["--capped"] : []),
+          ]
         : ["--commit", `base=${base}`]),
       ...(stores ? ["--in-result", `seed=${stored.seed}`] : []),
       ...planned,
@@ -714,6 +722,16 @@ export async function submit({ positional: [given, head], options }) {
       "submit",
       "--computed compares two full stores and runs no area: give --baseline, not --store, --capped, --fill or --costs",
     );
+  if (options.github && !(options.store && options.capped))
+    throw usage(
+      "submit",
+      "--github has a landing's capped store made on GitHub: give --baseline --store --capped",
+    );
+  if (options.github && options.fill)
+    throw usage(
+      "submit",
+      "--github compares with the base's store, complete already: drop --fill, or --github",
+    );
   const prefix = options.campaign ?? `replay-${head.slice(0, 9)}`;
   const cases = casesFile();
   const apart = areasApart(ROOT, head);
@@ -830,7 +848,7 @@ function queuePlan(base, head, settings, options, dry) {
  * `sx-job submit`'s level: `--priority`'s, else `landing` for `--store`, else `background` for the set of `--computed`,
  * whose areas take seconds, else none given (the campaign's).
  */
-function levelOf(options, isSet = false) {
+export function levelOf(options, isSet = false) {
   const own = options.computed && isSet ? "background" : undefined;
   const level = options.priority ?? (options.store === true ? "landing" : own);
   return level === undefined ? [] : ["--priority", level];
@@ -1030,6 +1048,7 @@ async function submitStored(
     prefix,
     baseline: true,
     baseSrc,
+    computed: options.github ? onGitHub(seed, baseSrc, head, options.dry) : undefined,
     stored: { seed, shards, kept },
     cases,
     full: !capped,
@@ -1038,4 +1057,29 @@ async function submitStored(
   const plan = queuePlan(base, head, settings, options, dry);
   const jobs = submissions(base, head, { ...settings, plan });
   queueAll(jobs, sized, options, prefix, { records, dry });
+}
+/**
+ * `--github`: asks `sx-fill landing` with the head seed's job for the head's capped store from GitHub's runners. The
+ * store's name, which the area jobs then compare, or undefined where they run here; it prints which, and why.
+ */
+function onGitHub(seed, baseSrc, head, dry) {
+  let why = staleList(head);
+  const computed = why === undefined ? baselineNameOf(head) : undefined;
+  if (computed === baseSrc) why = "a worker holds one store of the two, which share a folder";
+  // (a full store holds runs that a capped comparison leaves out, and `run.mjs` refuses it there)
+  if (why === undefined && storeOf(head, true).kind === "full")
+    why = "the head has a full store already, which a capped comparison does not read";
+  if (why === undefined && !dry) {
+    const asked = sxFill(process.env, ["landing", seed]);
+    if (asked.status !== 0) why = asked.said;
+    else process.stdout.write(`${asked.said}\n`);
+  }
+  process.stdout.write(
+    why !== undefined
+      ? `areas: run on our workers: ${why}\n`
+      : dry
+        ? "areas: asked of GitHub without --dry (sx-fill landing); below, as they run here where it refuses\n"
+        : `areas: the head's store ${computed} from GitHub, compared with the base's ${baseSrc}\n`,
+  );
+  return why === undefined && !dry ? computed : undefined;
 }

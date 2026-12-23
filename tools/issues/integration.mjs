@@ -146,8 +146,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
           it grows over 2,000 lines, whether that commit keeps main's baseline key (tools/same-code.mjs --baseline
-          from main's tip; a key that moves fails the item, naming its files, unless a landing replay LIST names as
-          "replayed" stands for that commit or one above it), whether the landing replay on "replayed" stands for it
+          from main's tip; a key that moves fails the item, naming its files, unless they differ in spacing and plain
+          comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
+          one above it), whether the landing replay on "replayed" stands for it
           (tools/same-code.mjs --baseline, run each time on the commit built from main's tip then; a replay to run
           again fails the item), where the commit changes a row of tools/player-pictures/approved/, a comment or
           review on its pull request with a line "Screens: small, pairs after landing at <head>", the
@@ -229,8 +230,12 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
             to the merge lists a file) and sx-fill baseline-status --capped calls the new main's baseline incomplete
             (a capped store of that key counts, as a capped landing replay's adopted one or a carried one):
             sx-fill adopt --campaign ADOPT (SX_FILL, default sx-fill), its start and end printed; left without
-            "adopt"; an adoption after which baseline-status still calls it incomplete (an adopt whose tree build ran
-            out of time, say) failed, and the last line names the landed main and that command;
+            "adopt"; where the key's files differ in spacing and plain comments only, sx-fill carry of main's store
+            from that parent instead, with or without "adopt". An adoption that stored the replay under the key of a
+            commit LIST names as "replayed", which differs from the merge's in spacing and plain comments only, is
+            carried over from there. One after which baseline-status still calls it
+            incomplete (an adopt whose tree build ran out of time, say) failed, and the last line names the landed
+            main and that command;
           - each change's branch and the integration branch deleted on the forge: each only at the landed head, a
             change's branch only while its refs/pull/N/head still holds that head, and none while an open pull
             request is based on the branch; each deletion logged in LANDING_LOG_DIR
@@ -248,8 +253,8 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
 --fill-after
           assemble (but --local) and land refuse a landing that moves main's baseline key while no job of LIST's
           "adopt" campaign holds or will write a head store (cleanup cannot adopt one, and the landed baseline may
-          need a full fill after the merge, #5958; check only names it); this lands it anyway, where a fill is
-          intended.
+          need a full fill after the merge, #5958; check only names it), unless only spacing and plain comments move
+          it; this lands it anyway, where a fill is intended.
 
 Git runs in the current repository: it fetches and writes objects, never the checkout or a branch; a merge reads
 the attributes (.gitattributes) of the tree merged into, not the checkout's. On a refusal
@@ -1814,7 +1819,7 @@ async function check(ctx, list, changes) {
     );
   // (cleanup's key: the merge's tree is the tip's, which build gives only for the whole list)
   const landedKey = built.tip === undefined ? undefined : compare(main, built.tip);
-  const moves = landedKey !== undefined && landedKey.error === undefined && !keepsKey(landedKey);
+  const moves = landedKey !== undefined && landedKey.error === undefined && movesCode(landedKey);
   if (landedKey === undefined) out("adoption: not judged: LIST does not build (above)");
   else if (landedKey.error !== undefined)
     out("adoption: not judged: the baseline key could not be compared (above)");
@@ -1826,6 +1831,11 @@ async function check(ctx, list, changes) {
         : `adoption: the landing moves main's baseline key; where the landed baseline is incomplete, cleanup runs ` +
             `sx-fill adopt --campaign ${list.adopt}`,
     );
+  else if (!keepsKey(landedKey))
+    out(
+      "adoption: none: the landing moves main's baseline key in spacing and plain comments only; cleanup carries " +
+        "main's stored baseline over (sx-fill carry)",
+    );
   // (the head stores matter only to an adoption: a landing that keeps the key has none to fill or adopt, #5240)
   if (list.adopt !== undefined && moves) {
     const stores = headStores(ctx.env, list.adopt);
@@ -1835,10 +1845,12 @@ async function check(ctx, list, changes) {
     else if (stores.held === 0 && stores.coming > 0) out(`head stores: none yet; ${coming}`);
     else if (stores.held === 0)
       out(
-        "no head store: the baseline will be filled, not adopted " +
-          (stores.jobs === 0
-            ? `(no job matches ${list.adopt})`
-            : `(none of ${jobs} holds out/head-store/)`),
+        storedReplay(ctx, list, built.tip)
+          ? "head stores: none to adopt: the replayed head's store is complete"
+          : "no head store: the baseline will be filled, not adopted " +
+              (stores.jobs === 0
+                ? `(no job matches ${list.adopt})`
+                : `(none of ${jobs} holds out/head-store/)`),
       );
     else out(`head stores: ${stores.held} of ${jobs}${stores.coming > 0 ? `; ${coming}` : ""}`);
   }
@@ -1918,16 +1930,37 @@ function baselineComparison(ctx) {
 const keepsKey = (compared) => compared.lines.length === 1;
 
 /**
+ * Whether a `compare` that ran lists a file with more than spacing and plain comments changed. Two keys that differ
+ * without one hold the same code: no replay is due, and `sx-fill carry` keeps the one's store for the other (#8119).
+ */
+const movesCode = (compared) => compared.status !== 0;
+
+/**
+ * Whether the store of the head LIST's landing replay ran on is complete already, and of the code of `tip`'s baseline
+ * key: made on GitHub for the replay (`compiler-replay submit --github`), which leaves no job a head store to adopt.
+ * Where spacing and plain comments part the two keys, cleanup carries the store over.
+ */
+function storedReplay(ctx, list, tip) {
+  const replayed = list.changes.at(-1)?.replayed;
+  if (replayed === undefined) return false;
+  const key = baselineComparison(ctx)(replayed, tip);
+  if (key.error !== undefined || movesCode(key)) return false;
+  return sxFill(ctx.env, ["baseline-status", replayed, "--capped"]).status === 0;
+}
+
+/**
  * The refusal of a landing from `main` to `tip` that moves main's baseline key while no job of LIST's "adopt" campaign
- * holds or will write a head store: cleanup cannot adopt one, and a full fill may follow the merge (#5958). None with
- * `--fill-after`, with no campaign named, or where the key or the queue cannot be read (check names those).
+ * holds or will write a head store: cleanup cannot adopt one, and a full fill may follow the merge (#5958). None where
+ * only spacing and plain comments move it, with `--fill-after`, with no campaign named, where the replayed head's store
+ * is there already (`storedReplay`), or where the key or the queue cannot be read (check names those).
  */
 function unadoptable(ctx, list, main, tip) {
   if (ctx.fillAfter || list.adopt === undefined) return undefined;
   const key = baselineComparison(ctx)(main, tip);
-  if (key.error !== undefined || keepsKey(key)) return undefined;
+  if (key.error !== undefined || !movesCode(key)) return undefined;
   const stores = headStores(ctx.env, list.adopt);
   if (stores.error !== undefined || stores.held > 0 || stores.coming > 0) return undefined;
+  if (storedReplay(ctx, list, tip)) return undefined;
   return (
     `the landing moves main's baseline key and no job of ${list.adopt} holds or will write a head store: cleanup ` +
     "cannot adopt one, and the landed baseline may need a full fill after the merge. Run the landing replay first " +
@@ -1937,14 +1970,24 @@ function unadoptable(ctx, list, main, tip) {
 
 /**
  * `{ lines, failed }`: whether the landing commit `landing[0].sha` keeps the baseline key of `main`, by `compare` (no
- * file of the key differs). A key that moves fails unless the landing replay on one of `replays` stands for that
- * commit or one above it in `landing`, `{ sha, key }` in order: main's tip after the landing holds the change.
+ * file of the key differs). A key that moves fails unless only spacing and plain comments move it, or the landing
+ * replay on one of `replays` stands for that commit or one above it in `landing`, `{ sha, key }` in order: main's tip
+ * after the landing holds the change.
  */
 function keyKept(compare, main, landing, replays) {
   const moved = compare(main, landing[0].sha);
   if (moved.error !== undefined)
     return { lines: [`baseline key: could not compare with main's: ${moved.error}`], failed: true };
   if (keepsKey(moved)) return { lines: ["baseline key: main's"], failed: false };
+  if (!movesCode(moved)) {
+    const files = count(moved.lines.length - 1, "file");
+    return {
+      lines: [
+        `baseline key: moves from main's in spacing and plain comments only (${files}): no landing replay is due`,
+      ],
+      failed: false,
+    };
+  }
   for (const [at, { sha, key }] of landing.entries())
     for (const replayed of replays)
       if (compare(replayed, sha).status === 0) {
@@ -2207,7 +2250,8 @@ async function cleanup(ctx, list, changes) {
       });
   }
 
-  const key = baselineComparison(ctx)(parent, merge);
+  const compare = baselineComparison(ctx);
+  const key = compare(parent, merge);
   if (key.error !== undefined)
     say(
       "failed",
@@ -2215,7 +2259,10 @@ async function cleanup(ctx, list, changes) {
     );
   else if (keepsKey(key)) say("already", "the landing keeps main's baseline key: nothing to adopt");
   else {
-    const what = `the landing moves main's baseline key (${count(key.lines.length - 1, "file")})`;
+    const carries = !movesCode(key);
+    const what =
+      `the landing moves main's baseline key (${count(key.lines.length - 1, "file")}` +
+      `${carries ? ", in spacing and plain comments only" : ""})`;
     // (--capped: after a capped landing replay main has its capped store only, #5857)
     const status = sxFill(ctx.env, ["baseline-status", merge, "--capped"]);
     const capped = (read) => (/capped at 256/u.test(read.said) ? ", capped at 256" : "");
@@ -2223,36 +2270,64 @@ async function cleanup(ctx, list, changes) {
       say("already", `${what}; the baseline of ${short(merge)} is complete${capped(status)}`);
     else if (status.status !== 1)
       say("failed", `${what}; sx-fill baseline-status ${merge} --capped: ${status.said}`);
-    else if (list.adopt === undefined)
+    else if (list.adopt === undefined && !carries)
       say(
         "left",
         `${what}, and LIST names no "adopt" campaign: sx-fill adopt --campaign '<the landing replay's>'`,
       );
     else {
-      const adopt = [ctx.env.SX_FILL || "sx-fill", "adopt", "--campaign", list.adopt]
-        .map(quote)
-        .join(" ");
-      ctx.out.write(`adoption: ${adopt} starts at ${new Date().toISOString()}\n`);
-      const adopted = sxFill(ctx.env, ["adopt", "--campaign", list.adopt]);
-      ctx.out.write(
-        `adoption: ended at ${new Date().toISOString()}, exit ${adopted.status}:\n    ${adopted.said}\n`,
-      );
-      const after = sxFill(ctx.env, ["baseline-status", merge, "--capped"]);
+      // runs sx-fill with `words`, its start and end printed; its command and the landed baseline's status after it
+      const store = (name, words) => {
+        const command = [ctx.env.SX_FILL || "sx-fill", ...words].map(quote).join(" ");
+        ctx.out.write(`${name}: ${command} starts at ${new Date().toISOString()}\n`);
+        const ran = sxFill(ctx.env, words);
+        ctx.out.write(
+          `${name}: ended at ${new Date().toISOString()}, exit ${ran.status}:\n    ${ran.said}\n`,
+        );
+        return { command, after: sxFill(ctx.env, ["baseline-status", merge, "--capped"]) };
+      };
+      // (the store of the main it landed on holds the same code's results: under its new key it needs no fill, #8119)
+      let [name, done] = carries ? ["carry", "carried over"] : ["adoption", "adopted"];
+      let { command, after } = carries
+        ? store(name, ["carry", parent, merge])
+        : store(name, ["adopt", "--campaign", list.adopt]);
+      // (an adoption stores a replay under the key of the commit it ran on, which comments alone can part from the
+      // merge's: at #7976's landing the same adoption was advised again, and could not help)
+      const replays =
+        carries || after.status !== 1
+          ? []
+          : [...new Set(changes.map((change) => change.replayed))].filter(Boolean);
+      for (const sha of replays)
+        if (!present(ctx, sha))
+          ctx.spawn(["fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, sha]);
+      const lost = replays.filter((sha) => !present(ctx, sha));
+      // (each in turn, also after a failed adoption: it may have stored one replay of several, or an earlier run did)
+      for (const sha of replays) {
+        const moved = lost.includes(sha) ? { error: "not here" } : compare(sha, merge);
+        if (after.status !== 1 || moved.error !== undefined || movesCode(moved) || keepsKey(moved))
+          continue;
+        const carried = store("carry", ["carry", sha, merge]);
+        [name, done] = ["adoption and carry", `carried over from the replayed ${short(sha)}`];
+        [command, after] = [`${command}; ${carried.command}`, carried.after];
+      }
       if (after.status === 0)
         say(
           "done",
-          `${what}; adopted: the baseline of ${short(merge)} is complete${capped(after)}`,
+          `${what}; ${done}: the baseline of ${short(merge)} is complete${capped(after)}`,
         );
       else if (after.status === 1) {
-        absent = `; no complete baseline of the landed main ${merge}: run ${adopt}`;
+        absent = `; no complete baseline of the landed main ${merge}: run ${command}`;
         say(
           "failed",
-          `${what}; the adoption left the baseline of ${short(merge)} incomplete: ${after.said}`,
+          `${what}; the ${name} left the baseline of ${short(merge)} incomplete: ${after.said}` +
+            (lost.length === 0
+              ? ""
+              : `; the replayed ${lost.map(short).join(", ")} is not here: whether its store carries over is not judged`),
         );
       } else
         say(
           "failed",
-          `${what}; after the adoption, sx-fill baseline-status ${merge} --capped: ${after.said}`,
+          `${what}; after the ${name}, sx-fill baseline-status ${merge} --capped: ${after.said}`,
         );
     }
   }

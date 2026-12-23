@@ -49,8 +49,9 @@
 // in the baseline of its `src/` tree (`baselines.mjs`), whose area folder `--baseline` then reads, only where the area
 // is complete under the rule status shares (`storedRuns`); it is refused as status refuses it otherwise (exit 1 or 2).
 // `--computed` compares two finished stores and runs no source: each reply is the head's stored line (`replyOf`), from
-// the area folder of its own full store, which is refused, with its reason, where it is missing, incomplete, capped, of
-// another tree or without a run of a source this shard holds. The header and the total name both stores (`computed`).
+// the area folder of its own store, a capped one with `--capped` and a full one without, which is refused, with its
+// reason, where it is missing, incomplete, of the other kind, of another tree or without a run of a source this shard
+// holds. The header and the total name both stores (`computed`).
 // What no store keeps is absent there: milliseconds, peaks (`nearCap`), a stops run's places, which run a crash cut, the
 // work of a run the safety net ended, and a source's first run where it ran again (`retried` is 0, whatever the store's
 // own run counted).
@@ -92,7 +93,7 @@ import {
   sourceFault,
   storedRuns,
 } from "./baselines.mjs";
-import { comparedOf, headerOf, identityOf } from "./baseline-key.mjs";
+import { comparedOf, headerOf, identityOf, storedName } from "./baseline-key.mjs";
 import { ledgerOf, oracles, OVER, OVER_EXIT } from "./run-child.mjs";
 import { fakeClock } from "./run-clock.mjs";
 import { capabilitiesOf, isNearCap } from "./run-contract.mjs";
@@ -827,8 +828,13 @@ function heapLimitWith(memory) {
       refused(`${computed} holds runs of another ${inputsApart(own, held)} than ${roots[0]}'s`);
     if (held === headerOf(storedIdentity))
       refused(`${computed} and ${baseline} are one store: there is nothing to compare`);
-    if (runs.cap !== null || capped !== null)
-      refused(`--computed compares two full stores: ${computed} is capped, or this run is`);
+    // (a full store's line holds runs a capped run leaves to the daily comparison, #7282, which would stay uncompared)
+    if (runs.cap !== capped) {
+      const [is, asked] = [runs.cap, capped].map((cap) => (cap === null ? "full" : "capped"));
+      refused(
+        `--computed reads a head's store of the sizes this run asks: ${computed} is ${is}, this run ${asked}`,
+      );
+    }
     if (runs.units !== storedUnits || runs.memory !== storedMemory)
       refused(`${computed} and ${baseline} are stored at other units or heaps`);
     for (const line of runs.lines) {
@@ -866,7 +872,7 @@ function heapLimitWith(memory) {
         base:
           baseline === undefined
             ? comparedOf(path.resolve(roots[0]))
-            : { stored: storedIdentity.src },
+            : { stored: storedName(storedIdentity) },
         head: comparedOf(path.resolve(roots.at(-1))),
       },
       items !== undefined

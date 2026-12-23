@@ -11,7 +11,11 @@ import {
 } from "../../src/list-methods.js";
 import { methodEffects } from "../../src/plan/effect-facts.js";
 import { TEXT_METHODS, type TextMethod } from "../../src/text-operations.js";
-import { declaredResult, methodCategory } from "../../src/type-inference/core/method-categories.js";
+import {
+  declaredMethod,
+  declaredResult,
+  methodCategory,
+} from "../../src/type-inference/core/method-categories.js";
 
 /*
  * The coarse core reads what a built-in method does from its category (`method-categories.ts`): what it does to its
@@ -27,6 +31,17 @@ const DICTS: readonly DictMethod[] = Object.values(DICT_METHODS);
 
 /** The methods whose additions the graph already holds as stores into the receiver's elements (`collector.ts`). */
 const STORED = new Set(["add", "addAll"]);
+
+/**
+ * The methods without a category, by receiver kind, whose result the core reads elsewhere: an addition is a store into
+ * the receiver, `get` reads an element or a value, and a set operation gives its receiver's own kind (`same`).
+ */
+const RESULT_ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
+  list: ["add", "addAll", "difference", "get", "intersection", "union"],
+  dict: ["get"],
+  // (the captured groups are the runtime's; every other text method's result is its contract's, `declaredMethod`)
+  text: ["capture"],
+};
 
 const DECLARED: Readonly<Record<string, string>> = {
   null: "null",
@@ -54,11 +69,16 @@ test("every method that changes its receiver's elements has its effect in the co
 
 test("a method's category gives what the contract of each receiver kind that has it declares", () => {
   const wrong: string[] = [];
+  const without: Record<string, string[]> = { list: [], dict: [], text: [] };
   // a declared result, a removal's (a dict's removed value, a list's element or `null`), a copy's kind (and whether it
   // may hold none: one that takes a count)
   const check = (owner: string, name: string, result: string, counts = false): void => {
     const gives = methodCategory(name)?.gives;
-    if (gives === undefined) return;
+    if (gives === undefined) {
+      if (owner !== "text" || declaredMethod("string", name) === undefined)
+        without[owner]!.push(name);
+      return;
+    }
     const given =
       gives.kind === "declared"
         ? declaredResult(name, gives.kinds, owner === "text" ? "string" : owner).join("|")
@@ -81,6 +101,9 @@ test("a method's category gives what the contract of each receiver kind that has
   for (const method of TEXTS) check("text", method.name, method.result);
   for (const method of DICTS) check("dict", method.name, method.result);
   assert.deepEqual(wrong, []);
+  // a method with neither a category nor a place on the list was forgotten
+  for (const names of Object.values(without)) names.sort();
+  assert.deepEqual(without, RESULT_ELSEWHERE);
 });
 
 /**

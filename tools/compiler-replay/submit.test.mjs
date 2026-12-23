@@ -390,10 +390,10 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
   }
 });
 
-test("submit --baseline --computed compares the base's full store with the head's: no head seed, each area job reading both and storing nothing, the set alone at background; a store that is not full, or an option that stores or caps, is refused before it queues anything; rerun-shard reads both stores again", () => {
+test("submit --baseline --computed compares the base's full store with the head's: no head seed, each area job reading both and storing nothing, the set alone at background; a store that is not full, or an option that stores or caps, is refused before it queues anything; rerun-shard reads both stores again; a landing's --github does so with the capped store that sx-fill landing takes on, else runs its areas", () => {
   const bin = mkdtempSync(join(tmpdir(), "compiler-replay-computed-"));
   try {
-    standInQueue(bin);
+    const calls = standInQueue(bin);
     const head = headCommit();
     // (a base of other listed inputs, whatever this checkout's history holds)
     const git = (args, input) =>
@@ -410,16 +410,19 @@ test("submit --baseline --computed compares the base's full store with the head'
     // (as sx-fill baseline-status: 0 where the commit's full store is complete, here every commit's but NONE's)
     writeFileSync(
       join(bin, "sx-fill"),
-      '#!/bin/sh\n[ "$2" != "$NONE" ] && [ $# = 2 ] && exit 0\necho "complete, capped at 256"; exit 1\n',
+      '#!/bin/sh\nif [ "$1" = landing ]; then echo "landing $2: $LANDING"; exit "$LANDING"; fi\n' +
+        '[ "$2" != "$NONE" ] && [ $# = 2 ] && exit 0\necho "complete, capped at 256"; exit 1\n',
     );
     chmodSync(join(bin, "sx-fill"), 0o755);
-    const step = (none, ...args) =>
+    const step = (none, ...args) => stepAs(0, none, ...args);
+    const stepAs = (landing, none, ...args) =>
       spawnSync(process.execPath, [tool, ...args, "--owner", "o"], {
         encoding: "utf8",
         env: {
           ...process.env,
           CASES_JSON: CASES_FILE,
           HOME: bin,
+          LANDING: String(landing),
           NONE: none,
           PATH: `${bin}:${process.env.PATH}`,
           SX_FILL: join(bin, "sx-fill"),
@@ -498,6 +501,67 @@ test("submit --baseline --computed compares the base's full store with the head'
     const rerun = step("", "rerun-shard", "c", base, head, jobId("a", 5), "--baseline", "--dry");
     assert.equal(rerun.status, 0, rerun.stderr);
     assert.equal(JSON.parse(rerun.stdout).at(-2), `: replaces ${jobId("a", 5)}; ${script}`);
+    // (a landing's: the seed queued first, whose job sx-fill is asked with)
+    const landing = (exit, unstored = head) => {
+      rmSync(join(bin, "calls.jsonl"), { force: true });
+      const capped = ["--baseline", "--store", "--capped", "--github"];
+      const run = stepAs(exit, unstored, "submit", base, head, "--campaign", "l", ...capped);
+      assert.equal(run.status, 0, run.stderr);
+      const [seed, , batch] = calls();
+      assert.ok(seed.args.includes("l-head-seed"), seed.args.join(" "));
+      assert.ok(batch.lines.every((line) => line.startsWith("'--priority' 'landing' ")));
+      return { run, areas: batch.lines.filter((line) => line.includes("'l-areas'")) };
+    };
+    const there = landing(0);
+    assert.match(there.run.stdout, /^landing 11111111111111: 0$/mu);
+    assert.match(
+      there.run.stdout,
+      new RegExp(`^areas: the head's store ${headSrc} from GitHub`, "mu"),
+    );
+    const here = landing(3);
+    assert.match(here.run.stdout, /^areas: run on our workers: landing 11111111111111: 3$/mu);
+    assert.equal(there.areas.length, here.areas.length);
+    // (a head with a full store, which the capped comparison would refuse: not asked, its areas run here)
+    const full = landing(0, "");
+    assert.match(
+      full.run.stdout,
+      /^areas: run on our workers: the head has a full store already/mu,
+    );
+    assert.doesNotMatch(full.run.stdout, /landing 11111111111111/u);
+    assert.deepEqual(full.areas, here.areas);
+    for (const line of there.areas) {
+      assert.ok(line.includes(`'--needs-baseline' '${head}' '--capped'`), line);
+      assert.ok(
+        line.includes(`--computed "$HOME/work/baselines/${headSrc}/`) &&
+          line.includes(" --capped "),
+      );
+      assert.doesNotMatch(line, /head-store|seed=/u);
+    }
+    for (const line of here.areas) {
+      assert.ok(line.includes(`'--needs-baseline' '${base}' '--capped'`), line);
+      assert.ok(line.includes('--store "$SX_OUT/head-store"') && !line.includes("--computed"));
+    }
+    // (its lost shard of copies too, whose count it writes out: the same script again)
+    const copies = there.areas.find((line) => line.includes("'copies-3of64'"));
+    const command = /'-c' '(.*)'$/u.exec(copies)[1].replaceAll("'\\''", "'");
+    write(join(bin, "jobs", "results", "o", "l-areas", jobId("b", 5), "meta.json"), [
+      ran("copies-3of64", {
+        ...killed,
+        commits: { head },
+        in_result: { plan: "11111111111111" },
+        command: ["bash", "-c", command],
+      }),
+    ]);
+    const again = step("", "rerun-shard", "l", base, head, jobId("b", 5), "--baseline", "--dry");
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(JSON.parse(again.stdout).at(-2), `: replaces ${jobId("b", 5)}; ${command}`);
+    const alone = step("", "submit", base, head, "--baseline", "--store", "--github");
+    assert.equal(alone.status, 2);
+    assert.match(alone.stderr, /--github has a landing's capped store made on GitHub/u);
+    const filling = ["--baseline", "--store", "--capped", "--github", "--fill"];
+    const filled = step("", "submit", base, head, ...filling);
+    assert.equal(filled.status, 2);
+    assert.match(filled.stderr, /--github compares with the base's store, complete already/u);
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }

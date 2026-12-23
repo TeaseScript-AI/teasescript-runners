@@ -31,7 +31,7 @@ if which == "Text to password" {
 } else if which == "Long answer" {
     let side = askChoice "Left", "Right"
     say "The path goes on past the hill and along the river.", instant
-    let word = askText "Your word?"
+    let word = askText "Your word?", hint: "The way you would walk there from the station, in your own words"
     let secret = askPassword "Secret?"
 } else if which == "Prefilled" {
     let side = askChoice "Left", "Right"

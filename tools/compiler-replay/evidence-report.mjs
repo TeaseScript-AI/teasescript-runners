@@ -15,7 +15,9 @@
 // It says what the run covered (the set or not, and no area; each part's owed and listed counts; the package folders,
 // the bound and how many packages reached it; what was not run), then, per part: each tree's count of sources by class;
 // the moves, each cell by mode and role with both observations; the malformed cells; the differences, each cell's part
-// apart (`apartAt`: a result part before a work part), those in a work part alone apart; the sources that threw alike,
+// apart (`apartAt`: a result part before a work part), those in the questions asked alone and those in a work part alone
+// apart, and the count of the differing cells by every field they differ in, the questions and the units with whether
+// the head has fewer or more (#7843); the sources that threw alike,
 // by place; the research-route exclusions (a slice refusal, a limit
 // refusal or a throw alike), each listed; the sources with no analysis, refused or stopped on both trees; the heaviest
 // share of the limit per tree, with every source above half of it, each against the allowance the code gives it and the
@@ -27,9 +29,26 @@
 // on whole evidence, a cell moved or differs in a result (a part not of `WORK`), a check failed, a part completed
 // nothing on both trees, or a part asked was not read; else 0, the verdict `equal but for work` where a cell differs in
 // its work alone (`WORK`), naming the research-route payloads it excludes where any are, or, for a run that asked
-// neither the set nor a package, that it compared nothing. The verdict is the first line: `not whole`, `apart` with
-// what is apart, `equal but for work` or `equal`. Discovered differences are listed whatever the status, those in work
-// alone as `work differs: …`.
+// neither the set nor a package, that it compared nothing. The verdict is the first line:
+//   not whole            a part asked did not run whole; what differs in the rest is listed below, and is not all
+//   apart                a source moved, or a plan, check, diagnostic or another result differs, or a check failed
+//   apart in the questions asked alone   every plan, check, diagnostic and other result is equal, and the compile asked
+//                        its answers other questions: fewer, where a change works something out once; the trace and the
+//                        units that follow from them are not judged apart. Still 1: the questions are compared
+//   equal but for work   the same, the questions equal too, the charge trace or the ledger's counters not
+//   equal                nothing compared differs
+// each with what the run did not cover: the checks where `--no-checks` left them out, and `PACKAGES_LACK` where it asked
+// for packages. Discovered differences are listed whatever the status, those in the questions alone as `questions alone: …` and
+// those in work alone as `work differs: …`.
+//
+// What the packages prove (#7905): `packages.mjs` compiles each through the core's research route,
+// `coreOutcome(request, "past")` (`src/type-inference/core/backend.ts`), so they show that the analysis stands, and the
+// plan and diagnostics that route makes of it. It passes the syntax screen; in `outcomeOf`, the gates of a key's
+// declarations, reads of a written union, answers outside the slice, tests that never match, unproved stores of outside
+// data, copy cycles and literal cells, each a refusal or a warning; and `perCallOutcome`, the store checks and errors of
+// single calls, so it can plan where a creator's compile gives an error. The check at publication (`coreCheckResult`)
+// does run and can refuse. The set compiles as a creator's compile does and shows all of these, over its own sources;
+// `tools/refusal-count.mjs` gives each package's real outcome.
 import {
   CLASS,
   CLASSES,
@@ -48,6 +67,9 @@ export const FIXED_LIMIT = 30_000_000;
 /** How many gaps of one kind in one shard the report names before it counts the rest. */
 const GAPS = 5;
 const TREES = ["base", "head"];
+/** What no comparison of the packages covers (the header's last paragraph): each verdict over packages includes it. */
+export const PACKAGES_LACK =
+  "the packages compare the research route alone, not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can change a plan";
 /** Each part's role in the pair table. */
 const ROLE = { set: "set", packages: "analysis" };
 
@@ -94,6 +116,7 @@ const sourceOf = (row, role) => ({
       base: observe(m.facts[0]),
       head: observe(m.facts[1]),
       apart: m.apart,
+      fields: m.fields,
       ...(m.route === undefined
         ? {}
         : {
@@ -101,6 +124,7 @@ const sourceOf = (row, role) => ({
               base: observe(m.route.facts[0]),
               head: observe(m.route.facts[1]),
               apart: m.route.apart,
+              fields: m.route.fields,
             },
           }),
     })),
@@ -199,12 +223,16 @@ export function assembled(owed, shards, role, inputs = undefined, names = {}, sh
 const at = (c) => `${c.mode}${c.role === "route" ? " route" : ""}`;
 const pair = (c) => `${observationText(c.observed[0])} → ${observationText(c.observed[1])}`;
 const STRUCTURAL = new Set(["I", "G", "H", "F"]);
+/** What a cell apart at `part` differs in: the ledger's work, the questions asked and no other result, or a result. */
+const partClass = (part) =>
+  WORK.has(part) ? "work" : part === "questions" ? "questions" : "result";
+/** `partSummary`'s list of each. */
+const CLASS_OF = { result: "differences", questions: "asked", work: "work" };
 
 /**
- * A part's summary from its sources' cells: counts by class per tree; moves and differences, each
- * cell listed, sources counted once (`movedSources`, `differing`); `work` the cells apart in a work
- * part alone, `workOnly` the sources with no other; malformed, unavailable, excluded cells (by kind);
- * sources that threw alike, failed, or had no analysis, refused or stopped on both trees; the shares.
+ * A part's summary from its sources' cells, each listed by its `partClass`. A source's moves (`movedSources`) and result
+ * differences (`differing`) count independently; the questions alone (`askedOnly`) and the work alone (`workOnly`)
+ * exclude both. `fields`: by role, the differing cells and how many differ in each field.
  */
 export function partSummary(sources) {
   const counts = { base: {}, head: {} };
@@ -217,7 +245,9 @@ export function partSummary(sources) {
     malformed: [],
     unavailable: [],
     differences: [],
+    asked: [],
     work: [],
+    fields: {},
     threwAlike: [],
     excluded: Object.fromEntries(Object.keys(EXCLUSIONS).map((e) => [e, 0])),
     exclusions: [],
@@ -227,6 +257,7 @@ export function partSummary(sources) {
     sliceBoth: 0,
     reached: 0,
     differing: 0,
+    askedOnly: 0,
     workOnly: 0,
     movedSources: 0,
   };
@@ -250,10 +281,12 @@ export function partSummary(sources) {
         summary.malformed.push(
           `${s.name}: ${at(c)}: ${pair(c)}${c.policy === undefined ? "" : ` (${c.policy})`}`,
         );
-      if (c.verdict === "differs")
-        (WORK.has(c.part) ? summary.work : summary.differences).push(
-          `${s.name}: ${at(c)}: ${c.part}`,
-        );
+      if (c.verdict === "differs") {
+        summary[CLASS_OF[partClass(c.part)]].push(`${s.name}: ${at(c)}: ${c.part}`);
+        const of = (summary.fields[c.role] ??= { cells: 0, by: {} });
+        of.cells += 1;
+        for (const field of c.fields ?? []) of.by[field] = (of.by[field] ?? 0) + 1;
+      }
       if (
         c.verdict === "uncompared" &&
         c.exclusion === undefined &&
@@ -269,10 +302,13 @@ export function partSummary(sources) {
         excluded.add(c.exclusion);
       }
     }
-    const differs = s.cells.filter((c) => c.verdict === "differs");
+    const differs = new Set(
+      s.cells.filter((c) => c.verdict === "differs").map((c) => partClass(c.part)),
+    );
     const moved = s.cells.some((c) => c.verdict === "moved");
-    if (differs.some((c) => !WORK.has(c.part))) summary.differing += 1;
-    else if (differs.length > 0 && !moved) summary.workOnly += 1;
+    if (differs.has("result")) summary.differing += 1;
+    else if (!moved && differs.has("questions")) summary.askedOnly += 1;
+    else if (!moved && differs.has("work")) summary.workOnly += 1;
     if (moved) summary.movedSources += 1;
     if (places.size > 0) summary.threwAlike.push(`${s.name}: ${[...places].sort().join("; ")}`);
     for (const e of excluded) summary.excluded[e] += 1;
@@ -295,13 +331,23 @@ export function partSummary(sources) {
 }
 
 /**
- * The report of `loadInputs`'s `{ manifest (null: unread), unavailable (reasons outside a part), parts: { set?,
- * packages? }, checks (the job's steps, or why none) }`, each part `{ owed (as owedList read it, or why none), names,
- * shown?, shards: [{ at, name, rows, unavailable (why no rows, else null) }], unavailable, inputs? (as submitted) }`:
- * `{ manifest, notRun, parts, listed, checks, reasons, work, status, verdict }`.
+ * The report of `loadInputs`'s value (its last lines give the form); each part `{ owed (as owedList read it, or why
+ * none), names, shown?, shards: [{ at, name, rows, unavailable (why no rows, else null) }], unavailable, inputs? }`.
+ * `setNotRun` holds those of `notRun` that leave the set not whole, by which `landing-read` admits it (#7801).
  */
-export function evidenceReport({ manifest, unavailable = [], parts: given, checks }) {
+export function evidenceReport({
+  manifest,
+  unavailable = [],
+  besideSet = [],
+  parts: given,
+  checks,
+}) {
   const notRun = [...unavailable];
+  const setNotRun = unavailable.filter((reason) => !besideSet.includes(reason));
+  const missing = (name, reason) => {
+    notRun.push(reason);
+    if (name === "set") setNotRun.push(reason);
+  };
   const parts = {};
   const listed = {};
   for (const [
@@ -309,12 +355,12 @@ export function evidenceReport({ manifest, unavailable = [], parts: given, check
     // (`shown`, where given, how a gap shows an id: `assembled`)
     { owed: found, names, shown, shards, unavailable: why = [], inputs },
   ] of Object.entries(given)) {
-    for (const reason of why) notRun.push(`${name}: ${reason}`);
+    for (const reason of why) missing(name, `${name}: ${reason}`);
     const owed = typeof found === "string" ? { refused: found } : found;
     // (each reason names its shard)
-    for (const s of shards) if (s.unavailable !== null) notRun.push(s.unavailable);
+    for (const s of shards) if (s.unavailable !== null) missing(name, s.unavailable);
     if (owed.refused !== undefined) {
-      notRun.push(`${name}: ${owed.refused}`);
+      missing(name, `${name}: ${owed.refused}`);
       continue;
     }
     listed[name] = { owed: owed.sources.size, listed: owed.listed };
@@ -326,7 +372,7 @@ export function evidenceReport({ manifest, unavailable = [], parts: given, check
       names,
       shown,
     );
-    for (const gap of gaps) notRun.push(`${name}: ${gap}`);
+    for (const gap of gaps) missing(name, `${name}: ${gap}`);
     parts[name] = partSummary(sources);
     // (each shown id's input by its label, which no root's position among the run's folders changes, #5520)
     if (inputs !== undefined && shown !== undefined)
@@ -338,20 +384,22 @@ export function evidenceReport({ manifest, unavailable = [], parts: given, check
   }
   const reasons = [];
   const steps = Array.isArray(checks) ? checks : null;
-  if (steps === null)
+  const unchecked = manifest?.checks === false;
+  if (steps === null && !unchecked)
     notRun.push(`checks: ${typeof checks === "string" ? checks : "nothing read"}`);
   // (each step the checks job was asked to run: one missing did not run, so the evidence is not whole)
   const asked = ["check-changed", "pin-suites", ...(manifest?.tests.length > 0 ? ["tests"] : [])];
   for (const step of steps === null ? [] : asked)
     if (!steps.some((s) => s.step === step)) notRun.push(`checks: ${step} not run`);
   for (const [name, p] of Object.entries(parts)) {
-    for (const f of p.failed) notRun.push(`${name}: ${CLASS.incomplete.name}: ${f}`);
-    for (const u of p.unavailable) notRun.push(`${name}: ${KIND.U.name}: ${u}`);
-    for (const m of p.malformed) notRun.push(`${name}: ${KIND.X.name}: ${m}`);
+    for (const f of p.failed) missing(name, `${name}: ${CLASS.incomplete.name}: ${f}`);
+    for (const u of p.unavailable) missing(name, `${name}: ${KIND.U.name}: ${u}`);
+    for (const m of p.malformed) missing(name, `${name}: ${KIND.X.name}: ${m}`);
     // (a part asked that completed nothing on both trees is never equal)
     if (p.completed === 0) reasons.push(`${name}: nothing ${CLASS.completed.name} on both trees`);
     for (const m of p.moved) reasons.push(`${name}: moved: ${m}`);
     for (const d of p.differences) reasons.push(`${name}: differs: ${d}`);
+    for (const d of p.asked) reasons.push(`${name}: questions alone: ${d}`);
   }
   // (a run that asked the checks alone compares nothing, and is never equal)
   const checksAlone = manifest !== null && !manifest.set && manifest.packages.length === 0;
@@ -365,8 +413,11 @@ export function evidenceReport({ manifest, unavailable = [], parts: given, check
   const status = notRun.length > 0 ? 3 : reasons.length > 0 ? 1 : 0;
   const excluded = Object.values(parts).reduce((sum, p) => sum + p.excludedSources, 0);
   const sum = (key) => Object.values(parts).reduce((n, p) => n + p[key], 0);
+  // (every reason a cell apart in the questions alone: nothing moved, no result differs and no check failed)
+  const questions = Object.values(parts).reduce((n, p) => n + p.asked.length, 0);
+  const askedAlone = questions > 0 && questions === reasons.length;
   const apart = [
-    `sources moved ${sum("movedSources")}, apart in a result ${sum("differing")}, in their work alone ${sum("workOnly")}`,
+    `sources moved ${sum("movedSources")}, apart in a result ${sum("differing")}, in the questions asked alone ${sum("askedOnly")}, in their work alone ${sum("workOnly")}`,
     ...(failing.length > 0 ? ["a check failed"] : []),
     ...(Object.values(parts).some((p) => p.completed === 0)
       ? ["a part completed nothing on both trees"]
@@ -374,17 +425,35 @@ export function evidenceReport({ manifest, unavailable = [], parts: given, check
     ...(none ? ["nothing compared"] : []),
   ];
   const but = excluded === 0 ? "" : " (excluding the listed research-route payloads)";
-  const verdict =
+  const compared =
     status === 3
       ? "not whole: not every part asked ran whole"
-      : status === 1
-        ? `apart: ${apart.join("; ")}`
-        : work.length > 0
-          ? `equal but for work: the results equal; sources apart in their work alone (${[...WORK].join(", ")}) ${sum("workOnly")}${but}`
-          : checksAlone
-            ? "checks passed; nothing compared: the run asked the checks alone"
-            : `equal${but}`;
-  return { manifest, notRun, parts, listed, checks: steps, reasons, work, status, verdict };
+      : askedAlone
+        ? `apart in the questions asked alone: every plan, check, diagnostic and other result equal; sources ${sum("askedOnly")}, in their work alone ${sum("workOnly")}${but}`
+        : status === 1
+          ? `apart: ${apart.join("; ")}`
+          : work.length > 0
+            ? `equal but for work: the results equal; sources apart in their work alone (${[...WORK].join(", ")}) ${sum("workOnly")}${but}`
+            : checksAlone
+              ? "checks passed; nothing compared: the run asked the checks alone"
+              : `equal${but}`;
+  const verdict = [
+    compared,
+    ...(manifest?.packages.length > 0 ? [PACKAGES_LACK] : []),
+    ...(unchecked ? ["the checks not asked"] : []),
+  ].join("; ");
+  return {
+    manifest,
+    notRun,
+    setNotRun,
+    parts,
+    listed,
+    checks: steps,
+    reasons,
+    work,
+    status,
+    verdict,
+  };
 }
 
 const percent = (x) => `${(100 * x).toFixed(1)} %`;
@@ -414,8 +483,15 @@ export function reportLines(r) {
     const row = (tree) => CLASSES.map((c) => `${p.counts[tree][c]} ${CLASS[c].name}`).join(", ");
     out.push(`${name}: ${p.sources} sources; base ${row("base")}; head ${row("head")}`);
     out.push(
-      `${name}: ${p.completed} ${CLASS.completed.name} on both trees; ${p.differing} apart in a result; ${p.workOnly} in their work alone; ${p.movedSources} moved; ${p.threwAlike.length} ${CLASS.threw.name} alike`,
+      `${name}: ${p.completed} ${CLASS.completed.name} on both trees; ${p.differing} apart in a result; ${p.askedOnly} in the questions asked alone; ${p.workOnly} in their work alone; ${p.movedSources} moved; ${p.threwAlike.length} ${CLASS.threw.name} alike`,
     );
+    for (const [role, { cells, by }] of Object.entries(p.fields))
+      out.push(
+        `${name}${role === "route" ? " route" : ""}: ${cells} runs apart, in ${Object.entries(by)
+          .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
+          .map(([field, n]) => `${field} ${n}`)
+          .join(", ")}`,
+      );
     for (const t of p.threwAlike) out.push(`${name} ${CLASS.threw.name} alike on both trees: ${t}`);
     if (p.exclusions.length > 0)
       out.push(
@@ -452,7 +528,7 @@ export function reportLines(r) {
     });
   }
   out.push(
-    `checks: ${r.checks === null ? "nothing read" : r.checks.map((s) => `${s.step} ${s.status === 0 ? "passed" : `exited ${s.status}`}`).join(", ")}`,
+    `checks: ${manifest?.checks === false ? "not asked" : r.checks === null ? "nothing read" : r.checks.map((s) => `${s.step} ${s.status === 0 ? "passed" : `exited ${s.status}`}`).join(", ")}`,
   );
   for (const reason of r.reasons) out.push(reason);
   for (const w of r.work) out.push(w);

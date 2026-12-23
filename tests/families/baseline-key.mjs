@@ -187,6 +187,12 @@ export function identityIn(text) {
 export const headerOf = ({ version = 3, src, oracles, lock, node }) =>
   `baseline ${version}\nsrc ${src}\noracles ${oracles}\nlock ${lock}\nnode ${node}\n`;
 
+/**
+ * A stored base as a replay's plan and its jobs name it: what its runs depend on but the Node, since stores apart in
+ * their oracle library or lock alone share one folder's name.
+ */
+export const storedName = ({ src, oracles, lock }) => `${src}.${oracles}.${lock}`;
+
 /** A baseline's name, its `src/` tree's id as `identityOf` renders it. */
 export const isBaselineName = (name) =>
   /^[0-9a-f]{40}$/.test(name) && Buffer.from(name, "hex").toString("hex") === name;

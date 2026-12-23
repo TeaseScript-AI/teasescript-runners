@@ -176,7 +176,7 @@ test("interpolation checks the whole list before selecting, so the outcome does 
   assert.equal(empty.failure?.code, "TSV042");
   assert.equal(
     empty.failure?.message,
-    "'${...}' shows one random element of a list, but this list is empty. Check its length first.",
+    "'${values}' shows one random element of a list, but 'values' is empty. Check 'values.length' first.",
   );
   assert.deepEqual(saidTexts(empty.events), []);
 });

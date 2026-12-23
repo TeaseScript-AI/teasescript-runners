@@ -405,6 +405,7 @@ const CASES = {
   "N9 year 0000": TOPOLOGIES,
   "N11 two quick toggles": TOPOLOGIES,
   "N12 a toggle, then Submit": TOPOLOGIES,
+  "N13 a second press on the field left": TOPOLOGIES,
   "notice clearers": TOPOLOGIES,
 } as const;
 const RERUN = rerunRegistry(CASES);
@@ -1585,6 +1586,75 @@ RERUN.rows(
       answers.map((entry) => ("formSummary" in entry ? entry.formSummary : undefined)),
       [[{ kind: "toggle", label: "rope", on: true }]],
     );
+    return end();
+  },
+);
+
+// N13: until the reply to a step, the page shows the field left; a press then means that field (#8157).
+
+RERUN.rows(
+  "N13 a second press on the field left",
+  "a press before the reply to a step changes no other field and is no button's label",
+  async (context, topology, end) => {
+    const p = await page(
+      context,
+      topology,
+      script(
+        'let a = askForm fields: { name: {value: "Ada", optional: true}, city: {value: "Rome", optional: true}, extra: false }, submit: "Finish"',
+        'say "${a.name}/${a.city}/${a.extra}", instant',
+      ),
+    );
+    p.drafts.held = true;
+    const id = action(p)!.actionId;
+    /** Types `text` as the name, presses `first`, and makes `second` before the reply; the form as it then stands. */
+    const press = async (text: string, first: string, second: () => void) => {
+      p.forms.stepField("name");
+      await until(() => p.forms.unacknowledged(id) === 0, "the name opened", "host");
+      await shows(p, "form", "the name's editor");
+      type(p.composer, text);
+      p.connection.hold("stepFormField");
+      p.forms.stepField(first);
+      await p.connection.held();
+      second();
+      p.connection.release();
+      await until(() => p.forms.unacknowledged(id) === 0, "both answered", "host");
+      assert.equal(p.submission.notice.value, "", "nothing is said");
+      const { values, editor } = action(p)!.form!;
+      return { values, editor };
+    };
+    const city = { fieldId: "city", text: "Rome" };
+    assert.deepEqual(
+      await press("A", "city", () => p.forms.stepField("extra")),
+      { values: ["A", "Rome", true], editor: null },
+      "a toggle flips and leaves the text out",
+    );
+    assert.deepEqual(
+      await press("B", "city", () => p.submission.send("input")),
+      { values: ["B", "Rome", true], editor: city },
+      "Enter",
+    );
+    assert.deepEqual(
+      await press("C", "city", () => p.forms.dismissField()),
+      { values: ["C", "Rome", true], editor: city },
+      "Back",
+    );
+    assert.deepEqual(
+      await press("D", "city", () => p.forms.clearField()),
+      { values: ["D", "Rome", true], editor: city },
+      "Clear",
+    );
+    assert.deepEqual(
+      await press("Finish", "extra", () => p.submission.send("input")),
+      { values: ["Finish", "Rome", false], editor: null },
+      "Enter once no field is open, its text the submit button's",
+    );
+    p.forms.stepField("name");
+    await until(() => p.forms.unacknowledged(id) === 0, "the name opened", "host");
+    await shows(p, "form", "the name's editor");
+    type(p.composer, "Jo");
+    p.forms.stepField("city");
+    p.submission.submitForm();
+    await until(() => said(p).includes("Jo/Rome/false"), "Submit runs, the text left out", "host");
     return end();
   },
 );

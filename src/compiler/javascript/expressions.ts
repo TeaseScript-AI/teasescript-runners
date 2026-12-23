@@ -43,7 +43,10 @@ export interface ExpressionContext {
   readonly depth: number;
   /** The expression's first slot; the slots below it hold an earlier operand of the instruction. */
   readonly from?: number;
-  /** Whether the root, a `+`, leaves its `rt.binary` call to the caller (`ExpressionCode.join`). */
+  /**
+   * Whether the root, a `+` whose right side the caller has decided changes no value its left holds, leaves its
+   * `rt.binary` call to the caller (`ExpressionCode.join`), its left the value read, never a copy.
+   */
   readonly join?: boolean;
   /** Whether the root is a default's probe, a `load` or call whose entry gives `[value, owed]` (`DefaultPair`). */
   readonly probe?: boolean;

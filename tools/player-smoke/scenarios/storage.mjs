@@ -20,6 +20,7 @@ import {
   navigate,
   openPicker,
   physicalClick,
+  pressShown,
   physicalClickOn,
   picture,
   pressEscape,
@@ -67,8 +68,16 @@ export async function scriptStorageScenario(cdp, origin) {
       15_000,
       "Saved data can be cleared before Start after the provider has loaded",
     );
-    await physicalClick(cdp, "[data-clear-saved-data]");
-    await waitFor(cdp, `!!document.querySelector('[data-clear-saved-data-confirm]')`);
+    // In a window that shows part of Clear, a press where it shows asks at once: Clear stays under it (#8038).
+    await setViewport(cdp, 1440, 650);
+    await pressShown(cdp, "document.querySelector('[data-clear-saved-data]')");
+    await waitFor(
+      cdp,
+      `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+      8_000,
+      "A press on the visible part of Clear asked nothing",
+    );
+    await setViewport(cdp, 1440, 900);
     await physicalClick(cdp, "[data-clear-saved-data-confirm]");
     await waitFor(
       cdp,

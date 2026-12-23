@@ -50,6 +50,18 @@ export interface Target {
   tries: number;
 }
 
+/** A condition that went one way only, though a run can take the other. */
+interface Gate {
+  readonly at: number;
+  /** Where the way it has not taken leads. */
+  readonly behind: number;
+  /** The instructions that give it the value it waits for. */
+  readonly suppliers: readonly number[];
+  /** Whether a counter among them works toward that value. */
+  readonly counts: boolean;
+  tries: number;
+}
+
 export interface Finding {
   readonly kind: "crash" | "frozen" | "stuck" | "broken";
   readonly key: string;
@@ -80,6 +92,8 @@ const FLIP: Readonly<Record<string, (left: number, right: number, want: boolean)
 };
 const CELLS_PER_STAND = 24;
 const NODES = 1500;
+/** How many of the answers to one question a walk tries before it takes the last. */
+const PEEKS = 12;
 const TYPED: Readonly<Record<string, readonly string[]>> = {
   text: ["test", "x", "7919", ""],
   number: ["-1", "0", "1", "0.5", "7", "1000000", "999999999999999"],
@@ -87,6 +101,10 @@ const TYPED: Readonly<Record<string, readonly string[]>> = {
   time: ["00:00", "09:30", "23:59"],
   datetime: ["2026-10-02T12:00", "2000-02-29T00:00", "2031-12-31T23:59"],
 };
+
+/** Whether `value` is of a kind that a player types. */
+const isTyped = (value: unknown): value is string | number =>
+  typeof value === "string" || typeof value === "number";
 
 /** A number, a duration or a moment as a number that distances can be taken of; else `null`. */
 export function amount(value: unknown): number | null {
@@ -154,6 +172,20 @@ export class Search implements Watch {
   #replaying: Draws | null = null;
   #closer: Target[] = [];
   readonly #map = new PlayMap();
+  readonly #gates = new Map<number, Gate | null>();
+  /** The answers that the question itself names, by the place of its ask. */
+  readonly #words = new Map<number, readonly string[]>();
+  #open: Gate[] = [];
+  /** The news `#open` was last worked out at. */
+  #openAt = -1;
+  /** The start of a player who never played. */
+  #root: Node | null = null;
+  /** The text the player typed last, as a comparison without case would see it. */
+  #typed: string | null = null;
+  /** What `#typed` was compared with last. */
+  #hint: string | null = null;
+  /** How many steps repeated a route toward a comparison. */
+  #driven = 0;
   #random: number;
   #started = 0;
 
@@ -189,6 +221,10 @@ export class Search implements Watch {
   // ---- What the script shows while it runs.
 
   compare(place: number, operator: string, left: unknown, right: unknown, result: boolean): void {
+    if (this.#typed !== null && isTyped(left) && isTyped(right)) {
+      if (String(left).toLowerCase().trim() === this.#typed) this.#hint = String(right);
+      else if (String(right).toLowerCase().trim() === this.#typed) this.#hint = String(left);
+    }
     if (this.done[place] === 1) return;
     const before = this.results[place]!;
     const now = before | (result ? 1 : 2);
@@ -372,7 +408,7 @@ export class Search implements Watch {
     )
       options.push({ do: "wait", key: "let time pass" });
     const place = this.#placeOf(world);
-    const learnt = [...(this.#answers.get(place) ?? [])];
+    const learnt = [...(this.#answers.get(place) ?? []), ...this.#wordsAt(place)];
     const { ui } = action;
     switch (ui.kind) {
       case "choice":
@@ -426,6 +462,17 @@ export class Search implements Watch {
       }
     }
     return options;
+  }
+
+  /** The answers that the text of the question names. */
+  #wordsAt(place: number): readonly string[] {
+    let words = this.#words.get(place);
+    if (words === undefined) {
+      const instruction = Math.floor(Math.max(0, place) / 2);
+      words = this.options.off.has("words") ? [] : this.script.knowledge.words(instruction);
+      this.#words.set(place, words);
+    }
+    return words;
   }
 
   #form(ui: FormUi, learnt: readonly string[]): Input {
@@ -531,13 +578,16 @@ export class Search implements Watch {
     this.#replaying = draws;
     this.#clock.clear();
     this.#closer = [];
-    if (input.do === "answer" && typeof input.payload.submittedText === "string")
-      this.#given.set(input.payload.submittedText.toLowerCase().trim(), place);
-    else if (input.do === "form")
+    this.#hint = null;
+    this.#typed = null;
+    if (input.do === "answer" && typeof input.payload.submittedText === "string") {
+      this.#typed = input.payload.submittedText.toLowerCase().trim();
+      this.#given.set(this.#typed, place);
+    } else if (input.do === "form")
       for (const edit of input.edits)
         if (edit.kind === "draft") this.#given.set(String(edit.text).toLowerCase().trim(), place);
-    if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
     const key = `${place} ${input.key}`;
+    if (input.do === "again" && sceneMs > this.longest.ms) this.longest = { ms: sceneMs, path };
     const fits = world.do(input);
     this.steps += 1;
     if (input.do === "again") this.sessions += 1;
@@ -730,59 +780,173 @@ export class Search implements Watch {
     }
   }
 
+  /** Whether code that has not run lies behind the comparison of `target`, as far as its instruction shows. */
+  #matters({ place }: Target): boolean {
+    const { flow, knowledge, placeInstruction, plan } = this.script;
+    const at = placeInstruction[place]!;
+    const { kind } = plan.instructions[at]!;
+    if (kind !== "jumpIfFalse" && kind !== "loopStart") return true;
+    const ways = plan.instructions.length + 2 * at;
+    return flow
+      .successors(at)
+      .some(
+        ({ target }, way) =>
+          target !== null && this.seen[ways + way] === 0 && knowledge.reachable[target] === 1,
+      );
+  }
+
+  /** The missed comparisons that may keep code closed. */
+  get missed(): Target[] {
+    return [...this.targets.values()].filter((target) => this.#matters(target));
+  }
+
+  /** The conditions that still have a way to take, each with what the plan says they wait for. */
+  #openGates(): readonly Gate[] {
+    if (this.#openAt === this.lastNews) return this.#open;
+    this.#openAt = this.lastNews;
+    const { flow, knowledge, plan } = this.script;
+    const count = plan.instructions.length;
+    this.#open = [];
+    for (let at = 0; at < count; at += 1) {
+      const held = this.seen[count + 2 * at];
+      if (held === this.seen[count + 2 * at + 1]) continue;
+      let gate = this.#gates.get(at);
+      if (gate === undefined) {
+        const [holds, fails] = flow.successors(at);
+        const behind = (held === 1 ? fails : holds)?.target ?? null;
+        const { sets, moves } = knowledge.openers(at, held === 0);
+        gate =
+          behind === null || knowledge.reachable[behind] === 0
+            ? null
+            : {
+                at,
+                behind,
+                suppliers: [...(sets.size > 0 ? sets : moves)],
+                counts: sets.size === 0 && [...moves].some((id) => knowledge.isCounter(id)),
+                tries: 0,
+              };
+        this.#gates.set(at, gate);
+      }
+      if (gate !== null) this.#open.push(gate);
+    }
+    return this.#open;
+  }
+
+  /** Of a few open conditions, the one with the most code behind it for how often it was tried. */
+  #aimAtGate(): Gate | null {
+    const open = this.#openGates();
+    let best: Gate | null = null;
+    let bestScore = -1;
+    for (let count = 0; count < 5 && open.length > 0; count += 1) {
+      const gate = this.#pick(open);
+      const behind = this.script.knowledge.behind(gate.behind, this.seen);
+      const score = Math.log2(2 + behind) / (1 + gate.tries);
+      if (score > bestScore) {
+        best = gate;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
   /**
-   * Plays from `node` to `target`'s comparison by the map, again and again for as long as it does not hold. Now and
-   * then it does something else, since what stands in the way is often the state and not the place.
+   * Plays from `node` by the map: to code that gives `end` the value it waits for, to `end`, and back until it `opened`.
+   * Now and then it strays, since what stands in the way is often the state and not the place. Where an input that led
+   * to the code before does not, it goes back and tries the others, first what the script compared the answer with.
    */
-  #walk(target: Target, node: Node): void {
-    const compared = this.script.placeInstruction[target.place]!;
-    const world = this.#enter(node);
+  #walk(
+    node: Node,
+    end: number,
+    supplied: readonly number[],
+    opened: () => boolean,
+    nearness: () => number,
+    counts = false,
+  ): void {
+    // A declaration only starts a value over, which no walk needs.
+    const suppliers = supplied.filter(
+      (id) => this.seen[id] === 1 && !this.script.plan.instructions[id]!.kind.startsWith("declare"),
+    );
+    let goal = suppliers.length === 0 ? end : this.#pick(suppliers);
+    const peeks = !this.options.off.has("peek");
+    // How often to come by a supplier before `end`. A long count needs many, with hardly a step beside the way.
+    const patient = counts && this.#draw() < 0.3;
+    const visits = peeks ? this.#pick(patient ? [10, 30, 100] : [1, 1, 3, 10, 30]) : 1;
+    let visited = 0;
+    let world = this.#enter(node);
     let path = node.path;
     const used = new Map<string, number>();
     const length = this.#pick([20, 60, 200, 600]);
-    const stray = this.#pick([0, 0.05, 0.2, 0.5]);
+    const stray = this.#pick(patient ? [0, 0, 0.02] : [0, 0.05, 0.2, 0.5]);
     let left = length;
     let over = false;
+    let before: { world: World; path: Step | null; tried: Set<string> } | null = null;
+    let hint: string | null = null;
     while (left > 0 && this.seconds < this.options.seconds) {
       left -= 1;
       const place = this.#placeOf(world);
       let input: Input | null = null;
+      let near = Infinity;
       if (!over && this.#draw() >= stray) {
         let least = Infinity;
-        for (const option of this.options_(world)) {
-          if (this.#refused.has(`${place} ${option.key}`)) continue;
-          const far =
-            this.#map.distance(place, option.key, compared) +
-            Math.log2(1 + (used.get(`${place} ${option.key}`) ?? 0)) +
-            this.#draw() / 2;
+        const options = this.options_(world)
+          .filter(({ key }) => !this.#refused.has(`${place} ${key}`))
+          .map((option) => ({ option, known: this.#map.distance(place, option.key, goal) }));
+        const nearest = Math.min(...options.map(({ known }) => known));
+        for (const { option, known } of options) {
+          if (before?.tried.has(option.key) === true) continue;
+          // What was never tried here may lead there as well as the others do.
+          const distance = peeks && known === Infinity ? nearest + 0.5 : known;
+          const told =
+            hint !== null && option.do === "answer" && option.payload.submittedText === hint;
+          const far = told
+            ? -1
+            : distance +
+              Math.log2(1 + (used.get(`${place} ${option.key}`) ?? 0)) +
+              this.#draw() / 2;
           if (far < least) {
             least = far;
             input = option;
+            near = nearest;
           }
         }
       }
+      hint = null;
+      if (near !== 1 || !peeks) before = null;
+      else before ??= { world: world.fork(), path, tried: new Set() };
       input ??= this.#choose(world);
       if (input === null) return;
       const way = `${place} ${input.key}`;
       used.set(way, (used.get(way) ?? 0) + 1);
-      const { best } = target;
+      const best = nearness();
       const done = this.#step(world, input, path, null);
       if (done === null) {
         if (world.stop.kind === "broken") return;
         continue;
       }
       path = done.step;
-      const there = this.script.meter.trail.includes(compared);
+      const there = this.script.meter.trail.includes(goal);
       this.#keep(world, path, done.news);
       if (world.stop.kind === "broken" || world.stop.kind === "frozen") return;
       if (done.news > 0) left = Math.max(left, 40);
       if (over) continue;
-      if (this.done[target.place] === 1) {
+      if (before !== null && !there && !opened() && before.tried.size < PEEKS) {
+        before.tried.add(input.key);
+        world = before.world.fork();
+        ({ path } = before);
+        hint = this.#hint;
+        if (hint !== null) this.#addAnswer(place, hint);
+        continue;
+      }
+      before = null;
+      if (opened()) {
         over = true;
         left = 40;
       } else if (there) {
+        if (goal !== end) visited += 1;
+        if (suppliers.length === 0 || (goal !== end && visited % visits === 0)) goal = end;
+        else goal = this.#pick(suppliers);
         used.clear();
-        if (target.best < best) left = length;
+        if (nearness() < best) left = length;
       }
     }
   }
@@ -791,18 +955,26 @@ export class Search implements Watch {
   #drive(target: Target): void {
     target.tries += 1;
     const node = target.node!;
+    // A goal a million points away takes all the time there is, so other play keeps most of it.
+    const mayGoOn = (): boolean => this.#driven < this.steps / 3 + 3_000;
     for (const route of [...target.routes].sort((a, b) => b.rate - a.rate)) {
-      if (this.done[target.place] === 1) return;
+      if (this.done[target.place] === 1 || !mayGoOn()) return;
       let world = this.#enter(target.node ?? node);
       let path = (target.node ?? node).path;
       const from = target.best;
       let best = from;
       let spent = 0;
       let idle = 0;
-      while (this.done[target.place] === 0 && idle < 2 && this.seconds < this.options.seconds) {
+      while (
+        this.done[target.place] === 0 &&
+        idle < 2 &&
+        mayGoOn() &&
+        this.seconds < this.options.seconds
+      ) {
         for (const input of route.steps) {
           const done = this.#step(world, input, path, null);
           spent += 1;
+          this.#driven += 1;
           if (done === null) {
             if (world.stop.kind === "broken") return;
             continue;
@@ -839,7 +1011,7 @@ export class Search implements Watch {
       this.stoppedBy = "the first run";
       return;
     }
-    this.#keep(root, null, 1);
+    this.#root = this.#keep(root, null, 1);
     for (let round = 0; ; round += 1) {
       if (this.seconds > this.options.seconds) {
         this.stoppedBy = "time";
@@ -862,16 +1034,40 @@ export class Search implements Watch {
           continue;
         }
       }
-      if (round % 4 >= 2 && !this.options.off.has("aim")) {
-        const open = [...this.targets.values()].filter(({ node }) => node !== null);
-        if (open.length > 0) {
-          const target = this.#pick(open);
-          target.tries += 1;
-          this.#walk(target, target.node!);
+      // Where hardly any new code comes, more of play goes to looking for crashes and sessions without end.
+      const stale = this.steps - this.lastNews > Math.max(2_000, this.lastNews / 4);
+      if (round % 4 === 3 && !(stale && this.#draw() < 0.5) && !this.options.off.has("gate")) {
+        const gate = this.#aimAtGate();
+        if (gate !== null) {
+          gate.tries += 1;
+          // What a stored answer decides may need a player who has not given it yet.
+          const node = this.#root !== null && this.#draw() < 0.4 ? this.#root : this.#select();
+          const opened = (): boolean => this.seen[gate.behind] === 1;
+          this.#walk(node, gate.at, gate.suppliers, opened, () => 0, gate.counts);
           continue;
         }
       }
-      this.#roll(this.#select(), this.#pick([8, 24, 80, 240]));
+      if (round % 4 >= 2 && !this.options.off.has("aim")) {
+        // On the way to a comparison that keeps no code closed there can still be a crash or a session without end.
+        const any = this.#draw() < (stale ? 0.75 : 0.25);
+        const open = [...this.targets.values()].filter(
+          (target) => target.node !== null && (any || this.#matters(target)),
+        );
+        if (open.length > 0) {
+          const target = this.#pick(open);
+          target.tries += 1;
+          this.#walk(
+            target.node!,
+            this.script.placeInstruction[target.place]!,
+            [],
+            () => this.done[target.place] === 1,
+            () => target.best,
+          );
+          continue;
+        }
+      }
+      const fresh = !this.options.off.has("fresh") && this.#root !== null && this.#draw() < 0.15;
+      this.#roll(fresh ? this.#root! : this.#select(), this.#pick([8, 24, 80, 240]));
     }
     this.script.watch.current = null;
   }

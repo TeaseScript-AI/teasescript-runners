@@ -503,7 +503,7 @@ test("the corpus runner stores a tree in the baseline of its src/ tree, verified
   }
 });
 
-test("two finished stores compare as the head's run against the base's store does, each line a store keeps, and name themselves in the record; a store missing, incomplete, capped or of another tree is refused, nothing compared (--computed)", async () => {
+test("two finished stores, full or both capped, compare as the head's run against the base's store does, each line a store keeps, and name themselves in the record; a store missing, incomplete, of the other kind, of another tree or a base's of another oracle library than the plan's is refused, nothing compared (--computed)", async () => {
   const directory = mkdtempSync(join(tmpdir(), "families-runner-"));
   try {
     const { identityOf } = await import(pathToFileURL(baselineKey).href);
@@ -526,6 +526,7 @@ test("two finished stores compare as the head's run against the base's store doe
       library: (head: boolean) => string,
       cases: string[],
       status: number,
+      sizes: string[] = [],
     ) => {
       const at = (...parts: string[]) => join(directory, kind, ...parts);
       const tree = (name: string) => {
@@ -551,12 +552,12 @@ test("two finished stores compare as the head's run against the base's store doe
       const area = join(head, "tests", "families", "area");
       await Promise.all(
         [base, head].map((built) =>
-          node(runner, area, built, "--store", at("stores"), "--shard", "0/1"),
+          node(runner, area, built, "--store", at("stores"), "--shard", "0/1", ...sizes),
         ),
       );
       const against = async (name: string, ...more: string[]) => {
         const args = [runner, area, head, "--baseline", at("stores", baseSrc, "area"), ...more];
-        args.push("--work", at(`${name}.work.jsonl`), "--out", at(`${name}.jsonl`));
+        args.push("--work", at(`${name}.work.jsonl`), "--out", at(`${name}.jsonl`), ...sizes);
         const run = await node(...args);
         return {
           status: run.status,
@@ -581,10 +582,18 @@ test("two finished stores compare as the head's run against the base's store doe
       compared("ends", storable, ["same", "changed", "throws", "stopped", "ends", "alike"], 1),
       // (a run past the unit limit, which its line names as cut, on the head alone and on both trees)
       compared("units", unitsLibrary, ["same", "over", "both", "budget"], 1),
+      // (a landing's, both capped: the source past the cap is in neither)
+      compared("small", storable, ["same", "changed", "throws", "changed@512"], 1, ["--capped"]),
     ]);
-    const refused = async (store: string, status: number, why: RegExp, tree = head) => {
+    const refused = async (
+      store: string,
+      status: number,
+      why: RegExp,
+      tree = head,
+      ...sizes: string[]
+    ) => {
       const against = ["--baseline", at("stores", baseSrc, "area"), "--computed", store];
-      const run = await node(runner, area, tree, ...against);
+      const run = await node(runner, area, tree, ...against, ...sizes);
       assert.equal(run.status, status, run.stderr);
       assert.match(run.stderr, why);
       assert.equal(run.stdout, "");
@@ -593,6 +602,26 @@ test("two finished stores compare as the head's run against the base's store doe
     const relocked = at("relocked");
     cpSync(head, relocked, { recursive: true, verbatimSymlinks: true });
     writeFileSync(join(relocked, "package-lock.json"), '{"other":1}\n');
+    // (a base's store of the name the plan's has, of another oracle library, which a worker may hold in its place)
+    const relibraried = at("relibraried");
+    cpSync(base, relibraried, { recursive: true, verbatimSymlinks: true });
+    writeLibrary(relibraried, storable(true));
+    const plan = at("plan.json");
+    const planner = resolve("tests/families/plan.mjs");
+    const [planned] = await Promise.all([
+      node(planner, base, head, "--out", plan, "--baseline", baseSrc, "--area", "area=1"),
+      node(runner, area, relibraried, "--store", at("other"), "--shard", "0/1"),
+    ]);
+    assert.equal(planned.status, 0, planned.stderr);
+    const byPlan = (stores: string) => {
+      const two = ["--baseline", at(stores, baseSrc, "area"), "--computed"];
+      const computed = at("stores", headSrc, "area");
+      return node(runner, area, head, ...two, computed, "--shard", "0/1", "--plan", plan);
+    };
+    const [right, wrong] = await Promise.all([byPlan("stores"), byPlan("other")]);
+    assert.equal(right.status, 1, right.stderr);
+    assert.equal(wrong.status, 2, wrong.stderr);
+    assert.match(wrong.stderr, /the base tree is not the plan's/u);
     await Promise.all([
       refused(at("none", headSrc, "area"), 2, /has no MANIFEST of this tool/u),
       refused(at("stores", baseSrc, "area"), 2, /holds runs of another src, oracles than/u),
@@ -602,8 +631,9 @@ test("two finished stores compare as the head's run against the base's store doe
         refused(at("half", headSrc, "area"), 1, /is no complete area: 1of2.* is absent/u),
       ),
       node(runner, area, head, "--store", at("capped"), "--shard", "0/1", "--capped").then(() =>
-        refused(at("capped", headSrc, "area"), 2, /compares two full stores/u),
+        refused(at("capped", headSrc, "area"), 2, /area is capped, this run full/u),
       ),
+      refused(at("stores", headSrc, "area"), 2, /area is full, this run capped/u, head, "--capped"),
     ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });

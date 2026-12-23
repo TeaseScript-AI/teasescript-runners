@@ -62,7 +62,7 @@ const SITES = [
       'path.startsWith("/player/assets/")',
       "request.url = `/player/parent.html${query}`",
       'request.url?.split("?", 1)[0] === "/player/hosting.json"',
-      'new URL(`${scheme}://${request.headers.host ?? "localhost"}`)',
+      "new URL(URL.canParse(named) ? named : `${scheme}://localhost`)",
     ],
   ],
   [
@@ -460,6 +460,16 @@ const SITES = [
     ["readdir(to, { recursive: true })"],
   ],
   [
+    "tests/playground/playground-parent-host.test.ts",
+    true,
+    "the Playroom's page, served at /player/",
+    [
+      'ROOM = "/player/"',
+      'new URL(sent.headers.location ?? "")',
+      'new URL(sent.headers.location ?? "")',
+    ],
+  ],
+  [
     "tests/playground/playground-published-script.test.ts",
     true,
     "the Playroom's build, served under /player/",
@@ -484,6 +494,12 @@ const SITES = [
     [
       "get(`https://127.0.0.1:${port}/player/`, { rejectUnauthorized: false }, (response) => { const peer = response.socket instanceof TLSSocket ? response.socket.getPeerX509Certificate() : undefined; respon",
     ],
+  ],
+  [
+    "tests/runtime/chain/held-rows.test.ts",
+    false,
+    "the expected plays' rows under tests/runtime/",
+    ['globSync("tests/runtime/*/expected/*.json")'],
   ],
   [
     "tests/runtime/chain/session.test.ts",

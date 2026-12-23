@@ -675,7 +675,7 @@ export function knownText(
   return typeof value === "string" ? value : undefined;
 }
 
-/** A fold of what is written alone, for the arguments' own rules (`argument-values.ts`). */
+/** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
 export function writtenValues(): WrittenValue {
   const values = new KnownValues(undefined, undefined, undefined, readsJson);
   return (expression) => values.known(expression);

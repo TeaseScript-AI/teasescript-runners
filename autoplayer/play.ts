@@ -1,5 +1,5 @@
 // Plays scripts and reports what it found:
-//   node dist/autoplayer/play.js [--seconds 20] [--steps N] [--seed 1] [--patience 20000] [--jobs 1] [--out DIR] [--off drive,aim] PATH...
+//   node dist/autoplayer/play.js [--seconds 20] [--steps N] [--each-wait] [--seed 1] [--patience 20000] [--jobs 1] [--out DIR] [--off drive,aim] PATH...
 // PATH is a package folder or one .tease file. With --jobs N, N processes play side by side, one script each. --out
 // keeps each report as DIR/<name>.json.
 import { spawn } from "node:child_process";
@@ -10,6 +10,7 @@ import { parseArgs } from "node:util";
 import { DoesNotCompile, loadScript } from "./engine.js";
 import { type Report, reportOf, textOf } from "./report.js";
 import { type Options, Search } from "./search.js";
+import { LIMITS } from "./world.js";
 
 /** Plays the script at `path` and reports; `cache` is the folder compilations are kept in. */
 export async function playScript(path: string, cache: string, options: Options): Promise<Report> {
@@ -43,6 +44,7 @@ async function command(): Promise<void> {
       seconds: { type: "string", default: "20" },
       steps: { type: "string", default: "Infinity" },
       seed: { type: "string", default: "1" },
+      "each-wait": { type: "boolean", default: false },
       patience: { type: "string", default: "20000" },
       jobs: { type: "string", default: "1" },
       cache: { type: "string", default: "/tmp/agent-work/autoplayer-cache" },
@@ -64,6 +66,7 @@ async function command(): Promise<void> {
     await Promise.all(Array.from({ length: Math.max(1, Number(values.jobs)) }, work));
     return;
   }
+  LIMITS.playOn = !values["each-wait"];
   try {
     const report = await playScript(path, values.cache, {
       seconds: Number(values.seconds),

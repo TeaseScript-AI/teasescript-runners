@@ -44,9 +44,9 @@ import { keyStepsIn, stepsArray, type CanonicalKey } from "../../contract/key-id
 // The consumers' warnings and their sentences: a context word's detail, a store's root and steps.
 
 /**
- * A warning of `rule` explained by `item`; `fits`, the value's items that the rule takes (its fixes' types);
- * `receiver`, a member's receiver as its context sentence names it, `read` the value whose read the word is (a
- * member's receiver; else the value at `site`). Whether it was made.
+ * A warning of `rule` explained by `item`, made where `required` makes no error; `fits`, the value's items that the
+ * rule takes (its fixes' types); `receiver`, a member's receiver as its context sentence names it, `read` the value
+ * whose read the word is (a member's receiver; else the value at `site`). Whether it was made.
  */
 export function warning(
   walk: Consumers,

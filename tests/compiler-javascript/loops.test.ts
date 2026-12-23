@@ -765,6 +765,49 @@ test("a for loop over a list and over a dict's keys and values gives what V30 gi
   assert.equal(compared.wrong(), null);
 });
 
+test("a loop over an element a call picks visits it as it was while its body assigns the source, and reads the source anew when it starts again, plain, restored and forked (V30 §23)", async () => {
+  const source = [
+    "function pick {",
+    "  return 0",
+    "}",
+    "function rounds(counts: integer[]) {",
+    "  repeat counts[pick()] {",
+    "    counts = [9]",
+    "    wait 1 s",
+    "    say counts[0], instant",
+    "  }",
+    "}",
+    "let xs = [[1, 2], [3]]",
+    "for n in [5, 6] {",
+    "  for x in xs[pick()] {",
+    "    xs = [[n]]",
+    "    wait 1 s",
+    "    say x, instant",
+    "  }",
+    "}",
+    "rounds([2, 3])",
+    "exit",
+  ].join("\n");
+  const expected: readonly Expected[] = [
+    ...waited(1000),
+    ...says("1"),
+    ...waited(2000),
+    ...says("2"),
+    ...waited(3000),
+    ...says("5"),
+    waited(4000)[0],
+    stack(["rounds", "rounds([2, 3])"]),
+    ...waited(4000).slice(1),
+    ...says("9"),
+    ...waited(5000),
+    ...says("9"),
+    closing(),
+    "stack",
+  ];
+  for (const way of WAYS)
+    assert.equal(await wrongOf(source, served(5), expected, way), null, JSON.stringify(way));
+});
+
 test("at every save of a loop, plain, restored, forked after a restore or forked, its source holds null below the position (a single variable's number kept) and each round's item from it on, and Debug's view shows only the items ahead", async () => {
   // A list of lists; a list of strings and a null, whose rounds call a function that waits, so the loop's frame is
   // saved before a call too; a dict's keys and number values, whose pair cells are cleared whatever they hold.

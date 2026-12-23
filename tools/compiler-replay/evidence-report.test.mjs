@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 import { loadInputs, packageLabels } from "./evidence-inputs.mjs";
 import {
   FIXED_LIMIT,
+  PACKAGES_LACK,
   assembled,
   evidenceReport,
   partSummary,
@@ -745,7 +746,7 @@ const meta = (part, name, id, fields = {}) => ({
 /**
  * A results folder of campaign `p` and its manifest (`manifest` with the jobs it names): the set's 16 shards
  * (`setRecords(i)`, the first `setShards` received), its owed job, the packages' one shard and the checks' job, each
- * at its id's folder. `{ root, file, jobs }`.
+ * at its id's folder, none where `checks` is null. `{ root, file, jobs }`.
  */
 function evidenceResults({
   setRecords,
@@ -791,14 +792,15 @@ function evidenceResults({
       "packages.log": [{ packages: "0/1", sources: packages.length, differing: 0, incomplete: 0 }],
       "packages.jsonl": packages,
     });
-  const passed = checks.every((step) => step.status === 0);
-  job(
-    "checks",
-    "checks",
-    jobId("d", 0),
-    { "checks.jsonl": [OBSERVED, ...checks] },
-    passed ? {} : { exit: 1, outcome: "exit 1" },
-  );
+  const passed = checks?.every((step) => step.status === 0);
+  if (checks !== null)
+    job(
+      "checks",
+      "checks",
+      jobId("d", 0),
+      { "checks.jsonl": [OBSERVED, ...checks] },
+      passed ? {} : { exit: 1, outcome: "exit 1" },
+    );
   const file = join(root, "manifest.json");
   write(file, [{ ...m, jobs }]);
   return { root, file, jobs };
@@ -830,6 +832,7 @@ const manifest = (fields = {}) => ({
 test("evidence-report: 0 only where every part asked ran whole and completed something and nothing moved or differs in a result, the verdict saying where work alone differs; 3 where the evidence is not whole; else 1, the verdict saying what", () => {
   const fine = (i) => [setRecord(`s${i}`, each())];
   const pkgA = pkg("a", packageRun());
+  const LACK = `; ${PACKAGES_LACK}`;
   const folders = [];
   const report = (options, m = manifest(), change = () => {}) => {
     const { root, file } = evidenceResults({ packages: [pkgA], ...options, manifest: m });
@@ -845,7 +848,7 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
     // (the package's input by its label, which a landing's read-out matches it by)
     assert.deepEqual(equal.parts.packages.labelInputs, { [packageA]: INPUT });
     // (the package's route refused alike: its payload excluded, listed, and the verdict says so)
-    assert.equal(equal.verdict, "equal (excluding the listed research-route payloads)");
+    assert.equal(equal.verdict, `equal (excluding the listed research-route payloads)${LACK}`);
     assert.equal(equal.parts.packages.exclusions.length, 4);
     assert.deepEqual([equal.parts.set.completed, equal.listed.set], [16, { owed: 16, listed: 16 }]);
     assert.equal(
@@ -853,7 +856,7 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
         setRecords: fine,
         packages: [pkg("a", packageRun({}, { outside: null, error: null, plan: "p" }))],
       }).verdict,
-      "equal",
+      `equal${LACK}`,
     );
     // (a shard missing, a package missing, a shard's records lost: each owed unit named, never a count)
     const absent = report({ setRecords: fine, setShards: 15 });
@@ -870,6 +873,8 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
     );
     const fewer = report({ setRecords: fine, packages: [] });
     assert.deepEqual([fewer.status, fewer.notRun], [3, missing("packages: shard 0/1", packageA)]);
+    // (what leaves the set not whole, apart from the packages' and the checks': a landing reads its set by it, #7801)
+    assert.deepEqual([absent.setNotRun, fewer.setNotRun], [absent.notRun, []]);
     // (each shard against what it owes: a surplus in one never covers another's shortfall)
     const shifted = report({
       setRecords: (i) => (i === 0 ? [...fine(0), ...fine(1)] : i === 1 ? [] : fine(i)),
@@ -912,6 +917,7 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
       [empty.status, empty.notRun],
       [3, ["packages: the owed list holds no source"]],
     );
+    assert.ok(empty.verdict.endsWith(LACK), empty.verdict);
     // (a source failed: not whole; the time bound reached counted from the assembled sources, two records a gap)
     const hang = { name: "a", root: 0, input: INPUT, incomplete: "safety net 3600 s" };
     const hung = report({ setRecords: fine, packages: [hang] });
@@ -970,7 +976,7 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
     );
     assert.equal(
       fresh.verdict,
-      "apart: sources moved 1, apart in a result 0, in their work alone 0",
+      `apart: sources moved 1, apart in a result 0, in the questions asked alone 0, in their work alone 0${LACK}`,
     );
     // (the charge trace or the ledger's counters alone apart: 0, the verdict saying so, listed apart from the reasons)
     const traced = report({
@@ -986,10 +992,10 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
           ...MODE_NAMES.map((m) => `work differs: set: s2: ${m}: trace`),
           ...MODE_NAMES.map((m) => `work differs: packages: ${packageA}: ${m}: counts`),
         ],
-        "equal but for work: the results equal; sources apart in their work alone (counts, trace) 2 (excluding the listed research-route payloads)",
+        `equal but for work: the results equal; sources apart in their work alone (counts, trace) 2 (excluding the listed research-route payloads)${LACK}`,
       ],
     );
-    // (one mode threw alike, another's questions differ beside its trace: apart, named by the result part)
+    // (one mode threw alike, another's questions differ beside its trace: apart in the questions alone)
     const mixed = report({
       setRecords: atShard(2, [
         setRecord("s2", [
@@ -1001,16 +1007,17 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
     });
     assert.deepEqual(
       [mixed.status, mixed.reasons, mixed.work],
-      [1, ["set: differs: s2: reversed: questions"], []],
+      [1, ["set: questions alone: s2: reversed: questions"], []],
     );
+    assert.match(mixed.verdict, /^apart in the questions asked alone: .* sources 1, /u);
     // (a malformed record: not whole, each cell named)
-    const planned = report({
+    const malformed = report({
       setRecords: atShard(3, [setRecord("s3", each(unparsed({ plan: "p" })))]),
     });
-    assert.deepEqual([planned.status, planned.notRun.length], [3, 4]);
+    assert.deepEqual([malformed.status, malformed.notRun.length], [3, 4]);
     assert.ok(
-      planned.notRun[0].startsWith(`set: ${KIND.X.name}: s3: forward: malformed (`),
-      planned.notRun[0],
+      malformed.notRun[0].startsWith(`set: ${KIND.X.name}: s3: forward: malformed (`),
+      malformed.notRun[0],
     );
     // (a route without its stop fact, which no runner writes: malformed, not whole, never a qualified equal)
     const legacyRoute = report({
@@ -1060,6 +1067,17 @@ test("evidence-report: 0 only where every part asked ran whole and completed som
     );
     const unchecked = report({ setRecords: fine, checks: failing.checks }, alone);
     assert.deepEqual([unchecked.status, unchecked.reasons], [1, ["checks: pin-suites exited 1"]]);
+    // (a run queued without the checks is whole over what it asked, and says so; one that lost its checks job is not,
+    // #7843)
+    const setAlone = manifest({ packages: [], owed: null });
+    const lost = report({ setRecords: fine, checks: null }, setAlone);
+    assert.deepEqual([lost.status, lost.notRun], [3, ["checks: no checks job recorded"]]);
+    const whole = report({ setRecords: fine, checks: null }, { ...setAlone, checks: false });
+    assert.deepEqual(
+      [whole.status, whole.notRun, whole.verdict],
+      [0, [], "equal; the checks not asked"],
+    );
+    assert.ok(reportLines(whole).includes("checks: not asked"));
   } finally {
     for (const folder of folders) rmSync(folder, { recursive: true, force: true });
   }
@@ -1129,7 +1147,7 @@ test("evidence-report: a packages' owed list missing, empty or cut to its end le
     );
     assert.equal(ran.status, 0, ran.stderr + ran.stdout);
     const out = ran.stdout.trim().split("\n");
-    assert.equal(out[0], "equal (excluding the listed research-route payloads)");
+    assert.equal(out[0], `equal (excluding the listed research-route payloads); ${PACKAGES_LACK}`);
     assert.ok(out.includes("packages: owed 1 of 1 listed"), ran.stdout);
     assert.ok(
       out.includes(
@@ -1138,6 +1156,14 @@ test("evidence-report: a packages' owed list missing, empty or cut to its end le
       ran.stdout,
     );
     assert.equal(JSON.parse(readFileSync(json, "utf8")).status, 0);
+    // (the same manifest read for another prefix is that run's report, never this one's, #8049)
+    const other = spawnSync(
+      process.execPath,
+      [tool, "evidence-report", "q", "--results", root, "--manifest", file],
+      { encoding: "utf8" },
+    );
+    assert.deepEqual([other.status, other.stdout], [2, ""]);
+    assert.ok(other.stderr.includes(`${file} records the run p, not q`), other.stderr);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1403,6 +1429,47 @@ function reportOf(files, header = setHeader(0, 1)) {
   }
 }
 
+test("evidence-report: a package that asks fewer questions and charges less, on both routes, has a verdict of its own, its cells counted by field; one with a check, a diagnostic, a plan or a stop apart beside them never has (#7843)", () => {
+  const planned = { outside: null, error: null, plan: "p" };
+  const fewer = { questions: "8/ab", trace: "u", units: 500 };
+  const askedLess = (fields = {}, route = {}) =>
+    reportOf(
+      smallRun({
+        packageRecord: pkg(
+          "pkgw",
+          packageRun({ questions: "9/ab" }, { ...planned, questions: "9/ab", units: 600 }),
+          packageRun({ ...fewer, ...fields }, { ...planned, ...fewer, ...route }),
+        ),
+      }),
+    );
+  const once = askedLess();
+  assert.deepEqual(
+    [once.status, once.verdict],
+    [
+      1,
+      `apart in the questions asked alone: every plan, check, diagnostic and other result equal; sources 1, in their work alone 0; ${PACKAGES_LACK}`,
+    ],
+  );
+  const counted = "4 runs apart, in questions (fewer) 4, trace 4, units (fewer) 4";
+  assert.deepEqual(
+    reportLines(once).filter((line) => line.includes("runs apart")),
+    [`packages: ${counted}`, `packages route: ${counted}`],
+  );
+  for (const [fields, route, reason] of [
+    [{ checks: "e" }, {}, `differs: ${smallPackage}: forward: checks`],
+    [{ diagnostics: "e" }, {}, `differs: ${smallPackage}: forward: diagnostics`],
+    [{}, { plan: "q" }, `differs: ${smallPackage}: forward route: plan`],
+    [{ stopped: "work" }, {}, `moved: ${smallPackage}: forward: completed with a result → `],
+  ]) {
+    const { verdict, reasons } = askedLess(fields, route);
+    assert.match(verdict, /^apart: sources moved [01], apart in a result [01], /u, reason);
+    assert.ok(
+      reasons.some((given) => given.startsWith(`packages: ${reason}`)),
+      reasons.join("\n"),
+    );
+  }
+});
+
 test("evidence-report: every field of every raw form, deleted, null, of another type or outside its domain, on one tree or both, is never 0 and names the record", () => {
   const set = () => `p-set/${SMALL.set}/out/plans.jsonl`;
   const packages = `p-packages/${SMALL.packages}/out/packages.jsonl`;
@@ -1561,6 +1628,16 @@ test("evidence-report: only the jobs the manifest submitted are read, each on it
   assert.deepEqual(
     [beside.notRun, beside.parts.set.differences],
     [[`p-set: ${other} is no job this manifest submitted`], []],
+  );
+  // (a job of another submission in the checks' campaign leaves the set as it is)
+  const checks = `p-checks/${SMALL.checks}`;
+  const inChecks = reportOf({
+    ...run,
+    [`p-checks/${other}/meta.json`]: run[`${checks}/meta.json`],
+  });
+  assert.deepEqual(
+    [beside.setNotRun, inChecks.notRun.length, inChecks.setNotRun],
+    [beside.notRun, 1, []],
   );
   // (the queue's own earlier attempts of a listed job, kept beside its result: the job's, never read)
   const attempts = Object.fromEntries(

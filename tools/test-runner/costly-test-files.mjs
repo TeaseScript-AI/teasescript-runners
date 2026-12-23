@@ -301,7 +301,6 @@ export const costlyTestSeconds = {
   "type-core/oracles/type-core-site-keys.test.js": 1,
   "type-core/type-core-builtin-results.test.js": 1,
   "type-core/type-core-items.test.js": 1,
-  "type-core/contract/type-core-stored-kinds.test.js": 1,
   "type-core/contract/type-core-written-type-readers.test.js": 1,
   "type-core/type-core-projection-steps.test.js": 1,
   "type-core/type-core-public-fields.test.js": 1,

@@ -24,11 +24,13 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ROOT, Usage, jsonWriter, labelOf, usage } from "./common.mjs";
+import { storedName } from "../../tests/families/baseline-key.mjs";
 import { coverageText, ranWhole, rowPlace } from "../../tests/families/coverage.mjs";
 import { readText } from "../../tests/families/base-record.mjs";
 import { decode } from "../../tests/families/frames.mjs";
 import { sourceKey } from "../../tests/families/sources.mjs";
 import { areaOf, campaignCoverage, jobsOf, ranOut, resultsOf } from "./results.mjs";
+import { ROLES } from "./outcome.mjs";
 import { routeTexts, storedBase } from "./route-text.mjs";
 
 /** Whether an area difference is the candidate route's alone: the last part, with as many parts on both trees. */
@@ -210,6 +212,9 @@ export function setDifference({ base: b, head: h, same }) {
   return b.questions !== h.questions ? "questions" : "work";
 }
 
+/** Every recorded part a set record's mode differs in, which `setDifference`'s word can hide. */
+const setFields = ({ base, head }) => ROLES.set.filter((part) => base[part] !== head[part]);
+
 export function report(prefix, results, replace = [], readBase = storedBase) {
   const {
     plan,
@@ -301,7 +306,13 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
       for (const m of r.modes ?? []) {
         const what = setDifference(m);
         if (what !== null)
-          set.differences.push({ name: r.name, place: rowPlace("set", r), mode: m.mode, what });
+          set.differences.push({
+            name: r.name,
+            place: rowPlace("set", r),
+            mode: m.mode,
+            what,
+            fields: setFields(m),
+          });
       }
   }
   if (bases.length > 0) set.bases = bases;
@@ -386,7 +397,7 @@ export function treesFault(plan, stored, [base, head]) {
         ? same(part.trees.base, base)
         : stored.has(part.part)
           ? same(stored.get(part.part), base.identity)
-          : same(part.trees.base, { stored: base.identity.src });
+          : same(part.trees.base, { stored: storedName(base.identity) });
     if (!ran) return `the base tree is not the plan's ${part.part}'s`;
   }
   return undefined;

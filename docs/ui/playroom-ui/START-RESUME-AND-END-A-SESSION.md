@@ -344,7 +344,9 @@ notice is in neither the toasts, the panel nor the bell's dot; once the debug ro
 
 Notices belong to the Playroom, not the story, so they never appear in the conversation. A new or replaced notice, but a
 stop's (below), shows as a temporary toast (shadcn-vue Sonner) at the top centre of the window, below the Playroom's top controls, whether or
-not a side panel is open; on a narrow screen the toast spans the window and may cover the timer. Each toast shows a level icon (info, warning, or error), its text, and at
+not a side panel is open; on a narrow screen the toast spans the window and lies over whatever is there, a button or the
+timer included, as a phone's own notification does; a player who needs what is under it swipes it away or waits (owner,
+2026-12-23). Each toast shows a level icon (info, warning, or error), its text, and at
 most one action control that runs from the player's click (such as **Enable audio**). Up to three toasts show as a
 stack with the newest in front; the pointer expands the stack and pauses expiry. Info toasts expire after 5 seconds,
 warnings after 8, and errors after 10; swiping a toast away hides it sooner. Hiding or expiry removes only the toast.

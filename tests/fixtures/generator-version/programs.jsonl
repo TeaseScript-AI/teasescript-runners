@@ -330,6 +330,7 @@
 {"files":[{"path":"main.tease","source":"let x = [1, 2]\nx += [(say \"x\", instant).text.length + x.get(5, default: x.removeFirst())]\nsay x, instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"function f {\n    for k in 1..=2 {\n        let x = [k, 2]\n        timer async 1 ms {\n            x.add(3)\n            wait 1 ms\n            say \"block ${x}\", instant\n        }\n        wait 20 ms\n        say \"creator ${x}\", instant\n    }\n}\nf()\nwait 100 ms\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"global a = { b: [[10], [20], [30]] }\nfunction rhs {\n  a.b[1] = [200]\n  wait 1 s\n  return 5\n}\na.b[1].add(rhs())\nsay a.b, instant\nexit"}],"options":{"globals":["h","g"]}}
+{"files":[{"path":"main.tease","source":"function f(i: integer): integer {\n  return i * 10\n}\nlet xs = [1]\nlet pool = [7, 8]\nxs += [pool.removeFirst(), f(2)]\nsay xs, instant\nsay pool, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"f()\nexit\nfunction f {\n  for x in [1, 2] {\n    say \"f\", instant\n  }\n}"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say 2 s != true, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f(x: integer): integer { return x }\nlet d: integer dict = dict{ a: 1 }\nlet answer = f(d.remove(\"a\"))\nsay answer, instant\nexit"}],"options":{}}
@@ -391,6 +392,7 @@
 {"files":[{"path":"main.tease","source":"global w = [\"abc\"]\nfunction emptied {\n    w.clear()\n    return 0\n}\nlet result = w[0].substring(emptied(), randomInteger(0..=1))\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let z = timer async 0 s {\n    wait 1 s\n}\nlet t = timer async 2 s {\n    wait 1 s\n}\nwait 3 s\nexit\n"}],"options":{"builtins":["hostThing"]}}
 {"files":[{"path":"main.tease","source":"say \"a${90 deg}b${-1}c\", instant\nexit"}],"options":{}}
+{"files":[{"path":"main.tease","source":"function yes: boolean {\n  return true\n}\nlet t = timer async 9 s {\n  say \"rang\", instant\n}\nlet r = yes() and { a: yes(), b: t.stop() }.a\nsay \"${r}\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say set[1, 2] == (1..3), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say [[1, 2]][0], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f(x = [1, 2]) {\n    timer async 1 ms {\n        timer async 1 ms {\n            x[0] += 1\n            wait 1 ms\n            say \"block ${x}\", instant\n        }\n        wait 5 ms\n    }\n    x += [9]\n    wait 20 ms\n    say \"creator ${x}\", instant\n}\nf()\nwait 100 ms\nexit"}],"options":{}}
@@ -729,6 +731,7 @@
 {"files":[{"path":"main.tease","source":"let x = [1, 2]\nlet y = [1, 2]\ny = x\nsay y, instant\nsay x, instant\nexit"}],"options":{"globals":["hostValue"]}}
 {"files":[{"path":"main.tease","source":"say set[1, 2] == 90 deg, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function a {\n    say \"a\", instant\n}\nshowPermanentButton \"B\" {\n    a()\n}\ncall \"rooms/two.tease\"\nexit"},{"path":"rooms/two.tease","source":"end"}],"options":{"globals":[]}}
+{"files":[{"path":"main.tease","source":"let pool = [7, 8, 9]\nrepeat 2 {\n  let xs = [1]\n  xs += [askInteger(\"n?\"), pool.removeFirst()]\n  say xs, instant\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say 90 deg != (1..3), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f {\n    for k in 1..=2 {\n        let x = [k, 2]\n        timer async 1 ms {\n            x[0] += 1\n            wait 1 ms\n            say \"block ${x}\", instant\n        }\n        x += [9]\n        wait 20 ms\n        say \"creator ${x}\", instant\n    }\n}\nf()\nwait 100 ms\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function w: boolean {\n  wait 2 ms\n  return true\n}\nlet t = timer async 1 s\ntimer async 5 ms {\n  t.stop()\n  t = timer(duration: 5 ms, async: true, persist: true) {\n    say \"dispatch\", instant\n    wait 1 ms\n  }\n}\nwait 10 ms\nif t.pause() != null {\n  say \"first\", instant\n} else if w() {\n  say \"waited\", instant\n}\nsay \"after\", instant\nwait 50 ms\nexit"}],"options":{"globals":[]}}
@@ -3031,6 +3034,7 @@
 {"files":[{"path":"main.tease","source":"say 2 s / 2.5, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f {\n  if true {\n    let x = [1]\n    let y = [2]\n    timer async 1 ms {\n      say y, instant\n    }\n    timer async 5 ms {\n      say x, instant\n    }\n    wait 2 ms\n  }\n  wait 10 ms\n}\nf()\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"global n = 0\nsay \"start\", instant\nlabel top\nwhile n < 2 {\n    n += 1\n    say \"n ${n}\", instant\n    goto top\n}\nsay \"done ${n}\", instant\nexit"}],"options":{"globals":[]}}
+{"files":[{"path":"main.tease","source":"function yes: boolean {\n  return true\n}\nlet t = timer async 9 s {\n  say \"rang\", instant\n}\nfunction f(a = yes() and t.resume() == null) {\n  say \"${a}\", instant\n}\nlet n = 0\nlet r = yes() and t.pause() == null\nwhile yes() and [t.stop()].length + n < 2 {\n  n += 1\n  say \"${n} ${r}\", instant\n}\nf()\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say set[1, 2] != \"ab\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say [set[1, 2], [set[1, 2]][0]], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let n = 0\nwhile n < 1 {\n  n += 1\n  call \"b.tease\"\n}\nexit"},{"path":"b.tease","source":"say \"b\", instant\nend"}],"options":{}}

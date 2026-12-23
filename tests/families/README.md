@@ -486,8 +486,8 @@ cannot look up, absent or otherwise, is not checked; the queue's `--data` limits
 set in 16 shards and every area above, each in the shards its sizing or its base baseline's PLAN gives; the replay
 steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's inputs, in order:
 
-- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store] [--fill] | --baseline --computed |
-  --two-trees] [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
+- **`submit <base> <head> --owner <owner> [--campaign <prefix>] [--baseline [--store [--capped [--github]]] [--fill] |
+  --baseline --computed | --two-trees] [--full-sizes] [--priority <level>] [--dry]`:** the two commits; without `--two-trees` it is the `--baseline` replay
   wherever the base has a store of the sizes asked; `--baseline` is refused where it has none, unless `--fill` has the
   queue fill one (#7764).
   It queues `<prefix>-plan` (with `--baseline`, after `<prefix>-head-seed`), then `<prefix>-set` and
@@ -519,6 +519,15 @@ steps live in `tools/compiler-replay/`, `plan-checks` in the entry. Each step's 
     crash cut, the work of a run the safety net ended, and whether a source ran twice, so a `retried` of 0 says nothing there. Two
     commits whose stores share a folder name, apart only in their lockfile or oracle library, are refused: a worker
     holds one of the two at a time.
+  - `--github`, a landing's (`landing-submit`), has the head's capped store made on GitHub's free runners: `submit` asks
+    `sx-fill landing` with the head seed's job. Where it says yes, the area jobs are such comparisons, capped, each held
+    until the head's store is complete (`--needs-baseline <head> --capped`), so what no store keeps is missing there
+    too, and no job leaves a store to adopt: the store is there under the head's key. Where it says no, or the head has a
+    full store already, which a capped comparison does not read, `submit` prints
+    why and the areas run here as without it. The set runs here either way. A fill that GitHub gives up goes on here;
+    if that fails too, `sx-fill` makes the waiting jobs a full store, which they refuse (exit 2): submit the replay
+    again, and its areas run here. Only a landing's batch may go there before
+    it is on `main` (owner, 2026-12-22); which one, and when, is `sx-fill`'s to say.
   - The plan caps each area at `SIZE_CAP` unless `--full-sizes` or a full `--baseline` replay; capped, its scope says so
     and it plans none of an area's apart shards.
   - Each area and set job ends with the facts step, whose `facts.jsonl` `collect` classes; its contract is
@@ -572,7 +581,9 @@ Before any shard runs, the plan job (`plan.mjs <base> <head> --out plan.json [--
 <name>=<N>[:<costs file>] | --area <name>=items … [--full-sizes]`) writes what the replay owes: for every area of the
 head tree (`areasOf`), and the corpus with `--set`, its places in order, their slots (by index, by a costs file, by
 the store's PLAN with `--baseline`, which refuses a costs file, or none for a pool), with `--baseline` the cases a
-generator leaves out of the store (`leftOut`, with why, which `landing-read` names), what the part compares, its trees and an area's `scope` (`{ maxSize: 256 }`, or `null` with
+generator leaves out of the store (`leftOut`, with why, which `landing-read` names), what the part compares, its trees (a
+stored base by its `src`, oracle library and lock, so that a job on a worker that holds another store under the same
+folder's name is refused) and an area's `scope` (`{ maxSize: 256 }`, or `null` with
 `--full-sizes`; capped, `{ maxSize: 256, capped: true }`, its comparison's `daily` each run it leaves to the daily
 comparison as `{ generator, size, check, sources }`, where it leaves any, as its jobs' records name them). Its sha256
 names it. It runs on both built trees, as the set's jobs do. `collect` and `landing-read` print after the cap's line,
