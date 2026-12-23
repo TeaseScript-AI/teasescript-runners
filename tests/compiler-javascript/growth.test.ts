@@ -11,7 +11,7 @@ import { regionSlots } from "../../src/plan/slot-order.js";
 import { closing, Compared, says } from "./played.js";
 import { recordProgram } from "./recording-runtime.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { type GeneratedModule, wrongPlay, compiledPlan } from "./growth-helpers.js";
+import { type GeneratedModule, wrongPlay, compiledPlan, STEPS } from "./growth-helpers.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -392,6 +392,25 @@ test("a call's arguments, nested calls and nested defaults grow the module no fa
     compared.add(name);
   }
   assert.equal(compared.wrong(), null);
+});
+
+test("a changing method's receiver of 20 steps generates one call per step, in order", () => {
+  // The method step selects the receiver one part per stage of the walk's own stack, so nothing recurses on its length.
+  const plan = compiledPlan(`global x = h\nx${".a[0]".repeat(STEPS / 2)}.add(2)\nexit`);
+  const { module } = generateJavaScript(plan);
+  const entries = Array.from(module.matchAll(/\brt\.(\w+)\(/gu), (match) => match[1]!);
+  const start = entries.indexOf("prepareGlobal");
+  assert.deepEqual(entries.slice(start, entries.indexOf("release", start) + 1), [
+    "prepareGlobal",
+    ...Array.from({ length: STEPS / 2 }, () => [
+      "prepareProperty",
+      "prepareReceiver",
+      "prepareIndex",
+    ]).flat(),
+    "referenceValue",
+    "method",
+    "release",
+  ]);
 });
 
 test("a play of 8 cues, each reading one of 8 locals, resolves at most one inherited field per cue", () => {

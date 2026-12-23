@@ -110,15 +110,12 @@ export function listedTestFiles(names) {
 
 /**
  * Of the compiled test `files`, shard `shard` (`I/N`) of those that can hold a listed test, shared out as the suite's
- * shards are (`shardFiles`), but with no allowance for the checks CI runs before its last shard's tests, and for the
- * files at once the run is given (`TEST_FILES_AT_ONCE`).
+ * shards are (`shardFiles`), but with no allowance for the checks CI runs before its last shard's tests.
  */
 export function listedShardFiles(files, shard) {
   const { index, count } = shardOption(`--shard=${shard}`);
-  const { TEST_FILES_AT_ONCE: atOnce = measured.testFilesAtOnce } = process.env;
   return shardFiles(listedTestFiles(files.map(suiteName)), index, count, {
     ...measured,
-    testFilesAtOnce: Number(atOnce),
     pretestSeconds: 0,
   }).map((name) => `${COMPILED}${name}`);
 }
