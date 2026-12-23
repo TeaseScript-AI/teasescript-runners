@@ -95,7 +95,7 @@ export const SOURCE_READER_TESTS = {
     what: "the read positions and fixed-result operators the screen admits for a written union",
     reads: ["src/type-inference/core/slice-syntax/union-reads.ts"],
   },
-  "type-core/candidate/type-core-function-places.test.ts": {
+  "type-core/candidate/type-core-rewording.test.ts": {
     what: "each module the compiler loads, whose messages it rewords as they load, and the texts the types of src/ name",
     // (all of `src/`, but of `src/runtime/` the modules the compiler loads alone)
     reads: (root) => [

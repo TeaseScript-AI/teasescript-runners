@@ -312,7 +312,7 @@ a field, so comparing it passes. The uses that stand today are in the check's `L
 removes it; an entry whose use is gone is refused. Work on the words themselves, such as cutting a full stop, belongs in
 `core/messages/`.
 
-What it cannot see, the reworded compiles hold for the messages their scripts publish: `type-core-function-places.test.ts`
+What it cannot see, the reworded compiles hold for the messages their scripts publish: `type-core-rewording.test.ts`
 compiles them with every message of the compiler reworded in six ways (`tests/helpers/type-core/rewording/`) and compares
 plans, codes and places.
 

@@ -68,8 +68,8 @@ const JOB = ["job environment", "job node", "job machine", "job install"];
 /** What the machine tells a Node process of itself as it starts, which `job machine` and `job node` stand for. */
 const OF_THE_MACHINE =
   /^\/(?:proc\/(?:self|\d+)\/(?:cgroup|exe|maps|stat|statm|status|cmdline)|proc\/(?:meminfo|cpuinfo|stat|version|version_signature|loadavg|uptime)|sys\/(?:fs\/cgroup|devices\/system)(?:\/.*)?|dev\/(?:null|tty|urandom|random|pts\/\d+))$/u;
-/** Anything else there, and the network a machine stands in: each machine may have its own. */
-const OF_ONE_MACHINE = /^\/(?:(?:proc|sys|dev)(?:\/|$)|etc\/resolv\.conf$)/u;
+/** Anything else there, and the network a machine stands in (a link into `/run` on some): each may have its own. */
+const OF_ONE_MACHINE = /^\/(?:(?:proc|sys|dev|run)(?:\/|$)|etc\/resolv\.conf$)/u;
 
 /** Reads what stands in the tree at `root` now, each input once: its state as a text, and whether it changed since `began`. */
 function treeReader(root, env) {

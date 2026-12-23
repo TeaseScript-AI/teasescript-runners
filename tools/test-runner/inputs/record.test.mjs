@@ -56,6 +56,7 @@ const TESTS = {
   absent: ['cp.spawnSync("/no/such/program");', /did not (?:see )?begin/u],
   machine: ['fs.readFileSync("/proc/filesystems");', /^it read \/proc\/filesystems$/u],
   network: ['fs.existsSync("/etc/resolv.conf");', /^it read \/etc\/resolv\.conf$/u],
+  running: ['fs.existsSync("/run/own.conf");', /^it read \/run\/own\.conf$/u],
   // (what it read is no longer there to hash)
   overtaken: ['fs.readFileSync("late.txt");', /late\.txt changed during the run$/u],
 };

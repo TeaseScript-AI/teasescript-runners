@@ -23,15 +23,7 @@ import {
   TRANSFER_CELLS,
   USE_CELLS,
 } from "../../helpers/type-core/function-places.js";
-import { childTest } from "../../helpers/child-bound.js";
 import { skipping } from "../../helpers/core-refusals.js";
-import {
-  differences,
-  published,
-  type Published,
-  VARIANTS,
-} from "../../helpers/type-core/rewording/rewording.js";
-import { SCRIPTS } from "../../helpers/type-core/rewording/scripts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -233,29 +225,3 @@ test("a diagnostic the route takes from a function's transfers is V30's over all
   for (const row of DERIVED_ROWS) check(row);
   for (const row of SPELLED_CONTROLS) check(row);
 });
-
-let asBuilt: Promise<readonly Published[]> | undefined;
-
-for (const variant of VARIANTS)
-  childTest(
-    `with the compiler's messages reworded (${variant}) every script keeps its plan, codes and places, but as listed (#7231, #8077)`,
-    async () => {
-      const built = await (asBuilt ??= published(null, SCRIPTS));
-      const reworded = await published(variant, SCRIPTS);
-      const found = SCRIPTS.map(({ files }, i) => ({
-        files,
-        differs: differences(built[i]!, reworded[i]!),
-      })).filter(({ differs }) => differs.length > 0);
-      const listed = SCRIPTS.flatMap(({ files, held }) => {
-        const differs = held?.[variant];
-        return differs === undefined ? [] : [{ files, differs }];
-      });
-      assert.deepEqual(
-        found,
-        listed,
-        "a decision reads a message's words, a check's label or an object's identity: carry the fact in a field; " +
-          "a listed script that no longer differs loses its `held` entry (tests/helpers/type-core/rewording/scripts.ts)",
-      );
-    },
-    2,
-  );
