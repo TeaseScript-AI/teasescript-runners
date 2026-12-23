@@ -882,6 +882,30 @@
         <event date="2026-12-23" type="created">On 23 December 2026, the owner asked their assistant to record this wish with the ideas they had described in two messages. Approved by the owner on 2026-12-23.</event>
       </history>
     </wish>
+    <wish id="W-066" status="active">
+      <title>An Android app of our own that loads the website and adds what a phone can do</title>
+      <description>Owner intent: Later, an Android app of our own that players can sideload. It loads our website in Chrome, the phone's built-in browser, and could perhaps add extra things, such as extra sensors. Related: devices working together, W-012.</description>
+      <tags>
+        <tag>android</tag>
+        <tag>app</tag>
+        <tag>sensors</tag>
+      </tags>
+      <history>
+        <event date="2026-12-23" type="created">On 23 December 2026, the owner asked their assistant to record this wish.</event>
+      </history>
+    </wish>
+    <wish id="W-067" status="active">
+      <title>A browser extension that lets a Tease reach beyond its own page</title>
+      <description>Owner intent: A browser extension of our own that a player can install if they want to, entirely voluntarily, so that a Tease can take in what they do elsewhere in the browser. What it must be able to do exactly is not known yet; it may also be a userscript instead. Examples (owner) of what would be nice to support: if a Tease forbids porn as a punishment, the extension could check images for nudity by itself, analysed on the player's own device, for example by a machine-learning model that runs there, and then not load the image, blur it or do something else with it. It could also see whether the player is being productive, and reward them only if they are. Firefox on Android supports extensions too. Related: a browser extension as a narrow bridge to devices, W-022.</description>
+      <tags>
+        <tag>browser</tag>
+        <tag>extension</tag>
+        <tag>userscript</tag>
+      </tags>
+      <history>
+        <event date="2026-12-23" type="created">On 23 December 2026, the owner asked their assistant to record this wish, with what they had described as examples.</event>
+      </history>
+    </wish>
   </wishes>
   <technology_stack_proposal status="historical-superseded" date="2026-07-20">
     <authority>Non-authoritative historical planning snapshot. Use CURRENT-DESIGN.md, current specifications and accepted ADRs.</authority>

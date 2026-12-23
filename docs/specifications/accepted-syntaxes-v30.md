@@ -4896,6 +4896,10 @@ decision, 2026-10-11).
 
 Blocks run one at a time in due order. A block may itself wait; later expiries queue behind it.
 
+Accepted, not built (owner decision, 2026-12-23; #8508): a timer, media, or permanent-button block has one of two
+levels. A block of the higher level interrupts a running block of the basic level; blocks of the same level wait for
+each other. How a script writes the level is not chosen yet.
+
 ### `noInterrupts` blocks
 
 **Status:** Accepted (Owner decision, 2026-10-20). Not built: #1138.
@@ -4923,7 +4927,8 @@ say "Go on.", instant        // "Time is up." at 10 s, then "Go on." at 12 s
 - Once execution leaves the outermost `noInterrupts` block, the queued blocks run one at a time, before the next
   ordinary statement. Each block starts then, so in the example the timer block's `wait 2 s` ends at 12 s. Inside a
   timer, media, or button block, the queued blocks still wait until that block finishes, since blocks run one at a
-  time. The protection starts when execution enters the block; a block due before then interrupts as usual.
+  time, apart from the [levels](#expiry-blocks) that are not built yet (#8508). The protection starts when execution
+  enters the block; a block due before then interrupts as usual.
 - A permanent button (`showPermanentButton`) can still be clicked, and its click is kept: the button's block joins the
   queue at the click and runs after the `noInterrupts` block. As after any click, the button is then inactive until its
   block finishes ([§28](#28-permanent-buttons)), so pressing it again adds nothing.
@@ -5055,8 +5060,9 @@ Click and handler behavior:
 
 - A click runs the handler once, like a timer expiry block ([§27](#expiry-blocks)): it interrupts at the next
   deterministic runtime boundary, also while the main path waits on an interaction, `wait`, media, or a message's
-  reading time, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends.
-  The interrupted action returns when the handler finishes.
+  reading time, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends. Once
+  blocks have [levels](#expiry-blocks) (not built: #8508), a handler of the higher level does not wait for a running
+  block of the basic level. The interrupted action returns when the handler finishes.
 - From the click until its handler finishes, the button stays in place but is inactive and cannot be clicked. It
   becomes active again unless it was removed.
 - The handler shares the variables of the code that showed the button
