@@ -220,26 +220,27 @@ export function targetCode(
 }
 
 /**
- * Whether something that may change a value in place, an author call or an expression `mayChangeValue` finds, stands
- * between the current value prepared at `at` into `id` and its join. In a plan with a block, a stop counts too: a block
- * may run at a wait or once an instruction made one due. For a reference no call and no block changes
- * (`callFixedReferences`), neither an author call nor a stop counts.
+ * Whether something that may change the current value prepared at `at` into `id` in place stands between it and its join:
+ * an author call, or an expression `mayChangeValue` finds. In a plan with a block, a stop counts too: a block may run at
+ * a wait or once an instruction made one due. For a reference no call and no block changes
+ * (`callFixedReferences`), only an expression that may change its variable's own list counts (`mayChangeHeld`).
  */
 function changesBeforeJoin(generation: Generation, at: number, id: number): boolean {
   const { plan, waits } = generation;
-  const fixed = generation.fixed.has(id);
+  const own = generation.fixed.has(id) ? generation.handles.get(id)!.name : null;
+  const changes = (expression: ExpressionPlan): boolean =>
+    own === null ? mayChangeValue(expression) : mayChangeHeld(own, expression);
   for (let index = at + 1; index < plan.instructions.length; index += 1) {
     const instruction = plan.instructions[index]!;
     if (instruction.kind === "assign" && readsTemporary(instruction.value, id)) return false;
-    if (instruction.kind === "callFunction" && !fixed) return true;
+    if (instruction.kind === "callFunction" && own === null) return true;
     if (
-      !fixed &&
+      own === null &&
       generation.blocks &&
       (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index))
     )
       return true;
-    if (instructionExpressions(instruction).some((expression) => mayChangeValue(expression)))
-      return true;
+    if (instructionExpressions(instruction).some(changes)) return true;
   }
   return false;
 }
@@ -359,8 +360,8 @@ function localSlot(generation: Generation, id: number, index: number): (value: s
 /**
  * An assignment to a variable, a parameter or a global. A `+=` or `-=` is the binary operation the lowering wrote,
  * which reads the current value where the lowering put the read (before an author call in its operand). A `+=` that
- * `joinsInPlace` admits first offers the join to an append entry; a slot's or a global's only where its right side cannot
- * change the target's own list (`changesHeld`).
+ * `joinsInPlace` admits first offers the join to an append entry where its right side cannot change the target's own list
+ * (`changesHeld`).
  */
 export function assignmentCode(
   generation: Generation,
@@ -386,7 +387,9 @@ export function assignmentCode(
   const read = generation.names.readsAt(index).get(target.name);
   if (read === undefined)
     throw new Error(`planNames lists no read of '${target.name}' at instruction ${index}.`);
-  const live = readsOwnLive(generation, instruction);
+  const joins =
+    joinsInPlace(instruction, readsOwnLive(generation, instruction)) &&
+    !changesHeld(instruction, target.name);
   // Part checks are generated for a store into a global, a top-level, a local or a loop variable; one into a parameter
   // or a media block's handle, which no compilation gives, is refused.
   if (
@@ -409,7 +412,7 @@ export function assignmentCode(
       (value) =>
         `${entryCode(generation.pool, "assignGlobal", { name: target.name }, place, value)};`,
       true,
-      joinsInPlace(instruction) && !changesHeld(instruction, target.name)
+      joins
         ? (valuePlace, left, right) =>
             entryCode(
               generation.pool,
@@ -431,8 +434,6 @@ export function assignmentCode(
     const access = variableAccess(generation, read.variable.id, index);
     const slot = generation.variableSlots.get(read.variable.id)!;
     const { field } = access;
-    // `appendSlot`'s and `appendField`'s precondition: nothing changes the list in place between its read and the join.
-    const joins = joinsInPlace(instruction, live) && !changesHeld(instruction, target.name);
     if (field !== null)
       return storeCode(
         generation,
@@ -476,7 +477,7 @@ export function assignmentCode(
       written(slotOwner(read.variable), access.read),
     );
   }
-  const field = joinsInPlace(instruction, live)
+  const field = joins
     ? (place: number, left: string, right: string) =>
         entryCode(
           generation.pool,
