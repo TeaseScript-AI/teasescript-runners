@@ -87,7 +87,7 @@ export const DICT_METHODS = byName({
     missing: "default",
     decides: "default",
     summary:
-      "Gives the value of key, or the default when the dict does not have the key. The default has the type of the dict's values or is null, or is another value where a written type allows it, and is evaluated only when it is used.",
+      "Gives the value of key, or the default when the dict does not have the key. The default may be of any type, and is evaluated only when it is used.",
   },
 });
 

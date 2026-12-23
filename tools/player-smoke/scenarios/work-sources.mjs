@@ -74,8 +74,6 @@ const RESTING = {
 const TAP = {
   // The keyboard's tracking: focus leaves the choice, checked after the task.
   "timer interaction/usePlayerConditions.ts": 2,
-  // Each frame until the first that shows the next question's buttons, from which a press on them counts (#8027).
-  "frame interaction/useFreshPress.ts": 4,
   ...of(PLAY_AREA, {
     "engine Worker": 6,
     // The answer shown first (a frame, then a timer), and the conversation's placement and rows (#6920).

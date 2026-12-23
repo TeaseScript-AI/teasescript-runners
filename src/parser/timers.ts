@@ -1,5 +1,4 @@
-import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
-import type { SourceSpan } from "../source.js";
+import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type {
   Block,
   Expression,
@@ -46,16 +45,14 @@ export function parseWaitStatement(parser: Parser): WaitStatement | null {
     return null;
   }
   const mark = parser.mark();
-  const duration = runParse(parseBeforeBlock(parser));
+  const duration = parser.parseExpression();
   if (duration === null) {
     parser.reportMissing(
       mark,
       parserDiagnosticCode.expectedExpression,
-      parser.check(TokenKind.LeftBrace)
-        ? "Expected a duration such as '5 s' after 'wait'. A wait has no block, so write the statements on the lines after it, without '{' and '}'."
-        : "Expected a duration after 'wait'.",
+      "Expected a duration after 'wait'.",
     );
-    runParse(readBlockWithoutDuration(parser));
+    parser.synchronizeStatement();
     return null;
   }
   parser.recordCommand(keyword, duration.span.end.offset, false);
@@ -71,58 +68,38 @@ export function parseWaitStatement(parser: Parser): WaitStatement | null {
 }
 
 export function* parseTimerStatement(parser: Parser): ParseTask<TimerStatement | null> {
-  const parts = yield* parseChild(parseTimerParts(parser, true));
+  const parts = yield* parseChild(parseTimerParts(parser));
   return parts === null ? null : Object.freeze({ kind: "timerStatement", ...parts });
-}
-
-/** After a `{`, what no statement starts with, so that `{ "a": 1 }` is an object with a wrong key. */
-const TEXT_KEY_STARTS: ReadonlySet<TokenKind> = new Set([
-  TokenKind.StringStart,
-  TokenKind.NumberLiteral,
-]);
-
-/** A value before the block of a timer, whose `{` starts no value (see `Parser.parseBlockHead`). */
-function* parseBeforeBlock(parser: Parser): ParseTask<Expression | null> {
-  if (!parser.check(TokenKind.LeftBrace) || TEXT_KEY_STARTS.has(parser.peek(1).kind))
-    return yield* parseChild(parser.parseOr());
-  const enclosing = parser.blockEndsCompactInteraction;
-  parser.blockEndsCompactInteraction = true;
-  const duration = yield* parseChild(parser.parseOr());
-  parser.blockEndsCompactInteraction = enclosing;
-  return duration;
-}
-
-/** Reads the block of a `wait` or `timer` whose duration is missing, or skips the rest of its line. */
-function* readBlockWithoutDuration(parser: Parser): ParseTask<void> {
-  if (parser.check(TokenKind.LeftBrace)) yield* parseChild(parser.parseBlock());
-  else parser.synchronizeStatement();
 }
 
 /**
  * Parses `timer [async] [visible|mystery|hidden] <duration> [unit] ["label"] [{ ... }]` or
- * `timer(name: value, ...) [{ ... }]`. The modifiers are contextual words directly after `timer`. `statement` says that
- * the timer is a statement of its own, and no value.
+ * `timer(name: value, ...) [{ ... }]`. The modifiers are contextual words directly after `timer`.
  */
-export function* parseTimerParts(parser: Parser, statement = false): ParseTask<TimerParts | null> {
+export function* parseTimerParts(parser: Parser): ParseTask<TimerParts | null> {
   const command = parser.advance();
   if (startsCallForm(command, parser.peek())) {
     return yield* parseChild(parser.withinDelimiters(parseNamedTimer(parser, command)));
   }
   const async = parser.checkIdentifier("async");
   if (async) parser.advance();
-  const display = TIMER_DISPLAYS.find((candidate) => parser.checkIdentifier(candidate)) ?? null;
-  if (display !== null) parser.advance();
-  const form: ShortTimer = { async, display, slips: [] };
+  let display: TimerDisplay | null = null;
+  for (const candidate of TIMER_DISPLAYS) {
+    if (parser.checkIdentifier(candidate)) {
+      parser.advance();
+      display = candidate;
+      break;
+    }
+  }
   const mark = parser.mark();
-  const written = yield* parseChild(parseShortDuration(parser, form));
+  const written = parser.parseExpression();
   if (written === null) {
-    const note = makeAsync(parser, form, statement);
     parser.reportMissing(
       mark,
       parserDiagnosticCode.expectedExpression,
-      `Expected a timer duration such as '30 s' or '(5..10) s' after '${shortHead(form)}'.${note}`,
+      "Expected a timer duration such as '30 s' or '(5..10) s' after 'timer'.",
     );
-    yield* parseChild(readBlockWithoutDuration(parser));
+    parser.synchronizeStatement();
     return null;
   }
   let end = written.span;
@@ -134,23 +111,13 @@ export function* parseTimerParts(parser: Parser, statement = false): ParseTask<T
     if (label === null) return null;
     end = label.span;
   }
-  if (form.slips.length > 0) {
-    const note = makeAsync(parser, form, statement);
-    form.slips.forEach(({ span, message }, index) =>
-      parser.reportSpan(
-        parserDiagnosticCode.expectedStatementEnd,
-        `${message()}${index === 0 ? note : ""}`,
-        span,
-      ),
-    );
-  }
   parser.recordCommand(command, end.end.offset, true);
   const handler = yield* parseChild(parseTimerHandler(parser));
   if (handler === false) return null;
   return {
     form: "short",
-    async: form.async,
-    display: form.display,
+    async,
+    display,
     duration,
     unit,
     lengthSpan: written.span,
@@ -161,79 +128,6 @@ export function* parseTimerParts(parser: Parser, statement = false): ParseTask<T
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handler?.span ?? end),
   };
-}
-
-/** The words of a short timer before its duration, and those of them that belong elsewhere. */
-interface ShortTimer {
-  async: boolean;
-  display: TimerDisplay | null;
-  /** Each with its advice, which is given once every word before the duration is read. */
-  readonly slips: { readonly span: SourceSpan; readonly message: () => string }[];
-}
-
-/** The start of the short timer up to its duration, such as `timer async hidden`. */
-function shortHead(form: ShortTimer): string {
-  return `timer${form.async ? " async" : ""}${form.display === null ? "" : ` ${form.display}`}`;
-}
-
-/** Makes a timer async that needs it, for its block or as a value, and gives the sentence that says so if it was not. */
-function makeAsync(parser: Parser, form: ShortTimer, statement: boolean): string {
-  const block = parser.check(TokenKind.LeftBrace);
-  if (form.async || (statement && !block)) return "";
-  form.async = true;
-  return block
-    ? " A timer with a block needs 'async'."
-    : " A timer kept in a variable or used as a value needs 'async'.";
-}
-
-/**
- * The duration of the short form, or `null` without one. A word such as `async` before it is out of place only where a
- * number follows, since otherwise it may be a variable that holds the duration, as in `timer hidden async` (V30 §27).
- */
-function* parseShortDuration(parser: Parser, form: ShortTimer): ParseTask<Expression | null> {
-  for (;;) {
-    const written = yield* parseChild(parseBeforeBlock(parser));
-    if (written?.kind !== "identifier" || !isTimerWord(written.name) || !numberFollows(parser))
-      return written;
-    takeMisplacedWord(form, written.name, written.span);
-  }
-}
-
-type TimerWord = "async" | TimerDisplay;
-
-function isTimerWord(word: string): word is TimerWord {
-  return word === "async" || TIMER_DISPLAYS.some((display) => display === word);
-}
-
-/** Takes `word`, which stands after a display or itself, into the timer, with its advice. */
-function takeMisplacedWord(form: ShortTimer, word: TimerWord, span: SourceSpan): void {
-  const first = form.display;
-  if (word === "async" ? form.async : word === first)
-    form.slips.push({
-      span,
-      message: () => `This timer already has '${word}'. Leave out the second '${word}'.`,
-    });
-  else if (word !== "async" && first !== null)
-    form.slips.push({
-      span,
-      message: () => `A timer has one display. Keep '${first}' or '${word}', not both.`,
-    });
-  else {
-    if (word === "async") form.async = true;
-    else form.display = word;
-    form.slips.push({
-      span,
-      message: () =>
-        `'${word}' is in the wrong place. Write '${shortHead(form)}' and then the duration.`,
-    });
-  }
-}
-
-/** Whether a number comes next, after other words of the timer: its duration, since no statement starts with one. */
-function numberFollows(parser: Parser): boolean {
-  let at = 0;
-  while (isTimerWord(parser.peek(at).lexeme)) at += 1;
-  return parser.peek(at).kind === TokenKind.NumberLiteral;
 }
 
 /**

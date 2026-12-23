@@ -18,7 +18,6 @@ import { startsCallForm } from "../language-facts.js";
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
-import { findBlock } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
@@ -332,13 +331,11 @@ export function* parseShowPermanentButtonParts(
     else parser.synchronizeStatement();
     return null;
   }
-  if (
-    !findBlock(
-      parser,
+  if (!parser.check(TokenKind.LeftBrace)) {
+    parser.reportInsertion(
+      parserDiagnosticCode.expectedBlock,
       "Expected '{' with what the button does when clicked, such as 'showPermanentButton \"Stop\" { goto stopped }'.",
-      true,
-    )
-  ) {
+    );
     parser.synchronizeStatement();
     return null;
   }
@@ -438,6 +435,7 @@ function* parsePermanentButtonBlock(
       parser.peek(),
     );
     parser.synchronizeStatement(true);
+    parser.finishStatement(true);
     parser.skipNewlines();
   }
   return yield* parseChild(parser.finishBraceBlock(leftBrace));

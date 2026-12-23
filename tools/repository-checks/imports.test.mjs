@@ -17,16 +17,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import {
-  argumentsForm,
-  baseCheck,
-  CannotRun,
-  cycleGroups,
-  isGeneratedComponentGroup,
-  listFindings,
-  SHARED_VALUES,
-  waitingList,
-} from "./imports.mjs";
+import { cycleGroups, isGeneratedComponentGroup, listFindings, SHARED_VALUES } from "./imports.mjs";
 import { isolateGit } from "../fixture-git.mjs";
 
 isolateGit();
@@ -803,32 +794,19 @@ test("--base takes only what names, as written, an object that peels to a commit
       older.stderr,
       /^check:imports: cannot read HEAD~1:tools\/repository-checks\/imports-waiting\.json: /u,
     );
-    const from = process.cwd();
-    process.chdir(root);
-    try {
-      for (const rev of [
-        "",
-        "-x",
-        ":0",
-        ":0:module",
-        git("rev-parse", "HEAD^{tree}"),
-        "HEAD:alternate",
-        "alternate",
-      ])
-        assert.throws(
-          () => baseCheck(rev),
-          (error) =>
-            error instanceof CannotRun &&
-            error.message === `check:imports: --base '${rev}' names no commit`,
-          rev,
-        );
-    } finally {
-      process.chdir(from);
+    for (const rev of [
+      "",
+      "-x",
+      ":0",
+      ":0:module",
+      git("rev-parse", "HEAD^{tree}"),
+      "HEAD:alternate",
+      "alternate",
+    ]) {
+      const refused = run("--base", rev);
+      assert.equal(refused.status, 2, `${rev}: ${refused.stderr}`);
+      assert.equal(refused.stderr, `check:imports: --base '${rev}' names no commit\n`);
     }
-    // (and through the command: an empty argument, as a failed command substitution gives)
-    const unnamed = run("--base", "");
-    assert.equal(unnamed.status, 2, unnamed.stderr);
-    assert.equal(unnamed.stderr, "check:imports: --base '' names no commit\n");
 
     // any argument list but the three forms
     for (const args of [
@@ -841,15 +819,6 @@ test("--base takes only what names, as written, an object that peels to a commit
       ["extra"],
       ["--groups", "--base", "HEAD"],
       ["--groups", "--groups"],
-    ]) {
-      assert.equal(argumentsForm(args), null, args.join(" "));
-    }
-    // (and through the command, one list for each word a form begins with, and a missing revision)
-    for (const args of [
-      ["--base"],
-      ["--base", "HEAD", "--base"],
-      ["--groups", "--base", "HEAD"],
-      ["--cruise", "other"],
     ]) {
       const refused = run(...args);
       assert.equal(refused.status, 2, `${args.join(" ")}: ${refused.stderr}`);
@@ -938,16 +907,11 @@ test("a malformed waiting list, an entry of another shape and a cruise result th
       ],
       [JSON.stringify({ cycle: [] }), /imports-waiting\.json is not a list of cycles/u],
     ]) {
-      assert.throws(
-        () => waitingList(() => text),
-        (error) => error instanceof CannotRun && message.test(error.message),
-        text,
-      );
+      writeFileSync(waiting, text);
+      const result = run();
+      assert.equal(result.status, 2, `${text}: ${result.stderr}`);
+      assert.match(result.stderr, message, text);
     }
-    writeFileSync(waiting, "[{}]");
-    const refused = run();
-    assert.equal(refused.status, 2, refused.stderr);
-    assert.match(refused.stderr, /^check:imports: .*, entry 1, is not a list of cycles/u);
     // B4's pass prints before the cruises: both its groups come before the first cruise spawn and a cruise that fails
     writeFileSync(join(root, "src/values/notes.txt"), "not a module\n");
     writeFileSync(

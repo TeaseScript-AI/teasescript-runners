@@ -20,13 +20,10 @@ import type {
   WhileStatement,
 } from "../ast.js";
 import { FOREIGN_FORMS, type ReservedIdentifier } from "../language-facts.js";
-import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
-import { RANGE_CASE_BOUNDS } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
-import { blockAhead, findBlock, openAtEnd, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
+import { copySpan, isWord, spanFrom } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 import { parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
@@ -145,7 +142,7 @@ export function parseExitStatement(parser: Parser): Statement {
 
 export function* parseIfStatement(parser: Parser): ParseTask<IfStatement | null> {
   const keyword = parser.advance();
-  const condition = parser.parseCondition();
+  const condition = parser.parseBlockHead();
   // A condition that failed at the `{` of its block, as `if x == {`, still has the block, which parses as usual, so
   // that its `}` and an `else` after it report nothing more.
   if (condition === null && !parser.check(TokenKind.LeftBrace)) {
@@ -153,7 +150,7 @@ export function* parseIfStatement(parser: Parser): ParseTask<IfStatement | null>
     return null;
   }
   parser.skipContinuationNewlines();
-  const thenBlock = yield* parseChild(parser.parseBlock(atElse));
+  const thenBlock = yield* parseChild(parser.parseBlock());
   if (thenBlock === null) return null;
 
   const beforePotentialElse = parser.current;
@@ -201,16 +198,18 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
     return null;
   }
   parser.skipContinuationNewlines();
-  const leftBrace = findBlock(parser, "Expected '{' to start the switch cases.")
-    ? parser.advance()
-    : null;
-  // Clauses that follow show that only the `{` is missing, so the switch still owns its closing `}`.
-  if (
-    leftBrace === null &&
-    !parser.checkIdentifier("case" satisfies ReservedIdentifier) &&
-    !parser.checkIdentifier("default" satisfies ReservedIdentifier)
-  )
-    return null;
+  if (!parser.match(TokenKind.LeftBrace)) {
+    parser.reportInsertion(
+      parserDiagnosticCode.expectedBlock,
+      "Expected '{' to start the switch cases.",
+    );
+    // Clauses that follow show that only the `{` is missing, so the switch still owns its closing `}`.
+    if (
+      !parser.checkIdentifier("case" satisfies ReservedIdentifier) &&
+      !parser.checkIdentifier("default" satisfies ReservedIdentifier)
+    )
+      return null;
+  }
   const cases: SwitchCase[] = [];
   let defaultBlock: Block | null = null;
   /** After a clause without a block, the rest of its line is already diagnosed. */
@@ -241,7 +240,7 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
         synchronizeSwitchClause(parser);
       } else {
         parser.skipContinuationNewlines();
-        const body = yield* parseChild(parser.parseBlock(atSwitchClause));
+        const body = yield* parseChild(parser.parseBlock());
         if (body === null) {
           // A block that reached the end of the source cannot recover; a missing `{` leaves the next clause intact.
           if (parser.check(TokenKind.EndOfFile)) return null;
@@ -261,7 +260,7 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
     } else if (parser.checkIdentifier("default" satisfies ReservedIdentifier)) {
       parser.advance();
       parser.skipContinuationNewlines();
-      const body = yield* parseChild(parser.parseBlock(atSwitchClause));
+      const body = yield* parseChild(parser.parseBlock());
       if (body === null) {
         if (parser.check(TokenKind.EndOfFile)) return null;
         recovering = true;
@@ -289,7 +288,7 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
   if (!parser.match(TokenKind.RightBrace)) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedRightBrace,
-      openAtEnd(parser, "switch", keyword, leftBrace),
+      "Expected '}' to close the switch.",
     );
     return null;
   }
@@ -301,32 +300,6 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
     defaultBlock,
     span: spanFrom(keyword.span, parser.previous().span),
   });
-}
-
-function atElse(parser: Parser): ReturnType<AtFollower> {
-  return parser.check(TokenKind.KeywordElse) ? "certain" : null;
-}
-
-/**
- * Whether a `case` or `default` of the switch starts here, inside the block of the clause before it. With a sign, a
- * parenthesis or `is` after it, `case` could be a name too, so it is certain only with a block.
- */
-function atSwitchClause(parser: Parser): ReturnType<AtFollower> {
-  const next = parser.peek(1);
-  if (parser.checkIdentifier("default" satisfies ReservedIdentifier)) {
-    const first = parser.shared.newlineRuns.ends[parser.current + 1]!;
-    return parser.tokens[first]!.kind === TokenKind.LeftBrace ? "word" : null;
-  }
-  if (!parser.checkIdentifier("case" satisfies ReservedIdentifier)) return null;
-  switch (next.kind) {
-    case TokenKind.LeftParenthesis:
-    case TokenKind.Plus:
-    case TokenKind.Minus:
-    case TokenKind.KeywordIs:
-      return blockAhead(parser, parser.current + 1) === undefined ? null : "certain";
-    default:
-      return isExpressionStart(next) ? "word" : null;
-  }
 }
 
 /** `is T` or `is not T` after `case`: one type, or a union for several, as in `case is integer | string`. */
@@ -374,54 +347,11 @@ function parseCaseValues(parser: Parser): readonly Expression[] | null {
       );
       return null;
     }
-    const first = parser.peek();
-    if (isRangeOperator(first)) {
-      parser.advance();
-      parser.reportToken(parserDiagnosticCode.expectedExpression, RANGE_CASE_BOUNDS, first);
-      parser.skipContinuationNewlines();
-      if (!atCaseValueEnd(parser)) parser.parseBlockHead();
-      continue;
-    }
-    const diagnostics = parser.diagnostics.length;
-    const value = parser.parseBlockHead();
-    if (value !== null) values.push(value);
-    else if (!renameMissingRangeEnd(parser, first, diagnostics)) return null;
+    const value = parser.parseRequiredExpression();
+    if (value === null) return null;
+    values.push(value);
   } while (parser.match(TokenKind.Comma));
   return Object.freeze(values);
-}
-
-/**
- * Gives a `case` range from `first` that lacks its end, as in `case 5.. {`, the sentence of a range case. The parser
- * reported one error since `diagnostics`, that a value is missing. Returns `false` after any other failure.
- */
-function renameMissingRangeEnd(parser: Parser, first: Token, diagnostics: number): boolean {
-  let before = parser.current - 1;
-  while (parser.tokens[before]!.kind === TokenKind.Newline) before -= 1;
-  const operator = parser.tokens[before]!;
-  if (
-    !isRangeOperator(operator) ||
-    !atCaseValueEnd(parser) ||
-    parser.diagnostics.length !== diagnostics + 1
-  )
-    return false;
-  parser.diagnostics.set(
-    diagnostics,
-    createDiagnostic(
-      DiagnosticSeverity.Error,
-      parserDiagnosticCode.expectedExpression,
-      RANGE_CASE_BOUNDS,
-      spanFrom(first.span, operator.span),
-    ),
-  );
-  return true;
-}
-
-function isRangeOperator(token: Token): boolean {
-  return token.kind === TokenKind.RangeExclusive || token.kind === TokenKind.RangeInclusive;
-}
-
-function atCaseValueEnd(parser: Parser): boolean {
-  return parser.check(TokenKind.LeftBrace) || parser.check(TokenKind.Comma);
 }
 
 /** Skips a malformed switch clause up to the next line, including a block that starts on it. */
@@ -441,7 +371,7 @@ function synchronizeSwitchClause(parser: Parser): void {
 
 export function* parseRepeatStatement(parser: Parser): ParseTask<RepeatStatement | null> {
   const keyword = parser.advance();
-  const loop = yield* parseChild(parseLoopHeadAndBody(parser, parser.parseBlockHead()));
+  const loop = yield* parseChild(parseLoopHeadAndBody(parser));
   if (loop === null) return null;
   return Object.freeze({
     kind: "repeatStatement",
@@ -452,13 +382,13 @@ export function* parseRepeatStatement(parser: Parser): ParseTask<RepeatStatement
 }
 
 /**
- * A loop's block after `head`, the value read before it. The block after a value that failed at its `{` still parses
- * (see `parseIfStatement`).
+ * A loop's value before its block, and the block. The block after a value that failed at its `{` still parses (see
+ * `parseIfStatement`).
  */
 function* parseLoopHeadAndBody(
   parser: Parser,
-  head: Expression | null,
 ): ParseTask<{ readonly head: Expression; readonly body: Block } | null> {
+  const head = parser.parseBlockHead();
   if (head === null && !parser.check(TokenKind.LeftBrace)) {
     parser.synchronizeStatement();
     return null;
@@ -531,7 +461,7 @@ export function* parseForStatement(parser: Parser): ParseTask<ForStatement | nul
     parser.synchronizeStatement();
     return null;
   }
-  const loop = yield* parseChild(parseLoopHeadAndBody(parser, parser.parseBlockHead()));
+  const loop = yield* parseChild(parseLoopHeadAndBody(parser));
   if (loop === null) return null;
   return Object.freeze({
     kind: "forStatement",
@@ -545,7 +475,7 @@ export function* parseForStatement(parser: Parser): ParseTask<ForStatement | nul
 
 export function* parseWhileStatement(parser: Parser): ParseTask<WhileStatement | null> {
   const keyword = parser.advance();
-  const loop = yield* parseChild(parseLoopHeadAndBody(parser, parser.parseCondition()));
+  const loop = yield* parseChild(parseLoopHeadAndBody(parser));
   if (loop === null) return null;
   return Object.freeze({
     kind: "whileStatement",

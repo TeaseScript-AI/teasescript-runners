@@ -116,9 +116,10 @@ Standard keyboard behavior is:
   and is not a held key's repeat, so the Space that skips a message never also answers the button that appears after
   it, and a held Enter never submits the next field. A Space held in the empty composer skips one message after
   another. A button ignores Enter and Space held down since before focus reached it. A tap or click, likewise,
-  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once the
-  control showed, so no press answers a question the player could not see yet (#7702). From then on it counts at any
-  moment, also while the controls still come in (owner, 2026-12-23, #8027);
+  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once
+  the interaction's controls had come in: as long after the interaction appeared as their entrance lasts, also where
+  nothing moves (with reduced motion, or the first question after Start), so a double tap never presses a control the
+  player cannot have read yet (#7702, #7703);
 - Page Up and Page Down scroll the conversation wherever focus is in the session, also in a composer with text, but not
   in the composer's date and time fields, which use them. Home, End, Arrow Up and Arrow Down scroll it where there is
   nothing to edit: with focus on nothing, a button, a link, the conversation or a message, or in the composer's empty

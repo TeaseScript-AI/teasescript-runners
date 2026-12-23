@@ -310,7 +310,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     endRestarts,
     stopByPlayer,
     recoveryToStartPage,
-    stopDialogOpened,
     halting,
     reportActivationError,
     reportPageError,
@@ -1781,10 +1780,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
      * restart that failed (`failedRestart`); `null` for a loss with no restart before it (#5955).
      */
     lossAfter: computed(() => lossAfter.value),
-    /**
-     * Every loss of the engine while the page is open, a held one once it took its turn, which the restart rows' Details
-     * list (#5955).
-     */
+    /** Every loss of the engine while the page is open, which the restart rows' Details list (#5955). */
     restartLog: computed(() => restartLog.value),
     /** Whether the restart rows' Details show: their action opens them, the dialog closes them. */
     restartDetailsOpen,
@@ -1793,7 +1789,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     /** What the Playroom knew when the engine's Worker was lost, while the stop dialog that loss opened stands. */
     workerLoss: computed(() => workerLoss.value),
     recoveryToStartPage,
-    stopDialogOpened,
     /** Changes whenever the engine's connection is lost or the player's Stop ends it. */
     connectionLosses: computed(() => connectionLosses.value),
     /** The client of the engine connection this Playroom last took, or `null` before one was ready. */

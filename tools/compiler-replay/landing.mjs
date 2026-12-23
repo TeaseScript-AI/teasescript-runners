@@ -391,8 +391,8 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
   writeFileSync(list, `${JSON.stringify(raw, null, 2)}\n`);
   ctx.out.write(
     `LIST: "adopt" ${raw.adopt}, #${raw.changes.at(-1).pull}'s "replayed" ${batch}\n` +
-      `wait, as a background command with a timeout over an hour: sx-job wait --owner ${options.owner} ` +
-      `--campaign '${prefix}-*' --passive --max ${WAIT_MAX}\n` +
+      `wait, as a background command with a timeout over an hour: sx-job wait --campaign '${prefix}-*' --passive ` +
+      `--max ${WAIT_MAX}\n` +
       `  (on NOT ENDED, exit 3: start the same wait as a new background command)\n`,
   );
   return 0;
@@ -491,8 +491,6 @@ export async function landingRead({ positional: [folder], options }, given = con
 
   const status = ctx.run(ctx.env.SX_JOB || "sx-job", [
     "status",
-    "--owner",
-    record.owner,
     "--campaign",
     `${replay.prefix}-*`,
     "--json",
@@ -504,14 +502,14 @@ export async function landingRead({ positional: [folder], options }, given = con
     jobs = JSON.parse(status.stdout);
   } catch {
     throw new Usage(
-      `sx-job status --owner ${record.owner} --campaign '${replay.prefix}-*': ${(status.stderr ?? "").trim()}`,
+      `sx-job status --campaign '${replay.prefix}-*': ${(status.stderr ?? "").trim()}`,
     );
   }
   const running = jobs.filter(({ state }) => !ENDED.includes(state));
   if (running.length > 0) {
     ctx.out.write(
-      `${running.length} of ${jobs.length} jobs have not ended: run sx-job wait --owner ${record.owner} ` +
-        `--campaign '${replay.prefix}-*' --passive as a background command, then this again\n`,
+      `${running.length} of ${jobs.length} jobs have not ended: run sx-job wait --campaign '${replay.prefix}-*' ` +
+        "--passive as a background command, then this again\n",
     );
     return 3;
   }

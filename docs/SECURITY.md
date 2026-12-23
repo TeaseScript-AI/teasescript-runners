@@ -179,7 +179,7 @@ persistently muted, it may start recovery itself, so the camera indicator may co
 the sources the author requests; whether video includes microphone audio never depends on whether a microphone is
 already open. A Tease's code may call browser capture APIs directly for a device the host site granted the frame
 (above); the exact sandbox flags and frame permissions are open (below). A Tease declares no capabilities: the host site
-grants the frame only the devices its TeaseScript uses and its libraries name, once the player has agreed to them
+grants the frame only the devices its TeaseScript uses
 ([ADR 0030](decisions/0030-capabilities-follow-from-teasescript.md), once #5969 builds it). The microphone's device
 switching and failure recovery (the camera's are built: #909, #911), reload and restore, simultaneous-device policy,
 captured-media retention, encryption, and persistent collections remain open; see

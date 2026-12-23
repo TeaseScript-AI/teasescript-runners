@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
+import { summaryLine } from "./run-parallel.mjs";
 import { availableParallelism } from "node:os";
 import {
   PER_STEP_MIB,
@@ -240,6 +241,19 @@ test("a step pnpm cannot start fails with exit 1 and is named", async (t) => {
   assert.match(output, /\[first\] FAIL/u);
   assert.match(output, /first: spawn pnpm ENOENT/u);
   assert.equal(stdout.trimEnd().split("\n").at(-1), "ran: first; failed: first; not run: none");
+});
+
+test("summaryLine names each step that ended under ran, a failed one also under failed, and every other under not run", () => {
+  assert.equal(summaryLine([]), "ran: none; failed: none; not run: none");
+  assert.equal(
+    summaryLine([
+      { name: "a", status: "PASS" },
+      { name: "b", status: "FAIL" },
+      { name: "c", status: "ABORTED" },
+      { name: "d", status: "NOT RUN" },
+    ]),
+    "ran: a, b; failed: b; not run: c, d",
+  );
 });
 
 // Process-group assertions target the POSIX environment used by repository CI.
