@@ -17,6 +17,7 @@ import { test } from "node:test";
 import { gitIsolated } from "../fixture-git.mjs";
 import { FORGE_ENV, fakeForge, output } from "../issues/fake-forge.mjs";
 import { Usage } from "./common.mjs";
+import { PACKAGES_LACK } from "./evidence-report.mjs";
 
 /** A cases file of the corpus's shape, one case: `casesFile` refuses an empty or another's (#5319). */
 const CORPUS = '[{"name":"one","files":[{"path":"main.tease","source":"exit\\n"}]}]\n';
@@ -201,6 +202,8 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         "--areas",
         "",
         "--two-trees",
+        "--priority",
+        "landing",
         "--packages",
         "/p",
       ],
@@ -449,6 +452,7 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
         malformed: [],
         unavailable: [],
         differences: ["package 1: forward: answers", "package 2: forward: answers"],
+        asked: ["package 3: forward: questions", "package 4: forward: questions"],
       },
     },
     work: [],
@@ -480,7 +484,17 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     evidence,
     ledgers: new Map([[1, own]]),
     packageLedgers: new Map([
-      [1, { parts: { packages: { differences: ["package 1: forward: answers"] } } }],
+      // (a ledger from before #7843, its questions among its differences)
+      [
+        1,
+        {
+          parts: {
+            packages: {
+              differences: ["package 1: forward: answers", "package 3: forward: questions"],
+            },
+          },
+        },
+      ],
     ]),
     sources: {
       ledger: new Map([[1, "o/own"]]),
@@ -500,12 +514,14 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     "another class in its ledger: copies: k1 (#1: without facts): 1",
     "another class in its ledger: copies: k2 (#1: k3): 1",
     "in no packages ledger: packages: forward: answers: 1: 2",
+    "in no packages ledger: packages: forward: questions: 1: 4",
     "given no ledger: #2: read their ledgers by hand",
   ]);
   assert.ok(reading.lines.includes("copies: k1: 2; #1 2/1"));
-  assert.deepEqual(reading.lines.slice(1, 3), [
+  assert.deepEqual(reading.lines.slice(1, 4), [
     "capped at 256: no size above 256 run, nor copies' shards 36-63 of 64 (its heap cases), nor 8 runs the daily comparison on main owes it",
     "- copies g.mjs @256 publication: 2 sources, 8 runs",
+    PACKAGES_LACK,
   ]);
   assert.ok(reading.lines.includes("#1: replay o/own; packages none; markdown ledger /l.md"));
   assert.ok(reading.lines.includes("#1: 1 copies sources differ in its replay alone"));
@@ -663,22 +679,189 @@ test("landing-read reads a ledger's place under the id the renames beside the ar
   }
 });
 
+/** A landing's folder in `root`: the cases file, a list of `pulls` and the record of its replay `p`; the cases file. */
+function recorded(root, pulls) {
+  const cases = join(root, "cases.json");
+  const list = join(root, "list.json");
+  writeFileSync(cases, CORPUS);
+  writeFileSync(
+    list,
+    JSON.stringify({ branch: "integration/x", changes: pulls.map((pull) => ({ pull })) }),
+  );
+  const digest = createHash("sha256").update(CORPUS).digest("hex");
+  const replays = [{ ...replay, evidence: null, digest, cases }];
+  writeFileSync(join(root, "landing-replay.json"), JSON.stringify({ list, owner: "o", replays }));
+  return cases;
+}
+
+test("readOut holds a set source only where the ledgers' own differences of it have each part apart in the same mode, together; of a stack it names the first change that has each source apart, and an area's differing part (#7801, #7843)", () => {
+  const [PLAN, BOTH, TRACE, MODE] = [1, 2, 3, 4].map((n) => place(`all:s${n}`, `${n}`.repeat(64)));
+  /** Set differences `[place, what, fields, mode]`, `fields` left out as in a report from before they were recorded. */
+  const report = (rows, extra) => ({
+    ...collectOf([], {}, extra),
+    set: {
+      stalled: 0,
+      uncharged: 0,
+      differences: rows.map(([p, what, fields, mode = "forward"]) => ({
+        place: p,
+        what,
+        mode,
+        ...(fields === undefined ? {} : { fields }),
+      })),
+    },
+  });
+  const read = (batch, ledgers) =>
+    readOut({
+      replay,
+      changes: [1, 2],
+      digest: "d",
+      jobs: [],
+      batch,
+      evidence: null,
+      ledgers,
+      packageLedgers: new Map(),
+      sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
+    });
+  const publication = { check: "publication", area: "copies" };
+  const batch = report(
+    [
+      [PLAN, "plan", ["plan", "questions", "trace"]],
+      [BOTH, "diagnostics and work", ["diagnostics", "trace"]],
+      [TRACE, "work", ["trace"]],
+      [MODE, "plan", ["plan"], "reversed"],
+    ],
+    {
+      differences: [
+        { ...publication, place: A, part: 0, route: "apart" },
+        { ...publication, place: B, part: "route" },
+        { ...publication, place: C, refused: { base: null, head: "x" } },
+      ],
+    },
+  );
+  // (given in another order than LIST's; each part of BOTH in another change's)
+  const reading = read(
+    batch,
+    new Map([
+      [
+        2,
+        report([
+          [PLAN, "questions", ["questions", "trace"]],
+          [BOTH, "work", ["trace"]],
+        ]),
+      ],
+      [
+        1,
+        report([
+          [BOTH, "diagnostics only", ["diagnostics"]],
+          [TRACE, "questions", ["questions"]],
+          [MODE, "plan", ["plan"]],
+        ]),
+      ],
+    ]),
+  );
+  const unheld = [
+    "in no ledger: copies: without facts (answers and route): 1: g.mjs a 111111111111",
+    "in no ledger: copies: without facts (refused): 1: g.mjs c 333333333333",
+    "in no ledger: copies: without facts (route alone): 1: g.mjs b 222222222222",
+  ];
+  const another = "another difference in its ledger: set: without facts";
+  assert.deepEqual(reading.items, [
+    ...unheld,
+    `${another} (plan), not in #1: reversed plan: 1: all:s4 444444444444`,
+    `${another} (plan), not in #2: forward plan: 1: all:s1 111111111111`,
+    `${another} (work), not in #1: forward trace: 1: all:s3 333333333333`,
+  ]);
+  assert.deepEqual(
+    reading.lines.filter((line) => line.startsWith("set: ")),
+    [
+      "set: without facts (plan): 2; #1 1/1, #2 1/0; first apart at #1 1, #2 1",
+      "set: without facts (diagnostics and work): 1; #1 1/0, #2 1/0; first apart at #1 1",
+      "set: without facts (work): 1; #1 1/0, #2 0/1; first apart at #1 1",
+    ],
+  );
+  // (a saved report that names no fields holds a mode of the same word alone)
+  const now = report([
+    [PLAN, "plan", ["plan"]],
+    [TRACE, "work", ["trace"]],
+  ]);
+  const saved = report([
+    [PLAN, "questions"],
+    [TRACE, "work"],
+  ]);
+  const beside = new Map([
+    [1, saved],
+    [2, report([])],
+  ]);
+  assert.deepEqual(read(now, beside).items, [
+    `${another} (plan), not in #1: forward plan: 1: all:s1 111111111111`,
+  ]);
+});
+
+test("landing-read reads the set of a change given a packages ledger alone from that ledger's prefix, and no area; a saved one, one whose run asked for no set or whose set its report does not find whole is named in the first line (#7801)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    recorded(root, [1, 2, 3, 4, 5]);
+    writeFileSync(join(root, "saved.json"), JSON.stringify({ parts: { packages: {} } }));
+    const evidenceOf = (set, setNotRun = []) => ({
+      manifest: { set },
+      setNotRun,
+      parts: { packages: {} },
+    });
+    const reports = {
+      own: evidenceOf(true),
+      bare: evidenceOf(false),
+      short: evidenceOf(true, ["set-1of2: not received", "set: missing"]),
+      cut: { ...evidenceOf(true, ["manifest: cut short"]), manifest: null },
+    };
+    const run = (command, args) => {
+      if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
+      const apart = collectOf([
+        ["set", S],
+        ["copies", A],
+        ...(args[2] === "p" ? [["set", T]] : []),
+      ]);
+      const report = args[1] === "collect" ? apart : reports[args[2]];
+      writeFileSync(args.at(-1), JSON.stringify(report));
+      return { status: 3, stdout: "", stderr: "" };
+    };
+    const T = place("all:t", "5".repeat(64));
+    const options = {
+      "packages-ledger": [
+        "#1=o1/own",
+        `#2=${join(root, "saved.json")}`,
+        "#3=o3/bare",
+        "#4=o4/short",
+        "#5=o5/cut",
+      ],
+    };
+    const ctx = { env: { SX_JOB: "sx-job" }, families: root, out: output(), run };
+    assert.equal(await landingRead({ positional: [root], options }, ctx), 1);
+    const { items, lines } = JSON.parse(readFileSync(join(root, "reading.json"), "utf8"));
+    assert.deepEqual(items, [
+      "in no ledger: copies: without facts: 1: g.mjs a 111111111111",
+      "in no ledger: set: without facts (work): 1: all:t 555555555555",
+    ]);
+    assert.ok(
+      lines[0].endsWith(
+        "main m; no set ledger read for #2 (its packages ledger is a saved file), " +
+          "#3 (o3/bare: its evidence run asked for no set), " +
+          "#4 (o4/short: its set is not whole: set-1of2: not received (+1 more)), " +
+          "#5 (o5/cut: its set is not whole: manifest: cut short)",
+      ),
+      lines[0],
+    );
+    const own =
+      "#1: replay o1/own (its packages ledger's); packages o1/own; markdown ledger not named";
+    assert.ok(lines.includes(own));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("landing-read waits for every job of the last replay, then collects it and each ledger and writes the reading", async () => {
   const root = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    writeFileSync(join(root, "cases.json"), CORPUS);
-    const list = join(root, "list.json");
-    writeFileSync(
-      list,
-      JSON.stringify({ branch: "integration/x", changes: [{ pull: 1 }, { pull: 2 }] }),
-    );
-    const digest = createHash("sha256").update(CORPUS).digest("hex");
-    const record = {
-      list,
-      owner: "o",
-      replays: [{ ...replay, evidence: null, digest, cases: join(root, "cases.json") }],
-    };
-    writeFileSync(join(root, "landing-replay.json"), JSON.stringify(record));
+    const cases = recorded(root, [1, 2]);
     let states = ["done", "running"];
     let crash = false;
     const calls = [];
@@ -725,7 +908,6 @@ test("landing-read waits for every job of the last replay, then collects it and 
     assert.deepEqual(calls, []);
     states = ["done", "failed"];
     assert.equal(await landingRead(step, ctx), 1);
-    const cases = join(root, "cases.json");
     assert.deepEqual(calls, [
       ["collect", "p", "--owner", "o", cases],
       ["collect", "own", "--owner", "o1", cases],

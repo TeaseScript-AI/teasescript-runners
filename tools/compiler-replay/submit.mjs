@@ -830,7 +830,7 @@ function queuePlan(base, head, settings, options, dry) {
  * `sx-job submit`'s level: `--priority`'s, else `landing` for `--store`, else `background` for the set of `--computed`,
  * whose areas take seconds, else none given (the campaign's).
  */
-function levelOf(options, isSet = false) {
+export function levelOf(options, isSet = false) {
   const own = options.computed && isSet ? "background" : undefined;
   const level = options.priority ?? (options.store === true ? "landing" : own);
   return level === undefined ? [] : ["--priority", level];

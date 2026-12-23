@@ -4,7 +4,7 @@
 //
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <o> [--campaign <prefix>] [--areas set|""]
 //     [--packages <folder>]... [--package-shards 16] [--timeout 3600] [--memory 6500] [--tests <dist/….js,…>]
-//     [--two-trees] [--dry]
+//     [--two-trees] [--no-checks] [--priority <level>] [--dry]
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <o> [--results <folder>] [--manifest <file>]
 //     [--json <file>]
 //
@@ -16,7 +16,9 @@
 // `--data`, each package bounded by `--timeout` seconds and `--memory` MB); and one checkout of the head
 // (`<prefix>-checks`) that records the checkout it runs in and the base it runs against, then runs `check-changed` and
 // `pin-suites --run` against the base, then the `--tests` files, each a compiled test file `dist/….js` (a `.ts` path or
-// any other is refused, a `.ts` one naming its `dist/` file); a failing step skips none after it. It writes what it
+// any other is refused, a `.ts` one naming its `dist/` file); a failing step skips none after it. With `--no-checks`
+// that job is not queued: the report judges the set and the packages alone and says that the checks were not asked
+// (#7843); it is refused with `--tests`, and where nothing else is asked. It writes what it
 // queued to `~/work/replay-evidence/<prefix>.json`, which the report reads: the trees, the packages' owed list
 // (`packagesOwed`) and each package's input digest (`inputOf`), the corpus, and every job by the id the queue gave it.
 // A prefix names one submission: one that has a manifest is refused (2), so that no later run is ever read as this
@@ -24,7 +26,10 @@
 // It covers no area: an area asked is refused, and a comparison's areas are read with `collect`.
 // The set's and the packages' shards read their base from an earlier run's record where one fits, as `submit`'s set does
 // (`base-records.mjs`, #7779), which its first lines say, but with `--two-trees`, as a landing's evidence runs; the
-// report reads the same rows either way.
+// report reads the same rows either way. Nothing outside the record's key decides a base's rows; other V8 options in
+// `NODE_OPTIONS` are not in the key.
+// `--priority` sets every job's level (`sx-job submit --priority`), as `landing-submit` asks `landing` (#7818); without
+// it each job goes in at its campaign's.
 // It runs no mutants and no stop-position search: neither `--stops` nor `--demands`.
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -44,7 +49,7 @@ import {
 } from "./common.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
 import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
-import { areasAt, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
+import { areasAt, levelOf, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
 
 const DEFAULTS = { packageShards: 16, timeout: 3600, memory: 6500 };
 const PLAN_ID = "<plan id>";
@@ -129,6 +134,11 @@ export function evidence({ positional: [base, head], options }) {
       `${prefix} names a run already (${manifestPath(prefix)}): give this one another --campaign`,
     );
   const tests = (options.tests ?? "").split(",").filter(Boolean);
+  const checked = options["no-checks"] !== true;
+  if (!checked && tests.length > 0)
+    throw usage("evidence", "--tests run in the checks job: leave out --no-checks");
+  if (!checked && !asked.includes("set") && folders.length === 0)
+    throw usage("evidence", "--no-checks without the set or a package asks for nothing");
   for (const file of tests) {
     const normal = path.posix.normalize(file);
     if (normal === file && /^dist\/.+\.js$/u.test(file)) continue;
@@ -140,6 +150,7 @@ export function evidence({ positional: [base, head], options }) {
     throw usage("evidence", `--tests ${file}: give a compiled test file, dist/….js${hint}`);
   }
   const at = { owner: options.owner, prefix };
+  const level = levelOf({ priority: options.priority });
   const trees = ["--commit", `base=${baseSha}`, "--commit", `head=${headSha}`];
   const jobs = [];
   const cases = asked.includes("set") ? casesFile() : null;
@@ -190,7 +201,7 @@ export function evidence({ positional: [base, head], options }) {
       ? []
       : [["tests", `node tools/test-output-filter.mjs ${tests.map(quoted).join(" ")}`]]),
   ];
-  jobs.push(
+  const checksJob = () =>
     job(
       "checks",
       "checks",
@@ -221,8 +232,8 @@ export function evidence({ positional: [base, head], options }) {
           )
           .join("; ") +
         "; exit $first",
-    ),
-  );
+    );
+  if (checked) jobs.push(checksJob());
   const manifest = {
     prefix,
     base: baseSha,
@@ -233,6 +244,7 @@ export function evidence({ positional: [base, head], options }) {
     packageShards,
     bound: { timeout, memory },
     tests,
+    ...(checked ? {} : { checks: false }),
     jobs: [],
     inputs: {
       corpus: cases,
@@ -268,7 +280,7 @@ export function evidence({ positional: [base, head], options }) {
     for (const [at, args] of jobs.entries()) jobs[at] = withRecord(args, found);
   }
   if (options.dry) {
-    printDry(plan === null ? jobs : [plan, ...jobs]);
+    printDry((plan === null ? jobs : [plan, ...jobs]).map((args) => [...level, ...args]));
     return 0;
   }
   // (the prefix claimed before anything is queued, then its jobs recorded by their ids, as the queue gave them)
@@ -279,14 +291,15 @@ export function evidence({ positional: [base, head], options }) {
   let planId;
   try {
     if (plan !== null) {
-      [planId] = queue(["submit", ...plan]);
+      [planId] = queue(["submit", ...level, ...plan]);
       if (planId === undefined) throw new Usage("sx-job submit printed no id for the plan job");
     }
-    const named = jobs.map((args) =>
-      args.map((a, at) =>
+    const named = jobs.map((args) => [
+      ...level,
+      ...args.map((a, at) =>
         args[at - 1] === "--in-result" && a === `plan=${PLAN_ID}` ? `plan=${planId}` : a,
       ),
-    );
+    ]);
     ids = queueBatch(named, (text) => process.stderr.write(text));
   } catch (error) {
     rmSync(file, { force: true });

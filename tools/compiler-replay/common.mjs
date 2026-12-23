@@ -180,19 +180,26 @@ export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
 /**
- * A dry run's jobs, each the arguments `sx-job submit` would get: the count of each campaign, one command whole, and a
- * file that holds every one, a JSON array a line beginning `["submit"`.
+ * A dry run's jobs, each the arguments `sx-job submit` would get: the count of each campaign, with the level its jobs
+ * name where they name one, one command whole, and a file that holds every one, a JSON array a line beginning
+ * `["submit"`.
  */
 export function printDry(jobs) {
   const file = path.join(mkdtempSync(path.join(tmpdir(), "compiler-replay-dry-")), "jobs.jsonl");
   writeFileSync(file, jobs.map((args) => `${JSON.stringify(["submit", ...args])}\n`).join(""));
   const counts = new Map();
   for (const args of jobs) {
-    const campaign = args[args.indexOf("--campaign") + 1];
-    counts.set(campaign, (counts.get(campaign) ?? 0) + 1);
+    const valueOf = (option) => (args.includes(option) ? args[args.indexOf(option) + 1] : null);
+    const level = valueOf("--priority");
+    const of = JSON.stringify([valueOf("--campaign"), level === null ? "" : ` at ${level}`]);
+    counts.set(of, (counts.get(of) ?? 0) + 1);
   }
+  const counted = [...counts].map(([of, count]) => {
+    const [campaign, level] = JSON.parse(of);
+    return `${campaign} ${count}${level}`;
+  });
   process.stdout.write(
-    `dry, nothing queued: ${[...counts].map(([name, count]) => `${name} ${count}`).join(", ")}\n` +
+    `dry, nothing queued: ${counted.join(", ")}\n` +
       `the last of them: sx-job submit ${jobs.at(-1).map(quoted).join(" ")}\n` +
       `each job's arguments, one a line: ${file}\n`,
   );

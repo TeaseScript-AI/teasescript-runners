@@ -596,6 +596,10 @@ async function reportOf(
   return { ...report, runner: ran.status, lines: report.stdout.trim().split("\n") };
 }
 
+/** What each verdict over packages includes: what their compile passes, so no comparison of them shows (#7905). */
+const LACK =
+  "the packages compare the research route alone, not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can change a plan";
+
 /** `packageModules(false)` with a compiler that gives a package whose files do not parse no plan and `code`. */
 const unparsedGets = (code: string): Record<string, string> => ({
   ...packageModules(false),
@@ -622,13 +626,16 @@ test("a package's returned parse diagnostic changed on the head, through the pac
   // (the control completed on both trees, nothing else apart or missing)
   assert.ok(
     lines.includes(
-      "packages: 1 completed on both trees; 1 apart in a result; 0 in their work alone; 0 moved; 0 threw alike",
+      "packages: 1 completed on both trees; 1 apart in a result; 0 in the questions asked alone; 0 in their work alone; 0 moved; 0 threw alike",
     ),
     report.stdout,
   );
   assert.deepEqual(
     [lines.filter((line) => line.startsWith("not run:")), lines[0]],
-    [[], "apart: sources moved 0, apart in a result 1, in their work alone 0"],
+    [
+      [],
+      `apart: sources moved 0, apart in a result 1, in the questions asked alone 0, in their work alone 0; ${LACK}`,
+    ],
   );
 });
 
@@ -655,10 +662,27 @@ test("a package whose analysis charges more on the head, its answers equal, is e
   assert.equal(report.status, 0, report.stderr + report.stdout);
   assert.equal(
     report.lines[0],
-    "equal but for work: the results equal; sources apart in their work alone (counts, trace) 1",
+    `equal but for work: the results equal; sources apart in their work alone (counts, trace) 1; ${LACK}`,
   );
   assert.deepEqual(
     report.lines.filter((line) => line.startsWith("work differs: ")),
     NAMES.map((mode) => `work differs: packages: package c39d03b0c0d5: ${mode}: counts`),
   );
+});
+
+test("a gate of the route's last step that refuses on the head alone, which the packages' compile passes, leaves no difference, and the report's verdict names what it did not compare (#7905)", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "families-evidence-report-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  // (this gate runs unless `answers` is `past`, as the packages' compile gives it)
+  const passed = `if (answers !== "past") throw new Error("not the research route");`;
+  const report = await reportOf(folder, (isHead) => {
+    const modules = unparsedGets("TSP001");
+    const backend = modules["src/type-inference/core/backend.js"]!;
+    if (!backend.includes(passed))
+      throw new Error("the fixture's route no longer reads its answers as this test expects");
+    const gate = isHead ? `if (answers !== "past") throw new Outside(false);` : "";
+    return { ...modules, "src/type-inference/core/backend.js": backend.replace(passed, gate) };
+  });
+  assert.equal(report.status, 0, report.stderr + report.stdout);
+  assert.equal(report.lines[0], `equal; ${LACK}`);
 });
