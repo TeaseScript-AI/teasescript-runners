@@ -212,7 +212,8 @@ named (focused-run refuses a run with the variable set, and a `.ts` path fails;
 the entries a list diff adds or moves, or the failing rows as probe cases. A head's outcomes against main's, by entry
 added, removed, moved or freed, print with `node tools/test-runner/main-listing.mjs compare --commit SHA` (or `--patch
 FILE --onto SHA`), which runs each commit's test files that can hold a listed test once on the queue and keeps their
-outcomes (its header). Both
+outcomes (its header). While you work, add `--matching REGEX`, a pattern for the forms the change touches: it plays only
+the held files that match, so it answers soon, for these alone. Both
 commits need the tool's listing reporter (#6812): for a branch from before it, give the change as `--patch FILE --onto
 SHA`, SHA a main commit that has it.
 What each row of the screen's `DISPOSITIONS` walks, refuses and calls prints with `node tools/slice-conditions.mjs
