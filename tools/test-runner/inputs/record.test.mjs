@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -26,6 +27,11 @@ const TESTS = {
   size: ['fs.statSync("data/size.txt").size;'],
   link: ['fs.readlinkSync("link");'],
   through: ['fs.readFileSync("alias/../m");'],
+  // (a link on the way, or in the place of a file or a folder, may lead elsewhere the next time)
+  way: ['fs.readFileSync("alias/x");'],
+  current: ['fs.readFileSync("current");'],
+  listing: ['fs.readdirSync("alias");'],
+  real: ['fs.realpathSync.native("dir/sub/x");'],
   folder: ['process.chdir("gone-into");'],
   // (a child keeps the recorder in an environment of the test's own, and so does a worker)
   child: [
@@ -77,8 +83,10 @@ function checkout(t) {
   write("lib.js", "export const x = 1;");
   for (const name of ["a.txt", "b.txt", "c.txt", "d.txt", "size.txt", "node_modules/m.js"])
     write(`data/${name}`, "1");
-  for (const name of ["pnpm-lock.yaml", "late.txt", "m", "dir/m", "dir/sub/x", "gone-into/x"])
+  for (const name of ["pnpm-lock.yaml", "late.txt", "m", "pointed", "gone-into/x"])
     write(name, "1");
+  for (const name of ["dir/m", "dir/sub/x", "dir/other/x"]) write(name, "1");
+  symlinkSync("pointed", join(root, "current"));
   symlinkSync("dir/sub", join(root, "alias"));
   symlinkSync("lib.js", join(root, "link"));
   for (const [name, [code]] of Object.entries(TESTS))
@@ -113,7 +121,7 @@ test("a test file fits a tree only while everything it took in is the same there
   const fits = (given = env) =>
     fitting(record, names, { root, env: given }).fits.map((name) => name.split(".")[0]);
   assert.deepEqual(fits(), all);
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 15);
 
   const path = (name) => join(root, name);
   const again = mkdtempSync(join(tmpdir(), "test-inputs-start-"));
@@ -142,7 +150,28 @@ test("a test file fits a tree only while everything it took in is the same there
       ["link"],
     ],
     ["the file `alias/..` leads to", () => write("dir/m", "2"), ["through"]],
+    [
+      "where a link leads, all it led to being as it was",
+      () => {
+        for (const [name, to] of [
+          ["alias", "dir/other"],
+          ["current", "m"],
+        ]) {
+          rmSync(path(name));
+          symlinkSync(to, path(name));
+        }
+      },
+      ["through", "way", "current", "listing"],
+    ],
     ["another of that name", () => write("m", "2"), []],
+    [
+      "a folder on the way that a link to one like it replaces",
+      () => {
+        renameSync(path("dir/sub"), path("dir/moved"));
+        symlinkSync("moved", path("dir/sub"));
+      },
+      ["real"],
+    ],
     ["a folder gone into", () => rmSync(path("gone-into"), { recursive: true }), ["folder"]],
     ["what a child reads", () => write("data/b.txt", "2"), ["child"]],
     ["what a worker reads", () => write("data/c.txt", "2"), ["worker"]],
@@ -169,6 +198,7 @@ test("a test file fits a tree only while everything it took in is the same there
     [[1, 0]],
     [-1],
     [[0, 1e6]],
+    [[0, 1, 2]],
     "0",
     undefined,
     record.tests["size.test.js"].slice(1),
@@ -196,6 +226,15 @@ test("the shards of one run compare, whatever GitHub calls their jobs", linux, (
     return recordOf(recorder.INPUTS_TO, new Set(["reads.test.js"]), { root, env: given });
   };
   assert.deepEqual(shard("shard-1-of-4", ""), shard("shard-2-of-4", "0123abc"));
+});
+
+test("a job that gets fewer of the machine's cores for a while still compares", linux, () => {
+  // (as our queue's load control does by a quota, which it sets anew while a job runs)
+  const code = `import { fitting } from ${JSON.stringify(new URL("record.mjs", import.meta.url).href)};
+console.log(fitting({ states: [["job machine", ""]], tests: {} }, []).shared);`;
+  const machine = (command, ...given) =>
+    execFileSync(command, [...given, "--input-type=module", "-e", code], { encoding: "utf8" });
+  assert.equal(machine("taskset", "-c", "0", process.execPath), machine(process.execPath));
 });
 
 test(

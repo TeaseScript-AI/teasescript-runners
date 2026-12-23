@@ -2,17 +2,19 @@
 //
 // A record belongs to one tree: `states`, each input's state there by its name, and `tests`, for each test file that
 // passed the numbers of its inputs in `states`, a run of numbers as `[first, last]`. An input is what stands at a path
-// (a file by its content and mode, a link by its text and what it leads to, a folder, or nothing), a folder's list of
-// names and kinds, and what the whole job fixes: Node, cores, memory, the environment, the installed packages (by the
-// files that decide them). A test file fits a tree when each of its inputs has the recorded state there; then the run
-// that passed it would do the same again. One without a record always runs.
+// (a file by its content and mode, a link by its text and what it leads to, a folder, or nothing), each link on the way
+// to it, a folder's list of names and kinds, and what the whole job fixes: Node, cores, memory, the environment, the
+// installed packages (by the files that decide them), and this recorder itself. A test file fits a tree when each of its
+// inputs has the recorded state there; then the run that passed it would do the same again. One without a record always
+// runs.
 //
 // `recorder.c` sees the inputs, in the test file's process and each child. A test file gets no record where that is not
 // all: it started a program other than Node, changed the checkout, asked another machine for something, read what each
 // machine has of its own, or made a call the recorder does not know; or where an input changed since the run began, so
 // that its state now is not what the test saw. Not seen, and left to the daily run that leaves nothing out: the clock and
-// times of files, load, chance, the processor's model, the machine's name, and which of the runner's slots a test file
-// had, which Node tells it.
+// times of files, load, chance, the processor's model, the machine's name, which of the runner's slots a test file had,
+// which Node tells it, and how many of the machine's cores a job may use at that moment: our queue changes that while a
+// job runs, so two looks within one job would differ; GitHub's machines, where landings run, always give all of them.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,8 +28,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { availableParallelism, tmpdir, totalmem } from "node:os";
-import { dirname, join, normalize, relative, resolve, sep } from "node:path";
+import { cpus, tmpdir, totalmem } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex").slice(0, 32);
 
@@ -36,7 +38,7 @@ const sha = (data) => createHash("sha256").update(data).digest("hex").slice(0, 3
  * the test runner alone something: no test file gets them.
  */
 const OF_ONE_JOB =
-  /^(?:GITHUB_|RUNNER_|ACTIONS_|SYSTEMD_|INPUT_|STATE_|(?:INVOCATION_ID|JOURNAL_STREAM|JOB|JOB_OUT|RECORD|TEST_RECORD|TEST_FITS|TEST_INPUTS|TEST_FILE_SECONDS|TEST_FILES_AT_ONCE|TEST_IN_FLIGHT_LATE_SECONDS|HCA_CLOUD_PROVIDER|SGX_AESM_ADDR)$)/u;
+  /^(?:GITHUB_|RUNNER_|ACTIONS_|SYSTEMD_|INPUT_|STATE_|(?:INVOCATION_ID|JOURNAL_STREAM|JOB|JOB_OUT|RECORD|TEST_RECORD|TEST_FITS|TEST_LEAVE_OUT|TEST_INPUTS|TEST_FILE_SECONDS|TEST_FILES_AT_ONCE|TEST_IN_FLIGHT_LATE_SECONDS|HCA_CLOUD_PROVIDER|SGX_AESM_ADDR)$)/u;
 /** One that says only what the runner has checked, and which a shard without a Playroom test does not set. */
 const SAYS_CHECKED = "PLAYER_BUNDLE_CHECKED";
 
@@ -63,7 +65,7 @@ const inside = (folder, path) =>
 
 /** The files that decide what an install puts in `node_modules`. */
 const INSTALL = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", ".nvmrc"];
-const JOB = ["job environment", "job node", "job machine", "job install"];
+const JOB = ["job environment", "job node", "job machine", "job install", "job recorder"];
 
 /** What the machine tells a Node process of itself as it starts, which `job machine` and `job node` stand for. */
 const OF_THE_MACHINE =
@@ -111,8 +113,13 @@ function treeReader(root, env) {
         node: () => `${process.version} ${statSync(process.execPath).size}`,
         // (rounded down: GitHub's machines of 16 GB have 15.3 or 15.6 GiB, and Node the same heap limit)
         machine: () =>
-          `${process.arch}, ${availableParallelism()} cores, ${Math.floor(totalmem() / 2 ** 30)} GiB`,
+          `${process.arch}, ${cpus().length} cores, ${Math.floor(totalmem() / 2 ** 30)} GiB`,
         install: () => sha(INSTALL.map((name) => `${name} ${at(join(root, name))}`).join("\n")),
+        // (a record that another recorder made may lack an input this one sees)
+        recorder: () =>
+          sha(
+            [import.meta.filename, join(import.meta.dirname, "recorder.c")].map(content).join("\n"),
+          ),
         environment: () =>
           sha(
             JSON.stringify(
@@ -161,19 +168,34 @@ function changedSince(began, input, path) {
   }
 }
 
-/** `path` without `.` and `..`, each `..` taken from where the folder before it really stands. */
-function plain(path) {
-  if (!/\/\.\.?(?:\/|$)/u.test(path)) return normalize(path).replace(/(?<=.)\/$/u, "");
-  let here = sep;
-  for (const part of path.split(sep)) {
-    if (part === "" || part === ".") continue;
-    here = part === ".." ? dirname(realpathSync(here)) : join(here, part);
-  }
-  return here;
+/**
+ * Gives a path without `.` and `..`, each `..` taken from where the folder before it really stands, and the links among
+ * the folders on its way; each path and folder is looked at once.
+ */
+function pathReader() {
+  const links = new Map();
+  const isLink = (path) => {
+    if (!links.has(path))
+      links.set(path, lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true);
+    return links.get(path);
+  };
+  const known = new Map();
+  return (path) => {
+    if (known.has(path)) return known.get(path);
+    let here = sep;
+    const crossed = [];
+    const parts = path.split(sep).filter((part) => part !== "" && part !== ".");
+    for (const [index, part] of parts.entries()) {
+      here = part === ".." ? dirname(realpathSync(here)) : join(here, part);
+      if (index < parts.length - 1 && isLink(here)) crossed.push(here);
+    }
+    known.set(path, { plain: here, crossed });
+    return known.get(path);
+  };
 }
 
 /** The inputs one test file's logs name, or why they are not all known. */
-function inputsOf(logs, { root, node, skipped }) {
+function inputsOf(logs, { root, node, skipped, pathOf }) {
   const inputs = new Set(JOB);
   const lines = logs.flatMap(({ pid, lines: own }) => own.map((line) => [pid, line]));
   const began = new Set(lines.filter(([, line]) => line[0] === "S").map(([pid]) => pid));
@@ -197,44 +219,52 @@ function inputsOf(logs, { root, node, skipped }) {
     if (letter === "P" || letter === "S") continue;
     const [target, path] = letter === "t" ? text.split("\t") : [undefined, text];
     if ((letter === "w" || letter === "t") && error === "0") {
-      const made = plain(path);
+      const made = pathOf(path).plain;
       if (inside(root, made)) return unclear(`it changed ${relative(root, made)} in the checkout`);
       own.push(made);
       if (target !== undefined) links.push([made, resolve(dirname(made), target)]);
     } else calls.push([letter, Number(error), path]);
   }
-  const through = (path) => {
-    for (let more = 0; more < 40; more += 1) {
-      const link = links.find(([made]) => path.startsWith(made + sep));
-      if (link === undefined) return path;
-      path = plain(link[1] + path.slice(link[0].length));
-    }
-    throw new Error(`${path}: a circle of links`);
-  };
   const made = new Set(own);
   const isOwn = (path) => {
     for (let here = path; here !== sep; here = dirname(here)) if (made.has(here)) return true;
     return false;
   };
+  const packages = join(root, "node_modules");
+  const named = (path) => (inside(root, path) ? relative(root, path) || "." : path);
+  const through = (text) => {
+    for (let more = 0; more < 40; more += 1) {
+      const { plain, crossed } = pathOf(text);
+      for (const link of crossed)
+        // (`/proc/self` leads each process elsewhere: what is read there is judged by its own path, below)
+        if (!isOwn(link) && !inside(packages, link) && !OF_ONE_MACHINE.test(link))
+          inputs.add(`at ${named(link)}`);
+      const link = links.find(([own]) => plain.startsWith(own + sep));
+      if (link === undefined) return plain;
+      text = link[1] + plain.slice(link[0].length);
+    }
+    throw new Error(`${text}: a circle of links`);
+  };
   for (const [letter, error, text] of calls) {
     let path;
     try {
-      path = through(plain(text));
+      path = through(text);
     } catch (problem) {
       return unclear(problem.message);
     }
-    if (OF_THE_MACHINE.test(path) || skipped.some((folder) => inside(folder, path))) continue;
+    // (`job node` stands for the program itself, 150 MB to read)
+    if (path === node || OF_THE_MACHINE.test(path)) continue;
+    if (skipped.some((folder) => inside(folder, path))) continue;
     if (OF_ONE_MACHINE.test(path)) return unclear(`it read ${path}`);
     if (isOwn(path)) continue;
-    if (inside(join(root, "node_modules"), path)) {
+    if (inside(packages, path)) {
       // (`job install` stands for it, but not for a link in it that leads into the checkout)
       const real = statSync(path, { throwIfNoEntry: false }) && realpathSync(path);
-      if (!real || !inside(root, real) || inside(join(root, "node_modules"), real)) continue;
+      if (!real || !inside(root, real) || inside(packages, real)) continue;
       path = real;
     }
-    inputs.add(`at ${inside(root, path) ? relative(root, path) || "." : path}`);
-    if (letter === "l" && error === 0)
-      inputs.add(`list ${inside(root, path) ? relative(root, path) || "." : path}`);
+    inputs.add(`at ${named(path)}`);
+    if (letter === "l" && error === 0) inputs.add(`list ${named(path)}`);
     if (letter !== "w" && [0, 2, 20].includes(error)) {
       const there = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
       if (there !== (error === 0) && (error === 0 || statSync(path, { throwIfNoEntry: false })))
@@ -259,6 +289,7 @@ function runsOf(numbers) {
 function numbersOf(runs, count) {
   const numbers = [];
   for (const run of Array.isArray(runs) ? runs : []) {
+    if (Array.isArray(run) && run.length !== 2) return undefined;
     const [first, last] = Array.isArray(run) ? run : [run, run];
     if (![first, last].every(Number.isInteger) || last < first || first <= (numbers.at(-1) ?? -1))
       return undefined;
@@ -296,6 +327,7 @@ export function recordOf(folder, passed, { root = process.cwd(), env = process.e
   const given = {
     root,
     node: realpathSync(process.execPath),
+    pathOf: pathReader(),
     // (Node's own cache of compiled modules, each checked against the module's source, which it reads)
     skipped: [env.NODE_COMPILE_CACHE].filter(Boolean).map((path) => resolve(root, path)),
   };
@@ -335,11 +367,40 @@ export function recordOf(folder, passed, { root = process.cwd(), env = process.e
   return { states, tests, unclear };
 }
 
-/** The test files among `files` that `record` fits in the tree at `root`, and for each other recorded one a changed input. */
+/**
+ * `record`, and what `earlier` holds of the test files `left` out of the run it is of, each of which `earlier` fits in
+ * that tree; one with an input that `record` has in another state is not taken along.
+ */
+export function carried(record, earlier, left) {
+  const states = [...record.states];
+  const tests = { ...record.tests };
+  const at = new Map(states.map(([input], number) => [input, number]));
+  for (const file of left) {
+    const own = (numbersOf(earlier.tests[file], earlier.states.length) ?? []).map(
+      (number) => earlier.states[number],
+    );
+    if (own.some(([input, state]) => at.has(input) && states[at.get(input)][1] !== state)) continue;
+    tests[file] = runsOf(
+      own.map(([input, state]) => {
+        if (!at.has(input)) at.set(input, states.push([input, state]) - 1);
+        return at.get(input);
+      }),
+    );
+  }
+  return { ...record, states, tests };
+}
+
+/**
+ * The test files among `files` that `record` fits in the tree at `root`, for each other recorded one a changed input
+ * (`changed`), and what the whole job fixes that differs, so that none fits (`shared`: a text, or null).
+ */
 export function fitting(record, files, { root = process.cwd(), env = process.env } = {}) {
   const stateOf = treeReader(realpathSync(root), env);
   const same = record.states.map(([input, state]) => stateOf(input) === state);
   const names = record.states.map(([input]) => input);
+  const shared = record.states
+    .filter(([input], number) => input.startsWith("job ") && !same[number])
+    .map(([input, state]) => `${input} (${state}, now ${stateOf(input)})`);
   const [fits, changed] = [[], {}];
   for (const file of files) {
     if (record.tests[file] === undefined) continue;
@@ -352,5 +413,5 @@ export function fitting(record, files, { root = process.cwd(), env = process.env
     if (other === undefined) fits.push(file);
     else changed[file] = other;
   }
-  return { fits, changed };
+  return { fits, changed, shared: shared.join(", ") || null };
 }
