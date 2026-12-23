@@ -20,6 +20,7 @@ import {
   mediaKinds,
   memberStep,
   measuresLength,
+  personFieldKinds,
   selectsElement,
   toggleKinds,
   type ConversionCategory,
@@ -184,24 +185,34 @@ export function convertedDefault(
 }
 
 /**
- * The kinds a `load` or `fromJson` takes from its default's (the input): the default's own, `null`s ordinary (r4-496);
- * `unknown` where it has none; `unknown` and, at the value itself unless the default is a `rejected` literal `null`
- * (`rejectedNullDefault`), the ingress `null` (the default's writer where `writer` asks) where it holds only `null`. A
- * choice on the default's completed kinds: a provisional default without kinds is not yet one without kinds.
+ * Whether a default's kinds say only "not known yet" (V30 §15): each a `null`, or, in a `fromJson`'s object below an
+ * element (`parsed`), the absence of the field from another object. An object elsewhere, and a load's, keeps the type
+ * `null` there: open, it is refused where the program types the field (`Contracts.#answerTask`).
+ */
+function onlyNulls(items: readonly Item[], rest: readonly string[], parsed: boolean): boolean {
+  const lacks = parsed && rest.includes("element");
+  return (
+    items.some((item) => item.tag === "null") &&
+    items.every((item) => item.tag === "null" || (lacks && item.reasons === REASON.missing))
+  );
+}
+
+/**
+ * The kinds a `load` or `fromJson` takes from its default's completed kinds (the input): its own, `null`s ordinary
+ * (r4-496); `unknown` where it has none or says only `null` (`onlyNulls`), then with the ingress `null` at the value
+ * itself, the default's writer where `writer` asks, unless it is a `rejected` literal `null` (`rejectedNullDefault`).
+ * `parsed` is a `fromJson`'s default (`parsesDefault`).
  */
 export function typedDefault(
   rest: readonly string[],
   writer: boolean,
   rejected = false,
   literal = true,
+  parsed = false,
 ): Decision {
   return {
     choose: (input) =>
-      withoutEmpty(input).length === 0
-        ? "none"
-        : input.every((item) => item.tag === "null")
-          ? "null"
-          : "own",
+      withoutEmpty(input).length === 0 ? "none" : onlyNulls(input, rest, parsed) ? "null" : "own",
     // (#1668: the default's own kinds (`own`, or open) keep its input's items, so its inclusions, qualified; `none`
     // (no kinds) and `null` (only nulls, which it replaces) keep none of them)
     flow: (choice, inclusions) =>
@@ -417,6 +428,14 @@ export function mediaItems(request: MediaRequest, rest: { readonly length: numbe
   return mediaKinds(request, rest).map((kind) =>
     makeItem(kind, null, kind === "null" ? { cert: "pos" } : {}),
   );
+}
+
+/** A read of the player profile's person field at a path (`personFieldKinds`), or `null` for another name. */
+export function personFieldItems(
+  field: string,
+  rest: { readonly length: number; at(index: number): string | undefined },
+): Item[] | null {
+  return personFieldKinds(field, rest)?.map((kind) => makeItem(kind)) ?? null;
 }
 
 /** `importText`'s answer (V30 §31): its text definite, `null` beside it a possibility, as `mediaItems` gives. */

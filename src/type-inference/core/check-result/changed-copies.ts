@@ -35,12 +35,21 @@ export interface ChangedCopies {
 const UNPROVED = "a change the analysis cannot show reaches a value a variable holds";
 const NULL_ONLY = "a change of a value that can only be null";
 
+const COPIES = new WeakMap<Answers, ChangedCopies>();
+
+/** `copiesOf`, once per analysis. */
+export function changedCopies(answers: Answers, index: SliceIndex): ChangedCopies {
+  let found = COPIES.get(answers);
+  if (found === undefined) COPIES.set(answers, (found = copiesOf(answers, index)));
+  return found;
+}
+
 /**
  * V30 §16 (#2590): a change of a value that no variable holds is lost with it. A store into a part, or a statement that
  * calls a method changing its receiver, walks its receiver's chain from the changed value to its root; a link that may
  * be a speaker, a handle or external data takes the change, as in today's checker, but an add's own receiver (#4142).
  */
-export function changedCopies(answers: Answers, index: SliceIndex): ChangedCopies {
+function copiesOf(answers: Answers, index: SliceIndex): ChangedCopies {
   const errors: ChangedCopies["errors"][number][] = [];
   const refused: { readonly site: SourceSite; readonly what: string }[] = [];
   for (const statement of index.statements) {
@@ -216,7 +225,11 @@ const onlyNull = (kinds: readonly Item[]): boolean =>
  * A link of a store's target is no read, which the core answers as unmodelled: its kinds are the path's below the
  * value of the nearest link the core reads, at that read, where that path holds any.
  */
-function kindsAt(answers: Answers, index: SliceIndex, expression: Expression): Item[] | null {
+export function kindsAt(
+  answers: Answers,
+  index: SliceIndex,
+  expression: Expression,
+): Item[] | null {
   const own = readKinds(answers, index, expression);
   if (own === null || !unmodelled(own)) return own;
   const below = belowRead(answers, index, unwrap(expression));

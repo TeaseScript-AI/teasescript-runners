@@ -46,6 +46,14 @@ const CASES: readonly (readonly [
   ],
   ["a negative position at a read", READ, "failed", `TSV045@${KEY}:${KEY + 1}`, []],
   [
+    "a path read after its key or argument ran, a calculated value before",
+    "let xs = [1]\nlet ys = [1]\nlet zs = [1]\nfunction g {\n  xs = [9]\n  ys = [9]\n  zs = [9]\n  return 0\n}\n" +
+      "say xs[g()]\nys = [1]\nsay ys.get(g(), default: 4)\nzs = [1]\nsay [zs[0]][g()]\nexit\n",
+    "halted",
+    null,
+    ["9", "9", "1"],
+  ],
+  [
     "an add of a list its source then sorts",
     "let part = [2, 1]\nlet xs = []\nxs.add(part)\npart.sort()\nsay xs[0][0]\nexit\n",
     "halted",

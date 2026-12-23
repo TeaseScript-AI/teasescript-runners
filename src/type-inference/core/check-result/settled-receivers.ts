@@ -1,16 +1,17 @@
 // The receivers whose items settle their element when the script runs (#3706 design round 2, clauses 2 and 3): whether
-// a receiver's adds publish an `AddCheckPlan` together, or keep the answer they had, and the warning of each add that
-// runs, but a receiver's only add in its `let`'s run, naming where its runs come from (V30 §11; #6090).
+// a receiver's adds publish an `AddCheckPlan` together, or keep the answer they had, and the warning of each add whose
+// comparison may fail (`SettledComparisons`), naming where its runs come from (V30 §11).
 import type { CallExpression } from "../../../ast.js";
 import type { AddCheckPlan, TypeCheckPlan, TypePlan } from "../../../plan/model.js";
 import type { CoreAnalysisRequest } from "../program.js";
 import type { Answers } from "../answers.js";
-import type { FlowNode, FlowRegion } from "../flow-graph/model.js";
+import type { FlowRegion } from "../flow-graph/model.js";
 import type { PlaceId } from "../../graph.js";
 import { REASON, type Item } from "../items.js";
 import { runChecked, type RunChecked } from "../slice-syntax.js";
 import type { AddCall } from "../slice-syntax/operand-rules.js";
 import { runCheckedWarning } from "../messages/run-checked.js";
+import { SettledComparisons } from "./settled-comparisons.js";
 import type { SliceIndex } from "./slice-index.js";
 
 /**
@@ -47,13 +48,16 @@ export function noKindDecides(kinds: readonly Item[]): boolean {
 export class SettledReceivers {
   /** Where the runs of each region's code come from, in words, by the region and the warning's file: made once. */
   readonly #sources = new Map<number, Map<number, string>>();
+  readonly #comparisons: SettledComparisons;
 
   constructor(
     private readonly answers: Answers,
     private readonly index: SliceIndex,
     private readonly request: CoreAnalysisRequest,
     private readonly warn: (outside: RunChecked) => void,
-  ) {}
+  ) {
+    this.#comparisons = new SettledComparisons(answers, index);
+  }
 
   /**
    * Why a receiver's adds keep their answers, or `null` where they publish together: each add has a complete check
@@ -82,10 +86,9 @@ export class SettledReceivers {
   }
 
   /**
-   * Each add's `AddCheckPlan`, its place the receiver's, its own type `owned`'s; and for each that runs, one warning at
-   * its argument naming where its code's runs come from (`warn`, V30 §11), in place of the displaced check's, but for
-   * the receiver's only add, an `add` in its `let`'s code and no loop the `let` is not in. One that cannot fail its
-   * comparison warns too (#6090).
+   * Each add's `AddCheckPlan`, its place the receiver's, its own type `owned`'s; and for each whose comparison may fail,
+   * one warning at its argument naming where its code's runs come from (`warn`, V30 §11), in place of the displaced
+   * check's. Of an add that cannot fail, the displaced check's warning goes too, unless its own type is still owed.
    */
   publish(
     binding: PlaceId,
@@ -104,14 +107,16 @@ export class SettledReceivers {
       );
     }
     const graph = this.answers.graph;
-    const nodes = adds.map(({ add }) => graph.expressionAt(this.index.site(add)));
     const declared = this.answers.program().place(binding);
     const start = declared.site === null ? undefined : graph.statementAt(declared.site);
-    const only = adds.length === 1 && adds[0]!.add.callee.property.name === "add";
-    adds.forEach(({ add, what }, at) => {
-      const node = nodes[at];
-      if (node?.dead === true) return;
-      if (only && node !== undefined && start !== undefined && sameRun(node, start)) return;
+    const failing = this.#comparisons.failing(
+      adds.map(({ add }) => add),
+      start,
+    );
+    for (const { add, what } of adds) {
+      const node = graph.expressionAt(this.index.site(add));
+      const fails = failing.has(add);
+      if (node?.dead === true || (!fails && checks.get(add)!.type !== undefined)) continue;
       const file = this.index.fileOf(add);
       const value = add.arguments[0].value;
       const list = declared.kind.kind === "binding" ? declared.kind.name : null;
@@ -121,9 +126,9 @@ export class SettledReceivers {
           { file, span: value.span, what: what ?? "an add on a list its items settle" },
           runCheckedWarning({ check: "settled", value, list, from }),
         ),
-        displacesFixed: true,
+        displacesFixed: fails ? true : "alone",
       });
-    });
+    }
     return checks;
   }
 
@@ -172,13 +177,4 @@ export class SettledReceivers {
     byFile.set(file, from);
     return from;
   }
-}
-
-/** Whether a node runs once in each run of the code a `let` stands in: the same region, inside the same loops. */
-function sameRun(node: FlowNode, start: FlowNode): boolean {
-  return (
-    node.region === start.region &&
-    node.loops.length === start.loops.length &&
-    node.loops.every((head, at) => head === start.loops[at])
-  );
 }

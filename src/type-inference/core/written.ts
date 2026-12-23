@@ -22,6 +22,7 @@ import {
 import type { SourceSpan } from "../../source.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../values/value-kinds.js";
 import type { SourceSite } from "../graph.js";
+import type { WorkLedger } from "./budget.js";
 import type { WrittenTypeError } from "./result.js";
 
 /*
@@ -126,13 +127,15 @@ interface Level {
   readonly nullable: boolean;
 }
 
-function levelOf(position: TypeAnnotation): Level {
+/** The level at `position`, its members last first; `work` is charged each part of the type it passes. */
+function levelOf(position: TypeAnnotation, work: WorkLedger | null = null): Level {
   let union: UnionType | null = null;
   const unions: UnionType[] = [];
   let nullable = false;
   const members: (NamedType | CollectionType)[] = [];
   const pending: TypeAnnotation[] = [position];
-  for (let member = pending.pop(); member !== undefined; member = pending.pop())
+  for (let member = pending.pop(); member !== undefined; member = pending.pop()) {
+    work?.charge("indexSteps");
     switch (member.kind) {
       case "unionType":
         union ??= member;
@@ -150,6 +153,7 @@ function levelOf(position: TypeAnnotation): Level {
       default:
         members.push(member);
     }
+  }
   return { position, union, unions, members, nullable };
 }
 
@@ -157,11 +161,11 @@ function levelOf(position: TypeAnnotation): Level {
  * A written type's levels, each with its members' distinct types: a name, or a collection's kind with its element's
  * type, so the same type written twice is one type (`integer[] | integer[]`, `integer?[] | (integer | null)[]`).
  */
-function identified(type: TypeAnnotation): Identified[] {
+function identified(type: TypeAnnotation, work: WorkLedger | null = null): Identified[] {
   const levels: Level[] = [];
   const pending: TypeAnnotation[] = [type];
   for (let position = pending.pop(); position !== undefined; position = pending.pop()) {
-    const level = levelOf(position);
+    const level = levelOf(position, work);
     levels.push(level);
     for (const member of level.members)
       if (member.kind !== "namedType") pending.push(member.element);
@@ -173,11 +177,13 @@ function identified(type: TypeAnnotation): Identified[] {
   for (let at = levels.length - 1; at >= 0; at -= 1) {
     const level = levels[at]!;
     const { position, members, nullable } = level;
-    const distinct = new Set(
-      members.map((member) =>
+    const names = new Map(
+      members.map((member) => [
+        member,
         member.kind === "namedType" ? member.name : `${member.kind} ${typeOf.get(member.element)}`,
-      ),
+      ]),
     );
+    const distinct = new Set(names.values());
     const text = [...distinct, ...(nullable ? ["null"] : [])].sort().join(" | ");
     let known = types.get(text);
     if (known === undefined) types.set(text, (known = types.size));
@@ -191,17 +197,18 @@ function identified(type: TypeAnnotation): Identified[] {
             : [],
       ),
     );
-    found.push({ level, distinct, elements });
+    found.push({ level, names, distinct, elements });
   }
   return found;
 }
 
 /**
- * A level of a written type with its members' distinct types and its collections' distinct element types, a bare
- * `list`, `set` or `dict`'s open contents being one of its own (`BARE`).
+ * A level of a written type with each member's type by name, equal types one name, the distinct ones, and its
+ * collections' distinct element types, a bare `list`, `set` or `dict`'s open contents being one of its own (`BARE`).
  */
 interface Identified {
   readonly level: Level;
+  readonly names: ReadonlyMap<TypeAnnotation, string>;
   readonly distinct: ReadonlySet<string>;
   readonly elements: ReadonlySet<number>;
 }
@@ -289,8 +296,6 @@ export function severalKinds(type: TypeAnnotation): ReadonlySet<UnionType> {
 /**
  * Each union of each level of a written type that holds one distinct type as `identified` compares them, grouped ones
  * included: that type, or its `?` where `null` is beside it (V30 §13, ADR 0021 rule 3.2), with its first written member.
- * Not a level with no `null` that writes a collection twice (`integer dict | integer dict`): the analysis reads that
- * union as one of several collection kinds (#3965).
  */
 export function oneType(
   type: TypeAnnotation,
@@ -303,20 +308,41 @@ export function oneType(
     { readonly first: NamedType | CollectionType; readonly nullable: boolean }
   >();
   for (const { level, distinct } of identified(type))
-    if (
-      level.union !== null &&
-      distinct.size === 1 &&
-      (level.nullable ||
-        level.members.filter(
-          (member) => member.kind !== "namedType" || COLLECTION_NAMES.has(member.name),
-        ).length < 2)
-    ) {
+    if (level.union !== null && distinct.size === 1) {
       const first = level.members.reduce((earliest, member) =>
         member.span.start.offset < earliest.span.start.offset ? member : earliest,
       );
       for (const union of level.unions) sole.set(union, { first, nullable: level.nullable });
     }
   return sole;
+}
+
+/**
+ * The collection types a written type's unions repeat: each that an earlier member of its level already is
+ * (`identified`), and each group of such members alone. A reader that leaves them out reads a collection type written
+ * twice as that type (V30 §13). `work` is charged each part of the type.
+ */
+export function repeatedCollections(
+  type: TypeAnnotation,
+  work: WorkLedger | null = null,
+): ReadonlySet<TypeAnnotation> {
+  const repeated = new Set<TypeAnnotation>();
+  for (const { level, names } of identified(type, work)) {
+    if (level.members.length < 2) continue;
+    const seen = new Set<string>();
+    for (let at = level.members.length - 1; at >= 0; at -= 1) {
+      const member = level.members[at]!;
+      const name = names.get(member)!;
+      if (!seen.has(name)) seen.add(name);
+      else if (wholeCollection(member)) repeated.add(member);
+    }
+    // (an inner group stands after the one that holds it)
+    for (let at = level.unions.length - 1; at >= 0; at -= 1) {
+      const union = level.unions[at]!;
+      if (union.members.every((member) => repeated.has(member))) repeated.add(union);
+    }
+  }
+  return repeated;
 }
 
 /**

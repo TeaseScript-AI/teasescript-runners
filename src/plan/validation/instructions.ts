@@ -13,6 +13,7 @@ import {
   rejectUnknownFields,
   requireString,
   validateSpan,
+  validateOptionalConstantWrite,
   validInstructionBoundary,
   fieldsByKind,
   validateTemporaryId,
@@ -82,7 +83,7 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ["declareBinding", "name", "value", "typeCheck", "partChecks", "placeType"],
   ["prepareReference", "expression", "destinationTemporary"],
   ["validateAssignmentTarget", "target"],
-  ["assign", "target", "value", "typeCheck", "requireExisting", "partChecks"],
+  ["assign", "target", "value", "typeCheck", "requireExisting", "constantWrite", "partChecks"],
   ["validateCallReceiver", "receiver", "method"],
   ["evaluate", "expression"],
   ["jumpIfFalse", "condition", "target"],
@@ -224,6 +225,12 @@ export function validateInstruction(
             `${path}.requireExisting`,
           ),
         );
+      validateOptionalConstantWrite(
+        value,
+        isRecord(value.target) && value.target.kind !== "identifier",
+        path,
+        errors,
+      );
       validateOptionalPartChecks(value, path, errors);
       return;
     case "validateCallReceiver":

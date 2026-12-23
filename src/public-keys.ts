@@ -28,7 +28,10 @@ export type PublicKey =
 const read = new Map<string, PublicKey | null>();
 const MAX_READ_KEYS = 4096;
 
-/** The public key `text` holds, or `null` when it is neither an `age1…` recipient nor an `ssh-ed25519` key. */
+/**
+ * The public key `text` holds, or `null` when it is neither an `age1…` recipient nor an `ssh-ed25519` key, or is one
+ * nobody can hold (`SMALL_ORDER`).
+ */
 export function parsePublicKey(text: string): PublicKey | null {
   const known = read.get(text);
   if (known !== undefined) return known;
@@ -53,11 +56,25 @@ function readPublicKey(text: string): PublicKey | null {
   }
   const decoded = bech32(trimmed);
   if (decoded === null || decoded.prefix !== "age" || decoded.data.length !== 32) return null;
+  // X25519 leaves out the top bit of a public key and takes the rest below the prime (RFC 7748, section 5).
+  if (SMALL_ORDER.has(mod(littleEndian(decoded.data) & LOW_255_BITS))) return null;
   return { kind: "x25519", key: decoded.data };
 }
 
 /** The prime of Curve25519's field, 2^255 - 19. */
 const P = (1n << 255n) - 19n;
+const LOW_255_BITS = (1n << 255n) - 1n;
+/**
+ * The Montgomery u of each point of Curve25519 and its twist whose order divides 8. X25519 with one always gives zero
+ * (RFC 7748, section 6.1), which WebCrypto refuses, so nobody holds such a key and no lock can be made for it.
+ */
+const SMALL_ORDER: ReadonlySet<bigint> = new Set([
+  0n,
+  1n,
+  P - 1n,
+  325606250916557431795983626356110631294008115727848805560023387167927233504n,
+  39382357235489614581723060781553021112529911719440698176882885853963445705823n,
+]);
 /** Edwards25519's d, -121665/121666. */
 const D = mod(-121665n * inverse(121666n));
 /** A square root of -1. */
@@ -65,14 +82,13 @@ const SQRT_M1 = power(2n, (P - 1n) / 4n);
 
 /**
  * The Montgomery u of an Ed25519 public key, `(1 + y) / (1 - y)` (RFC 7748, section 4.1), as 32 little-endian bytes, or
- * `null` when the bytes are not a point of Edwards25519 (RFC 8032, section 5.1.3), so that no key is taken that nobody
- * holds.
+ * `null` when the bytes are not a point of Edwards25519 (RFC 8032, section 5.1.3) or a point of `SMALL_ORDER`, so that
+ * no key is taken that nobody holds.
  */
 function montgomeryForm(key: Uint8Array): Uint8Array | null {
-  let y = 0n;
-  for (let index = 31; index >= 0; index -= 1) y = (y << 8n) | BigInt(key[index]!);
-  const sign = y >> 255n;
-  y &= (1n << 255n) - 1n;
+  const encoded = littleEndian(key);
+  const sign = encoded >> 255n;
+  const y = encoded & LOW_255_BITS;
   if (y >= P) return null;
   // x² = (y² - 1) / (d y² + 1) must have a root, and x = 0 has no negative.
   const u = mod(y * y - 1n);
@@ -83,14 +99,21 @@ function montgomeryForm(key: Uint8Array): Uint8Array | null {
     x = mod(x * SQRT_M1);
   }
   if (x === 0n && sign === 1n) return null;
-  if (y === 1n) return null;
+  // (the neutral point, y = 1, has no u: the division gives 0, which is refused with the others)
   let montgomery = mod((1n + y) * inverse(mod(1n - y)));
+  if (SMALL_ORDER.has(montgomery)) return null;
   const bytes = new Uint8Array(32);
   for (let index = 0; index < 32; index += 1) {
     bytes[index] = Number(montgomery & 0xffn);
     montgomery >>= 8n;
   }
   return bytes;
+}
+
+function littleEndian(bytes: Uint8Array): bigint {
+  let value = 0n;
+  for (const byte of bytes.toReversed()) value = (value << 8n) | BigInt(byte);
+  return value;
 }
 
 function mod(value: bigint): bigint {

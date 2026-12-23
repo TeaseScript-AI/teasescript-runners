@@ -268,10 +268,10 @@ test("the access stops an object without the property before the next effect and
 });
 
 /**
- * #1436, #1458: a load's or parse's default proves a property only where its reader takes a missing key from the
- * default. A stored collection's element is filled from the default's first element (#5087), but the core proves it
- * only at the root, so the element keeps its warning and check; a `null` the default names too (#1470). `says` `null`:
- * a property the default's records may lack (`maybeAbsent`) is not filled, and the access fails.
+ * #1436, #1458, #2311: a load's or parse's default proves a property only where its reader takes a missing key from the
+ * default: in a stored collection's element, a property every record of the default has (#5087), a `null` too (#1470).
+ * `says` `null`: one the default's records may lack (`maybeAbsent`), one under a dict or one of a default the analysis
+ * cannot follow (#6033) is not filled, and the access fails.
  */
 const READERS: readonly (readonly [
   name: string,
@@ -285,14 +285,14 @@ const READERS: readonly (readonly [
     "a stored list's element",
     'let seed: object[] = load("seed", default: [{n: 1}])',
     "seed[0]",
-    "possible",
+    "never",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
   ],
   [
     "an element of a stored object's list",
     'let seed: object = load("seed", default: {items: [{n: 1}]})',
     "seed.items[0]",
-    "possible",
+    "never",
     {
       stored: {
         kind: "object",
@@ -314,14 +314,14 @@ const READERS: readonly (readonly [
     "an untyped stored list's element",
     'let seed = load("seed", default: [{n: 1}])',
     "seed[0]",
-    "possible",
+    "never",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
   ],
   [
     "an element of an untyped stored object's list",
     'let seed = load("seed", default: {items: [{n: 1}]})',
     "seed.items[0]",
-    "possible",
+    "never",
     {
       stored: {
         kind: "object",
@@ -332,8 +332,51 @@ const READERS: readonly (readonly [
     },
   ],
   [
+    "an object nested in an untyped stored list's element",
+    'let seed = load("seed", default: [{inner: {n: 1}}])',
+    "seed[0].inner",
+    "never",
+    { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
+  ],
+  [
     "an element of an untyped stored list whose default's records differ",
     'let seed = load("seed", default: [{n: 1}, {m: 2}])',
+    "seed[0]",
+    "possible",
+    { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
+    null,
+  ],
+  [
+    "an untyped stored dict's value",
+    'let seed = load("seed", default: dict {"a": {n: 1}})',
+    'seed["a"]',
+    "possible",
+    {
+      stored: { kind: "dict", entries: [{ key: "a", value: { kind: "object", properties: [] } }] },
+    },
+    null,
+  ],
+  [
+    "a stored list's element whose default's records differ",
+    'let seed: object[] = load("seed", default: [{n: 1}, {m: 2}])',
+    "seed[0]",
+    "possible",
+    { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
+    null,
+  ],
+  [
+    "a stored dict's value where the default is a list",
+    'let seed: object[] | object dict = load("seed", default: [{n: 1}])\nif seed is not dict { exit }',
+    'seed["a"]',
+    "possible",
+    {
+      stored: { kind: "dict", entries: [{ key: "a", value: { kind: "object", properties: [] } }] },
+    },
+    null,
+  ],
+  [
+    "an untyped stored list's element whose default a function gives",
+    'function start {\n  return [{n: 1}]\n}\nlet seed = load("seed", default: start())',
     "seed[0]",
     "possible",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
@@ -385,7 +428,7 @@ const READERS: readonly (readonly [
     "a stored list's element, its default's property null",
     'let seed: object[] = load("seed", default: [{n: null}])',
     "seed[0]",
-    "possible",
+    "never",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
     "null",
   ],
@@ -606,18 +649,11 @@ const RECEIVER_AND_PROPERTY: readonly {
       items: [object(inner === null ? {} : { inner: object(inner) })],
     },
   });
-  const runs = (property: string) =>
-    property === "n"
-      ? ([
-          [stored({ n: 9 }), { said: "9" }],
-          [stored({}), { said: "1" }],
-          [stored(null), { said: "1" }],
-        ] as const)
-      : ([
-          [stored({ n: 1, [property]: 9 }), { said: "9" }],
-          [stored({ n: 1 }), "access"],
-          [stored(null), "access"],
-        ] as const);
+  const runs = [
+    [stored({ n: 1, m: 9 }), { said: "9" }],
+    [stored({ n: 1 }), "access"],
+    [stored(null), "access"],
+  ] as const;
   const literal = {
     declare: "let items = [{inner: {n: 1}}, {other: 2}]",
     receiver: "items[0].inner",
@@ -628,25 +664,17 @@ const RECEIVER_AND_PROPERTY: readonly {
       name: "a stored list element's property its default lacks",
       declare: seed,
       access: "seed[0].inner.m",
-      receiver: "seed[0].inner",
+      receiver: null,
       outside: true,
-      runs: runs("m"),
-    },
-    {
-      name: "a stored list element's property its default lists",
-      declare: seed,
-      access: "seed[0].inner.n",
-      receiver: "seed[0].inner",
-      outside: false,
-      runs: runs("n"),
+      runs,
     },
     {
       name: "a copy of a stored list element's object",
       declare: `${seed}\nlet x = seed[0].inner`,
       access: "x.m",
-      receiver: "seed[0].inner",
+      receiver: null,
       outside: true,
-      runs: runs("m"),
+      runs,
     },
     {
       name: "a literal list with an element without the object",

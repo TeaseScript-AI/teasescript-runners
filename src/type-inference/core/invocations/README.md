@@ -27,7 +27,8 @@ a whole, which arguments arrived together, and the store gate's verdicts (ADR 00
 - `gate.ts`: `bindingGate` refuses a transfer (an argument, a default, a `return`) where the destination has no
   declaration or no written type. `bodyGate` tells whether an assignment in a function body stores into an
   untyped parameter or its property; without a finding or a check there, that store compiles.
-  `carriesPartChecks` identifies the stores where lowering can attach part checks, a `let` or an assignment.
+  `carriesPartChecks` identifies the stores where lowering can attach part checks, a `let` or an assignment;
+  `storeCarriesPartChecks` asks a definition whether its own store is one of them that `bodyGate` lets through.
 - `environments.ts`, `Environments` (`CorePass.environments`) and `appliedResult` (#2768 step 3a): a live call, at a
   file's top level or in a function's body, of a function with no written result type that stores only into its own
   variables and registers no block, jumps nowhere and calls no file or cycle, is answered by its callee's environment

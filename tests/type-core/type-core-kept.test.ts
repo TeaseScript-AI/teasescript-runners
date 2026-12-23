@@ -115,10 +115,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a C10 target's element steps read from its text, not kept",
   ],
   "check-result/store-contracts.ts fieldOrder spread": [1, "field names, no path"],
-  "check-result/runtime-plan.ts partChecksOf split": [
-    1,
-    "a part's steps read from its obligation's target text, once per obligation, not kept",
-  ],
   "check-result/runtime-plan.ts belowDestination split": [
     1,
     "a destination label's steps below its root, once per obligation not reserved, not kept",
@@ -421,6 +417,10 @@ const STORED: Readonly<Record<string, readonly [number, string]>> = {
   "check-result/changed-copies.ts placeKinds key": [
     1,
     "the static check after the analysis: a memo key of a place and a path along a change's chain",
+  ],
+  "check-result/constant-writes.ts writesOf write": [
+    1,
+    "a changed place's words after the analysis, once a write through a constant and cut at `SHOWN_PATH`",
   ],
   "check-result/settled-receivers.ts #from from": [
     1,

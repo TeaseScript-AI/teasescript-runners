@@ -17,7 +17,8 @@ values it cannot know, and the facts the lowering and the plan's checks read.
 
 The core, `CORE_BACKEND` (`core/backend.ts`; its map is `core/README.md`), is the compiler's one backend (#5692). It
 covers a stated slice of the language; a program outside it throws `CandidateOutsideSlice`, which the compiler reports
-as `TSC014` without a plan. Tests may give another backend through `compileSourceWithBackend` and
+as `TSC014` without a plan; in code that cannot run, a refusal the analysis can go on past is a `TSC014` warning instead
+(ADR 0021 rule 1.11). Tests may give another backend through `compileSourceWithBackend` and
 `compileProjectWithBackend` in `../compiler.ts`, which throw that refusal instead, or call `CORE_BACKEND.analyze`
 directly.
 

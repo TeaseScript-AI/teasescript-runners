@@ -11,6 +11,7 @@ import {
   type DecidedAt,
   type Decision,
 } from "../../admission.js";
+import { decidedReturn } from "../../admission/decided-returns.js";
 import { followsItsCall } from "../../unknown-returns.js";
 import { demandAllowanceFor, joinParts } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
@@ -18,7 +19,7 @@ import { typeTags, writtenOf } from "../../contract.js";
 import { termAt } from "../../contract/terms.js";
 import { stepIndex, stepsArray, stepsRest, type Steps } from "../../contract/key-ids.js";
 import { labelText } from "../../contract/labels.js";
-import { writtenAddAllLiteral, type Definition } from "../../definitions.js";
+import { writtenInsertion, type Definition } from "../../definitions.js";
 import { withoutEmpty } from "../../exact-path.js";
 import { bodyGate, carriesPartChecks } from "../../invocations/gate.js";
 import { makeItem, type Item, type ItemTag, type Writer } from "../../items.js";
@@ -31,7 +32,7 @@ import { outsideParts } from "../reports/origins.js";
 import { provedFits } from "../reports/proved.js";
 import { kindsOf, quietItems } from "../names.js";
 import { copiedErrorSite, copiesOnly, storeReach } from "./reach.js";
-import { textStoreDecisions } from "./message-text.js";
+import { handleStoreDecisions } from "./message-text.js";
 import { steppedPathUnused, waive } from "./stepped-copies.js";
 import {
   copyMemberWarning,
@@ -150,7 +151,7 @@ export function admittedStores(walk: Consumers): void {
       walk.pass.contract.decided(group.root);
       if (decision !== null) yield [group, decision];
     }
-    yield* textStoreDecisions(walk);
+    yield* handleStoreDecisions(walk);
   }
   for (const [group, decision] of decided()) {
     // (a cursor's group's steps made only where a diagnostic or a check names its path)
@@ -181,10 +182,7 @@ export function admittedStores(walk: Consumers): void {
     const rule = (brought: SourceSite | null = null): StoreRule => {
       const made: StoreRule = {
         rule: "store",
-        into:
-          decision.messageText === undefined
-            ? placeText(walk, root, path())
-            : `'${decision.messageText.receiver}.text'`,
+        into: decision.handleStore === undefined ? placeText(walk, root, path()) : `'${label()}'`,
         type: named(),
         written,
         decider: decider?.site ?? null,
@@ -193,7 +191,7 @@ export function admittedStores(walk: Consumers): void {
         steps: storeSteps(walk, root, path(), written ? writtenOf(program.place(root).kind) : null),
         ...(!written && decision.checksExternal ? { copied: true as const } : {}),
         ...(decision.open === undefined ? {} : { open: decision.open }),
-        ...(decision.messageText === undefined ? {} : { messageText: decision.messageText }),
+        ...(decision.handleStore === undefined ? {} : { handleStore: decision.handleStore }),
       };
       // (a copy decides it: the sentence's reader of the declared variable it copies, beside the rule, #2289)
       if ((written || decision.checksExternal) && !decision.own) readsBindings(made, binding);
@@ -286,11 +284,12 @@ export function admittedStores(walk: Consumers): void {
       }
       // (ADR 0021 1.5, V30 §11: what a return of unknown type or of a parameter without a type brings owes nothing at a
       // result without a written type, `followsItsCall`; the known returns still agree)
-      const free =
-        !written && at.length === 0 && program.place(root).kind.kind === "result"
-          ? followsItsCall(walk.pass, d)
-          : null;
-      const all = admission.valueAt(d, stepsRest(at));
+      const returned = !written && at.length === 0 && program.place(root).kind.kind === "result";
+      const free = returned ? followsItsCall(walk.pass, d) : null;
+      const read = decision.judges ?? admission.valueAt(d, stepsRest(at));
+      // (V30 §§12, 17: a returned variable of a decided type gives that type, whatever was stored into it)
+      const all =
+        (returned ? decidedReturn(admission, d, read, decider, tags, nullable) : null) ?? read;
       const items = free === null ? all : all.filter((item) => !free(item));
       // (#4440: where the proof query proves the value stored whole fits, no kind of it errs or warns, `judged`; its
       // external data keeps its boundary checks, which ask `items`)
@@ -382,7 +381,7 @@ export function admittedStores(walk: Consumers): void {
       const wrong =
         written &&
         stepIndex(at, "element") >= 0 &&
-        (d.kind === "whole" || writtenAddAllLiteral(program, d) !== null) &&
+        (d.kind === "whole" || writtenInsertion(program, d) !== null) &&
         d !== decider &&
         !admission.cycling.has(d.uid)
           ? admission.offendingAt(
@@ -394,9 +393,11 @@ export function admittedStores(walk: Consumers): void {
                   (item) => item.cert === "def" && (concrete(item) || item.tag === "null"),
                 ) &&
                 !elements.some(fitsAny),
+              true,
             )
           : null;
       if (wrong !== null) {
+        walk.wrongCells.add(wrong.value!);
         error(
           walk,
           "written-target",
@@ -562,7 +563,7 @@ export function admittedStores(walk: Consumers): void {
               : admission.contributionSited(d.site, item, d),
           label(),
           later(item),
-          part ? target.type : nullableTags,
+          target.type,
           target,
           items.filter(fitting),
           parts ?? made,

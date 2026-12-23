@@ -357,8 +357,8 @@ test("a cycle answer has the type of every option it may return", () => {
     ),
     [],
   );
-  // Computed choice objects may return their value or their text.
-  assert.notDeepEqual(
+  // Options held by a name are typed as those written in place: each here has its value.
+  assert.deepEqual(
     errors(
       'let options = [{ text: "One", value: 1 }]\nlet answers = askForm fields: { x: options }\nlet n: integer = answers.x',
     ),

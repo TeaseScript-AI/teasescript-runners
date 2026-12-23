@@ -166,8 +166,13 @@ function rows(cases: readonly Row[]): void {
   }
 }
 
-/** A row both compilers plan without a diagnostic. */
-const plans = (source: string): Row => [source, [], []];
+/** A row both compilers plan without a diagnostic, or `row` as it stands. */
+const plans = (row: string | Row): Row => (typeof row === "string" ? [row, [], []] : row);
+/** A row both compilers plan with V30 §13's warning at `at`, which holds a host value (#5754). */
+const warns = (source: string, at = "hostValue"): Row => {
+  const warning = [`warning TSV078 «${at}»`];
+  return [source, warning, warning];
+};
 /** A row whose route answer is today's one error (#3971). */
 const erred = (source: string, today: string): Row => [source, [today], [today]];
 const TAKEN = "an argument that its built-in checks";
@@ -192,8 +197,8 @@ test("takePhoto plans as today's, with today's checks and runs, for each operand
       // (a repeated tag, V30 §41: it counts once, as `tests/runtime/media/photo-tags.test.ts` shows)
       'takePhoto(tags: ["a", "a: 1"])',
       "takePhoto(tags: [])",
-      "takePhoto(tags: hostValue)",
-      'takePhoto(tags: [hostValue, "b"])',
+      warns("takePhoto(tags: hostValue)"),
+      warns('takePhoto(tags: [hostValue, "b"])', '[hostValue, "b"]'),
       'let t = ["bedroom"]\ntakePhoto(tags: t)',
       'function g(t) {\n  return takePhoto(tags: t)\n}\nshowImage g(["a"])',
       "if hostValue is string {\n  takePhoto(tags: [hostValue])\n}",
@@ -354,28 +359,28 @@ test("askImage plans as today's, with today's checks and runs, for each argument
       'let n = 3\nlet p = askImage("Show me ${n}")',
       'let q = "Q"\nlet p = askImage(q)',
       "let p = askImage(3)",
-      "let p = askImage(hostValue)",
+      warns("let p = askImage(hostValue)"),
       'let p = askImage("Q", hint: "Attach a photo")',
-      'let p = askImage("Q", hint: hostValue)',
+      warns('let p = askImage("Q", hint: hostValue)'),
       'let p = askImage("Q", allowCamera: false)',
       'let p = askImage("Q", allowCamera: true, allowFile: false)',
       // (one source read from a variable: both plan, and the request fails with TSR052 as it opens)
       'let f = false\nlet p = askImage("Q", allowCamera: f, allowFile: false)',
-      'let p = askImage("Q", allowFile: hostValue)',
+      warns('let p = askImage("Q", allowFile: hostValue)'),
       'let p = askImage("Q", allowSkip: true)\nif p == null {\n  say "skipped"\n} else {\n  showImage p\n}',
       'let p = askImage("Q", allowSkip: false)\nlet t = p + "x"\nsay t',
       'let p = askImage("Q")\nlet t = p + "x"\nsay t',
       'let p: string = askImage("Q", allowSkip: (false))',
       'let p = askImage("Q", allowSkip: true) otherwise "none.png"\nlet q: string = p\nshowImage q',
-      'let p = askImage("Q", allowSkip: hostValue)\nsay "${p}"',
+      warns('let p = askImage("Q", allowSkip: hostValue)\nsay "${p}"'),
       'let p: string? = askImage("Q", allowSkip: true)\nshowImage p',
       'let p = askImage("Q", types: [".png", ".jpg"])',
       'let p = askImage("Q", types: [".png"], mime: ["image/png"])',
       'let t = [".png"]\nlet p = askImage("Q", types: t)',
       'let t: string[] = []\nlet p = askImage("Q", types: t)',
-      'let p = askImage("Q", types: hostValue)',
-      'let p = askImage("Q", mime: hostValue)',
-      'let p = askImage("Q", types: [hostValue, ".png"])',
+      warns('let p = askImage("Q", types: hostValue)'),
+      warns('let p = askImage("Q", mime: hostValue)'),
+      warns('let p = askImage("Q", types: [hostValue, ".png"])', '[hostValue, ".png"]'),
       'let e = "png"\nlet p = askImage("Q", types: [".${e}"])',
       'let p = askImage bubble(color: "#336699") ("Q")',
       'let p = askImage prose ("Show me your setup", hint: "Attach a photo")',

@@ -1,4 +1,5 @@
 import type { FormNumericKind } from "../../../plan/model.js";
+import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { FormFieldEvidence, FormFieldSyntax, PlaceId, SyntaxEvidence } from "../../graph.js";
 import { joinSteps } from "../budget.js";
 import type { Contract } from "../contract.js";
@@ -7,20 +8,21 @@ import { formFieldKind } from "../method-categories.js";
 import { propertyStep } from "../program.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import type { Work } from "../solver.js";
+import { isMissing } from "./choices.js";
 import { unknownItem } from "./kinds.js";
 
 // An `askForm` field's decision (V30 §20; #5778's design round, 77802 on #5696): one decision, from the type of what
 // the field is written with, admits the ask, gives the plan a number start's kind and types the answer.
 
-/** The kinds a field answers: its composer's, or `null` where it may be absent. */
-export type FieldAnswerKind = NonNullable<ReturnType<typeof formFieldKind>> | "null";
-
 /** The decision of a field: the plan's kind for a number start, the answer's kinds, and whether it is unproved. */
 export interface FieldDecision {
   /** The kind the plan gives a number start where no `type:` or `options:` decides the field; `null` where none can. */
   readonly numeric: FormNumericKind | null;
-  /** The answer's kinds (`null` among them where it may be absent); `null` where the form decides from values. */
-  readonly answer: readonly FieldAnswerKind[] | null;
+  /**
+   * The answer's kinds (`null` among them where it may be absent); `null` where the form decides from values, and none
+   * while a value read still has none: the answer goes round a loop into its own options.
+   */
+  readonly answer: readonly ValueKind[] | null;
   /** Whether the field may start as a number of no proved kind, which the ask's refusal holds (#5775). */
   readonly unproved: boolean;
 }
@@ -46,19 +48,22 @@ export function* fieldDecision(
   written: FormFieldSyntax | null,
 ): Work<FieldDecision> {
   const optional = written?.optional ?? false;
-  if (written?.typed === true) return decided(null, typedAnswer(written), optional);
+  if (written?.typed === true) return decided(null, yield* typedAnswer(read, written), optional);
   if (written?.options === true) {
     // #1668: a form's read: its includer records `opaque`
     const start = written.list ? [] : yield* read(["value"]);
-    return decided(null, optionsAnswer(start, written.cycle), optional);
+    return decided(null, yield* optionsAnswer(read, start, written), optional);
   }
   // #1668: a form's read: its includer records `opaque`
   return decision(yield* shownOf(yield* read([]), read, true, written === null ? null : optional));
 }
 
 /** A field's answer where its `type:` written as text decides it; a cycle's by its options; none for other text. */
-function typedAnswer(written: FormFieldSyntax): readonly FieldAnswerKind[] | null {
-  if (written.type === "cycle") return cycleAnswer(written.cycle);
+function* typedAnswer(
+  read: FieldRead,
+  written: FormFieldSyntax,
+): Work<readonly ValueKind[] | null> {
+  if (written.type === "cycle") return yield* cycleAnswer(read, ["options"]);
   const kind = written.type === null ? undefined : formFieldKind(written.type);
   return kind === undefined ? null : [kind];
 }
@@ -67,21 +72,57 @@ function typedAnswer(written: FormFieldSyntax): readonly FieldAnswerKind[] | nul
  * A field with `options:`: a toggle where its start is a Boolean, a cycle of its options' kinds where it has none or one
  * of another kind; decided from values where it may be a Boolean or not.
  */
-function optionsAnswer(
+function* optionsAnswer(
+  read: FieldRead,
   start: readonly Item[],
-  cycle: FormFieldSyntax["cycle"],
-): readonly FieldAnswerKind[] | null {
+  written: FormFieldSyntax,
+): Work<readonly ValueKind[] | null> {
   if (start.length > 0 && start.every((item) => item.tag === "boolean")) return ["boolean"];
-  return start.some((item) => item.tag === "boolean" || open(item)) ? null : cycleAnswer(cycle);
+  if (start.some((item) => item.tag === "boolean" || open(item))) return null;
+  return yield* cycleAnswer(read, written.list ? [] : ["options"]);
 }
 
-function cycleAnswer(cycle: FormFieldSyntax["cycle"]): readonly FieldAnswerKind[] | null {
-  return cycle === null ? null : cycle.map((kind) => (kind === "text" ? "string" : kind));
+/**
+ * The kinds of a cycle's options' values (V30 §19, §20), its options the list at `at`: an option's own, an object's
+ * `value`, or its `text` where it may have none; `null` where one is not known or none is shown, and no kind while the
+ * options read have none. An option that is `null` or of a kind no button returns stops the form as it opens and answers
+ * nothing.
+ */
+function* cycleAnswer(read: FieldRead, at: readonly string[]): Work<readonly ValueKind[] | null> {
+  const element = joinSteps(at, ["element"]);
+  // #1668: a form's read: its includer records `opaque`
+  const options = yield* read(element);
+  const held = options.filter((item) => item.tag !== "object");
+  if (held.length < options.length) {
+    // #1668: a form's read: its includer records `opaque`
+    const value = yield* read(joinSteps(element, ["value"]));
+    held.push(...value);
+    if (value.length === 0) return [];
+    if (value.some(isMissing))
+      // #1668: a form's read: its includer records `opaque`
+      held.push(...(yield* read(joinSteps(element, ["text"]))));
+  }
+  if (held.some(open)) return null;
+  const kinds = held.flatMap(({ tag }) =>
+    tag !== "unknown" && tag !== "empty" && tag !== "null" && VALUE_KINDS[tag].choice ? [tag] : [],
+  );
+  return held.length > 0 && kinds.length === 0 ? null : oneOfEach(kinds);
+}
+
+/** Each kind once, a whole number beside a number a number (V30 §19). */
+function oneOfEach(kinds: readonly ValueKind[]): readonly ValueKind[] {
+  return [
+    ...new Set(
+      kinds.includes("number")
+        ? kinds.map((kind) => (kind === "integer" ? "number" : kind))
+        : kinds,
+    ),
+  ];
 }
 
 function decided(
   numeric: FormNumericKind | null,
-  answer: readonly FieldAnswerKind[] | null,
+  answer: readonly ValueKind[] | null,
   optional: boolean,
 ): FieldDecision {
   return {
@@ -109,10 +150,12 @@ function maybe(items: readonly Item[]): boolean {
 /** What a field's value shows over each kind it may have: number kinds, answer kinds, and what leaves it open. */
 interface Shown {
   readonly numbers: readonly FormNumericKind[];
-  readonly answers: readonly FieldAnswerKind[];
+  readonly answers: readonly ValueKind[];
   /** Whether the form decides the answer from values: a `type:` or options the kinds do not show. */
   readonly fromValues: boolean;
   readonly unproved: boolean;
+  /** Whether a value read has no kind yet (`FieldDecision.answer`). */
+  readonly unread: boolean;
   readonly optional: boolean;
 }
 
@@ -121,6 +164,7 @@ const NOTHING: Shown = {
   answers: [],
   fromValues: false,
   unproved: false,
+  unread: false,
   optional: false,
 };
 
@@ -130,6 +174,7 @@ function joined(shown: readonly Shown[]): Shown {
     answers: shown.flatMap((each) => each.answers),
     fromValues: shown.some((each) => each.fromValues),
     unproved: shown.some((each) => each.unproved),
+    unread: shown.some((each) => each.unread),
     optional: shown.some((each) => each.optional),
   };
 }
@@ -158,8 +203,6 @@ function* shownOf(
         return { ...NOTHING, answers: [item.tag] };
       case "unknown":
         return { ...NOTHING, unproved: open(item) };
-      case "list":
-        return { ...NOTHING, fromValues: whole };
       default:
         return NOTHING;
     }
@@ -168,7 +211,18 @@ function* shownOf(
     whole && items.some((item) => item.tag === "object")
       ? yield* descriptorShown(read, written)
       : NOTHING;
-  return joined([...each, descriptor, { ...NOTHING, unproved: items.length === 0 }]);
+  const cycle =
+    whole && items.some((item) => item.tag === "list") ? yield* cycleShown(read, []) : NOTHING;
+  const unread = items.length === 0;
+  return joined([...each, descriptor, cycle, { ...NOTHING, unproved: unread, unread }]);
+}
+
+/** What a cycle whose options are the list at `at` shows. */
+function* cycleShown(read: FieldRead, at: readonly string[]): Work<Shown> {
+  const answers = yield* cycleAnswer(read, at);
+  return answers === null
+    ? { ...NOTHING, fromValues: true }
+    : { ...NOTHING, answers, unread: answers.length === 0 };
 }
 
 /**
@@ -191,7 +245,9 @@ function* descriptorShown(read: FieldRead, written: boolean | null): Work<Shown>
     ? NOTHING
     : toggle
       ? { ...NOTHING, answers: ["boolean"] }
-      : { ...NOTHING, fromValues: true };
+      : start.some((item) => item.tag === "boolean" || open(item))
+        ? { ...NOTHING, fromValues: true }
+        : yield* cycleShown(read, ["options"]);
   if (always(options, "list") || !maybe(start)) return joined([own, cycle]);
   return joined([own, cycle, yield* shownOf(start, read, false, written)]);
 }
@@ -203,15 +259,14 @@ function decision(shown: Shown): FieldDecision {
     : shown.numbers.includes("integer")
       ? "integer"
       : null;
-  const all: readonly FieldAnswerKind[] = [
+  const all: readonly ValueKind[] = [
     ...shown.answers,
     ...(numeric === null ? [] : [numeric]),
     ...(shown.optional ? ["null" as const] : []),
   ];
-  const answers = all.filter((kind, at) => all.indexOf(kind) === at);
   return {
     numeric,
-    answer: shown.fromValues || answers.length === 0 ? null : answers,
+    answer: shown.fromValues || (all.length === 0 && !shown.unread) ? null : oneOfEach(all),
     unproved: shown.unproved,
   };
 }
@@ -229,15 +284,12 @@ export function joinedDecision(decisions: readonly FieldDecision[]): FieldDecisi
       ? "integer"
       : null;
   const answers = decisions.flatMap((each) => each.answer ?? []);
-  const all = answers.includes("number")
-    ? answers.map((kind) => (kind === "integer" ? "number" : kind))
-    : answers;
   return {
     numeric,
     answer:
       decisions.length === 0 || decisions.some((each) => each.answer === null)
         ? null
-        : [...new Set(all)],
+        : oneOfEach(answers),
     unproved: decisions.some((each) => each.unproved),
   };
 }

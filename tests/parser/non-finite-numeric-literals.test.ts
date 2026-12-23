@@ -29,6 +29,21 @@ test("reports a literal once that a speculation reads too, and none that recover
   assert.deepEqual(refused("let a = 1e999 +\nexit"), []);
 });
 
+test("rejects an exact duration in days or weeks at its literal, by the days' and weeks' own length", () => {
+  for (const literal of ["1e308 days", "3e299 w", "1e308 calendar weeks"]) {
+    const source = `say "a", instantly\nlet d = ${literal}\nexit`;
+    const { plan, diagnostics } = compileSource(source);
+    const found = diagnostics.filter(({ severity }) => severity === "error");
+
+    assert.equal(plan, null, literal);
+    assert.deepEqual(
+      found.map(({ code, span }) => [code, source.slice(span.start.offset, span.end.offset)]),
+      [["TSC001", literal]],
+    );
+  }
+  assert.notEqual(compileSource("let d = 1e300 days\nexit").plan, null);
+});
+
 test("a fix for the unit of a literal that is not finite is still offered", () => {
   const { diagnostics } = compileSource("wait 1e999 m\nexit");
 

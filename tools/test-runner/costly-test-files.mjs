@@ -126,7 +126,6 @@ export const costlyTestSeconds = {
   "type-core/messages/type-core-messages-site.test.js": 8,
   "type-core/type-core-budget.test.js": 8,
   "type-core/candidate/type-core-candidate-all-path-product.test.js": 8,
-  "type-core/contract/type-core-objects.test.js": 8,
   "type-core/contract/type-core-contributions.test.js": 8,
   "type-core/candidate/type-core-candidate-shown-lists.test.js": 8,
   "type-core/candidate/type-core-candidate-route-rule.test.js": 7,

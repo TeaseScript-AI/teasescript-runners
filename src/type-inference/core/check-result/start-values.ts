@@ -5,6 +5,7 @@ import { expressionChildren } from "../../../expression-children.js";
 import { listDraw } from "../../../list-methods.js";
 import type { TypePlan, TypePlanName } from "../../../plan/model.js";
 import { startValueOwner, type StartValueUse } from "../../../start-value-rules.js";
+import { writtenConstant } from "../../../written-constant.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
 import type { StaticDiagnostic } from "../result.js";
@@ -87,21 +88,16 @@ export function startValueRefusal(
 }
 
 /**
- * Whether a start value is written of literals alone, as the screen admitted it before #4156: a number, boolean or `null`
- * literal, a text without `${…}`, `script("…")`, and a list, set, dict or object literal or parentheses of such.
+ * Whether a start value is written of constants alone (`writtenConstant`): one, `script("…")`, or a list, set, dict or
+ * object literal of such, with parentheses anywhere.
  */
 function ofLiterals(answers: Answers, value: Expression): boolean {
   const pending: Expression[] = [value];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    answers.messageWork(1);
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (writtenConstant(next, () => answers.messageWork(1)) !== null) continue;
+    // (the parentheses opened here are among the expressions charged above)
+    const node = unwrap(next);
     switch (node.kind) {
-      case "numberLiteral":
-      case "booleanLiteral":
-      case "nullLiteral":
-        continue;
-      case "stringLiteral":
-        if (node.parts.some((part) => part.kind === "stringInterpolation")) return false;
-        continue;
       case "callExpression": {
         const path = node.arguments[0];
         if (
@@ -115,9 +111,6 @@ function ofLiterals(answers: Answers, value: Expression): boolean {
         pending.push(path.value);
         continue;
       }
-      case "parenthesizedExpression":
-        pending.push(node.expression);
-        continue;
       case "listLiteral":
       case "setLiteral":
         // (one at a time: a literal's elements are never spread into arguments, whose count the engine bounds)

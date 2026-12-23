@@ -26,24 +26,24 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 ## Reviews, issues and structure
 
 - `player-texts.mjs`: [Playroom texts and changes for UI review](player-texts/README.md).
-- `review-list.mjs`: a review brief's lists (comments, tests, new exports) from a base to the tree.
+- `review-list.mjs`: a review brief's lists (comments, tests, new exports).
 - `accepted-record/`: an accepted-record entry's number (`entry-numbers.mjs`).
-- `same-code.mjs`: whether a change or rebase keeps the running code; of two trees (`--trees`); of a landing
+- `same-code.mjs`: whether a change or rebase keeps the running code; also two trees (`--trees`), a landing
   replay (`--baseline`).
-- `brief/`: start briefs from fields (`render.mjs`); `gate.mjs`, its hook, is switched off.
-- `counters.mjs`: the structure check's counters (lint disables, skipped tests, waiting lists); files over 2,000 lines
-  and those a change grew.
+- `brief/`: start briefs from fields (`render.mjs`); its hook `gate.mjs` is off.
+- `counters.mjs`: the structure check's counters (lint disables, skipped tests, waiting lists); long and grown files.
 - `reading-route-size.mjs`: the start route's size per role.
 - `issues/`: the one way to create an issue (`create-issue.mjs`), open, check or retarget a pull request
   (`pull-request.mjs`), comment on or edit either (`write-issue.mjs`; read: `read-issue.mjs`); `integration.mjs`,
   a landing, check to cleanup; `land-chain.mjs`, turn to landing; `sync-labels.mjs`, the forge's labels;
-  `ci-durations.mjs`, a READY's CI job durations; `ci-failures.mjs`, a pull request's CI failures.
+  `ci-durations.mjs`, a READY's CI job times; `ci-failures.mjs`, a pull request's CI failures;
+  `reviewed-change.mjs`, whether a change is still as last reviewed.
 - `moves/`: a move or split's checks, writers and evidence, and `test-reach.mjs`.
 
 ## Compiler
 
-- `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in its held modes;
-  `--play`, many small cases; `--syntax`, a case file's syntax; `--time`, times runs.
+- `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in held modes;
+  `--play`, cases; `--syntax`, their syntax; `--time`, times; `--promises`, checks' warnings.
 - `time-compile.mjs`: a compile's cost on two trees.
 - `compiler-replay.mjs`: a change's or landing's replay on the queue, its evidence and cleanup.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.

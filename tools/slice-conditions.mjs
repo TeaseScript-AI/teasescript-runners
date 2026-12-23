@@ -43,7 +43,7 @@ const fail = (message) => {
 };
 
 /** A run refused by name (exit 2): a binding or a statement the tool cannot prove. */
-class Refused extends Error {}
+export class Refused extends Error {}
 
 /** The refusal at `node`, named by its list entry's path and line. */
 function refusal(model, node, why) {
@@ -455,6 +455,14 @@ export function rowsTable(model, kinds = []) {
   return { lines, read, missing: [...missing] };
 }
 
+/** `rowsTable` of the list `files`, each `{ file, text }`, read as one; a `Refused` where it cannot be. */
+export function listTable(files, kinds = []) {
+  const model = { ...modelOf(files), entries: files.map(({ file }) => file) };
+  const ambiguous = ambiguities(model);
+  if (ambiguous.length > 0) throw new Refused(ambiguous.join("; "));
+  return rowsTable(model, kinds);
+}
+
 function main() {
   let values;
   try {
@@ -478,10 +486,7 @@ function main() {
   // (each refusal of the list is found before anything is printed: a refused run prints nothing)
   let table;
   try {
-    const model = { ...modelOf(files), entries: values.file };
-    const ambiguous = ambiguities(model);
-    if (ambiguous.length > 0) fail(`the files cannot be read as one: ${ambiguous.join("; ")}`);
-    table = rowsTable(model, values.row);
+    table = listTable(files, values.row);
   } catch (error) {
     if (error instanceof Refused) fail(`the files cannot be read as one: ${error.message}`);
     throw error;

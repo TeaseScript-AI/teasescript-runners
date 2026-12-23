@@ -130,10 +130,42 @@ export function assertPartType(
   CANONICAL.assertPartType(value, check, span);
 }
 
+/** The checks of the instruction that stores a value: of the value whole, and of the parts its plan names. */
+export interface StoreChecks {
+  readonly typeCheck?: TypeCheckPlan;
+  readonly partChecks?: readonly PartCheckPlan[];
+}
+
+/** What the checks of the store that receives `value` would fail with (`TSR058`), or `null` where it takes the value. */
+export function storeMismatch(value: SerializableRuntimeValue, checks: StoreChecks): string | null {
+  const { typeCheck, partChecks } = checks;
+  const whole =
+    typeCheck === undefined ? null : valueTypeMismatch(canonicalParts, value, typeCheck, true);
+  return (
+    whole ?? (partChecks === undefined ? null : partMismatch(canonicalParts, value, partChecks))
+  );
+}
+
 /**
- * `assertValueType`'s check, with its fix hint only where the value that does not fit is the checked expression's own
- * (`expression`, and no path below it), the one place a hint is sure to apply (#1683).
+ * `assertValueType`'s message for a value that does not fit, or `null`, with its fix hint only where that value is the
+ * checked expression's own (`expression`, and no path below it), the one place a hint is sure to apply (#1683).
  */
+function valueTypeMismatch<V>(
+  parts: (value: V) => TypeParts<V>,
+  value: V,
+  check: TypeCheckPlan,
+  expression: boolean,
+): string | null {
+  const mismatch = findMisfittingPart(parts, value, check.type);
+  if (mismatch === null) return null;
+  const taken =
+    mismatch.path === ""
+      ? describeShownParts(parts(value))
+      : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
+  const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
+  return `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`;
+}
+
 function checkValueType<V>(
   parts: (value: V) => TypeParts<V>,
   value: V,
@@ -141,31 +173,20 @@ function checkValueType<V>(
   span: Span,
   expression: boolean,
 ): void {
-  const mismatch = findMisfittingPart(parts, value, check.type);
-  if (mismatch === null) return;
-  const taken =
-    mismatch.path === ""
-      ? describeShownParts(parts(value))
-      : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
-  const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
-  throw new RuntimeFault(
-    "TSR058",
-    `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`,
-    copySpan(span),
-  );
+  const mismatch = valueTypeMismatch(parts, value, check, expression);
+  if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
 }
 
 /**
- * Checks the parts of a stored value its store's plan names (`PartCheckPlan`, #1224): each part's path followed through
- * `value`, a property where an object has it and every element of a list or set or value of a dict, and each value it
- * reaches checked by `assertPartType`, in order; a value without the part passes.
+ * `assertPartChecks`' message for the first part that does not fit, or `null` (`PartCheckPlan`, #1224): each part's path
+ * followed through `value`, a property where an object has it and every element of a list or set or value of a dict, in
+ * order; a value without the part passes.
  */
-function checkParts<V>(
+function partMismatch<V>(
   parts: (value: V) => TypeParts<V>,
   value: V,
   checks: readonly PartCheckPlan[],
-  span: Span,
-): void {
+): string | null {
   // (each object's properties by name, read once for every part that steps into it: no search per part)
   const named = new Map<V, ReadonlyMap<string, V>>();
   for (const check of checks) {
@@ -189,8 +210,22 @@ function checkParts<V>(
       }
       reached = next;
     }
-    for (const part of reached) checkValueType(parts, part, check, span, false);
+    for (const part of reached) {
+      const mismatch = valueTypeMismatch(parts, part, check, false);
+      if (mismatch !== null) return mismatch;
+    }
   }
+  return null;
+}
+
+function checkParts<V>(
+  parts: (value: V) => TypeParts<V>,
+  value: V,
+  checks: readonly PartCheckPlan[],
+  span: Span,
+): void {
+  const mismatch = partMismatch(parts, value, checks);
+  if (mismatch !== null) throw new RuntimeFault("TSR058", mismatch, copySpan(span));
 }
 
 /**
@@ -337,6 +372,14 @@ export function storedFieldMismatch(key: string, field: MissingField): string {
 export function storedAbandonedReading(key: string, field: MissingField): string {
   const name = fieldPathText(field.path);
   return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${savedInstead(field, name)}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
+}
+
+/**
+ * The developer warning `TSW016` for a load whose repaired value a check it goes to next would refuse, as `mismatch`
+ * says (`storeMismatch`).
+ */
+export function storedRepairRefused(key: string, mismatch: string): string {
+  return `Storage key ${JSON.stringify(key)} holds a saved value that cannot be repaired here. ${mismatch} This load uses its default, and the saved value is kept.`;
 }
 
 /** What the saved value holds at `field`, named `name`, instead: nothing, or the value or the part that does not fit. */
@@ -531,17 +574,19 @@ function matchStep<V>(
   }
 }
 
-/** A plain-language description of the values of `type`, in the compiler's wording. */
+/**
+ * A plain-language description of the values of `type`, in the compiler's wording. It says each member once: the check
+ * of a load's default adds `null` to a type that may hold it already.
+ */
 export function describeType(type: TypePlan): string {
-  return unionMembers(type)
-    .map((member) => {
-      if (member.kind === "list" || member.kind === "set" || member.kind === "dict")
-        return member.element === null
-          ? `a ${member.kind}`
-          : `a ${member.kind} (${typeName(member)})`;
-      return member.kind === "never" ? "no value" : VALUE_KINDS[member.kind].description;
-    })
-    .join(" or ");
+  const described = unionMembers(type).map((member) => {
+    if (member.kind === "list" || member.kind === "set" || member.kind === "dict")
+      return member.element === null
+        ? `a ${member.kind}`
+        : `a ${member.kind} (${typeName(member)})`;
+    return member.kind === "never" ? "no value" : VALUE_KINDS[member.kind].description;
+  });
+  return [...new Set(described)].join(" or ");
 }
 
 /** The members of `type` in order, or `type` itself where it is no union; nested unions only add members. */

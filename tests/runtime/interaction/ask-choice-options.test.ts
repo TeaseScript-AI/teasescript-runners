@@ -383,6 +383,7 @@ test("a computed choice counts a value equal to its button text once", async () 
     "let x = askChoice option\nexit",
     { globals: { option: "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES / 2 + 1) } },
     ["option"],
+    ["TSV078"],
   );
   assert.equal(pending.session.view().failure, null);
   assert.equal(pending.session.view().status, "waiting");
@@ -583,6 +584,7 @@ test("choice options known only at runtime are checked before the choice opens",
       source,
       o === undefined ? {} : { globals: { o } },
       o === undefined ? [] : ["o"],
+      o === undefined ? [] : ["TSV078"],
     );
     assert.equal(pending.session.view().status, "failed", source);
     assert.equal(pending.session.view().failure?.code, "TSR052", source);
@@ -595,6 +597,7 @@ test("choice options known only at runtime are checked before the choice opens",
       "let x = askChoice o\nexit",
       { globals: { o: createSerializableList(Array.from({ length: 4097 }, (_, index) => index)) } },
       ["o"],
+      ["TSV078"],
     )
   ).pending.session.view().failure;
   assert.equal(tooMany?.code, "TSR052");

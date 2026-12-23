@@ -639,10 +639,10 @@ export function replaceKeptTexts(
 }
 
 /**
- * A reading by field walks records and collections of records part by part (`descentAt`): a value whose every part
- * reads whole, or is a missing field that fits (`missingField`), is whole; otherwise each other missing field, each
- * field that does not read whole and each element of another kind needs the default, in reading order; a misfit part
- * (`childReading`) makes it none. Any other value or type reads whole or not at all.
+ * A reading by field walks records and collections of records part by part (`descentAt`). A value whose every part
+ * reads whole, or is a missing field that fits, is whole; each other part needs the default, in reading order, but a
+ * misfit (`childReading`) makes it none, unless it stands in a stored field, which can take its own default. Any other
+ * value or type reads whole or not at all.
  */
 export function readExpected(
   value: SerializableRuntimeValue,
@@ -662,7 +662,9 @@ export function readExpected(
     next: number;
     /** The frame's part's path, which its children's link to. */
     readonly path: FieldPath | null;
-  }[] = [{ children: childrenOf(value, first, json, false), next: 0, path: null }];
+    /** Whether the frame's part is, or stands in, a record's field. */
+    readonly inField: boolean;
+  }[] = [{ children: childrenOf(value, first, json, false), next: 0, path: null, inField: false }];
   while (frames.length > 0) {
     const frame = frames[frames.length - 1]!;
     if (frame.next === frame.children.count) {
@@ -677,8 +679,9 @@ export function readExpected(
         children: childrenOf(child.part!, read.descent, json, child.under),
         next: 0,
         path: { step: child.step, up: frame.path },
+        inField: frame.inField || child.site === "field",
       });
-    } else if (read.kind === "supplied")
+    } else if (read.kind === "supplied" || (read.kind === "misfit" && !json && frame.inField))
       fields.push({
         path: { step: child.step, up: frame.path },
         found: child.part,
@@ -720,14 +723,16 @@ type MergedReading =
       readonly kind: "merged";
       readonly value: SerializableRuntimeValue;
       readonly repaired: readonly MissingField[];
+      /** Whether a field took its own default, without which the reading would be abandoned. */
+      readonly rescued: boolean;
     }
   | { readonly kind: "abandoned"; readonly at: MissingField };
 
 /**
- * `candidate` read by field, repaired from `fallback` (ADR 0021 rules 2.6 and 6.5), walking where `readExpected` walks:
- * a field from the donor record, an element from the template. A field the donor record omits stays missing, or is left
- * out of JSON and kept stored. A part needing the default where it has no record or template abandons the reading.
- * The result is a copy of its own.
+ * `candidate` read by field, repaired from `fallback` (ADR 0021 rules 2.6 and 6.5), walking where `readExpected` walks;
+ * a copy of its own. A field the donor record omits stays missing, or is left out of JSON and kept stored. A part that
+ * needs the default where that has no record or template abandons the reading, unless a stored field around it takes its
+ * own default (`takeFieldDefault`).
  */
 export function mergedReading(
   candidate: SerializableRuntimeValue,
@@ -736,7 +741,7 @@ export function mergedReading(
   json: boolean,
 ): MergedReading {
   const first = descentAt(candidate, type, json);
-  if (first === undefined) return { kind: "merged", value: fallback, repaired: [] };
+  if (first === undefined) return { kind: "merged", value: fallback, repaired: [], rescued: false };
   interface Frame {
     readonly part: SerializableRuntimeValue;
     readonly descent: Descent;
@@ -749,6 +754,8 @@ export function mergedReading(
     changed: boolean;
     /** The frame's part's path, which its children's link to. */
     readonly path: FieldPath | null;
+    /** How many parts were repaired before the frame's. */
+    readonly repairedBefore: number;
   }
   const frameOf = (
     part: SerializableRuntimeValue,
@@ -766,7 +773,9 @@ export function mergedReading(
     // JSON's record is built as an object from its dict
     changed: json && descent.kind === "record",
     path,
+    repairedBefore: repaired.length,
   });
+  const repaired: MissingField[] = [];
   // each donor record's fields indexed once, a template many elements share included
   const donorFields = new Map<SerializableRuntimeValue, ReturnType<typeof fieldsOf>>();
   /** What a frame's donor gives the part at `step`: a record's field, a collection's template. */
@@ -788,7 +797,33 @@ export function mergedReading(
   const frames: Frame[] = [
     frameOf(candidate, first, donorOf(first, fallback) ? fallback : undefined, null, false),
   ];
-  const repaired: MissingField[] = [];
+  let rescued = false;
+  /**
+   * Gives the field around a part the default cannot repair, the nearest whose record the default has, its own default
+   * whole where it holds a wrong part (V30 §25); `false` where it gives none. JSON's field takes none, so that no file
+   * already stored for it is dropped.
+   */
+  const takeFieldDefault = (): boolean => {
+    if (json) return false;
+    for (let index = frames.length - 1; index > 0; index -= 1) {
+      const above = frames[index - 1]!;
+      const field = above.children.at(above.next - 1);
+      if (field.site === "element" || above.donor === undefined) continue;
+      const given = donated(above, field.step);
+      // EVIDENCE: invariant: a frame is only ever pushed for a part that is there.
+      if (given === undefined || matchesValueType(field.part!, field.type)) return false;
+      const { path, repairedBefore } = frames[index]!;
+      frames.length = index;
+      repaired.length = repairedBefore;
+      // EVIDENCE: invariant: only the first frame's path is `null`, and the loop ends above it.
+      repaired.push({ path: path!, found: field.part, type: field.type });
+      above.results.push(given);
+      above.changed = true;
+      rescued = true;
+      return true;
+    }
+    return false;
+  };
   for (;;) {
     const frame = frames[frames.length - 1]!;
     if (frame.next === frame.children.count) {
@@ -797,8 +832,13 @@ export function mergedReading(
       const built = frame.changed
         ? builtFrame(frame.part, frame.descent, frame.results, json)
         : frame.part;
-      if (frames.length === 0)
-        return { kind: "merged", value: cloneCapturedSerializableValue(built), repaired };
+      if (frames.length === 0) {
+        // a wrong field its donor record omits is kept and does not fit the load's type, so no field is rescued beside
+        // one: the whole default stands, as where nothing is (#8392)
+        const kept = rescued ? repaired.find((part) => part.omitted === true) : undefined;
+        if (kept !== undefined) return { kind: "abandoned", at: kept };
+        return { kind: "merged", value: cloneCapturedSerializableValue(built), repaired, rescued };
+      }
       const parent = frames[frames.length - 1]!;
       parent.results.push(built);
       if (built !== frame.part) parent.changed = true;
@@ -836,8 +876,10 @@ export function mergedReading(
       found: child.part,
       type: child.type,
     };
-    if (read.kind === "misfit" || frame.donor === undefined)
+    if (read.kind === "misfit" || frame.donor === undefined) {
+      if (takeFieldDefault()) continue;
       return { kind: "abandoned", at: missing };
+    }
     const given = donated(frame, child.step);
     if (given === undefined && child.site === "field") {
       if (child.part !== undefined) {
@@ -848,8 +890,10 @@ export function mergedReading(
       continue;
     }
     // a field takes the donor's field; an element the template, which must be a record
-    if (given === undefined || (child.site === "element" && !isObject(given)))
+    if (given === undefined || (child.site === "element" && !isObject(given))) {
+      if (takeFieldDefault()) continue;
       return { kind: "abandoned", at: missing };
+    }
     repaired.push(missing);
     frame.results.push(given);
     frame.changed = true;

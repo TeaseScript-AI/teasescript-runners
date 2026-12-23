@@ -267,14 +267,12 @@ let n = [1, hostValue].length
 say "${n}", instant
 exit
 === 8089 untold 2
-@@ expect untold 1 (#8089)
 @@ globals {"hostText": "q", "hostValue": "z"}
 let n = toInteger(hostText, default: hostValue)
 let k: integer = n
 say "${k + 1}"
 exit
 === 8089 untold 3
-@@ expect untold 1 (#8089)
 @@ globals {"gift": {"kind": "dict", "entries": [{"key": "a", "value": 1}]}}
 @@ answers ["x"]
 let a = askText gift, hint: gift
@@ -335,7 +333,6 @@ if hostValue == true { x = [2] }
 say toString(x otherwise null)
 exit
 === 8089 untold 11
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": true}
 let v = toNumber(hostValue)
 exit
@@ -370,13 +367,11 @@ n = load("score", default: 1)
 say "n ${n}"
 exit
 === 8089 untold 17
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": "red"}
 let n = toInteger(hostValue)
 say "after", instant
 exit
 === 8089 untold 18
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": 4}
 delete hostValue
 say "after", instant
@@ -402,7 +397,6 @@ say "${n}"
 say "end"
 exit
 === 8089 untold 22
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": {"kind": "list", "items": [1, 2]}}
 showPermanentButton hostValue { say "x", instant }
 exit
@@ -423,7 +417,6 @@ let toys = dict{cuffs: ["rope"]}
 for toy in toys[0] { say toy }
 exit
 === 8089 untold 25
-@@ expect untold 1 (#8089)
 @@ globals {"hostValue": {"kind": "dict", "entries": [{"key": "a", "value": 1}]}}
 let t = askText "?", hint: hostValue
 exit

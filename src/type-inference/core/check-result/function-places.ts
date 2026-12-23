@@ -9,6 +9,8 @@
 //   where that check is for a scalar, `null`, or a union of those, and every part of the value has an answer, none
 //   `unknown` (`resultAsVariable`, r4-504), and a list joined into a parameter of a function called once uses one
 //   whole-list check for its items, its warning, where the analysis reports one, naming the call (`single-call-join.ts`);
+//   and two returns whose known kinds disagree are V30 §17's error where a function's returns must agree
+//   (`#returnsDisagree`, `returnsMustAgree`, r4-556);
 // - a diagnostic that depends on an answer the core took from a function's transfers
 //   (`transferDerived`): its expression, or a part of it, reads a marked value (`untyped-mark.ts`: a
 //   parameter without a written type or a copy of one, or a written parameter whose type leaves a part open), or so
@@ -19,8 +21,8 @@
 //   warning, as today's plan has it; the mark stops as far as a written type spells (`placeMarked`, `untyped-mark.ts`).
 // - a `return` into a result without a written type, in a function with a parameter without one, follows each call
 //   (V30 §17): a store's warning against the whole result at a value it gives whole owes no check there
-//   (`returnOwesNothing`), as each caller reads every kind it may return; a part's check stays refused (#5758), and an
-//   error there too, as the answer over all calls drops the value it rejects.
+//   (`returnOwesNothing`), as each caller reads every kind it may return; a part's check stays refused (#2768), and an
+//   error there too, as the answer over all calls drops the value it rejects, but for `#returnsDisagree`'s.
 // A parameter's own exception is per call: a use of a parameter without a written type, directly or through calls (a
 // read of it outside its tests' guard regions passed to another such parameter, a relay), that every call's argument
 // fits or leaves unknown, and its default fits
@@ -397,14 +399,16 @@ export class FunctionPlaces {
     const store = expression === undefined ? undefined : this.index.storeOf(expression);
     if (store !== undefined && this.contracts.untypedFunctionPlace(store)) {
       if (this.#joinWarning(diagnostic, store, expression!)) return null;
+      if (this.#returnsDisagree(diagnostic, store, expression!)) return null;
       return new OutsideContract(
         storedValue(store),
         {
           reason: "untypedFunctionPlace",
           overAllCalls:
             this.#untypedOverAllCalls(diagnostic, store, expression!) ??
-            // (never one return against another's decided type: V30 §17 asks agreement of the returns each call's
-            // argument types reach, which the result over all its returns does not tell)
+            // (never one return against another's decided type, but as `#returnsDisagree` publishes it: V30 §17 asks
+            // agreement of the returns each call's argument types reach, which the result over all its returns does
+            // not tell)
             (store.kind === "returnStatement" &&
             !(
               "rule" in diagnostic &&
@@ -432,6 +436,38 @@ export class FunctionPlaces {
           () => this.#transferBecause(diagnostic, expression),
         )
       : null;
+  }
+
+  /**
+   * Whether a diagnostic is V30 §17's error, one `return` against the type another decided, in every call: the error is
+   * the whole returned value's, its known kinds are not a call's own (the mark), the deciding value has no other kind,
+   * and the function's returns must agree (`returnsMustAgree`).
+   */
+  #returnsDisagree(diagnostic: CheckedDiagnostic, store: Store, expression: Expression): boolean {
+    if (
+      diagnostic.class !== "compile-error" ||
+      !("rule" in diagnostic) ||
+      diagnostic.rule.rule !== "store" ||
+      diagnostic.rule.written ||
+      store.kind !== "returnStatement" ||
+      unwrap(storedValue(store)) !== unwrap(expression) ||
+      this.#itemsAt(unwrap(expression)).some(
+        (item) => item.tag !== "unknown" && item.untypedParameter === true,
+      )
+    )
+      return false;
+    const { decider } = diagnostic.rule;
+    const decided = decider === null ? undefined : this.index.findExpressionAt(decider);
+    if (
+      decided === undefined ||
+      this.#itemsAt(unwrap(decided)).some(
+        (item) => item.tag === "unknown" || item.untypedParameter === true,
+      )
+    )
+      return false;
+    const place = storePlace(this.answers, this.index, store);
+    const kind = place === null ? null : this.answers.program().place(place.id).kind;
+    return kind?.kind === "result" && this.answers.returnsMustAgree(kind.fn);
   }
 
   /** The call a proved join's warning names, where `diagnostic` is that warning (`#joinWarning`). */
@@ -619,7 +655,8 @@ export class FunctionPlaces {
     )
       return this.unowed(store);
     if (diagnostic.class === "compile-error")
-      return (store.kind === "returnStatement" && unwrap(storedValue(store)) === expression) ||
+      return (store.kind === "returnStatement" &&
+        unwrap(storedValue(store)) === unwrap(expression)) ||
         this.#readsMarked(expression) ||
         this.#sitesMarked(diagnostic)
         ? undefined
@@ -744,12 +781,14 @@ export class FunctionPlaces {
 
   /** Whether an expression's own answer carries the mark. */
   #marked(expression: Expression): boolean {
-    if (!this.index.knows(expression)) return false;
+    return this.#itemsAt(expression).some((item) => item.untypedParameter === true);
+  }
+
+  /** An expression's own answer's items; none where it has no answer. */
+  #itemsAt(expression: Expression): readonly Item[] {
+    if (!this.index.knows(expression)) return [];
     const node = this.answers.graph.expressionAt(this.index.site(expression));
-    return (
-      node !== undefined &&
-      (this.answers.at(node)?.items ?? []).some((item) => item.untypedParameter === true)
-    );
+    return node === undefined ? [] : (this.answers.at(node)?.items ?? []);
   }
 
   /** `#marked` of a value, or of a literal's element or property value, at any depth: a composed value's own parts. */

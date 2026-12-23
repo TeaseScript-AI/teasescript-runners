@@ -542,6 +542,11 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "lifecycle",
     ["BridgeClient.request", "BridgeClient.signal"],
   ],
+  // The stop dialog's Close: a loss held behind it restarts the session, which waits at its last publication.
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > stopDialogOpened": [
+    "lifecycle",
+    ["BridgeClient.request", "BridgeClient.signal"],
+  ],
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > toStartPage": [
     "lifecycle",
     ["BridgeClient.request", "BridgeClient.signal"],
@@ -735,6 +740,7 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/useRandomControl.ts useRandomControl > setRandomControl {setRandomControl}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > toStartPage {toStartPage}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > stopUnanswered {stopUnanswered}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > stopDialogOpened {stopDialogOpened}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {demandCallView}",
   "player/vue/src/session/useRuntimeSceneClock.ts useRuntimeSceneClock > before {before}",
   "player/vue/src/session/useRuntimeSceneClock.ts useRuntimeSceneClock > catchUp {catchUp}",
@@ -865,6 +871,8 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > report {report}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > lose {lose}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {lose}",
+  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > stopDialogOpened {stopDialogOpened}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession {stopDialogOpened}",
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > startFrom > failed {failed}",
   "player/vue/src/session/activation/work/adopt.ts adopt > done {done}",
   "player/vue/src/session/activation/work/adopt.ts adopt > failed {failed}",

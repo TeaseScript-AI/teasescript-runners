@@ -53,6 +53,7 @@ import { PROPERTY_STORE_FAMILIES } from "../../helpers/type-core/families/candid
 import { narrowingPass } from "../../helpers/type-core/type-core-narrowing.js";
 import { DOUBLING } from "../../helpers/type-core/type-core-work.js";
 import {
+  compiledByLine,
   inMode,
   inOrder,
   itemText,
@@ -476,6 +477,35 @@ test("two literals whose kinds differ only in their paths are two sources, in bo
 });
 
 /**
+ * #8072: a tested read is another source than an untested one, and its mark no part of a name, whether a property's name
+ * ends in a further `g` or the value is a loop's variable, whose name is a path into the list. The text conflicts with
+ * the earlier integer add, and with the declared `integer?` after the loop (V30 §§12, 16).
+ */
+test("a tested read is another source than an untested one, whatever their names end or begin with (#8072)", () => {
+  const properties = (wing: string): string =>
+    `let p = {win: null, wing: ${wing}}\nif askBoolean "x" { p.win = 5 }\nlet xs = []\n` +
+    "if p.win != null { xs.add(p.win) }\nxs.add(p.wing)\nlet n: integer = xs.last\n";
+  const loop = (second: string): string =>
+    `let os = [null, ${second}]\nlet xs = []\nfor o in os {\n` +
+    "  if o == null { xs.add(o) }\n  xs.add(o)\n}\nlet n: integer? = xs.last\n";
+  const rows: readonly (readonly [source: string, errors: readonly string[]])[] = [
+    [properties('"text"'), ["main.tease:5 error TSV041"]],
+    [properties("7"), []],
+    [loop('"text"'), ["main.tease:7 error TSV041"]],
+    [loop("7"), []],
+  ];
+  for (const [source, errors] of rows)
+    for (const mode of MODES) {
+      const { diagnostics } = compiledByLine(
+        [{ path: "main.tease", source: `${source}say "\${n}"\nexit\n` }],
+        mode,
+      );
+      const found = diagnostics.filter((line) => line.includes(" error "));
+      assert.deepEqual(found, errors, `${JSON.stringify(mode)}\n${source}`);
+    }
+});
+
+/**
  * #1392: a literal's class is its structure's, never what was asked of it before: two equal literals share one whether
  * or not absent properties were read of either first (#1375), whichever is indexed first, with the
  * sharing on and off.
@@ -648,7 +678,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     {
       // #6463: a1 = host owes checks of the list and its integer elements (V30 §12).
       // Each obligation has an analysis warning. One warning reaches the author.
-      record: "42e93f1da39241f9",
+      record: "c18dd02fcf3b9da8",
       upToOrder: "4303ae149da62e45",
       compact: [
         "warning-runtime-check",
@@ -709,7 +739,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     "a copy of a parameter no call reaches",
     'let bad = {p0: "x"}\nfunction f(x) {\n  let a = x\n  let b = a\n  a = b\n  b = bad\n  say "${a.p0}"\n}\nexit\n',
     {
-      record: "017165eab81352f6",
+      record: "85a19c6ecb1f9f1c",
       upToOrder: "e721593c76151fe3",
       compact: [
         "valid",

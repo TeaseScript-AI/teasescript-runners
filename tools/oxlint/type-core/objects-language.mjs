@@ -8,14 +8,13 @@ import { ts } from "ts-morph";
  * family growth bar, the areas with work compared) is what proves the charging.
  */
 
-/** The helpers of `charged-iteration.ts` the file uses; the others are not admitted. */
+/** The helpers of `charged-iteration.ts` the language admits, used now or not; the others are refused. */
 const HELPERS = new Set([
   "each",
   "steps",
   "some",
   "copied",
   "sorted",
-  "indexed",
   "concatenated",
   "sliced",
   "joined",
@@ -29,17 +28,13 @@ const COLLECTION_ARGUMENT = new Map([
   ["joined", 2],
 ]);
 /** The helpers whose result is a fresh array or the helper's own generator. */
-const FRESH = new Set(["copied", "sliced", "sorted", "concatenated", "each", "indexed", "steps"]);
-/** The only local class, and the native constructions. */
-const LOCAL_CLASS = "Gathered";
+const FRESH = new Set(["copied", "sliced", "sorted", "concatenated", "each", "steps"]);
+/** The native constructions. */
 const NATIVE_CONSTRUCTORS = new Set(["Map", "Set"]);
 /** The native members that store into their receiver (gate 4 checks the receiver's element kinds). */
 const NATIVE_STORES = new Set(["push", "set", "add"]);
 /** The native members whose result is the receiver's own stored content. */
 const NATIVE_READS = new Set(["get", "keys", "values", "pop"]);
-const KEY_WALK = "src/type-inference/core/contract/key-ids.ts:keyWalk";
-const KEY_WALK_PREFIX = "src/type-inference/core/contract/key-ids.ts:KeyWalk.prefix";
-const PATH_STEPS = "src/type-inference/core/contract/key-ids.ts:PathSteps";
 /** Gate 4's closed set of collection shapes, by lib name, with the position of the element's type argument. */
 const COLLECTIONS = new Map([
   ["Array", 0],
@@ -277,7 +272,7 @@ export function objectsLanguage({
       return "a call result of no admitted callee";
     }
     if (ts.isPropertyAccessExpression(e)) {
-      if (e.expression.kind === ts.SyntaxKind.ThisKeyword) return null; // a field of `Gathered`, built in its initializers
+      if (e.expression.kind === ts.SyntaxKind.ThisKeyword) return null; // (its class is rejected)
       const type = checker.getTypeAtLocation(e.expression);
       const declaration = (type.getSymbol() ?? type.aliasSymbol)?.declarations?.find((d) =>
         ts.isClassLike(d),
@@ -569,16 +564,6 @@ export function objectsLanguage({
             );
         }
     }
-    if (helper === "indexed") {
-      const type = checker.getTypeAtLocation(call.arguments[2]);
-      const declaration = (type.getSymbol() ?? type.aliasSymbol)?.declarations?.[0];
-      if (
-        declaration === undefined ||
-        !ts.isClassDeclaration(declaration) ||
-        `${fileOf(declaration)}:${declaration.name?.text}` !== PATH_STEPS
-      )
-        reject(call, "indexed-class", "`indexed` but over the exact `PathSteps`");
-    }
     if (helper === "sorted") sortedArgument(call);
   };
   const checkCall = (call) => {
@@ -601,8 +586,6 @@ export function objectsLanguage({
         return reject(call, "overload", "overload");
       if (ts.isNewExpression(call)) {
         if (fileOf(declaration) === "lib" && NATIVE_CONSTRUCTORS.has(symbol.name)) return;
-        if (local(declaration) && ts.isClassDeclaration(declaration) && symbol.name === LOCAL_CLASS)
-          return;
         return reject(call, "construction", `construction of \`${symbol.name}\``);
       }
       if (fileOf(declaration) === iteration) {
@@ -633,35 +616,9 @@ export function objectsLanguage({
       const target = targetOf(callee.name);
       if (target === undefined) return reject(call, "unresolved", "unresolved member");
       const { symbol, declaration } = target;
-      const owner = declaration.parent;
-      if (local(declaration)) {
-        if (
-          owner !== undefined &&
-          ts.isClassDeclaration(owner) &&
-          owner.name?.text === LOCAL_CLASS &&
-          "body" in declaration &&
-          declaration.body !== undefined
-        )
-          return;
+      if (local(declaration))
         return reject(call, "local-member", `member \`${symbol.name}\` of a local type`);
-      }
       const name = nameOf(target);
-      if (name === KEY_WALK_PREFIX) {
-        const receiver = strip(callee.expression);
-        const bound = ts.isIdentifier(receiver)
-          ? checker.getSymbolAtLocation(receiver)?.valueDeclaration
-          : undefined;
-        const factory =
-          bound !== undefined &&
-          isConstDeclaration(bound) &&
-          bound.initializer !== undefined &&
-          ts.isCallExpression(strip(bound.initializer))
-            ? targetOf(strip(strip(bound.initializer).expression))
-            : undefined;
-        if (factory === undefined || nameOf(factory) !== KEY_WALK)
-          reject(call, "keywalk", "`KeyWalk.prefix` but on a `const` bound to `keyWalk(…)`");
-        return;
-      }
       if (!outside.has(name)) return; // (the retained OUTSIDE rule reports it)
       if (fileOf(declaration) === "lib") {
         if (NATIVE_STORES.has(symbol.name)) mixedAt(callee.expression);
@@ -729,11 +686,7 @@ export function objectsLanguage({
         "arrow",
         "arrow but a `const` one, a `steps`/`some` callback or a demand's `make`/`signature`",
       );
-    else if (
-      ts.isClassLike(node) &&
-      (node.name?.text !== LOCAL_CLASS || (node.heritageClauses?.length ?? 0) > 0)
-    )
-      reject(node, "class", "class but `Gathered`, without heritage");
+    else if (ts.isClassLike(node)) reject(node, "class", "class");
     else if (ts.isObjectLiteralExpression(node)) {
       for (const member of node.properties)
         if (ts.isMethodDeclaration(member) || ts.isGetAccessor(member) || ts.isSetAccessor(member))

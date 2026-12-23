@@ -33,19 +33,6 @@ export * as api from "./budget.js";
   *[Symbol.iterator](): Generator<string> { yield "x"; }
 }
 `,
-  "src/type-inference/core/contract/key-ids.ts": `export class PathSteps {
-  readonly #raw: readonly string[];
-  readonly length: number;
-  constructor(raw: readonly string[]) { this.#raw = raw; this.length = raw.length; }
-  at(index: number): string | undefined { return this.#raw[index]; }
-}
-export interface KeyWalk {
-  readonly path: readonly string[] | PathSteps;
-  prefix(length: number): string;
-}
-export function keyWalk(key: string): KeyWalk { return { path: [], prefix: () => key }; }
-export function isPathSteps(steps: readonly string[] | PathSteps): steps is PathSteps { return steps instanceof PathSteps; }
-`,
 };
 const ITERATION = readFileSync(
   new URL("../../../src/type-inference/core/charged-iteration.ts", import.meta.url),
@@ -72,6 +59,18 @@ const ruleOf = (message) =>
 
 /** The rules the configured checker rejects `source` by, as `objects.ts`, sorted; `[]` where it admits it. */
 export function objectsRules(source) {
+  shared ??= fixtureProject();
+  const { project, objects } = shared;
+  project.createSourceFile(`/repo/${objects}`, source, { overwrite: true });
+  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", CONFIGURED)
+    .filter(({ fileName }) => fileName.endsWith("/objects.ts"))
+    .map(({ message }) => ruleOf(message))
+    .sort();
+}
+
+/** The one project of every case (its files but `objects.ts` never change), so that the library is parsed once. */
+let shared;
+function fixtureProject() {
   const project = new Project({
     useInMemoryFileSystem: true,
     compilerOptions: {
@@ -87,9 +86,5 @@ export function objectsRules(source) {
   const objects = CONFIGURED.files.find((file) => file.endsWith("/objects.ts"));
   for (const file of CONFIGURED.files)
     if (file !== objects) project.createSourceFile(`/repo/${file}`, "export {};\n");
-  project.createSourceFile(`/repo/${objects}`, source);
-  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", CONFIGURED)
-    .filter(({ fileName }) => fileName.endsWith("/objects.ts"))
-    .map(({ message }) => ruleOf(message))
-    .sort();
+  return { project, objects };
 }

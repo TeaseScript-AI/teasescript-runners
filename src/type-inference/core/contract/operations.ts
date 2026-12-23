@@ -56,6 +56,7 @@ import {
   ingressNull,
   mediaItems,
   handlePropertyKind,
+  personFieldItems,
   selectedFallback,
   toggleItems,
   undecided,
@@ -197,6 +198,8 @@ export function* contractOfOp(
   )
     return [unknownItem(REASON.opaque)];
   if (family === "interpolation") return rest.length === 0 ? [makeItem("string")] : [];
+  const person = family === "speakerField" ? personFieldItems(name, rest) : null;
+  if (person !== null) return person;
   // a tag query's list of its matches, which may hold none (V30 §41); nothing below its element
   const listed = family === "tagQuery" ? tagQueryElement(name) : undefined;
   if (listed !== undefined)

@@ -1,7 +1,7 @@
 // A list, set or dict of records read by field (#5087; ADR 0021 rules 2.6 and 6.5, V30 §13 and §25):
 // each element is repaired from the default's first element or value, at each collection level, an element of another
-// kind takes it whole, and where the default has none that can supply a needed repair the whole default is given. The
-// warnings name what the default supplied, after the default ran, at the call or the load.
+// kind takes it whole, and where the default has none that can supply a needed repair the whole default is given, or a
+// stored field takes its own (#8371). The warnings name what the default supplied, after it ran, at the call or load.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -27,14 +27,18 @@ const R = '{amount: 3, keep: "old"}';
 
 /**
  * A warning as `CODE@start:end what`: the path the default supplied, `omitted <path>` for a field its record omits,
- * `abandoned <path>`, or `whole`; with `after N wait` where it came after the play's Nth wait.
+ * `abandoned <path>`, `refused <path>` for a repair a later check would refuse, or `whole`; with `after N wait` where it
+ * came after the play's Nth wait.
  */
 function warningText(event: GeneratedEvent, waits = 0): string[] {
   if (event.kind !== "developerWarning") return [];
   const path = /(?:reads|loaded with) '([^']+)'/.exec(event.message)?.[1];
+  const refused = /cannot be repaired here\..* at (\S+)\. This load uses/.exec(event.message)?.[1];
   const what =
     path === undefined
-      ? "whole"
+      ? refused === undefined
+        ? "whole"
+        : `refused ${refused}`
       : event.message.includes("nothing to take it from")
         ? `abandoned ${path}`
         : event.message.includes("Its default has no")
@@ -320,10 +324,47 @@ test("load reads a stored list, set or dict of records by the same rule, the sto
       '[{"other":1,"n":3}]',
       ["[0].n"],
     ],
+    // (V30 §25: a field whose own default has no part for a wrong one inside takes that default, its record's others
+    // and the field of the next record kept, #8371)
+    [
+      "null in a field",
+      "[{a: 1, n: null}, {a: 2, n: {x: 1}}]",
+      stored([
+        { a: 7, n: { x: "t" } },
+        { a: 8, n: { x: 5 } },
+      ]),
+      '[{"a":7,"n":null},{"a":8,"n":{"x":5}}]',
+      ["[0].n"],
+    ],
+    [
+      "an empty list in a field",
+      "[{a: 1, n: []}, {a: 2, n: [{x: 1}]}]",
+      stored([{ a: 7, n: ["t"] }]),
+      '[{"a":7,"n":[]}]',
+      ["[0].n"],
+    ],
+    // (an element that should be a list, beside one the template repaired: the field's default replaces both)
+    [
+      "no list in a field's list of lists",
+      "[{a: 1, n: [[{x: 1}]]}]",
+      stored([{ a: 7, n: [[{ x: "t" }], 5] }]),
+      '[{"a":7,"n":[[{"x":1}]]}]',
+      ["[0].n"],
+    ],
+    // (V30 §13: an element is no field, and its template is no object, so the whole collection takes its default)
+    [
+      "null as the template",
+      "[null, {x: 1}]",
+      stored([{ x: "t" }]),
+      '[null,{"x":1}]',
+      ["abandoned [0].x"],
+    ],
   ];
   for (const [name, fallback, value, said, paths] of rows)
-    // (the list row also with a default that waits, restored at its wait)
-    for (const instructions of name === "list" ? [false, true] : [false]) {
+    // (these two rows also with a default that waits, restored at its wait)
+    for (const instructions of name === "list" || name === "null in a field"
+      ? [false, true]
+      : [false]) {
       const defaultValue = instructions ? "template(0)" : fallback;
       const setup = instructions
         ? `function template(n) {\n  wait 1 s\n  return ${fallback}\n}\n`
@@ -342,6 +383,54 @@ test("load reads a stored list, set or dict of records by the same rule, the sto
         `${name}${instructions ? ", a default that runs instructions" : ""}`,
       );
     }
+});
+
+test("a value rescued by a field's own default is kept only where the load, a save under its key and the place it goes to take it, else the whole default stands (#8371, #8392)", () => {
+  const plain = "[{a: 1, n: null}, {a: 2, n: {x: 1}}]";
+  const scored = "[{a: 1, n: null, z: 1}, {a: 2, n: {x: 1}, z: 1}]";
+  const waits = `function late(n) {\n  wait 1 s\n  return ${plain}\n}\n`;
+  // [the script to its save, `z` in the saved record, the `a` it plays on with, the warnings]
+  const rows: readonly (readonly [string, unknown, string, readonly string[]])[] = [
+    // the load's own type
+    [
+      'let v = load("k", default: [{a: 1, n: null}, {a: 2, n: {x: 1}, z: 1}])',
+      "old",
+      "1",
+      ["TSW016 abandoned [0].z"],
+    ],
+    // the key's, which another load gives it
+    [
+      `let v = load("k", default: ${plain})\nlet w = load("k", default: ${scored})`,
+      "old",
+      "1",
+      ["TSW016 refused [0].z", "TSW016 [0].n", "TSW016 [0].z"],
+    ],
+    // the place's
+    [`let v = ${scored}\nv = load("k", default: ${plain})`, "old", "1", ["TSW016 refused [0].z"]],
+    [
+      `${waits}let v = ${scored}\nv = load("k", default: late(1))`,
+      "old",
+      "1",
+      ["TSW016 refused [0].z after 1 wait"],
+    ],
+    [`let v = ${scored}\nv = load("k", default: ${plain})`, 5, "7", ["TSW016 [0].n"]],
+    // (a load inside another's default that waits: its place is the field of that default, not the variable)
+    [
+      `${waits}let o = {q: ${scored}, p: ${scored}}\no = load("other", default: {q: late(1), p: load("k", default: ${plain})})\nlet v = o.p`,
+      5,
+      "7",
+      ["TSW016 [0].n after 1 wait"],
+    ],
+  ];
+  for (const [script, z, a, warnings] of rows) {
+    const source = `${script}\nsave v as "k"\nsay "${"$"}{v[0].a}"\nexit\n`;
+    const play = played(candidatePlan(source), null, stored([{ a: 7, n: { x: "t" }, z }]));
+    assert.deepEqual(
+      [play.said, play.warnings.map((warning) => warning.replace(/@\S+/u, ""))],
+      [[a], warnings],
+      source,
+    );
+  }
 });
 
 test("a record read by field whose default is no record when it runs takes the whole default", () => {

@@ -7,6 +7,36 @@ import { prefixPath } from "../../src/type-inference/core/projection-prefixes.js
 import { writtenName } from "../../src/type-inference/core/projection-steps.js";
 import { coreRequest } from "../helpers/type-core-analysis.js";
 
+test("an element step names the place of its index or key, read or stored through", () => {
+  const source = [
+    "let i = 0",
+    "let xs = [[1], [2]]",
+    'let d = dict{"a": 1}',
+    "say xs[(i)]",
+    "xs[i][1] = 3",
+    'd["b"] = 4',
+    "say xs[i + 1].first",
+    "exit",
+  ].join("\n");
+  const request = coreRequest([{ path: "main.tease", source }]);
+  assert.ok(request !== null);
+  const program = new CoreProgram(request);
+  program.index();
+  const named = [...program.projOf].flatMap(([place, { step }]) => {
+    if (step.op !== "index") return [];
+    const index = program.indexOf.get(place);
+    const text = (id: number): string => program.textAt(program.place(id).site!);
+    return [`${text(place)}: ${index === undefined ? "none" : text(index)}`];
+  });
+  assert.deepEqual(named.sort(), [
+    'd["b"]: "b"',
+    "xs[(i)]: i",
+    "xs[i + 1]: i + 1",
+    "xs[i]: i",
+    "xs[i][1]: 1",
+  ]);
+});
+
 // #3979: a projection's step comes from its resolver; a reader keys it only by the resolved step's fields.
 test("each projection's step resolves as the base dispatches its name, and keys only through the resolved step", () => {
   const source = [

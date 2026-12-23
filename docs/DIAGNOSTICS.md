@@ -57,6 +57,10 @@ it is unique; if the untested read has several causes, keep the narrowed value's
 A suggested fix never contains a placeholder such as `default: ...`, and what cannot be written in full is said in words
 (owner decision, 2026-10-28, #1268).
 
+When one known name is near a name that is not known, the sentence asks whether that one was meant, with its kind,
+before it says how to add a name (#8114). The question names a spelling and does not promise that the name fits the
+place. `nearestName` (`src/nearest-name.ts`) decides what is near, and names none at a tie or in a series.
+
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
 use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,
@@ -250,7 +254,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV001` | Protected name, or name already in use | error | parser, name pass |
 | `TSV002` | Unknown variable | error | name pass |
 | `TSV003` | Assignment to an unknown variable | error | name pass |
-| `TSV004` | Assignment to a read-only name | error | name pass |
+| `TSV004` | Write to a read-only name or into a constant | error or warning | name pass, type checker, runtime |
 | `TSV005` | Unknown speaker | error | name pass |
 | `TSV007` | Duplicate property or key | error | name pass, type checker |
 | `TSV008` | `break` or `continue` outside a loop | error | name pass |
@@ -347,7 +351,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSC011` | Package file that could not be loaded | error or warning | name pass, compiler |
 | `TSC012` | Script too costly to analyse | error | compiler |
 | `TSC013` | Script nested too deeply to play | error | compiler |
-| `TSC014` | Code the type checker does not cover yet | error | compiler |
+| `TSC014` | Code the type checker does not cover yet | error or warning | type checker, compiler |
 
 ## Codes with more than one owner
 
@@ -365,6 +369,10 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV001`
   - parser: a declaration whose name is a keyword or another protected name, where it reads the name
   - name pass: the same rule with the same text (`protectedNameMessage`) where it finds such a declaration, and a name that is already in use
+- `TSV004`
+  - name pass: a store to a name that cannot be assigned, a constant's included, and a change of the player profile
+  - type checker: a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a handle instead (`constantWriteWarning`)
+  - runtime: the same rule with the same text for a write of which only the run tells what it reaches
 - `TSV007`
   - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
@@ -403,3 +411,6 @@ list index that is not a whole number. Two problems need a code each.
 - `TSC011`
   - name pass: a path or glob written out that names a file the host could not load, or may name a file in a folder it could not read, as the target of a `goto` or `call`, in `script(...)`, as the `from:` of a tag query, or as the file of `showImage`, `playAudio`, or `playVideo`, with the host's reason as its text
   - compiler: the same rule with the same text for `main.tease`, where every session starts, and as a warning at each other file or folder the host could not load that no such path or glob names but code may use: a computed `goto` or `call` that can run, when a script reference may name the file, or, for a folder, any media or image file known only when the script runs, also in code that never runs. Such a `.tease` file or folder that no such code may use is `TSV065`, with the host's reason after the `TSV065` text. When errors prevent reachability analysis, each keeps `TSC011`
+- `TSC014`
+  - type checker: a form in code that cannot run (ADR 0021 rule 1.11) whose refusal the analysis can go past, as a warning: this refusal does not prevent a plan, and may once that code can run
+  - compiler: any other form, as an error without a plan

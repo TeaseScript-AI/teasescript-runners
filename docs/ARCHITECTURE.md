@@ -23,7 +23,8 @@ ADR 0017 defines this dependency direction:
 TeaseScript scripts (.tease)
     ├── call public Platform Standard Library exports directly
     └── call optional Package libraries (.ts)
-            └── call public Platform Standard Library exports
+            ├── call public Platform Standard Library exports
+            └── call exports of other package libraries
 
 Public Platform Standard Library
     └── documented typed engine primitives
@@ -41,7 +42,7 @@ The engine owns canonical execution behavior: validation, identities, typed even
 
 The Standard Library owns reusable author-facing composition when that behavior can be built safely from core primitives. Candidate examples include chat-oriented `say` policy, visible timer presentation, friendly input helpers, retries, validation helpers, and standard UI conventions.
 
-Package libraries may import the public, capability-safe Standard Library surface. They should build on shared behavior rather than directly recreating every feature from low-level primitives. Package-library-to-package-library dependencies remain a separate open decision.
+Package libraries may import the public, capability-safe Standard Library surface. They should build on shared behavior rather than directly recreating every feature from low-level primitives. A package library may use another package library; how it names and resolves that one is still open (ADR 0017).
 
 Ordinary TypeScript execution may remain synchronous, but it may not suspend invisibly as resume state across a pending-action or checkpoint boundary; Playroom-local awaits inside the sandbox are not resume state. Resumable library behavior must be lowered into an explicit serializable plan or represented by an engine-managed serializable continuation.
 
@@ -101,8 +102,9 @@ snapshot for comparing two analyses of the same sources. Where each question is 
 
 - **The constraint backend (O4)**, the compiler's one backend since #5692: `CORE_BACKEND` (`core/backend.ts`) collects
   the whole project's constraints. It covers a stated slice of the language; a construct outside it is reported as
-  `TSC014` without a plan (tests that name the backend, through `compileSourceWithBackend` and
-  `compileProjectWithBackend`, test-only in `src/compiler.ts`, get the `CandidateOutsideSlice` it throws instead).
+  `TSC014` without a plan, or as a warning where the analysis can go on past it in code that cannot run (ADR 0021 rule
+  1.11; tests that name the backend, through `compileSourceWithBackend` and `compileProjectWithBackend`, test-only in
+  `src/compiler.ts`, get the `CandidateOutsideSlice` it throws instead of the error).
   Its route:
   - `CoreProgram` (`core/program.ts`) indexes one analysis's input: the places and constraints of the collector
     (`collector.ts`, which makes the constraint graph of `graph.ts` in one walk), the flow graph of

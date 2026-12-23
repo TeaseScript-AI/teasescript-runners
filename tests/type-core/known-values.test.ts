@@ -168,7 +168,7 @@ test("a value check sees each known form and fails where the run would, with the
       'toNumber(...) cannot convert text (string) "2026-10-04" to a number. The text must be a number such as 2.5 or -3.',
       'say toNumber(toDate(dynamic("2026-10-04")).toISO())',
       "TSR058",
-      [],
+      ["TSV078"],
     ],
     [
       "say [].first",
@@ -223,7 +223,7 @@ test("a value check sees a variable or global that keeps its first value and fai
       "chance(...) needs a percentage from 0 through 100, not 101.",
       "let p = dynamic(101)\nsay chance(p)",
       "TSR039",
-      [],
+      ["TSV078"],
     ],
     [
       "global strictness = 101\nsay chance(strictness)",
@@ -244,7 +244,7 @@ test("a value check sees a known divisor of zero and fails where the run would",
     "mod(...) has no result: it divides by zero.",
     "let d = dynamic(0)\nsay mod(7, d)",
     "TSR036",
-    [],
+    ["TSV078"],
   );
 });
 

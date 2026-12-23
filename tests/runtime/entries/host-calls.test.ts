@@ -277,7 +277,7 @@ test("a top-level variable read or set before its let fails as today's", async (
   const read = await unsetCompared(
     "function show {\n  say later, instant\n}\nshow()\nlet later = 1\nexit",
   );
-  failed(read, /^TSR070 'later' has no value yet: its 'let later' has not run\. /u);
+  failed(read, /^TSR070 'later' has no value yet: its declaration has not run\. /u);
   const assigned = await unsetCompared(
     "function show {\n  later = 2\n}\nshow()\nlet later = 1\nexit",
     true,

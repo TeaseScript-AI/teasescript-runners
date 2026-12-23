@@ -2,6 +2,7 @@
 // forms whose kinds, where no row of the operator takes any of them on that side, prove the compile error of V30 §13
 // and ADR 0021 rule 1.8 from that operand alone.
 import type { PlaceId } from "../../../graph.js";
+import { isConstantAt } from "../../constant-at.js";
 import type { Consumers } from "../../consumers.js";
 import { termAt, typeTags } from "../../contract.js";
 import { writtenOf } from "../../contract/terms.js";
@@ -18,14 +19,9 @@ const settles = (item: Item): boolean =>
   item.guarded !== true &&
   item.tested !== true;
 
-/** The literals' forms: each gives its own kind. */
-const LITERALS: ReadonlySet<string> = new Set([
-  "booleanLiteral",
-  "nullLiteral",
-  "numberLiteral",
+/** The literals that give their own kind whatever their parts hold, as a constant (`isConstantAt`) gives its own. */
+const BUILT: ReadonlySet<string> = new Set([
   "stringLiteral",
-  "durationLiteral",
-  "regexLiteral",
   "listLiteral",
   "setLiteral",
   "dictLiteral",
@@ -65,7 +61,7 @@ export function provedKinds(
     (form === "value identifier" ||
       form === "target propertyAccessExpression" ||
       form === "target indexExpression" ||
-      (form.startsWith("value ") && LITERALS.has(form.slice(6))))
+      (place?.kind === "value" && (BUILT.has(place.node) || isConstantAt(program, value))))
   )
     return items.map((item) => item.tag);
   if (form === "value identifier")

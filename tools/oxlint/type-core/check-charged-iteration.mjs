@@ -208,6 +208,8 @@ const CHARGING = [
   ...core("type-inference/core/indexes/guards.ts", ["GuardIndex.narrowings"]),
   ...core("type-inference/core/items.ts", ["mergeItems"]),
   ...core("type-inference/core/operator-table.ts", ["operationItems"]),
+  // (a written type's levels and members, each charged to the ledger it is given)
+  ...core("type-inference/core/written.ts", ["repeatedCollections"]),
   ...core("type-inference/core/region/input.ts", [
     "AnalysisInput.blockReachable",
     // (the regions around a node, one `regionWalks` unit each)
@@ -287,29 +289,14 @@ const OBJECTS_OUTSIDE = new Set([
     "WeakMap.get",
   ].map((name) => `lib:${name}`),
   ...core("type-inference/core/budget.ts", ["WorkLedger.charge", "joinParts", "keptArray"]),
-  ...core("type-inference/core/contract.ts", [
-    "Contract.work",
-    "Contract.keep",
-    "Contract.keepText",
-  ]),
-  ...core("type-inference/core/definitions.ts", ["keyOf", "keyPlace", "DefinitionLists.live"]),
-  ...core("type-inference/core/region/input.ts", ["AnalysisInput.place", "AnalysisInput.isHost"]),
-  ...core("type-inference/core/contract/terms.ts", ["writtenOf"]),
-  ...core("type-inference/core/items.ts", ["firstWriter"]),
+  ...core("type-inference/core/contract.ts", ["Contract.work"]),
+  ...core("type-inference/core/definitions.ts", ["keyOf"]),
   ...core("type-inference/core/contract/value-kinds.ts", ["valueRoute"]),
-  ...core("type-inference/core/invocations/invocation.ts", ["Invocations.resultOf"]),
-  ...core("type-inference/core/method-categories.ts", ["measuresLength", "selectsElement"]),
-  ...core("type-inference/core/contract/literal-index.ts", ["nodeAt", "pathAt"]),
-  ...core("type-inference/core/contract/key-ids.ts", ["isPathSteps", "restRef", "stepsRest"]),
-  // Solver, index and receiver boundaries, charged as they build, and the inherited key and type bridges, among them
-  // `Contract.keyStopped`, which scans the stopped paths: reviewed inherited dependencies, not fixed work.
+  ...core("type-inference/core/contract/literal-index.ts", ["pathAt"]),
+  // Solver and index boundaries, charged as they build, and the inherited key bridges: reviewed inherited dependencies,
+  // not fixed work.
   ...core("type-inference/core/solver.ts", ["Solver.proven"]),
-  ...core("type-inference/core/contract.ts", [
-    "Contract.keyStopped",
-    "Contract.literalIndex",
-    "Contract.valueReceiver",
-    "Contract.prefixStores",
-  ]),
+  ...core("type-inference/core/contract.ts", ["Contract.literalIndex"]),
   ...core("type-inference/core/contract/literal-index.ts", ["lackingAt"]),
   // #5087's presence query: the read's own source decision (its exact path charges `exactQueries` and `rdQueries`, its
   // reads the solver's demands), a guard lookup charged per tested prefix (`eventSteps`), and a typed default's place,
@@ -319,17 +306,7 @@ const OBJECTS_OUTSIDE = new Set([
   ...core("type-inference/core/indexes/guards.ts", ["GuardIndex.narrowed"]),
   ...core("type-inference/core/contract/value-kinds.ts", ["typedDefaultPlace"]),
   ...core("type-inference/core/contract/class-groups.ts", ["readGroupsAt", "othersAt"]),
-  ...core("type-inference/core/contract/key-contract.ts", ["receiverWalk"]),
-  ...core("type-inference/core/contract/frontier.ts", ["pushedSlot"]),
-  ...core("type-inference/core/contract/terms.ts", ["termAt"]),
-  ...core("type-inference/core/contract/key-ids.ts", [
-    "canonicalKey",
-    "keyBelowIn",
-    "keptKeyBelowIn",
-    "keyWalk",
-    "KeyWalk.prefix",
-    "memberStepOf",
-  ]),
+  ...core("type-inference/core/contract/key-ids.ts", ["keptKeyBelowIn"]),
 ]);
 
 /**
@@ -341,21 +318,12 @@ const OBJECTS_COLLECTIONS = new Set([
   ...["Array.push", "Map.get", "Map.has", "Map.set", "Set.add", "Set.has", "WeakMap.get"].map(
     (name) => `lib:${name}`,
   ),
-  // no walk: an instanceof test, a record's rest or the array itself, a lazy view of the steps
-  ...core("type-inference/core/contract/key-ids.ts", ["isPathSteps", "stepsRest", "restRef"]),
   // charged as they build: each entry of a list once (`invSteps`), the list's groups kept per list
   ...core("type-inference/core/contract/class-groups.ts", ["readGroupsAt", "othersAt"]),
   // no walk, the array kept whole and charged by its length (`keepArray`)
   ...core("type-inference/core/budget.ts", ["keptArray"]),
-  // charged by the text it scans (`invSteps`)
-  ...core("type-inference/core/contract/key-ids.ts", ["memberStepOf"]),
-  // the pushed slot's text charged as kept (`keptParts`)
-  ...core("type-inference/core/contract/frontier.ts", ["pushedSlot"]),
-  // the made key's text charged as kept; an array rest's text per call is the inherited key/path bridge's accounting,
-  // as `KeyWalk.prefix`'s is
+  // the made key's text charged as kept; an array rest's text per call is the inherited key/path bridge's accounting
   ...core("type-inference/core/contract/key-ids.ts", ["keptKeyBelowIn"]),
-  // inherited: the written type's walk (`writtenTypeSteps`, #1194)
-  ...core("type-inference/core/contract/terms.ts", ["termAt"]),
 ]);
 
 /** The conversions to text, constant only for a primitive. */

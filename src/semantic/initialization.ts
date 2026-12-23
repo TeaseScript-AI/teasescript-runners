@@ -11,12 +11,10 @@ export type FlowContext =
   | { readonly kind: "handler"; readonly origin: FlowContext; readonly created: Statement };
 
 /**
- * A goto can reach a label without running the top-level `let`s between the place it starts and the label. A use of
- * a variable of the file is an error when a goto can make it miss its `let`: it has a value on every way there
- * without gotos, but not on every way with them. A goto has run what came before the statement it stands in, or
- * before the call of its function or the start of its handler. Which statements run and continue is the flow of the
- * type check, so this check and the ending check agree. A file starts at its top, so only a goto within it reaches a
- * label (V30 §26). Other early uses, such as a function called before the `let`, are checked when they run.
+ * A use of a file's variable or constant is an error when a goto can make it miss its declaration: it has a value on
+ * every way there without gotos, but not on every way with them. A goto has run what came before its statement, its
+ * function's call or its handler's start; only one within the file reaches a label (V30 §26). Other early uses are
+ * checked when they run.
  */
 export function checkInitialization(
   validator: SemanticValidator,
@@ -43,11 +41,13 @@ export function checkInitialization(
     const key = `${access.span.start.offset}:${access.name}`;
     if (reported.has(key)) continue;
     reported.add(key);
+    const { constant } = access;
+    const declaration = `'${constant ? "const" : "let"} ${access.name}'`;
     diagnostics.push(
       createDiagnostic(
         DiagnosticSeverity.Error,
         semanticCode.skippedInitialization,
-        `A goto can reach this line without running 'let ${access.name}' first, so ${access.name} may have no value here. Move the label that the goto jumps to before 'let ${access.name}', or set ${access.name} on every way here.`,
+        `A goto can reach this line without running ${declaration} first, so ${access.name} may have no value here. Move the label that the goto jumps to before ${declaration}${constant ? "" : `, or set ${access.name} on every way here`}.`,
         access.span,
       ),
     );

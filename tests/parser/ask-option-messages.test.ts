@@ -156,12 +156,9 @@ test("what is no option of the ask is not called one", () => {
   for (const [source, codes] of [
     // The `:` starts a block, as in Python.
     ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP037 2:23"]],
-    ['if askChoice "Yes", "No":\n    say "Go"', ["TSP031 1:25", "TSP018 2:5", "TSP002 2:5"]],
+    ['if askChoice "Yes", "No":\n    say "Go"', ["TSP031 1:25", "TSP018 2:5"]],
     // The error is in the fields, which leaves the next one unread.
-    [
-      'let s = askForm "Settings", fields: { rope: false gag: false }',
-      ["TSP017 1:51", "TSP002 1:51"],
-    ],
+    ['let s = askForm "Settings", fields: { rope: false gag: false }', ["TSP017 1:51"]],
   ] as const) {
     const told = errors(source);
     assert.deepEqual(
@@ -180,10 +177,7 @@ test("the block after a wrong option in its head is read as far as before", () =
       'if askBoolean "Ready?", yes: { word: "Sure" }.word\n{ let broken = }',
       ["TSP032 1:25", "TSP012 2:16"],
     ],
-    [
-      'if askInteger "Q", min: 1 {\n  let broken =\n}',
-      ["TSP018 1:18", "TSP002 1:18", "TSP012 3:1"],
-    ],
+    ['if askInteger "Q", min: 1 {\n  let broken =\n}', ["TSP018 1:18", "TSP012 3:1"]],
     ['if (askInteger "Q", min: 1) > 3 {\n  let broken =\n}', ["TSP017 1:19", "TSP012 3:1"]],
   ] as const)
     assert.deepEqual(

@@ -37,7 +37,14 @@ import {
   variable,
 } from "./words.js";
 import { codeAt, type Diagnosed, UNPROVED } from "./code-forms.js";
-import { stepsBelow, storeFix, type StoreRule, storeSubject, typeAt } from "./stores.js";
+import {
+  declaredBy,
+  stepsBelow,
+  storeFix,
+  type StoreRule,
+  storeSubject,
+  typeAt,
+} from "./stores.js";
 import {
   choiceFix,
   conditionFix,
@@ -479,7 +486,7 @@ function wholeCheck(
 /**
  * The written type a store's value receives (`wholeCheck`): its root's declared type (a `let`'s, a `global`'s or a
  * parameter's, as the parser read the declaration: no text of it is searched), followed down the value's landing,
- * which must reach the place through the collections `below`, a union of one type beside `null` as that type's `?`
+ * which must reach the place through the collections `below`, a union of one type as that type or, beside `null`, its `?`
  * (`oneType`); else `null`.
  */
 function receivingType(
@@ -498,10 +505,16 @@ function receivingType(
     const one = type.kind === "unionType" ? sole?.get(type) : undefined;
     return one?.nullable === true ? one.first : null;
   };
-  // (each collection step's element type, through the layer's `?`; a union there, or an unrestricted collection, is none)
+  // (a union that writes one type more than once, with no `null`: that type)
+  const once = (type: TypeAnnotation): TypeAnnotation => {
+    const one = type.kind === "unionType" ? sole?.get(type) : undefined;
+    return one?.nullable === false ? one.first : type;
+  };
+  // (each collection step's element type, through the layer's `?`; a union of several types there, or an unrestricted
+  // collection, is none)
   // (an index's step is a list's or a dict's, #1763)
   const element = (type: TypeAnnotation | null, step: LandingStep): TypeAnnotation | null => {
-    const at = type === null || type === undefined ? type : (layer(type) ?? type);
+    const at = type === null || type === undefined ? type : (layer(type) ?? once(type));
     return at !== null &&
       at !== undefined &&
       (("collection" in step &&
@@ -521,7 +534,7 @@ function receivingType(
   for (const step of below) leaf = element(leaf, step);
   if (leaf === null || value === null || value === undefined) return null;
   const under = value.kind === "unionType" ? layer(value) : null;
-  return under === null ? value : { kind: "optionalType", value: under, span: value.span };
+  return under === null ? once(value) : { kind: "optionalType", value: under, span: value.span };
 }
 
 /** A written type as code (V30 §13): `integer[]?[]`, `(integer | string) dict`. */
@@ -652,7 +665,7 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   // (a copy of a union whose member the compiler cannot see: the fix declares the union, V30 §12)
   const union = rule.rule === "store" && rule.union !== undefined ? typeText(rule.union) : null;
   if (union !== null && rule.rule === "store" && rule.root?.kind === "let")
-    return `To allow either, declare the union: 'let ${rule.root.name}: ${union} = ${text}'.`;
+    return `To allow either, declare the union: '${declaredBy(rule.root, source)} ${rule.root.name}: ${union} = ${text}'.`;
   const subject = rule.rule === "member" ? rule.receiver : text;
   // (the elements a call reads, and what toJson writes below its argument: no test of the value read fixes them; join's
   // elements of a known type are selected from)
@@ -789,7 +802,7 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
     // (a store's place below the value, a property of what it holds: that property's fix, #1468)
     const property =
       rule.rule === "store" &&
-      rule.messageText === undefined &&
+      rule.handleStore === undefined &&
       !isLiteral(text) &&
       context !== "missing"
         ? propertyFix(rule, site, source)

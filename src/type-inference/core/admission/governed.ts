@@ -1,6 +1,5 @@
 import type { Expression } from "../../../ast.js";
-import { staticText, unwrap } from "../../../expression-children.js";
-import { listHasPosition } from "../../../runtime/values/collection-operations.js";
+import { unwrap } from "../../../expression-children.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import type { Admission } from "../admission.js";
 import type { WorkLedger } from "../budget.js";
@@ -9,7 +8,7 @@ import { restSteps, stepsArray, type PathRef } from "../contract/key-ids.js";
 import { readerDefault, typedCallWritten } from "../contract/value-kinds.js";
 import type { Definition, Key } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
-import { literalCount } from "../flow-graph/literals.js";
+import { literalCell } from "../flow-graph/literals.js";
 import { readNow, type Reads } from "../inherited/reads.js";
 import { getProof } from "../values.js";
 import { wholeOf } from "./eligibility.js";
@@ -249,7 +248,13 @@ function* carrierPlan(admission: Admission, task: Expansion): Reads<Plan> {
       receiver === null || key === null ? undefined : selectedCell(program.work, receiver, key);
     const children: Expansion[] = [];
     for (const part of operands) {
-      if (part.value === c.fallback ? !reached : part.value !== c.receiver || only) continue;
+      // (a cell the literal has is the value, whatever its default would bring: V30 §§18, 40)
+      if (
+        part.value === c.fallback
+          ? !reached || typeof at === "number"
+          : part.value !== c.receiver || only
+      )
+        continue;
       if (!(yield* gives(admission, task, part))) continue;
       if (part.value === c.receiver && at !== undefined)
         children.push(...(yield* selectedCells(admission, part, at)));
@@ -339,36 +344,14 @@ function* selectedCells(admission: Admission, part: Part, at: number | null): Re
   return out;
 }
 
-/**
- * The start of the cell a fixed selector reads from a list or dict literal (`[a, b][0]`, `dict{"k": a}.get("k")`),
- * `null` where the literal has no such cell (a list's position by the runtime's rule, `listHasPosition`); `undefined`
- * where it is no such selection.
- */
+/** The start of the cell a fixed selector reads from a literal, as `literalCell` answers it. */
 function selectedCell(
   work: WorkLedger,
   object: Expression,
   selector: Expression,
 ): number | null | undefined {
-  const receiver = unwrap(object);
-  if (receiver.kind === "listLiteral") {
-    const index = literalCount(selector);
-    if (index === null) return undefined;
-    return listHasPosition(receiver.elements.length, index)
-      ? receiver.elements[index]!.span.start.offset
-      : null;
-  }
-  if (receiver.kind === "dictLiteral") {
-    const key = chargedText(work, selector);
-    if (key === undefined) return undefined;
-    let found: number | null = null;
-    for (const entry of receiver.entries) {
-      const text = chargedText(work, entry.key);
-      if (text === undefined) return undefined;
-      if (text === key) found = entry.value.span.start.offset;
-    }
-    return found;
-  }
-  return undefined;
+  const cell = literalCell(object, selector, (parts) => work.charge("checks", parts));
+  return cell === undefined || cell === null ? cell : cell.span.start.offset;
 }
 
 /** The expression a place is the value of, unwrapped, where the program has it. */
@@ -378,13 +361,6 @@ function expressionOf(admission: Admission, place: PlaceId): Expression | null {
   const site = program.ownPlaces[place]?.site ?? null;
   const expression = site === null ? null : (program.exprAt(site)?.expression ?? null);
   return expression === null ? null : unwrap(expression);
-}
-
-/** `staticText`, its parts charged as read. */
-function chargedText(work: WorkLedger, expression: Expression): string | undefined {
-  const text = unwrap(expression);
-  if (text.kind === "stringLiteral") work.charge("checks", text.parts.length);
-  return staticText(text);
 }
 
 /** Whether a part of a task may supply its value: it runs, and its operation may give it (`chooses`). */

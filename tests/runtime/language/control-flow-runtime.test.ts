@@ -213,7 +213,7 @@ test("invalid random built-in arguments fail with source-associated errors", () 
       "randomInteger(bounds)",
       "TSR040",
       null,
-      [],
+      ["TSV078"],
     ],
   ] as const) {
     const result = playValid(source, { builtins: HOST, warnings });

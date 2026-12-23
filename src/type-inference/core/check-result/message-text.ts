@@ -6,11 +6,12 @@
 import type { Expression, Statement } from "../../../ast.js";
 import type { Answers } from "../answers.js";
 import { withoutEmpty } from "../exact-path.js";
-import { handlesAlone, messageStore, shownText } from "../slice-syntax/handle-positions.js";
+import type { ItemTag } from "../items.js";
+import { handlesAlone, messageStore, shownAs } from "../slice-syntax/handle-positions.js";
 import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /** The kinds of an expression's value at its own node, as `Answers.at` gives them. */
-function kindsAt(answers: Answers, index: SliceIndex, expression: Expression): readonly string[] {
+function kindsAt(answers: Answers, index: SliceIndex, expression: Expression): readonly ItemTag[] {
   return (answers.at(nodeOf(answers, index, expression))?.items ?? []).map((item) => item.tag);
 }
 
@@ -37,7 +38,10 @@ export function provedTextReceiver(
   const receiver = statement.target.object;
   const value = withoutEmpty(answers.at(nodeOf(answers, index, statement.value))?.items ?? []);
   return handlesAlone(kindsAt(answers, index, receiver)) &&
-    shownText(value.map((item) => item.tag)) &&
+    shownAs(
+      value.map((item) => item.tag),
+      "string",
+    ) &&
     value.every((item) => item.proved === true)
     ? receiver
     : null;

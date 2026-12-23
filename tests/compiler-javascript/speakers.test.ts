@@ -188,6 +188,19 @@ test("each program with speakers gives the says, speakers, warnings and faults V
   assert.equal(compared.wrong(), null);
 });
 
+test("a message inside another one reads its own speaker, in its text and its pacing, and the outer one its own after it", async () => {
+  const files = {
+    "main.tease":
+      'speaker mia {\n  title: "M"\n  pace: 0 s\n}\nspeaker rex {\n  title: h\n}\nsay as rex "${say as mia ("I am ${speaker.title}", speaker.pace).text}, says ${speaker.title}", instant\nexit',
+  };
+  const cases: readonly Case[] = [
+    ["R", ['say "I am M" as mia "M"', 'say "I am M, says R" as rex "R"', closing()]],
+  ];
+  const compared = new Compared(declaredCases<Case>([["main.tease", ...cases]], 1));
+  assert.deepEqual(await wrongOf(files, cases, compared), []);
+  assert.equal(compared.wrong(), null);
+});
+
 test("a declaration in another file runs at the startup at its own file's place, its region a stub under the option", async () => {
   // The session sets a speaker up at its start in the globals' order, `main.tease` first, then the other files (V30 §37,
   // V30 §12); `.first` of an empty list fails (V30 §16).

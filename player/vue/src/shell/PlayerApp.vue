@@ -414,6 +414,8 @@ watch(endDialogOpen, (open, wasOpen) => {
 });
 const errorDialogOpen = ref(false);
 const errorDialogOpening = ref(0);
+// At once, so that the session never takes a closed dialog for an open one.
+watch(errorDialogOpen, (open) => props.player.stopDialogOpened(open), { flush: "sync" });
 function showErrorDetails() {
   if (!errorDialogOpen.value) errorDialogOpening.value += 1;
   errorDialogOpen.value = true;
@@ -459,6 +461,8 @@ watch(
 // page's button or to the bell, where the error can be reopened. An open dialog or drawer keeps focus,
 // as does a control the player focused while the dialog closed.
 async function stopDialogClosed() {
+  // A loss held behind the closed dialog opened its own meanwhile (`stopDialogOpened`).
+  if (errorDialogOpen.value) return;
   // A hosted room's stop dialog closes only as the room goes (its Exit), except after a lost engine connection.
   if (roomExit.value !== null && stopLoss.value === null) return;
   if (props.player.recovery.value?.where === "session") props.player.recoveryToStartPage();

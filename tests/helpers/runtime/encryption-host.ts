@@ -15,12 +15,11 @@ import type {
   GeneratedEvent,
   GeneratedRuntimeSession,
 } from "../../../src/runtime/chain/session.js";
-import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import {
   storedFileKind,
   type StoredFileKind,
 } from "../../../src/runtime/host-data/stored-files.js";
-import { freshPlay } from "./emitted-play.js";
+import { freshPlay, type PlayOptions } from "./emitted-play.js";
 
 /*
  * encryptText, encryptFile, decryptText, and decryptFile (V30 §13), from source through the engine's lock steps, which a
@@ -169,7 +168,7 @@ export interface GeneratedCodePlayed {
 export async function generatedCodePlay(
   source: string,
   player = new FakePlayer(),
-  options: Pick<FreshRuntimeOptions, "storedFiles" | "wallClockMs"> = {
+  options: Pick<PlayOptions, "storedFiles" | "wallClockMs" | "warnings"> = {
     wallClockMs: WALL_CLOCK_MS,
   },
 ): Promise<GeneratedCodePlayed> {

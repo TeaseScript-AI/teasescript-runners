@@ -2,10 +2,9 @@ import type { Expression } from "../../../ast.js";
 import { compileChild, type CompileTask } from "../../../compile-continuation.js";
 import { expressionParts, handlerBlocks, unwrap } from "../../../expression-children.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
-import { listHasPosition } from "../../../runtime/values/collection-operations.js";
 import type { BuildNode, FlowGraphBuilder, WalkContext } from "../flow-graph.js";
 import { siteKey } from "./keys.js";
-import { literalCount, literalTruth, NON_NULL_LITERALS } from "./literals.js";
+import { literalCell, literalTruth, NON_NULL_LITERALS } from "./literals.js";
 import type { FlowNode } from "./model.js";
 
 /** The nodes of `expression` after `current`, in evaluation order; returns the node of its value. */
@@ -62,14 +61,15 @@ export function* expressionTask(
         });
     if (lazy === undefined) return out;
     // A `get` on a list literal with a literal index uses its default exactly when the list has no such position
-    // (`listHasPosition`, the runtime's rule: a negative or fractional index takes the default too).
+    // (`literalCell`); a dict literal's default stays one of the two (#7439).
     let runs: "never" | "always" | "maybe" = "maybe";
     if (callee.kind === "propertyAccessExpression" && callee.property.name === "get") {
-      const receiver = unwrap(callee.object);
       const index = expression.arguments[0];
-      const position = index === undefined ? null : literalCount(index.value);
-      if (receiver.kind === "listLiteral" && position !== null)
-        runs = listHasPosition(receiver.elements.length, position) ? "never" : "always";
+      const cell =
+        index === undefined || unwrap(callee.object).kind !== "listLiteral"
+          ? undefined
+          : literalCell(callee.object, index.value);
+      if (cell !== undefined) runs = cell === null ? "always" : "never";
     }
     const accepted = remember(builder.own("default-accepted", context, expression.span));
     if (runs !== "never") {
@@ -81,7 +81,8 @@ export function* expressionTask(
         builder.snapshotFrom(first, out);
     } else {
       const first = builder.nodes.length;
-      yield* compileChild(expressionTask(builder, lazy.value, context, null));
+      const last = yield* compileChild(expressionTask(builder, lazy.value, context, null));
+      builder.skippedInto.set(last, accepted);
       // (a default its literals rule out is not on rule 1.11's list: it may run)
       builder.joinDead(first, out, true);
     }
@@ -119,16 +120,23 @@ export function* expressionTask(
       const right = yield* compileChild(expressionTask(builder, expression.right, context, left));
       builder.link(right, node);
       const entry = builder.nodes[first];
-      if (entry?.predecessors.some((node) => node === left) === true)
+      if (entry?.predecessors.some((node) => node === left) === true) {
         builder.settle(left, entry, false, listedNever);
+        if (expression.operator !== "otherwise")
+          builder.decide(left, entry, expression.operator === "and");
+      }
     } else {
       const first = builder.nodes.length;
-      yield* compileChild(expressionTask(builder, expression.right, context, null));
+      const right = yield* compileChild(expressionTask(builder, expression.right, context, null));
+      builder.skippedInto.set(right, node);
       builder.joinDead(first, left, !listedNever);
     }
     // (the way past the right side, by both decisions; where liveness alone rules it out, a dead edge the list passes)
-    if (runs !== "always") builder.choose(left, node, false, listedAlways);
-    else if (!listedAlways) builder.choose(left, node, true, false);
+    if (runs !== "always" || !listedAlways) {
+      builder.choose(left, node, runs === "always", listedAlways);
+      if (expression.operator !== "otherwise")
+        builder.decide(left, node, expression.operator === "or");
+    }
     return node;
   }
   if (expression.kind === "loadExpression" && expression.defaultValue !== null) {

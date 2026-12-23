@@ -275,7 +275,9 @@ function paired(part: (typeof PARTS)[number], [written, kind]: readonly [string,
   const fix =
     kind === "text" || kind === "readable"
       ? ` Convert the text first with ${part.convert}(...).`
-      : "";
+      : part.kind === "time" && kind === "null"
+        ? " toDateTime(value) converts one value, and its named argument 'default:' takes the result for a value that does not convert."
+        : "";
   const argument: Argument =
     kind === "outside" || kind === part.kind
       ? { value, offset, today: null }
@@ -578,8 +580,6 @@ const OUTSIDE = (
   check = `Check that '${subject}' is ${words} first.`,
 ): string =>
   `'${place}' is declared as ${declared}, but '${subject}' may be a value of another type here. If it is, the Tease stops with an error at this line. ${check} '${subject}' comes from outside the script, so its type is known only when the script runs.`;
-const MAY = (operator: string, operation: string): string =>
-  `'${operator}' may not take the values in '${operation}' here. If it does not, the Tease stops with an error at this line.`;
 const JOINS = (words: string): string =>
   `'+' joins text only with other text, not with ${words}. Put the value in the text instead`;
 const TIMES = (operand: string): string =>
@@ -855,7 +855,7 @@ const PAIR_READS: readonly Witness[] = [
 /**
  * Rows of their own, each as written from the ledger row its comment names: nested conversions, the `default:`
  * controls, narrowing, the written places fed from outside (D15), an author function's known value (D21), the
- * operator tuples of D22's row, calendar arithmetic (D23), the constructs around a call the route refuses, and the
+ * operator tuples of D22's row, calendar arithmetic, the constructs around a call the route refuses, and the
  * forms that stop before the analysis.
  */
 const WITNESSES: readonly Witness[] = [
@@ -900,41 +900,15 @@ const WITNESSES: readonly Witness[] = [
       ],
     ],
   },
-  // D23: a calendar duration in an operation is warned
+  // a calendar duration in an operation whose kinds fit owes no warning (V30 §13, a check of a value)
   {
     source: 'let r = toDateTime(getDate() + 1 calendar day, toTime("18:00"))',
-    named: ["D23"],
+    named: [],
     today: [],
-    candidate: [
-      ["warning", "TSV043", "getDate() + 1 calendar day", MAY("+", "getDate() + 1 calendar day")],
-    ],
+    candidate: [],
   },
-  {
-    source: "let r = toInteger(hostValue) * 1 calendar year",
-    named: ["D23"],
-    today: [],
-    candidate: [
-      [
-        "warning",
-        "TSV043",
-        "toInteger(hostValue) * 1 calendar year",
-        MAY("*", "toInteger(hostValue) * 1 calendar year"),
-      ],
-    ],
-  },
-  {
-    source: "let r = toDate(hostValue) + 1 calendar day",
-    named: ["D23"],
-    today: [],
-    candidate: [
-      [
-        "warning",
-        "TSV043",
-        "toDate(hostValue) + 1 calendar day",
-        MAY("+", "toDate(hostValue) + 1 calendar day"),
-      ],
-    ],
-  },
+  { source: 'let r = toInteger("3") * 1 calendar year', named: [], today: [], candidate: [] },
+  { source: 'let r = toDate("2026-03-01") + 1 calendar day', named: [], today: [], candidate: [] },
   // the `default:` controls: a single as at main; the pair with it stays refused (K1)
   { source: "let r = toInteger(hostValue, default: 0)", named: [], today: [], candidate: [] },
   {

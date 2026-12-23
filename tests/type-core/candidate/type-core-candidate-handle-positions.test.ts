@@ -113,6 +113,10 @@ const FAMILY: Readonly<Record<string, readonly [source: string, answer: Answer]>
   ],
   "gotoStatement › operands": [`${L}goto (line)`, "no plan"],
   "callFileStatement › operands": [`${L}call (line)`, "no plan"],
+  "functionDeclaration › a parameter's default": [
+    'global shown: messageHandle? = null\nfunction change(m = shown) {\n  if m != null {\n    m.text = "B"\n  }\n}\nshown = say("A", instant)\nchange()',
+    "plan",
+  ],
 };
 
 // (a handle there fails an earlier check, so no script reaches the route: a call of a local, TSV019; a speaker's field
@@ -124,6 +128,11 @@ const EARLIER: Readonly<Record<string, readonly [source: string, code: string]>>
 };
 
 type Node = Expression | Statement;
+/** The expressions of a statement, a parameter's default among them, which its call evaluates and not the statement. */
+const evaluated = (statement: Statement): readonly Expression[] =>
+  statement.kind === "functionDeclaration"
+    ? statement.parameters.flatMap(({ defaultValue }) => defaultValue ?? [])
+    : statementExpressions(statement);
 // EVIDENCE: invariant: `HANDLE_POSITIONS` is keyed by node kind, and each arm of a row takes a node of that row's kind.
 const ROWS = HANDLE_POSITIONS as Readonly<Record<string, Readonly<Record<string, HandleArm>>>>;
 const armsOf = (kind: string): Readonly<Record<string, HandleArm>> => ROWS[kind] ?? {};
@@ -198,7 +207,7 @@ test("each script stands at its position, and each node of the scripts has each 
     }
     const index = new SliceIndex(request.files.map((file) => file.program));
     const nodes: (readonly [Node, readonly Expression[]])[] = [
-      ...index.statements.map((node) => [node, statementExpressions(node)] as const),
+      ...index.statements.map((node) => [node, evaluated(node)] as const),
       ...index.expressions.map((node) => [node, expressionParts(node)] as const),
     ];
     const { of } = armsOf(kind!)[arm!]!;

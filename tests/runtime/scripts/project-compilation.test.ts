@@ -253,6 +253,23 @@ test("plan validation checks the file table and keeps calls inside their file", 
   ]);
 });
 
+test("a plan that validation refuses gives its error at the refused statement, in that statement's file", () => {
+  // A `finish` block on media that repeats without end, which only plan validation refuses (V30 §22).
+  const { plan, diagnostics: found } = compileProject([
+    { path: "main.tease", source: 'call "part2.tease"\nexit' },
+    {
+      path: "part2.tease",
+      source:
+        'say "a", instant\nplayAudio async repeat "a.mp3" {\n  finish { say "b", instant }\n}\nend',
+    },
+  ]);
+  assert.equal(plan, null);
+  assert.deepEqual(
+    found.map(({ code, path, span }) => [code, path, span.start.line, span.start.column]),
+    [["TSC006", "part2.tease", 1, 0]],
+  );
+});
+
 test("a host stack failure while the finished plan is validated is still TSC007", () => {
   const original = Object.keys;
   // Fails only where the finished, frozen plan is validated, as a host stack failure would.

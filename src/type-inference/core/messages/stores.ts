@@ -2,7 +2,7 @@ import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { CONVERSIONS, conversionTo } from "../../../conversions.js";
 import { UNIT_OPERANDS } from "../../../duration.js";
-import { assignedTypeFix } from "../../../handle-members.js";
+import { assignedTypeFix, handleProperty } from "../../../handle-members.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
 import type { ItemTag } from "../items.js";
@@ -82,7 +82,7 @@ export function storeSubject(rule: StoreRule, source: MessageSource, later = fal
   const type = collection === null ? null : typeText(rule.type);
   if (collection !== null && type !== null)
     return `'${collection.name}' holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
-  if (rule.written && rule.decider === null && rule.messageText === undefined)
+  if (rule.written && rule.decider === null && rule.handleStore === undefined)
     return `${capitalized(rule.into)} is declared as ${described(rule.type)}`;
   return `${capitalized(rule.into)} holds ${described(rule.type)}${why}`;
 }
@@ -250,6 +250,12 @@ export function declaration(
     : `declare ${parameter ? "the parameter" : subject} as '${code}'`;
 }
 
+/** How the author declares a root variable: `let`, `const`, `global` or `global const`. */
+export function declaredBy(root: StoreRoot, source: MessageSource): string {
+  const text = root.site === null ? "" : source.text(root.site);
+  return /^(?:let|const|global(?:\s+const)?)(?=\s)/u.exec(text)?.[0] ?? root.kind;
+}
+
 /** `declaration`'s code: the root's declaration as the source writes it, with the written type `written`, or `null`. */
 function declarationCode(
   root: StoreRoot,
@@ -263,7 +269,7 @@ function declarationCode(
   // `default:` stays with it)
   const text = source.text(root.site);
   const start = text.indexOf("=");
-  const declared = `${parameter ? "" : `${root.kind} `}${root.name}: ${written}`;
+  const declared = `${parameter ? "" : `${declaredBy(root, source)} `}${root.name}: ${written}`;
   return codeAt(
     {
       code: start === -1 ? declared : `${declared} ${text.slice(start)}`,
@@ -296,8 +302,11 @@ export function storeFix(
   diagnosed: Diagnosed,
   whole = false,
 ): string {
-  // (a message's text: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings)
-  if (rule.messageText !== undefined) return assignedTypeFix("string");
+  // (a handle's property: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings)
+  if (rule.handleStore !== undefined)
+    return assignedTypeFix(
+      handleProperty(rule.handleStore.kind, rule.handleStore.name)!.assign!.type,
+    );
   if (
     rule.type.includes("integer") &&
     kinds.includes("number") &&

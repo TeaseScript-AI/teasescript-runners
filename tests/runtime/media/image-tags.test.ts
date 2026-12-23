@@ -250,9 +250,10 @@ test("with known images, a pick whose literal tags match none is a compile error
   assert.deepEqual(errors('showImage tagged "attic"\nexit'), [
     ["TST002", "No image in the package has these tags."],
   ]);
-  assert.deepEqual(errors('showImage tagged "bedroom", none: ["bedroom"]\nexit'), [
-    ["TST002", "No image in the package has these tags."],
-  ]);
+  for (const none of ['["bedroom"]', 'set["bedroom"]'])
+    assert.deepEqual(errors(`showImage tagged "bedroom", none: ${none}\nexit`), [
+      ["TST002", "No image in the package has these tags."],
+    ]);
   assert.deepEqual(errors('showImage tagged "bedroom"\nexit', { images: [] }), [
     ["TST002", "The package has no images to pick from."],
   ]);

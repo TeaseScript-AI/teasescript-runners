@@ -312,6 +312,7 @@ export function receivingRequest(
   const at = positions(work, length, debit);
   const statements: Statement[] = mapped(work, STEPS, outer, ({ name, type }): Statement => ({
     kind: "letStatement",
+    constant: false,
     name: { kind: "identifier", name, span: at() },
     typeAnnotation: { kind: "namedType", name: type, span: at() },
     initializer: { kind: "identifier", name: host, span: at() },

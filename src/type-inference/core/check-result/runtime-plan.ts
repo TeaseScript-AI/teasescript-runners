@@ -20,7 +20,7 @@ import { typePlan } from "../../../type-plans.js";
 import type { RuntimeCheckSite, CoreRuntimeChecks } from "../../backend.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import { fits } from "../admission/kinds.js";
-import { type Answers, outsidePart } from "../answers.js";
+import type { Answers } from "../answers.js";
 import { type ContractResult } from "../contract-descriptors.js";
 import { writtenPart } from "../contract.js";
 import { below as termBelow } from "../consumers/names.js";
@@ -74,7 +74,6 @@ import {
   kindsPlan,
   membersOf,
   obligationStore,
-  readsPlace,
   unionOf,
   writtenTermType,
 } from "./store-contracts.js";
@@ -268,35 +267,6 @@ export function runtimeChecks(
       typed.add(call);
       core.expected.set(call, type);
     }
-  // (#4575: a loop storing into its loop variable is taken where its iterable reads a place the analysis names, whose
-  // strictness the variable takes, is a range (V30 §6), holds literal data (`readsPlace`), or holds elements the
-  // analysis decides without a copy of a written type (`inherited`), the variable then taking the read's answer;
-  // elsewhere the loop is refused by name)
-  const stores = storeStarts(index);
-  for (const loop of index.loops) {
-    const iterable = unwrap(loop.iterable);
-    if (iterable.kind === "rangeExpression") continue;
-    const node = nodeOf(answers, index, iterable);
-    if ((answers.at(node)?.place ?? null) !== null) continue;
-    const { start, end } = loop.body.span;
-    const file = stores.get(index.fileOf(loop));
-    const storedIn = (name: string | undefined): boolean => {
-      const starts = name === undefined ? undefined : file?.get(name);
-      if (starts === undefined) return false;
-      let low = 0;
-      for (let high = starts.length; low < high;) {
-        const middle = (low + high) >> 1;
-        if (starts[middle]! < start.offset) low = middle + 1;
-        else high = middle;
-      }
-      return low < starts.length && starts[low]! < end.offset;
-    };
-    if (!storedIn(loop.variable.name) && !storedIn(loop.valueVariable?.name)) continue;
-    const admitted = answers.valueAdmitted(node, ["element"]);
-    if (admitted !== null && admitted.by === "decided" && !admitted.inherited) continue;
-    if (iterable.kind === "listLiteral" && !readsPlace(iterable)) continue;
-    refuse(new OutsideContract(loop.iterable, "a check of a loop variable"));
-  }
   // each store's owed obligations, for the parts below its destination its own check does not reach (#1224)
   const atStore = new Map<Store, Obligation[]>();
   // (each owed obligation's canonical steps where its rule names them, never read back from its target's text)
@@ -828,8 +798,8 @@ export function settledOwed(answers: Answers, index: SliceIndex): void {
 
 /**
  * The part checks a store's owed obligations below its destination make (#1224): nothing is checked that the analysis
- * does not owe there. For new outside parts use the store rule's steps to distinguish a property
- * named `element` from an element. Other obligations keep their reserved path or target text.
+ * does not owe there. An obligation's steps are its reserved path or its rule's, not its target's text, in which a
+ * property named `element` reads as an element. One without steps, outside data's boundary, makes no part.
  */
 function partChecksOf(
   destination: string,
@@ -842,22 +812,10 @@ function partChecksOf(
   const made = new Set<string>();
   for (const obligation of obligations) {
     const below =
-      reserved.get(obligation) ??
-      (outsidePart(obligation)
-        ? belowDestination(destination, canonical.get(obligation))
-        : undefined);
-    if (below?.length === 0) continue;
-    if (below === undefined && !obligation.target.startsWith(`${destination}.`)) continue;
+      reserved.get(obligation) ?? belowDestination(destination, canonical.get(obligation));
+    if (below === undefined || below.length === 0) continue;
     const type = kindsPlan(obligation.against);
-    const part =
-      type === null
-        ? null
-        : partOf(
-            destination,
-            below ?? obligation.target.slice(destination.length + 1).split("."),
-            type,
-            worded,
-          );
+    const part = type === null ? null : partOf(destination, below, type, worded);
     if (part === null) continue;
     const key = JSON.stringify([part.path, part.type]);
     if (made.has(key)) continue;
@@ -1088,23 +1046,6 @@ function receivingAdds(at: FallbackRequirement): boolean {
     (into.kinds.some((tag) => !own.kinds.some((ref) => fits(tag, ref, true))) ||
       (into.optional && !own.optional))
   );
-}
-
-/** Start offsets of identifier assignments, grouped by file and target name and sorted within each group. */
-function storeStarts(index: SliceIndex): Map<number, Map<string, number[]>> {
-  const out = new Map<number, Map<string, number[]>>();
-  for (const store of index.assignments) {
-    if (store.target.kind !== "identifier") continue;
-    const file = index.fileOf(store);
-    const names = out.get(file) ?? new Map<string, number[]>();
-    out.set(file, names);
-    const starts = names.get(store.target.name) ?? [];
-    names.set(store.target.name, starts);
-    starts.push(store.span.start.offset);
-  }
-  for (const names of out.values())
-    for (const starts of names.values()) starts.sort((a, b) => a - b);
-  return out;
 }
 
 /**

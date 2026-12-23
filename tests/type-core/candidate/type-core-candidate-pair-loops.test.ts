@@ -232,13 +232,19 @@ test("a two-variable for binds its key as text and its value as a copy of the di
   assert.deepEqual(wrong, []);
 });
 
-test("outside data stored into the key is checked as text where the script runs (#3839)", () => {
-  const source = 'let d = dict{"a": 1}\nfor k, v in d {\n  k = hostValue\n  say k\n}\nexit\n';
-  const result = inBothOrders(() => candidate(source));
-  assert.ok(result.plan !== null);
-  const at = source.indexOf("hostValue");
-  assert.deepEqual(runWith(result.plan, "z").says, ["z"]);
-  assert.equal(runWith(result.plan, 3).failure, `TSR058@${at}:${at + "hostValue".length}`);
+test("outside data stored into a loop variable of text is checked as text where the script runs, over a dict's keys and over a value no variable holds (#3839, #5691)", () => {
+  for (const [before, loop] of [
+    ['let d = dict{"a": 1}\n', "k, v in d"],
+    ['let line = "a"\n', 'k in line.split(" ")'],
+    ['function make {\n  return ["a"]\n}\n', "k in make()"],
+  ]) {
+    const source = `${before}for ${loop} {\n  k = hostValue\n  say k\n}\nexit\n`;
+    const result = inBothOrders(() => candidate(source));
+    assert.ok(result.plan !== null, loop);
+    const at = source.indexOf("hostValue");
+    assert.deepEqual(runWith(result.plan, "z").says, ["z"], loop);
+    assert.equal(runWith(result.plan, 3).failure, `TSR058@${at}:${at + "hostValue".length}`, loop);
+  }
 });
 
 test("a one-variable loop's variable is decided at its name, not at the iterable, as on main (#3839's sites)", () => {

@@ -13,10 +13,12 @@ test("reports a missing speaker identifier and parses the next statement", () =>
   assert.deepEqual(statementKinds(result), ["exitStatement"]);
 });
 
-test("a malformed `global speaker` gives one error where the mistake is", () => {
+test("a malformed `global speaker` or `global const` gives one error where the mistake is", () => {
   const cases: readonly (readonly [string, string, number, number])[] = [
-    // `speaker` where the name of a global belongs takes a protected name (V30 §38).
+    // A keyword where the name of a global belongs takes a protected name (V30 §38).
     ["global speaker = 5\nexit", "TSV001", 0, 7],
+    ["global const = 5\nexit", "TSV001", 0, 7],
+    ["global const\nexit", "TSP013", 0, 12],
     ['global speaker: string = "Vera"\nexit', "TSV001", 0, 7],
     // The declaration needs its block, and the rest of its line gives no second error.
     ["global speaker vera = 5\nexit", "TSP018", 0, 20],
@@ -164,7 +166,7 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     ["let v = [(1 +, 3]", ["TSP012"], [3], ["let", "exit"]],
     ["let v = dict{[1\n}", ["TSP017"], [], ["let", "exit"]],
     ["let v = [{a [1,\n2]\n}, 3]", ["TSP005", "TSP017", "TSP001"], [2], ["let", "exit"]],
-    ["if true { let v = { a: 1) }", ["TSP017", "TSP002"], [1], ["if", "exit"]],
+    ["if true { let v = { a: 1) }", ["TSP017"], [1], ["if", "exit"]],
     ["let v = [dict{[1]]:3}, 4]", ["TSP005"], [4], ["let", "exit"]],
     [
       'let v = [showPermanentButton "A" { save f(1] as "key" }, 3]',

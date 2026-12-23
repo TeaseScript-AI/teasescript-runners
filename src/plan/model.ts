@@ -1,4 +1,5 @@
 import type { StoredAngle } from "../angle.js";
+import type { ConstantWrite } from "../constant-rules.js";
 import type { FileConversion } from "../conversions.js";
 import type { StoredCalendarDuration, StoredDuration, WholeMilliseconds } from "../duration.js";
 import type { LazyDefaultOperation } from "../lazy-defaults.js";
@@ -6,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 110;
+export const INSTRUCTION_PLAN_VERSION = 111;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -246,6 +247,11 @@ export interface AssignInstruction extends InstructionBase {
    * it.
    */
   readonly requireExisting?: true;
+  /**
+   * For a store through a constant into what may be its ordinary data or a speaker's or a handle's (V30 §12): the store
+   * fails with `TSV004` before it changes anything, and before `requireExisting`'s check, unless its path reaches one.
+   */
+  readonly constantWrite?: ConstantWrite;
   readonly partChecks?: readonly PartCheckPlan[];
 }
 
@@ -1424,6 +1430,8 @@ export interface CallExpressionPlan extends ExpressionPlanBase {
   readonly indexCheck?: true;
   /** For a call with a `default:`: its check, as `BinaryExpressionPlan.fallbackCheck` describes it. */
   readonly fallbackCheck?: TypeCheckPlan;
+  /** For a method that changes its receiver, as `AssignInstruction.constantWrite`, once its arguments have run. */
+  readonly constantWrite?: ConstantWrite;
   /**
    * For `fromJson`: the type it reads the JSON as (ADR 0021 rule 2.6). JSON of another kind gives the default, with
    * `TSW020`; an object type, also a union's object member, reads a JSON object as an object of its properties, each

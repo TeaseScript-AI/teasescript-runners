@@ -34,6 +34,27 @@ export function requireString(value: unknown, path: string, errors: PlanValidati
   }
 }
 
+/** Checks an optional `constantWrite`, which only an owner that `changes` a value in place may hold. */
+export function validateOptionalConstantWrite(
+  owner: Record<string, unknown>,
+  changes: boolean,
+  path: string,
+  errors: PlanValidationError[],
+): void {
+  if (!("constantWrite" in owner)) return;
+  const at = `${path}.constantWrite`;
+  const write = owner.constantWrite;
+  if (!changes || !isRecord(write) || !hasExactKeys(write, ["path", "name", "line", "file"])) {
+    errors.push(planError("TSC002", "Only a change in place names the constant it may reach.", at));
+    return;
+  }
+  requireString(write.path, `${at}.path`, errors);
+  requireString(write.name, `${at}.name`, errors);
+  if (!positiveSafeInteger(write.line))
+    errors.push(planError("TSC002", "Expected a positive safe integer.", `${at}.line`));
+  if (write.file !== null) requireString(write.file, `${at}.file`, errors);
+}
+
 export function validInstructionBoundary(
   value: unknown,
   instructionCount: number,

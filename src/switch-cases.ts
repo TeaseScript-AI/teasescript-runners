@@ -2,6 +2,7 @@ import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { angleDegrees } from "./angle.js";
 import type { Expression, InteractionExpression, SwitchStatement } from "./ast.js";
 import { durationLiteralValue, durationParts, isCalendar, negateDuration } from "./duration.js";
+import { RANGE_CASE_BOUNDS } from "./range-checks.js";
 import type { SourceSpan } from "./source.js";
 import {
   isKnown,
@@ -115,11 +116,7 @@ function caseValue(
     const start = numberLiteral(unwrapped.start);
     const end = numberLiteral(unwrapped.end);
     if (start === undefined || end === undefined) {
-      report(
-        switchCaseCode.invalidCaseValue,
-        "A range case needs a number literal on each side, such as 1..5 or 1..=5.",
-        expression.span,
-      );
+      report(switchCaseCode.invalidCaseValue, RANGE_CASE_BOUNDS, expression.span);
       return undefined;
     }
     const text = `${start.text}${unwrapped.inclusive ? "..=" : ".."}${end.text}`;

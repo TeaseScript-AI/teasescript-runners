@@ -190,8 +190,7 @@ test("a typed parse's or load's expected type is the core's own answer at the ca
   assert.deepEqual(contentOf(read), [`expected call@${parse} list<{n: number}>`]);
   assert.deepEqual(ran(runWith(read, '[{"n": 2.5}]')), halted(["2.5", "AFTER"]));
   assert.deepEqual(ran(runWith(read, '[{"n": "x"}]')), halted(["1", "AFTER"], [`TSW020@${parse}`]));
-  // a record 128 deep repairs its leaf; 255 deep, its known leaf a level too, stops at the value depth (TSC012), and
-  // fields some records of a list lack, which no default supplies there, leave the slice rather than check less
+  // a record 128 deep repairs its leaf; 255 deep, its known leaf a level too, stops at the value depth (TSC012)
   const deep = (depth: number): string =>
     `let out = fromJson(hostValue, default: ${"{f: ".repeat(depth)}0${"}".repeat(depth)}, files: false)\n` +
     `say out${".f".repeat(depth)}\nsay "AFTER"\nexit\n`;
@@ -202,14 +201,31 @@ test("a typed parse's or load's expected type is the core's own answer at the ca
   );
   const deepest = compileSourceWithBackend(deep(255), OPTIONS, CORE_BACKEND);
   assert.deepEqual([deepest.plan, deepest.diagnostics.map(({ code }) => code)], [null, ["TSC012"]]);
-  const lacking =
-    'let out = fromJson(hostValue, default: [{n: 1}, {m: 2}], files: false)\nsay "AFTER"\nexit\n';
-  assert.throws(
-    () => compileSourceWithBackend(lacking, OPTIONS, CORE_BACKEND),
-    (error) =>
-      error instanceof CandidateOutsideSlice &&
-      error.what === "a value whose structure the slice does not follow",
-  );
+});
+
+test("a field that some objects of a parse's list default lack stays missing where the JSON leaves it out, and one that is otherwise only null there takes any value (V30 §15 and §24, #7860)", () => {
+  const source = (objects: string, use: string): string =>
+    `let out = fromJson(hostValue, default: ${objects}, files: false)\n${use}\nsay "AFTER"\nexit\n`;
+  const plan = (objects: string, use: string) => candidatePlan(source(objects, use));
+  for (const objects of ['[{id: "t", n: 7}, {id: "u"}]', '[{id: "u"}, {id: "t", n: 7}]']) {
+    const read = source(objects, "say out[0].n");
+    const { plan: n, diagnostics } = compileSourceWithBackend(read, OPTIONS, CORE_BACKEND);
+    const place = at(read, "out[0].n");
+    assert.deepEqual(
+      diagnostics.map(({ code, span }) => `${code}@${span.start.offset}:${span.end.offset}`),
+      [`TSV043@${place}`],
+    );
+    assert.ok(n !== null, read);
+    assert.deepEqual(ran(runWith(n, '[{"id": "s", "n": 3}]')), halted(["3", "AFTER"]));
+    assert.deepEqual(ran(runWith(n, '[{"id": "s"}]')), failed(`TSR017@${place}`));
+    const id = plan(objects, "say out[0].id");
+    assert.deepEqual(ran(runWith(id, '[{"id": "s"}]')), halted(["s", "AFTER"]));
+  }
+  for (const objects of ["[{a: 1, n: null}, {a: 2}]", "[{a: 2}, {a: 1, n: null}]"])
+    assert.deepEqual(
+      ran(runWith(plan(objects, "say toJson(out, files: false)"), '[{"a": 5, "n": "x"}]')),
+      halted(['[{"a":5,"n":"x"}]', "AFTER"]),
+    );
 });
 
 test("a typed parse's or load's contract stays the one the core decided, or its program leaves the slice, in three layers, in both orders", () => {
@@ -250,23 +266,13 @@ test("a typed parse's or load's contract stays the one the core decided, or its 
     ),
     JSON.stringify(contentOf(candidatePlan(loaded))),
   );
-  const structure = "a value whose structure the slice does not follow";
-  for (const [source, what] of [
-    // fields some records of a list lack, also where a record gives them as `null` or host data
-    [
-      "let out = fromJson(hostValue, default: [{n: null, a: 1}, {m: null, a: 2}], files: false)\nsay out[0].a\nexit\n",
-      structure,
-    ],
-    [
-      "let out = fromJson(hostValue, default: [{n: null}, {m: null}], files: false)\nexit\n",
-      structure,
-    ],
-  ] as const)
-    assert.throws(
-      () => compileSourceWithBackend(source, OPTIONS, CORE_BACKEND),
-      (error) => error instanceof CandidateOutsideSlice && error.what === what,
-      source,
-    );
+  // a load plans where the program types a field that is `null` in one object of its default and absent in another
+  const typed = (call: string): string =>
+    `let v = ${call}\nv[0].n = 5\nsay toJson(v, files: false)\nexit\n`;
+  assert.deepEqual(
+    ran(runWith(candidatePlan(typed('load("k", default: [{a: 1, n: null}, {a: 2}])')), null)),
+    halted(['[{"a":1,"n":5},{"a":2}]']),
+  );
   // a `null` field of the default that the program types elsewhere: the core answers the call with it unknown and the
   // place with that type, so the slice leaves it out too
   assert.throws(

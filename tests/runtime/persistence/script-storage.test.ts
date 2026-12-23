@@ -571,8 +571,8 @@ test("storage operands evaluate in source order, and what a present load or an a
       'save mark("left") == "" and mark("unused") == "" as "both"',
       "exit",
     ].join("\n"),
-    // The compiler cannot check here yet the types `mark`'s list receives, nor those of its answers at the storage.
-    { warnings: ["TSV078", "TSV078", "TSV078"] },
+    // The compiler cannot check here yet the types of `mark`'s answers at the storage.
+    { warnings: ["TSV078", "TSV078"] },
   );
   assert.equal(status, "halted");
   assert.deepEqual(binding(session, "order"), {

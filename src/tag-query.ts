@@ -266,11 +266,11 @@ function knownTagNames(value: KnownValue | undefined): readonly string[] | null 
   return names;
 }
 
-/** The tag names of a list literal of quoted names, or `null` for anything else, which only runtime knows. */
+/** The tag names of a list or set literal of quoted names, or `null` for anything else. */
 function literalTagNames(written: Expression): readonly string[] | null {
   // Grouping changes nothing: `(["a"])` and `[("a")]` are literal lists too.
   const value = unwrap(written);
-  if (value.kind !== "listLiteral") return null;
+  if (value.kind !== "listLiteral" && value.kind !== "setLiteral") return null;
   const names: string[] = [];
   for (const item of value.elements) {
     const text = staticText(item);

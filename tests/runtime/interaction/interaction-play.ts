@@ -163,8 +163,9 @@ export async function started(
   source: string,
   fresh: FreshRuntimeOptions = {},
   globals: readonly string[] = [],
+  warnings: readonly string[] = [],
 ) {
-  const plan = compileValidPlan(source, { globals });
+  const plan = compileValidPlan(source, { globals }, warnings);
   const build = await loadPlay(plan, generateJavaScript(plan));
   const session = createFreshGeneratedSession(build, { ...FRESH, ...fresh });
   session.run();

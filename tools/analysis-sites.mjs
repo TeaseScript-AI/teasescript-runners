@@ -14,10 +14,15 @@
 // `count` prints one JSON row per package (of shard I of N, 0-based, by name), each made in a child process cut off
 // past `--deadline` (120 s of its own CPU time, as `refusal-count.mjs` cuts one), with no host globals: `name`, `paths`
 // (its files', sorted), `route` (the compile's outcome on the candidate route: `plan`, `errors`, `refused`, `limit`,
-// `internal error`, or `not reached` before the analysis) and `errors`, each `{ path, start, end, code }`: every `compile-error` of the core's result as the compiler reads it
-// (`checkedResult` of `analyseCore` of the request the compile made, its static checks too), also where the route
-// refuses; where the analysis was not reached, the compiler's own errors. The compiler's checks past the analysis (a
-// project's, such as `TSV052`) are not listed. Instead of `errors`: `analysis`, `limit` where the analysis stopped at a
+// `internal error`, or `not reached` before the analysis) and `errors`, each `{ path, start, end, code }`: every
+// `compile-error` of the core's result as the compiler reads it (`checkedResult` of `analyseCore` of the request the
+// compile made, its static checks too), also where the route refuses; and every other error the compile gives: of the
+// checks before the analysis (a name's, a load's), of syntax alone (a built-in call's shape) and of the checks after it
+// (a markup colour's, a speaker's field read before it is assigned, a project's, as `TSV052`). Those after it do not run
+// where the route refuses, nor the plan's and the flow's (`TSV052`, the speaker's) beside another error, so that such an
+// error goes or comes with a refusal or an error beside it. Listed though the compiler shows it as a warning: an error
+// in code that never runs. Not listed: a refusal's own `TSC014`, which `route` gives, and any warning, which
+// `refusal-count.mjs` counts. Instead of `errors`: `analysis`, `limit` where the analysis stopped at a
 // limit (`TypeAnalysisRefused`), else `threw <class>` for one of JavaScript's built-in error classes or `threw (another
 // class)`, where the analysis or the compile before it threw; `cut`, `deadline` or `exit <code or signal>`, where the
 // child did not end of itself, also named on stderr. A row holds names, paths and offsets of its package's text, so it
@@ -116,6 +121,7 @@ async function treeOf(root, helpers) {
   const needs = helpers
     ? ["analyseCore", "coreRequest", "everyAnswer", "HELD_MODES"]
     : [
+        "compileProject",
         "compileProjectWithBackend",
         "CORE_BACKEND",
         "CandidateOutsideSlice",
@@ -191,6 +197,8 @@ function rowOf(tree, files) {
     if (request === undefined)
       return { paths, route: "not reached", analysis: thrown(tree, error) };
     route = error instanceof tree.CandidateOutsideSlice ? "refused" : "internal error";
+    // (the refusal is thrown past what the checks before the analysis found, which the production compile reports)
+    if (route === "refused") compiled = tree.compileProject(files, OPTIONS);
   }
   const sorted = (errors) =>
     errors.sort((a, b) =>
@@ -200,17 +208,15 @@ function rowOf(tree, files) {
           ? -1
           : 1,
     );
-  if (request === undefined) {
-    const errors = compiled.diagnostics
-      .filter((diagnostic) => diagnostic.severity === "error")
-      .map(({ path, span, code }) => ({
-        path,
-        start: span.start.offset,
-        end: span.end.offset,
-        code,
-      }));
-    return { paths, route: "not reached", errors: sorted(errors) };
-  }
+  const given = (compiled?.diagnostics ?? [])
+    .filter(({ severity, code }) => severity === "error" && code !== "TSC014")
+    .map(({ path, span, code }) => ({
+      path,
+      start: span.start.offset,
+      end: span.end.offset,
+      code,
+    }));
+  if (request === undefined) return { paths, route: "not reached", errors: sorted(given) };
   let checked;
   try {
     checked = tree.checkedResult(tree.analyseCore(request), request);
@@ -225,6 +231,15 @@ function rowOf(tree, files) {
       end: site.end,
       code,
     }));
+  // (the compile's errors that the core's result lacks, a site twice in one of them counted twice)
+  const siteOf = ({ path, start, end, code }) => JSON.stringify([path, start, end, code]);
+  const listed = new Map();
+  for (const error of errors) listed.set(siteOf(error), (listed.get(siteOf(error)) ?? 0) + 1);
+  for (const error of given) {
+    const left = listed.get(siteOf(error)) ?? 0;
+    if (left > 0) listed.set(siteOf(error), left - 1);
+    else errors.push(error);
+  }
   return { paths, route, errors: sorted(errors) };
 }
 

@@ -379,9 +379,8 @@ of no written type is held to the fallback's type (#4217's reading).
 60882, 61096, 61118, 61290 and 61566, 2026-12-01, and rulings 62009, 62797, 63247, 63260, 63428 and 63474, 2026-12-02.
 
 **Bounded by.** An unwritten function result that returns a written open place keeps the fallback's check (#5109), and
-so do a host left beside a written right, as `((hostOther otherwise written) otherwise [9])[0]` (#4217), and a dict
-literal's `get` of a key it holds beside an untyped default, whose default `getProof` counts as reached (#5155), and a
-named read through a store: a join read through a stored place, as `let a = w otherwise {v: 2}` then `a.v`, and a read at
+so do a host left beside a written right, as `((hostOther otherwise written) otherwise [9])[0]` (#4217), and a named
+read through a store: a join read through a stored place, as `let a = w otherwise {v: 2}` then `a.v`, and a read at
 the type an unwritten place inherits, as `let box = [w]`, `box = [[hostOther]]` then `box[0]` (#5170, cut by ruling 62009
 point 5 and ruling 62797 point 5), and a list `+` of a written open list and an ungoverned one, as
 `([w] + [[hostOther]])[hostIndex]`, read by its operands and not by the joined domain (#5170, rulings 63247 and 63260).
@@ -616,30 +615,34 @@ is no literal keeps the base's answer, so that a literal of k copies of a k-fiel
 (#4636). Every other literal keeps the base's answer, but for the checks below: its decision, errors, refusals and checks
 never change.
 
-A `let` without a written type that starts as a list, set, dict or record literal and that other code writes (#6363)
-may get a check at an occurrence of outside data its writes bring, where the script has host names. Its writes are its
-start value and each `assign` or `mutate` the collector records for its binding: a whole, member or index `=`, an
-`add`, or an `addAll` of a list literal, each landing in this place; a removal, a clear and a reorder bring none. Their
-values hold only list, set, dict and record literals, number, plain text, truth value and `null` literals, outside data
-and record copies. Outside data is a host name no code writes, or a fixed key of a `let` that no code writes, starting
-as such a name, whose written dict type holds more than one of number, text and truth value and nothing else but
-`null`; each is read nowhere but in these writes, as often as they read it (a test is a read). Each open read must
+A `let` without a written type that starts as a list, set, dict or record literal and that other code writes (#6363) may
+get a check at an occurrence of outside data its writes bring, where the script has host names. Its writes are its start
+value and each `assign` or `mutate` the collector records for its binding: a whole, member or index `=`, an `add`, or an
+`addAll` of a list literal, each landing in this place; a removal, a clear and a reorder bring none. Their values hold
+only list, set, dict and record literals, number, plain text, truth value and `null` literals, written numbers, outside
+data and record copies. A written number is one the source alone gives through signs, parentheses and arithmetic over
+number literals, as `-7`, `-(3 + 4)` and `7 * 2`. It counts only where none of the place's values and copied records has
+an identity call in it, as `id(3)` beside `-7`, whose kind another call may widen (#3856); otherwise the whole place
+keeps the base's answer. Outside data is a host name no code writes, or a fixed key of a `let` that no code writes,
+starting as such a name, whose written dict type holds more than one of number, text and truth value and nothing else
+but `null`; each is read nowhere but in these writes, as often as they read it (a test is a read). Each open read must
 still hold only outside data, possibly empty, at that occurrence; otherwise the whole place keeps the base's answer. A
 record copy is the only read of a `let` that no code writes, without a written type, starting as a record literal of
-such scalar literals and outside data. The literals' kinds alone decide each path's type, read by no flow: a whole
-number widens to a number, `null` makes a path optional, outside data decides nothing. Only an occurrence whose path is
-decided and scalar gets that type as its check, a record copy that of its decided fields holding outside data, each with
-a `TSV041` under the warning rules above, all of the place's or none: one that a check at the value proves no weaker,
-or the store's check where its proof of the whole stored value succeeds, is left to the base; a weaker check at the
-value, or a value that can carry none, leaves the whole place to the base. Any other write or value (a compound store,
-another call, a read of another place, an operation, a selection, a duration or other literal, two kinds at one path,
-records with other fields) keeps the base's answer for the whole place.
+such scalar literals, written numbers and outside data. The literals' and written numbers' kinds alone decide each
+path's type, read by no flow: a whole number widens to a number, `null` makes a path optional, outside data decides
+nothing. Only an occurrence whose path is decided and scalar gets that type as its check, a record copy that of its
+decided fields holding outside data, each with a `TSV041` under the warning rules above, all of the place's or none: one
+that a check at the value proves no weaker, or the store's check where its proof of the whole stored value succeeds, is
+left to the base; a weaker check at the value, or a value that can carry none, leaves the whole place to the base. Any
+other write or value (a compound store, another call, a read of another place, any other operation, a selection, a
+duration or other literal, two kinds at one path, records with other fields) keeps the base's answer for the whole
+place.
 
 **Reason.** V30 §12 checks a copy that decides nothing against the kind another element decides, at the copy. A place
 another write can reach may widen that kind later (rule 1.2), wherever that write stands, so such a place is admitted
-only where the collector's write constraints account every write and no contributor's kind depends on flow: a
-literal's own, or outside data read nowhere else, which decides nothing. The published decision stays the base's, so a
-cell the rule does not admit keeps the base's answer and nothing later relies on a narrower type.
+only where the collector's write constraints account every write and no contributor's kind depends on flow: a literal's
+or a written number's own, or outside data read nowhere else, which decides nothing. The published decision stays the
+base's, so a cell the rule does not admit keeps the base's answer and nothing later relies on a narrower type.
 
 **Source.** #5758's page 98663, the look 98684, design rounds 1 (98733) and 2 (98830), and the coordinator's
 decisions 98741 and 98844, and on #6392 99735, 99778 and 99800, 2026-12-11 and 2026-12-12; #6363's page 102148, its
@@ -974,3 +977,104 @@ operator names it, wherever its value comes from. A test of a call narrows no la
 or by a store of a whole number is to no kind the union writes. A store into a union without one of the read's kinds
 keeps the base's answer, as does one outside those destination forms (a parameter, a `global`, an untyped place), even
 where the narrowed value fits, as a tested `number` in a `number` place, which V30 takes (#6140).
+
+### r4-549
+
+**A store into a property a handle can be assigned is a store into a place written with that property's type.**
+
+**Rule.** This bounds `F19a` (an access through a speaker or a handle is opaque and owes its own member check) and
+[r4-529](contract.md#r4-529) for stores, and extends [r4-524](#r4-524) from a message's `text` to every property
+`HANDLE_MEMBERS` lets a script assign: a timer's `remaining`, `display` and `repeatDuration`, media's `position`,
+`remaining` and `volume`, and a camera view's `placement`. Where the receiver's kinds are handles that can all be
+assigned the property and nothing else but `null`, the store owes no member check. They are the kinds the path leads to
+as it is resolved and after its right side has run (V30 §5), and one answer decides the member check, the value's type
+and its domain. A type test before the store proves the path only where it stands, so it does not narrow them, as at any
+other store through a member. A parameter's mark of several call sites is no kind, as r4-529 has it.
+
+A value whose kinds are not all of the property's type is judged as a store into a place declared with that type: each
+store by itself, not nullable, decided by no store, its sentences those of the handle's own check. As r4-524 has it,
+that is the statement's own store alone, so one through a temporary list, object or dict is not judged. With `+=` and
+`-=` a kind of the value is wrong where the operation gives another type; one the operator does not take is the
+operator's error, but judged here where the property's read has no type (it may be `null`); a `null` and an unknown value
+are the operator's.
+
+A known value the property cannot hold is an error with the handle's code, and a warning where the code cannot run (ADR
+0021 rule 1.11): literal text or a known number outside the domain, nonempty literal text added to a placement, and with
+`=` a known round length V30 §35 refuses. The runtime's check of every such store stays, and the plan holds no check
+beside it; a message's store keeps r4-524's. A receiver that may hold another kind, a property that can only be read and
+one the handle does not have keep the member's warning.
+
+**Reason.** V30 §22 and §27 name these properties as assignable, so a right store owes no warning (§13), and values of
+the wrong type are rejected. The warning was also the only sign of a wrong value, so the value is judged in its place.
+A value of the right type outside the domain that the compiler does not know is a check of a value, which V30 §13 makes
+when the script runs, without a warning.
+
+**Source.** #7833 (entry 6 of the reading, comment 145196, and the coordinator's decision 145257), with #6466 and
+#6536, 2026-12-22.
+
+### r4-550
+
+**A person field of the player profile is text, or for a name list a list of texts that holds at least one.**
+
+**Rule.** This changes [r4-525](#r4-525), which took such a read for outside data of an unknown type: rule 1's list
+loses it, and rule 3's sentence on it falls away. A read of a person field gives its kind wherever it stands, below a
+name list its elements' text, with no empty possibility. A name that is no person field stays refused.
+
+**Reason.** V30 §37 calls the profile's fields "schema-defined, typed", and a session does not start on a profile whose
+field has another type or whose name list holds no text. So the read itself adds no warning and no check for an unknown
+type, and its uses follow the ordinary rules for text or a list of texts. Where the profile gives a field no value and
+the field has no default, the read stops the run; a missing `alias` reads as empty text.
+
+**Source.** #6640 part 3 (comment 144525) and the coordinator's decision 149501 on #5754, 2026-12-22.
+
+### r4-551
+
+**An operand that may hold outside data of a type nothing shows is admitted as before, with V30 §13's warning at it.**
+
+**Rule.**
+
+1. At every position of the operand table, whichever rule admits the operand, an unknown whose reasons name outside
+   data gets one warning, `TSV078`, at the operand, and the run's check stays. A list written in place, and a list
+   whose row names its elements' kinds, get it for an element too. No admission changes: a script that planned plans.
+2. No warning where the type is shown or no value can stop the run: a place whose written type or decided kinds the
+   position takes, as its store was checked; a type test of the variable, for a list also the test of its elements'
+   type; code that cannot run; and a value beside a `default:` that the call gives for each value it cannot convert,
+   the text of `fromJson`, `fileFromBase64` and `toRegex` among them. A test that the proof query loses though it may
+   still hold leaves the operand as it was: one that only a timer, button or media block may undo (#2506), one of an
+   element of a list, a set or an object, and a proof joined from several tests (#7993).
+3. The sentence says what to do: "Check its type first", in a new variable where the operand is not one. It names no
+   type, as another argument or a test around it may rule that type out (#7983). A conversion without a `default:` keeps
+   the sentence that suggests one, and an operand that warned before keeps its sentence.
+4. A list operand's element test (`v is string[]`) admits the operand, as the test of a whole value does.
+
+This changes [r4-505](contract.md#r4-505), [r4-525](#r4-525) and [r4-531](#r4-531), whose reads planned without a word.
+
+**Reason.** V30 §13: the compiler accepts without a warning only what it can prove; "Everywhere else it gives the
+warning, and the value is checked when the script runs"; beside a `default:` "such an input needs no warning". A row
+that refused the value first and lifted it with a warning would refuse the 70 positions no lift names, so the warning
+lies over the admission.
+
+**Source.** #5754 (the prototype review, comment 149479, and the coordinator's decision 149501), 2026-12-22.
+
+**Bounded by:** a variable whose fallback decides its type (`let v = hostValue otherwise "a"`, #7852); a built-in's list
+argument and a key without a row (#6431, #7908); a parameter in a function that never returns (#7907).
+
+### r4-552
+
+**An operand of outside data with no place of its own is admitted whatever form it has, as a host value read by name
+is.**
+
+**Rule.** This replaces the closed lists of forms in [r4-525](#r4-525) rules 1 and 2 and [r4-531](#r4-531) rule 1 at an
+operand: every value there whose unknown has outside data for its only reason is admitted as those lists' members were,
+a conversion or a `load` beside any `default:`, a method's result and a built-in's among them. Its warning is
+[r4-551](#r4-551)'s, also where such a form warned before as one the compiler could not check yet. A position whose row
+asks more than a kind (a list's elements, a form button, a prefill that is a whole number) keeps its own answer. A kind
+the position does not take still refuses it. [r4-525](#r4-525) rule 3, on stores, keeps its list.
+
+**Reason.** The lists kept a form out until its silence was played. With [r4-551](#r4-551) such an operand no longer
+plans in silence, and the instruction checks the value whatever made it (`askBooleans`' question and form texts still
+show any value that text can show, #6308), so a form that is not named has nothing left to hide, and a script such as
+`openUrl(load("page${n}", default: "https://a.example"))` plans as V30 §13 asks.
+
+**Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
+2026-12-22.

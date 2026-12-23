@@ -282,16 +282,15 @@ function operatorUse(
 ): void {
   const { program } = walk.pass;
   const rows = OPERATOR_ROWS.filter((row) => row.operator === operator);
-  const fit = (kinds: readonly ItemTag[]): "row" | "value" | "none" => {
-    const row = operatorRow(operator, kinds);
-    return row === undefined ? "none" : row.byValue ? "value" : "row";
-  };
+  // (a row the runtime takes by value fits too: that check is of a value, and V30 §13 warns of one only where the maker
+  // can write something that lets the compiler check it now; a known value that fails errs, `knownDurationErrors`)
+  const fits = (kinds: readonly ItemTag[]): boolean => operatorRow(operator, kinds) !== undefined;
   const quiet = c.arguments.map((argument) => quietKinds(walk, argument));
   if (quiet.every((kinds) => kinds !== null)) {
     let combinations: ItemTag[][] = [[]];
     for (const kinds of quiet)
       combinations = combinations.flatMap((done) => kinds!.map((kind) => [...done, kind]));
-    if (combinations.every((kinds) => fit(kinds) === "row")) {
+    if (combinations.every(fits)) {
       walk.skip(...c.arguments);
       return;
     }
@@ -337,12 +336,12 @@ function operatorUse(
     combinations = combinations.flatMap((done) =>
       items.filter((item) => item.tag !== "unknown").map((item) => [...done, item]),
     );
-  const fitted = combinations.map((items) => fit(items.map((item) => item.tag)));
+  const fitted = combinations.map((items) => fits(items.map((item) => item.tag)));
   const opaque = operands.flat().find((item) => isOpaque(item) || isExternal(item));
   // (definite operands of which no combination has a row)
   const known =
     combinations.length > 0 &&
-    fitted.every((found) => found === "none") &&
+    fitted.every((found) => !found) &&
     opaque === undefined &&
     operands.flat().every((item) => item.cert === "def");
   // #4455: an operand whose proved kinds no row takes on its side fails whatever the others hold (V30 §13): one error,
@@ -454,15 +453,7 @@ function operatorUse(
   // (the operation's offending item, what it owes, and its combination's kinds, which its fixes name)
   let operation: [Item, readonly RequiredKind[], readonly ItemTag[]] | null = null;
   for (const [at, items] of combinations.entries()) {
-    if (fitted[at] === "row" || items.some((item) => item.tag === "null")) continue;
-    if (fitted[at] === "value") {
-      operation ??= [
-        items.find((item) => item.cert === "pos") ?? items[0]!,
-        ["calendarDuration"],
-        items.map((item) => item.tag),
-      ];
-      continue;
-    }
+    if (fitted[at] === true || items.some((item) => item.tag === "null")) continue;
     let places = items
       .map((_, index) => index)
       .filter((index) => takesOnSide(operator, index, items[index]!.tag) === false);

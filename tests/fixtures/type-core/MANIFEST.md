@@ -628,3 +628,24 @@ that type and owes no member check. `cp9-cells/F19a/timer` (`say handle.remainin
 (`handle.volume` into a written `number`) now expect `valid`, as `cp9-cells/review/message-property` already did, in
 place of the member-read warning, the written-target warning and the receiver's null check. Only `outcome`,
 `diagnostics` and `checks` changed.
+
+## A calendar operation whose kinds fit (#3750, #6425)
+
+The #7833 builder (Opus) edited 20 records of `cells.jsonl` by script to the core's record by r4-548: an operation whose
+kinds the runtime takes, but whose values it checks, owes no warning (V30 §13). 19 now expect `valid` in place of the
+operator's warning and check: `cp9-cells/F16/` `calendar-scale`, `scale-calendar`, `calendar-divide`, `calendar-ratio`,
+`date-add`, `date-sub-calendar`, `datetime-add`, `datetime-sub`, the four `order-calendarDuration-*` and the five
+`matrix-*` of a calendar duration with an integer or a number, `cp9-cells/r4/calendar-valid` and
+`cp9-cells/guard/value-dependent-row`. `cp9-cells/review/calendar-ratio-possible-number` keeps its `repeat` count's
+warning and check alone. Only `outcome`, `diagnostics` and `checks` changed.
+
+## A check that takes the `null` its place may hold (#8245)
+
+The #8245 builder (Opus) edited 9 records of `cells.jsonl` by script to the core's record, alike in four modes, by
+V30 §12 ("storing `null` later makes a variable optional too") and `A8`: at a store of outside data into a place that
+may hold `null`, the store's own check now takes `null`, as the boundary beside it and the warning's sentence already
+did.
+They are `cp9-cells/F19/computed-key`, `cp9-cells/C9/external-ingress`, `cp9-cells/S6/representative`,
+`cp9-cells/provenance/external-opaque-merge` (three stores) and
+`cp9-cells/r7-bugs/numeric/{scalar-inferred,field-integer-first,field-number-first,list-integer-first,list-number-first}`.
+Only the `against` of these checks changed.

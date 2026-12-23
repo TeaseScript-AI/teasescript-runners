@@ -1,14 +1,15 @@
-import type { SayParts } from "../../ast.js";
+import type { Expression, SayParts } from "../../ast.js";
 import type { SayInstruction } from "../../plan/model.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
-import { lowerInteractionPayloadTask } from "./interactions.js";
+import { lowerInteractionPayloadTask, withContextualSpeaker } from "./interactions.js";
 import { planSpan } from "./expression-plans.js";
 
 /**
  * A `say`: plain when no operand emits instructions, otherwise with its speaker, context, and, before a pacing that
  * emits instructions, its text prepared. Used as a value, it gets a temporary for the handle of its message, which
- * the instruction sets once the message is shown.
+ * the instruction sets once the message is shown. A plain one finds its own speaker when it runs, also inside another
+ * message, whose prepared speaker is not this message's (V30 §37).
  */
 export function* lowerSayTask(
   compiler: InstructionCompiler,
@@ -29,11 +30,13 @@ export function* lowerSayTask(
           temporaryIds: [destinationTemporary],
         };
   if (!textCanSuspend && !pacingCanSuspend) {
-    const lowered = yield* compileChild(compiler.lowerExpressionTask(say.value));
+    const lowerOwn = (operand: Expression): CompileTask<LoweredExpression> =>
+      withContextualSpeaker(compiler, null, compiler.lowerExpressionTask(operand));
+    const lowered = yield* compileChild(lowerOwn(say.value));
     const loweredPacing =
       say.pacing === null || say.pacing === "instant"
         ? null
-        : yield* compileChild(compiler.lowerExpressionTask(say.pacing));
+        : yield* compileChild(lowerOwn(say.pacing));
     if (value) destinationTemporary = compiler.allocateTemporary();
     compiler.instructions.push({
       kind: "say",

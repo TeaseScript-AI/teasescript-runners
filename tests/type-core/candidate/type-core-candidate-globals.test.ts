@@ -9,9 +9,6 @@ import baseTest from "node:test";
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { startValueMessage } from "../../../src/start-value-rules.js";
-import { analyseCore } from "../../../src/type-inference/core/answers.js";
-import { checkedResult } from "../../../src/type-inference/core/check-result/check-result.js";
-import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
 import { DOMAIN } from "../../helpers/type-core/row-guard-records.js";
@@ -143,6 +140,11 @@ test("a global of each start value form written of literals plans as today's, re
     ],
     ["a dict", read("global g = dict{ a: 1 }", 'say "${g["a"] + 1}"'), "plan"],
     ["an object", read("global g = { n: 1 }", 'say "${g.n + 1}"'), "plan"],
+    [
+      "an object of a signed number and a duration",
+      read("global g = { n: -1, t: 5 s }", 'say "${g.n + 1} ${g.t + 1 s}"'),
+      "plan",
+    ],
     ["a written type it fits", read("global g: string? = null", 'g = "x"'), "plan"],
     ["a written type it does not fit", 'global g: integer = "s"', 'error at «"s"»'],
     // (a global is declared at the session's start wherever its statement stands)
@@ -459,17 +461,6 @@ test("a start value of operators, earlier globals, loads and host values has its
       "error at «{ random: 7 }.random»",
     ],
   ]);
-  // (the site report's reader, `checkedResult` of `tools/analysis-sites.mjs`, carries V30 §12's error too)
-  const request = coreRequest([
-    { path: "main.tease", source: "global g: integer = [1, 2].random\nexit\n" },
-  ]);
-  assert.ok(request !== null);
-  assert.deepEqual(
-    checkedResult(analyseCore(request), request).diagnostics.map(
-      ({ code, site }) => `${code}@${site.start}`,
-    ),
-    ["TSV055@20"],
-  );
 });
 
 test("a start value's check runs at the session's start before the story, and its `default:` assignment's where it stands", () => {

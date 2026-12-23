@@ -96,6 +96,7 @@
 //   pnpm run probe --judge <expected.json> [<file.jsonl> | -]
 //   pnpm run probe --compare-route --judge <expected.json> [--by-case] <base.jsonl> <head.jsonl>
 //   pnpm run probe --syntax --cases <file.json>
+//   pnpm run probe --promises [--tree <folder>] [--part I/N] <sources.json>
 //   pnpm run probe --matrix ROWS:COLUMNS --cases <file.json> [<file.jsonl> | -]
 //   pnpm run probe --time [--runs N] [--domain <file.json>] [--clock ...] [--zone ...] [--player-profile ...] [--json]
 //   [--tree <folder>] <file.tease | - | folder | file.tease...>
@@ -117,6 +118,8 @@
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
 // With --syntax: 0 when no case has a syntax error, 1 when one has, 2 usage, or a case file unreadable or of another
 // form.
+// With --promises (whether each check and its warning have each other: `probe/promises/command.mjs`' header): 0 once
+// printed, whatever breaks; 2 usage, or a sources file unreadable or of another form.
 // With --matrix: 0 once printed, whatever the output holds; 2 usage, a file unreadable or of another form, or two
 // cases laid out with equal axes.
 // With --time: 0 once the table is printed, whatever the runs give, 1 compile errors, 2 usage, missing build,
@@ -139,6 +142,7 @@ const usage =
   "  pnpm run probe --judge <expected.json> [<file.jsonl> | -]\n" +
   "  pnpm run probe --compare-route --judge <expected.json> [--by-case] <base.jsonl> <head.jsonl>\n" +
   "  pnpm run probe --syntax --cases <file.json>\n" +
+  "  pnpm run probe --promises [--tree <folder>] [--part I/N] <sources.json>\n" +
   "  pnpm run probe --matrix ROWS:COLUMNS --cases <file.json> [<file.jsonl> | -]\n" +
   "  pnpm run probe --time [--runs N] [--domain <file.json>] [--clock ...] [--zone ...] [--player-profile ...] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
   "(a folder or several files are one project, from its main.tease)";
@@ -189,6 +193,12 @@ const args = process.argv.slice(2);
 if (args[0] === "--play") {
   const { playCommand } = await import("./probe/play.mjs");
   const status = await playCommand(args.slice(1));
+  await printed([]);
+  process.exit(status);
+}
+if (args[0] === "--promises") {
+  const { promisesCommand } = await import("./probe/promises/command.mjs");
+  const status = await promisesCommand(args.slice(1));
   await printed([]);
   process.exit(status);
 }

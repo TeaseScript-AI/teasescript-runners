@@ -328,7 +328,7 @@ test("a form's button takes a label proved text with no warning; one the analysi
   }
 });
 
-test("a cycle answers its options' kinds where they are written as literals (V30 §19, §20)", () => {
+test("a cycle answers its options' checked kinds, whole numbers beside numbers as numbers (V30 §19, §20, #5799)", () => {
   plansAndRuns(
     'let a = askForm "q", fields: { x: [1, 2], y: { type: "cycle", options: ["a", "b"] } }\nlet n: integer = a.x\nlet t: string = a.y\nsay "${n} ${t}"\nexit\n',
   );
@@ -336,16 +336,22 @@ test("a cycle answers its options' kinds where they are written as literals (V30
     'let a = askForm "q", fields: { y: { type: "cycle", options: ["a", "b"] } }\nlet n: integer = a.y\nexit\n',
     "a.y",
   );
-  // (options of two number kinds: the answer `integer | number`, which V30 §19 joins to `number`, #5799; the store into
-  // a whole number warned and checked)
-  const mixed = outcome(
+  errsAt(
     'let a = askForm "q", fields: { x: [{ text: 1, value: 7 }, { text: 2.5 }] }\nlet n: integer = a.x\nexit\n',
+    "a.x",
   );
-  assert.ok(!("refused" in mixed) && mixed.plan !== null, JSON.stringify(mixed));
-  assert.ok(
-    mixed.warnings.some((code) => code.endsWith("@a.x")) &&
-      storeChecked(mixed.plan, "n", "integer"),
+  // (options held by a name, durations, and an answer that is an option of the next round)
+  for (const source of [
+    'let ns: number[] = [1, 2]\nlet a = askForm "q", fields: { n: ns, d: [1 s, 2 s] }\nsay a.d + 1 s\nlet b = askForm "q", fields: { n: { value: a.n, min: 0.5 } }\nsay b.n + 1\nexit\n',
+    'let v = 5\nrepeat 2 {\n  let o = [v, 10]\n  let a = askForm "q", fields: { n: o }\n  v = a.n\n}\nsay v + 1\nexit\n',
+  ])
+    assert.deepEqual(plansAndRuns(source).warnings, [], source);
+  // (an option of unknown type leaves the answer unknown)
+  const { warnings } = plansAndRuns(
+    'let a = askForm "q", fields: { x: [hostValue, 1] }\nlet n: integer = a.x\nexit\n',
+    [2],
   );
+  assert.deepEqual(warnings, ["TSV041@a.x"]);
 });
 
 test("a field the source does not show is decided when the form opens: shown, it plans and runs (V30 §20)", () => {

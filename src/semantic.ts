@@ -9,6 +9,7 @@ import type {
   Expression,
   FileTarget,
   FunctionDeclaration,
+  GlobalStatement,
   Identifier,
   LetStatement,
   MediaParts,
@@ -26,6 +27,7 @@ import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
 import { changesEntries } from "./dict-operations.js";
+import { constantWriteMessage } from "./constant-rules.js";
 import {
   askOperands,
   askParts,
@@ -55,6 +57,7 @@ import {
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
 import { changesElements, reordersList } from "./list-methods.js";
+import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
@@ -72,7 +75,9 @@ import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { ProjectNames } from "./semantic/project-names.js";
+import { startValueMessage, startValueOwner } from "./start-value-rules.js";
 import {
+  isConstant,
   SemanticScope,
   type Binding,
   type BindingKind,
@@ -87,6 +92,12 @@ import {
   validateTransferTarget,
   type TargetFiles,
 } from "./semantic/transfers.js";
+import {
+  assignmentQuestion,
+  functionQuestion,
+  speakerQuestion,
+  variableQuestion,
+} from "./semantic/unknown-names.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -291,6 +302,7 @@ export class SemanticValidator {
   /** Reads and writes of top-level variables, with where they run. */
   readonly rootAccesses: {
     readonly name: string;
+    readonly constant: boolean;
     readonly span: SourceSpan;
     readonly context: FlowContext;
     readonly statement: Statement;
@@ -511,6 +523,8 @@ export class SemanticValidator {
    */
   #recordWrite(name: string | null, scope: SemanticScope): void {
     const binding = name === null ? undefined : scope.lookup(name);
+    // (a constant keeps the value of its declaration whatever is written to it, V30 §12)
+    if (isConstant(binding)) return;
     if (binding?.site?.kind === "letStatement") this.writtenLets.add(binding.site);
     else if (binding?.project?.description === "global") this.writtenGlobals.add(name!);
   }
@@ -544,6 +558,18 @@ export class SemanticValidator {
 
   /** The labels of the file, which stand only in its outer scope. */
   readonly labels = new Set<string>();
+
+  #labelNames: NameIndex | null = null;
+
+  get labelNames(): NameIndex {
+    return (this.#labelNames ??= new NameIndex(this.labels));
+  }
+
+  /** Whether a declaration of a global or speaker is checked: questions there offer only host and project variables. */
+  get #inSessionDeclaration(): boolean {
+    const kind = this.#statement?.kind;
+    return kind === "globalStatement" || kind === "speakerDeclaration";
+  }
 
   #handlerOwner: "timer" | "media" | "button" = "timer";
 
@@ -702,7 +728,11 @@ export class SemanticValidator {
           this.#declare(statement.name.name, "variable", statement.name.span, scope);
         // The assignment runs exactly when the declaration does, so what it uses keeps the declaration as its statement.
         if (statement.assignment !== null)
-          yield* compileChild(this.#validateStatementKind(statement.assignment, scope, loopDepth));
+          if (statement.constant) this.#reportConstantDefault(statement, scope);
+          else
+            yield* compileChild(
+              this.#validateStatementKind(statement.assignment, scope, loopDepth),
+            );
         validateStartValue(this, statement.initial, scope, statement, null);
         return;
       case "speakerSetterStatement":
@@ -1072,7 +1102,7 @@ export class SemanticValidator {
         if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.`,
+            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1087,6 +1117,8 @@ export class SemanticValidator {
           `Cannot replace ${binding.kind} '${target.name}'.`,
           target.span,
         );
+      } else if (isConstant(binding)) {
+        this.#reportConstantWrite(target, binding);
       }
       return;
     }
@@ -1099,6 +1131,36 @@ export class SemanticValidator {
     if (target.kind === "indexExpression") {
       this.validateExpression(target.index, scope, null);
     }
+  }
+
+  /** Reports a write to a constant's own name (V30 §12); one into its data is the type checker's (`constantWrites`). */
+  #reportConstantWrite(target: Identifier, { project, site }: Binding): void {
+    const declared = project?.span ?? site!.span;
+    this.report(
+      semanticCode.invalidAssignment,
+      constantWriteMessage({
+        path: target.name,
+        name: target.name,
+        line: declared.start.line + 1,
+        file:
+          project === undefined || project.file === this.file
+            ? null
+            : this.project.files[project.file]!.path,
+      }),
+      target.span,
+      true,
+    );
+  }
+
+  /** Reports the `default:` of a `global const`, whose one value is its start value (V30 §12, Constants). */
+  #reportConstantDefault(statement: GlobalStatement, scope: SemanticScope): void {
+    this.report(
+      semanticCode.invalidStartValue,
+      startValueMessage(startValueOwner(statement), { kind: "default" }),
+      statement.name.span,
+      true,
+    );
+    this.validateExpression(statement.assignment!.value, scope, null);
   }
 
   /**
@@ -1222,7 +1284,11 @@ export class SemanticValidator {
             const renamed = RENAMED_VALUES.get(expression.name);
             this.report(
               semanticCode.unknownVariable,
-              `Unknown variable '${expression.name}'.${renamed === undefined ? "" : ` Use '${renamed}'.`}`,
+              `Unknown variable '${expression.name}'.${
+                renamed === undefined
+                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration)
+                  : ` Use '${renamed}'.`
+              }`,
               expression.span,
             );
           }
@@ -1430,7 +1496,9 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : "";
+                  : this.#inSessionDeclaration
+                    ? ""
+                    : functionQuestion(name, scope, this.#builtins);
             this.report(
               semanticCode.unknownFunction,
               `Unknown function '${name}'.${hint}`,
@@ -1686,7 +1754,13 @@ export class SemanticValidator {
       binding?.kind === "variable" &&
       this.#root.bindings.get(name) === binding
     ) {
-      this.rootAccesses.push({ name, span, context: this.#context, statement: this.#statement });
+      this.rootAccesses.push({
+        name,
+        constant: isConstant(binding),
+        span,
+        context: this.#context,
+        statement: this.#statement,
+      });
     }
   }
 
@@ -1726,7 +1800,11 @@ export class SemanticValidator {
 
   #validateSpeakerReference(name: string, span: SourceSpan, scope: SemanticScope): boolean {
     if (scope.resolve(name)?.kind === "speaker") return true;
-    this.report(semanticCode.unknownSpeaker, `Unknown speaker '${name}'.`, span);
+    this.report(
+      semanticCode.unknownSpeaker,
+      `Unknown speaker '${name}'.${speakerQuestion(name, scope)}`,
+      span,
+    );
     return false;
   }
 

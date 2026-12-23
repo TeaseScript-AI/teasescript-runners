@@ -331,7 +331,6 @@ useEventListener(
   gap: 6px;
   padding-left: 2px;
   border-radius: 5px;
-  cursor: pointer;
   white-space: nowrap;
 }
 .location-button svg {

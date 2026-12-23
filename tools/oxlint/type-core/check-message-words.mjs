@@ -56,8 +56,6 @@ const LISTED = [
   [PLAN, "fallbackSteps", 'target.slice(name.length + 1).split(".")', "3a"],
   [PLAN, "runtimeChecks", "obligation.target === contracts.destination(store)", "5a"],
   [PLAN, "ownCheck", "obligation.target === destination", "5a"],
-  [PLAN, "partChecksOf", "obligation.target.startsWith(`${destination}.`)", "5a"],
-  [PLAN, "partChecksOf", 'obligation.target.slice(destination.length + 1).split(".")', "5a"],
   [
     `${CORE}admission/boundaries.ts`,
     "boundaryFor",
@@ -86,11 +84,11 @@ const LISTED = [
     "3c",
   ],
   [ROUTE, "CandidateOutsideSlice.constructor", "LIMIT_REASONS.includes(what)", "3c"],
-  [ROUTE, "outsideSlice", "outside.what === VALUE_DEPTH", "3c"],
+  [ROUTE, "pastDepth", "outside.what === VALUE_DEPTH", "3c"],
   // a lost change's error, or the reason there is none, in one text
-  [COPIES, "changedCopies", "found === NULL_ONLY", "3d"],
-  [COPIES, "changedCopies", "found === NULL_ONLY", "3d"],
-  [COPIES, "changedCopies", "found === UNPROVED", "3d"],
+  [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
+  [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
+  [COPIES, "copiesOf", "found === UNPROVED", "3d"],
   // two attempts at one call, compared with their words
   [JOIN, "note", "keys.set(key, [from, to])", "5b"],
   // a finished message, found again or ordered by its text

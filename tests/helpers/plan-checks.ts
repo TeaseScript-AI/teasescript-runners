@@ -30,6 +30,7 @@ const CHECK_FIELDS = new Set([
   "expected",
   "repair",
   "requireExisting",
+  "constantWrite",
   "partChecks",
   "cellCheck",
 ]);

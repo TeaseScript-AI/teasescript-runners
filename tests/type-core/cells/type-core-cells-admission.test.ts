@@ -251,7 +251,7 @@ const programs: readonly Program[] = [
     (at) => [
       "warning-runtime-check",
       `written-target warning-runtime-check @${at("hostValue")}`,
-      `copy-type copy [integer] @${at("hostValue")}`,
+      `copy-type copy [integer, null] @${at("hostValue")}`,
       `copy-type copy [integer, null] boundary @${at("hostValue")}`,
     ],
   ],
@@ -279,9 +279,10 @@ const programs: readonly Program[] = [
     "let whole: integer = 1\nlet xs = [whole, 2.5]\nlet ys = [null, hostValue, whole]\nys = [3.5]\nexit",
     (at) => [
       "warning-runtime-check",
-      // (the null element keeps the element optional, ADR 0021 1.3; the external one owes its check and boundary)
+      // (the null element keeps the element optional, ADR 0021 1.3; the external one owes its check and boundary, which
+      // take the `null` too, #8245)
       `written-target warning-runtime-check @${at("hostValue")}`,
-      `copy-type ys.element [number] @${at("hostValue")}`,
+      `copy-type ys.element [number, null] @${at("hostValue")}`,
       `copy-type ys.element [number, null] boundary @${at("hostValue")}`,
     ],
   ],
@@ -311,7 +312,7 @@ const programs: readonly Program[] = [
     (at) => [
       "warning-runtime-check",
       `written-target warning-runtime-check @${at("hostValue")}`,
-      `copy-type xs.element [integer] @${at("hostValue")}`,
+      `copy-type xs.element [integer, null] @${at("hostValue")}`,
       `copy-type xs.element [integer, null] boundary @${at("hostValue")}`,
     ],
   ],

@@ -111,7 +111,7 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
   [
     "a camera view's placement, written through a copy and read",
     `let c = showCamera stage\nlet v = c\nv.placement = "window"\nsay c.placement, instant\n${END}`,
-    { warns: [["TSV043", "v.placement"]], runs: [done("window", "end")] },
+    { warnings: [], runs: [done("window", "end")] },
   ],
   [
     "a play without a block, its handle's methods",
@@ -214,9 +214,92 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
     { warns: [], hosts: [LIST], runs: [fails("TSV041", "t.remaining = hostValue")] },
   ],
   [
-    "outside data stored into a timer's remaining through an untyped parameter plans, as before r4-529",
+    "outside data stored into a timer's remaining through an untyped parameter plans",
     `let t = timer async hidden 5 s\nfunction f(k) {\n  k.remaining = hostValue\n}\nf(t)\n${END}`,
     { warns: [], hosts: [LIST], runs: [fails("TSV041", "k.remaining = hostValue")] },
+  ],
+  // (r4-549: a right store into an assignable property owes no warning, a wrong one its error)
+  [
+    "a timer's properties stored through untyped parameters called twice, one of them read first and maybe null",
+    `let t = timer(duration: 5 s, async: true, repeat: true)\nfunction f(k, d) {\n  k.remaining = d\n  k.repeatDuration += d\n}\nf(t, 3 s)\nf(t, 7 s)\nsay t.remaining, instant\n${END}`,
+    { warnings: [["TSV043", "k.repeatDuration"]], runs: [done("7 seconds", "end")] },
+  ],
+  [
+    "a duration or null added to a timer's repeatDuration keeps the operator's two warnings alone",
+    `let t = timer(duration: 5 s, async: true, repeat: true)\nfunction f(k, d) {\n  k.repeatDuration += d\n}\nf(t, 1 s)\nf(t, null)`,
+    {
+      warnings: [
+        ["TSV043", "k.repeatDuration"],
+        ["TSV043", "+= «d»"],
+      ],
+      runs: [fails("TSR009", "k.repeatDuration += d")],
+    },
+  ],
+  [
+    "a duration or a number added to a timer's repeatDuration, the number alone reported",
+    `let t = timer(duration: 5 s, async: true, repeat: true)\nfunction f(k, d) {\n  k.repeatDuration += d\n}\nf(t, 1 s)\nf(t, 3)`,
+    {
+      warnings: [
+        ["TSV043", "k.repeatDuration"],
+        ["TSV041", "+= «d»"],
+      ],
+      runs: [fails("TSR009", "k.repeatDuration += d")],
+    },
+  ],
+  [
+    "a calendar duration added to a timer's remaining, which gives a calendar duration",
+    "let t = timer async hidden 5 s\nt.remaining += 1 calendar day",
+    { errors: [["TSV041", "1 calendar day"]] },
+  ],
+  [
+    "text added to a timer's repeatDuration, whose own type the operator is not told",
+    'let t = timer(duration: 5 s, async: true, repeat: true)\nt.repeatDuration += "x"',
+    { errors: [["TSV041", '"x"']] },
+  ],
+  // (V30 §5: the path is followed after the right side has run, so the test before it proves nothing of the store)
+  [
+    "a path that led to a timer and leads to an object without the property when the store runs",
+    `let box: list = [timer async hidden 5 s, { other: 1 }]\nfunction swap {\n  box.removeFirst()\n  return 1 s\n}\nif box[0] is timer {\n  box[0].remaining = swap()\n}`,
+    {
+      warns: [["TSV043", "box[0].remaining"]],
+      runs: [fails("TSR017", "box[0].remaining = swap()")],
+    },
+  ],
+  [
+    "a number no timer takes, stored by such a path into the object it leads to",
+    `let box: list = [timer async hidden 5 s, { remaining: 1 }]\nfunction swap {\n  box.removeFirst()\n  return 3\n}\nif box[0] is timer {\n  box[0].remaining = swap()\n}\nsay box[0].remaining, instant`,
+    { warns: [["TSV043", "«box[0].remaining» = swap"]], runs: [done("3")] },
+  ],
+  [
+    "a timer's variable that the right side sets to null",
+    "let t = timer async hidden 5 s\nfunction drop {\n  t = null\n  return 1 s\n}\nt.remaining = drop()",
+    { warnings: [["TSV043", "t.remaining"]], runs: [fails("TSR003", "t.remaining = drop()")] },
+  ],
+  [
+    "known values a timer's properties cannot hold, in a function nothing calls",
+    `let t = timer(duration: 5 s, async: true, repeat: true)\nfunction later {\n  t.display = "bogus"\n  t.repeatDuration = 0 s\n}\n${END}`,
+    {
+      warnings: [
+        ["TSV034", '"bogus"'],
+        ["TSV011", "0 s"],
+      ],
+      runs: [done("end")],
+    },
+  ],
+  [
+    "a store through a parameter that also takes an object keeps the member's warning",
+    `function f(k) {\n  k.display = "hidden"\n}\nf(timer async hidden 5 s)\nf({ display: "a" })\n${END}`,
+    { warns: [["TSV043", "k.display"]], runs: [done("end")] },
+  ],
+  [
+    "text added to a camera view's placement",
+    'let v = showCamera\nv.placement += "x"',
+    { errors: [["TSV059", '"x"']] },
+  ],
+  [
+    "no text added to a camera view's placement",
+    `let v = showCamera\nv.placement += ""\n${END}`,
+    { warnings: [], runs: [done("end")] },
   ],
   // a method or arguments the receiver's kind does not take: its own code and the runtime's sentence (V30 §27, §28)
   [

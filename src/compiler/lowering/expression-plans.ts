@@ -8,6 +8,7 @@ import type {
   UnitExpression,
 } from "../../ast.js";
 import type { SourceSpan } from "../../source.js";
+import type { ConstantWrite } from "../../constant-rules.js";
 import {
   type AddCheckPlan,
   type ExpressionPlan,
@@ -27,7 +28,7 @@ import {
   isLockCall,
   isTakePhotoCall,
 } from "../../capture-call.js";
-import { durationLiteralValue } from "../../duration.js";
+import { durationLiteralValue, isStorableDuration } from "../../duration.js";
 import {
   NO_CORE_CHECKS,
   type CoreRuntimeChecks,
@@ -141,19 +142,32 @@ export function repairedBy(type: TypePlan | null | undefined): { repair?: TypePl
 
 /**
  * A call's content only the coarse core gives (`CoreRuntimeChecks`): a `get`'s index check, `fromJson`'s expected type,
- * an add's check against its list's items, in place of a type check.
+ * an add's check against its list's items, in place of a type check, and the constant a changing method may change.
  */
 export function coreCallContent(
   expression: CallExpression,
   core: CoreRuntimeChecks,
-): { indexCheck?: true; expected?: TypePlan; typeCheck?: AddCheckPlan } {
+): {
+  indexCheck?: true;
+  constantWrite?: ConstantWrite;
+  expected?: TypePlan;
+  typeCheck?: AddCheckPlan;
+} {
   const expected = core.expected.get(expression);
   const added = core.addChecks?.get(expression);
   return {
     ...(core.indexChecks.has(expression) ? { indexCheck: true as const } : {}),
+    ...withConstantWrite(core.constantWrites?.get(expression)),
     ...(expected === undefined ? {} : { expected }),
     ...(added === undefined ? {} : { typeCheck: added }),
   };
+}
+
+/** The constant a change in place may reach, or no field where it reaches none. */
+export function withConstantWrite(write: ConstantWrite | undefined): {
+  constantWrite?: ConstantWrite;
+} {
+  return write === undefined ? {} : { constantWrite: write };
 }
 
 /** The unit of a unit expression or a duration literal, as written, with or without `calendar`. */
@@ -188,9 +202,9 @@ function assembleExpression(
       };
     case "durationLiteral": {
       const value = durationLiteralValue(expression);
-      // (only code that cannot run holds a calendar amount that is not whole, ADR 0021 rule 1.11: as a unit expression,
+      // (only code that cannot run holds an amount that gives no duration, ADR 0021 rule 1.11: as a unit expression,
       // which has no value either)
-      if (typeof value === "string")
+      if (typeof value === "string" || !isStorableDuration(value))
         return {
           kind: "unit",
           operand: {

@@ -8,8 +8,15 @@ import type {
 } from "../../../ast.js";
 import { isConversion } from "../../../conversions.js";
 import { expressionParts } from "../../../expression-children.js";
-import { isAssignableHandleProperty } from "../../../handle-members.js";
+import {
+  type HandleKind,
+  type HandleValueType,
+  isAssignableHandleProperty,
+  kindsWithProperty,
+} from "../../../handle-members.js";
 import type { SliceIndex } from "../check-result/slice-index.js";
+import { fits } from "../admission/kinds.js";
+import { type Item, type ItemTag, onlyHandles } from "../items.js";
 import {
   EVERY_OPERAND,
   EVERY_STATEMENT_OPERAND,
@@ -26,10 +33,25 @@ import {
 /** One position of a node kind: the expressions standing there, and whether the route takes a handle there. */
 export type HandleArm<N extends PositionNode = PositionNode> = PositionArm<N, SliceIndex>;
 
+/** A statement that stores into a property by its name. */
+export type PropertyStore = AssignmentStatement & { readonly target: PropertyAccessExpression };
+
+/** Whether a property has a name that some kind of handle can be assigned (`HANDLE_MEMBERS`). */
+export function assignableName(name: string): boolean {
+  return kindsWithProperty(name, (property) => property.assign !== undefined).length > 0;
+}
+
+/** A store into a property whose name some kind of handle can be assigned. */
+export function handleStore(statement: Statement): statement is PropertyStore {
+  return (
+    statement.kind === "assignmentStatement" &&
+    statement.target.kind === "propertyAccessExpression" &&
+    assignableName(statement.target.property.name)
+  );
+}
+
 /** A store with `=` or `+=` into a property a message handle can be assigned (V30 §37: its `text`). */
-export function messageStore(
-  statement: Statement,
-): statement is AssignmentStatement & { readonly target: PropertyAccessExpression } {
+export function messageStore(statement: Statement): statement is PropertyStore {
   return (
     statement.kind === "assignmentStatement" &&
     (statement.operator === "=" || statement.operator === "+=") &&
@@ -46,10 +68,19 @@ export function handlesAlone(kinds: readonly string[]): boolean {
   );
 }
 
-/** Whether a value's kinds show it to be text: some kind, and every one text (an `empty` kind is no value). */
-export function shownText(kinds: readonly string[]): boolean {
+/**
+ * A handle kind a store into `name` reaches, where the receiver holds handles that can all be assigned it and nothing
+ * else (`onlyHandles`); else `null`. Kinds that share an assignable property give it one type.
+ */
+export function storedHandle(receiver: readonly Item[], name: string): HandleKind | null {
+  const handles = onlyHandles(receiver);
+  return handles?.every((kind) => isAssignableHandleProperty(kind, name)) ? handles[0]! : null;
+}
+
+/** Whether a value's kinds show it to be of `type`: some kind, and every one known fits it (`empty` is no value). */
+export function shownAs(kinds: readonly ItemTag[], type: HandleValueType): boolean {
   const values = kinds.filter((kind) => kind !== "empty");
-  return values.length > 0 && values.every((kind) => kind === "string");
+  return values.length > 0 && values.every((kind) => kind !== "unknown" && fits(kind, type, true));
 }
 
 const method = (call: CallExpression): PropertyAccessExpression | null =>
@@ -180,9 +211,14 @@ export const HANDLE_POSITIONS: PositionTable<SliceIndex> = {
   returnStatement: { value: takes((node) => [node.value]) },
   gotoStatement: EVERY_STATEMENT_OPERAND,
   callFileStatement: EVERY_STATEMENT_OPERAND,
-  // (a start value or a parameter's default cannot say, V30 §37, and reads no local)
+  // (a start value cannot say, V30 §37, and reads no local)
   globalStatement: NONE,
-  functionDeclaration: NONE,
+  // (a default cannot say either, but may read a global or an earlier parameter that holds a handle)
+  functionDeclaration: {
+    "a parameter's default": takes((node) =>
+      node.parameters.map((parameter) => parameter.defaultValue),
+    ),
+  },
   speakerSetterStatement: NONE,
   hideImageStatement: NONE,
   showCameraStatement: NONE,

@@ -3,7 +3,7 @@ import type { CorePass } from "../answers.js";
 import { joinParts, joinSteps, keepText, keptSteps, type WorkLedger } from "../budget.js";
 import type { Contract } from "../contract.js";
 import { heldAsIs, type FlowSink } from "./contributions.js";
-import { keyOf, writtenAddAllLiteral, type Definition } from "../definitions.js";
+import { keyOf, writtenInsertion, type Definition } from "../definitions.js";
 import { belowSelected, carriedKinds, completes, decides, withoutEmpty } from "../exact-path.js";
 import { marked } from "../indexes/guards.js";
 import { EMPTY, makeItem, mergeItems, REASON, spelledBy, STOPPED, type Item } from "../items.js";
@@ -50,14 +50,20 @@ import {
 } from "./key-ids.js";
 import { contractOfOp } from "./operations.js";
 import { projected } from "./positions.js";
-import { defaultOf, literalNull, termAt, typeKinds, writtenOf } from "./terms.js";
+import { defaultOf, literalNull, parsesDefault, termAt, typeKinds, writtenOf } from "./terms.js";
 import { writtenDefault } from "./written-default.js";
 import { keyDeclaration, rejectedNullDefault } from "../storage/key-index.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import { appliedResult } from "../invocations/environments.js";
 
 interface ValueKindMemos {
-  readonly lands: Map<string, TypeTerm | null>;
+  readonly lands: Map<string, Landing | null>;
+}
+
+/** A written type a value lands in, and whether an `add` or `addAll` brings it there. */
+export interface Landing {
+  readonly term: TypeTerm;
+  readonly added: boolean;
 }
 
 /** Each contract's value kind memos, kept as long as the contract (a pass's). */
@@ -221,7 +227,7 @@ export function* members(
 }
 
 /**
- * How a read of a value at a path is routed (`valueAt`), one classification shared with the objects query
+ * How a read of a value at a path is routed (`valueAt`), one classification shared with the presence query
  * (`objects.ts`), so the two never route a value differently: a speaker's handle, a binding's read, a projection,
  * a call's result, a literal, a choice, a fallback or `get` (its operands' answers composed), any other operation, or
  * none of them (opaque).
@@ -365,7 +371,7 @@ function* valueAt(
     if (ref.length === 0) return yield* contract.contractOfValue(value, flow);
     const { program, guards } = contract.pass;
     program.work.charge("invSteps");
-    // (one classification with the objects query's, `valueRoute`)
+    // (one classification with the presence query's, `valueRoute`)
     const route = valueRoute(program, value);
     if (route === "speaker") return [unknownItem(REASON.opaque)];
     if (route === "binding") {
@@ -873,8 +879,8 @@ function storedTerm(term: TypeTerm | null): TypeTerm | null {
 /**
  * A load's or `fromJson`'s expected type, possible: its written type (`typedCallWritten`); at a property its default
  * lacks, where its reader fills the default's and keeps the others (an untyped load, or below a written `object`), data
- * that may be absent; an untyped load's at one below a collection, its default's kinds beside `missing`; `null` without
- * one.
+ * that may be absent; an untyped load's at one below a collection, its default's kinds, beside `missing` where the
+ * reader does not supply it (`suppliesElements`); `null` without one.
  */
 export function* expectedOf(
   contract: Contract,
@@ -897,26 +903,42 @@ export function* expectedOf(
       kinds.every((item) => item.tag === "unknown" && item.reasons === REASON.missing)
     )
       return [unknownItem(REASON.external | REASON.missing), ...emptyAt(rest)];
-    // (a stored value's reader keeps an element of a collection that fits as it is, `matchesValueType`, so it may lack
-    // a property the default's element has; the root object and the objects nested in it take it from the default, and
-    // JSON's reader every level)
+    // (the root object, the objects nested in it and, for JSON's reader, every level take a missing property from the
+    // default)
     if (rest.includes("element") && rest.at(-1) !== "element") {
       if (staged !== null) flow!.attach(staged);
+      if (rest.at(-1) !== "#" && (yield* suppliesElements(contract, c.fallback, null, rest)))
+        return named;
       return [...named, unknownItem(REASON.missing)];
     }
   }
   if (written === null) return null;
   const term = termAt(written, rest);
   const fallback = c.kind === "load" ? (c.fallback ?? undefined) : defaultOf(c);
-  const taken = readerDefault(c, written, rest);
+  let taken = readerDefault(c, written, rest);
+  if (
+    taken === undefined &&
+    c.kind === "load" &&
+    fallback !== undefined &&
+    belowObject(written, rest)
+  ) {
+    if (
+      rest.at(-1) !== "element" &&
+      rest.at(-1) !== "#" &&
+      !(yield* suppliesElements(contract, fallback, written, rest))
+    )
+      return [unknownItem(REASON.external | REASON.missing), ...emptyAt(rest)];
+    taken = fallback;
+  }
   // long-comment -- when the reader's defaults make a property under a written `object` present, and when a missing one owes a check (V30 §13)
   // V30 §13 (JSON): below a written `object` the value keeps every key, and has each one its default names, of the
   // default's type, where its reader takes a missing or misfitting key from the default: JSON's at every level, a
-  // stored value's in its root object and the objects nested in it, never in an element of a collection, which a stored
-  // value keeps as it is when it fits (`matchesValueType`). There the default answers. `#`, the presence rule's
-  // property no literal lists (`unlistedObject`), keeps the default's answer too: the reader fills each property the
-  // default names, `null` ones included, so only a property the default may lack owes a check, carried by its own
-  // answer: data that may be absent, ADR 0021 1.8
+  // stored value's in its root object and the objects nested in it, and in an element of a collection, outside a dict,
+  // a key every object of the default has (`suppliesElements`). There the default answers, and at the element itself,
+  // which the reader checks by the default's type. `#`, the presence rule's property no literal lists
+  // (`unlistedObject`), keeps the default's answer too: the reader fills each property the default names, `null` ones
+  // included, so only a property the default may lack owes a check, carried by its own answer: data that may be
+  // absent, ADR 0021 1.8
   if (taken !== undefined) {
     const staged = flow?.child() ?? null;
     // (#6001: the written type's reader takes no passed-on `null` as eligible, design report 2 clause 2)
@@ -947,6 +969,33 @@ export function* expectedOf(
     ...(nullDefault ? [makeItem("null", null, { cert: "pos" })] : []),
     ...emptyAt(rest),
   ];
+}
+
+/**
+ * Whether a load's reader supplies the property `rest` ends in to every stored element that lacks it (V30 §25): every
+ * object the default can give there is proved to have it (`presenceOf`), and neither the written type nor the default
+ * admits a dict above it (#6033). The plan asks presence alike and applies the dict's exception to each arm of a type by
+ * itself (`Contracts.#answerTask`): this answer may keep a warning its repair makes needless, but drops none that is due.
+ */
+function* suppliesElements(
+  contract: Contract,
+  fallback: PlaceId,
+  written: TypeTerm | null,
+  rest: readonly string[],
+): Work<boolean> {
+  const property = rest.at(-1)!;
+  const above = rest.slice(0, -1);
+  if ((yield* contract.presenceOf(fallback, above, property)) !== "present") return false;
+  for (let length = 0; length < above.length; length += 1) {
+    contract.work.charge("objectSteps");
+    const level = above.slice(0, length);
+    const declared = written === null ? null : termAt(written, level);
+    if (declared !== null && typeKinds(declared).includes("dict")) return false;
+    // #1668: a predicate on the default
+    const kinds = yield* contract.defaultKinds(fallback, level);
+    if (kinds.some((item) => item.tag === "dict")) return false;
+  }
+  return true;
 }
 
 /**
@@ -1004,6 +1053,7 @@ export function* defaultKinds(
       false,
       rejectedNullDefault(contract.pass.program, fallback),
       literalNull(contract.pass.program, fallback),
+      parsesDefault(contract.pass.program, fallback),
     ),
   };
   // #1668: a predicate on the default's settled type: it decides a `null`'s eligibility, never the answer's items
@@ -1070,15 +1120,15 @@ export function* onlyNull(contract: Contract, fallback: PlaceId): Work<readonly 
   };
 }
 
-/** V30 §18: the written type a value lands in at a path, or `null`. Only syntactic ancestors (literals,
+/** V30 §18: where a value lands in a written type at a path, or `null`. Only syntactic ancestors (literals,
  * fallbacks and defaults) are followed, so the explicit stack cannot cycle or cut off a deep nest.
  * A stop leaves only finished answers in `lands`.
  */
-export function landsIn(
+export function landing(
   contract: Contract,
   value: PlaceId,
   path: readonly string[],
-): TypeTerm | null {
+): Landing | null {
   const memos = valueKindMemosOf(contract);
   const { program, definitions } = contract.pass;
   // (each path met is some element steps, then the asked path's other steps, `rest`: a climb from a cell to its
@@ -1099,7 +1149,7 @@ export function landsIn(
   const lookups: Lookup[] = [];
   const open = new Set<string>();
   // (a lookup's answer where it is known; `undefined` where it is entered, to run before the one that asked)
-  const enter = (at: PlaceId, elements: number): TypeTerm | null | undefined => {
+  const enter = (at: PlaceId, elements: number): Landing | null | undefined => {
     const key = joinParts(at, elements, rest);
     if (memos.lands.has(key)) return memos.lands.get(key)!;
     if (open.has(key)) throw new Error(`A landing's lookup met itself at '${key}'.`);
@@ -1119,13 +1169,12 @@ export function landsIn(
       const d = lookup.stores[lookup.next]!;
       lookup.next += 1;
       program.work.charge("checks");
-      const written =
-        d.kind === "whole"
-          ? writtenOf(program.place(d.place).kind)
-          : writtenAddAllLiteral(program, d);
+      const whole = d.kind === "whole";
+      const written = whole ? writtenOf(program.place(d.place).kind) : writtenInsertion(program, d);
       if (written !== null) {
         const elements = Array<string>(lookup.elements).fill("element");
-        found = termAt(written, keptSteps(contract.work, d.path, elements, rest));
+        const term = termAt(written, keptSteps(contract.work, whole ? d.path : [], elements, rest));
+        found = term === null ? null : { term, added: !whole };
       }
       const owner = program.cellOwner.get(d.place);
       if (found === null && owner?.kind === "cell") {

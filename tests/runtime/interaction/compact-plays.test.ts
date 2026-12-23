@@ -67,6 +67,7 @@ test("authored payloads evaluate once in source order before pending state", asy
     [RUN, answer("choice", selected(1))],
     {
       compile: { builtins: ["nextText"] },
+      warnings: ["TSV078", "TSV078"],
       host: () => {
         const calls: string[] = [];
         plays.push(calls);
@@ -137,6 +138,7 @@ test("dynamic interaction UI converts scalars once and selects from a list only 
   for (const source of ["showButton labels\nexit", "let answer = askText labels\nexit"]) {
     const rejected = await played(source, [RUN], {
       compile: { globals: ["labels"] },
+      warnings: ["TSV078"],
       fresh: { globals: { labels: createSerializableList(["a", "b"]) } },
     });
     const start = stateOf(rejected.start);
@@ -212,6 +214,7 @@ test("dynamic interaction UI commits prepared text and serialized RNG only after
     // Nothing asks or draws before the interaction, so the fresh state is the state just before it.
     const trace = await played(scenario.source, [RUN], {
       compile: { globals: Object.keys(scenario.globals) },
+      warnings: Object.keys(scenario.globals).map(() => "TSV078"),
       fresh: { globals: scenario.globals, seed: 1591436852 },
     });
     const before = stateOf(trace.start);
@@ -446,8 +449,8 @@ test("interaction expressions preserve function-argument source order across sus
       "exit",
     ].join("\n"),
     [RUN, answer("text", submitted("answer")), RUN],
-    // The compiler cannot check here yet the types `mark`'s list receives, nor the reads of its elements.
-    { warnings: ["TSV078", "TSV078", "TSV078"] },
+    // The compiler cannot check here yet the reads of the elements of `mark`'s list.
+    { warnings: ["TSV078", "TSV078"] },
   );
   const saidAt = (index: number) => {
     // EVIDENCE: invariant: a trace's events are `projectRecord`'s projected event records.

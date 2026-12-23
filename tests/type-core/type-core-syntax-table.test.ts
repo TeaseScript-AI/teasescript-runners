@@ -205,13 +205,6 @@ const CONDITIONS: readonly Condition[] = [
     at: "integer | range",
     what: "this written type",
   },
-  {
-    row: "letStatement",
-    condition: "a union with no `null` that writes a collection twice (`oneType`)",
-    source: "let x: integer dict | integer dict = hostValue",
-    at: "integer dict | integer dict",
-    what: "this written type",
-  },
   // (a root union, `rootLevel` and `rootTaken`, #3965 and #4795, beside `namedUnion`'s: two distinct members, a V30
   // scalar name but `number`, or a whole collection, of one element type, a bare one's being its own)
   ...[

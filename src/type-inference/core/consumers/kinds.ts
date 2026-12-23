@@ -128,18 +128,6 @@ function inDomainOrder(kinds: Iterable<ItemTag>): ItemTag[] {
   return [...new Set(kinds)].sort((a, b) => rank(a) - rank(b));
 }
 
-/**
- * The scalar literals whose kind is their own, known from the syntax without solving.
- */
-export const LITERALS: ReadonlySet<string> = new Set([
-  "numberLiteral",
-  "booleanLiteral",
-  "nullLiteral",
-  "stringLiteral",
-  "durationLiteral",
-  "regexLiteral",
-]);
-
 /** Whether an item is the unknown a stop leaves where nothing is settled (`STOPPED`'s). */
 export function unsettledItem(item: Item): boolean {
   return item.tag === "unknown" && (item.reasons & REASON.budget) !== 0;

@@ -70,6 +70,8 @@ test("a computed goto of a file goes to the file its script names, also restored
       fresh: FRESH,
       host: choosing(destination),
       record: { answers: 10 },
+      // (its host's `next` at the `goto` and in `script(...)`, V30 §13)
+      warnings: ["TSV078", "TSV078"],
       ...(code === null ? { continued: true as const } : {}),
     });
     assert.equal(played.ending, code === null ? "halted" : "failed", destination);
@@ -465,8 +467,8 @@ test("callFile holds the frame's saved place to its own call: saved at another f
   });
 });
 
-/** The warning of `call-computed/` beside its TSV073: `b.tease`'s host argument to `script(...)` (V30 §§13, 29). */
-const CALL_COMPUTED_WARNINGS = ["TSV078"];
+/** The warnings of `call-computed/` beside its TSV073: its host's values at a `call` and in `script(...)` (V30 §§13, 29). */
+const CALL_COMPUTED_WARNINGS = ["TSV078", "TSV078", "TSV078"];
 
 /**
  * `mode`'s entry at the first picked file transfer of the fixture `name`'s main.tease, on a fresh session's state with

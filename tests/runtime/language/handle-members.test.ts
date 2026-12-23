@@ -179,7 +179,8 @@ test("a value outside a property's domain fails with the domain's text when comp
       assert.deepEqual(diagnostics(`${HANDLES[kind]}\nh.${name} = ${written}`), [
         [contract(kind).code, message, written],
       ]);
-      assert.deepEqual(failure(`${PICK}${HANDLES[kind]}\nh.${name} = pick(${written})`), [
+      // (a drawn value, whose type the compiler knows and not what it is: V30 §13 checks it when the script runs)
+      assert.deepEqual(failure(`${HANDLES[kind]}\nh.${name} = [${written}].random`), [
         contract(kind).code,
         message,
       ]);

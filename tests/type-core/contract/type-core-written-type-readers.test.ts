@@ -46,7 +46,7 @@ interface Written {
 /**
  * The forms the test reads, each text once: every name; each form of one type around every name; a union of one
  * representative of each form with one of each form, in both positions; a union of three names; each form of one type
- * around each of those; and every union of two names.
+ * around each of those; every union of two names; and each collection a union repeats, beside `null` and another type too.
  */
 function writtenTypes(): string[] {
   let next = 0;
@@ -78,7 +78,16 @@ function writtenTypes(): string[] {
   }));
   const trees = [...names, ...around(names), ...unions, ...three];
   const pairs = NAMES.flatMap((left) => NAMES.map((right) => writeUnion([left, right])));
-  return [...new Set([...trees, ...around(trees)].map(({ text }) => text).concat(pairs))];
+  const repeated = ["integer[]", "integer set", "integer dict", "list", "set", "dict"].flatMap(
+    (type) => [
+      `${type} | ${type}`,
+      `${type} | ${type}?`,
+      `${type}? | ${type}`,
+      `${type} | (${type} | ${type})?`,
+      `${type} | string | ${type}`,
+    ],
+  );
+  return [...new Set([...trees, ...around(trees)].map(({ text }) => text).concat(pairs, repeated))];
 }
 
 /** The annotation the parser reads from `let x: TEXT = null`, or the parser's first diagnostic. */
@@ -108,6 +117,7 @@ function unwritten(term: TypeTerm): string | null {
     case "object":
       return term.properties === null ? null : "an object with properties";
     case "union":
+      if (term.members.length === 0) return "an empty union";
       return term.members.map(unwritten).find((part) => part !== null) ?? null;
     case "never":
     case "restricted":
@@ -140,8 +150,9 @@ function readings(annotation: TypeAnnotation): {
 
 /**
  * Where two readers read `text` apart, named as the pair: the static types against the term as a check takes it
- * (`writtenTermType`), and the ordered tags against the term's own tags (`typeTags`). The union the static types join
- * is shared by both sides, so each member's own static type must also still fit the whole.
+ * (`writtenTermType`), and the ordered tags against the term's own tags (`typeTags`), each kind once, as the tags' one
+ * reader keeps them (`spelledBy`). The union the static types join is shared by both sides, so each member's own static
+ * type must also still fit the whole.
  */
 function disagreements(text: string, annotation: TypeAnnotation): string[] {
   const said = (value: unknown): string =>
@@ -156,8 +167,8 @@ function disagreements(text: string, annotation: TypeAnnotation): string[] {
     found.push(
       `${text}: the cached static types and the collector's terms read it apart: ${said(types)}, ${said(asType)}`,
     );
-  const termTags = typeTags(terms);
-  if (!isDeepStrictEqual(tags, termTags))
+  const termTags = [...new Set(typeTags(terms))];
+  if (!isDeepStrictEqual(typeof tags === "string" ? tags : [...new Set(tags)], termTags))
     found.push(
       `${text}: the ordered tags and the collector's terms read it apart: ${said(tags)}, ${said(termTags)}`,
     );

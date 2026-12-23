@@ -23,6 +23,7 @@ import {
   OPAQUE_MEMBER,
   operatorOf,
   passedDefault,
+  personFieldItems,
   plusElements,
   propertyOnly,
   REFERENCE,
@@ -146,7 +147,7 @@ import type { Proof, ProofDemand, Proven, Work } from "./solver.js";
 import { Retained } from "./retained/retained.js";
 import { appliedResult, NOT_APPLIED } from "./invocations/environments.js";
 import { rejectedNullDefault } from "./storage/key-index.js";
-import { literalNull } from "./contract/terms.js";
+import { literalNull, parsesDefault } from "./contract/terms.js";
 
 /*
  * The value side of the coarse core: a read of a key at a node takes, in this order, the host or reference answer, the
@@ -2401,6 +2402,7 @@ export class Values {
         true,
         rejectedNullDefault(this.pass.program, fallback),
         literalNull(this.pass.program, fallback),
+        parsesDefault(this.pass.program, fallback),
       ),
     };
     return yield* passedDefault(items, rest, (at) =>
@@ -2458,6 +2460,8 @@ export class Values {
     )
       return [OPAQUE_MEMBER];
     if (family === "interpolation") return rest.length === 0 ? [makeItem("string")] : [];
+    const person = family === "speakerField" ? personFieldItems(name, rest) : null;
+    if (person !== null) return person;
     // a tag query's list of its matches, which may hold none (V30 §41); nothing below its element
     const listed = family === "tagQuery" ? tagQueryElement(name) : undefined;
     if (listed !== undefined)

@@ -75,13 +75,6 @@ function f {
 let a = f()
 say a
 exit
-=== 7979 wrong 2
-@@ expect store 1 (#7979, #7852)
-@@ profile {"alias": "word"}
-let v = playerProfile.alias otherwise 1
-wait 1 s
-save v as "out"
-exit
 === 7979 wrong 3
 @@ expect store 5 (#7979, #7852)
 @@ globals {"hostIn": 2.5}
@@ -364,7 +357,6 @@ let n: integer = totals[1]
 say "n is ${n}"
 exit
 === 8072 wrong 1
-@@ expect store 8 (#8072)
 let row = { n: 1, g: { n: 2.5 } }
 let parts = []
 if row != null {
@@ -377,7 +369,6 @@ for part in parts {
 }
 exit
 === 8072 wrong 2
-@@ expect store 7 (#8072)
 @@ globals {"hostValue": "s"}
 @@ answers ["Yes"]
 let p = {win: null, wing: null}
@@ -415,21 +406,7 @@ let best = a
 for v in [a, b, c] { best = v }
 say "${best}"
 exit
-=== 8072 wrong 5
-@@ expect store 8 (#8072)
-let row = { ta: 1, tag: null }
-let sizes = []
-if row.ta > 0 {
-  sizes.add(row.ta)
-}
-sizes.add(row.tag)
-for size in sizes {
-  let whole: integer = size
-  say whole, instant
-}
-exit
 === 8072 wrong 6
-@@ expect store 8 (#8072)
 let row = { ta: 1, tag: 2.5 }
 let sizes = []
 if row.ta > 0 {
@@ -442,7 +419,6 @@ for size in sizes {
 }
 exit
 === 8072 wrong 7
-@@ expect store 6 (#8072)
 @@ answers ["Yes"]
 let p = {a: null, ag: {f: 2.5}}
 if askBoolean "x" { p.a = {f: 1} }

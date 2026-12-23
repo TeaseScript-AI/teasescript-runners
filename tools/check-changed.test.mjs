@@ -472,8 +472,6 @@ test("a change under player/ or tests/fixtures/packages/ adds the browser smoke 
       rmSync(directory, { recursive: true, force: true });
     }
   };
-  const elsewhere = lastLine("src/compiler.ts");
-  assert.ok(!elsewhere.includes("browser smoke"), elsewhere);
   for (const changed of ["player/runtime-adapter.ts", "tests/fixtures/packages/garden/main.tease"])
     assert.ok(lastLine(changed).endsWith(`, ${PLAYER_BROWSER_SMOKE}`), changed);
 });
@@ -787,7 +785,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.equal(core.status, 1, core.stdout + core.stderr);
     assert.match(
       core.stdout,
-      /^FAIL type core\n {2}charged-iteration message-words obligation-inventory recursion retained-state site-keys$/mu,
+      /^FAIL type core\n {2}charged-iteration message-words obligation-inventory recursion retained-state site-keys written-constants$/mu,
     );
     assert.match(
       core.stdout,

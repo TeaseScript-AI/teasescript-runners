@@ -155,7 +155,10 @@ const ROWS: readonly (readonly [name: string, files: Files, expected: Expected])
   [
     "an outside pacing",
     main('let line = say "A", hostValue'),
-    { warnings: QUIET, run: { events: [], end: { fails: "TSR050", at: 'say "A", hostValue' } } },
+    {
+      warnings: [["TSV078", "hostValue"]],
+      run: { events: [], end: { fails: "TSR050", at: 'say "A", hostValue' } },
+    },
   ],
   [
     "an outside colour",

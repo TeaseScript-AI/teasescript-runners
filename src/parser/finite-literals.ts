@@ -6,18 +6,6 @@ import { syntaxNodes } from "./syntax-nodes.js";
 
 type AmountLiteral = NumberLiteral | DurationLiteral;
 
-/**
- * How much one unit counts in its own part: milliseconds for exact units, days or months for calendar units. An exact
- * `d` or `w` counts days here too: one too long in milliseconds alone passes, and the plan's validation refuses it.
- */
-const UNIT_MILLISECONDS: ReadonlyMap<string, number> = new Map([
-  ...Object.entries(DURATION_UNIT_MILLISECONDS),
-  ...Object.entries(CALENDAR_UNIT_FACTS).map(([unit, { count }]): [string, number] => [
-    unit,
-    count,
-  ]),
-]);
-
 const MESSAGES: Readonly<Record<AmountLiteral["kind"], string>> = {
   numberLiteral: "Numeric literal must evaluate to a finite number.",
   durationLiteral:
@@ -33,10 +21,11 @@ export function amountLiteral<T extends AmountLiteral>(parser: Parser, literal: 
 function finite(literal: AmountLiteral): boolean {
   if (literal.kind === "numberLiteral") return Number.isFinite(literal.value);
   const { value } = literal.amount;
+  const count = literal.calendar
+    ? CALENDAR_UNIT_FACTS[literal.unit].count
+    : DURATION_UNIT_MILLISECONDS[literal.unit];
   // (an amount that is not finite itself is the number literal's error)
-  return (
-    !Number.isFinite(value) || Number.isFinite(value * (UNIT_MILLISECONDS.get(literal.unit) ?? 1))
-  );
+  return !Number.isFinite(value) || Number.isFinite(value * count);
 }
 
 /**

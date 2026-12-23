@@ -160,6 +160,7 @@ function inside(output: RegionalOutput | null, length: number): readonly string[
       ["fallbackChecks", [...core.fallbackChecks]],
       ["expected", [...core.expected]],
       ["partChecks", [...core.partChecks]],
+      ["constantWrites", [...(core.constantWrites ?? [])]],
     ] as const)
       for (const [node, payload] of pairs)
         if (node.span.start.offset < length)

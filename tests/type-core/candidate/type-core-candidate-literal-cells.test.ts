@@ -335,6 +335,14 @@ const ORDER_ROWS: readonly Row[] = [
     [[host(2), ["later", "1"]]],
   ),
   row(
+    "a call's cell before a later call: its check runs before that call does anything (V30 §5)",
+    `function give { | return hostValue | } | ${LATER}let xs: integer[] = [give(), later()] | say xs[0], instant`,
+    [
+      [host(1), ["later", "1"]],
+      [host("x"), ["TSR058@give()"]],
+    ],
+  ),
+  row(
     "a `+` over the cell's own value, before a store's check",
     "let n: integer = [1, hostValue][1] + 1 | say n, instant",
     [
@@ -763,9 +771,9 @@ const slots = (a: SerializableRuntimeValue, b: SerializableRuntimeValue): Global
 });
 
 /**
- * A literal `let` other code writes (#6363, V30 §12): its writes' literals decide its type, and each occurrence of
- * outside data a write brings, alone or in a record copy, stops on a misfit where its path is decided; a write or value
- * outside that set, a source read elsewhere, or a written declaration, keeps the base's answer.
+ * A literal `let` other code writes (#6363, V30 §12): its writes' literals and written numbers decide its type, and each
+ * occurrence of outside data a write brings, alone or in a record copy, stops on a misfit where its path is decided; a
+ * write or value outside that set, a source read elsewhere, or a written declaration, keeps the base's answer.
  */
 const PLACE_ROWS: readonly Row[] = [
   row(
@@ -789,6 +797,31 @@ const PLACE_ROWS: readonly Row[] = [
         [slot(2.5), ["stored"]],
         [slot(null), [READ]],
       ],
+    ),
+  ),
+  ...["-7", "-(3 + 4)", "7 * 2"].map((beside) =>
+    row(
+      `a number written through signs and arithmetic decides as its literal does: ${beside}`,
+      `${NPOOL} | let out = [${beside}, pool["slot"]] | out.reverse() | ${SAVED}say "stored", instant`,
+      [
+        [slot(3), ["stored"]],
+        [slot(2.5), [READ]],
+        [slot("x"), [READ]],
+      ],
+    ),
+  ),
+  ...[
+    ["beside it", "id(2.5)", 'let out = [-7, id(3), pool["slot"]]'],
+    [
+      "in a copied record",
+      "id({n: 2.5, m: 2.5})",
+      'let r = id({n: pool["slot"], m: -7}) | let out = [{n: 1, m: 2}, r]',
+    ],
+  ].map(([where, other, start]) =>
+    row(
+      `another call may widen the place of a signed number with an identity call ${where} (V30 §11)`,
+      `function id(x) { | return x | } | let wide = ${other} | ${NPOOL} | ${start} | out.reverse() | ${SAVED}say "stored", instant`,
+      [[slot(2.5), ["stored"]]],
     ),
   ),
   row(

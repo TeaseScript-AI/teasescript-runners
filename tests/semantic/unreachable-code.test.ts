@@ -171,6 +171,14 @@ test("the endings follow which code can run", () => {
       codes(source).some((code) => code.endsWith(" TSV053")),
       source,
     );
+  // A goto in a function leads past the end of the file only once code that can run calls the function.
+  for (const body of ["goto l", "timer async 1 s { goto l }"]) {
+    const draft = (start: string) =>
+      codes(`function f { ${body} }\n${start}\nwait 2 s\nexit\nlabel l\nsay "x"`);
+    assert.deepEqual(draft(""), ["6 TSV065"], body);
+    assert.deepEqual(draft("if false { f() }"), ["2 TSV065", "6 TSV065"], body);
+    assert.ok(draft("f()").includes("6 TSV052"), body);
+  }
   // Across files: a file that a transfer enters can run, and one that nothing enters never runs but still says how it
   // ends.
   assert.deepEqual(

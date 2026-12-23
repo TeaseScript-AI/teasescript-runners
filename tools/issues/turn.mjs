@@ -169,7 +169,7 @@ export function releaseTurn(env, name) {
 }
 
 /** The turn's line as `turn.sh` prints it first, and its holder; throws when it cannot be read. */
-function turnOf(env) {
+export function turnOf(env) {
   const script = turnScript(env);
   const shown = spawnSync(script, [], { encoding: "utf8", env });
   const line = shown.stdout?.split("\n")[0] ?? "";

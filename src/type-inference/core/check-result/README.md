@@ -12,7 +12,8 @@ Governed by:
   checked when the script runs, with a warning). The core answers an untyped parameter from all its calls together, not
   per call, but for a store judged per call (`per-call-stores.ts`, accepted record r4-466 "A store per call"); that
   limit is why a check into an untyped function place declines the program (R1), but a return in a
-  function whose parameters all have a written type, which takes its result's scalar check as a variable's (r4-504).
+  function whose parameters all have a written type, which takes its result's scalar check as a variable's (r4-504),
+  and returns that disagree whatever a call passes, V30 §17's error (r4-556).
 
 - `slice-index.ts`: the slice's statements, expressions and spans by site, a store's declaration (`DECLARED`), and the
   refusal of a construct outside the slice.
@@ -31,10 +32,13 @@ Governed by:
 - `call-shapes.ts`: the errors of a built-in call in a shape V30 calls wrong, from its syntax alone by the rules the
   runtime shares, which the route gives ahead of its screen (#5697).
 - `settled-receivers.ts`: the receivers whose items settle their element when the script runs: whether their adds
-  publish an `AddCheckPlan` together, and the warning of each add that runs, but a receiver's only add in its `let`'s
-  run (#3706, V30 §11; #6090).
+  publish an `AddCheckPlan` together, and the warning of each add whose comparison can fail (#3706, V30 §11).
+- `settled-comparisons.ts`: which adds of such a receiver can fail their comparison: one another add, itself or its own
+  batch may precede with an item of another kind at a path both hold (#6090).
 - `null-reads.ts`: the property reads of a possible `null` the route gives ADR 0021 rule 1.9's error at, not its
   refusal (#4579).
+- `constant-writes.ts`: the writes through a constant into its data (V30 §12, TSV004): an error, or a warning and the
+  plan's `constantWrite` where the value may be a speaker or a handle. Their errors are told in place of a refusal.
 - `observations.ts`: whether every use of a written union through untyped parameters and returned selections
   only observes it (r4-512).
 - `otherwise.ts`: whether an `otherwise`'s fallback can run (TSV062).

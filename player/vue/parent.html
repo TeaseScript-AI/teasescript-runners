@@ -188,6 +188,11 @@
         -webkit-user-select: none;
         user-select: none;
       }
+      /* As in the Playroom (player/vue/src/style.css): what a mouse can press shows a hand (#8400). */
+      .hallway button,
+      .hallway summary {
+        cursor: pointer;
+      }
       /* The one primary action, in the hallway's accent. */
       .hallway button.primary {
         border-color: transparent;
@@ -279,7 +284,6 @@
         align-items: center;
         gap: 0.5rem;
         list-style: none;
-        cursor: pointer;
         font-weight: 600;
       }
       /* A disclosure's mark, as the Playroom's own Technical details have one: it turns as the details open. */

@@ -98,10 +98,6 @@ const OUTSIDE = new Map([
   ["budget.ts", "the work ledger: compared by identity (`IDENTITY_CLASSES`)"],
   ["items.ts", "the ingress graph: compared by identity (`IDENTITY_CLASSES`)"],
   [
-    "contract/objects.ts",
-    "what a query gathers (`Gathered`) becomes its proof, which the solver holds; its collections' shapes are closed by its own language (tools/oxlint/type-core/objects-language.mjs)",
-  ],
-  [
     "contract/contributions.ts",
     "a run's flow (`FlowSink`) is the solver's record of the run, published with its answer",
   ],

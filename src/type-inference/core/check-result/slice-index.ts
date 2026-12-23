@@ -27,7 +27,6 @@ import type {
   CallArgument,
   FunctionDeclaration,
   FunctionParameter,
-  ForStatement,
   TypeAnnotation,
   GlobalStatement,
   StringLiteral,
@@ -249,8 +248,7 @@ export class SliceIndex {
    */
   readonly otherAdds: CallExpression[] = [];
   readonly loads: LoadExpression[] = [];
-  /** The slice's `for` loops and its assignments, in source order. */
-  readonly loops: ForStatement[] = [];
+  /** The slice's assignments, in source order. */
   readonly assignments: AssignmentStatement[] = [];
   /** The values `say` shows. */
   readonly shown: Expression[] = [];
@@ -673,7 +671,6 @@ export class SliceIndex {
           pending.push({ expression: statement.value, store: statement });
         break;
       case "forStatement":
-        this.loops.push(statement);
         this.#iterables.add(statement.iterable);
         statements(statement.body.statements);
         pending.push({ expression: statement.iterable, store: null });

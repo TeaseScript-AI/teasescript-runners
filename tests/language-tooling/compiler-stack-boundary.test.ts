@@ -218,13 +218,17 @@ test("type checking follows long function, default, and property chains, wide li
 
 test("compiler containment recognizes native stack failures without relying on a failure depth", () => {
   const source = "let value = 1";
+  // Firefox's own class, which Node lacks.
+  class InternalError extends Error {}
   for (const error of [
     new RangeError("Maximum call stack size exceeded"),
     new RangeError("Stack overflow"),
     new SyntaxError("Invalid regular expression: /[.eE]/u: Stack overflow"),
+    new InternalError("too much recursion"),
   ]) {
     const original = RegExp.prototype.test;
     let result;
+    Object.assign(globalThis, { InternalError });
     RegExp.prototype.test = () => {
       throw error;
     };
@@ -232,6 +236,7 @@ test("compiler containment recognizes native stack failures without relying on a
       result = compileSource(source);
     } finally {
       RegExp.prototype.test = original;
+      Reflect.deleteProperty(globalThis, "InternalError");
     }
     assert.equal(result.plan, null);
     assert.deepEqual(result.program.statements, []);

@@ -26,11 +26,7 @@ import {
   variableAccess,
 } from "./instruction-parts.js";
 
-/**
- * A prepared reference: its root's call, then one call per step of its path in source order, an index step's key
- * between its receiver's place and the step, the walk again after a key that may change a value; the path's last call
- * ends it (`referencePath`). A deferred first step's key comes before the root's call, without either place or walk.
- */
+/** A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. */
 export function referenceCode(
   generation: Generation,
   instruction: Extract<Instruction, { kind: "prepareReference" }>,
@@ -50,27 +46,16 @@ export function referenceCode(
   );
   const handle = temporarySlot(generation, destinationTemporary, index);
   const lines: string[] = [];
-  let value = "";
-  if (path.value !== null) {
-    const code = fileExpression(generation, path.value, index, depth);
-    for (const statement of code.statements) lines.push(statement);
-    value = code.value;
-  }
-  const rooted = path.rooted === undefined ? [] : [path.rooted(handle)];
-  if (!path.deferred) lines.push(`${path.root(handle, value)};`, ...rooted);
-  for (const [at, step] of path.steps.entries()) {
-    if (step.receiver !== null) lines.push(`${step.receiver(handle)};`);
-    let key = "";
-    if (step.key !== null) {
-      if (at === 0 && path.deferred) lines.push(...(path.before ?? []));
-      const code = fileExpression(generation, step.key, index, depth);
-      for (const statement of code.statements) lines.push(statement);
-      key = code.value;
+  let operand = "";
+  for (const part of path) {
+    if (part.kind === "code") {
+      lines.push(...part.statements(handle, operand));
+      operand = "";
+      continue;
     }
-    // A deferred root is walked again once its first step's key is complete (`ReferencePath.deferred`).
-    if (at === 0 && path.deferred) lines.push(`${path.root(handle, value)};`, ...rooted);
-    if (step.again !== null) lines.push(`${step.again(handle)};`);
-    lines.push(`${step.call(handle, key)};`);
+    const code = fileExpression(generation, part.expression, index, depth);
+    for (const statement of code.statements) lines.push(statement);
+    operand = code.value;
   }
   if (keep) {
     // Read here, at the reference's preparation and before the right side, failing there (V30 §5); the handle becomes
@@ -179,11 +164,13 @@ export function targetCode(
   const value = fileExpression(generation, instruction.value, index, depth, 0, appends);
   for (const statement of value.statements) lines.push(statement);
   const valuePlace = () => generation.table.place(index, instruction.value.span);
+  const guard =
+    instruction.constantWrite === undefined ? {} : { constantWrite: instruction.constantWrite };
   const store = [
     ...valueChecks(generation, instruction, index, value.value),
     target.kind === "property"
-      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true }, place, handle, value.value)};`
-      : `${entryCode(generation.pool, "storeIndex", { index: facts!, object }, place, handle, key!, value.value)};`,
+      ? `${entryCode(generation.pool, "storeProperty", { property: target.name, object, requireExisting: instruction.requireExisting === true, ...guard }, place, handle, value.value)};`
+      : `${entryCode(generation.pool, "storeIndex", { index: facts!, object, ...guard }, place, handle, key!, value.value)};`,
   ];
   const { join } = value;
   if (join === undefined || !appends) lines.push(...store);
@@ -550,8 +537,10 @@ function joinsInPlace(
   instruction: Extract<Instruction, { kind: "assign" }>,
   live = false,
 ): boolean {
-  const { value, target, typeCheck, partChecks } = instruction;
+  const { value, target, typeCheck, partChecks, constantWrite } = instruction;
   if (value.kind !== "binary" || value.operator !== "+") return false;
+  // (a store the run may stop goes through the store's own entry, which stops it)
+  if (constantWrite !== undefined) return false;
   if ((typeCheck !== undefined && typeCheck.type.kind !== "list") || partChecks !== undefined)
     return false;
   const left = value.left;

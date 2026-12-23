@@ -22,6 +22,7 @@ import {
   visible,
   waitFor,
 } from "../driver.mjs";
+import { assertHands } from "../pointer-shapes.mjs";
 
 const WIDTHS = [
   [1440, 900],
@@ -289,6 +290,7 @@ export async function debugRoomScenario(cdp, origin, profile) {
       `[...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes('inside'))`,
     );
     await openSettings(cdp);
+    await assertHands(cdp, "the room under Settings", "label");
     await physicalClick(cdp, '[data-player-setting="debug-menu"]');
     await waitFor(
       cdp,

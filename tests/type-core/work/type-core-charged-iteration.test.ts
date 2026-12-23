@@ -7,7 +7,6 @@ import {
   concatenated,
   copied,
   each,
-  indexed,
   joined,
   mapped,
   sliced,
@@ -36,7 +35,6 @@ test("each charged helper charges every item it takes, a repeated one too, and n
     ["each", (work) => [...each(work, C, [3, 1, 2])], [3, 1, 2], 3],
     ["each, repeated items", (work) => [...each(work, C, [3, 3, 3])], [3, 3, 3], 3],
     ["copied", (work) => copied(work, C, [3, 1, 2]), [3, 1, 2], 3],
-    ["indexed", (work) => [...indexed(work, C, [3, 1, 2])], [3, 1, 2], 3],
     ["sliced", (work) => sliced(work, C, [3, 1, 2], 1), [1, 2], 2],
     ["concatenated", (work) => concatenated(work, C, [[3, 1], [2]]), [3, 1, 2], 5],
     ["joined", (work) => joined(work, C, ["a", "b", "c"], "."), "a.b.c", 3],
@@ -75,13 +73,6 @@ test("a charge that stops the analysis stops each helper's body, read, copy, joi
       });
     return items;
   };
-  const positions = {
-    length: 2,
-    at: (): string => {
-      effects += 1;
-      return "a";
-    },
-  };
   const counted = (item: number): number => {
     effects += 1;
     return item;
@@ -93,7 +84,6 @@ test("a charge that stops the analysis stops each helper's body, read, copy, joi
         for (const item of each(stopped(), C, [1, 2, 3])) counted(item);
       },
     ],
-    ["indexed", () => [...indexed(stopped(), C, positions)]],
     ["some", () => some(stopped(), C, [1, 2], (item) => counted(item) < 0)],
     ["mapped", () => mapped(stopped(), C, [1, 2], counted)],
     ["sliced", () => sliced(stopped(), C, observed(), 0)],

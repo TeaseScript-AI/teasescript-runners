@@ -138,10 +138,11 @@ test("a button block's list takes its element from its own run's items, so a cli
     "exit",
   ].join("\n");
   // V30 §§11, 12: each run's list settles `field` on its first item; the second button's `true` then `"two"` differ.
+  // Only the second add can meet an earlier item of another kind, so it alone warns (#6090).
   const result = await playContinued(source, {
     press: clicking([1, 2]),
     ending: "failed",
-    warnings: ["TSV078", "TSV078"],
+    warnings: ["TSV078"],
   });
   assert.deepEqual(said(result.events), ["2"]);
   const failure = result.session.view().failure;

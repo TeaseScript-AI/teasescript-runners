@@ -146,10 +146,10 @@ test("a reference saved in one session starts its file in the next", () => {
   const saved = writer.session.inspectState().state.scriptStorage;
   assert.deepEqual(saved, [{ key: "next", value: { kind: "script", path: "room.tease" } }]);
   const reader = 'let next = load "ne" + "xt", default: null\ngoto (next)';
-  assert.deepEqual(said(project(reader, { "room.tease": room }), { scriptStorage: saved }), [
-    "room",
-    "exit",
-  ]);
+  assert.deepEqual(
+    said(project(reader, { "room.tease": room }), { scriptStorage: saved, warnings: ["TSV078"] }),
+    ["room", "exit"],
+  );
   // A reference saved with a label names no place a file starts at now, so it is not read as one.
   assert.equal(
     validateScriptStorageEntries(
@@ -161,7 +161,7 @@ test("a reference saved in one session starts its file in the next", () => {
   // A function called before its file's let runs.
   const early = project("function show { say level }\nshow()\nlet level = 1\nexit");
   assert.deepEqual(said(early, { ending: "failed" }), [
-    "failure TSR070: 'level' has no value yet: its 'let level' has not run. Give level a value before it is used.",
+    "failure TSR070: 'level' has no value yet: its declaration has not run. Give level a value before it is used.",
   ]);
 });
 
@@ -193,7 +193,7 @@ test("a computed target that names no file, or a file that runs nothing, fails w
   assert.deepEqual(
     said(project('let next = load "ne" + "xt", default: null\ngoto (next)', others), {
       ending: "failed",
-      warnings: ["TSV074"],
+      warnings: ["TSV078", "TSV074"],
     }),
     [
       "failure TSR058: goto needs a script reference here, made with script(...), but this is null.",
@@ -270,7 +270,7 @@ test("a script(...) with literal text is checked like a file target, and a compu
   assert.deepEqual(check('let next = script("/rooms/hall.tease")\nexit'), [
     [
       "TSV057",
-      "'/rooms/hall.tease' is not a package file path: the path has an empty folder name. Separate folders with a single '/'.",
+      "'/rooms/hall.tease' is not a package file path: the path has an empty folder name. Separate folders with a single '/'. Did you mean the file 'rooms/hall.tease'?",
     ],
   ]);
   assert.deepEqual(check('let next = script("rooms/*.tease")\nexit'), [

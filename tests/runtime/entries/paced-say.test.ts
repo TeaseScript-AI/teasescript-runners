@@ -148,6 +148,7 @@ test("a say paced by a duration, by a zero one, and an instant say match today's
     pacing: HOST_PACING,
     hostValue: wholeDuration(0),
     requests: false,
+    warnings: ["TSV078"],
   });
   assert.equal(zero.ending, "halted");
   const instant = await compared('say "first", instant\nexit', { requests: false });
@@ -168,6 +169,7 @@ test("a pacing value that is no duration fails as today's does, a draw of the te
         pacing: HOST_PACING,
         hostValue: "three",
         requests: true,
+        warnings: ["TSV078"],
       },
     );
     assert.equal(verdict.ending, "failed");
@@ -302,6 +304,7 @@ test("a pacing value that draws before it fails, and a zero one after a drawing 
     pacing: HOST_PACING,
     hostValue: wholeDuration(0),
     requests: false,
+    warnings: ["TSV078"],
   });
   assert.equal(zero.ending, "halted");
 });

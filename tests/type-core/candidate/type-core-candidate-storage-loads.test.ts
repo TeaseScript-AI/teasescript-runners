@@ -239,7 +239,11 @@ test("6.2 with V30 §13: a load whose default converts outside data reads the co
       assert.equal(plan, null);
       assert.deepEqual(
         diagnostics.map((d) => [d.code, d.severity, d.span.start.line]),
-        [["TSV041", "error", 1]],
+        // (the outside default, checked where the conversion takes it, V30 §13)
+        [
+          ["TSV078", "warning", 0],
+          ["TSV041", "error", 1],
+        ],
       );
     });
 });

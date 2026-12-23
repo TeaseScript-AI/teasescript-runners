@@ -839,6 +839,7 @@ const TYPE_CORE_READS = {
   "retained-state": (path) =>
     path.startsWith("src/type-inference/") || path.startsWith("tests/helpers/"),
   "site-keys": (path) => path.startsWith("tests/helpers/") || path.startsWith("tests/families/"),
+  "written-constants": (path) => path.startsWith("src/"),
 };
 /**
  * The lint's own cross-file rules `--quick` leaves to the full run: the comment forecasts' over the repository took 57 s
@@ -1019,7 +1020,8 @@ function suitesLeft(touched, rest) {
           {
             name: "held tests the change frees",
             detail:
-              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job",
+              "an entry left in the held lists for one fails; push the commit first, and start it on the LXC, not in a job; " +
+              "--matching REGEX answers sooner, for the held files a pattern of the changed forms matches",
             command:
               'node tools/test-runner/main-listing.mjs compare --commit "$(git rev-parse HEAD)"',
           },

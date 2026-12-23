@@ -79,6 +79,8 @@ test("only the overflowing step is reported, once", () => {
   // (the step's TSV050 and the count's own TSV011 at one span, in either order)
   assert.deepEqual(diagnostics("repeat 1e308 * 10 { }").sort(), ["TSV011 1:8", "TSV050 1:8"]);
   assert.deepEqual(diagnostics("say 1e308 + 1e308 - 1e308"), ["TSV050 1:5"]);
+  // (no operator takes a calendar duration over an exact one: its own warning gives way to the step's error)
+  assert.deepEqual(diagnostics("say min(1 calendar day, 2 calendar days) / 0 s"), ["TSV050 1:5"]);
   assert.deepEqual(diagnostics("say 1e308 * 10\nsay 1 / 0"), ["TSV050 1:5", "TSV050 2:5"]);
 });
 
@@ -182,12 +184,8 @@ test("a timer's later rounds that scene time cannot reach are a compile error th
 test("at the last scene time, a positive wait, timer, timeout, or timer round fails with advice that can work", () => {
   const last = Number.MAX_SAFE_INTEGER;
   // Runs until the script stops, letting scene time reach each wait's deadline.
-  const failure = (
-    source: string,
-    initialSessionTimeMs = last,
-    warnings: readonly string[] = [],
-  ) => {
-    const plan = compileValidPlan(source, {}, warnings);
+  const failure = (source: string, initialSessionTimeMs = last) => {
+    const plan = compileValidPlan(source);
     const { session } = firstStop(plan, { initialSessionTimeMs });
     while (session.view().status === "waiting" && session.view().foregroundAction !== null) {
       session.observeTime(last);
@@ -197,7 +195,7 @@ test("at the last scene time, a positive wait, timer, timeout, or timer round fa
   };
   const round =
     "Scene time has reached its limit, so this timer cannot continue. Stop it, or set its remaining time to 0 s.";
-  for (const [source, code, message, initialSessionTimeMs, warnings] of [
+  for (const [source, code, message, initialSessionTimeMs] of [
     [
       "wait 1 s\nexit",
       "TSR050",
@@ -239,7 +237,6 @@ test("at the last scene time, a positive wait, timer, timeout, or timer round fa
       "TSR050",
       round,
       last - 10_000,
-      ["TSV043"],
     ],
     [
       "let t = timer(duration: 5 s, async: true, repeat: true)\nt.pause()\nwait 10 s\nt.resume()\nexit",
@@ -253,17 +250,15 @@ test("at the last scene time, a positive wait, timer, timeout, or timer round fa
       "TSR050",
       "This timer is too long for scene time to reach. Use a shorter duration.",
       last - 10_000,
-      ["TSV043"],
     ],
     [
       "let t = timer async 0 s\nt.repeatDuration = 1 ms\nexit",
       "TSR050",
       "Scene time has reached its limit, so this timer cannot run. Remove it.",
       last,
-      ["TSV043"],
     ],
   ] as const) {
-    const failed = failure(source, initialSessionTimeMs, warnings);
+    const failed = failure(source, initialSessionTimeMs);
     assert.equal(failed?.code, code, source);
     assert.equal(failed?.message, message, source);
   }
@@ -288,7 +283,6 @@ test("at the last scene time, a positive wait, timer, timeout, or timer round fa
     failure(
       "let t = timer async 5 s\nt.pause()\nwait 10 s\nt.remaining = 0 s\nt.resume()\nexit",
       last - 10_000,
-      ["TSV043"],
     ),
     null,
   );

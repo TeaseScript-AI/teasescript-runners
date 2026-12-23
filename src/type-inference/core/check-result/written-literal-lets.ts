@@ -3,6 +3,7 @@ import { dictMethod } from "../../../dict-operations.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import { listMethod } from "../../../list-methods.js";
 import type { TypePlan } from "../../../plan/model.js";
+import { staticNumber } from "../../../static-number.js";
 import type { Answers } from "../answers.js";
 import { type Item, type ItemTag, REASON } from "../items.js";
 import { propertyName, propertyStep, siteKey } from "../program.js";
@@ -67,6 +68,15 @@ interface Open {
   readonly write: Landed;
 }
 
+/**
+ * What the values of a place's writes are: whether one is a number written through signs or arithmetic (`computed`), and
+ * whether the identity view marks one, or a copied record, as holding a substituted call (`called`, `#holdsCall`).
+ */
+interface Values {
+  computed: boolean;
+  called: boolean;
+}
+
 const LITERALS = new Set(["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"]);
 /** The kinds of the values a literal builds. */
 const BUILT: ReadonlySet<string> = new Set(["list", "set", "dict", "object"]);
@@ -84,8 +94,8 @@ const VALUELESS = new Set(["removes", "clears", "reorders"]);
 /**
  * The checks each written literal `let` without a written type owes (#6363). Its writes: the initializer, a whole,
  * member or index `=`, an `add`, an `addAll` of a list literal; a removal, a clear, a reorder bring none. Their values
- * hold literals, whose kinds alone decide each path's type, outside data (`#open`) and record copies (`#copy`). Any
- * other write or value leaves the whole place to the base's answer.
+ * hold literals and written numbers, whose kinds alone decide each path's type, outside data (`#open`) and record copies
+ * (`#copy`). Any other write or value leaves the whole place to the base's answer.
  */
 export class WrittenLiteralLets {
   #debts: Debt[][] | undefined;
@@ -173,7 +183,10 @@ export class WrittenLiteralLets {
     const open: Open[] = [];
     // (the sites of the reads each source of outside data has here: every read it has must be one of them)
     const uses = new Map<PlaceId, Set<string>>();
-    for (const write of writes) this.#contribute(write, open, uses);
+    const values: Values = { computed: false, called: false };
+    for (const write of writes) this.#contribute(write, open, uses, values);
+    // (another call may widen the kind an identity call gives, V30 §11, which no contributor here shows, #3856)
+    if (values.computed && values.called) throw new Unproved();
     for (const [binding, sites] of uses) {
       this.answers.messageWork(1);
       if (this.#readCount.get(binding) !== sites.size) throw new Unproved();
@@ -211,17 +224,18 @@ export class WrittenLiteralLets {
   }
 
   /**
-   * What a write's value decides at each path it fills, closed: a collection or record literal, by its cells; a number,
-   * boolean, `null` or plain text literal, its kind; outside data (`#open`), nothing, where it owes a check; a record
-   * copy (`#copy`), its fields. Any other value is `Unproved`.
+   * What a write's value decides at each path it fills, closed: a collection or record literal, by its cells; a boolean,
+   * `null` or plain text literal, or a number the source alone gives (`staticNumber`), its kind; outside data (`#open`),
+   * nothing, where it owes a check; a record copy (`#copy`), its fields. Any other value is `Unproved`.
    */
-  #contribute(write: Landed, open: Open[], uses: Map<PlaceId, Set<string>>): void {
+  #contribute(write: Landed, open: Open[], uses: Map<PlaceId, Set<string>>, values: Values): void {
     const pending: {
       expression: Expression;
       shape: Shape;
       copy: Open | null;
       step: string | null;
     }[] = [{ expression: write.value, shape: write.shape, copy: null, step: null }];
+    values.called ||= this.#holdsCall(write.value);
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
       this.answers.messageWork(1);
       const expression = unwrap(next.expression);
@@ -264,11 +278,12 @@ export class WrittenLiteralLets {
         );
         continue;
       }
-      if (
+      const literal =
         SCALAR_LITERALS.has(expression.kind) ||
         (expression.kind === "stringLiteral" &&
-          expression.parts.every((part) => part.kind === "stringText"))
-      ) {
+          expression.parts.every((part) => part.kind === "stringText"));
+      if (literal || staticNumber(expression) !== undefined) {
+        values.computed ||= !literal;
         const items = this.answers.at(nodeOf(this.answers, this.index, expression))?.items ?? [];
         if (items.length === 0 || items.some(unmodelled)) throw new Unproved();
         for (const item of items) shape.tags.add(item.tag);
@@ -279,8 +294,10 @@ export class WrittenLiteralLets {
         else next.copy.fields!.add(next.step!);
         continue;
       }
-      const record = next.copy === null ? this.#copy(expression, uses) : null;
-      if (record === null) throw new Unproved();
+      const start = next.copy === null ? this.#copy(expression, uses) : null;
+      if (start === null) throw new Unproved();
+      values.called ||= start.called;
+      const { record } = start;
       const copy: Open = { value: expression, shape, fields: new Set(), write };
       open.push(copy);
       shape.tags.add("object");
@@ -295,6 +312,12 @@ export class WrittenLiteralLets {
         }),
       );
     }
+  }
+
+  /** Whether the identity view marks `expression` as holding a substituted call (`IdentityView.substitutes`). */
+  #holdsCall(expression: Expression): boolean {
+    const { identity } = this.answers;
+    return identity.substitutes(identity.sourceOf(expression));
   }
 
   /**
@@ -357,7 +380,7 @@ export class WrittenLiteralLets {
 
   /**
    * The record a read copies whole: a `let`'s without a written type that starts as a record literal, that no code
-   * writes and that this read alone reads.
+   * writes and that this read alone reads; `called`, whether that literal is marked as holding a call (`#holdsCall`).
    */
   #copy(expression: Expression, uses: Map<PlaceId, Set<string>>) {
     if (expression.kind !== "identifier") return null;
@@ -373,7 +396,7 @@ export class WrittenLiteralLets {
     )
       return null;
     use(uses, binding!, expression, this.index);
-    return start;
+    return { record: start, called: this.#holdsCall(statement.initializer) };
   }
 
   #unwritten(binding: PlaceId, statement: LetStatement): boolean {

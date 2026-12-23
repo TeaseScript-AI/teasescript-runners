@@ -4,7 +4,6 @@
 // for up to about a tenth of a second (105554).
 import {
   addInitScript,
-  CAME_IN,
   delay,
   evaluate,
   insertText,
@@ -40,9 +39,7 @@ const keyboard = (cdp, height, width = 392, screenWidth = width) =>
 async function touch(cdp, expression) {
   const [x, y] = await evaluate(
     cdp,
-    `const element = ${expression};
-    const ready = () => ${CAME_IN}(element) ? Promise.resolve() : new Promise((next) => requestAnimationFrame(next)).then(ready);
-    return ready().then(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)))).then(() => { const r = element.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });`,
+    `return new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn))).then(() => { const r = ${expression}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });`,
   );
   await cdp.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   await delay(120);

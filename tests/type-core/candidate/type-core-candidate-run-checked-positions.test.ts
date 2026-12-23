@@ -19,6 +19,21 @@ import { candidate, insideSlice } from "../../helpers/type-core/type-core-candid
 /** The value the analysis cannot settle, written where a witness's operand stands. */
 const UNSETTLED = "[hostValue][0]";
 
+/** The positions that do not admit `UNSETTLED` and so keep the warning of a value the compiler cannot check yet. */
+const HELD_OPEN: ReadonlySet<string> = new Set([
+  "callExpression askImage.types",
+  "callExpression takePhoto.tags",
+  "interactionExpression askBooleans.cancel",
+  "interactionExpression askBooleans.prefill",
+  "interactionExpression askBooleans.texts",
+  "interactionExpression askForm.cancel",
+  "interactionExpression askForm.integerValue",
+  "interactionExpression askForm.submit",
+  "interactionExpression askInteger.prefill",
+  "tagQueryExpression list",
+]);
+const kindAt = (name: string) => (HELD_OPEN.has(name) ? "checker lacks a rule" : "creator can act");
+
 interface Witness {
   /** V30's domain at the position, from its text. */
   readonly domain: string;
@@ -29,11 +44,10 @@ interface Witness {
   /** A value outside the domain, written in a script, which the analysis knows; `null` where not given. */
   readonly outside?: string;
   /**
-   * The warning at `UNSETTLED`: TSV078 where not given, or the core's own warning there standing in for it; its kind
-   * `creator can act` where `acts` says its fix lets the author act, else `checker lacks a rule`.
+   * The warning at `UNSETTLED`, of the kind `kindAt` gives: TSV078 where not given,
+   * or the core's own warning there standing in for it.
    */
   readonly warning?: "TSV042";
-  readonly acts?: true;
   /** The gate the warning records. */
   readonly gate: string;
   /** Where a run's fault stands: the text it starts at. */
@@ -1158,7 +1172,6 @@ function conversion(
     source: `say "\${${name}(${UNSETTLED})}"\nexit\n`,
     valid: name === "toString" ? '"x"' : '"3"',
     outside: "set[1]",
-    acts: true,
     gate: ARGUMENT,
     faultAt: `${name}(`,
     runs: [...runs, nullRun],
@@ -1211,7 +1224,7 @@ test("a lifted position's unsettled value warns at the operand and plays V30's d
             ],
       ),
       [
-        `warning ${witness.warning ?? "TSV078"}@${at}:${at + UNSETTLED.length} ${witness.acts ? "creator can act" : "checker lacks a rule"}: ${witness.gate}`,
+        `warning ${witness.warning ?? "TSV078"}@${at}:${at + UNSETTLED.length} ${kindAt(name)}: ${witness.gate}`,
       ],
       name,
     );
@@ -1366,7 +1379,7 @@ test("the checker's own warning at a lifted operand stands in for TSV078, and bo
             ],
       ),
       [
-        `${witness.warning ?? "TSV043"}@${at}:${at + OPERAND.length} ${witness.acts ? "creator can act" : "checker lacks a rule"}: ${witness.gate}`,
+        `${witness.warning ?? "TSV043"}@${at}:${at + OPERAND.length} ${kindAt(name)}: ${witness.gate}`,
         // (the read's own warning beside the one that records the gate)
         ...(witness.warning === undefined
           ? []
@@ -1413,11 +1426,11 @@ test("a value null only through its own default: null answers as its unknown: a 
     // (a lift: the operand's items, `kindsFit`)
     [password.source.replace(UNSETTLED, OWN), ["TSV078"], "encryptText(", "TSV043"],
     // (an admission, as its unknown read from an undecided place, `defaultAdmitted`)
-    [`let v = ${OWN}\n${target.source.replace(UNSETTLED, "v")}`, [], "goto", "TSR058"],
+    [`let v = ${OWN}\n${target.source.replace(UNSETTLED, "v")}`, ["TSV078"], "goto", "TSR058"],
     // (passed on as another unknown value's default)
     [
       `let v = fromJson(hostValue, default: ${OWN})\n${target.source.replace(UNSETTLED, "v")}`,
-      [],
+      ["TSV078"],
       "goto",
       "TSR058",
     ],

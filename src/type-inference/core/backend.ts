@@ -20,6 +20,7 @@ import {
   asked,
   coreCheckResult,
   coreFacts,
+  constantWriteErrors,
   provedErrors,
   settleKnownReads,
   writtenTypeResult,
@@ -32,10 +33,12 @@ import {
   publishInvocations,
 } from "./check-result/invocation-checks.js";
 import { chosenCheck, parameterStore } from "./check-result/chosen-check.js";
+import { parkedRefusal, refusalCannotRun } from "./check-result/parked-faults.js";
 import { perCallStores } from "./check-result/per-call-stores.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import type { FlowNode } from "./flow-graph.js";
 import {
+  factSite,
   type FunctionPlaceReason,
   type FunctionPlaceRefusal,
   LIMIT_REASONS,
@@ -85,7 +88,8 @@ import { keyDeclarations, readsOf, unionCellReads, unionReads } from "./written-
  * The coarse core as the compiler's type analysis backend (#5692): complete for a stated slice of the language. A
  * program outside the slice throws `CandidateOutsideSlice` at the first refusal the route establishes, before, during
  * or after the analysis (its syntax's first construct outside the slice, then the answers' first), which the compiler
- * reports as `TSC014` without a plan.
+ * reports as `TSC014` without a plan. One in code that cannot run is a `TSC014` warning instead, where its stage
+ * (`meet`) and its place (`refusalCannotRun`) allow it.
  *
  * An analysis past a limit of the compiler is no such refusal: it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10,
  * #2801), which the compiler reports as `TSC012` without a plan, so no stopped analysis reaches the answers' gates; the
@@ -113,6 +117,8 @@ export class CandidateOutsideSlice extends Error {
   }
   /** Whether its reason is one the stop's gates or rule (R) decline with (`LIMIT_REASONS`, #2080). */
   readonly limit: boolean;
+  /** The errors the refused analysis proved apart from what was refused (`constantWriteErrors`), told in its place. */
+  proved: TypeCheckResult | null = null;
 }
 
 /** The coarse core's backend, for the stated slice (see above). */
@@ -129,7 +135,12 @@ export const CORE_BACKEND: TypeAnalysisBackend = {
       hostFunctions(request.options.builtins ?? []),
     );
     if (before !== null) throw outsideSlice(core, before);
-    return routeOutcome(request, "refused");
+    try {
+      return routeOutcome(request, "refused");
+    } catch (error) {
+      if (!(error instanceof CandidateOutsideSlice) || error.proved === null) throw error;
+      return { checked: error.proved, facts: () => NO_FACTS };
+    }
   },
 };
 
@@ -160,8 +171,8 @@ type Refusals = "refused" | "past" | "every";
 /**
  * `checked` with `TSV078` at each run-checked site, or one of its standing warnings in its place: the first whose fix
  * says how (`creator can act`, `actionable`), else the first; either records its kind and gate (`runCheck`, #5691). A
- * displaced fixed check's `TSV041` warnings are dropped (`displacesFixed`, #3706). An error there stands, and no plan is
- * made (rulings 81629 on #5869 and 81957 on #5691).
+ * displaced fixed check's `TSV041` warnings are dropped (`displacesFixed`, #3706), with none in their place where it
+ * says `alone`. An error there stands, and no plan is made (rulings 81629 on #5869 and 81957 on #5691).
  */
 function withRunChecked(
   checked: TypeCheckResult,
@@ -186,16 +197,17 @@ function withRunChecked(
   for (const outside of warned) {
     const site = siteOf(outside.file, outside.span);
     if (recorded.has(site)) continue;
-    recorded.add(site);
+    if (outside.displacesFixed !== "alone") recorded.add(site);
     const list = diagnostics[outside.file]!;
     const standing = (taken.get(site) ?? []).filter((at) => {
       const displaced =
-        outside.displacesFixed === true &&
+        outside.displacesFixed !== undefined &&
         list[at]!.code === "TSV041" &&
         list[at]!.severity === DiagnosticSeverity.Warning;
       if (displaced) dropped.add(list[at]!);
       return !displaced;
     });
+    if (outside.displacesFixed === "alone") continue;
     if (standing.length === 0)
       list.push(
         Object.freeze({
@@ -225,6 +237,31 @@ function withRunChecked(
 
 function siteOf(file: number, span: SourceSpan): string {
   return `${file}:${span.start.offset}:${span.end.offset}`;
+}
+
+/**
+ * `checked` with one warning at each place of a refusal in code that cannot run (rule 1.11, #7947), alone there: any
+ * other warning at that place rests on a form the checker does not cover.
+ */
+function withParkedRefusals(checked: TypeCheckResult, parked: readonly Outside[]): TypeCheckResult {
+  if (parked.length === 0) return checked;
+  const byFile = new Map<number, Map<string, Diagnostic>>();
+  for (const { file, span, what } of parked) {
+    let sites = byFile.get(file);
+    if (sites === undefined) byFile.set(file, (sites = new Map()));
+    const site = siteOf(file, span);
+    if (!sites.has(site)) sites.set(site, parkedRefusal(what, span));
+  }
+  const diagnostics = checked.diagnostics.map((list, file) => {
+    const sites = byFile.get(file);
+    if (sites === undefined) return list;
+    const kept = list.filter(
+      ({ severity, span }) =>
+        severity !== DiagnosticSeverity.Warning || !sites.has(siteOf(file, span)),
+    );
+    return [...kept, ...sites.values()].sort(bySpan);
+  });
+  return { ...checked, diagnostics };
 }
 
 /** A published diagnostic's identity in its file's list: its site, code and message. */
@@ -445,6 +482,8 @@ interface Liftable {
   readonly site: string | null;
   /** Whether the answer over all calls cannot stand in for it. */
   readonly held: boolean;
+  /** The refusal, where it stands in code that cannot run (`refusalCannotRun`): held, it is a warning (`parkHeld`). */
+  readonly parks: Outside | null;
   /** The stores that owe no check. */
   readonly unchecked: readonly RunChecked[];
   /** The warning that owed a store's check the answer over all calls drops, by site and code, `siteKey:code`. */
@@ -667,6 +706,7 @@ function sameOutsideClaims(
       partChecks: parts(x.partChecks, y.partChecks),
       addChecks: equal(x.addChecks, y.addChecks),
       chosenChecks: equal(x.chosenChecks, y.chosenChecks),
+      constantWrites: equal(x.constantWrites, y.constantWrites),
     };
     return Object.values(fields).every(Boolean);
   };
@@ -800,11 +840,7 @@ function routeAttempt(
     const settled = asked(answers, (asked) => outcomeOf(asked, index, view, refusals));
     settledOnce = settled;
     // (a request the analysis left to the base dispatch keeps it in its regions: clause 3 of #3979's design round 2)
-    const reached =
-      settled.liftable.length === 0
-        ? settled.outcome
-        : (lifted(request, answers, index, settled, base || !answers.ownsAny) ??
-          overAllCalls(settled));
+    const reached = pastLiftable(request, answers, index, settled, base || !answers.ownsAny);
     // (under a table every read's admitted kinds, the known values' only question of the analysis, are stored here,
     // inside the decision, and the ledger is sealed: the published known values read stored data alone, r4-483; a
     // region publishes its parent's)
@@ -826,6 +862,12 @@ function routeAttempt(
     return { outcome, marked: settled.marked, view, index, work: answers.work };
   } catch (error) {
     if (
+      error instanceof CandidateOutsideSlice &&
+      refusals === "refused" &&
+      callMode.kind !== "regional"
+    )
+      error.proved ??= provedConstantWrites(answers, index, view);
+    if (
       final !== undefined &&
       error instanceof CandidateOutsideSlice &&
       !base &&
@@ -842,10 +884,12 @@ function routeAttempt(
           ? null
           : asked(answers, (asked) =>
               chosenCheck(asked, index, view, error, store, (passes) =>
-                overAllCalls({
-                  ...settled,
-                  liftable: settled.liftable.filter(({ refusal }) => !passes(refusal)),
-                }),
+                overAllCalls(
+                  parkHeld({
+                    ...settled,
+                    liftable: settled.liftable.filter(({ refusal }) => !passes(refusal)),
+                  }),
+                ),
               ),
             );
       };
@@ -863,6 +907,23 @@ function routeAttempt(
         ? ownershipWork + answers.work.whole
         : dispatchWork(request.dispatches, request.withoutOutsideParts),
     );
+  }
+}
+
+/** `constantWriteErrors` on the source, or `null` where the analysis has no work left to find them. */
+function provedConstantWrites(
+  answers: Answers,
+  index: SliceIndex,
+  view: IdentityView,
+): TypeCheckResult | null {
+  try {
+    return asked(answers, (asked) => {
+      const found = constantWriteErrors(asked, view.request, index);
+      return found === null ? null : checkedOnSource(view, found, asked.work);
+    });
+  } catch (error) {
+    if (!(error instanceof TypeAnalysisRefused)) throw error;
+    return null;
   }
 }
 
@@ -904,6 +965,39 @@ function analysed(
         ? index
         : undefined,
     ),
+  };
+}
+
+/**
+ * The outcome past its liftable refusals: the answers per call, else the answer over all calls. A refusal neither
+ * takes, in code that cannot run, is a warning, and the others are then asked again without it, so that it stops no
+ * code that runs (ADR 0021 rule 1.11).
+ */
+function pastLiftable(
+  request: TypeAnalysisRequest,
+  answers: Answers,
+  index: SliceIndex,
+  settled: Settled,
+  base: boolean,
+): TypeAnalysisOutcome {
+  if (settled.liftable.length === 0) return settled.outcome;
+  const perCall = lifted(request, answers, index, settled, base);
+  if (perCall !== null) return perCall;
+  const rest = parkHeld(settled);
+  if (rest === settled) return overAllCalls(settled);
+  if (rest.liftable.length === 0) return rest.outcome;
+  return lifted(request, answers, index, rest, base) ?? overAllCalls(rest);
+}
+
+/** `settled` with each held refusal in code that cannot run as its warning; `settled` itself without one. */
+function parkHeld(settled: Settled): Settled {
+  const parked = settled.liftable.flatMap(({ held, parks }) => (held && parks ? [parks] : []));
+  if (parked.length === 0) return settled;
+  const { checked, facts } = settled.outcome;
+  return {
+    ...settled,
+    outcome: { checked: withParkedRefusals(checked, parked), facts },
+    liftable: settled.liftable.filter(({ held, parks }) => !held || parks === null),
   };
 }
 
@@ -1302,6 +1396,9 @@ function outcomeOf(
   // (each published warning at a run-checked site whose fix, in the rendering it was published with, says how)
   const actionable = new Set<string>();
   const marked: string[] = [];
+  const parked: Outside[] = [];
+  // (a refusal that ended the analysis has no plan to go on to, wherever its place)
+  let ended = false;
   let warnedSites: ReadonlySet<string> | undefined;
   const heard = (
     published: Diagnostic,
@@ -1324,9 +1421,9 @@ function outcomeOf(
   };
   const addCandidates: LiftedAdds = new Map();
   let stage: GateStage = "answers";
-  // (the route warns at a run-checked gate and goes on; it throws at its first other gate, but goes on past a function
-  // place's refusal at publication into `liftable`, which the function `lifted` retries, or `overAllCalls`; `"every"`
-  // lists each other gate and goes on)
+  // (the route goes past a run-checked gate into `warned`, a function place's refusal into `liftable` and one in code
+  // that cannot run into `parked`, and throws at any other, which `"every"` lists. A stage after publication parks
+  // none: it names one place of a decision over several, so going past it could take a check from one that runs)
   const meet = (
     outside: Outside,
     diagnostic?: CheckedDiagnostic,
@@ -1336,9 +1433,21 @@ function outcomeOf(
       warned.push(outside);
       return;
     }
-    const refusal = outsideSlice(core, outside, place?.reason ?? null);
     const perCall = stage === "publication" ? place : undefined;
     const lift = perCall?.overAllCalls;
+    const parks =
+      !ended &&
+      (stage === "answers" || stage === "publication") &&
+      !pastDepth(outside) &&
+      refusalCannotRun(answers, index, factSite(outside.file, outside.span), diagnostic);
+    const mayLift =
+      perCall !== undefined &&
+      (refusals === "refused" || (refusals === "every" && lift !== undefined));
+    if (parks && !mayLift) {
+      parked.push(outside);
+      return;
+    }
+    const refusal = outsideSlice(core, outside, place?.reason ?? null);
     if (refusals === "every")
       met.push({
         refusal,
@@ -1367,7 +1476,14 @@ function outcomeOf(
             );
         if (diagnostic !== undefined) withdrawn = `${site}:${diagnostic.code}`;
       }
-      liftable.push({ refusal, site, held: lift === undefined, unchecked, withdrawn });
+      liftable.push({
+        refusal,
+        site,
+        held: lift === undefined,
+        parks: parks ? outside : null,
+        unchecked,
+        withdrawn,
+      });
     } else throw refusal;
   };
   const meetContract = (error: OutsideContract, diagnostic?: CheckedDiagnostic): void => {
@@ -1402,10 +1518,9 @@ function outcomeOf(
     // start value's proved random selection too, #5939)
     const proved = met.length === 0 ? provedErrors(answers, core, index) : null;
     if (proved !== null) {
-      const checked = withRunChecked(
-        checkedOnSource(view, proved, answers.work),
-        warned,
-        actionable,
+      const checked = withParkedRefusals(
+        withRunChecked(checkedOnSource(view, proved, answers.work), warned, actionable),
+        parked,
       );
       const facts = coreFacts(answers, index, core);
       const outcome = { checked, facts: () => facts };
@@ -1432,7 +1547,7 @@ function outcomeOf(
       actionable,
     );
     const facts = coreFacts(answers, index, core);
-    // (#2727, after the analysis's own refusals and before the copy cycles' and the literal cells': the first store in
+    // (#6900, after the analysis's own refusals and before the copy cycles' and the literal cells': the first store in
     // source order whose outside data the analysis cannot show fits its place, as admission's decisions record it: R)
     stage = "outside data";
     if (refusals !== "past")
@@ -1454,8 +1569,9 @@ function outcomeOf(
         });
     stage = "literal cells";
     if (refusals !== "past") for (const refused of late) meetContract(refused);
-    if (met.length > 0) throw new GatesMet(answers, index, met, null, checked);
-    return { outcome: { checked, facts: () => facts }, marked, liftable, actionable };
+    const told = withParkedRefusals(checked, parked);
+    if (met.length > 0) throw new GatesMet(answers, index, met, null, told);
+    return { outcome: { checked: told, facts: () => facts }, marked, liftable, actionable };
   } catch (error) {
     // (a work refusal under the ownership policy is the policy's: the route gives the base dispatch its own allowance)
     if (answers.speculative && error instanceof BudgetExhausted && error.limit === "work")
@@ -1470,6 +1586,7 @@ function outcomeOf(
     // (the route would have stopped at the first liftable refusal it went on past)
     if (liftable.length > 0) throw liftable[0]!.refusal;
     // (thrown by a gate's helper: the route's refusal, and in `"every"` the end of the analysis it continues)
+    ended = true;
     if (error instanceof OutsideContract) meetContract(error);
     else if (refusals !== "every") throw error;
     else if (error instanceof CandidateOutsideSlice) met.push({ refusal: error, stage: "capture" });
@@ -1499,7 +1616,7 @@ function outsideSlice(
   outside: Outside,
   functionPlace: FunctionPlaceReason | null = null,
 ): CandidateOutsideSlice {
-  if (outside.what === VALUE_DEPTH)
+  if (pastDepth(outside))
     throw new TypeAnalysisRefused("value-depth", outside.file, outside.span, "file");
   return new CandidateOutsideSlice(
     request.files[outside.file]!.path,
@@ -1507,6 +1624,11 @@ function outsideSlice(
     outside.what,
     functionPlace,
   );
+}
+
+/** Whether a refusal is of a value past the analysis's depth (`pastValueDepth`). */
+function pastDepth(outside: Outside): boolean {
+  return outside.what === VALUE_DEPTH;
 }
 
 /**

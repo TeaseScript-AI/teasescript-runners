@@ -166,7 +166,7 @@ export function waitingCorePlan(name: string): InstructionPlan {
  * A listed fixture's warnings: a project's codes, each allowed any number of times; a `.tease`'s, exactly, in compiler
  * order. A computed `goto` or `call` may name a file that runs nothing or the running file (TSV074, TSV073); V30 §13
  * checks a value when the script runs at a handle's or speaker's property (opaque, accepted record F19a, but for the
- * properties r4-529 types), at outside data and at an untyped function's value.
+ * reads r4-529 types and the stores r4-549 judges), at outside data and at an untyped function's value.
  */
 const FIXTURE_WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "goto-computed": ["TSV074"],
@@ -180,13 +180,10 @@ const FIXTURE_WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "stage-image-value": ["TSV078"],
   "tag-query-faults": ["TSV078", "TSV078", "TSV042", "TSV078"],
   "ask-computed-order": Array<string>(4).fill("TSV078"),
-  "camera-view": ["TSV043", "TSV043"],
-  "timer-async": Array<string>(4).fill("TSV043"),
   "media-start": ["TSV043", "TSV043"],
-  "media-controls": Array<string>(5).fill("TSV043"),
+  "media-controls": ["TSV043"],
   "media-stop": [],
   "media-transfer": ["TSV042", "TSV043"],
-  "block-dispatch": ["TSV043"],
 };
 
 /** The project in `folder`, its `.tease` files, `main.tease` first, compiled as a fixture's `.tease` is. */

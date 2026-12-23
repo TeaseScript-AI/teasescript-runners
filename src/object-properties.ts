@@ -1,5 +1,5 @@
-import { editDistance } from "./form-fields.js";
-import { PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
+import { nearestEngineName, nearestName } from "./nearest-name.js";
+import { BUILT_IN_SPEAKER_PROPERTIES, PERSON_FIELDS, PLAYER } from "./speaker-terms.js";
 
 /**
  * The message for a name that a literal gives twice (TSV007): a property of a speaker declaration or an object
@@ -56,8 +56,11 @@ export type SpeakerPropertyGap =
       readonly properties: readonly string[];
       readonly names: readonly string[];
     }
-  /** No way to the read gives it first, as the speaker flow finds; `late` names a store that does not, or is empty. */
-  | { readonly kind: "notYet"; readonly late: string };
+  /**
+   * No way to the read gives it first, as the speaker flow finds; `late` names a store that does not, or is empty, and
+   * `given` are the properties the speaker does get where none is this one, which may misspell one of them.
+   */
+  | { readonly kind: "notYet"; readonly late: string; readonly given: readonly string[] };
 
 /**
  * The message for a read of a speaker's property that it may not have (TSV043): the type checker's when no
@@ -79,7 +82,13 @@ export function missingSpeakerPropertyMessage(
         : player
           ? `nothing copies the player profile or assigns ${quoted}`
           : `nothing assigns ${quoted}`;
-    return `Speaker '${speaker}' has no '${name}' yet here: ${missing} before this line runs.${gap.late}${fix}`;
+    const near =
+      gap.late === "" && sources.length === 0 ? nearestSpeakerProperty(name, gap.given) : null;
+    const advice =
+      near === null
+        ? fix
+        : ` Did you mean the property '${near}'? Make sure the intended property has a value before this line runs.`;
+    return `Speaker '${speaker}' has no '${name}' yet here: ${missing} before this line runs.${gap.late}${advice}`;
   }
   if (sources.length > 0) {
     const subject =
@@ -106,6 +115,14 @@ export function missingSpeakerPropertyMessage(
         ? `Speaker '${speaker}' has no custom properties, so it has no '${name}'.`
         : `Speaker '${speaker}' has no property '${name}'. Its ${one ? "only custom property is" : "custom properties are"} ${nameList(properties)}.`;
   return found + (misspelledPropertyHint(name, names) || fix);
+}
+
+/** A property that the script gives the speaker first, then a built-in one, as `title` for `titel`. */
+function nearestSpeakerProperty(name: string, given: readonly string[]): string | null {
+  const own = nearestProperty(name, given);
+  return own === undefined
+    ? (nearestEngineName(name, [...BUILT_IN_SPEAKER_PROPERTIES, ...PERSON_FIELDS]) ?? null)
+    : own;
 }
 
 /** How to give the speaker of `read` the property before the read. */
@@ -138,17 +155,16 @@ export function nameList(names: readonly string[]): string {
     : `${quoted.slice(0, -1).join(", ")}, and ${quoted.at(-1)}`;
 }
 
-/** The property or method of several that `name` likely misspells, as `name` for `nmae`, as a hint after the message. */
+/** The property that `name` likely misspells, as `name` for `nmae`, as a hint after the message. */
 export function misspelledPropertyHint(name: string, properties: readonly string[]): string {
-  if (properties.length < 2) return "";
-  let nearest: string | undefined;
-  let best = Math.min(3, name.length);
-  for (const property of properties) {
-    const distance = editDistance(name, property);
-    if (distance < best) {
-      nearest = property;
-      best = distance;
-    }
-  }
-  return nearest === undefined ? "" : ` Did you mean '${nearest}'?`;
+  const nearest = nearestProperty(name, properties);
+  return nearest === null || nearest === undefined ? "" : ` Did you mean '${nearest}'?`;
+}
+
+/**
+ * An object has few properties, so `mod` for `mood` is asked about too, but not two letters: `xp` beside `hp` is another
+ * property.
+ */
+function nearestProperty(name: string, properties: readonly string[]): string | null | undefined {
+  return nearestName(name, properties, Math.max(0, Math.min(2, name.length - 2)));
 }

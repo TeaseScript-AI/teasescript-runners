@@ -48,7 +48,7 @@ export const CARRIER_WITNESSES: readonly (readonly [string, string, string])[] =
       D written-target warning 92:96 later
       D written-target error 125:131 -
       C copy-type raw [integer] 10:19
-      C copy-type box.f [integer] 92:96
+      C copy-type box.f [integer|null] 92:96
       B copy-type raw [integer] 10:19`,
     ],
     [

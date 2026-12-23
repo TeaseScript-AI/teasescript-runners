@@ -145,38 +145,8 @@ export function formFieldSyntax(name: string, value: Expression): FormFieldSynta
     typed: type !== undefined,
     options: options !== undefined,
     list: written.kind === "listLiteral",
-    cycle: options === undefined ? null : cycleKinds(unwrap(options)),
     optional: unset !== undefined && !(unset.kind === "booleanLiteral" && !unset.value),
   };
-}
-
-/** The kinds a cycle's options written in place return (V30 §19, §20), each once, or `null` where one is not shown. */
-function cycleKinds(options: Expression): FormFieldSyntax["cycle"] {
-  if (options.kind !== "listLiteral") return null;
-  const kinds = new Set<LiteralKind>();
-  for (const element of options.elements) {
-    const option = unwrap(element);
-    const returned =
-      option.kind === "objectLiteral"
-        ? (
-            option.properties.find((property) => property.name.name === "value") ??
-            option.properties.find((property) => property.name.name === "text")
-          )?.value
-        : option;
-    const kind = returned === undefined ? null : literalStart(unwrap(returned));
-    if (kind === null) return null;
-    kinds.add(kind);
-  }
-  return kinds.size === 0 ? null : [...kinds];
-}
-
-type LiteralKind = NonNullable<FormFieldSyntax["cycle"]>[number];
-
-/** The kind an option written as a literal returns, else `null`. */
-function literalStart(start: Expression): LiteralKind | null {
-  if (start.kind === "booleanLiteral") return "boolean";
-  if (start.kind === "numberLiteral") return start.numericType === "integer" ? "integer" : "number";
-  return start.kind === "stringLiteral" ? "text" : null;
 }
 
 /** An `askImage`'s evidence: skippable unless its `allowSkip:` is left out or written `false` (V30 §20). */

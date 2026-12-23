@@ -409,8 +409,11 @@ test("round, floor, and ceil give whole numbers as V30 section 13 specifies", ()
     ["2 3 -3 1 -1", "-3 -2 2 0", "2"],
   );
   assert.deepEqual(stated('let r = round("2")\nexit'), [["error", "TSV043", '"2"']]);
-  // #6669: a host value checked when the script runs, compiled without its warning.
-  const hosted = playValid('say "${round(value)}"\nexit', { globals: { value: "2" } });
+  // (a host value, checked when the script runs)
+  const hosted = playValid('say "${round(value)}"\nexit', {
+    globals: { value: "2" },
+    warnings: ["TSV078"],
+  });
   assert.equal(hosted.failure?.code, "TSV043");
 });
 

@@ -5,6 +5,7 @@ import type {
   Identifier,
   LetStatement,
 } from "../ast.js";
+import { NameIndex } from "../nearest-name.js";
 import type { SourceSpan } from "../source.js";
 
 /** `global` is a name the host configures; a `global` declared in a script is a project `variable`. */
@@ -16,6 +17,15 @@ export interface Binding {
   /** Where the project declares a global, a speaker, or a global function, which every file sees. */
   readonly project?: ProjectDeclaration;
   site?: VariableSite;
+  /** Whether a `global const` declares it; a file's own `const` is its `site`. */
+  readonly constant?: boolean;
+}
+
+/** Whether a constant's declaration (V30 §12) gives `binding` its value. */
+export function isConstant(binding: Binding | undefined): boolean {
+  return (
+    binding?.constant === true || (binding?.site?.kind === "letStatement" && binding.site.constant)
+  );
 }
 
 /**
@@ -41,11 +51,17 @@ export class SemanticScope {
    */
   readonly captured: Set<string> | null;
 
+  /** The names of the project's scopes that a question was asked in, and whether this scope's are among them. */
+  readonly #names: NameIndex;
+
+  #indexed = false;
+
   public constructor(
     readonly parent: SemanticScope | null = null,
     captures = false,
   ) {
     this.captured = captures ? new Set() : null;
+    this.#names = parent === null ? new NameIndex() : parent.#names;
   }
 
   public resolve(name: string): Binding | undefined {
@@ -93,6 +109,21 @@ export class SemanticScope {
   public declare(name: string, binding: Binding): boolean {
     if (this.resolve(name) !== undefined) return false;
     this.bindings.set(name, binding);
+    if (this.#indexed) this.#names.add(name);
     return true;
+  }
+
+  /** As `nearestName`, among the names in reach here whose binding `stands` at the place; it counts as no use of one. */
+  public nearest(name: string, stands: (binding: Binding) => boolean): string | null | undefined {
+    // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
+    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent) {
+      if (scope.#indexed) continue;
+      scope.#indexed = true;
+      for (const known of scope.bindings.keys()) this.#names.add(known);
+    }
+    return this.#names.nearest(name, (candidate) => {
+      const binding = this.lookup(candidate);
+      return binding !== undefined && stands(binding);
+    });
   }
 }

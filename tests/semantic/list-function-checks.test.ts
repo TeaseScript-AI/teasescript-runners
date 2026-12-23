@@ -982,7 +982,7 @@ test("a domain of a list function's numbers fails alike when the compiler can se
         const message = domain.problem([value]);
         assert.notEqual(message, undefined, `${name} ${value}`);
         assert.deepEqual(
-          failure(`say ${call("dynamic([1, 2])", `dynamic(${value})`)}\nexit`, host()),
+          failure(`say ${call("dynamic([1, 2])", `dynamic(${value})`)}\nexit`, host("TSV078")),
           ["TSR039", message],
         );
         // (an unknown list, in a function no one calls: a warning, ADR 0021 rule 1.11)

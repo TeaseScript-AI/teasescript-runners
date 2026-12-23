@@ -96,6 +96,10 @@ export const READS = new Map([
   ["compareLanded", "the member-answer oracle's comparison, a test seam inert outside it"],
   ["contributionSited", "C1's site for an item an add brings: a site, read"],
   [
+    "decidedReturn",
+    "the kinds that decided a returned variable, in place of what was stored: the items C1 compares",
+  ],
+  [
     "decisionStoppedAt",
     "whether a decided path's decision stopped at its demand allowance (a cursor's by its key): a test",
   ],
@@ -114,9 +118,10 @@ export const READS = new Map([
     "whether a copy's written type decides a path (A4): a decision's answer, recorded by `decide`",
   ],
   ["ingressSiteOf", "C1's site for external data a store brings: a site, read"],
+  ["handleStoreOf", "a store into a handle's property and the kind of handle it reaches: a read"],
   [
-    "judgedTextStore",
-    "whether r4-524 judges a store into a message's text as a written string place's: a test",
+    "judgeHandleStore",
+    "whether r4-524 or r4-549 judges a store into a handle's property as a written place's: a test",
   ],
   [
     "admittedLevel",

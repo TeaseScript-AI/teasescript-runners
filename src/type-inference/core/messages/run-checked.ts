@@ -1,4 +1,5 @@
 import type { Expression } from "../../../ast.js";
+import { unwrap } from "../../../expression-children.js";
 import { expressionLabel } from "../../../operation-check-support.js";
 
 /**
@@ -8,6 +9,8 @@ import { expressionLabel } from "../../../operation-check-support.js";
  */
 export type RunCheck =
   | { readonly check: "type"; readonly value: Expression }
+  /** Outside data at an operand that nothing else warns at (V30 §13, #5754). */
+  | { readonly check: "outside"; readonly value: Expression }
   | { readonly check: "member"; readonly value: Expression; readonly member: string }
   | { readonly check: "case"; readonly value: Expression }
   | { readonly check: "conversion"; readonly value: Expression; readonly call: string }
@@ -25,10 +28,10 @@ export type RunCheck =
     };
 
 /**
- * `TSV078`'s sentence (V30 "Valid code"): the place and the check when the script runs. It names no cause: a gate does
- * not say why the analysis left the value open; where the core warns at the site, that warning, with its cause and fix,
- * stands in for `TSV078` (`backend.ts`'s `withRunChecked`, #5691). Its fixes: a conversion's `default:`, which V30 §13
- * has the warning suggest, and an `unwritten` store's written type, V30's second half (#2768).
+ * `TSV078`'s sentence (V30 "Valid code"): the place and the check when the script runs. Only `outside` and `unwritten`
+ * say why the value is open; the core's own warning at the site stands in for it (`withRunChecked`, #5691). Its fixes:
+ * a type check, naming no type, which an argument or test beside it may rule out (`outside`, #7983), a `default:`
+ * (V30 §13) and an `unwritten` store's written type (#2768).
  */
 export function runCheckedWarning(run: RunCheck): string {
   const label = expressionLabel(run.value);
@@ -38,6 +41,14 @@ export function runCheckedWarning(run: RunCheck): string {
       return `The compiler cannot check the type of ${name} here yet, as ${run.place} has no written type; it is checked where it is used, when the script runs. Give ${run.place} a written type to let the compiler check it now.`;
     case "type":
       return `The compiler cannot check the type of ${name} here yet; it is checked when the script runs.`;
+    case "outside": {
+      const fix =
+        unwrap(run.value).kind === "identifier"
+          ? "Check its type first."
+          : `Keep ${name} in a new variable and check its type first.`;
+      const may = label === null ? "This value may be" : `${name} may be a value`;
+      return `${may} of another type here. If it is, the Tease stops with an error at this line. ${fix} ${label === null ? "It" : name} comes from outside the script, so its type is known only when the script runs.`;
+    }
     case "member":
       return `The compiler cannot check here yet that ${name} has '${run.member}'; it is checked when the script runs.`;
     case "case":

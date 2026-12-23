@@ -103,6 +103,16 @@ function returnsOf(fn: FunctionDeclaration): Extract<Statement, { kind: "returnS
   return bodyOf(fn).filter((statement) => statement.kind === "returnStatement");
 }
 
+/** The values a call's function returns, where it has no written result; `null` for any other call. */
+export function returnedBy(
+  call: CallExpression,
+  statements: readonly Statement[],
+): Expression[] | null {
+  const fn = calleeOf(call, visibleFunctions(statements));
+  if (fn === undefined || fn.returnTypeAnnotation !== null) return null;
+  return returnsOf(fn).flatMap(({ value }) => (value === null ? [] : [value]));
+}
+
 /**
  * The store of a check at `start:end` in an argument, a default or a returned value of the place `target` names
  * (`<function>.<parameter>`, `<function>.result`, or below), the innermost holding the site; its type is the place's

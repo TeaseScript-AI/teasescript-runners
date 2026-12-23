@@ -118,7 +118,10 @@ const failed = (result: { verdict: string; own: string }, code: RegExp) => {
 
 test("a say that fails leaves a global its text changed as today's", async () => {
   // The text adds to a list, the pacing then fails.
-  failed(await compared("say hostValue.add(2), hostPacing", "bad", ADD), /^TSR050 /u);
+  failed(
+    await compared("say hostValue.add(2), hostPacing", "bad", [...ADD, "TSV078"]),
+    /^TSR050 /u,
+  );
 });
 
 test("a say that fails leaves a global its pacing changed as today's", async () => {
@@ -127,7 +130,10 @@ test("a say that fails leaves a global its pacing changed as today's", async () 
 
 test("a say that fails leaves a global a call's argument changed as today's", async () => {
   // The text adds to a list inside a built-in's argument, the pacing then fails.
-  failed(await compared("say toString(hostValue.add(2)), hostPacing", "bad", ADD), /^TSR050 /u);
+  failed(
+    await compared("say toString(hostValue.add(2)), hostPacing", "bad", [...ADD, "TSV078"]),
+    /^TSR050 /u,
+  );
 });
 
 test("a say that succeeds keeps the change its text made, as today's", async () => {

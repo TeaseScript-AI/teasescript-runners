@@ -266,7 +266,7 @@ test("values that do not convert at runtime raise errors that name the fix", () 
     ],
   ];
   for (const [source, globals, code, message] of cases) {
-    const result = playValid(source, { globals });
+    const result = playValid(source, { globals, warnings: ["TSV078"] });
     assert.deepEqual(
       [result.failure?.code, result.failure?.message],
       [code, message],
@@ -281,10 +281,11 @@ test("values that do not convert at runtime raise errors that name the fix", () 
   }
   // A default is checked when it is used, at the default (owner decision, 2026-10-16).
   const source = "say toNumber(value, default: backup)\nexit";
-  const unused = playValid(source, { globals: { value: "1", backup: "0" } });
+  const warnings = ["TSV078"];
+  const unused = playValid(source, { globals: { value: "1", backup: "0" }, warnings });
   assert.equal(unused.failure, null);
   assert.deepEqual(unused.said, ["1"]);
-  const used = playValid(source, { globals: { value: "x", backup: "0" } });
+  const used = playValid(source, { globals: { value: "x", backup: "0" }, warnings });
   assert.deepEqual(
     [used.failure?.code, used.failure?.message],
     ["TSR058", "toNumber(...) needs a number as its default:, not text (string)."],
@@ -293,7 +294,7 @@ test("values that do not convert at runtime raise errors that name the fix", () 
     [used.failure?.span.start.offset, used.failure?.span.end.offset],
     [source.indexOf("backup"), source.indexOf("backup") + "backup".length],
   );
-  const list = playValid("say toString(dynamic([1]))\nexit", { ...HOST, warnings: ["TSV078"] });
+  const list = playValid("say toString(dynamic([1]))\nexit", { ...HOST, warnings });
   assert.deepEqual(
     [list.failure?.code, list.failure?.message],
     [
@@ -309,7 +310,10 @@ test("text the compiler can see fails as the runtime fails on it, with the runti
     const conversion: Conversion = CONVERSIONS[name];
     if (conversion.takes !== "value" || conversion.textProblem("x") === undefined) continue;
     const compiled = compileSource(`say ${name}("x")\nexit`).diagnostics;
-    const failure = playValid(`say ${name}(value)\nexit`, { globals: { value: "x" } }).failure;
+    const { failure } = playValid(`say ${name}(value)\nexit`, {
+      globals: { value: "x" },
+      warnings: ["TSV078"],
+    });
     assert.deepEqual(
       compiled.map(({ code }) => code),
       ["TSV043"],
@@ -364,8 +368,8 @@ test("a conversion that the runtime refuses shows its fix with the argument as t
   const values =
     'let items = dynamic([1, 2])\nlet tags = dynamic(set["a"])\nlet prices = dynamic(dict{"tea": 2})\n' +
     'let n = dynamic(1)\nlet t = dynamic("yes")\nlet p = { items: dynamic([3]) }\n';
-  const failed = (source: string, warnings: readonly string[] = []) =>
-    playValid(`${values}say ${source}\nexit`, { ...HOST, warnings }).failure?.message;
+  const failed = (source: string) =>
+    playValid(`${values}say ${source}\nexit`, { ...HOST, warnings: ["TSV078"] }).failure?.message;
   // A name or a member: the code replaces the call, and runs, also next to another operator.
   // The pasted code warns where the host's value may not hold what it needs.
   for (const [call, fix, warnings] of [
@@ -391,21 +395,19 @@ test("a conversion that the runtime refuses shows its fix with the argument as t
     }
   }
   // Another argument, such as a call: the fix in words.
-  for (const [call, fix, warnings] of [
+  for (const [call, fix] of [
     [
       'toString(dynamic(set["a"]))',
       "Copy the set into a list with toList(), then call join() on that list to combine its elements as text.",
-      ["TSV078"],
     ],
     [
       'toString(dynamic(dict{"tea": 2}))',
       "Call join() on the values of the dict to combine them as text.",
-      ["TSV078"],
     ],
-    ["toBoolean(dynamic(1))", "Compare the number with 0 instead.", []],
-    ['toBoolean(dynamic("yes"))', "Compare the text using '==' instead.", []],
+    ["toBoolean(dynamic(1))", "Compare the number with 0 instead."],
+    ['toBoolean(dynamic("yes"))', "Compare the text using '==' instead."],
   ] as const) {
-    const message = failed(call, warnings);
+    const message = failed(call);
     assert.ok(message?.endsWith(` ${fix}`), `${call}: ${message}`);
   }
 });

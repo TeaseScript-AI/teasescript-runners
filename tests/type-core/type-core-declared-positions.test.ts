@@ -278,11 +278,10 @@ test("no table operand inside the slice holds an unknown of a reason the table d
 });
 
 test("the table is read in three places, each with its refusal: a unit's amount, then a built-in's argument, then a command's operand, where the source writes them in the opposite order", () => {
-  // (each a value the route refuses: a parse beside a default not written `null` at a question V30 asks as text; a
-  // fraction as a `toInteger` default; and an amount whose answer names text beside a host value, held where its
-  // lift would be, #5691)
-  const operand =
-    'let q = askBooleans(fromJson(hostValue, default: hostValue), texts: ["A"], prefill: [true])';
+  // (each a value the route refuses: a parse that its default types as a number at a link V30 asks as text; a fraction
+  // as a `toInteger` default; and an amount whose answer names text beside a host value, held where its lift would be,
+  // #5691)
+  const operand = "openUrl(fromJson(hostValue, default: 3))";
   const argument = 'let a = toInteger("2", default: 0.5)';
   const amount = 'let b = ([hostValue][0] otherwise "a") s';
   for (const [lines, what, at, from] of [
@@ -293,7 +292,7 @@ test("the table is read in three places, each with its refusal: a unit's amount,
       amount,
     ],
     [[operand, argument], "an argument that its built-in checks", "0.5", argument],
-    [[operand], TABLE_REFUSAL, "fromJson(hostValue, default: hostValue)", operand],
+    [[operand], TABLE_REFUSAL, "fromJson(hostValue, default: 3)", operand],
   ] as const) {
     const source = `${lines.join("\n")}\nexit\n`;
     const start = source.indexOf(at, source.indexOf(from));

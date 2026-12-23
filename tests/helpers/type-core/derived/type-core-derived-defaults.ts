@@ -3,7 +3,7 @@
 
 import type { Expression, Statement } from "../../../../src/ast.js";
 import { VALUE_KIND_NAMES } from "../../../../src/values/value-kinds.js";
-import { functionLandings } from "./derived-functions.js";
+import { functionLandings, returnedBy } from "./derived-functions.js";
 import {
   Underivable,
   declaredIn,
@@ -96,10 +96,18 @@ export function literalType(
     }
     case "loadExpression":
       return expectedType(at, statements, seen, resolve);
-    case "callExpression":
+    case "callExpression": {
       if (at.callee.kind === "identifier" && at.callee.name === "fromJson")
         return expectedType(at, statements, seen, resolve);
-      return refuseVariableRead(at, statements, "a default that computes from a variable");
+      // (a function without a written result has what its returns give, V30 §25; one met again there adds nothing)
+      const returned = returnedBy(at, statements);
+      if (returned === null)
+        return refuseVariableRead(at, statements, "a default that computes from a variable");
+      const key = `result:${site(at.callee)}`;
+      if (seen.has(key)) return null;
+      const next = new Set([...seen, key]);
+      return admittedShape(returned.map((value) => literalType(value, statements, next, resolve)));
+    }
     default:
       return refuseVariableRead(at, statements, "a default that computes from a variable");
   }

@@ -47,6 +47,7 @@ import {
   makeItem,
   marksOf,
   mergeItems,
+  onlyHandles,
   reasonContext,
   REASON,
   reasonsWord,
@@ -136,18 +137,8 @@ const RECEIVER: Decision = {
     const references = input.filter((item) => REFERENCE.has(item.tag));
     if (references.length === 0) return "other";
     // handles alone but for `null`: `HELD_HANDLES` too, so a property of one type on each is read as that type
-    // (`handleMember`, docs/specifications/type-inference-accepted-record/contract.md#r4-529); a parameter's mark of
-    // several call sites alone (`REASON.deferred`) is no kind, since each call's argument stands beside it
-    if (
-      input.every(
-        (item) =>
-          item.tag === "null" ||
-          item.tag === "empty" ||
-          isHandleKind(item.tag) ||
-          (item.tag === "unknown" && item.reasons === REASON.deferred),
-      )
-    )
-      return "handles";
+    // (`handleMember`, docs/specifications/type-inference-accepted-record/contract.md#r4-529)
+    if (onlyHandles(input) !== null) return "handles";
     // message handles alone among the references: `HELD_MESSAGE` too, so a message's `text` is read as text
     // (`handleMember`, docs/specifications/type-inference-accepted-record/contract.md#r4-467)
     return references.every((item) => item.tag === "messageHandle") ? "messages" : "reference";
@@ -812,17 +803,12 @@ export function* refReceiver(contract: Contract, asked: Key): Work<boolean> {
 }
 
 /**
- * One walk of a key's receivers (its prefixes, each a `RECEIVER` demand): whether one is decided a reference's, and
- * else the longest prefix whose kinds hold nothing a step below can be read from (none yet, or
- * only scalars, `null`, reference kinds and unknowns: no record or collection, `holdsBelow`), -1 for none, and what
- * a path below it holds instead (`below`: each unknown's own, `belowUnknown`, and a reference's member, the
- * runtime's). A path below such a value holds nothing else, so the contract asks no shorter prefix's stores: the
- * stores through a prefix are followed only for its record and collection alternatives, so a recursive projection is
- * not followed below a receiver without one (inside a component the open solve reads every receiver as a record,
- * `RECEIVER`); the read reruns when the prefix gains a kind with a structure (the member-access check reports a member
- * read the kinds lack).
+ * Whether a prefix of a key, each a `RECEIVER` demand, is a reference's; else the longest one that holds no record or
+ * collection (`floor`, -1 for none) and all that a path below it holds instead (`below`). So no shorter prefix's stores
+ * are asked, and a recursive projection is not followed below a receiver without a structure; the read reruns when the
+ * prefix gains one. (Inside a component the open solve reads every receiver as a record, `RECEIVER`.)
  */
-export function* receiverWalk(
+function* receiverWalk(
   contract: Contract,
   walk: KeyWalk,
   flow: FlowSink | null = null,

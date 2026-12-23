@@ -61,6 +61,7 @@ function compileCountedBinaryChain(binaryCount: number, leafCallsUserFunction: b
 
   const statement: Statement = {
     kind: "letStatement",
+    constant: false,
     name: { kind: "identifier", name: "result", span },
     typeAnnotation: null,
     initializer: expression,

@@ -264,7 +264,7 @@ test("preserves left-to-right call and named-argument side effects", () => {
       "exit",
     ].join("\n"),
     undefined,
-    ["TSV078", "TSV078", "TSV078", "TSV078", "TSV078"],
+    ["TSV078", "TSV078", "TSV078", "TSV078"],
   );
 
   assert.deepEqual(result.said, ["ab", "cd", "abdc"]);

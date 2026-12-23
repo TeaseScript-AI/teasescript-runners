@@ -173,9 +173,7 @@ function* hostOperation(
   let host = false;
   for (const operand of operation.arguments) {
     admission.pass.program.work.charge("checks");
-    // (not a profile field's read: it names no ingress, so no check covers it at the store, #6710)
-    const read = outsideRead(admission.pass.program, operand);
-    if (hostRead(admission, operand) || read === "parse" || read === "load") host = true;
+    if (hostRead(admission, operand) || outsideRead(admission.pass.program, operand)) host = true;
     else
       for (const item of yield* admission.itemsRead(operand, d.node, stepsRest([])))
         if (item.tag !== "integer" || item.extOnly === true)
@@ -200,25 +198,17 @@ export function outsideCensus(
   return `${reason} (${form} into ${place}${part ? " part" : ""})`;
 }
 
-export type OutsideRead = "profile field" | "parse" | "load";
-
 /**
- * #6710: which read of outside data itself a value is made by, or `null`: a person field of the player profile
- * (`speakerField`, V30 §37), or a `fromJson` or a `load` beside a `default:` written `null` (§13, §25; ADR 0021 rule
- * 7.4), whose items still show a type a declared key gives. Every other value is none, a new form too until it is
- * named.
+ * #6710: whether a value is made by a read of outside data itself: a `fromJson` or a `load` beside a `default:` written
+ * `null` (V30 §13, §25; ADR 0021 rule 7.4), whose items still show a type a declared key gives. Every other value is
+ * none, a new form too until it is named.
  */
-export function outsideRead(
-  program: AnalysisInput,
-  value: PlaceId | undefined,
-): OutsideRead | null {
+function outsideRead(program: AnalysisInput, value: PlaceId | undefined): boolean {
   const made = value === undefined ? undefined : program.opOf.get(value);
-  if (made?.kind === "load")
-    return made.fallback !== null && literalNull(program, made.fallback) ? "load" : null;
-  if (made?.kind !== "operation" || made.receiver !== null) return null;
+  if (made?.kind === "load") return made.fallback !== null && literalNull(program, made.fallback);
+  if (made?.kind !== "operation" || made.receiver !== null) return false;
   const { family, name } = made.contract;
-  if (family === "speakerField") return "profile field";
-  if (family !== "conversion" || name !== "fromJson") return null;
+  if (family !== "conversion" || name !== "fromJson") return false;
   const fallback = defaultOf(made);
-  return fallback !== undefined && literalNull(program, fallback) ? "parse" : null;
+  return fallback !== undefined && literalNull(program, fallback);
 }

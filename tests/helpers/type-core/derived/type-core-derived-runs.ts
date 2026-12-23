@@ -8,6 +8,7 @@ import {
   numberFromText,
 } from "../../../../src/conversions.js";
 import { dictMethod } from "../../../../src/dict-operations.js";
+import { expressionChildren } from "../../../../src/expression-children.js";
 import { hasListMethod, listMethod, listProperty } from "../../../../src/list-methods.js";
 import {
   hasTemporalField,
@@ -198,6 +199,24 @@ function namesOnly(expression: Expression): boolean {
     (expression.kind === "parenthesizedExpression" && namesOnly(expression.expression)) ||
     (expression.kind === "propertyAccessExpression" && namesOnly(expression.object))
   );
+}
+
+/** Whether `expression` holds a call, run or not, which may change what a path before it names. */
+function calls(expression: Expression): boolean {
+  const pending = [expression];
+  for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+    if (at.kind === "callExpression") return true;
+    pending.push(...expressionChildren(at));
+  }
+  return false;
+}
+
+/** Whether `expression` is a path from a name: a receiver that a call or a literal gives is a value, read at once. */
+function startsAtName(expression: Expression): boolean {
+  let at = unwrap(expression);
+  while (at.kind === "propertyAccessExpression" || at.kind === "indexExpression")
+    at = unwrap(at.object);
+  return at.kind === "identifier";
 }
 
 /** Whether a property of `expression`'s path could be a list's `first`, `last` or `random`, which reads a position. */
@@ -571,9 +590,12 @@ export function evaluate(
             ...receiver!.from,
             ...positional.flatMap((operand) => [...operand.from]),
           ]);
-          // (V30 §5: a method that changes its receiver is applied where a path of names leads after its arguments ran;
-          // a selector's resolved position is not kept here, as at a store)
-          const moved = listMethod(method)?.changes !== undefined && namesOnly(callee.object);
+          // (V30 §5: a method is applied where a path of names leads after its arguments ran, one that only reads its
+          // receiver too; a selector's resolved position is not kept here, as at a store)
+          const moved =
+            namesOnly(callee.object) &&
+            (listMethod(method)?.changes !== undefined ||
+              operands.some(({ argument }) => calls(argument.value)));
           if (moved && selects(callee.object))
             throw new Underivable(
               "a change through a selector, whose position this oracle does not keep",
@@ -744,7 +766,7 @@ export function evaluate(
             });
           }
           const index = positional[0]!;
-          const list = receiver!;
+          const list = { v: target, from: receiver!.from };
           const isList = typeof list.v === "object" && list.v !== null && list.v.kind === "list";
           fail(
             "TSR016",
@@ -945,6 +967,14 @@ export function evaluate(
         return supplied;
       }
       case "indexExpression": {
+        // (V30 §5: a path is read when its last key has been evaluated, a calculated value before its key. This oracle
+        // keeps no earlier key's or selector's position, so it refuses a path with one before a key that holds a call)
+        const keyFirst = calls(expression.index) && startsAtName(expression.object);
+        if (keyFirst && (!namesOnly(expression.object) || selects(expression.object)))
+          throw new Underivable(
+            "a path whose last key holds a call after an earlier key or selector",
+          );
+        const early = keyFirst ? value(expression.index) : null;
         const list = value(expression.object);
         const { start, end } = {
           start: unwrap(expression.index).span.start.offset,
@@ -962,7 +992,7 @@ export function evaluate(
         if (!indexable) {
           return { v: null, from: list.from };
         }
-        const index = value(expression.index);
+        const index = early ?? value(expression.index);
         if (collection.kind === "dict") {
           const key = typeof index.v === "string";
           fail("TSR062", start, end, index.from, key);

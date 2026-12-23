@@ -233,7 +233,7 @@ test("the block plays reach the states their fixtures are written for", async ()
     ).exportSave(),
     saved,
   );
-  assert.deepEqual(said(playOut(fresh(await waitingFixture("block-dispatch", ["TSV043"])))), [
+  assert.deepEqual(said(playOut(fresh(await waitingFixture("block-dispatch")))), [
     "zero 2",
     "tick 12",
     "same deadline 12",
@@ -399,7 +399,7 @@ test("a fork plays as the original, which it leaves unchanged: inside a running 
 });
 
 test("a block's region returns rt.VOID; a value is a defect", async () => {
-  const fixture = await waitingFixture("block-dispatch", ["TSV043"]);
+  const fixture = await waitingFixture("block-dispatch");
   const session = fresh(fixture, FRESH, (parts) => ({
     ...parts,
     blocks: { ...parts.blocks, 1: () => "a value" },
@@ -411,7 +411,7 @@ test("a block's region returns rt.VOID; a value is a defect", async () => {
 });
 
 test("rt.due answers whether a queued block may start, only at a boundary", async () => {
-  const fixture = await waitingFixture("block-dispatch", ["TSV043"]);
+  const fixture = await waitingFixture("block-dispatch");
   const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const rt = awaitEntries(

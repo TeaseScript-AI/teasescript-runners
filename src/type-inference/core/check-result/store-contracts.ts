@@ -3,8 +3,6 @@
 import type {
   AssignmentStatement,
   Expression,
-  IndexExpression,
-  PropertyAccessExpression,
   LetStatement,
   CallExpression,
   LoadExpression,
@@ -42,7 +40,7 @@ import { type ItemTag, REASON, type Item } from "../items.js";
 import { propertyStep } from "../program.js";
 import { pathPhrase } from "../messages.js";
 import { termAt, writtenOf } from "../contract/terms.js";
-import { type RequiredKind, wordedPath } from "../result.js";
+import { type HandleStoreSubject, type RequiredKind, wordedPath } from "../result.js";
 import type { AddCall } from "../slice-syntax/operand-rules.js";
 import {
   OPEN_BY_STOP,
@@ -244,12 +242,9 @@ export class Contracts {
     return place === null ? path : this.#worded(place.id, path);
   }
 
-  /**
-   * Whether an assignment stores into a message's `text` that r4-524 judges as a written `string` place's
-   * (`Answers.textStore`).
-   */
-  #judgedTextStore(store: AssignmentStatement): boolean {
-    return this.answers.textStore(nodeOf(this.answers, this.index, store)) !== null;
+  /** What an assignment sets where r4-524 or r4-549 judges it as a store into a handle's own property, else `null`. */
+  #judgedStore(store: AssignmentStatement): HandleStoreSubject | null {
+    return this.answers.handleStore(nodeOf(this.answers, this.index, store));
   }
 
   /**
@@ -258,13 +253,14 @@ export class Contracts {
    */
   #textStore(store: AssignmentStatement): boolean {
     return (
-      this.#judgedTextStore(store) || provedTextReceiver(this.answers, this.index, store) !== null
+      this.#judgedStore(store)?.kind === "messageHandle" ||
+      provedTextReceiver(this.answers, this.index, store) !== null
     );
   }
 
   /** A text store's place as messages name it: its receiver as written, then `.text`. */
   #textPlace(store: AssignmentStatement): string {
-    const judged = this.answers.textStore(nodeOf(this.answers, this.index, store));
+    const judged = this.#judgedStore(store)?.receiver ?? null;
     const object = judged === null ? provedTextReceiver(this.answers, this.index, store) : null;
     const receiver =
       object === null
@@ -298,13 +294,18 @@ export class Contracts {
 
   /**
    * Whether a store writes a function's parameter or result that has no written type (`untypedFunctionPlace`): a
-   * transfer into one, an argument no parameter takes, or an assignment to such a parameter in its function's body.
+   * transfer into one, an argument no parameter takes, or an assignment to such a parameter in its function's body, a
+   * judged store into a property of a handle it holds apart, which has the property's type (r4-524, r4-549).
    */
   public untypedFunctionPlace(store: Store): boolean {
     if (isTransfer(store))
       return bindingGate(transferTarget(this.answers, this.index, store).declaration);
     if (store.kind === "letStatement" || store.kind === "globalStatement") return false;
-    if (store.kind === "assignmentStatement" && this.#textStore(store)) return false;
+    if (
+      store.kind === "assignmentStatement" &&
+      (this.#judgedStore(store) !== null || this.#textStore(store))
+    )
+      return false;
     const place = storePlace(this.answers, this.index, store);
     return bodyGate(
       place === null ? undefined : declaredAt(this.index, this.lets, store, place.id),
@@ -312,8 +313,9 @@ export class Contracts {
   }
 
   /**
-   * Whether a store writes a property of a handle but a message, which the runtime checks against its kind's table
-   * itself (TSV041): it owes no check and no obligation of its own, as before r4-529 typed the read.
+   * Whether a property store's receiver may, as it is read, hold a handle but a message: that leaves the value's check to
+   * the runtime, which has the kind's table (TSV041), so the store owes none of its own, as before r4-529 typed the read.
+   * Only `handleStoreOf` proves that a store reaches handles alone.
    */
   public handlePropertyStore(store: Store): boolean {
     return (
@@ -328,8 +330,8 @@ export class Contracts {
 
   /**
    * Whether a store's place is declared with a written type: a variable's, a parameter's or a function's result; or is
-   * a message's `text`, which V30 §37 types as text, where r4-524 judges the store so (`textStoreDecisions`); a value a
-   * type test proved text is no such store (r4-534), or its place would keep checks the test already makes.
+   * a handle's own property, where r4-524 or r4-549 judges the store so (`handleStoreDecisions`); a value a type test
+   * proved text is no such store (r4-534), or its place would keep checks the test already makes.
    */
   public writtenPlace(store: Store): boolean {
     if (isTransfer(store)) {
@@ -338,7 +340,7 @@ export class Contracts {
     }
     if (store.kind === "letStatement" || store.kind === "globalStatement")
       return store.typeAnnotation !== null;
-    if (store.kind === "assignmentStatement" && this.#judgedTextStore(store)) return true;
+    if (store.kind === "assignmentStatement" && this.#judgedStore(store) !== null) return true;
     // (an assignment into no declared place, as into the host's, has none)
     const place = storePlace(this.answers, this.index, store);
     const declaration =
@@ -683,23 +685,19 @@ export class Contracts {
   ): CompileTask<TypePlan | null> {
     const found = this.answers.valueAt(at.node, path);
     // below a written `object` the default's own answer: a `null` field stays open there too
-    const decision = at.keeps ? defaultKinds(path, false) : null;
+    const decision = at.keeps
+      ? defaultKinds(path, false, false, true, at.call.kind !== "loadExpression")
+      : null;
     const answer =
       decision === null
         ? found
         : { ...found, items: decision.answer(decision.choose(found.items), found.items) };
     const held = new Set<ItemTag>();
-    let lacking = false;
     for (const item of answer.items) {
       if (item.tag === "unknown" && (item.reasons & REASON.missing) !== 0) {
-        lacking = true;
         if (item.reasons !== REASON.missing) held.add("unknown");
       } else if (item.tag !== "empty") held.add(item.tag);
     }
-    // (an element field a JSON default may lack stays outside the slice, the #1458 refusal the mark has not lifted; a
-    // load's element field may always be missing, the stored value being unknown, so a load is not refused here)
-    if (lacking && path.includes("element") && at.call.kind !== "loadExpression")
-      throw new OutsideContract(at.call, "a value whose structure the slice does not follow");
     // (a level a stop left open is no open level: the plan would read every value there, the natural one its type, so
     // the program leaves the slice rather than publish a check less, #1526 condition 1, #1767)
     if (answer.items.some(stoppedItem)) throw new OutsideContract(at.call, OPEN_BY_STOP);
@@ -864,112 +862,6 @@ function defaultOf(call: CallExpression): Expression | null {
       (argument) => argument.kind === "namedArgument" && argument.name.name === "default",
     )?.value ?? null
   );
-}
-
-/**
- * long-comment -- invariant: which forms count as literal data, each with the issue that settled it
- * Whether an expression may read anything but literal data at any level (#1755's test, through nested typed calls,
- * #1767). It follows number, boolean, null and plain string literals, list, set and object literals, projections of
- * literals, typed loads through their defaults and `fromJson` calls through theirs (one without a default counts as a
- * read); any other form, a regex literal and an interpolated string among them, counts as a read. A projection of a
- * literal is the literal data it selects (`projectedLiteral`), where no object literal stands at any level below it:
- * #1460's syntax route proves its items, not an object's names below a projection (#1775: `({n: 0}).n`, `[0][i]` and
- * `({p: [load("k", default: 0)]}).p` are literal data, `({p: {n: 0}}).p` and `[{n: 0}][0]` are not).
- */
-export function readsPlace(fallback: Expression): boolean {
-  const pending: { at: Expression; projected: boolean }[] = [{ at: fallback, projected: false }];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const { at, projected } = next;
-    switch (at.kind) {
-      case "numberLiteral":
-      case "booleanLiteral":
-      case "nullLiteral":
-        break;
-      case "stringLiteral":
-        if (at.parts.some((part) => part.kind !== "stringText")) return true;
-        break;
-      case "parenthesizedExpression":
-        pending.push({ at: at.expression, projected });
-        break;
-      case "listLiteral":
-      case "setLiteral":
-        for (const element of at.elements) pending.push({ at: element, projected });
-        break;
-      case "objectLiteral":
-        if (projected) return true;
-        for (const property of at.properties) pending.push({ at: property.value, projected });
-        break;
-      case "propertyAccessExpression":
-      case "indexExpression": {
-        const selected = projectedLiteral(at);
-        if (selected === undefined) return true;
-        for (const value of selected) pending.push({ at: value, projected: true });
-        break;
-      }
-      case "loadExpression":
-        if (at.defaultValue !== null) pending.push({ at: at.defaultValue, projected });
-        break;
-      case "callExpression": {
-        const inner = defaultOf(at);
-        if (at.callee.kind !== "identifier" || at.callee.name !== "fromJson" || inner === null)
-          return true;
-        pending.push({ at: inner, projected });
-        break;
-      }
-      default:
-        return true;
-    }
-  }
-  return false;
-}
-
-/**
- * What an expression may select through parentheses and projections of literals: an object literal's literal property,
- * or any element of a list literal, whatever the index reads (`[0][load("i", default: 0)]` and `[0][({i: 0}).i]` are
- * elements of `[0]`); a selected part that is itself a projection is followed (`({p: ({n: 0}).n}).p`); an empty list's
- * none. `undefined` where a step leaves the literal's syntax: another receiver, a missing property.
- */
-function projectedLiteral(expression: Expression): readonly Expression[] | undefined {
-  // (on the heap, #2761: a chain of projections is as long as its source writes it. Each value is followed through its
-  // own projections down to what they project, then the steps still to apply to it, innermost first, so the parts come
-  // in the order a recursion would select them)
-  const selected: Expression[] = [];
-  const pending: [Expression, ProjectionSteps | null][] = [[expression, null]];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    let [at, steps] = next;
-    at = unwrap(at);
-    while (at.kind === "propertyAccessExpression" || at.kind === "indexExpression") {
-      steps = { step: at, next: steps };
-      at = unwrap(at.object);
-    }
-    if (steps === null) {
-      selected.push(at);
-      continue;
-    }
-    const { step } = steps;
-    const holder = at;
-    const values: readonly (Expression | undefined)[] =
-      step.kind === "propertyAccessExpression"
-        ? holder.kind === "objectLiteral"
-          ? [holder.properties.find((property) => property.name.name === step.property.name)?.value]
-          : [undefined]
-        : // (an element of a list literal at any index, a literal or computed one alike: its elements are of one type)
-          holder.kind === "listLiteral"
-          ? holder.elements
-          : [undefined];
-    for (let part = values.length - 1; part >= 0; part -= 1) {
-      const value = values[part];
-      if (value === undefined) return undefined;
-      pending.push([value, steps.next]);
-    }
-  }
-  return selected;
-}
-
-/** The projections still to apply to a value (`projectedLiteral`), the next one first. */
-interface ProjectionSteps {
-  readonly step: PropertyAccessExpression | IndexExpression;
-  readonly next: ProjectionSteps | null;
 }
 
 /** Whether an item is a stop's unknown, what the analysis left unread (#1767). */

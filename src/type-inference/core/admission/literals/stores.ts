@@ -1,6 +1,7 @@
 // A literal's stores at a step, and where an error inside one sits.
 import type { PlaceId, SourceSite } from "../../../graph.js";
 import type { Admission } from "../../admission.js";
+import { operandsOf } from "../../carriers.js";
 import type { Steps } from "../../contract/key-ids.js";
 import { type Definition, sortCost } from "../../definitions.js";
 import type { FlowNode } from "../../flow-graph.js";
@@ -73,21 +74,29 @@ export function selectedRead(
 /**
  * an error for a contribution inside literals sits at the innermost offending expression: the stored value
  * walked along the path through record fields, collection elements and dict values, in evaluation order, to the first
- * value at the path's end whose own items offend.
+ * value at the path's end whose own items offend. `landing`: also through each fallback and default that lands where the
+ * value does, as `landsIn` climbs them (V30 §18).
  */
 export function offendingAt(
   admission: Admission,
   d: Definition,
   at: Steps,
   leaf: (items: readonly Item[]) => boolean,
+  landing: boolean,
 ): Definition | null {
+  const { program, definitions } = admission.pass;
   const pending: [PlaceId, FlowNode, number][] = [[d.value!, d.node, 0]];
   while (pending.length > 0) {
     const [value, node, index] = pending.pop()!;
+    if (landing)
+      for (const { operand } of operandsOf(program, value).toReversed()) {
+        program.work.charge("checks");
+        if (definitions.fallbackOf.get(operand) === value) pending.push([operand, node, index]);
+      }
     const children = literalChildren(admission, value, at.at(index)!);
     if (index + 1 === at.length) {
       for (const child of children) {
-        admission.pass.program.work.charge("checks");
+        program.work.charge("checks");
         if (leaf(admission.items(child.value!, child.node ?? node, []))) return child;
       }
     } else
@@ -104,7 +113,8 @@ export function siteAt(
   at: Steps,
   leaf: (items: readonly Item[]) => boolean,
 ): SourceSite {
-  const found = at.length > 0 && d.kind === "whole" ? offendingAt(admission, d, at, leaf) : null;
+  const found =
+    at.length > 0 && d.kind === "whole" ? offendingAt(admission, d, at, leaf, false) : null;
   return found === null ? d.site : (admission.pass.program.place(found.value!).site ?? d.site);
 }
 

@@ -1,6 +1,8 @@
 import type { Expression } from "../../../ast.js";
 import { compileChild, runCompileTask, type CompileTask } from "../../../compile-continuation.js";
 import { isEmptyLiteral, isNonEmptyLiteral } from "../../../static-evaluation.js";
+import { staticText } from "../../../expression-children.js";
+import { listHasPosition } from "../../../runtime/values/collection-operations.js";
 import { staticNumber, unwrapParentheses } from "../../../static-number.js";
 import { conditionShape } from "../../narrowing-shapes.js";
 
@@ -83,6 +85,39 @@ function* literalTruthTask(
 /** A `repeat` count or a list index that its literals give, or `null`. */
 export function literalCount(expression: Expression): number | null {
   return staticNumber(expression) ?? null;
+}
+
+/**
+ * The cell a list or dict literal gives at a selector (`[a, b][0]`, `dict{"k": a}.get("k")`): `null` where it has none
+ * (a position by the runtime's rule, `listHasPosition`), `undefined` where a run decides or `object` is neither literal.
+ * `charge` counts each text read.
+ */
+export function literalCell(
+  object: Expression,
+  selector: Expression,
+  charge: (parts: number) => void = () => {},
+): Expression | null | undefined {
+  const literal = unwrapParentheses(object);
+  if (literal.kind === "listLiteral") {
+    const position = literalCount(selector);
+    if (position === null) return undefined;
+    return listHasPosition(literal.elements.length, position) ? literal.elements[position]! : null;
+  }
+  if (literal.kind !== "dictLiteral") return undefined;
+  const textOf = (expression: Expression): string | undefined => {
+    const text = unwrapParentheses(expression);
+    if (text.kind === "stringLiteral") charge(text.parts.length);
+    return staticText(text);
+  };
+  const key = textOf(selector);
+  if (key === undefined) return undefined;
+  let found: Expression | null = null;
+  for (const entry of literal.entries) {
+    const text = textOf(entry.key);
+    if (text === undefined) return undefined;
+    if (text === key) found = entry.value;
+  }
+  return found;
 }
 
 /** How often a body runs by its literals: never, exactly once, at least once, or `null` when a run decides. */

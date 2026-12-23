@@ -160,7 +160,6 @@ test("pause, resume, and stop follow the four lifecycle states with idempotent n
       "exit",
     ].join("\n"),
     timeline(2_000, 7_000, 8_000),
-    { compileWarnings: ["TSV043", "TSV043", "TSV043"] },
   );
   assert.deepEqual(said(trace), [
     "paused 8 seconds 2 seconds",
@@ -194,7 +193,6 @@ test("adjusting remaining changes only the current round and zero expires it imm
       "exit",
     ].join("\n"),
     timeline(1_000),
-    { compileWarnings: ["TSV043", "TSV043", "TSV043"] },
   );
   assert.deepEqual(said(trace), [
     "6 seconds",
@@ -218,7 +216,6 @@ test("a paused repeating timer expiring at zero stays paused with a full next ro
       "exit",
     ].join("\n"),
     timeline(3_000, 4_000),
-    { compileWarnings: ["TSV043", "TSV043"] },
   );
   assert.deepEqual(said(trace), ["paused 3 seconds", "4 seconds 4 seconds"]);
 });
@@ -481,7 +478,6 @@ test("a forced expiry runs its block before exit, and exit stops the timers stil
       "exit",
     ].join("\n"),
     [RUN],
-    { compileWarnings: ["TSV043"] },
   );
   assert.deepEqual(said(trace), ["forced running"]);
   assert.equal(trace.ending, "halted");

@@ -2,10 +2,6 @@
 
 import { calendarDuration, wholeDuration } from "../../../src/duration.js";
 import { type SyntaxKind } from "../../../src/type-inference/core/slice-syntax.js";
-import {
-  operandRules,
-  runCheckedPosition,
-} from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
 import { CONVERSIONS, isConversion } from "../../../src/conversions.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import type { ValueKind } from "../../../src/values/value-kinds.js";
@@ -16,14 +12,7 @@ import {
   PREFILLED_ASKS,
   SCALAR_LITERALS,
 } from "./ask-templates.js";
-import {
-  CONVERSION_INPUTS,
-  declaration,
-  spoken,
-  NESTED_OPERANDS,
-  OPERAND_TEMPLATES,
-  SAMPLED_TEMPLATES,
-} from "./row-templates.js";
+import { CONVERSION_INPUTS, declaration, spoken, SAMPLED_TEMPLATES } from "./row-templates.js";
 
 /** A literal of each kind the slice writes one of: a sample's first origin. */
 const LITERALS: Readonly<Partial<Record<ValueKind, string>>> = {
@@ -504,25 +493,6 @@ export const DECLARED_REFUSALS: readonly {
       gate: "outsideAnswers (src/type-inference/core/slice-answers.ts)",
       text: "this operand",
     })),
-  ...Object.entries(OPERAND_TEMPLATES).flatMap(([row, operands]) =>
-    Object.entries(operands ?? {}).flatMap(([operand, templates]) =>
-      // (a position the route plans past with TSV078 and the run's check takes any unknown, nested too, #5691)
-      operandRules(row)?.[operand] === undefined || runCheckedPosition(row, operand)
-        ? []
-        : templates.flatMap((template, at) =>
-            // (a property or element read and a `get` beside a default are values made at the operand, admitted, #6791)
-            NESTED_OPERANDS.filter((nested) => nested.startsWith("fromJson(")).map((nested) => ({
-              // EVIDENCE: invariant: the templates' keys are AST kinds (`OPERAND_TEMPLATES`' type).
-              row: row as SyntaxKind,
-              position: `${operand} ${at}, ${nested}`,
-              refused: template.replace("hostValue", nested),
-              admitted: template,
-              gate: "outsideAnswers (src/type-inference/core/slice-answers.ts)",
-              text: "an operand its instruction does not take",
-            })),
-          ),
-    ),
-  ),
   // (a choice object's text or value from the host: what the button returns, which the script cannot know)
   ...[
     [

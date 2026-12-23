@@ -36,8 +36,12 @@ The statements that never run are found for each file, function or block entry o
 included; a call counts as returning (ADR 0022 §4.3). What may run over the session by ADR 0021 rule 1.11 is the flow
 graph's own answer beside its liveness (`mayRun`): a consumer's or a known value's error in code that cannot run is
 published as a warning, but for those rule 1.11 keeps, which one table names (`STATIC_FAULTS`), and the warning for code
-that never runs reports what the list adds. Only the outputs the candidate slice supports are published; this rule
-grants no form, speaker-flow or storage capability the slice lacks.
+that never runs reports what the list adds. A refusal there is a warning too, one a place, which does not prevent a
+plan, where the analysis can go on past it (`refusalCannotRun`): one inside a parameter's default or a `load`, one a
+helper throws, one of the syntax screen, a limit, and one of a store of outside data, a copy cycle or a literal cell
+stay refusals, the last three because the place they name stands for a decision over several places, some of which may
+run (#7947). A declaration's start value runs, but for a part its own conditions rule out. Only the outputs the
+candidate slice supports are published; this rule grants no form, speaker-flow or storage capability the slice lacks.
 
 **Reason.** Rebuilding analysis inside the surviving checks would bring another decision procedure, repeated body walks
 and inconsistent side outputs. Reachability per body differs from reachability over the session.

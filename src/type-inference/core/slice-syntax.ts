@@ -99,8 +99,11 @@ export type RunChecked = Outside & {
   readonly checkedWhenRun: true;
   readonly message: string;
   readonly kind: RunCheckRecord["kind"];
-  /** A run-checked site whose check replaces a fixed one: a `TSV041` warning there of that check goes (#3706). */
-  readonly displacesFixed?: true;
+  /**
+   * A run-checked site whose check replaces a fixed one: a `TSV041` warning there of that check goes (#3706); `alone`
+   * where the check in its place cannot fail, so no warning comes for it (#6090).
+   */
+  readonly displacesFixed?: true | "alone";
 };
 
 /** A run-checked refusal; `kind` as `RunCheckRecord`'s, `checker lacks a rule` where the gate cannot tell. */
@@ -235,8 +238,7 @@ function annotationOutside(
         const one = taken.has(type) ? { nullable: taken.get(type)! } : oneTyped.get(type);
         if (one === undefined && !(named && several.has(type) && namedUnion(type, unions)))
           return type;
-        // (each member, as each spells the one type: no member's order decides the answer, #5684's round 5; a level
-        // `oneType` takes with no `null` holds names alone, as does a union of `unions`' names)
+        // (each member, as each spells the one type: no member's order decides the answer, #5684's round 5)
         for (let at = type.members.length - 1; at >= 0; at -= 1)
           pending.push([type.members[at]!, depth, one?.nullable === true, named]);
         break;

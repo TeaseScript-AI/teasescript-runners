@@ -230,18 +230,17 @@ order and sharing.
 
 **Non-own object reads need a solver-managed objects query before fold integration.**
 
-**Rule.** `objectsAt(value, q)` returns the objects held by a member's completed read at prefix q, with tokens, names
-and a step's absence support, through solver-managed proofs obeying provisional, reset and forget rules. This read-layer
-service neighbours [r4.375](admission.md#r4-375)'s A4 service and remains separate from it. Keep
-[r4.371](sharing.md#r4-371)'s declined fold until the query is proved; integrate with one shared absence scan per
-members, q and lacking class, retaining `absenceClass` for the own-object class. The missing writer equals the unshared
-join's, provenance work is shared and no decision stop moves. The fold integration must be linear in each of #1736's
-four families.
+**Rule.** Keep [r4.371](sharing.md#r4-371)'s declined fold until its integration is proved; integrate with one shared
+absence scan per members, q and lacking class, retaining `absenceClass` for the own-object class. The missing writer
+equals the unshared join's, provenance work is shared and no decision stop moves. The fold integration must be linear in
+each of #1736's four families.
 
-**Reason.** The objects query supplies the missing and absence facts required to integrate folds through non-own reads
-without changing the unshared missing writer or the asking decision's stop.
+**Reason.** Folds through non-own reads need the missing and absence facts, without a change to the unshared missing
+writer or the asking decision's stop.
 
 **Source.** The lead's rulings on Sol's design for #1747, 2026-11-05.
+
+**Changed by [r4-562](#r4-562)**: the objects query this entry named is gone, and the fold needs none of its own.
 
 ### r4-396
 
@@ -994,8 +993,7 @@ and the route does not (`[1].addAll(5)`) is a note there too (#5055 ruling 57715
 left's items hold `null` or an unknown kind; a left whose items hold a kind and neither gives the left's kinds alone,
 and a left with no kind gives neither operand (`fallbackSelection`, the proof admission's `chooses` reads). The fallback
 consumer's rule, which judges the fallback against the left's type (V30 §18), is unchanged. The key contract's join
-(`contractOfOp`, `objectsAt`) keeps F17a's rule: a function's result still keeps a dead fallback's kinds, the open gap
-#5095.
+(`contractOfOp`) keeps F17a's rule: a function's result still keeps a dead fallback's kinds, the open gap #5095.
 
 **Reason.** V30 §18 and ADR 0021 rule 7.1: the fallback runs only where the left is `null`, so a left that is never
 `null` gives the value, and a dead outside arm settles nothing (#3976's form 6, `c otherwise ("a" otherwise hostValue)`,
@@ -1906,3 +1904,123 @@ first cell or an index into its literal decides nothing.
 set was kept in a list's place, and the check of a list of dicts refused every dict.
 
 **Source.** #7438, 2026-12-22.
+
+### r4-548
+
+**An operation whose kinds the runtime takes, but whose values it checks, owes no warning.**
+
+**Rule.** This bounds `F16` (arithmetic and comparison obligations follow the runtime operator table) for the rows that
+decide by value, those of a calendar duration: `*`, `/`, an ordering, and a date or a local date and time moved by one.
+Where every pair of kinds the operands may hold has a row, by value or not, the operation owes no warning; the
+runtime's own check of the value stays. Missing rows, possible nulls and unknown kinds keep their existing diagnostics.
+A known value the row refuses stays a compile error: a fraction of a month, an ordering of months beside days, a date
+moved by a nonzero exact offset. The result keeps its certainty: such a row still does not prove a parameter's use for
+all its calls.
+
+**Reason.** V30 §13: "A check of a value rather than a type … runs when the script runs; the compiler warns there only
+where the maker can write something that lets it check now". A maker can write nothing for a calendar step, so its
+warning stood on every correct one and could not be answered.
+
+**Source.** #7833 (entry 8 of the reading, comment 145196, and the coordinator's decision 145257), with #3750 and
+#6425, 2026-12-22.
+
+### r4-559
+
+**An add checked against its list's earlier items warns only where one of them may be of another kind at a path both
+hold.** The check stays at every such add.
+
+**Rule.** Where a list's items settle its element type when the script runs (#3706), an add gives `TSV078` only if
+another live add of the list, itself in a later round, or its own `addAll` batch may put an item before its own whose
+value at some path differs in kind from its own there. Kinds are read over all calls; an integer and a number are one
+kind, `null` settles nothing, and a property one of the two never has is no such path. An add comes before another where
+a live way from the list's `let` passes it. An add in another function or block than the `let`'s counts as before every
+other, and every other as before it. The warning of the fixed check it replaces goes too, unless the add still owes a
+check of its own type.
+
+**Reason.** V30 §13: a warning says that the code may go wrong. The rule reads what the add's value and the earlier
+items may hold, not how many adds the script writes or where. When another function's or a block's code runs is not
+known, so it is taken as run.
+
+**Source.** #6090, the exceptions list's row A07 (#7819, decision 144839), 2026-12-22.
+
+**Bounded by:** a warning that stays need not mean a possible conflict. An outside value, a tested one included, and an
+object that comes through a call count as of any kind; a batch's item counts as before itself, a one-item batch's too;
+and kinds that differ between calls but agree in each call still warn (#6490, #2768).
+
+### r4-560
+
+**An added value lands in the written element type of its list or set, in whatever form it is written.**
+
+**Rule.** The value of an `add` lands in the written element type of its receiver, and the list of an `addAll` in the
+receiver's own written type, where that element type is written. A fallback, a `default:`, a parse and the cells of a
+nested literal in the value read that type as they do in a whole store of the same value, and a cell of which no known
+kind fits is the error's place, also in the literal of a fallback or a `default:`, in an add and a whole store alike.
+
+**Reason.** V30 §18 and ADR 0021 rule 7.3 name a built-in's argument, "`xs.add(v)` takes the list's written element
+type", among the places a value lands in directly. Until now only a list literal written straight into `addAll` was read
+so (#6413).
+
+**Source.** #6471, the exceptions list's row A14 (#7819, decision 144839), 2026-12-22.
+
+**Bounded by:** a `+` whose operands mix kinds that the written type does not hold errs at the `+`, as in a whole store.
+After a guarded left, a fallback or `default:` in an add keeps the requirement of the value it stands in for (r4-484),
+narrower than the list's written union, until a proof under a guard decides it (#7438).
+
+### r4-553
+
+**A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element
+check at the call.** It replaces [r4-498](#r4-498) and changes [r4-493](#r4-493)'s rule 1, "holds no typed parse and no
+load at any node".
+
+**Rule.** A typed parse or a load in an add's argument passes the reader gate as a fallback does. A parse reads by the
+written type it lands in directly, the receiver's written element included ([r4-560](#r4-560)), else by its default's.
+A load of a literal key reads by the type its key declares, else by its default's: no list declares a key (ADR 0021
+rule 6.2); one of a computed key gives an unknown value. At publication the add carries its receiver's element check at
+the call as r4-493 says (a host global owes none, [r4-526](#r4-526)), or the gate's refusal stands there.
+
+**Reason.** r4-493 kept these adds because a parse picks its default by a type the receiving element did not give it.
+Now it does, so the check at the add neither stops a valid run nor changes the value.
+
+**Source.** #5771, the exceptions list's row A08 (#7819, decision 144839), 2026-12-22.
+
+**Bounded by:** an argument that holds a form with no complete operand row keeps its refusal (#5771).
+### r4-556
+
+**Returns that disagree are an error where no argument's type can choose between them.**
+
+**Rule.** In a function without a written result type, a `return` whose known kinds do not fit the type another
+`return` decided is V30 §17's compile error, which names the other's line, where the function is on this closed list:
+each parameter is written `boolean`, `integer` or `string`; or each branch and loop chooses by plain tests: a name, a
+boolean or a number literal, an ordering of two of these, or `and`, `or` and `not` of them, where each name is a
+parameter of the function that only its calls fill and whose default, if it has one, is a boolean, number or string
+literal.
+A returned variable without a written type gives the type it was decided by, also where outside data was stored into it
+(V30 §12: that store is checked), where a store of a value whose every kind is known, into it or into a variable copied
+into it, proves that type. Every other function, a variable without such a store, a kind only a call's argument
+brings or a test proves of outside data, and a function whose result may rest on code that cannot run (ADR 0021 rule
+1.11), through copies and calls too and whatever else is stored there, keep the answer they had.
+
+Apart from that rule, parentheses around a returned value, and an identity call, which is read as them (r4-452), no
+longer give a type-selected `return` a false error (#8218). An equality may now get the same refusal as the plain
+return when the offending return is grouped or is an identity call (#2768).
+
+**Reason.** The result over all returns does not tell which returns one call's argument types reach (#2512), so a list of
+what may choose would let each unnamed form (a type test in a called function, an equality, a test held in a variable)
+give a valid script an error. On this list no argument's type chooses the `return`, read as rule 1.11 reads code: a call
+counts as one that returns, so a helper that ends the script for one type is not seen.
+
+**Source.** #8137: the first reading (comment 157546) and decision 157604, 2026-12-22.
+
+**Bounded by:** two returned variables that both took outside data, a type test that has nothing to do with the returns,
+a returned parameter and a function outside the list are #2768's (per call); an element stored and read back is #8217's.
+
+### r4-562
+
+**The type checker holds no objects query; a fold through a non-own read asks the place's own record.**
+
+**Rule.** This changes [r4-386](#r4-386): the query for the objects a member's completed read holds is deleted. When the
+fold of #1747 is built, it asks the place #7927 makes, not a second query beside it.
+
+**Reason.** Only the query's own tests asked it, and an expected later use does not justify code nobody runs.
+
+**Source.** Ruling 155117 on #8064, 2026-12-22; #8091, step 9.

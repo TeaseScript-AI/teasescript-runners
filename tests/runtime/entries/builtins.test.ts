@@ -15,6 +15,9 @@ const test = expectedTest(import.meta.url);
 /** One argument as generated code gives it: the host's `hostValue`, or a literal. */
 type Argument = { readonly host: true } | { readonly literal: number | string | boolean };
 
+/** The calls whose `hostValue` gives no warning: `toJson` takes any value, and a list function's list is #6431's. */
+const SILENT = new Set(["average", "max", "percentile", "randomWeighted", "sum", "toJson"]);
+
 /**
  * `say <name>(…), instant` and `exit`, where `call` is the call as the source writes it, played with `hostValue` as the
  * host gives it: its ending, and its own (`halted`, or the failure's code and message).
@@ -25,7 +28,9 @@ async function compared(
   hostValue?: SerializableRuntimeValue,
   options: Partial<FreshRuntimeOptions> = {},
 ): Promise<{ readonly verdict: string; readonly own: string }> {
-  const { plan, table } = program(`say ${call}, instant\nexit`);
+  const warned = call.includes("(hostValue") && !SILENT.has(call.slice(0, call.indexOf("(")));
+  const warnings = warned ? ["TSV078"] : [];
+  const { plan, table } = program(`say ${call}, instant\nexit`, undefined, warnings);
   const { index, instruction } = first(plan, "say");
   const expression = instruction.value;
   assert.ok(expression.kind === "call" && expression.callee.kind === "identifier");

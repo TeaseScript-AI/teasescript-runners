@@ -32,6 +32,11 @@ export interface NumberSignature {
   readonly parameters: readonly string[];
   /** The named parameters the function may also take, each a number. */
   readonly named?: readonly string[];
+  /**
+   * What a call is told besides that gives too many arguments, or a name where the function takes none: true of every
+   * such call, whatever its values and its place.
+   */
+  readonly tooMany?: string;
 }
 
 /**
@@ -166,6 +171,8 @@ export const NUMERIC_CONTRACTS = {
     takes: "numbers",
     parameters: ["value"],
     named: ["decimals"],
+    tooMany:
+      "The named argument 'decimals:' takes the number of decimals to keep, a whole number of at least 0, and round() then gives a number that can have decimals.",
     result: (_, { decimals }) => (decimals === undefined ? "integer" : "number"),
     domains: [
       {

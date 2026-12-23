@@ -32,7 +32,7 @@ count = hostValue
 say "\${count}", instant
 let clock = timer async 1 s { say "over", instant }
 clock.display = hostValue
-clock.display = "none"
+clock.display = "hidden"
 exit
 `;
 // (each call gives `kept` a type of its own, V30 §11, and so what it gives to `use` and `score`)

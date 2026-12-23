@@ -24,20 +24,22 @@ export type StartValueUse =
   | { readonly kind: "later"; readonly name: string }
   /** The global itself. */
   | { readonly kind: "itself" }
+  /** A constant's `, default:`, which would assign it each time its declaration runs. */
+  | { readonly kind: "default" }
   /** `.random` on a list or set. */
   | { readonly kind: "random" }
   /** A list shown in `${...}`, which shows a random element. */
   | { readonly kind: "shownList" };
 
-/** The global or the speaker whose start value a message names. */
+/** The global, the global constant or the speaker whose start value a message names. */
 export interface StartValueOwner {
-  readonly kind: "global" | "speaker";
+  readonly kind: "global" | "constant" | "speaker";
   readonly name: string;
 }
 
 export function startValueOwner(owner: GlobalStatement | SpeakerDeclaration): StartValueOwner {
   return {
-    kind: owner.kind === "speakerDeclaration" ? "speaker" : "global",
+    kind: owner.kind === "speakerDeclaration" ? "speaker" : owner.constant ? "constant" : "global",
     name: owner.name.name,
   };
 }
@@ -46,27 +48,34 @@ export function startValueOwner(owner: GlobalStatement | SpeakerDeclaration): St
 export function startValueMessage(owner: StartValueOwner, use: StartValueUse): string {
   const name = owner.name;
   const speaker = owner.kind === "speaker";
+  const constant = owner.kind === "constant";
   const subject = speaker
     ? `The properties of speaker '${name}'`
-    : `The start value of global '${name}'`;
+    : `The start value of ${constant ? "constant" : "global"} '${name}'`;
   const before = `${speaker ? "a speaker is set up" : "it is set"} at the start of the session, before the story runs`;
   const plain = "Use literals, globals declared before it, operators, and 'load ..., default:'.";
+  // (a later assignment, which the global's fixes name, is an error for a constant, V30 §12)
+  const constantFix = `Give it a value that exists then, or declare '${name}' with 'global' instead of 'global const'.`;
   switch (use.kind) {
     case "effect":
-      return `${subject} cannot say, ask the player, wait, or play media: ${before}.${speaker ? "" : ` Give it a plain start value, and assign the answer later, as in '${name} = ...'.`}`;
+      return `${subject} cannot say, ask the player, wait, or play media: ${before}.${speaker ? "" : constant ? ` ${constantFix}` : ` Give it a plain start value, and assign the answer later, as in '${name} = ...'.`}`;
     case "call":
-      return `${subject} cannot call a function: ${before}. ${plain}`;
+      return `${subject} cannot call a function: ${before}. ${constant ? constantFix : plain}`;
     case "random":
-      return `${subject} cannot select a random element with '.random': ${before}. Pick the element in the story instead.`;
+      return `${subject} cannot select a random element with '.random': ${before}. ${constant ? constantFix : "Pick the element in the story instead."}`;
     case "shownList":
       return `${subject} cannot show a list in '\${...}', which selects a random element: ${before}. Show one element, as in '\${items[0]}'.`;
     case "itself":
       return `${subject} cannot use '${name}' itself, which has no value yet.`;
     case "later":
       return `${subject} cannot use '${use.name}', which gets its value later: globals and speakers are set up in order, main.tease first, then the other files by path, each from top to bottom. Declare '${use.name}' before '${name}'.`;
+    case "default":
+      return `Constant '${name}' cannot have a 'default:', which assigns a global again each time its declaration runs: ${before}. ${constantFix}`;
     case "local":
       if (speaker)
         return `${subject} cannot use '${use.name}': a speaker is set up at the start of the session, before '${use.name}' has a value. ${plain}`;
+      if (constant)
+        return `Constant '${name}' cannot start with '${use.name}': ${before}, and '${use.name}' has no value yet. ${constantFix}`;
       if (use.defaulted)
         return `The default of global '${name}' cannot use '${use.name}': it is the value '${name}' has from the start of the session, before '${use.name}' has one. Use a literal or a global declared before it.`;
       return `Global '${name}' needs a value from the start of the session, before the story runs, so it cannot start with '${use.name}'. Add a start value, as in 'global ${name} = ${use.assigned}, default: 0', or write 'global ${name} = 0' and later '${name} = ${use.assigned}'.`;

@@ -351,3 +351,13 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-543](admission.md#r4-543) | admission | A function's result of `number` beside other families is read where a use finishes it, as `number` beside more than one family at a `let` is; a call statement drops a read. |
 | [r4-544](admission.md#r4-544) | admission | A `number` beside other families is read at an ordering where it is narrowed to one kind, and stored whole into an equal or wider such union. |
 | [r4-546](contract.md#r4-546) | contract | A selected fallback's check takes each level's collections from the kinds that reach it. |
+| [r4-548](contract.md#r4-548) | contract | An operation whose kinds the runtime takes, but whose values it checks, owes no warning. |
+| [r4-549](admission.md#r4-549) | admission | A store into a property a handle can be assigned is a store into a place written with that property's type. |
+| [r4-550](admission.md#r4-550) | admission | A person field of the player profile is text, or for a name list a list of texts that holds at least one. |
+| [r4-551](admission.md#r4-551) | admission | An operand that may hold outside data of a type nothing shows is admitted as before, with V30 §13's warning at it. |
+| [r4-552](admission.md#r4-552) | admission | An operand of outside data with no place of its own is admitted whatever form it has, as a host value read by name is. |
+| [r4-559](contract.md#r4-559) | contract | An add checked against its list's earlier items warns only where one of them may be of another kind at a path both hold. |
+| [r4-560](contract.md#r4-560) | contract | An added value lands in the written element type of its list or set, in whatever form it is written. |
+| [r4-553](contract.md#r4-553) | contract | A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element check at the call. |
+| [r4-556](contract.md#r4-556) | contract | Returns that disagree are V30 §17's error where no argument's type can choose between them; a returned variable gives its decided type. |
+| [r4-562](contract.md#r4-562) | contract | The type checker holds no objects query; a fold through a non-own read asks the place's own record. |

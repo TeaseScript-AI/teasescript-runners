@@ -22,6 +22,7 @@ import {
   formatDuration,
   formatShortDuration,
   isCalendar,
+  isStorableDuration,
   negateDuration,
   scaleDuration,
   unitValue,
@@ -278,14 +279,7 @@ function finite<Value extends KnownValue>(
   if (typeof value === "number") return Number.isFinite(value) ? { value } : undefined;
   if (isStaticAngle(value)) return Number.isFinite(value.degrees) ? { value } : undefined;
   // Calendar parts stay whole numbers of days and months that a value can store.
-  if (isStaticDuration(value)) {
-    const parts = durationParts(value);
-    return Number.isFinite(parts.milliseconds) &&
-      Number.isSafeInteger(parts.months) &&
-      Number.isSafeInteger(parts.days)
-      ? { value }
-      : undefined;
-  }
+  if (isStaticDuration(value)) return isStorableDuration(value) ? { value } : undefined;
   return { value };
 }
 

@@ -22,6 +22,7 @@ after	a diagnostic that depends on an answer taken from a function's transfers	2
 after	a form's fields the analysis does not list	6855
 after	a list at ${…} of which only some kinds can be shown	2720
 after	a part check of a start value	4156
+after	a part check of an argument, a default or a returned value	2768
 after	a saved value whose type the analysis did not settle	2768	a value a call of an untyped function answers over all its calls
 after	a store into a place that no declaration of the slice holds	3706
 after	a play whose own name has a written type	6421
@@ -65,7 +66,6 @@ diagnostic	TSV010	6774	a let's range with a bound of another kind (a range, text
 diagnostic	TSV010	6774	a number bound of toList, wait or timer, which plans where V30 gives the error
 diagnostic	TSV010	3719	an operation on a written number holding a whole value at a range bound, which plans where V30 gives the error
 diagnostic	TSV011	2768	a warning over all calls that each call's own answer does not give
-diagnostic	TSV011	6536	a timer's repeatDuration the compiler knows, which warns where V30 gives the error
 diagnostic	TSV011	6848	a repeating timer's round or an askForm timeout the compiler knows, which plans and stops when the script runs
 diagnostic	TSV012	6642	a loop over an optional list a let narrowed, which warns that it is set inside an 'if'
 diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or with by: beside it, which compiles and stops when the script runs
@@ -89,7 +89,6 @@ diagnostic	TSV041	6642	a narrowing V30 keeps, or a use it proves invalid, which 
 diagnostic	TSV041	7492	a store in code that never runs, which decides nothing where V30's source order counts it
 diagnostic	TSV041	6644	an extra error at a load whose default is the rejected value
 diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to openUrl's buttonText or exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
-diagnostic	TSV043	3750	an operator's warning at a value an untyped function gives, which V30 checks when the script runs with no warning
 diagnostic	TSV043	4367	a wrong call's operand that V30 types per call, which plans where V30 gives its error
 diagnostic	TSV043	4603	a compile error at a save of a fallback over outside data whose right side cannot be saved, which V30 compiles and stops when the script runs
 diagnostic	TSV043	5811	a compile error V30 gives a known argument without a finite result, such as tan(90 deg), which stops when the script runs
@@ -105,7 +104,6 @@ diagnostic	TSV043	4397	a read of a place a later store makes a number, at a whol
 diagnostic	TSV043	6640	a load of a key that another load declares a number, read where a whole number is required, which warns where V30 gives its error
 diagnostic	TSV043	6536	a media handle's or camera view's property whose fault the compiler sees, which V30 makes a compile error (TSV059 for a camera view), given as a warning with the run's check
 diagnostic	TSV043	6410	a compile message that drops the holder's name or remedy, or names a line of another file without the file
-diagnostic	TSV043	6536	a store of a value of the wrong type into a timer's property, which warns where V30 gives its error
 diagnostic	TSV043	6536	a timer's or a media handle's property read, which warns that it may be missing where V30 types it
 diagnostic	TSV043	6640	a value V30 types though it comes from outside, given as a warning where V30 gives an error
 diagnostic	TSV043	6644	a diagnostic that a rejected value of the same or an earlier statement makes weaker or false
@@ -122,7 +120,7 @@ diagnostic	TSV045	7126	a list index the compiler can see is negative, which comp
 diagnostic	TSV046	5711	a test whose answer differs in this code
 diagnostic	TSV050	5796	a step whose proof needs a name's value, which plans and fails when it runs (decision 109019 on #6664)
 diagnostic	TSV052	6426	a script that can run past the end of the file, reported where a loop's only way out can never run
-diagnostic	TSV034	6536	a timer's missing property, read-only elapsed or display word, which compiles with a warning and stops when it runs
+diagnostic	TSV034	6536	a timer's missing property or read-only elapsed, which compiles with a warning and stops when it runs
 diagnostic	TSV075	3965	a written union holding a whole list, set or dict beside an object or a handle, which a test expects to compile or to give another code
 diagnostic	TSV078	5882	a lifted built-in operand that plans with TSV078 where V30 owes a compile error
 diagnostic	TSV078	2768	an untyped parameter added to a list, or an untyped function's result interpolated, where V30 knows its type per call and asks no warning

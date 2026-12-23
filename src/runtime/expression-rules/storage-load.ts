@@ -11,7 +11,10 @@ import {
   assertValueType,
   storedAbandonedReading,
   storedFieldMismatch,
+  storedRepairRefused,
   storedValueMismatch,
+  type StoreChecks,
+  storeMismatch,
 } from "../values/value-types.js";
 
 /**
@@ -50,7 +53,7 @@ export function storedForLoad(
 /**
  * A `load`'s default once evaluated, in the stored value's place: it fits the load's `type`, or is `null` (`TSR058` at
  * `span`, naming `key`), then repairs `record`, the stored value its load kept (ADR 0021 rule 6.5), with `TSW016` given
- * to `warn` for each part it repaired, or for the whole default where it has nothing for a part (#5087).
+ * to `warn` (`repairedLoad`).
  */
 export function acceptedLoadDefault(
   key: string,
@@ -59,6 +62,7 @@ export function acceptedLoadDefault(
   fallback: SerializableRuntimeValue,
   span: SourceSpan | PlanSourceLocation,
   warn: (message: string) => void,
+  stores: () => readonly StoreChecks[],
 ): SerializableRuntimeValue {
   if (type === null) return fallback;
   assertValueType(
@@ -66,13 +70,14 @@ export function acceptedLoadDefault(
     { type: { kind: "union", members: [type, { kind: "null" }] }, place: storageKeyPlace(key) },
     span,
   );
-  return record === null ? fallback : repairedLoad(key, type, record, fallback, warn);
+  return record === null ? fallback : repairedLoad(key, type, record, fallback, warn, stores);
 }
 
 /**
  * `record`, the stored value a load of `key` kept for its default, repaired from `fallback`, the default once checked
- * (`mergedReading`): `TSW016` given to `warn` for each part it repaired, or for the whole default where it has nothing
- * for a part (#5087).
+ * (`mergedReading`): `TSW016` given to `warn` for each part it repaired, or once for the whole default where it has
+ * nothing for a part (#5087), or where a rescued value does not fit each of `stores`, the checks of a `save` under the
+ * key and of the place the load's result goes to (#8371).
  */
 export function repairedLoad(
   key: string,
@@ -80,12 +85,20 @@ export function repairedLoad(
   record: SerializableRuntimeValue,
   fallback: SerializableRuntimeValue,
   warn: (message: string) => void,
+  stores: () => readonly StoreChecks[],
 ): SerializableRuntimeValue {
   const merged = mergedReading(record, fallback, type, false);
   if (merged.kind === "abandoned") {
     warn(storedAbandonedReading(key, merged.at));
     return fallback;
   }
+  if (merged.rescued)
+    for (const checks of stores()) {
+      const mismatch = storeMismatch(merged.value, checks);
+      if (mismatch === null) continue;
+      warn(storedRepairRefused(key, mismatch));
+      return fallback;
+    }
   for (const field of merged.repaired) warn(storedFieldMismatch(key, field));
   return merged.value;
 }

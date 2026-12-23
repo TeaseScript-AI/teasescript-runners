@@ -59,10 +59,10 @@ not TeaseScript limits, supported capacity, CI thresholds, safety margins, or pr
 ## Compiler stack-exhaustion containment
 
 `compileSource(...)` reports recognized native JavaScript stack exhaustion as error diagnostic `TSC007`, with no plan
-and a span covering the complete source. It recognizes the V8 `RangeError` call-stack signature and the observed
-`RangeError` or `SyntaxError` stack-overflow signature; unrelated exceptions continue to propagate. When parsing
-completed, the result retains the parsed program. When parsing itself exhausted the stack before producing a program,
-the result carries an empty program with the complete source span.
+and a span covering the complete source. It recognizes the V8 `RangeError` call-stack signature, the observed
+`RangeError` or `SyntaxError` stack-overflow signature, and Firefox's `InternalError: too much recursion`; unrelated
+exceptions continue to propagate. When parsing completed, the result retains the parsed program. When parsing itself
+exhausted the stack before producing a program, the result carries an empty program with the complete source span.
 
 This is failure containment at the normal compiler boundary, not an input preflight or rejection policy. The compiler
 checks generated-code nesting after lowering (`compiler.generator-structure-depth`) and, on the type core's route,
