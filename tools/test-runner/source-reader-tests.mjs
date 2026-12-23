@@ -43,6 +43,11 @@ const cited = (root, table) =>
         .filter((file) => existsSync(join(root, file)))
     : [];
 
+/** The version check's test files, each a part of its set (`generator-version-parts.ts`). */
+const VERSION_TESTS = ["", "-2", "-3"].map(
+  (part) => `compiler-javascript/generator-version${part}.test.ts`,
+);
+
 /**
  * What the accepted record's resolved names (its README, after "Resolved names:") are read in: each listed `.ts` path,
  * and `src/` while it lists a class member, whose class may move.
@@ -113,15 +118,23 @@ export const SOURCE_READER_TESTS = {
     reads: ["src/"],
     documents: ["docs/"],
   },
-  "compiler-javascript/generator-version.test.ts": {
-    what: "what the compilation and the generator give for each program of the version check's set, in its record",
-    reads: (root) => [
-      ...valueImports(root, ["tests/compiler-javascript/generator-version.test.ts"]),
-      "tests/fixtures/generator-version/",
-      "package.json",
-      "pnpm-lock.yaml",
-    ],
-  },
+  ...Object.fromEntries(
+    VERSION_TESTS.map((file) => [
+      file,
+      {
+        what: "what the compilation and the generator give for its part of the version check's set, in its record",
+        reads: (root) => [
+          ...valueImports(
+            root,
+            VERSION_TESTS.map((test) => `tests/${test}`),
+          ),
+          "tests/fixtures/generator-version/",
+          "package.json",
+          "pnpm-lock.yaml",
+        ],
+      },
+    ]),
+  ),
   "runtime/chain/trace-inventory.test.ts": {
     what: "the functions and methods its rows name in the src/runtime/ files src/runtime/chain/session.ts reaches, by a TypeScript program over every module that file imports, tsconfig.json, package.json and the TypeScript pnpm-lock.yaml pins",
     reads: ["src/", "tsconfig.json", "package.json", "pnpm-lock.yaml"],

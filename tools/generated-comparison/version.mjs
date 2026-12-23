@@ -27,7 +27,7 @@
 // version, then per program `<key> <plan> <release> <debug>`: the first 16 hex digits of the SHA-256 of the plan's
 // JSON, and of each form's module and table JSON with the version left out (the module's first line's and the table's
 // `generator`), or `error:` and those of the error's name and message; `none none none` where no plan is given.
-// `tests/compiler-javascript/generator-version.test.ts` holds that the build gives the record and that N is
+// `tests/compiler-javascript/generator-version*.test.ts` hold that the build gives the record and that N is
 // `GENERATOR_VERSION`; `write` writes it so (`tests/helpers/generated-play/generator-outputs.ts`).
 // `write` then prints how many rows have no plan, and each new one by key and line, without its diagnostic's code.
 //
