@@ -79,6 +79,7 @@ import path from "node:path";
 import { ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
+import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
 import {
   generatorFolders,
@@ -513,6 +514,16 @@ export async function landingRead({ positional: [folder], options }, given = con
     return 3;
   }
   keepEarlier(folder, replay.prefix);
+  // (a failed job of several shards, `bundles.mjs`, as those: each that failed is then named, and rerun alone)
+  const areas = `${replay.prefix}-areas`;
+  const shards = jobsOf(resultsOf(replay.prefix, { owner: record.owner }), areas);
+  jobs = jobs.flatMap((job) => {
+    const own = shards.filter(({ id }) => id.startsWith(`${job.id}/`));
+    if (job.state === "done" || own.length === 0) return [job];
+    return own.map(({ id, name, record: { exit, outcome } }) => {
+      return { id, name, campaign: areas, state: exit === 0 ? "done" : "failed", exit, outcome };
+    });
+  });
   const batch = reportOf(
     ctx,
     "collect",
