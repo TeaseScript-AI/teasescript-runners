@@ -137,7 +137,7 @@ remain in the [`release roadmap`](planning/RELEASE-ROADMAP.md).
 - The microphone's device switching and failure recovery (the camera's are built), and for both quality negotiation,
   reload and restore, and simultaneous-device policy; the host site's device grant and the permission and lifecycle
   model are accepted in [`SECURITY.md`](SECURITY.md). A Tease declares no capabilities: they follow from its TeaseScript
-  and its libraries ([ADR 0030](decisions/0030-capabilities-follow-from-teasescript.md), once #5969 builds it).
+  ([ADR 0030](decisions/0030-capabilities-follow-from-teasescript.md), once #5969 builds it).
 - The public advanced-TypeScript media surface for arbitrary local image, video, and audio processing, author-facing
   recording APIs and results, how authors request recording composition (it is explicit; see `SECURITY.md`), and
   explicit session-media deletion. The Playroom capture foundation's shapes are implementation details, not this API;

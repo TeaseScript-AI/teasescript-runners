@@ -64,38 +64,22 @@ const OUTSIDE = new Set([
   "src/budget.ts:listed",
 ]);
 
-/** One project for every case of this file, so that the library is parsed once: `files` (path to text) are all it holds. */
-const project = new Project({
-  useInMemoryFileSystem: true,
-  compilerOptions: {
-    strict: true,
-    target: ts.ScriptTarget.ES2023,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    lib: ["lib.es2023.d.ts"],
-  },
-});
-const held = new Map();
-function programOf(files) {
-  for (const [path, file] of held)
-    if (files[path] === undefined) {
-      project.removeSourceFile(file);
-      held.delete(path);
-    }
-  for (const [path, text] of Object.entries(files))
-    if (held.get(path)?.getFullText() !== text)
-      held.set(path, project.createSourceFile(path, text, { overwrite: true }));
-  return project.getProgram().compilerObject;
-}
-
 /** The lines the check rejects in `sourceText`, as a narrowing module beside a fixture iterator and ledger. */
 function rejected(sourceText) {
-  const program = programOf({
-    "/repo/src/iteration.ts": ITERATION,
-    "/repo/src/budget.ts": BUDGET,
-    "/repo/src/narrowing.ts": sourceText,
+  const project = new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: {
+      strict: true,
+      target: ts.ScriptTarget.ES2023,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      lib: ["lib.es2023.d.ts"],
+    },
   });
-  return chargedIterationDiagnostics(program, "/repo", {
+  project.createSourceFile("/repo/src/iteration.ts", ITERATION);
+  project.createSourceFile("/repo/src/budget.ts", BUDGET);
+  project.createSourceFile("/repo/src/narrowing.ts", sourceText);
+  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", {
     files: ["src/narrowing.ts"],
     iteration: "src/iteration.ts",
     charge: "src/budget.ts:WorkLedger.charge",
@@ -296,13 +280,29 @@ export const all = [table, text, sum, size, number];
 });
 
 function configuredLines(file, source, others = {}) {
+  const project = new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: {
+      strict: true,
+      target: ts.ScriptTarget.ES2023,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      lib: ["lib.es2023.d.ts"],
+    },
+  });
   const [chargeFile] = CONFIGURED.charge.split(":");
-  const files = { [`/repo/${chargeFile}`]: BUDGET, [`/repo/${CONFIGURED.iteration}`]: ITERATION };
+  project.createSourceFile(`/repo/${chargeFile}`, BUDGET);
+  project.createSourceFile(`/repo/${CONFIGURED.iteration}`, ITERATION);
   assert.ok(CONFIGURED.files.includes(file), `${file} is in the configured scope`);
-  for (const checked of CONFIGURED.files)
-    files[`/repo/${checked}`] = checked === file ? source : (others[checked] ?? "export {};\n");
-  for (const [path, text] of Object.entries(others)) files[`/repo/${path}`] ??= text;
-  return chargedIterationDiagnostics(programOf(files), "/repo", CONFIGURED)
+  for (const checked of CONFIGURED.files) {
+    project.createSourceFile(
+      `/repo/${checked}`,
+      checked === file ? source : (others[checked] ?? "export {};\n"),
+    );
+  }
+  for (const [path, text] of Object.entries(others))
+    if (!CONFIGURED.files.includes(path)) project.createSourceFile(`/repo/${path}`, text);
+  return chargedIterationDiagnostics(project.getProgram().compilerObject, "/repo", CONFIGURED)
     .filter(({ fileName }) => fileName === file)
     .map(({ line }) => line);
 }

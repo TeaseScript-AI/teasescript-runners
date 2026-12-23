@@ -292,12 +292,6 @@
   button {
     user-select: none;
   }
-  /* Tailwind's base leaves the browser's arrow over a button (#8400). What a mouse can press shows a hand; in this
-     layer a control's own shape (dragging, resizing, not allowed) wins. A tick's or switch's label presses it. */
-  :is(button, select, summary, [role^="menuitem"], input:is([type="checkbox"], [type="radio"])):not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *, [data-disabled]),
-  label:has(:is([role="checkbox"], [role="switch"], input:is([type="checkbox"], [type="radio"])):not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *)) {
-    cursor: pointer;
-  }
   /* Brought into view, a dialog's final group (`data-dialog-final`: every DialogActions row, and each custom group
      its template marks) and its buttons keep the shell's padding (`--dialog-padding`) below them; only they get this
      margin (#7434). In this layer, a control's own scroll margin wins. */

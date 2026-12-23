@@ -6,6 +6,18 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
+import { CONVERSATION_ENTRANCE_MS } from "../../player/presentation/conversation-entrance.ts";
+
+/**
+ * In the page: whether `element`, where it stands among an interaction's controls, has come in and takes a pointer's
+ * press (`useFreshPress.ts`): an entrance's length after this page first saw it, which is no earlier than it showed.
+ */
+export const CAME_IN = `((element) => {
+  if (!element.closest('[data-foreground-controls]')) return true;
+  const seen = (window.__controlsSeen ??= new WeakMap());
+  if (!seen.has(element)) seen.set(element, performance.now());
+  return performance.now() - seen.get(element) >= ${CONVERSATION_ENTRANCE_MS};
+})`;
 
 // An image request's preview on the Stage, once it shows.
 const decodedPreview = `(() => { const image = document.querySelector('[data-stage-preview]'); return !!image && image.complete && image.naturalWidth > 0; })()`;
@@ -31,7 +43,7 @@ export async function settled(cdp, expression, what, then, { scroll = true } = {
         frames += 1;
         const element = ${expression};
         const shown = !!element?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-        const ready = shown && !element.matches(':disabled');
+        const ready = shown && !element.matches(':disabled') && ${CAME_IN}(element);
         if (ready && ${scroll === true}) element.scrollIntoViewIfNeeded(true);
         const box = ready ? element.getBoundingClientRect() : null;
         const place = box && [box.left, box.top, box.width, box.height].join();

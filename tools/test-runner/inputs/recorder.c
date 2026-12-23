@@ -2,8 +2,7 @@
 // Each process appends to `$INPUTS_TO/<id>.<pid>` a line per call: a letter, the call's error number (0: it worked), a
 // space and the absolute path, where it can be told the one the kernel opened.
 //   `r` read, `l` listed, `s` looked at (stat, access, a link's text, a folder gone into), `w` made, changed or removed,
-//   `t` a link made, its text, a tab and its path; `S` a program that began, its file, a tab and the first test file its
-//   command line names, `P` a child's pid,
+//   `t` a link made, its text, a tab and its path; `S` a program that began, its file, `P` a child's pid,
 //   `n` another machine asked for something, `?` what nobody can tell from here.
 // Only Node is covered: `record.test.mjs` holds each function it takes from libc against this file, and `record.mjs`
 // refuses a record to a test file that starts any other program, which begins here all the same.
@@ -88,8 +87,7 @@ static void say(char kind, int failed, int at, const char *path) {
   errno = kept;
 }
 
-// (what was opened, by the kernel's word, through links and `..`; and before it the path asked for, where that is another,
-// as a link on its way may lead elsewhere the next time)
+// (what was opened, by the kernel's word: through links and `..`)
 static void say_open(char kind, int fd, int at, const char *path) {
   int kept = errno;
   char text[LONGEST] = "";
@@ -99,42 +97,10 @@ static void say_open(char kind, int fd, int at, const char *path) {
     return;
   }
   path_of(fd, text, sizeof text);
-  if (text[0] && path && kind != 'w') {
-    char asked[2 * LONGEST];
-    whole(at, path, asked, sizeof asked);
-    if (strcmp(asked, text)) say(kind, 0, at, path);
-  }
   if (text[0]) line(kind, 0, text);
   else if (!path || (strncmp(path, "/dev/", 5) && strncmp(path, "/proc/", 6)))
     line('?', 0, "an open file without a path");
   errno = kept;
-}
-
-// The first word of this process's command line that names a test file, empty where none does. (Read to its end: Node's
-// runner puts all its options before the file, and `pnpm run` gives it one of 5,000 characters.)
-static void test_named(char *into, size_t size) {
-  static const char ends[] = ".test.js";
-  const size_t end = sizeof ends - 1;
-  char part[4096];
-  size_t at = 0;
-  long n;
-  int fd = raw(SYS_openat, AT_FDCWD, "/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
-  while (fd >= 0 && (n = raw(SYS_read, fd, part, sizeof part)) > 0)
-    for (long i = 0; i < n; i++) {
-      if (part[i]) {
-        if (at < size) into[at] = part[i];
-        at++;
-        continue;
-      }
-      if (at >= end && at < size && !memcmp(into + at - end, ends, end)) {
-        into[at] = 0;
-        raw(SYS_close, fd);
-        return;
-      }
-      at = 0;
-    }
-  if (fd >= 0) raw(SYS_close, fd);
-  into[0] = 0;
 }
 
 __attribute__((constructor)) static void begin(void) {
@@ -148,11 +114,15 @@ __attribute__((constructor)) static void begin(void) {
   unsetenv("LD_PRELOAD");
   unsetenv("INPUTS_TO");
   unsetenv("INPUTS_ID");
-  char program[LONGEST], test[LONGEST], text[2 * LONGEST + 2];
+  char program[LONGEST], command[LONGEST] = "", text[2 * LONGEST + 2];
   long n = raw(SYS_readlinkat, AT_FDCWD, "/proc/self/exe", program, sizeof program - 1);
   program[n > 0 ? n : 0] = 0;
-  test_named(test, sizeof test);
-  snprintf(text, sizeof text, "%s\t%s", program, test);
+  int fd = raw(SYS_openat, AT_FDCWD, "/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+  n = fd < 0 ? 0 : raw(SYS_read, fd, command, sizeof command - 1);
+  if (fd >= 0) raw(SYS_close, fd);
+  for (long i = 0; i < n; i++)
+    if (!command[i] || command[i] == '\n') command[i] = '\t';
+  snprintf(text, sizeof text, "%s\t%s", program, command);
   line('S', 0, text);
 }
 
@@ -280,32 +250,16 @@ LOOK(int, statfs64, (const char *p, struct statfs64 *b), (p, b), AT_FDCWD, p)
 LOOK(int, statvfs, (const char *restrict p, struct statvfs *restrict b), (p, b), AT_FDCWD, p)
 LOOK(long, pathconf, (const char *p, int n), (p, n), AT_FDCWD, p)
 LOOK(int, inotify_add_watch, (int fd, const char *p, uint32_t m), (fd, p, m), AT_FDCWD, p)
-// (libc looks at each folder on the way by itself: one that becomes a link gives another answer)
-static void say_way(const char *path) {
-  int kept = errno;
-  char text[2 * LONGEST];
-  if (!folder[0]) return;
-  whole(AT_FDCWD, path, text, sizeof text);
-  for (char *end = text[0] ? text + 1 : text; *end; end++)
-    if (*end == '/') {
-      *end = 0;
-      line('s', 0, text);
-      *end = '/';
-    }
-  errno = kept;
-}
 char *realpath(const char *restrict path, char *restrict into) {
   REAL(realpath);
   char *got = real(path, into);
   say('s', !got, AT_FDCWD, path);
-  if (got) say_way(path);
   return got;
 }
 char *__realpath_chk(const char *restrict path, char *restrict into, size_t all) {
   REAL(__realpath_chk);
   char *got = real(path, into, all);
   say('s', !got, AT_FDCWD, path);
-  if (got) say_way(path);
   return got;
 }
 int chdir(const char *path) {

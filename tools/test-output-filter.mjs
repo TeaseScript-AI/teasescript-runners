@@ -215,35 +215,27 @@ const emptyShardOf = (given, files) =>
 if (fullSuite) {
   const whole = leftOutTestFiles("dist/tests", ".test.js");
   const files = [...suiteTestFiles("dist/tests", ".test.js"), ...(plainListed ? whole : [])].sort();
-  // (the shards divide the whole suite, whatever is left out of it: each file has one shard, which alone decides on it)
-  let own = shardFiles(files, shard?.index ?? 1, shard?.count ?? 1, shard?.even ? EVEN : undefined);
-  if (shard !== null && own.length === 0)
-    emptyShard = `${emptyShardOf(`${shard.index}/${shard.count}`, files.length)}; give --shard=i/N with a smaller N`;
-  // (`TEST_FITS` takes which of the suite's files the earlier run's record `TEST_RECORD` fits here, by the environment
-  // they get, and which of this shard's are left out for it: with `TEST_LEAVE_OUT=1` those that fit, else none. All run
-  // where the two cannot be compared)
+  // (a trial: `TEST_FITS` takes which of the suite's files the earlier run's record `TEST_RECORD` fits here, by the
+  // environment they get; all of them run, also where the two cannot be compared)
   if (process.env.TEST_RECORD !== undefined && process.env.TEST_FITS !== undefined)
     try {
       const record = JSON.parse(readFileSync(process.env.TEST_RECORD, "utf8"));
-      const { fits, changed, shared } = fitting(record, files, {
-        env: testEnvironment(environment),
-      });
-      const fit = new Set(process.env.TEST_LEAVE_OUT === "1" ? fits : []);
-      const left = own.filter((file) => fit.has(file));
-      writeFileSync(
-        process.env.TEST_FITS,
-        JSON.stringify({ run: record.run, fits, changed, shared, left }),
-      );
+      const { fits, changed } = fitting(record, files, { env: testEnvironment(environment) });
+      writeFileSync(process.env.TEST_FITS, JSON.stringify({ run: record.run, fits, changed }));
       console.log(
-        `ℹ ${fits.length} of ${files.length} test files passed before with the same inputs, by the record of run ${record.run}; ` +
-          `left out: ${left.length} of this shard's ${own.length}` +
-          (shared === null ? "" : `; none can fit, as this differs for all: ${shared}`),
+        `ℹ a trial: ${fits.length} of ${files.length} test files passed before with the same inputs`,
       );
-      own = own.filter((file) => !fit.has(file));
     } catch (error) {
       console.error(`test-output-filter: the earlier record is not compared: ${error.message}`);
     }
-  testFiles = own.map((file) => join("dist/tests", file));
+  testFiles = shardFiles(
+    files,
+    shard?.index ?? 1,
+    shard?.count ?? 1,
+    shard?.even ? EVEN : undefined,
+  ).map((file) => join("dist/tests", file));
+  if (shard !== null && testFiles.length === 0)
+    emptyShard = `${emptyShardOf(`${shard.index}/${shard.count}`, files.length)}; give --shard=i/N with a smaller N`;
   if (whole.length > 0)
     console.log(
       `${plainListed ? "runs" : "left out"} ${whole.length} test files held whole (${heldWhole()}; tests/helpers/core-refusals.ts, #5692)`,

@@ -72,7 +72,7 @@ The first POC does not support:
 - replacing Standard Library exports;
 - package-local or published community-library import syntax;
 - namespaces for the selected Standard Library names;
-- how one community library names, versions, and resolves another (that it may use one is accepted, ADR 0017);
+- community-library-to-community-library dependencies;
 - a final manifest, lockfile, semver, or package identity format.
 
 Those remain explicit later decisions. Alternatives must eventually be configured visibly rather than obtained through name collisions.

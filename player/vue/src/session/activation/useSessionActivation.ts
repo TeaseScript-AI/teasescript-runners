@@ -326,38 +326,32 @@ export function useSessionActivation({
   /**
    * The loss of the engine's connection, in its own turn: the error stop at once, with what the host last published,
    * and no halt asked of the dead connection. The activation under way and every committing stop go, and the record is
-   * revoked. Returns whether the stopped view's Debug recovery is taken on elsewhere: by the Playroom's own restart
-   * (#5955) as it begins or fails (`restartStopped`), or by a held loss's turn (`stopDialogOpened`).
+   * revoked. Returns whether the Playroom's own restart (#5955) takes the stopped view's Debug recovery on itself: as it
+   * restarts by itself, or as its restart fails (`restartStopped`).
    */
-  function lose(error: unknown, heldSince: number | null = null): boolean {
+  function lose(error: unknown): boolean {
     const name = error instanceof Error ? error.name : "Error";
-    if (heldSince === null) console.error("[playroom] host error", error);
+    console.error("[playroom] host error", error);
     // Already stopped by a loss: the stop's cleanup ran then, so a camera open now is the recovery click's.
     const wasLost = lost.value;
     recoveryBegin = null;
-    // A Playroom error stop shows while its dialog is open, which that error coming again does not reopen (#8192). A
-    // stop still waiting for the lost engine's acknowledgement commits below, which opens the dialog.
-    const pendingError = halting.value ? pendingStopName : null;
-    const errorStopped = hostError.value === null ? pendingError !== null : dialogOpen;
     // A loss during the Playroom's own restart is that restart's failure, over the session it was restarting.
     const failedRestart = restarting;
     restarting = null;
     // What the player can recover, decided before the activation's state is cleared (`recoveryKind`).
     const shown = session.value;
-    const clicking = beginning.value ? clickKind : null;
     // A click the loss interrupted keeps the check it was to run first.
     const interrupted = beginning.value ? clickRecheck : undefined;
     const recovery =
-      failedRestart !== null && !errorStopped && !isDisposed() && replaceable()
+      failedRestart !== null && !isDisposed() && replaceable()
         ? ({ kind: "kept" } as const)
         : recoveryKind({
             disposed: isDisposed(),
             replaceable: replaceable(),
             // EVIDENCE: invariant: a shown session's status is one of the runtime's statuses `ShownStatus` names.
             shown: shown === null ? null : (shown.state.status as ShownStatus),
-            errorStopped,
             inspecting: inspecting(),
-            clicking,
+            clicking: beginning.value ? clickKind : null,
             prepared: activation.value?.kind ?? null,
           });
     nextEpoch();
@@ -369,9 +363,9 @@ export function useSessionActivation({
       if (final !== null) showStopped(final);
     }
     halting.value = false;
-    if (pendingError !== null) hostError.value ??= pendingError;
     activationRun.revoke();
     lateStop = null;
+    // A stop shown before keeps its dialog, without the loss's facts.
     const final = session.value;
     const facts = workerLossOf(
       error,
@@ -392,20 +386,12 @@ export function useSessionActivation({
     lost.value = true;
     lossError.value = { name, message: error instanceof Error ? error.message : String(error) };
     workerLoss.value = facts;
-    // The dialog of an error stop gives no facts of a later loss; a click after that error went on from it.
-    if (errorStopped && clicking === null) workerLoss.value = null;
     if (wasLost) camera.release();
-    if (recovery.kind === "held") {
-      recoveryShown.value = null;
-      offer.value = null;
-      heldLoss = { error, at: Date.now(), restarting: failedRestart, token: activationToken };
-      return true;
-    }
     const record: LossRecord = {
       error: lossError.value,
       code: errorCode(error),
       facts,
-      at: heldSince ?? Date.now(),
+      at: Date.now(),
       outcome: "stopped",
     };
     const events = final?.events.length ?? 0;
@@ -443,28 +429,6 @@ export function useSessionActivation({
         });
     }
     return failedRestart !== null;
-  }
-  // Whether the stop dialog is open, which a loss after a Playroom error waits for: `stopDialogOpened` alone writes it.
-  let dialogOpen = false;
-  /** The loss that waits for the error's dialog to close: its time, the own restart it ended, its activation token. */
-  let heldLoss: {
-    readonly error: unknown;
-    readonly at: number;
-    readonly restarting: typeof restarting;
-    readonly token: number;
-  } | null = null;
-  /**
-   * The stop dialog opened or closed, told by the shell at once: a loss held behind the error's dialog takes its turn
-   * once it closed (#3143).
-   */
-  function stopDialogOpened(open: boolean) {
-    dialogOpen = open;
-    const held = heldLoss;
-    if (open || held === null) return;
-    heldLoss = null;
-    if (isDisposed() || held.token !== activationToken) return;
-    restarting = held.restarting;
-    if (!lose(held.error, held.at)) restartStopped();
   }
   /**
    * The Playroom's own restart after `record`'s loss (#5955): as Continue's click recovers (`activate`, `recover`), from
@@ -547,7 +511,7 @@ export function useSessionActivation({
   /** The activation token of a recovery's begin until its session shows, or `null`. */
   let recoveryBegin: number | null = null;
   /** What the loss left the player to recover (`recoveryKind`), until a click replaced the connection. */
-  const recoveryShown = shallowRef<Exclude<Recovery, { kind: "held" }> | null>(null);
+  const recoveryShown = shallowRef<Recovery | null>(null);
   /** What the stop offers once decided: Continue from the run's own save, or Start again; `null` while it reads. */
   const offer = ref<"start" | "continue" | null>(null);
   /** The check a click on the offered Start runs first, where the offer's read found an import's result unknown. */
@@ -598,11 +562,7 @@ export function useSessionActivation({
    * Activation work never takes it: it reports to its own origin (`reportActivationError`).
    */
   function reportPageError(error: unknown) {
-    const origin = activationRun.current();
-    // Between a loss and the next Start no activation lives to stop: the error is only logged.
-    if (!isDisposed() && !activationRun.admits(origin))
-      console.error("[playroom] host error", error);
-    reportActivationError(origin, error);
+    reportActivationError(activationRun.current(), error);
   }
   const activation = shallowRef<Activation | null>(null);
   // The plan the click's Start or Continue runs, with the host that gave its token (its recipe's `held`), from the click
@@ -1279,17 +1239,13 @@ export function useSessionActivation({
     workerLoss,
     recoveryOffer,
     lossAfter,
-    /**
-     * Every loss while the page is open, a held one once it took its turn, which the restart rows' Details show, and
-     * whether Details is open.
-     */
+    /** Every loss while the page is open, which the restart rows' Details show, and whether Details is open. */
     restartLog: restarts.log,
     restartDetailsOpen: restarts.detailsOpen,
     /** The session ended without a loss: its restarts and their rows go; the page's log stays. */
     endRestarts: () => restarts.end(),
     stopByPlayer,
     recoveryToStartPage,
-    stopDialogOpened,
     halting,
     reportActivationError,
     reportPageError,

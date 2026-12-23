@@ -138,11 +138,10 @@ test("a file Git lists three times, while a merge conflicts, is read and counted
 });
 
 test("a run whose links all resolve passes and names how many files it read, past 1 MB of Git's list", () => {
-  // paths long enough that Git's NUL-separated list passes 1 MB: 320 × 3,381 bytes
-  const folder = `${"n".repeat(240)}/`.repeat(14);
+  // names long enough that Git's NUL-separated list passes 1 MB: 4,400 × 249 bytes
   const many = Object.fromEntries(
-    Array.from({ length: 320 }, (_, index) => [
-      `${folder}${String(index).padStart(3, "0")}.md`,
+    Array.from({ length: 4400 }, (_, index) => [
+      `${"n".repeat(240)}${String(index).padStart(5, "0")}.md`,
       "",
     ]),
   );
@@ -156,7 +155,7 @@ test("a run whose links all resolve passes and names how many files it read, pas
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(
       result.stdout,
-      "doc-links: remark reports no unresolved relative link or heading anchor in 322 Markdown files\n",
+      "doc-links: remark reports no unresolved relative link or heading anchor in 4402 Markdown files\n",
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

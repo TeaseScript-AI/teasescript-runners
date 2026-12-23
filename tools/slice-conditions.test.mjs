@@ -3,10 +3,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, mock, test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-
-import { listTable, Refused } from "./slice-conditions.mjs";
 
 const tool = fileURLToPath(new URL("./slice-conditions.mjs", import.meta.url));
 const folders = [];
@@ -128,42 +126,6 @@ function project(files, list, ...args) {
   });
 }
 
-/** The refused lists that go through the command: a binding, a name declared twice, a statement. */
-const COMMANDED = new Set([
-  "a listed file reached by another path",
-  "two bodies of an own function",
-  "a `let`",
-]);
-
-/**
- * `project`'s `--rows` run, read in this process: its status, its rows after anything printed while the list is read,
- * which the command would print too, and a refusal's reason alone, with the paths it was read by.
- */
-function read(files, list) {
-  const root = mkdtempSync(path.join(tmpdir(), "slice-conditions-"));
-  folders.push(root);
-  for (const [file, text] of Object.entries(files))
-    if (typeof text === "string") writeFileSync(path.join(root, file), text);
-    else symlinkSync(text.link, path.join(root, file));
-  let stdout = "";
-  const printed = mock.method(process.stdout, "write", (text) => {
-    stdout += text;
-    return true;
-  });
-  try {
-    const table = listTable(
-      list.map((file) => ({ file: path.join(root, file), text: files[file] })),
-    );
-    stdout += `${table.lines.join("\n")}\n`;
-    return { status: table.read ? 0 : 1, stdout, stderr: "" };
-  } catch (error) {
-    if (!(error instanceof Refused)) throw error;
-    return { status: 2, stdout, stderr: error.message };
-  } finally {
-    printed.mock.restore();
-  }
-}
-
 const AMBIENT =
   "declare function walk(...args: unknown[]): unknown;\ndeclare function refuse(...args: unknown[]): unknown;\n";
 
@@ -248,7 +210,7 @@ test("each use site binds each form of a call where it stands, and --rows lists 
         ...(out === undefined ? {} : { "out.ts": out }),
       };
       const what = `${site} × ${form}`;
-      const run = read(files, ["t.ts", "lib.ts"]);
+      const run = project(files, ["t.ts", "lib.ts"], "--rows");
       assert.equal(run.status, 0, `${what}: ${run.stderr}`);
       assert.equal(run.stdout, `identifier (line 8): modelled; ${placed.line}\n`, what);
     }
@@ -274,9 +236,10 @@ test("each use site binds each form of a call where it stands, and --rows lists 
     "const refuse = (span, what) => ({ refuse: { span, what } });",
     'import { refuse } from "./out.js";',
   );
-  const role = read(
+  const role = project(
     { "t.ts": roles, "out.ts": "export function refuse(span, what) { return 0; }\n" },
     ["t.ts"],
+    "--rows",
   );
   assert.equal(
     role.stdout,
@@ -287,13 +250,14 @@ test("each use site binds each form of a call where it stands, and --rows lists 
 
 test("a row's helper and constant bind where the row stands: an outside one is a row --rows does not read, an unadmitted one cannot run", () => {
   const row = (value, own, files = {}) =>
-    read(
+    project(
       {
         "t.ts": `export const DISPOSITIONS = {\n  identifier: ${value},\n};\n${own}`,
         "lib.ts": "export const placeholder = 0;\n",
         ...files,
       },
       ["t.ts", "lib.ts"],
+      "--rows",
     );
   const own = row("R", 'const R = { row: "refused" };\n');
   assert.equal(own.stdout, "identifier (line 2): refused\n", own.stderr);
@@ -511,9 +475,7 @@ test("every other route to a declaration, and every other top-level statement, c
       "a top-level statement the scan does not read (ExpressionStatement)",
     ],
   ]) {
-    // (one of each kind of refusal through the command, the symbolic link among them, as the command's list names its
-    // files from its folder)
-    const run = (COMMANDED.has(what) ? project : read)(
+    const run = project(
       { "t.ts": table(call, own), "lib.ts": "export const placeholder = 0;\n", ...files },
       ["t.ts", "lib.ts"],
       "--rows",

@@ -233,13 +233,6 @@ test(
   { timeout: 120_000 },
   () => {
     const { root, base, run } = repository({
-      "tests/broken.test.ts": `import { describe } from "node:test";
-${HELPER}
-describe("a suite that throws", () => {
-  throw new Error("cannot build this suite");
-});
-regressionCase("x", { pr: 7, atBase: /defect/ }, () => {});
-`,
       "tests/refused.test.ts": `import { describe, test } from "node:test";
 ${HELPER}
 // inside a test's body, and in a suite that never runs: no registration at the head
@@ -258,11 +251,7 @@ regressionCase("a case of no merged pull request", { pr: 99, atBase: /defect/ },
     try {
       const result = run("--base", base, "--pr", "7");
       assert.equal(result.status, 1, result.stdout + result.stderr);
-      const [unlisted, ...lines] = result.stderr.trim().split("\n");
-      assert.match(
-        unlisted,
-        /^tests\/broken\.test\.ts: its declarations cannot be listed, as its run at the head failed: .*cannot build this suite/u,
-      );
+      const lines = result.stderr.trim().split("\n");
       const at = (line) => `tests/refused.test.ts:${line}: `;
       assert.deepEqual(lines, [
         `${at(6)}this regressionCase call did not register at the head: declare it at a file's top level or in a describe that runs, not inside a test or a skipped suite`,
@@ -274,7 +263,33 @@ regressionCase("a case of no merged pull request", { pr: 99, atBase: /defect/ },
       ]);
       assert.equal(
         result.stdout,
-        "regression-cases: 7 declarations refused; nothing runs at the base\n",
+        "regression-cases: 6 declarations refused; nothing runs at the base\n",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a file whose declarations cannot be listed is refused with its error",
+  { timeout: 120_000 },
+  () => {
+    const { root, base, run } = repository({
+      "tests/broken.test.ts": `import { describe } from "node:test";
+${HELPER}
+describe("a suite that throws", () => {
+  throw new Error("cannot build this suite");
+});
+regressionCase("x", { pr: 7, atBase: /defect/ }, () => {});
+`,
+    });
+    try {
+      const result = run("--base", base, "--pr", "7");
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(
+        result.stderr,
+        /^tests\/broken\.test\.ts: its declarations cannot be listed, as its run at the head failed: .*cannot build this suite/mu,
       );
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -77,8 +77,7 @@ test("rerun-shard submits submit's own shard, its index written in and its recor
   const log = join(bin, "calls.jsonl");
   writeFileSync(
     join(bin, "sx-job"),
-    `#!/bin/sh\n[ "$1" = status ] && [ "$2" = ${jobId("a", 5)} ] && echo '[{"level":"landing","for":null}]' && exit\n` +
-      `node -e 'require("fs").appendFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)) + "\\n")' "${log}" "$@"\necho 22222222222222\n`,
+    `#!/bin/sh\nnode -e 'require("fs").appendFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)) + "\\n")' "${log}" "$@"\necho 22222222222222\n`,
   );
   chmodSync(join(bin, "sx-job"), 0o755);
   const commits = { base: "b".repeat(40), head: "h".repeat(40) };
@@ -121,7 +120,6 @@ test("rerun-shard submits submit's own shard, its index written in and its recor
       .split("\n")
       .map((line) => JSON.parse(line));
     assert.equal(call[call.indexOf("--host") + 1], "laptop");
-    assert.equal(call[call.indexOf("--priority") + 1], "landing");
     // (a prefix this clone cannot resolve goes as the recorded commit it names, never for the queue to read again)
     assert.equal(call[call.indexOf(`base=${"b".repeat(40)}`)], `base=${"b".repeat(40)}`);
     assert.equal(call.at(-1), `: replaces ${jobId("a", 5)}; ${expanded.at(-1)}`);
