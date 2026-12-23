@@ -8,34 +8,29 @@ import { nodeChild } from "../../child-bound.js";
 /*
  * long-comment -- invariant: what a reworded compile changes, what it compares, and what it leaves out
  * Whether the compiler decides by the words of its own messages (#8077): scripts compiled by the compiler as built, and
- * by one whose messages variants reworded as its modules load, in a process of its own. A plan, a refusal's place, a
+ * by one whose messages a variant reworded as its modules load, in a process of its own. A plan, a refusal's place, a
  * diagnostic's code, place, severity and run check must be the same. The words themselves are not compared (advice
  * holds code forms, which a variant rewords too), nor the order of two messages at one place, which is their words'.
  * A decision shows only in a script that publishes the message it reads, so `scripts.ts` says what its scripts cover;
  * the lint `check-message-words.mjs` refuses the reading itself.
  */
 
-/**
- * The reworded compiles, each with its variants: what one changes in every module of the compiler but those
- * `rewrite.ts` names. The first makes all its changes at once; `one-sided` leaves texts that `letters` changes.
- */
-export const COMPILES = [
-  [
-    /** Every sentence marked by the place it is written at, so that two places never give one text. */
-    "marks",
-    /** Every sentence in other letters, its length kept. */
-    "letters",
-    /** An owed check's label (`Obligation.target`) in other step words, with a step more at each end. */
-    "labels",
-    /** Each of the analysis's diagnostics and its rule copied, so that nothing finds them by identity. */
-    "copied diagnostics",
-    /** The same of each diagnostic's owed check. */
-    "copied checks",
-  ],
+/** What a variant changes in every module of the compiler but those `rewrite.ts` names. */
+export const VARIANTS = [
+  /** Every sentence in other letters, its length kept. */
+  "letters",
+  /** Every sentence marked by the place it is written at, so that two places never give one text. */
+  "marks",
   /** As `letters`, but a text that is only compared with stays, as a builder who rewords one side leaves it. */
-  ["one-sided"],
+  "one-sided",
+  /** An owed check's label (`Obligation.target`) in other step words, with a step more at each end. */
+  "labels",
+  /** Each of the analysis's diagnostics and its rule copied, so that nothing finds them by identity. */
+  "copied diagnostics",
+  /** The same of each diagnostic's owed check. */
+  "copied checks",
 ] as const;
-export type Variant = (typeof COMPILES)[number][number];
+export type Variant = (typeof VARIANTS)[number];
 
 export interface Script {
   readonly files: readonly { readonly path: string; readonly source: string }[];
@@ -55,16 +50,14 @@ export interface Published {
 
 /** What `child.ts` is asked. */
 export interface Order {
-  /** Made one after another in each module; none for the compiler as built. */
-  readonly variants: readonly Variant[];
+  readonly variant: Variant | null;
   /** The texts that types name (`tags`). */
   readonly tags: readonly string[];
   readonly scripts: readonly Script[];
 }
 
 export interface Reply {
-  /** How many edits each of the variants made, in their order. */
-  readonly edits: readonly number[];
+  readonly edits: number;
   readonly out: readonly Published[];
 }
 
@@ -104,12 +97,12 @@ function tags(): string[] {
 
 let known: readonly string[] | undefined;
 
-/** What the compiler publishes for each of `scripts`, reworded by all of `variants`, by none as it is built. */
+/** What the compiler publishes for each of `scripts`, reworded by `variant`, `null` as it is built. */
 export async function published(
-  variants: readonly Variant[],
+  variant: Variant | null,
   scripts: readonly Script[],
 ): Promise<readonly Published[]> {
-  const order: Order = { variants, tags: (known ??= tags()), scripts };
+  const order: Order = { variant, tags: (known ??= tags()), scripts };
   const child = await nodeChild([fileURLToPath(new URL("./child.js", import.meta.url))], {
     input: JSON.stringify(order),
     maxBuffer: 1 << 28,
@@ -118,7 +111,7 @@ export async function published(
   assert.equal(child.status, 0, child.stderr);
   // EVIDENCE: fixture: `child.ts` writes one `Reply` on its standard output.
   const { edits, out } = JSON.parse(child.stdout) as Reply;
-  variants.forEach((variant, i) => assert.ok(edits[i]! > 0, `${variant} changed nothing`));
+  if (variant !== null) assert.notEqual(edits, 0, `${variant} changed nothing`);
   return out;
 }
 

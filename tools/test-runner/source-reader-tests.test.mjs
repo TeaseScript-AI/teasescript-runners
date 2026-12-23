@@ -22,14 +22,14 @@ test("a changed path selects each listed test that reads it or is it, and those 
   const codes = "semantic/diagnostic-codes.test.js";
   const trace = "runtime/chain/trace-inventory.test.js";
   const durations = "type-core/candidate/type-core-candidate-durations.test.js";
-  const rewording = "type-core/candidate/type-core-rewording.test.js";
+  const places = "type-core/candidate/type-core-function-places.test.js";
   assert.deepEqual(
     selected("src/runtime/chain/driver.ts"),
     ["plan/handle-operations.test.js", ...EVERY, codes, trace].sort(),
   );
   // (a module of the runtime that the compiler loads, and one of the compiler's that nothing loads but by type)
   for (const path of ["src/runtime/values/operator-rules.ts", "src/diagnostic-codes.ts"])
-    assert.ok(selected(path).includes(rewording), path);
+    assert.ok(selected(path).includes(places), path);
   assert.ok(selected("src/runtime/entries/values.ts").includes(durations));
   // (trace-inventory's checker reads the src/ modules session.ts imports, and the program's configuration: #5249)
   for (const path of [

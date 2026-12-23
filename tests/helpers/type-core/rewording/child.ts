@@ -7,15 +7,15 @@ import { plain, rewritten } from "./rewrite.js";
 import type { Order, Published, Reply, Script } from "./rewording.js";
 
 /*
- * The child side of the reworded compiles (`rewording.ts`): installs the variants' edits, then loads the compiler, so
+ * The child side of the reworded compiles (`rewording.ts`): installs the variant's edits, then loads the compiler, so
  * that every module of it is read through them, and answers each script. Nothing here may import the compiler but by
  * type.
  */
 
 // EVIDENCE: fixture: `published` writes one `Order` on this child's standard input.
-const { variants, tags, scripts } = JSON.parse(readFileSync(0, "utf8")) as Order;
-const edits = variants.map(() => 0);
-if (variants.length > 0) {
+const { variant, tags, scripts } = JSON.parse(readFileSync(0, "utf8")) as Order;
+let edits = 0;
+if (variant !== null) {
   const known = new Set(tags);
   registerHooks({
     load(url, context, next) {
@@ -23,14 +23,11 @@ if (variants.length > 0) {
       const { source } = result;
       // (none for one of Node's own modules)
       if (source === undefined || source === null) return result;
-      let text = typeof source === "string" ? source : new TextDecoder().decode(source);
-      variants.forEach((variant, i) => {
-        const made = rewritten(url, text, variant, known);
-        if (made === null) return;
-        edits[i]! += made.edits;
-        text = made.source;
-      });
-      return { ...result, source: text };
+      const text = typeof source === "string" ? source : new TextDecoder().decode(source);
+      const made = rewritten(url, text, variant, known);
+      if (made === null) return result;
+      edits += made.edits;
+      return { ...result, source: made.source };
     },
   });
 }

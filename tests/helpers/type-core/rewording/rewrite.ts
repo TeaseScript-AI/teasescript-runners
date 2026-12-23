@@ -69,8 +69,7 @@ function isCompared(node: ts.Node): boolean {
     );
   return (
     ts.isCallExpression(up) &&
-    // (a `replace` writes its second argument)
-    up.arguments[0] === node &&
+    up.expression !== node &&
     ts.isPropertyAccessExpression(up.expression) &&
     COMPARING.has(up.expression.name.text)
   );
