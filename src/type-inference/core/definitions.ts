@@ -1,9 +1,4 @@
-import type {
-  Expression,
-  ForStatement,
-  FunctionDeclaration,
-  FunctionParameter,
-} from "../../ast.js";
+import type { Expression, FunctionDeclaration, FunctionParameter } from "../../ast.js";
 import type { PlaceId, SourceSite, TypeTerm } from "../graph.js";
 import {
   joinSteps,
@@ -17,7 +12,7 @@ import {
   type WorkCounter,
   type WorkLedger,
 } from "./budget.js";
-import type { Callable, CallSite, FlowLoop, FlowNode, FunctionRegion } from "./flow-graph.js";
+import type { Callable, CallSite, FlowNode, FunctionRegion } from "./flow-graph.js";
 import {
   makeItem,
   writerKey,
@@ -367,9 +362,8 @@ export interface Definition {
   readonly prep: FlowNode | null;
   /** A fixed value's items. */
   readonly items?: readonly Item[];
-  /** A loop's exit definition: the add it stands for, and its loop. */
+  /** A loop's exit definition: the add it stands for. */
   readonly orig?: Definition;
-  readonly loop?: ForLoopFacts;
 }
 
 /**
@@ -493,16 +487,6 @@ function noValueSites(
   }
   if (end) sites.push({ site: writtenSite(region.file, region.declaration.name), kind: "end" });
   return sites.length === 0 ? [{ site: whole, kind: null }] : sites;
-}
-
-/** The facts of a `for` loop with a held iterable whose body ends with an add, for its exit definition. */
-export interface ForLoopFacts {
-  readonly loop: FlowLoop;
-  /** The ways back to the head from the body: the body's end, a `continue`. */
-  readonly backs: readonly FlowNode[];
-  /** The iterable's value place and node. */
-  readonly value: PlaceId;
-  readonly node: FlowNode;
 }
 
 /** The number of comparisons a sort of `count` elements is charged. */
@@ -1101,10 +1085,9 @@ export class DefinitionIndex {
   }
 
   /**
-   * A `for` loop whose body holds no `break` and no `goto` runs its body to the end at least once on every
-   * run that reaches its exit when its iterable is held. An add of the loop's own body (not of an inner loop) that
-   * lies on every way back to the head, with no clear, removal or whole store of its key or a prefix after it in the
-   * body, is also a definition at the loop's exit.
+   * An add of a `for` loop's own body (not of an inner loop) that lies on every way back to the head, with no clear,
+   * removal or whole store of its key or a prefix after it in the body, is also a definition at the loop's exit, where
+   * the body holds no `break` and no `goto`. The loop may not have run: a read it reaches takes the key's contract.
    */
   #loopAdds(): void {
     const program = this.program;
@@ -1141,16 +1124,6 @@ export class DefinitionIndex {
       const backs = program.flow
         .predecessors(loop.head)
         .filter((node) => node.loops.includes(loop.head) && program.live(node));
-      const iterable = (loop.statement satisfies ForStatement).iterable;
-      const site: SourceSite = {
-        file: loop.head.file,
-        start: iterable.span.start.offset,
-        end: iterable.span.end.offset,
-      };
-      const value = program.placeBySite.get(siteKey(site));
-      const node = program.exprAt(site);
-      if (value === undefined || node === null) continue;
-      const facts: ForLoopFacts = { loop, backs, value, node };
       for (const d of body) {
         work.charge("defs", backs.length + 1);
         if (
@@ -1175,13 +1148,7 @@ export class DefinitionIndex {
           })
         )
           continue;
-        append(this.loopAdds, d.key, {
-          ...d,
-          uid: this.#count.serial++,
-          node: loop.exit,
-          orig: d,
-          loop: facts,
-        });
+        append(this.loopAdds, d.key, { ...d, uid: this.#count.serial++, node: loop.exit, orig: d });
       }
     }
   }
