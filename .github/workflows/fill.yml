@@ -112,7 +112,7 @@ jobs:
     timeout-minutes: ${{ fromJSON(inputs.job_minutes) }} # github_fill.py's JOB_MINUTES (and BUILD_MINUTES above), which its count of the day's minutes relies on
     strategy:
       fail-fast: false
-      max-parallel: 12 # github_fill.py's JOBS
+      max-parallel: 11 # github_fill.py's JOBS
       matrix:
         pack: ${{ fromJSON(inputs.packs) }}
     steps:

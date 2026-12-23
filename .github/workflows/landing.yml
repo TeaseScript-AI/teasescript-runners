@@ -55,7 +55,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install the tools a test skips without
-        if: startsWith(matrix.job, 'shard-')
+        if: matrix.job != 'checks'
         run: for i in 1 2; do sudo apt-get install -qq age && break; sudo apt-get update -qq; done; age --version
       - name: Run the job
         env:
@@ -73,11 +73,11 @@ jobs:
           fi
           node tools/check/github-job.mjs "$JOB"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: startsWith(matrix.job, 'shard-')
+        if: matrix.job != 'checks'
         continue-on-error: true
         with:
           name: record-${{ matrix.job }}
-          path: ${{ runner.temp }}/out/record.json
+          path: ${{ runner.temp }}/out/
           retention-days: 1
           if-no-files-found: ignore
       - name: Say how busy the cores were
