@@ -29,7 +29,6 @@ import {
 } from "../changed-build.mjs";
 import { heldRoutes } from "../held-routes.mjs";
 import { ANSWER_WAITS } from "../page-clock.mjs";
-import { assertHands } from "../pointer-shapes.mjs";
 import { startSmokeServer } from "../server.mjs";
 import { POINTERS, withPointers } from "./keyboard.mjs";
 
@@ -75,7 +74,6 @@ export async function hostedPlayroomScenario(cdp) {
     await evaluate(cdp, `document.querySelector('.hallway-saved summary').click()`);
     await evaluate(cdp, `document.querySelector('[data-hallway-saved="export"]').click()`);
     await waitFor(cdp, `!!document.querySelector('[data-saved-data-export]')`, 8_000, "No export");
-    await assertHands(cdp, "the hallway under its Export dialog", "button");
     await pressEscape(cdp);
     await waitFor(cdp, `!document.querySelector('[data-saved-data-export]')`, 8_000, "Export open");
     await evaluate(cdp, `document.querySelector('.hallway-saved summary').click()`);

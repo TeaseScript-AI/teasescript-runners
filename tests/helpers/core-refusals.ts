@@ -29,8 +29,8 @@ import type { TypeAnalysisRequest } from "../../src/type-inference/backend.js";
 // prettier-ignore
 const LISTED: readonly Held[] = [
   { file: "tests/compiler-javascript/expressions.test.ts", test: "each compiled program of the generated family gives on generated code what its row states", issue: 2720 },
-  { file: "tests/compiler-javascript/growth-steps.test.ts", test: "a changing method's receiver of 20 steps generates one call per step, in order", issue: 3706 },
-  { file: "tests/compiler-javascript/growth-steps.test.ts", test: "a store through 20 mixed steps, or 20 property steps, generates and makes one call per step", issue: 4156 },
+  { file: "tests/compiler-javascript/growth.test.ts", test: "a changing method's receiver of 20 steps generates one call per step, in order", issue: 3706 },
+  { file: "tests/compiler-javascript/growth-stores.test.ts", test: "a store through 20 mixed steps, or 20 property steps, generates and makes one call per step", issue: 4156 },
   { file: "tests/compiler-javascript/held-append-family.test.ts", test: "a += through a waiting author call gives the list read before its right side, for every target, kind and runner (#4589)", issue: 6421 },
   { file: "tests/compiler-javascript/held-append.test.ts", test: "a += through an author call keeps a copy of its left only where a call or a block may change it, giving the values it states (#3669)", issue: 5805 },
   { file: "tests/compiler-javascript/held-append.test.ts", test: "a join into a variable keeps its read-when-evaluated result, whichever list its right side changes (#3595)", issue: 6048 },

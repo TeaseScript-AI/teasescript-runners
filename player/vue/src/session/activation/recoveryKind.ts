@@ -14,11 +14,6 @@ export interface LossState {
   readonly replaceable: boolean;
   /** The status of the session shown, or `null`. */
   readonly shown: ShownStatus | null;
-  /**
-   * Whether an error stop of the Playroom itself holds the page: its dialog is not closed, or it still waits for the
-   * engine's answer.
-   */
-  readonly errorStopped: boolean;
   /** Whether the session shown is a state Debug's rewind restored for inspection, whose live session it left. */
   readonly inspecting: boolean;
   /** The kind of the player's Start or Continue click still under way, or `null`. */
@@ -28,36 +23,30 @@ export interface LossState {
 }
 
 /**
- * What the player can recover after the loss; `null`: nothing from the page (the Playroom's error stop), as without a
- * replacement, on an unmounted page, or before the start page was prepared.
+ * What the player can recover after the loss:
+ * - `kept`: a session that ran or waited stopped; Continue is offered when the browser keeps an unended point of it,
+ *   else Start again (the offer reads the store);
+ * - `start` or `continue` with `shown`: a click lost before its session showed; the start page offers it again;
+ * - `start` or `continue` without `shown`: the start page offered it and stays as it is; its click recovers;
+ * - `ended`: the session ended before the loss; its end shows as it is, and the next Start recovers;
+ * - `null`: nothing to recover from the page (the Playroom's error stop): no replacement, the page unmounted, or a loss
+ *   before the start page was prepared.
  */
 export type Recovery =
-  /**
-   * A session that ran or waited stopped; Continue is offered when the browser keeps an unended point of it, else Start
-   * again (the offer reads the store).
-   */
   | { readonly kind: "kept" }
-  /**
-   * `shown`: a click lost before its session showed, which the start page offers again; else the start page offered it
-   * and stays as it is, and its click recovers.
-   */
   | { readonly kind: "start" | "continue"; readonly shown: boolean }
-  /** The session ended before the loss; its end shows as it is, and the next Start recovers. */
-  | { readonly kind: "ended" }
-  /** `kept`, once the dialog of the error stop that came first closes: a later stop replaces no open dialog (#3143). */
-  | { readonly kind: "held" };
+  | { readonly kind: "ended" };
 
 export function recoveryKind(state: LossState): Recovery | null {
   if (state.disposed || !state.replaceable) return null;
   if (state.clicking !== null) return { kind: state.clicking, shown: true };
   // An inspected state, also an ended one, stands for the live session it left, which a keep never left behind.
-  const kept = { kind: state.errorStopped ? "held" : "kept" } as const;
-  if (state.inspecting) return kept;
+  if (state.inspecting) return { kind: "kept" };
   switch (state.shown) {
     case "ready":
     case "running":
     case "waiting":
-      return kept;
+      return { kind: "kept" };
     case "halted":
     case "failed":
       return { kind: "ended" };

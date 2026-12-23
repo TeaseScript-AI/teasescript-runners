@@ -201,8 +201,8 @@ It runs in two regimes:
   sx-job submit --name 'survey-{i}' --owner <owner> --campaign <tag> --items /tmp/agent-work/<task>/survey-items.txt \
     --target 20m --checkout <SHA> --unmerged "the whole frozen survey of the head" --timeout 2h --mem 8G -- \
     bash -c 'cd "$SX_CHECKOUT" && mapfile -t items < "$SX_ITEMS" && RETAINED_SURVEY="$SX_OUT/survey" NODE_OPTIONS=--max-old-space-size=4096 node tools/test-output-filter.mjs "${items[@]}" < /dev/null > "$SX_OUT/filter.txt" 2>&1'
-  sx-job wait --owner <owner> --campaign <tag>
-  sx-job gather --owner <owner> --campaign <tag> --into ~/work/evidence/<issue>/<SHA>/survey
+  sx-job wait --campaign <tag>
+  sx-job gather --campaign <tag> --into ~/work/evidence/<issue>/<SHA>/survey
   node tools/retained-survey.mjs ~/work/evidence/<issue>/<SHA>/survey
   ```
 
