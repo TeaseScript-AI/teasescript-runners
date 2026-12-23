@@ -87,8 +87,7 @@ static void say(char kind, int failed, int at, const char *path) {
   errno = kept;
 }
 
-// (what was opened, by the kernel's word, through links and `..`; and before it the path asked for, where that is another,
-// as a link on its way may lead elsewhere the next time)
+// (what was opened, by the kernel's word: through links and `..`)
 static void say_open(char kind, int fd, int at, const char *path) {
   int kept = errno;
   char text[LONGEST] = "";
@@ -98,11 +97,6 @@ static void say_open(char kind, int fd, int at, const char *path) {
     return;
   }
   path_of(fd, text, sizeof text);
-  if (text[0] && path && kind != 'w') {
-    char asked[2 * LONGEST];
-    whole(at, path, asked, sizeof asked);
-    if (strcmp(asked, text)) say(kind, 0, at, path);
-  }
   if (text[0]) line(kind, 0, text);
   else if (!path || (strncmp(path, "/dev/", 5) && strncmp(path, "/proc/", 6)))
     line('?', 0, "an open file without a path");
