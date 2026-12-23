@@ -1855,6 +1855,11 @@ function formFieldOperands(value: Expression) {
   ]);
 }
 
+/**
+ * The parts of a toggle's written options. A right colour written in place needs no judgement; any other `background:`
+ * is judged as its option's value is, so that a wrong one the script itself gives is refused: nothing else tells of it
+ * (#6598).
+ */
 function optionParts(options: Expression) {
   const list = unwrapped(options);
   return list.kind !== "listLiteral"
@@ -1863,11 +1868,15 @@ function optionParts(options: Expression) {
         const option = unwrapped(element);
         return option.kind !== "objectLiteral"
           ? []
-          : option.properties.map((part) =>
-              pair(
-                part.name.name === "text" ? "askForm.optionText" : "askForm.optionValue",
-                part.value,
-              ),
+          : option.properties.flatMap((part) =>
+              part.name.name === "background" && isButtonBackground(staticText(part.value))
+                ? []
+                : [
+                    pair(
+                      part.name.name === "text" ? "askForm.optionText" : "askForm.optionValue",
+                      part.value,
+                    ),
+                  ],
             );
       });
 }
