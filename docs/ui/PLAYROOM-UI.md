@@ -154,14 +154,18 @@ components instead of designing a new one. A design the owner asks for may weigh
 
 Owner decisions, 2026-11-18.
 
-An approved screen changes only when that is the task. A change made for something else that alters an approved screen
-is a fault: its reviewer sends it back, and it does not go to the owner as a picture. For a change that can alter a
-screen, the reviewer compares before and after with the approved screen once on the pull request and sends back anything
-that changed unintentionally; the owner then gets only the screens that really changed, before and after side by side on
-one page, never the unchanged ones. A small touch that is easy to undo still lands and is shown to him afterwards. This
-keeps his attention for the changes he wants while the comparison catches the rest cheaply; it is his intent, not a rule
-to satisfy to the letter (owner, 2026-12-21: screens he built by hand with effort were overturned by rules meant for
-other screens, and he has no time to look at every picture).
+An approved screen changes only when that is the task. A find of an agent that went looking for faults does not make it
+the task: first ask whether anything is broken, which is whether a real player would do this and be worse off (owner,
+2026-12-21: "nitpicks, er moet wel een mens last van hebben"). A notice that lies over a button for a moment is not
+broken: a phone's own notification does that too, and the player swipes it away (owner, 2026-12-23, after a notice that
+worked well was narrowed for a press on a button under it). A change made for something else that alters an approved
+screen is a fault: its reviewer sends it back, and it does not go to the owner as a picture. For a change that can alter
+a screen, the reviewer compares before and after with the approved screen once on the pull request and sends back
+anything that changed unintentionally; the owner then gets only the screens that really changed, before and after side
+by side on one page, never the unchanged ones. A small touch that is easy to undo still lands and is shown to him
+afterwards. This keeps his attention for the changes he wants while the comparison catches the rest cheaply; it is his
+intent, not a rule to satisfy to the letter (owner, 2026-12-21: screens he built by hand with effort were overturned by
+rules meant for other screens, and he has no time to look at every picture).
 
 A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which places them as the
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking

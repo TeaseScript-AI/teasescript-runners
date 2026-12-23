@@ -133,7 +133,6 @@ import {
 } from "./scenarios/conversation.mjs";
 import { smartFollowScenario } from "./scenarios/smart-follow.mjs";
 import { conversationWheelScenario } from "./scenarios/conversation-wheel.mjs";
-import { NOTICE_FILES, noticeBesideButtonScenario } from "./scenarios/notices.mjs";
 import { transcriptMovesScenario } from "./scenarios/transcript-moves.mjs";
 import { defaultFocusScenario, keyboardScenario } from "./scenarios/keyboard.mjs";
 import { dialogActionsScenario } from "./scenarios/dialog-actions.mjs";
@@ -355,15 +354,6 @@ async function main() {
           },
         ],
         ["pressBehind", () => pressBehindScenario(origin, debugPort)],
-        [
-          "noticeBesideButton",
-          () =>
-            withPackageCopy(
-              "tap-restyle",
-              (copy) => noticeBesideButtonScenario(cdp, copy),
-              NOTICE_FILES,
-            ),
-        ],
         [
           "recordingSpace",
           () =>

@@ -988,7 +988,6 @@ async function toggleFullscreen() {
             :notifications="notifications.notifications.value"
             :seen-sequence="notifications.seenSequence.value"
             :theme-mode="themeIntent.mode"
-            :beside-rail="player.permanentButtons.value.length > 0"
           />
           <DebugStatus v-if="debug.log.value" :time="debug.time.value" :log="debug.log.value" />
           <!-- A message changed in place may be offscreen or already read, so its new text is spoken. -->
