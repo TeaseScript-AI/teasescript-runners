@@ -545,7 +545,12 @@ const SITES = [
     "the speaker `player`, a name of the language",
     ['["player"]'],
   ],
-  ["tests/test-output-filter.test.ts", false, "a temporary folder", ["readdirSync(temporary)"]],
+  [
+    "tests/test-output-filter.test.ts",
+    false,
+    "a temporary folder",
+    ['readdirSync(resolve(queue, "in"))', "readdirSync(store)", "readdirSync(temporary)"],
+  ],
   [
     "tests/type-core/candidate/type-core-accepted-record-names.test.ts",
     false,
