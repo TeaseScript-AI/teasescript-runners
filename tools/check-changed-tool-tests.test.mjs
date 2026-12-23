@@ -19,6 +19,7 @@ import {
   CORE_INVENTORY_TESTS,
   coreInventoryTestFiles,
 } from "./test-runner/core-inventory-tests.mjs";
+import { costlyTestSeconds, otherTestSeconds } from "./test-runner/costly-test-files.mjs";
 import { toolTestFiles } from "./test-runner/tool-tests.mjs";
 
 test("a string or template part naming a tools/ path selects a test file; a module name, a comment or another folder does not (#3902, #3923)", () => {
@@ -514,7 +515,8 @@ test("--quick runs type-core-kept on its compiled file for a change that selects
           now - (state === "stale" ? 120 : 0),
         );
         rmSync(calls, { force: true });
-        const result = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+        // (named, so that the test's source, which a case may rewrite, is no part of the change)
+        const result = runSync(process.execPath, [tool, "--quick", "--base", "main", changed], {
           cwd: directory,
           encoding: "utf8",
           env: { ...environment, TOOL_TESTS_CALLS: calls },
@@ -545,6 +547,67 @@ test("--quick runs type-core-kept on its compiled file for a change that selects
       rmSync(directory, { recursive: true, force: true });
       rmSync(calls, { force: true });
     }
+  }
+});
+
+test("--quick runs the type-core test files a change touches once under the frozen instrument, the quickest within a minute of CI's, and names the others with the command (#6084)", () => {
+  const quick = (directory, variables = {}) => {
+    const calls = join(directory, "..", `${basename(directory)}-calls`);
+    rmSync(calls, { force: true });
+    const { status, stdout } = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: { ...environment, TOOL_TESTS_CALLS: calls, ...variables },
+    });
+    const frozen = existsSync(calls) ? readFileSync(calls, "utf8").match(/^.* frozen$/gmu) : null;
+    rmSync(calls, { force: true });
+    return { status, stdout, frozen };
+  };
+  const step = "changed type-core tests, frozen";
+  const changed = "tests/type-core/candidate/type-core-new.test.ts";
+  // (of CI's table: the slowest that fits beside the new file, and one over the bound by itself)
+  const table = Object.entries(costlyTestSeconds).filter(([file]) => file.startsWith("type-core/"));
+  const fits = table
+    .filter(([, seconds]) => seconds + otherTestSeconds <= 60)
+    .toSorted(([, a], [, b]) => b - a)[0][0];
+  const over = table.find(([, seconds]) => seconds > 60)[0];
+  const { directory } = repository({ passing: true, toolTests: true, changed });
+  try {
+    for (const file of [fits, over]) {
+      const source = join(directory, "tests", file.replace(/js$/u, "ts"));
+      mkdirSync(dirname(source), { recursive: true });
+      writeFileSync(source, "\n");
+    }
+    const passes = quick(directory);
+    assert.equal(passes.status, 0, passes.stdout);
+    assert.deepEqual(passes.frozen, [
+      `${JSON.stringify(["dist/tests/type-core/candidate/type-core-new.test.js", `dist/tests/${fits}`])} frozen`,
+    ]);
+    assert.ok(passes.stdout.includes(`\nok ${step} `), passes.stdout);
+    assert.ok(
+      passes.stdout.includes(
+        `\nnot run ${step} (over 60 s in all, 1 of 3 files): pnpm run --silent build:focused && RETAINED_FREEZE=all ` +
+          `node tools/test-output-filter.mjs dist/tests/${over}\n`,
+      ),
+      passes.stdout,
+    );
+    // (what ran frozen is not named again among the compiled tests left to run)
+    assert.equal(passes.stdout.split(`dist/tests/${fits}`).length, 1, passes.stdout);
+    const refused = quick(directory, { FROZEN_STATUS: "1" });
+    assert.deepEqual([refused.status, refused.stdout.includes(`\nFAIL ${step}\n`)], [1, true]);
+    const unbuilt = quick(directory, { BUILD_STATUS: "2" });
+    assert.deepEqual([unbuilt.status, unbuilt.frozen], [1, null]);
+    assert.match(unbuilt.stdout, /\n {2}not run: the build failed /u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  const other = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  try {
+    const { stdout, frozen } = quick(other.directory);
+    assert.equal(frozen, null);
+    assert.ok(stdout.includes(`\nskipped ${step} (no type-core test file changed)\n`), stdout);
+  } finally {
+    rmSync(other.directory, { recursive: true, force: true });
   }
 });
 

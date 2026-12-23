@@ -100,14 +100,21 @@ export function repository({
   }
   if (toolTests) {
     // (two suite tests, one naming a `tools/` path, a helper naming one, a test of the families runner, and a stand-in
-    // build and test filter that record their runs, the filter's arguments too, in the file `TOOL_TESTS_CALLS` names)
+    // build and test filter that record their runs, the filter's arguments too, in the file `TOOL_TESTS_CALLS` names,
+    // and a frozen run as such; the TypeScript build alone exits BUILD_STATUS, unrecorded)
     write("tests/runs-tool.test.ts", 'const tool = new URL("../tools/x.mjs", import.meta.url);\n');
     write("tests/families-runner/run.test.ts", "\n");
     write("tests/imports-tool.test.ts", 'import { a } from "../tools/a.mjs";\n');
     write("tests/helpers/names-tool.ts", 'export const tool = "tools/x.mjs";\n');
     write(
       "tools/test-output-filter.mjs",
-      'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.TOOL_TESTS_CALLS, `${JSON.stringify(process.argv.slice(2))}\\n`);\n',
+      'import { appendFileSync } from "node:fs";\nconst frozen = process.env.RETAINED_FREEZE === "all" ? " frozen" : "";\n' +
+        "appendFileSync(process.env.TOOL_TESTS_CALLS, `${JSON.stringify(process.argv.slice(2))}${frozen}\\n`);\n" +
+        'if (frozen) process.exitCode = Number(process.env.FROZEN_STATUS ?? "0");\n',
+    );
+    write(
+      "tools/build-typescript.mjs",
+      'process.exitCode = Number(process.env.BUILD_STATUS ?? "0");\n',
     );
   }
   if (coreInventories) {

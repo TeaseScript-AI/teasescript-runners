@@ -37,7 +37,7 @@ try {
   process.exit(2);
 }
 const [
-  { costlyTestSeconds },
+  { costlyTestSeconds, otherTestSeconds },
   { summaryLine },
   {
     HELD_LISTS,
@@ -55,8 +55,8 @@ const { testsReaching } = siblings[7];
 
 // Runs before a push the checks CI fails on for what changed since a base (`check` lists them, last the compiled tests
 // `test-runner/` selects); exit 0 passed, 1 failed, 2 cannot run. Run `--quick` before the first queue job: each check
-// CI runs that is fast on the changed files (`quick`, type checks and `KEPT_TEST` included), then a line with its command
-// for each it leaves: the other compiled tests, test:lint, test:verification, test:build:typescript, comment forecasts.
+// CI runs that is fast on the changed files (`quick`), changed type-core tests frozen (`frozenChanged`), then a line
+// with its command for each it leaves, the other compiled tests among them.
 
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
 // request has no CI run of its own, so what nobody runs fails first in the landing's (#7791).
@@ -859,6 +859,11 @@ const COMMENT_FORECASTS = {
  */
 const QUICK_RUNS = ["tsc", "typecheck:player", "test:lint:design", "test:families"];
 const QUICK_COVERS = new Set(["lint:design", "format:check"]);
+/** The seconds of changed type-core tests, by CI's measure of each, that `--quick` runs frozen (`frozenChanged`). */
+const FROZEN_SECONDS = 60;
+const FROZEN = "changed type-core tests, frozen";
+/** The checks of `--quick` that can read `dist/`, which the build before the frozen run rewrites: it waits for them. */
+const READ_DIST = new Set(["changed tools' tests", "type-core-kept", "test:families"]);
 /**
  * The tool tests `--quick` names instead of running, those of 20 s or more on a loaded worker (2026-12-22): they took
  * 1,177 of the 1,426 seconds of all 144 files, and the rest 2 s each. A new slow one runs until it is listed here.
@@ -991,13 +996,35 @@ async function compiledTests(touched, say = (line) => process.stdout.write(line)
 }
 
 /** The command that builds and runs the compiled test `files`. */
-function compiledCommand(files) {
+function compiledCommand(files, variables = "") {
   // (a name the shell would split or expand is quoted, so the command runs exactly these files)
   const quoted = (file) => (/^[\w./-]+$/u.test(file) ? file : `'${file.replaceAll("'", "'\\''")}'`);
   return [
-    "pnpm run --silent build:focused && node tools/test-output-filter.mjs",
+    `pnpm run --silent build:focused && ${variables}node tools/test-output-filter.mjs`,
     ...files.map(quoted),
   ].join(" ");
+}
+
+/**
+ * The compiled files of the type-core tests `changed` holds, for `--quick` to run frozen (`frozen-changed.mjs`, #6084):
+ * the quickest first, up to FROZEN_SECONDS together, and the rest as `left`.
+ */
+function frozenChanged(changed) {
+  const leftOut = new Set(
+    existsSync("tests") ? leftOutTestFiles("tests", ".test.ts").map((name) => `tests/${name}`) : [],
+  );
+  const seconds = (path) =>
+    costlyTestSeconds[path.slice("tests/".length).replace(/ts$/u, "js")] ?? otherTestSeconds;
+  const runs = [];
+  const left = [];
+  let total = 0;
+  for (const path of changed
+    .filter((path) => /^tests\/type-core\/.*\.test\.ts$/u.test(path) && !leftOut.has(path))
+    .sort((a, b) => seconds(a) - seconds(b))) {
+    total += seconds(path);
+    (total <= FROZEN_SECONDS ? runs : left).push(`dist/${path.replace(/ts$/u, "js")}`);
+  }
+  return { runs, left };
 }
 
 /** The folder of the compiled tests of the families' runner, and the paths that decide them: its code and theirs. */
@@ -1096,12 +1123,22 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
   const selected = checksOf(projects);
   const compiled = await compiledTests(touched, say);
   const kept = await quickRunsKept(compiled.files);
-  const left = compiled.files.filter((file) => !kept || file !== KEPT_TEST);
+  const frozen = frozenChanged(changed);
+  // (a file that passes frozen passes plain: the instrument only refuses more)
+  const left = compiled.files.filter(
+    (file) => !(kept && file === KEPT_TEST) && !frozen.runs.includes(file),
+  );
   const { fast: toolTests = [], slow: slowToolTests = [] } = Object.groupBy(
     toolTestsLoading(touched),
     (test) => (SLOW_TOOL_TESTS.has(test) ? "slow" : "fast"),
   );
   const notRun = [];
+  if (frozen.left.length > 0)
+    notRun.push({
+      name: FROZEN,
+      detail: `over ${FROZEN_SECONDS} s in all, ${frozen.left.length} of ${frozen.left.length + frozen.runs.length} files`,
+      command: compiledCommand(frozen.left, "RETAINED_FREEZE=all "),
+    });
   if (slowToolTests.length > 0)
     notRun.push({
       name: "changed tools' slow tests",
@@ -1325,7 +1362,9 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
       kept
         ? node("tools/test-output-filter.mjs", KEPT_TEST)
         : compiled.files.includes(KEPT_TEST)
-          ? "its compiled file may not be its source's: the compiled tests' line names it"
+          ? frozen.runs.includes(KEPT_TEST)
+            ? "the frozen run has it"
+            : "its compiled file may not be its source's: the compiled tests' line names it"
           : "no change selects it",
     ],
     ...QUICK_RUNS.map((check) => [
@@ -1336,6 +1375,17 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
           ? ["node_modules/.bin/tsc", ["--noEmit", "-p", "tsconfig.json"]]
           : ["pnpm", ["run", "--silent", check]],
     ]),
+    [
+      FROZEN,
+      frozen.runs.length > 0
+        ? node(
+            relative(process.cwd(), join(import.meta.dirname, "test-runner/frozen-changed.mjs")),
+            ...frozen.runs,
+          )
+        : frozen.left.length > 0
+          ? "only slow ones changed: their line names them"
+          : "no type-core test file changed",
+    ],
     [
       "baseline inputs",
       touches((path) => !isDocument(path)) ? BASELINE_INPUTS_CHECK : "only documentation changed",
@@ -1406,12 +1456,16 @@ async function quick(
     )
       .stdout.split("\n")
       .filter((line) => line !== "");
+  const readers = [];
   const launched = checks.map(([name, how]) => {
     if (typeof how === "string") return null;
     const unable = cannotStart(how);
     if (unable !== null)
       return Promise.resolve({ name, passed: false, seconds: 0, output: "", code: null, unable });
-    return run(name, ...how);
+    if (name === FROZEN) return Promise.all(readers).then(() => run(name, ...how));
+    const result = run(name, ...how);
+    if (READ_DIST.has(name)) readers.push(result);
+    return result;
   });
   // (`git diff` leaves untracked files out; against an empty file Git exits 3 for a whitespace error, 1 for none)
   // (with nothing changed the first check is skipped: `null`, which the loop below reads as skipped)

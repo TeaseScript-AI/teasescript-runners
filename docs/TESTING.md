@@ -213,7 +213,8 @@ It runs in two regimes:
   questions stop as `memory` at once; with the heap fixed, a cap too small is a kill the queue retries, not a test's
   result. The last line exits 0 when every type-core file was
   surveyed with no refusal and no frozen write; the tests' own outcome is the jobs' exits. `RETAINED_FREEZE=all` freezes
-  every file without the survey's notes.
+  every file without the survey's notes; `check-changed --quick` runs the type-core test files a change touches so,
+  the quickest first up to 60 s by CI's measure, and names the rest.
   Each file the count names `not surveyed`, however its job ended (on a loaded worker, the test runner stops a file of
   a pooled job after 45 minutes without a test boundary), is run again alone at the same head, and the count reads both
   folders.
