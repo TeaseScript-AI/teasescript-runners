@@ -85,13 +85,11 @@ rises from below, as in an ordinary chat, may prove best (owner, 2026-12-20, #74
 
 During live play, what newly appears in the transcript enters from below: a script message, a player-authored message,
 and the choice, button, or form controls of a new interaction fade in while rising slightly. While smart follow is
-active, the transcript glides up to make room for them instead of jumping; controls that stand there already stay in
-their place meanwhile, so that no button slides away from a press. Only the drawing moves: the scroll position
+active, the transcript glides up to make room for them instead of jumping. Only the drawing moves: the scroll position
 reaches its new place at once, so smart follow, the anchoring of the reading position, and its measurements behave as
 they would without the motion. Updates in quick succession continue one movement instead of queueing animations. A
-message changed in place does not enter again, nor does a timed button that stays
-([Input growth, focus, and keyboard behavior](ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior));
-while smart follow is active, the transcript glides when its height changes.
+message changed in place does not enter again; while smart follow is active, the transcript glides when its height
+changes.
 
 Content shows directly, without entering: the transcript at Start and Continue and the states Debug's rewind shows,
 also when input adopts one; a session's first content, also when it follows Start in a later update; what development

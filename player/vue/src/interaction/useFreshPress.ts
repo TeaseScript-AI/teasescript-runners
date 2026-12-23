@@ -1,36 +1,16 @@
 import { useEventListener } from "@vueuse/core";
 import { watch } from "vue";
 
-/** A pointer's press, from its down until its click or a cancel ends it. */
-interface Press {
-  readonly down: PointerEvent;
-  readonly button: HTMLButtonElement | null;
-  /** Where each button of the controls stood at the down. */
-  readonly places: ReadonlyMap<HTMLButtonElement, DOMRect>;
-  /** Whether the pointer was still at the button's place when it was released. */
-  readonly stayed: (up: MouseEvent) => boolean;
-  /** The release: a click tells its place in whole pixels only. */
-  up: PointerEvent | null;
-}
-
-const isIn = ({ left, right, top, bottom }: DOMRect, { clientX, clientY }: MouseEvent) =>
-  clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
-
-const isSame = (one: DOMRect | undefined, { x, y, width, height }: DOMRect) =>
-  one?.x === x && one.y === y && one.width === width && one.height === height;
-
 /**
- * A press answers the button in `controls` it began on and no other, wherever that button has moved when the browser
- * places the click, unless the pointer left the place it had (#8027). One that began before the first frame that shows
- * them for the interaction of `presentedAt` answers nothing: nobody means a button they cannot see yet (#7702). A tap
- * beside every button answers one only where the browser itself gives it to a button that kept its place.
+ * A phone's Chrome hit-tests a tap's click when it sends it, so a tap would press a button that appeared under the
+ * finger (#7702): a click on a button in `controls` is stopped when the last down of any pointer came before the first
+ * frame that shows them for the interaction of `presentedAt`, since nobody means a button they cannot see yet (#8027).
+ * Any pointer, as WebKit names its mouse in a tap's click; a later down only makes a press later.
  */
 export function useFreshPress(controls: () => Element | null, presentedAt: () => number) {
-  // Each pointer's press: a finger held while the mouse clicks keeps its own. One of an earlier interaction stays, being
-  // older than this one's controls.
-  const presses = new Map<number, Press>();
-  // The last press of any pointer, for a click that names a pointer without one: WebKit's tap clicks with its mouse.
-  let last: Press | null = null;
+  // When the last down of any pointer began, until a click or a cancel ends it; a down of an earlier interaction stays,
+  // being older than this one's controls.
+  let downAt: number | null = null;
   // When a frame's callback first found the controls showing, null until then: their entrance starts transparent.
   let shownAt: number | null = null;
   const noteShown = (presented: number) => {
@@ -49,43 +29,19 @@ export function useFreshPress(controls: () => Element | null, presentedAt: () =>
     },
     { flush: "post", immediate: true },
   );
-  const buttonAt = (target: EventTarget | null) => {
-    const button = target instanceof Element ? target.closest("button") : null;
-    return button && controls()?.contains(button) ? button : null;
-  };
   useEventListener(
     document,
     "pointerdown",
     (event: PointerEvent) => {
-      const button = buttonAt(event.target);
-      const buttons = controls()?.querySelectorAll("button") ?? [];
-      const places = new Map(Array.from(buttons, (one) => [one, one.getBoundingClientRect()]));
-      const place = button ? places.get(button) : undefined;
-      const { clientX: x, clientY: y } = event;
-      const stayed = (up: MouseEvent) =>
-        (up.clientX === x && up.clientY === y) || (place !== undefined && isIn(place, up));
-      // A mouse clicks at its release or not at all; without this, WebKit's next tap would end that press.
-      for (const [id, { up }] of presses) if (up?.pointerType === "mouse") presses.delete(id);
-      last = { down: event, button, places, stayed, up: null };
-      presses.set(event.pointerId, last);
-    },
-    { capture: true },
-  );
-  useEventListener(
-    document,
-    "pointerup",
-    (event: PointerEvent) => {
-      const press = presses.get(event.pointerId);
-      if (press) press.up = event;
+      downAt = event.timeStamp;
     },
     { capture: true },
   );
   useEventListener(
     document,
     "pointercancel",
-    (event: PointerEvent) => {
-      if (presses.get(event.pointerId) === last) last = null;
-      presses.delete(event.pointerId);
+    () => {
+      downAt = null;
     },
     { capture: true },
   );
@@ -95,24 +51,13 @@ export function useFreshPress(controls: () => Element | null, presentedAt: () =>
     (event: MouseEvent) => {
       // A key's click, like the one `click()` makes, names pointer -1.
       if (!(event instanceof PointerEvent) || event.pointerId === -1) return;
-      const began = presses.get(event.pointerId) ?? last;
-      last = null;
-      if (began === null) return;
-      presses.delete(began.down.pointerId);
-      const button = buttonAt(event.target);
-      const showed = shownAt !== null && began.down.timeStamp >= shownAt;
-      const own = showed ? buttonAt(began.button) : null;
-      if (button === own) return;
-      // WebKit sends a tap's click to a button some 10 px away, but its down to what lies under the finger. A button that
-      // moved since may have come under it.
-      const near = showed && began.button === null ? button : null;
-      if (near && isSame(began.places.get(near), near.getBoundingClientRect())) return;
-      const up = began.up ?? event;
-      const moved = own !== null && began.stayed(up);
-      if (button === null && !moved) return;
+      const began = downAt;
+      downAt = null;
+      if (began === null || (shownAt !== null && began >= shownAt)) return;
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!button || !controls()?.contains(button)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (moved) own.click();
     },
     { capture: true },
   );

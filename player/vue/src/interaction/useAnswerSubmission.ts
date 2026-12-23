@@ -129,11 +129,8 @@ export function useAnswerSubmission(host: {
   readonly unansweredMessage: () => string;
   /** Submits the lock's password (`LockService.submit`). */
   readonly submitLock: (password: string) => void;
-  /**
-   * After a refusal or the session's end put an answer back (`RuntimeInteraction`'s focus); `late` where what it answered
-   * had ended just before, as a button's time that ran out.
-   */
-  readonly undone?: (record: PendingAnswer, late: boolean) => void;
+  /** After a refusal or the session's end put an answer back (`RuntimeInteraction`'s focus). */
+  readonly undone?: (record: PendingAnswer) => void;
 }) {
   const pending = shallowRef<PendingAnswer | null>(null);
   const notice = ref("");
@@ -170,18 +167,13 @@ export function useAnswerSubmission(host: {
    * Settles `record` once: `released` keeps what the runtime published, `undone` puts back what its origin took,
    * `dropped` writes nothing. Every later settlement of the same record does nothing.
    */
-  function settle(
-    record: PendingAnswer,
-    how: "released" | "undone" | "dropped",
-    message = "",
-    late = false,
-  ) {
+  function settle(record: PendingAnswer, how: "released" | "undone" | "dropped", message = "") {
     if (!advance(record, "settled")) return;
     if (pending.value === record) pending.value = null;
     if (how === "undone") {
       if (returnsText(record)) host.composer.restoreChat(record.chat, record.sent);
       if (message) showNotice(message);
-      host.undone?.(record, late);
+      host.undone?.(record);
     }
     admitWaitingUrl();
   }
@@ -265,14 +257,13 @@ export function useAnswerSubmission(host: {
     if (!current(record) || host.terminal() !== null) return;
     if (result.kind === "retired") return settle(record, "undone");
     if (result.kind === "unanswered") return settle(record, "undone", host.unansweredMessage());
-    // Only an answered result publishes; an unavailable action undoes the answer silently.
-    if (result.kind !== "answered") return settle(record, "undone", "", true);
+    // Only an answered result publishes; an unavailable action, or any other result, undoes the answer silently.
+    if (result.kind !== "answered") return settle(record, "undone");
     host.publish(result.session);
     const outcome = result.outcome;
     if (outcome.kind === "completed" || outcome.kind === "updated" || outcome.kind === "unchanged")
       return settle(record, "released");
-    const late = outcome.kind === "staleAction" || outcome.kind === "suspendedAction";
-    settle(record, "undone", refusalMessage(outcome), late);
+    settle(record, "undone", refusalMessage(outcome));
   }
 
   /** The input section's run for the presented action, readying an inspected state first. */

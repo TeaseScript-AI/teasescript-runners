@@ -705,8 +705,7 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 `let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
-  ends the wait without a message. Where a loop shows the button again at once with the same text, or with only a number
-  in it changed, a press at the last moment counts for the next round.
+  ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)

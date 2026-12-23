@@ -52,7 +52,6 @@ import { useImportDraft } from "./useImportDraft";
 import { focusMark } from "./scheduledFocus";
 import { answerSpace } from "./answerSpace";
 import { useFreshPress } from "./useFreshPress";
-import { useStandingButton } from "./useStandingButton";
 import type { ImageCapture } from "../stage/useImageCapture";
 
 /** How the host stores an image file the player chose for `askImage`. */
@@ -170,8 +169,6 @@ let presented: {
   readonly actionId: number;
   readonly value: ReturnType<typeof playerRuntimeForeground>;
 } | null = null;
-/** The last interaction shown, which a button that stands between two beats still shows (`useStandingButton`). */
-let lastShown: ReturnType<typeof playerRuntimeForeground> = null;
 const foreground = computed(() => {
   const session = props.session;
   if (!session) return null;
@@ -183,16 +180,13 @@ const foreground = computed(() => {
   )
     return presented.value;
   const value = playerRuntimeForeground(session);
-  if (value !== null) lastShown = value;
   presented =
     id === undefined ? null : { plan: session.planToken, reset: props.reset, actionId: id, value };
   return value;
 });
 // A form's answers change with each edit, unlike the rest of its presentation.
 const form = computed(() => (props.session ? playerRuntimeForm(props.session) : null));
-const controls = computed(() =>
-  foregroundAt(standingButton.between.value ? lastShown : foreground.value, "controls"),
-);
+const controls = computed(() => foregroundAt(foreground.value, "controls"));
 const dialog = computed(() => foregroundAt(foreground.value, "dialog"));
 const pacing = computed(() => {
   const gate = props.session ? playerRuntimePacingGate(props.session) : null;
@@ -204,25 +198,13 @@ const pacing = computed(() => {
  */
 const preselected = computed((): string | null | undefined => {
   const presented = fieldForeground.value;
-  if (presented?.kind === "show-button" || standingButton.between.value) return null;
+  if (presented?.kind === "show-button") return null;
   if (presented?.kind !== "choose") return undefined;
   return presented.options.find((option) => option.preselected)?.id;
 });
-// `presentedAt`: when the presented interaction appeared: a key pressed earlier, or held down, does not answer it.
-const standingButton = useStandingButton({
-  session: () => props.session,
-  reset: () => props.reset,
-  held: () => props.held,
-  epoch: () => props.epoch?.() ?? 0,
-  resumes: () => passwordResumes.value,
-  press: (input) => submission.choose(null, input),
-});
-const { presentedAt, controlsKey } = standingButton;
+/** When the presented interaction appeared: a key pressed earlier, or held down, does not answer it. */
+const presentedAt = ref(0);
 let pacedAt = 0;
-function press(optionId: string | null, input: "button" | "preselectedKey" = "button") {
-  if (optionId === null) standingButton.press(input);
-  else submission.choose(optionId, input);
-}
 // The interaction's controls in the conversation, a form's included, stand in this fieldset: a pointer presses one only
 // from a fresh press. Dialogs stand apart.
 const answerControls = ref<HTMLFieldSetElement | null>(null);
@@ -233,7 +215,7 @@ useFreshPress(
 function activatePreselected() {
   const target = preselected.value;
   if (target === undefined) return;
-  press(target, "preselectedKey");
+  submission.choose(target, "preselectedKey");
 }
 // An image request accepts a file through the paperclip or a drop only while it allows files.
 const imageRequest = computed(() =>
@@ -350,10 +332,9 @@ const submission = useAnswerSubmission({
   submitLock: (password) => props.lock?.submit({ password, timeLockMs: null }),
   // A refused answer that came from the field gives it the focus back, unless Send gave it; one from a control shows
   // its control again.
-  undone: (record, late) => {
+  undone: (record) => {
     if ((record.origin === "chat" || record.origin === "temporal") && record !== sentBySend)
       focusInput();
-    standingButton.refused(late && record.origin === "button");
   },
 });
 const formUpdates = useFormUpdates({
@@ -563,6 +544,7 @@ let urlButtonOwed: (() => boolean) | null = null;
 watch(
   [actionId, () => props.reset, passwordResumes],
   async () => {
+    presentedAt.value = performance.now();
     urlButtonOwed = null;
     const active = document.activeElement;
     const ownedFocus = !!active && !!root.value?.contains(active);
@@ -659,7 +641,6 @@ function openFromButton() {
   urlButtonOwed = null;
   fromControls(() => submission.openUrl(openRequestedUrl, false));
 }
-watch(submission.pending, (record) => record && standingButton.answering(), { flush: "sync" });
 // The focus watch of the next action reads the flags first; a settled answer clears them after it.
 watch(submission.pending, (record) => {
   if (record === null)
@@ -1030,11 +1011,11 @@ function escape() {
               />
               <ForegroundControls
                 v-else
-                :key="controlsKey"
+                :key="actionId ?? 0"
                 :foreground="controls"
                 :disabled="readingImage"
                 :image="imageControls"
-                @activate="(optionId) => fromControls(() => press(optionId))"
+                @activate="(optionId) => fromControls(() => submission.choose(optionId))"
                 @skip="fromControls(() => submission.skipImage())"
                 @open="openFromButton"
                 @image="imageControl"
