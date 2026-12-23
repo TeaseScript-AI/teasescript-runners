@@ -29,7 +29,8 @@ ADR 0017 defines this dependency direction:
 TeaseScript scripts
     ├── call public Standard Library exports directly
     └── call optional package-library exports
-            └── call public Standard Library exports
+            ├── call public Standard Library exports
+            └── call exports of other package libraries
 
 Public Standard Library
     └── documented typed engine primitives
@@ -37,7 +38,7 @@ Public Standard Library
 
 A package library may import and reuse public Standard Library exports. It should not need to rebuild common behavior directly from engine primitives when a supported Standard Library function already provides it.
 
-Package-library-to-package-library dependencies are not accepted by ADR 0017. Exact dependency declarations, transitive resolution, cycles, lock data, moderation, capability interaction, and version conflicts remain separate open decisions.
+A package library may use another package library (ADR 0017). Exact dependency declarations, transitive resolution, cycles, lock data, moderation, capability interaction, and version conflicts remain separate open decisions.
 
 The Standard Library is platform-owned TypeScript distributed and versioned with the compatible engine/Playroom. It may compose typed engine capabilities but may not bypass runtime validation, checkpointing, the Playroom sandbox, or security boundaries.
 
@@ -91,7 +92,7 @@ Promises, callbacks, closures, generators, suspended JavaScript/TypeScript stack
 
 ### Public surface and privileged adapters
 
-Package libraries may import only the public, capability-safe Standard Library surface.
+Of the Standard Library, package libraries may import only the public, capability-safe surface.
 
 Privileged platform adapters may exist internally for Playroom integration, but they are separate modules and are not
 transitively exported. Calling a public helper must not grant access to privileged adapters, internal host capabilities,
@@ -294,9 +295,9 @@ The initial library-linkage implementation should keep dependency resolution sim
 - the Standard Library is the default prelude;
 - a package explicitly imports published community libraries;
 - package-local libraries may use the public Standard Library and the package's explicitly selected community libraries;
-- published community libraries initially use the public Standard Library but do not depend transitively on other community libraries.
+- published community libraries may use the public Standard Library and other community libraries.
 
-Community-library-to-community-library dependencies may be added later only with exact deterministic version binding, cycle rejection, lock data, moderation policy, and no transitive capability escalation.
+A community library's use of another one needs exact deterministic version binding, cycle rejection, lock data, moderation policy, and no transitive capability escalation.
 
 ### Standard Library alternatives and replacements
 
