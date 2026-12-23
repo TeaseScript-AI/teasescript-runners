@@ -21,6 +21,7 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
+import { choiceTookDefaultFix } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -1290,7 +1291,8 @@ export class SemanticValidator {
             missingDefaultMessage(
               `load(${key === undefined ? "key" : JSON.stringify(key)}, default: value)`,
               "for a key that has not been saved",
-              "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
+              choiceTookDefaultFix(expression.key) ??
+                "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
             ),
             expression.span,
             true,

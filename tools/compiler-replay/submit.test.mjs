@@ -25,6 +25,7 @@ import {
   sourceKey,
 } from "../../tests/families/sources.mjs";
 import { FIRST_RUN_MEM, areasOf, baselineNameOf } from "./common.mjs";
+import { scriptOf, shardsIn, wordsIn } from "./results.mjs";
 import { areasApart, batchOf, splitOf, submissions } from "./submit.mjs";
 import {
   CASES_FILE,
@@ -40,6 +41,12 @@ import {
   tool,
   write,
 } from "./test-fixtures.mjs";
+
+/** The shards' names and scripts in the job `args` of several (`bundles.mjs`). */
+const shardsOfJob = (args) =>
+  shardsIn({ id: "j", out: "o", record: { command: args.slice(args.indexOf("--") + 1) } }).map(
+    ({ name, record }) => ({ name, script: scriptOf(record) }),
+  );
 
 test("submit queues the set and every area in 16 shards, the fixture by its folder, copies at 6,144 MB, an area job without --full-sizes by default and with it for a stored replay (#3280)", () => {
   const areas = areasOf(ROOT);
@@ -390,10 +397,10 @@ test("submit reads a store of the base that holds the sizes asked by itself, as 
   }
 });
 
-test("submit --baseline --computed compares the base's full store with the head's: no head seed, each area job reading both and storing nothing, the set alone at background; a store that is not full, or an option that stores or caps, is refused before it queues anything; rerun-shard reads both stores again", () => {
+test("submit --baseline --computed compares the base's full store with the head's: no head seed, each area shard reading both and storing nothing, all of them in 8 jobs, the set alone at background; a store that is not full, or an option that stores or caps, is refused before it queues anything; rerun-shard reads both stores again; a landing's --github does so with the capped store that sx-fill landing takes on, else runs its areas", () => {
   const bin = mkdtempSync(join(tmpdir(), "compiler-replay-computed-"));
   try {
-    standInQueue(bin);
+    const calls = standInQueue(bin);
     const head = headCommit();
     // (a base of other listed inputs, whatever this checkout's history holds)
     const git = (args, input) =>
@@ -410,16 +417,19 @@ test("submit --baseline --computed compares the base's full store with the head'
     // (as sx-fill baseline-status: 0 where the commit's full store is complete, here every commit's but NONE's)
     writeFileSync(
       join(bin, "sx-fill"),
-      '#!/bin/sh\n[ "$2" != "$NONE" ] && [ $# = 2 ] && exit 0\necho "complete, capped at 256"; exit 1\n',
+      '#!/bin/sh\nif [ "$1" = landing ]; then echo "landing $2: $LANDING"; exit "$LANDING"; fi\n' +
+        '[ "$2" != "$NONE" ] && [ $# = 2 ] && exit 0\necho "complete, capped at 256"; exit 1\n',
     );
     chmodSync(join(bin, "sx-fill"), 0o755);
-    const step = (none, ...args) =>
+    const step = (none, ...args) => stepAs(0, none, ...args);
+    const stepAs = (landing, none, ...args) =>
       spawnSync(process.execPath, [tool, ...args, "--owner", "o"], {
         encoding: "utf8",
         env: {
           ...process.env,
           CASES_JSON: CASES_FILE,
           HOME: bin,
+          LANDING: String(landing),
           NONE: none,
           PATH: `${bin}:${process.env.PATH}`,
           SX_FILL: join(bin, "sx-fill"),
@@ -466,38 +476,118 @@ test("submit --baseline --computed compares the base's full store with the head'
     const [areas, set] = ["c-areas", "c-set"].map((campaign) =>
       jobs.filter((args) => of(args, "--campaign") === campaign),
     );
-    // (as many area jobs as the plan it queues has shards)
+    // (as many area shards as the plan it queues has, dealt out over 8 jobs with a shard's own time)
     const planned = [...plan.at(-1).matchAll(/ --area \w+=(\d+)/gu)].map(([, n]) => Number(n));
     assert.equal(planned.length, areasOf(ROOT).length);
-    assert.equal(
-      areas.length,
-      planned.reduce((a, b) => a + b),
+    const shards = areas.flatMap(shardsOfJob);
+    const total = planned.reduce((a, b) => a + b);
+    assert.deepEqual([new Set(shards.map(({ name }) => name)).size, shards.length], [total, total]);
+    assert.deepEqual(
+      areas.map((args) => [of(args, "--name"), args.includes("--class"), of(args, "--timeout")]),
+      Array.from({ length: 8 }, (_, i) => [`areas-${i}of8`, false, "5h"]),
     );
+    const sizes = areas.map((args) => shardsOfJob(args).length);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, sizes.join(" "));
     assert.equal(jobs.length, areas.length + set.length);
     for (const args of set) assert.equal(of(args, "--priority"), "background");
     for (const args of [plan, ...areas]) assert.ok(!args.includes("--priority"), args.join(" "));
-    for (const args of areas) {
-      const name = of(args, "--name").replace(/-\d+of\d+$/u, "");
+    for (const args of areas) assert.equal(of(args, "--needs-baseline"), base);
+    for (const { name: shard, script } of shards) {
+      const name = shard.replace(/-\d+of\d+$/u, "");
       const stores = `--baseline "$HOME/work/baselines/${baseSrc}/${name}" --computed "$HOME/work/baselines/${headSrc}/${name}"`;
-      assert.ok(args.at(-1).includes(stores), args.at(-1));
-      assert.match(args.at(-1), / --full-sizes /u);
-      assert.doesNotMatch(args.at(-1), /head-store|head-seed/u);
-      assert.equal(of(args, "--needs-baseline"), base);
+      assert.ok(script.includes(stores), script);
+      assert.match(script, / --full-sizes /u);
+      assert.doesNotMatch(script, /head-store|head-seed/u);
     }
-    // (a job of it that a worker lost)
+    // (a job of it that a worker lost: one of its shards again, as a job of its own)
     const [lost] = areas;
-    const script = lost.at(-1).replaceAll("<plan id>", "11111111111111");
+    const { name, script } = shardsOfJob(lost)[1];
     write(join(bin, "jobs", "results", "o", "c-areas", jobId("a", 5), "meta.json"), [
       ran(of(lost, "--name"), {
         ...killed,
         commits: { head },
         in_result: { plan: "11111111111111" },
-        command: ["bash", "-c", script],
+        command: lost.slice(lost.indexOf("--") + 1),
       }),
     ]);
-    const rerun = step("", "rerun-shard", "c", base, head, jobId("a", 5), "--baseline", "--dry");
+    const again = (id) => step("", "rerun-shard", "c", base, head, id, "--baseline", "--dry");
+    const rerun = again(`${jobId("a", 5)}/${name}`);
     assert.equal(rerun.status, 0, rerun.stderr);
-    assert.equal(JSON.parse(rerun.stdout).at(-2), `: replaces ${jobId("a", 5)}; ${script}`);
+    const alone = JSON.parse(rerun.stdout);
+    assert.equal(alone.at(-2), `: replaces ${jobId("a", 5)}/${name}; ${script}`);
+    assert.equal(of(alone, "--name"), name);
+    const whole = again(jobId("a", 5));
+    assert.equal(whole.status, 2);
+    assert.match(whole.stderr, /ran several shards: name the one to run again/u);
+    // (a landing's: the seed queued first, whose job sx-fill is asked with)
+    const landing = (exit, unstored = head) => {
+      rmSync(join(bin, "calls.jsonl"), { force: true });
+      const capped = ["--baseline", "--store", "--capped", "--github"];
+      const run = stepAs(exit, unstored, "submit", base, head, "--campaign", "l", ...capped);
+      assert.equal(run.status, 0, run.stderr);
+      const [seed, , batch] = calls();
+      assert.ok(seed.args.includes("l-head-seed"), seed.args.join(" "));
+      assert.ok(batch.lines.every((line) => line.startsWith("'--priority' 'landing' ")));
+      const areas = batch.lines.map(wordsIn).filter((args) => args.includes("l-areas"));
+      return { run, areas };
+    };
+    const there = landing(0);
+    assert.match(there.run.stdout, /^landing 11111111111111: 0$/mu);
+    assert.match(
+      there.run.stdout,
+      new RegExp(`^areas: the head's store ${headSrc} from GitHub`, "mu"),
+    );
+    const here = landing(3);
+    assert.match(here.run.stdout, /^areas: run on our workers: landing 11111111111111: 3$/mu);
+    // (the shards that run here each in a job of its own, compared in 8 light jobs)
+    assert.equal(there.areas.length, 8);
+    const compared = there.areas.flatMap(shardsOfJob);
+    assert.deepEqual(
+      compared.map(({ name }) => name).sort(),
+      here.areas.map((args) => of(args, "--name")).sort(),
+    );
+    // (a head with a full store, which the capped comparison would refuse: not asked, its areas run here)
+    const full = landing(0, "");
+    assert.match(
+      full.run.stdout,
+      /^areas: run on our workers: the head has a full store already/mu,
+    );
+    assert.doesNotMatch(full.run.stdout, /landing 11111111111111/u);
+    assert.deepEqual(full.areas, here.areas);
+    for (const args of there.areas) {
+      assert.ok(args.join(" ").includes("--timeout 10m --class light "), args.join(" "));
+      assert.ok(args.join(" ").includes(`--needs-baseline ${head} --capped `), args.join(" "));
+      assert.doesNotMatch(args.join(" "), /head-store|seed=/u);
+    }
+    for (const { script } of compared) {
+      assert.ok(script.includes(`--computed "$HOME/work/baselines/${headSrc}/`), script);
+      assert.ok(script.includes(" --capped "), script);
+    }
+    for (const args of here.areas) {
+      assert.ok(args.join(" ").includes(`--needs-baseline ${base} --capped `), args.join(" "));
+      const script = args.at(-1);
+      assert.ok(script.includes('--store "$SX_OUT/head-store"') && !script.includes("--computed"));
+    }
+    // (a lost rerun of its copies too, whose count the shard writes out: the same script again)
+    const { script: command } = compared.find((shard) => shard.name === "copies-3of64");
+    write(join(bin, "jobs", "results", "o", "l-areas", jobId("b", 5), "meta.json"), [
+      ran("copies-3of64", {
+        ...killed,
+        commits: { head },
+        in_result: { plan: "11111111111111" },
+        command: ["bash", "-c", command],
+      }),
+    ]);
+    const own = step("", "rerun-shard", "l", base, head, jobId("b", 5), "--baseline", "--dry");
+    assert.equal(own.status, 0, own.stderr);
+    assert.equal(JSON.parse(own.stdout).at(-2), `: replaces ${jobId("b", 5)}; ${command}`);
+    const uncapped = step("", "submit", base, head, "--baseline", "--store", "--github");
+    assert.equal(uncapped.status, 2);
+    assert.match(uncapped.stderr, /--github has a landing's capped store made on GitHub/u);
+    const filling = ["--baseline", "--store", "--capped", "--github", "--fill"];
+    const filled = step("", "submit", base, head, ...filling);
+    assert.equal(filled.status, 2);
+    assert.match(filled.stderr, /--github compares with the base's store, complete already/u);
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }

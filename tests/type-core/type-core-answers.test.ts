@@ -170,10 +170,10 @@ test("a read's route is the path its answer took", () => {
     route('speaker vera { mood: "calm" }\nlet alias = vera\nsay alias.mood\nexit', "alias.mood"),
     "contract",
   );
-  // F5a: a loop's add takes the contract after the loop, however surely the loop runs
+  // F5a: a loop add over an iterable that may hold no element takes the contract
   assert.equal(
     route(
-      "let output = []\nfor n in [1, 2] { output.add(n) }\nsay output.first\nexit",
+      'let flag = askBoolean "f"\nlet items = [1]\nif flag { items.clear() }\nlet output = []\nfor n in items { output.add(n) }\nsay output.first\nexit',
       "output.first",
     ),
     "contract",

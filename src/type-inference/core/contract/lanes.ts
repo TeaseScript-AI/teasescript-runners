@@ -224,6 +224,7 @@ function shapeOf(contract: Contract, binding: PlaceId, step: string): WrapperHop
     d.weak ||
     d.value === undefined ||
     d.orig !== undefined ||
+    d.loop !== undefined ||
     !lists.live(d) ||
     !program.live(d.node) ||
     program.inBlockCode(d.node) ||

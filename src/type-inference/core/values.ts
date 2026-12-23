@@ -67,7 +67,15 @@ import {
   stepsTo,
   type Steps,
 } from "./contract/key-ids.js";
-import { keptKey, keyOf, keyOfText, keyPlace, type Definition, type Key } from "./definitions.js";
+import {
+  keptKey,
+  keyOf,
+  keyOfText,
+  keyPlace,
+  type Definition,
+  type ForLoopFacts,
+  type Key,
+} from "./definitions.js";
 import {
   belowSelected,
   carriedKinds,
@@ -490,7 +498,7 @@ export class Values {
    * follows (`presenceOf`); `before`: a definition at `node` itself does not count.
    */
   public *keySource(key: CanonicalKey, node: FlowNode | null, before: boolean): Work<KeySource> {
-    const { program, exact, contract } = this.pass;
+    const { program, exact, contract, lists } = this.pass;
     // (a key whose decision stopped: its contract, `budget`, for every read, a narrowed one's input included:
     // `Contract.stop`)
     if (contract.keyStopped(key)) return { kind: "stopped" };
@@ -503,11 +511,23 @@ export class Values {
     }
     if (node === null) return { kind: "unplaced" };
     const answer = exact.exactPath(contract.keyText(key), node, before);
-    if ("fail" in answer)
-      return { kind: "inexact", word: answer.fail, later: answer.later === true };
-    // (a loop's exit add: the loop may not have run, so the key's contract answers)
-    if (answer.def.orig !== undefined) return { kind: "inexact", word: "loop", later: true };
-    return { kind: "exact", def: answer.def, rest: answer.rest };
+    // (a loop's exit add: the loop ran only over a held iterable, and nothing between the add and the body's end may
+    // change the collection: no own store or call event of the key, a call into a callable that stores it included)
+    let loop = false;
+    if ("def" in answer && answer.def.loop !== undefined) {
+      const facts = answer.def.loop;
+      loop =
+        !(yield* this.#iterableHeld(facts)) ||
+        facts.backs.some(
+          (back) => lists.eventBetween(contract.keyText(key), answer.def.orig!.node, back) !== null,
+        );
+    }
+    if ("def" in answer && !loop) return { kind: "exact", def: answer.def, rest: answer.rest };
+    return {
+      kind: "inexact",
+      word: loop ? "loop" : "fail" in answer ? answer.fail : "loop",
+      later: loop || ("fail" in answer && answer.later === true),
+    };
   }
 
   /**
@@ -1320,6 +1340,27 @@ export class Values {
     if (program.hasOf.has(value) || program.cellOwner.has(value))
       return contract.literalRoute(value, path, at);
     return recorded(keyOf(value, path), at);
+  }
+
+  /**
+   * For a loop's exit add (`ForLoopFacts`): whether the loop's iterable holds an element at the loop's entry, by the
+   * contract or by the exact value, as a selection's non-emptiness is tested.
+   */
+  *#iterableHeld(facts: ForLoopFacts): Work<boolean> {
+    const { contract } = this.pass;
+    const elements = yield* contract.contractOfValueAt(facts.value, ["element"]);
+    if (
+      elements.length > 0 &&
+      !elements.some((item) => item.tag === "empty") &&
+      !(yield* contract.contractOfValue(facts.value)).some((item) => item.tag === "unknown")
+    )
+      return true;
+    const read = yield* this.valueItems(facts.value, facts.node, ["element"]);
+    return (
+      withoutEmpty(read).length > 0 &&
+      !read.some((item) => item.tag === "empty") &&
+      !(yield* this.valueItems(facts.value, facts.node, [])).some((item) => item.tag === "unknown")
+    );
   }
 
   /**

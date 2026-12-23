@@ -10,9 +10,10 @@
 // the batch beside this one, `replay-<prefix>`, installs it and submits from there, `--dry` too (#7079, #7451); one
 // that is there with other files than the batch's is refused (2) and left as it is. The
 // prefix is LIST's branch without `integration/` and main's first 10 digits. It pushes the batch as `replay/<prefix>`,
-// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped` (capped: up to 256, none of
-// copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the rest,
-// `docs/testing/`) under the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
+// a branch it creates, then queues `submit <main> <batch> --baseline --store --capped --github` (capped: up to 256, none
+// of copies' heap shards nor of the runs `tests/families/daily-runs.json` names; the daily full run on main runs the
+// rest, `docs/testing/`; `--github`: the areas on GitHub's runners where `sx-fill` takes them, which it prints) under
+// the prefix and, with `--packages`, `evidence <main> <batch> --areas ""` under
 // `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
 // that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
@@ -78,6 +79,7 @@ import path from "node:path";
 import { ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
+import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
 import {
   generatorFolders,
@@ -339,6 +341,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
         "--baseline",
         "--store",
         "--capped",
+        "--github",
       ],
     ],
     ...(replay.evidence === null
@@ -511,6 +514,16 @@ export async function landingRead({ positional: [folder], options }, given = con
     return 3;
   }
   keepEarlier(folder, replay.prefix);
+  // (a failed job of several shards, `bundles.mjs`, as those: each that failed is then named, and rerun alone)
+  const areas = `${replay.prefix}-areas`;
+  const shards = jobsOf(resultsOf(replay.prefix, { owner: record.owner }), areas);
+  jobs = jobs.flatMap((job) => {
+    const own = shards.filter(({ id }) => id.startsWith(`${job.id}/`));
+    if (job.state === "done" || own.length === 0) return [job];
+    return own.map(({ id, name, record: { exit, outcome } }) => {
+      return { id, name, campaign: areas, state: exit === 0 ? "done" : "failed", exit, outcome };
+    });
+  });
   const batch = reportOf(
     ctx,
     "collect",

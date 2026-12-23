@@ -790,6 +790,8 @@ export async function messageUpdatesScenario(cdp, origin) {
   const tops = `Object.fromEntries([...document.querySelectorAll('.transcript-entry')].map((row) => [row.dataset.messageId, row.getBoundingClientRect().top]))`;
   let passed = false;
   let observed = 0;
+  const density = await value(cdp, "devicePixelRatio");
+  const slack = density === 1 ? 0.5 : 1 / density + 0.1;
   for (let step = 0; step < 40 && !passed; step += 1) {
     passed = await value(cdp, counterShown);
     const before = await value(cdp, tops);
@@ -804,15 +806,15 @@ export async function messageUpdatesScenario(cdp, origin) {
     const moved = new Set(
       Object.keys(before)
         .filter((id) => id in after && before[id] > rect.y - 100 && before[id] < rect.y + 100)
-        .map((id) => Math.round(after[id] - before[id])),
+        .map((id) => after[id] - before[id]),
     );
     if (moved.size > 0) {
       observed += 1;
-      assertEqual(
-        [...moved].join(),
-        "60",
-        "The text in view jumped while scrolling up past a changed message",
-      );
+      // The browser puts the view on a pixel of the screen, which at another density is no whole page pixel.
+      if ([...moved].some((by) => Math.abs(by - 60) > slack))
+        throw new Error(
+          `The text in view jumped while scrolling up 60 px past a changed message: it moved by ${[...moved].join(", ")} px`,
+        );
     }
   }
   passed ||= await value(cdp, counterShown);

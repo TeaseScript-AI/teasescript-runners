@@ -222,8 +222,10 @@ or position moves and its variables are bound, in every round; and
 each place's `case` where the walk reaches it, so a restore runs no head again. A default's last bind has its due code
 after the bind and its `case` past the default, or, where clears follow the bind, before the first clear, the guard
 then `p >= 0 || <slot> === undefined`. Such a place may share its address with another role (a `call`, a `fileCall`, an `exit`, a label), whose
-case is the same one. Where no case can stand (in a sequence that is no switch's, after an instruction that leaves its
-frame), the instruction is refused as `instruction:<kind>:due`. In a plan with a timer's, media or button block, a join's kept copy also counts a wait
+case is the same one. A boundary that ends a construct holding no other entered place (the store that
+ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
+`case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
+In a plan with a timer's, media or button block, a join's kept copy also counts a wait
 and such a boundary (`changesBeforeJoin`). A `showPermanentButton` is `rt.showPermanentButton({ persist, block }, P, text,
 [c0, …])`, its records as a timer's, its handle into the destination's slot; a press is the session's, and the block
 it queues runs as a timer's.
@@ -301,9 +303,8 @@ an expression, and before the store of a lowered `otherwise`'s `storeTemporary`;
 fallback check uses `rt.acceptDefault` at the default value's span, below. The part checks of a `let` or an assignment,
 which only the candidate route gives, run after its type check, at the stored value's place, as `rt.partChecks` with the
 plan's checks in their order, before the store; such an assignment is stored whole, never offered to an append entry.
-Refused by name: part checks on an assignment to a parameter or a media block's handle, which no compilation gives
-(`instruction:assign:part-checks`); and a fallback check beside a type check, a logical check or a probe on a
-`storeTemporary` (`instruction:storeTemporary:fallback-check`), which no compilation gives.
+Refused by name: a fallback check beside a type check, a logical check or a probe on a `storeTemporary`
+(`instruction:storeTemporary:fallback-check`), which no compilation gives.
 
 Speakers: a declaration is `rt.declareSpeaker` with one callback per property, in the plan's order, each evaluating its
 start value with slots of its own at the property's place, as a `say`'s text callback does; a declaration of another

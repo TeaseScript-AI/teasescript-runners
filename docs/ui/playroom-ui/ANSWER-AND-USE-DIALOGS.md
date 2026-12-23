@@ -344,7 +344,9 @@ of its kind, with the field's text selected so typing replaces it and Enter keep
 and is marked current. Enter commits it, the field read-only but not greyed until the form took it, and returns focus to
 the field's button; a refused answer keeps the text with the composer notice. While a field is edited, **Back** (and
 Escape in the input) closes it and drops the text, and **Clear** leaves an optional field without a value; selecting
-another field or submitting first commits the text. Every control keeps the action button geometry above, also among 43
+another field or submitting first commits the text. A press made before the form answered the one before it still means
+the field the composer shows: its text never reaches another field, and Enter, Back or Clear then does nothing where that
+field is no longer open (#8157). Every control keeps the action button geometry above, also among 43
 toggles on a phone. An edit is never greyed, goes in the order made, keeps focus on its control, and adds nothing to the
 transcript; submitting adds the player's answer listing every field
 ([V30](../../specifications/accepted-syntaxes-v30.md#forms)) one per line, a toggle behind a check or an empty box

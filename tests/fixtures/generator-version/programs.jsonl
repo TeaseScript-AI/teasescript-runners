@@ -392,6 +392,7 @@
 {"files":[{"path":"main.tease","source":"global w = [\"abc\"]\nfunction emptied {\n    w.clear()\n    return 0\n}\nlet result = w[0].substring(emptied(), randomInteger(0..=1))\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let z = timer async 0 s {\n    wait 1 s\n}\nlet t = timer async 2 s {\n    wait 1 s\n}\nwait 3 s\nexit\n"}],"options":{"builtins":["hostThing"]}}
 {"files":[{"path":"main.tease","source":"say \"a${90 deg}b${-1}c\", instant\nexit"}],"options":{}}
+{"files":[{"path":"main.tease","source":"function yes: boolean {\n  return true\n}\nlet t = timer async 9 s {\n  say \"rang\", instant\n}\nlet r = yes() and { a: yes(), b: t.stop() }.a\nsay \"${r}\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say set[1, 2] == (1..3), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say [[1, 2]][0], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f(x = [1, 2]) {\n    timer async 1 ms {\n        timer async 1 ms {\n            x[0] += 1\n            wait 1 ms\n            say \"block ${x}\", instant\n        }\n        wait 5 ms\n    }\n    x += [9]\n    wait 20 ms\n    say \"creator ${x}\", instant\n}\nf()\nwait 100 ms\nexit"}],"options":{}}
@@ -3033,6 +3034,7 @@
 {"files":[{"path":"main.tease","source":"say 2 s / 2.5, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function f {\n  if true {\n    let x = [1]\n    let y = [2]\n    timer async 1 ms {\n      say y, instant\n    }\n    timer async 5 ms {\n      say x, instant\n    }\n    wait 2 ms\n  }\n  wait 10 ms\n}\nf()\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"global n = 0\nsay \"start\", instant\nlabel top\nwhile n < 2 {\n    n += 1\n    say \"n ${n}\", instant\n    goto top\n}\nsay \"done ${n}\", instant\nexit"}],"options":{"globals":[]}}
+{"files":[{"path":"main.tease","source":"function yes: boolean {\n  return true\n}\nlet t = timer async 9 s {\n  say \"rang\", instant\n}\nfunction f(a = yes() and t.resume() == null) {\n  say \"${a}\", instant\n}\nlet n = 0\nlet r = yes() and t.pause() == null\nwhile yes() and [t.stop()].length + n < 2 {\n  n += 1\n  say \"${n} ${r}\", instant\n}\nf()\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say set[1, 2] != \"ab\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say [set[1, 2], [set[1, 2]][0]], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let n = 0\nwhile n < 1 {\n  n += 1\n  call \"b.tease\"\n}\nexit"},{"path":"b.tease","source":"say \"b\", instant\nend"}],"options":{}}

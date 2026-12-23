@@ -93,6 +93,11 @@ const dasharray = computed(() => `${RING_CIRCUMFERENCE * elapsed.value} ${RING_C
 const displayedTime = computed(() =>
   props.kind === "mystery" ? "?" : formatTimer(shownSecond.value),
 );
+const longTime = computed(() => {
+  const { length } = displayedTime.value;
+  if (length <= "9:59".length) return undefined;
+  return length <= "59:59".length ? "minutes" : "hours";
+});
 const accessibleName = computed(() => {
   const subject = props.label ?? "Timer";
   return props.kind === "mystery"
@@ -105,7 +110,8 @@ const accessibleName = computed(() => {
   <div
     class="timer-display"
     :data-kind="kind"
-    :data-long-time="(kind === 'visible' && shownSecond >= 3600) || undefined"
+    :data-long-time="longTime"
+    :style="{ '--timer-characters': displayedTime.length }"
     role="timer"
     :aria-label="accessibleName"
   >
@@ -222,8 +228,20 @@ const accessibleName = computed(() => {
   text-shadow: 0 1px 2px var(--theme-overlay-shadow, oklch(0% 0 0 / 48%));
 }
 
+/* From ten minutes up, the longer the time the smaller its digits are drawn, so that they stay inside the ring's track.
+   A scale, which layout ignores: the time's box, which gives the name its lines and its place, keeps its size (#7253). */
 .timer-display[data-long-time] .timer-time {
+  scale: calc(3.6 / var(--timer-characters));
+}
+
+.timer-display[data-long-time="hours"] .timer-time {
   font-size: calc(var(--timer-size) * 0.23);
+  scale: calc(5.2 / var(--timer-characters));
+}
+
+/* Towards the name, where the ring is wider: each line of it lifts the time. */
+.timer-time:not(:last-child) {
+  transform-origin: bottom;
 }
 
 .timer-label {

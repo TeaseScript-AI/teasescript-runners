@@ -4,14 +4,6 @@ Opus, 2026-10-24, builder for M4 step S0 (lead Fable): the
 port plan's S0 (a) and (b) (`../checkpoint-9/port-plan/PLAN.md` revision 4, its S0 row and "Host globals"). S4
 commits the fixture with its test as `tests/fixtures/type-core/cells.jsonl`; nothing here is in the repository.
 
-## A list that a loop surely fills (#8074)
-
-The #8074 builder (Opus) edited 3 records of `cells.jsonl` by hand to the core's record, as `F5a` was narrowed: a loop
-that surely adds no longer proves its list non-empty. `cp9-cells/r42/for/exact-held-entry`,
-`cp9-cells/r42/for/continue` and `cp9-cells/r46/m3/astra-m3/loop-exit/plain` read `out.first` after such a loop and now
-expect `warning-runtime-check`, the member-read diagnostic and its emptiness check. A script's author sees no
-difference: the route gives no warning for that check. Only `outcome`, `diagnostics` and `checks` changed.
-
 ## The code after a `while` that no `break` leaves (#3978)
 
 The #3978 builder (Opus) edited 2 records of `cells.jsonl` by script to the core's record, alike in four modes, by

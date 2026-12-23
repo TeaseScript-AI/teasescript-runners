@@ -1365,12 +1365,19 @@ export class ExactPath {
   #repeats(d: Definition): Definition | null {
     const { program, guards, contract, definitions } = this.pass;
     program.work.charge("exactValues");
-    if (d.kind !== "add" || d.value === undefined || d.orig !== undefined) return null;
+    if (d.kind !== "add" || d.value === undefined || d.orig !== undefined || d.loop !== undefined)
+      return null;
     const key = keyOf(d.place, d.path);
     const answer = this.exactPath(key, d.node, true);
     if (!("def" in answer) || answer.rest.length > 0) return null;
     const p = answer.def;
-    if (p.kind !== "add" || p.how !== d.how || p.value === undefined || p.orig !== undefined)
+    if (
+      p.kind !== "add" ||
+      p.how !== d.how ||
+      p.value === undefined ||
+      p.orig !== undefined ||
+      p.loop !== undefined
+    )
       return null;
     const cls = contract.classOf(d.value, true);
     if (cls === null || contract.classOf(p.value, true) !== cls) return null;

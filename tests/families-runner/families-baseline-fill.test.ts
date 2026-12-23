@@ -147,6 +147,13 @@ test("a fill on any worker: a seed, its shards computed and imported into a cent
       },
     ]);
     assert.deepEqual(listed("two"), []);
+    // (from a capped seed, a landing's, into a capped store, which a full run would be refused)
+    assert.equal(tool("seed", built, at("seed-capped"), "--capped").status, 0);
+    mkdirSync(at("small"));
+    const small = sh({}, "compute", built, at("seed-capped", src), "area", "0/16", at("small"));
+    assert.equal(small.status, 0, small.stderr);
+    assert.equal(readFileSync(at("small", src, "MANIFEST"), "utf8").split("\n")[5], "capped 256");
+    assert.ok(existsSync(shard("small", 0)));
     // the seed's limits (#1647), at which its shards are stored: a run over its unit limit stalls whatever its time,
     // listed with the run it cut (`mixed`, 3,500 units, at 3 times its allowance), and ends within 4 times it; a run
     // that reaches its safety net (`flaky`, which waits 2.6 s once at 2 s) is uncharged work, stored so, no stall

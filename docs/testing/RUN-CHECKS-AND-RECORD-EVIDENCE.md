@@ -159,6 +159,11 @@ measured (`measure-test-files.mjs`); and a pull request of its own that changes 
 as the report on those cases reads `main`'s real history. After a red `integration/` run on GitHub,
 `player-tests.mjs --skipped` does not run by itself: the log's last lines give its command.
 
+Each shard also records what its test files took in from the disk, the environment and the machine
+(`tools/test-runner/inputs/record.mjs`), and says which of them an earlier passed run recorded with the same inputs. This
+is a trial: every test file still runs. A file that starts a program other than Node, or whose inputs cannot all be told,
+gets no record.
+
 ## Checks and corpora by component
 
 Each row defines that component's [evidence levels](../DEVELOPMENT-WORKFLOW.md#evidence); each level includes the ones
@@ -222,7 +227,7 @@ fill a full store of the base for it, unless `--fill` asks for that (#7764). The
 `evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
 them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
 replay against the store
-(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped`) run
+(`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped --github`) run
 capped: every area up to size 256 and
 none of `copies`' heap shards (its shards 36 to 63 of 64), nor the runs `tests/families/daily-runs.json` names by
 generator, size and check (#7282: 17 `copies` generators at 256, and `landing-chain-narrow-read-work`'s stops at 64

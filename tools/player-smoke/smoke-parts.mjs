@@ -4,7 +4,7 @@
  * queue says of each job, so that a part that never ran, ran without a browser or was another run is no pass.
  */
 
-/** The record a part leaves in its queue job's results. */
+/** The record a part leaves in its queue job's results: what it played, each scenario's seconds in `seconds`. */
 export const PART_RECORD = "smoke-part.json";
 
 /** Each scenario that needs what another left in the browser's profile, and that one, which plays before it. */
@@ -67,10 +67,11 @@ export const partCommand = (part, parts) => [
 
 /**
  * The verdict on the whole smoke's `jobs` (`readJob`), in part order: `lines`, the reasons and then the summary, and
- * `faulty`, the indexes of the jobs with a reason of their own. It passes only where every job ran its own part's command
- * on one commit, played that part whole and ended without an error; a scenario of `core-refusals.mjs` is left out.
+ * `faulty`, the indexes of the jobs with a reason of their own. It passes only where every job ran its own part's
+ * command on one commit, played that part whole and ended without an error; a scenario of `core-refusals.mjs` is left
+ * out. `again` (`lastRuns`) is named in the summary.
  */
-export function partsVerdict(jobs) {
+export function partsVerdict(jobs, again = []) {
   const reasons = [];
   const faulty = new Set();
   const { commit } = jobs[0];
@@ -106,5 +107,35 @@ export function partsVerdict(jobs) {
     leftOut.length > 0
       ? `; left out, as listed in tools/player-smoke/core-refusals.mjs: ${leftOut.join(", ")}`
       : "";
-  return { passed, faulty, lines: [...reasons, summary + note] };
+  const rerun = again.map((run) => `; ${run}`).join("");
+  return { passed, faulty, lines: [...reasons, summary + note + rerun] };
+}
+
+/**
+ * `jobs` (`readJob`) with only the last given run of each part, in part order, and in `again` what each run before it
+ * came to. Where a job is not of a part of one whole, the list stays as given, for `partsVerdict` to refuse.
+ */
+export function lastRuns(jobs) {
+  const places = jobs.map(({ command }) =>
+    /PLAYER_SMOKE_PART=([1-9]\d*)\/([1-9]\d*) /u
+      .exec(command?.[2] ?? "")
+      ?.slice(1)
+      .map(Number),
+  );
+  const parts = places[0]?.[1];
+  const last = Array.from({ length: Math.min(parts ?? 0, jobs.length) });
+  if (parts === undefined || places.some((place) => place?.[1] !== parts || place[0] > last.length))
+    return { last: jobs, again: [] };
+  const again = [];
+  for (const [index, [part]] of places.entries()) {
+    const before = last[part - 1];
+    if (before !== undefined) {
+      const failed = before.record?.failed ?? [];
+      again.push(
+        `part ${part}/${parts} ran again after a run that ${failed.length > 0 ? `failed ${failed.join(", ")}` : `ended with exit status ${before.exit}`}`,
+      );
+    }
+    last[part - 1] = jobs[index];
+  }
+  return last.includes(undefined) ? { last: jobs, again: [] } : { last, again };
 }

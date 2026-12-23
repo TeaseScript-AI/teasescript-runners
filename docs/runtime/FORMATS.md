@@ -199,7 +199,7 @@ The revisions:
 | [Format evolution](#format-evolution)'s table | this document | the plan's, snapshot's and checkpoint's revisions and their reasons |
 | `FRESH_STATE`, `recorded`, `PREFIXES` | as above | the snapshot revision |
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
-| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by `node tools/generated-comparison/version.mjs write` when the plan revision or `RUNTIME_ABI` moves |
+| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 
 The stored forms around the session (kept sessions, a session transfer, the bridge, a debug export) have revisions of
 their own, which `rg -n '^\s*(export )?const [A-Z_]*(VERSION|ABI|REVISION|FORMAT)[A-Z_]*\s*=' src player playground` lists.

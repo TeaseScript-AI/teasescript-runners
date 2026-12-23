@@ -268,30 +268,24 @@ const RUNNER_LINE = /^sx-job-run: /u;
 const NOT_ENDED = /^sx-job wait: NOT ENDED: (.+?)(?:; to wait on: .*)?$/mu;
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
-/**
- * Per `{ name, commit, files }`, the campaign's job of its name, main, command and commit tree that passed, else one
- * not ended, or a new job of `check-changed --quick` on `main`; others of the name get a stop request. One wait of at
- * most `minutes`, for these and `beside` (`{ job, name }`), each named on `ctx.errors`; a job not ended stays queued.
- * Per request `{ job, status, stdout, said }` or `{ unable }`.
- */
-export function queueQuickChecks(ctx, main, campaign, requests, { minutes, beside }) {
-  const queue = (args, timeout) =>
-    spawnSync(ctx.env.SX_JOB || "sx-job", args, {
-      cwd: ctx.cwd,
-      env: ctx.env,
-      encoding: "utf8",
-      maxBuffer: 1 << 26,
-      timeout,
-    });
-  const lastLine = (ran) =>
-    `${ran.stdout ?? ""}${ran.stderr ?? ""}`.trim().split("\n").at(-1) ||
-    ran.error?.message ||
-    "no output";
-  const treeOf = (commit) => {
-    const tree =
-      SHA.test(commit ?? "") && ctx.spawn(["rev-parse", "--verify", "-q", `${commit}^{tree}`]);
-    return tree?.status === 0 ? tree.stdout.trim() : undefined;
-  };
+/** Runs `ctx`'s queue (SX_JOB, default `sx-job`) with `args`. */
+const queueOf = (ctx) => (args, timeout) =>
+  spawnSync(ctx.env.SX_JOB || "sx-job", args, {
+    cwd: ctx.cwd,
+    env: ctx.env,
+    encoding: "utf8",
+    maxBuffer: 1 << 26,
+    timeout,
+  });
+const lastLine = (ran) =>
+  `${ran.stdout ?? ""}${ran.stderr ?? ""}`.trim().split("\n").at(-1) ||
+  ran.error?.message ||
+  "no output";
+/** The campaign of the queue jobs a landing from `branch` asks for. */
+export const landingCampaign = (branch) => `landing-${branch.replaceAll("/", "-")}`;
+
+/** This tool's own jobs of `campaign`; none where the list cannot be read, so that each request is submitted anew. */
+function earlierJobs(queue, campaign) {
   const listed = queue([
     "status",
     "--campaign",
@@ -309,11 +303,78 @@ export function queueQuickChecks(ctx, main, campaign, requests, { minutes, besid
   } catch {
     earlier = [];
   }
-  // (an unreadable list takes nothing: each request is submitted anew)
-  if (!Array.isArray(earlier)) earlier = [];
-  earlier = earlier.filter(
+  return (Array.isArray(earlier) ? earlier : []).filter(
     (job) => job?.campaign === campaign && typeof job.id === "string" && JOB.test(job.id),
   );
+}
+
+/** Submits a job with `args`: its id, or why the queue did not take it (`unable`). */
+function submitJob(queue, args) {
+  const submitted = queue(["submit", ...args]);
+  const job = (submitted.stdout ?? "").trim().split("\n").at(-1);
+  return submitted.status === 0 && JOB.test(job)
+    ? { job }
+    : { unable: `sx-job submit refused (exit ${submitted.status}): ${lastLine(submitted)}` };
+}
+
+/**
+ * The queue job of `campaign` that runs tools/counters.mjs on `landed` against `before`, main before the landing: one
+ * that passed or has not ended (`earlier`), else a new one, with the command that prints its report but the long list
+ * of sites (`read`); or why the queue took none (`unable`) and the words of the command that submits it.
+ */
+export function queueCounters(ctx, campaign, before, landed) {
+  const queue = queueOf(ctx);
+  const command = [
+    "bash",
+    "-c",
+    `cd "$SX_CHECKOUT" && node tools/counters.mjs --json --base ${before}`,
+  ];
+  const read = (job) =>
+    `sx-job wait ${job} --max 50m && jq -c 'del(.sites)' ~/jobs/results/landing-check/${campaign}/${job}/stdout`;
+  const taken = earlierJobs(queue, campaign).findLast(
+    (job) =>
+      job.name === "counters" &&
+      job.checkouts?.[""] === landed &&
+      JSON.stringify(job.command) === JSON.stringify(command) &&
+      (!ENDED.includes(job.state) || (job.state === "done" && job.exit === 0)),
+  );
+  if (taken !== undefined) return { job: taken.id, earlier: true, read: read(taken.id) };
+  const args = [
+    "--owner",
+    "landing-check",
+    "--campaign",
+    campaign,
+    "--name",
+    "counters",
+    "--class",
+    "light",
+    "--timeout",
+    "10m",
+    "--checkout",
+    landed,
+    "--",
+    ...command,
+  ];
+  const { job, unable } = submitJob(queue, args);
+  return unable === undefined
+    ? { job, read: read(job) }
+    : { unable, command: ["sx-job", "submit", ...args] };
+}
+
+/**
+ * Per `{ name, commit, files }`, the campaign's job of its name, main, command and commit tree that passed, else one
+ * not ended, or a new job of `check-changed --quick` on `main`; others of the name get a stop request. One wait of at
+ * most `minutes`, for these and `beside` (`{ job, name }`), each named on `ctx.errors`; a job not ended stays queued.
+ * Per request `{ job, status, stdout, said }` or `{ unable }`.
+ */
+export function queueQuickChecks(ctx, main, campaign, requests, { minutes, beside }) {
+  const queue = queueOf(ctx);
+  const treeOf = (commit) => {
+    const tree =
+      SHA.test(commit ?? "") && ctx.spawn(["rev-parse", "--verify", "-q", `${commit}^{tree}`]);
+    return tree?.status === 0 ? tree.stdout.trim() : undefined;
+  };
+  const earlier = earlierJobs(queue, campaign);
   const jobs = requests.map(({ name, commit, files }) => {
     const named =
       files === undefined ? "" : ` ${files.map((file) => quote(`./${file}`)).join(" ")}`;
@@ -335,8 +396,7 @@ export function queueQuickChecks(ctx, main, campaign, requests, { minutes, besid
       open.findLast(same);
     for (const job of open) if (job !== taken) queue(["stop", job.id]);
     if (taken !== undefined) return { job: taken.id, passed: taken.state === "done" };
-    const submitted = queue([
-      "submit",
+    return submitJob(queue, [
       "--owner",
       "landing-check",
       "--campaign",
@@ -352,10 +412,6 @@ export function queueQuickChecks(ctx, main, campaign, requests, { minutes, besid
       "--",
       ...command,
     ]);
-    const job = (submitted.stdout ?? "").trim().split("\n").at(-1);
-    return submitted.status === 0 && JOB.test(job)
-      ? { job }
-      : { unable: `sx-job submit refused (exit ${submitted.status}): ${lastLine(submitted)}` };
   });
   const waiting = [
     ...jobs

@@ -1,7 +1,7 @@
 // A compiler pull request's replay of its base against its head, through the queue, in these steps:
 //
 //   node tools/compiler-replay.mjs submit <base> <head> --owner <owner> [--campaign <prefix>]
-//     [--baseline [--store] [--capped] [--fill] | --baseline --computed | --two-trees] [--full-sizes]
+//     [--baseline [--store [--capped [--github]]] [--fill] | --baseline --computed | --two-trees] [--full-sizes]
 //     [--costs <results folder>]
 //     [--target <seconds>] [--priority <level>] [--dry]
 //     (it reads the base's store where one holds the sizes asked, as --baseline does, and says so first; with
@@ -13,6 +13,8 @@
 //     of the runs tests/families/daily-runs.json names, #7282;
 //     every size with --full-sizes, or with --store without --capped; --store, a landing's, queues at the queue's
 //     level landing unless --priority names another;
+//     --github, landing-submit's: the head's capped store is made on GitHub's free runners where sx-fill landing takes
+//     it, and the area jobs, which run nothing, wait for it and compare it with the base's; else as without it;
 //     --computed, the daily full run, compares the base's full store with the head's, every size, and runs no area
 //     again: refused where either store is not complete; its set runs both trees, at the queue's level background
 //     unless --priority names another)
@@ -121,6 +123,7 @@ import { pathToFileURL } from "node:url";
 import { ROOT, Usage, usage } from "./compiler-replay/common.mjs";
 import { submit } from "./compiler-replay/submit.mjs";
 import { collect } from "./compiler-replay/collect.mjs";
+import { runShards } from "./compiler-replay/bundles.mjs";
 import { rerunShard, rerunStalls } from "./compiler-replay/reruns.mjs";
 import { aside, asideRun } from "./compiler-replay/aside.mjs";
 import { evidence } from "./compiler-replay/evidence.mjs";
@@ -139,6 +142,7 @@ const FLAGS = [
   "--fill",
   "--store",
   "--computed",
+  "--github",
   "--full-sizes",
   "--capped",
   "--no-checks",
@@ -157,7 +161,8 @@ function parse(step, argv) {
       if (REPEATED.includes(argument))
         options[argument.slice(2)] = [...(options[argument.slice(2)] ?? []), value];
       else if (argument !== "--replace") options[argument.slice(2)] = value;
-      else if (/^[0-9a-f]{14}=[0-9a-f]{14}$/u.test(value)) options.replace.push(value.split("="));
+      else if (/^[0-9a-f]{14}(?:\/[\w-]+)?=[0-9a-f]{14}(?:\/[\w-]+)?$/u.test(value))
+        options.replace.push(value.split("="));
       else throw usage(step, `--replace takes <failed job>=<rerun job>, not ${value}`);
     } else positional.push(argument);
   }
@@ -178,6 +183,7 @@ async function planChecksStep({ positional }) {
 const STEPS = {
   submit,
   collect,
+  "run-shards": runShards,
   "rerun-shard": rerunShard,
   "rerun-stalls": rerunStalls,
   aside,

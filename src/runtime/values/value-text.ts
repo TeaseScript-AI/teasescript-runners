@@ -44,7 +44,7 @@ import {
   isTimerHandle,
 } from "../../values/value-predicates.js";
 import {
-  EMPTY_INTERPOLATED_LIST_MESSAGE,
+  emptyInterpolatedListMessage,
   INTERPOLATED_LIST_MESSAGE,
   interpolatedDictMessage,
   interpolationMessage,
@@ -187,8 +187,8 @@ export interface InterpolationPart extends LabelSource {
 }
 
 /**
- * `${...}` text of `value`, a part at `span` (its label read only for a dict's message). A list shows one element, the
- * one `part.pick` draws from its elements, again at every evaluation.
+ * `${...}` text of `value`, a part at `span` (its label read only for a dict's or an empty list's message). A list
+ * shows one element, the one `part.pick` draws from its elements, again at every evaluation.
  */
 export function interpolationTextOf(
   value: TextValue,
@@ -209,7 +209,7 @@ export function interpolationTextOf(
       ? value.items
       : null;
   if (items === null) throw fault("TSV042", interpolationMessage(textKind(value)), span);
-  if (items.length === 0) throw fault("TSV042", EMPTY_INTERPOLATED_LIST_MESSAGE, span);
+  if (items.length === 0) throw fault("TSV042", emptyInterpolatedListMessage(part.label), span);
   if (!items.every((item): item is TextLeaf => isLeaf(item) && isVisibleScalar(item)))
     throw fault("TSV042", INTERPOLATED_LIST_MESSAGE, span);
   return visibleText(part.pick(items), span, context);

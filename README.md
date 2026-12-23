@@ -76,7 +76,12 @@ PLAYGROUND_PACKAGES=/path/to/packages pnpm run playground
 ```
 
 Open a package by its folder name: `/player/?package=<name>` plays it, and `/?package=<name>` opens it in the
-playground. All its `.tease` files compile as one project that starts at `main.tease`, with its images as above; a
+playground. A tab that opens the first is sent to the hallway, with Start, Continue and Exit, which the server gives a
+port of its own: the one after `PORT`, or `PARENT_PORT`. With HTTPS the browser warns once for that port too.
+The hallway needs a secure context, as the camera does: over plain HTTP from another machine the link plays the package
+without it.
+`/player/?package=<name>&direct` plays the package without the hallway, on a page that keeps its own sessions. All the
+package's `.tease` files compile as one project that starts at `main.tease`, with its images as above; a
 package that does not compile lists each diagnostic with its file and line. A file or folder the server cannot read, and
 an image whose tags it cannot read, is a diagnostic of that compilation too. Edits in the playground stay in the page.
 Hidden folders and links are not packages. A package's images and its MP3, WAV, Ogg, MP4, and WebM files are served only

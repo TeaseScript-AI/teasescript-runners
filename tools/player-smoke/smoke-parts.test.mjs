@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readJob, readOptions } from "./queue-smoke.mjs";
-import { PART_RECORD, partCommand, partOption, partsVerdict, splitNames } from "./smoke-parts.mjs";
+import { readJob, readOptions, submitArgs } from "./queue-smoke.mjs";
+import {
+  lastRuns,
+  PART_RECORD,
+  partCommand,
+  partOption,
+  partsVerdict,
+  splitNames,
+} from "./smoke-parts.mjs";
 
 const NAMES = [
   "a",
@@ -90,6 +98,61 @@ test("the whole passes only where every job played its part of one commit and en
       reasons.map((reason) => `part 2/3 ${reason}`),
     );
     assert.match(lines.at(-1), /^FAIL the whole smoke did not pass/u);
+  }
+});
+
+test("a part that ran again counts by its last run alone, and the verdict names the run before", () => {
+  const [first, second, third] = whole();
+  const failed = { ...second, exit: 1, record: { ...second.record, failed: ["b"] } };
+  const verdict = (...jobs) => {
+    const { last, again } = lastRuns(jobs);
+    return partsVerdict(last, again);
+  };
+  const again = "; part 2/3 ran again after a run that failed b";
+  assert.deepEqual(verdict(first, failed, third, second).lines, [
+    `PASS 3 of 3 scenarios passed in 3 parts at 0123456789${again}`,
+  ]);
+  assert.equal(verdict(first, second, third, failed).passed, false);
+  // Another commit's run, a part missing beside one twice, and a job of no part.
+  assert.equal(verdict(first, failed, third, { ...second, commit: "fedcba" }).passed, false);
+  assert.equal(verdict(first, failed, second).passed, false);
+  assert.equal(verdict(first, failed, third, { ...second, command: null }).passed, false);
+  assert.equal(verdict({ ...first, command: null }).passed, false);
+});
+
+test("--for reaches the queue", () => {
+  const read = (...more) => readOptions(["--owner", "o", "--campaign", "c", ...more]);
+  assert.deepEqual(submitArgs(read("--for", "review", COMMIT)).slice(9, 11), ["--for", "review"]);
+  assert.equal(submitArgs(read(COMMIT)).includes("--for"), false);
+});
+
+test("a wait that ran out is not ended, whichever way, and a job that ended with its status is judged", () => {
+  const home = mkdtempSync(join(tmpdir(), "queue-smoke-"));
+  const id = "0123456789ab";
+  try {
+    const run = (status) => {
+      writeFileSync(join(home, "sx-job"), `#!/bin/sh\nexit ${status}\n`, { mode: 0o755 });
+      const tool = join(import.meta.dirname, "queue-smoke.mjs");
+      const args = [tool, "--owner", "o", "--campaign", "c", "--wait", id];
+      const env = { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` };
+      return spawnSync(process.execPath, args, { env, encoding: "utf8" });
+    };
+    for (const status of [3, 4]) {
+      const { status: exit, stdout } = run(status);
+      assert.equal(exit, 3);
+      assert.match(stdout, /NOT ENDED .* --owner o --campaign c --wait 0123456789ab\n$/u);
+    }
+    const folder = join(home, "jobs/results/o/c", id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "meta.json"),
+      JSON.stringify({ command: partCommand(1, 1), exit: 3 }),
+    );
+    const ended = run(3);
+    assert.equal(ended.status, 1);
+    assert.match(ended.stdout, /FAIL the whole smoke did not pass/u);
+  } finally {
+    rmSync(home, { recursive: true });
   }
 });
 

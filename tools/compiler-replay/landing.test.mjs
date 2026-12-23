@@ -16,12 +16,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitIsolated } from "../fixture-git.mjs";
 import { FORGE_ENV, fakeForge, output } from "../issues/fake-forge.mjs";
-import { Usage } from "./common.mjs";
+import { Usage, quoted } from "./common.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
 
 /** A cases file of the corpus's shape, one case: `casesFile` refuses an empty or another's (#5319). */
 const CORPUS = '[{"name":"one","files":[{"path":"main.tease","source":"exit\\n"}]}]\n';
 import { landingCleanup, landingRead, landingSubmit, readOut } from "./landing.mjs";
+import { RUN_SHARDS } from "./results.mjs";
 
 const ENV = gitIsolated(process.env);
 
@@ -189,6 +190,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         "--baseline",
         "--store",
         "--capped",
+        "--github",
       ],
       [
         "compiler-replay.mjs",
@@ -860,9 +862,23 @@ test("landing-read reads the set of a change given a packages ledger alone from 
 
 test("landing-read waits for every job of the last replay, then collects it and each ledger and writes the reading", async () => {
   const root = mkdtempSync(join(tmpdir(), "landing-"));
+  const home = process.env.HOME;
   try {
     const cases = recorded(root, [1, 2]);
     let states = ["done", "running"];
+    // (a job of two shards in the results of the replay's owner)
+    process.env.HOME = root;
+    const several = "e0000000000001";
+    const folder = join(root, "jobs", "results", "o", "p-areas", several);
+    const shards = ["copies-0of64", "copies-1of64"];
+    for (const [k, shard] of shards.entries()) {
+      mkdirSync(join(folder, "out", "shards", shard), { recursive: true });
+      const ended = JSON.stringify({ exit: k * 2 });
+      writeFileSync(join(folder, "out", "shards", shard, "ended.json"), `${ended}\n`);
+    }
+    const given = shards.flatMap((shard) => [shard, "run"]).map(quoted);
+    const command = ["bash", "-c", RUN_SHARDS + given.join(" ")];
+    writeFileSync(join(folder, "meta.json"), JSON.stringify({ exit: 1, command }));
     let crash = false;
     const calls = [];
     const out = output();
@@ -874,7 +890,17 @@ test("landing-read waits for every job of the last replay, then collects it and 
       out,
       run: (command, args, env) => {
         if (command === "sx-job")
-          return { status: 0, stdout: JSON.stringify(states.map((state) => ({ state }))) };
+          return {
+            status: 0,
+            stdout: JSON.stringify(
+              states.map((state) => ({
+                id: state === "done" ? "e0000000000000" : several,
+                name: "areas-0of8",
+                campaign: "p-areas",
+                state,
+              })),
+            ),
+          };
         calls.push([...args.slice(1, 5), env.CASES_JSON]);
         if (crash) return { status: 1, stdout: "", stderr: "SyntaxError: cut short" };
         // (#1's evidence report holds no packages; #2's cannot be read)
@@ -917,6 +943,15 @@ test("landing-read waits for every job of the last replay, then collects it and 
     ]);
     const reading = readFileSync(join(root, "reading.txt"), "utf8");
     assert.equal(reading, out.text.slice(out.text.indexOf("Landing")));
+    // (of a failed job of several shards, the one that failed is named, and rerun alone)
+    assert.ok(
+      reading.includes("- no ledger can hold: jobs p-areas failed: exit 2: 1: copies-1of64\n"),
+    );
+    const reruns = reading.split("\n").filter((line) => line.includes(" rerun-shard "));
+    assert.equal(reruns.length, 1, reading);
+    assert.ok(
+      reruns[0].startsWith("copies-1of64: ") && reruns[0].includes(` ${several}/copies-1of64 `),
+    );
     // (the checkout's generators name GUARD in messages alone)
     assert.ok(reading.includes("\nmessages: 1 unparsed sources their generators name meant so\n"));
     assert.ok(!reading.includes("messages: 1 unparsed:"));
@@ -941,6 +976,7 @@ test("landing-read waits for every job of the last replay, then collects it and 
       /collect o\/p exit 1, no report; SyntaxError/u,
     );
   } finally {
+    process.env.HOME = home;
     rmSync(root, { recursive: true, force: true });
   }
 });

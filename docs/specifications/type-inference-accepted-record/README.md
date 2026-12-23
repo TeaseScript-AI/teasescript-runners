@@ -100,7 +100,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `F1a` | a global default creates distinct startup and executable definitions |
 | `F2` | written declarations fix contracts; admission indexes values’ and source keys’ own fields, elements, depths, and shared source identities |
 | `F3` | as "the owner's F3", the owner's review finding that a fallback's default fits the expected type at every depth (ADR 0021 rules 1.2 and 7) |
-| `F5a` | an exit definition for a loop's add does not prove the collection non-empty, however surely the loop runs (#8074) |
+| `F5a` | a guaranteed loop ending in an unconditional add proves the collection non-empty afterward |
 | `F6` | clear opens emptiness and removes exact elements while preserving the collection kind |
 | `F7` | removals preserve possible element kinds, open emptiness, and return their operation-specific result |
 | `F9` | a copy takes the source snapshot while retaining any inherited written domain |
