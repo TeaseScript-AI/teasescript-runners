@@ -51,7 +51,12 @@ import {
   type SlotValue,
 } from "./chain.js";
 import { tablePlace } from "./places.js";
-import { releaseParkedMedia, returnFromChainBlock, startChainBlock } from "./blocks.js";
+import {
+  releaseParkedMedia,
+  returnFromChainBlock,
+  startChainBlock,
+  waitsForStore,
+} from "./blocks.js";
 import { type Creators, pruneCreators } from "./creators.js";
 import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { coreClick, shownPermanentButton } from "../background/permanent-buttons.js";
@@ -148,6 +153,7 @@ export interface DrivenSession {
     | "rows"
     | "awaits"
     | "reentries"
+    | "unstoredHandles"
   >;
   readonly files: readonly Region[];
   readonly functions: Readonly<Record<number, Region>>;
@@ -199,8 +205,12 @@ export function drive(session: DrivenSession): void {
     // Step to event's command ends here once it committed an event, before a block may start (#4388).
     if (session.stops?.endsTurn(chain.at(-1)!) === true) return;
     // Every turn is an instruction boundary where a queued block may start: after catch-up, at a
-    // callee's entry, at a completed call, after a goto, a block's return or `rt.due`'s or a release's yield.
-    if (blockMayStart(snapshot, session.execution.blockRunning)) {
+    // callee's entry, at a completed call, after a goto, a block's return or `rt.due`'s or a release's yield. A play's
+    // own block waits until the frame has stored the play's handle.
+    if (
+      blockMayStart(snapshot, session.execution.blockRunning) &&
+      !waitsForStore(session.build, snapshot, chain.at(-1))
+    ) {
       // The frame below keeps its handles, as a caller does.
       below += heldCount(session, chain.at(-1)!);
       startChainBlock(snapshot, chain, session.build, session.creators, session.state.trace);

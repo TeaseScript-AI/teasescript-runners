@@ -39,6 +39,7 @@ import {
   runningBlock,
 } from "./chain.js";
 import type { GeneratedBuild } from "./build.js";
+import { waitsForStore } from "./blocks.js";
 import type { DebugMarks } from "./debug-marks.js";
 
 // What a host reads of a session of generated code, over its state's fields and, where a read shows a position or a
@@ -150,7 +151,7 @@ export interface EventStopView {
 export function generatedEventStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
-  build: Pick<GeneratedBuild<unknown>, "plan" | "events">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles">,
   execution: Pick<CatchUpExecution<GeneratedState>, "blockRunning">,
 ): EventStopView | null {
   const place = chain.at(-1)?.place;
@@ -172,7 +173,9 @@ export function generatedEventStop(
       instruction,
       span: { ...shown.span },
       path: plan.files[fileOfInstruction(plan, instruction)]!.path,
-      blockDue: blockMayStart(state, execution.blockRunning),
+      blockDue:
+        blockMayStart(state, execution.blockRunning) &&
+        !waitsForStore(build, state, chain.at(-1), resume),
     },
     "publish",
   );

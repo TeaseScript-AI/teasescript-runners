@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
+import type { GeneratedProgram } from "../../../src/compiler/javascript/model.js";
 import type { GeneratedBuild } from "../../../src/runtime/chain/build.js";
 import {
   createFreshGeneratedSession,
@@ -26,9 +27,10 @@ async function generated(
   source: string,
   builtins: readonly string[],
   warnings: readonly string[] = [],
+  made: (program: GeneratedProgram) => GeneratedProgram = (program) => program,
 ): Promise<GeneratedBuild<GeneratedLibrary>> {
   const plan = compileValidPlan(source, { builtins: [...builtins] }, warnings);
-  return loadPlay(plan, generateJavaScript(plan));
+  return loadPlay(plan, made(generateJavaScript(plan)));
 }
 
 /**
@@ -64,9 +66,16 @@ export class Session {
       readonly restoring?: boolean;
       /** The warnings its compile gives, by code in compiler order (`compileValidPlan`). */
       readonly warnings?: readonly string[];
+      /** The module to play in place of the generator's, as an earlier generator made it. */
+      readonly made?: (program: GeneratedProgram) => GeneratedProgram;
     } = {},
   ): Promise<Session> {
-    const build = await generated(source, Object.keys(options.builtins ?? {}), options.warnings);
+    const build = await generated(
+      source,
+      Object.keys(options.builtins ?? {}),
+      options.warnings,
+      options.made,
+    );
     return new Session(
       build,
       options.pacing === true,

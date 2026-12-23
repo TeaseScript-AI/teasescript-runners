@@ -1,5 +1,5 @@
 import type { EntryTrace } from "./trace-hooks.js";
-import { beforePlace } from "../../plan/instruction-places.js";
+import { beforePlace, heldAt } from "../../plan/instruction-places.js";
 import { instructionSourcePath } from "../../plan/model.js";
 import { interruptibleAction, resumedAction } from "../actions/interrupts.js";
 import type { SessionState } from "../entries/library.js";
@@ -24,6 +24,30 @@ import { PARKED_KINDS } from "./waiting-kinds.js";
 
 // A timer's, a button's or media's block on the chain: the start and return of `../operations/timer-handlers.ts`
 // share the queue's and the interruption's part; the frame's part is here.
+
+/**
+ * Whether the first queued block is one of the play whose handle `frame`, at the resume place `place`, has still to
+ * store: it came due while another block ran over the play's wait, and starts at the boundary after that store (#8388).
+ * Another's block may start.
+ */
+export function waitsForStore(
+  build: Pick<GeneratedBuild<unknown>, "unstoredHandles">,
+  state: Pick<GeneratedState, "pendingTimerHandlers">,
+  frame: ChainFrame | undefined,
+  place: number | undefined = frame?.place,
+): boolean {
+  if (frame === undefined || place === undefined) return false;
+  const slot = heldAt(build.unstoredHandles, place);
+  const queued = state.pendingTimerHandlers[0];
+  if (slot === undefined || queued === undefined || !("mediaId" in queued)) return false;
+  const handle = frame.slots[slot];
+  return (
+    typeof handle === "object" &&
+    handle !== null &&
+    "mediaId" in handle &&
+    handle.mediaId === queued.mediaId
+  );
+}
 
 /**
  * Starts the first queued block: its expiry, cue or click is taken, the foreground action parked and the session
