@@ -112,6 +112,8 @@ export type WorkCounter =
   // #7245: the per-call relation (`invocations/arrivals.ts`): each call bound, each statement and expression read for
   // reach, each writer lookup, each combination followed and kept
   | "arrivals"
+  // #7927: the moment table's walk (`moments/`): each node visited, each value and map made, each fact indexed for it
+  | "momentSteps"
   // #6463: the first route's units, counted apart when the route also analyses without outside parts
   | "outsidePartsAttempt";
 

@@ -14,6 +14,7 @@ import type {
 } from "../../../ast.js";
 import type { SourceSpan } from "../../../source.js";
 import type { SourceSite } from "../../graph.js";
+import type { ConditionShape } from "../../narrowing-shapes.js";
 
 export type FlowNodeKind =
   | "program-entry"
@@ -148,6 +149,25 @@ export interface Jump {
   readonly files: readonly FileRegion[];
 }
 
+/**
+ * One resolved call or `goto` and the callables it can enter, its own included. For a `goto` to a label, `into` is the
+ * label's file and `jump.targets` the nodes it goes on at. Whether it can run is its node's to say (`mayRun`, `dead`),
+ * so each reader names its filter.
+ */
+export interface Entrance {
+  readonly kind: "call" | "file" | "label";
+  readonly node: FlowNode;
+  /** The callable whose code, or whose block's code, the node stands in; `null` in the startup. */
+  readonly from: Callable | null;
+  readonly inBlock: boolean;
+  readonly into: readonly Callable[];
+  /** The `goto`, `null` for a call. */
+  readonly jump: Jump | null;
+}
+
+/** A test of a value against `null` or a type, as the source writes it. */
+export type ConditionTest = Extract<ConditionShape, { readonly kind: "null" | "type" }>;
+
 /** An operand that needs a kind: a `repeat` or a play's count, a list index or a dict key, by where it stands. */
 export interface OperandUse {
   readonly file: number;
@@ -203,6 +223,8 @@ export interface FlowGraph {
   readonly regions: readonly FlowRegion[];
   readonly sites: readonly CallSite[];
   readonly jumps: readonly Jump[];
+  /** Who can enter whom: every call, then every `goto`, once. */
+  readonly entrances: readonly Entrance[];
   readonly program: { readonly entry: FlowNode; readonly end: FlowNode };
   readonly startup: StartupRegion;
   readonly callables: readonly Callable[];
@@ -216,6 +238,8 @@ export interface FlowGraph {
   readonly loops: readonly FlowLoop[];
   /** The heads of the loops that a `break` (its own loop) or a `goto` (every loop around it) may leave. */
   readonly leftBy: ReadonlySet<FlowNode>;
+  /** Each operand that literals skip, by the node of its value, which has no way on: the node it would have gone into. */
+  readonly skippedInto: ReadonlyMap<FlowNode, FlowNode>;
   /** Every `and` and `or`, whose right operand runs after its left, in evaluation order of their left operands. */
   readonly logicals: readonly { readonly file: number; readonly expression: BinaryExpression }[];
   /** The callables in a cycle of calls. */
@@ -226,6 +250,21 @@ export interface FlowGraph {
   readonly blockReached: ReadonlySet<FlowNode>;
   /** The files that hold a label. */
   readonly labelled: ReadonlySet<FileRegion>;
+  /**
+   * Where a region's own live code may end the running file, whose caller goes on from there (V30 §30): a file's exit,
+   * an `end` in a function, or in a block, which ends whichever file runs when the block does.
+   */
+  endingsOf(region: FlowRegion): readonly FlowNode[];
+  /**
+   * The test an expression node decides, `null` where it is none. What it proves holds from this node on, of what the
+   * node saw: never from the end of the condition it is a part of.
+   */
+  testAt(node: FlowNode): ConditionTest | null;
+  /**
+   * The value of the condition that ends at `from` on every run that goes on to `to`: at an `and`'s and `or`'s left
+   * operand, an `if` and a `while`; `null` for any other edge. Of a dead edge it says nothing.
+   */
+  outcomeOf(from: FlowNode, to: FlowNode): boolean | null;
   isDeadEdge(from: FlowNode, to: FlowNode): boolean;
   /** The nodes an edge leads to from `node`. */
   successors(node: FlowNode): readonly FlowNode[];

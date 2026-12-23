@@ -1,6 +1,23 @@
 import type { FlowGraphBuilder } from "../flow-graph.js";
 import { edgeKey } from "./keys.js";
-import type { Callable, CallSite, FlowNode } from "./model.js";
+import type { Callable, Entrance, FlowNode } from "./model.js";
+
+export function entrancesOf(builder: FlowGraphBuilder): readonly Entrance[] {
+  const entrance = (node: FlowNode, parts: Pick<Entrance, "kind" | "into" | "jump">): Entrance => ({
+    ...parts,
+    node,
+    from: builder.callableOf[node.region] ?? null,
+    inBlock: builder.regions[node.region]!.kind === "handler",
+  });
+  return [
+    ...builder.sites.map(({ callIn, callees }) =>
+      entrance(callIn, { kind: "call", into: callees, jump: null }),
+    ),
+    ...builder.jumps.map((jump) =>
+      entrance(jump.node, { kind: jump.kind, into: jump.files, jump }),
+    ),
+  ];
+}
 
 /**
  * The callables in a cycle of calls and file transfers, which may run in several activations at once: the strongly
@@ -8,27 +25,13 @@ import type { Callable, CallSite, FlowNode } from "./model.js";
  * `goto` starts runs in place of the file it leaves, inside whatever called that one.
  */
 export function recursion(
-  builder: FlowGraphBuilder,
+  entrances: readonly Entrance[],
   callables: readonly Callable[],
 ): ReadonlySet<Callable> {
   const recursive = new Set<Callable>();
-  const startedBy = new Map<Callable, Callable[]>();
-  for (const jump of builder.jumps) {
-    const from = builder.callableOf[jump.node.region];
-    if (jump.kind !== "file" || from === null || from === undefined) continue;
-    for (const file of jump.files) {
-      const list = startedBy.get(file);
-      if (list === undefined) startedBy.set(file, [from]);
-      else list.push(from);
-    }
-  }
-  const callers = (callable: Callable): Callable[] => [
-    ...builder.regionSites[callable.id]!.flatMap((site) => {
-      const caller = builder.callableOf[site.caller];
-      return caller === null || caller === undefined ? [] : [caller];
-    }),
-    ...(startedBy.get(callable) ?? []),
-  ];
+  const callers = new Map<Callable, Callable[]>();
+  for (const { kind, from, into } of entrances)
+    if (kind !== "label" && from !== null) for (const callee of into) append(callers, callee, from);
   const index = new Map<Callable, number>();
   const low = new Map<Callable, number>();
   const onStack = new Set<Callable>();
@@ -36,18 +39,18 @@ export function recursion(
   let counter = 0;
   const enter = (
     callable: Callable,
-    frames: { callable: Callable; next: number; edges: Callable[] }[],
+    frames: { callable: Callable; next: number; edges: readonly Callable[] }[],
   ): void => {
     index.set(callable, counter);
     low.set(callable, counter);
     counter += 1;
     stack.push(callable);
     onStack.add(callable);
-    frames.push({ callable, next: 0, edges: callers(callable) });
+    frames.push({ callable, next: 0, edges: callers.get(callable) ?? [] });
   };
   for (const root of callables) {
     if (index.has(root)) continue;
-    const frames: { callable: Callable; next: number; edges: Callable[] }[] = [];
+    const frames: { callable: Callable; next: number; edges: readonly Callable[] }[] = [];
     enter(root, frames);
     while (frames.length > 0) {
       const frame = frames.at(-1)!;
@@ -80,17 +83,16 @@ export function recursion(
 }
 
 /**
- * The callables a block may run: those it calls or starts, and all that they call and start, by a worklist over the
- * call and transfer edges, each once. A `goto` out of a block reaches the code after its label, not the code before
- * it: those nodes are marked, and the callables they call or start are block code whole.
+ * The callables a block may run whole: those it calls, and all that they call and start, by a worklist over the call and
+ * transfer edges, each once. A `goto` out of a block, to a label or a file, goes on at its target nodes: what they
+ * lead to is marked node by node, not as its callable, and the callables called there are block code whole.
  */
-export function blockReach(builder: FlowGraphBuilder): {
-  readonly blockCalled: ReadonlySet<Callable>;
-  readonly blockReached: ReadonlySet<FlowNode>;
-} {
+export function blockReach(
+  builder: FlowGraphBuilder,
+  entrances: readonly Entrance[],
+): { readonly blockCalled: ReadonlySet<Callable>; readonly blockReached: ReadonlySet<FlowNode> } {
   const blockCalled = new Set<Callable>();
   const blockReached = new Set<FlowNode>();
-  const inBlock = (node: FlowNode): boolean => builder.regions[node.region]!.kind === "handler";
   const onward = new Map<Callable, Callable[]>();
   const queue: Callable[] = [];
   const mark = (callable: Callable): void => {
@@ -98,33 +100,29 @@ export function blockReach(builder: FlowGraphBuilder): {
     blockCalled.add(callable);
     queue.push(callable);
   };
-  const edge = (node: FlowNode, callee: Callable): void => {
-    if (inBlock(node)) return mark(callee);
-    const caller = builder.callableOf[node.region];
-    if (caller === null || caller === undefined) return;
-    const list = onward.get(caller);
-    if (list === undefined) onward.set(caller, [callee]);
-    else list.push(callee);
-  };
-  const sitesAt = new Map<FlowNode, CallSite>();
-  for (const site of builder.sites) {
-    sitesAt.set(site.callIn, site);
-    for (const callee of site.callees) edge(site.callIn, callee);
-  }
+  const calledAt = new Map<FlowNode, readonly Callable[]>();
+  for (const { kind, node, into } of entrances) if (kind === "call") calledAt.set(node, into);
   const reach = (from: readonly FlowNode[]): void => {
     const work = [...from];
     while (work.length > 0) {
       const node = work.pop()!;
       if (blockReached.has(node)) continue;
       blockReached.add(node);
-      for (const callee of sitesAt.get(node)?.callees ?? []) mark(callee);
+      for (const callee of calledAt.get(node) ?? []) mark(callee);
       for (const next of builder.built(node).successors)
         if (!builder.deadEdges.has(edgeKey(node, next))) work.push(next);
     }
   };
-  for (const jump of builder.jumps)
-    if (inBlock(jump.node)) reach(jump.targets);
-    else for (const file of jump.files) edge(jump.node, file);
+  for (const { from, inBlock, into, jump } of entrances)
+    if (inBlock && jump !== null) reach(jump.targets);
+    else if (inBlock) for (const callee of into) mark(callee);
+    else if (from !== null) for (const callee of into) append(onward, from, callee);
   while (queue.length > 0) for (const callee of onward.get(queue.pop()!) ?? []) mark(callee);
   return { blockCalled, blockReached };
+}
+
+function append<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list === undefined) map.set(key, [value]);
+  else list.push(value);
 }

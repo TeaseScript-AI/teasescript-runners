@@ -360,6 +360,7 @@ src/type-inference/core/flow-graph.ts
 src/type-inference/core/flow-graph/callables.ts
 src/type-inference/core/flow-graph/calls.ts
 src/type-inference/core/flow-graph/dominators.ts
+src/type-inference/core/flow-graph/endings.ts
 src/type-inference/core/flow-graph/expressions.ts
 src/type-inference/core/flow-graph/keys.ts
 src/type-inference/core/flow-graph/literals.ts

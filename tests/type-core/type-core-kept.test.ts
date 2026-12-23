@@ -229,6 +229,19 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "messages/errors.ts errorSentence step": [9, "a sentence's period before its fix, no path"],
   "messages/transfers.ts transferMessage step": [1, "a sentence's period before its fix, no path"],
+  "moments/expressions.ts #operator join": [
+    1,
+    "a memo key: an operator and the kinds of its one or two operands, no path",
+  ],
+  "moments/expressions.ts #operator step": [
+    1,
+    "a memo key: an operator and the kinds of its one or two operands, no path",
+  ],
+  "moments/values.ts of step": [
+    5,
+    "the key a value is made once by: six numbers, no path, its value charged where it is made",
+  ],
+  "moments/work-queue.ts asTheyRun spread": [1, "the graph's nodes that no way reaches, no path"],
   "check-result/operand-errors.ts givesDefault step": [
     1,
     "a conversion's value position as the operand table names it, `callee.parameter`, compared, no path",

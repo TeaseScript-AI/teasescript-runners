@@ -338,6 +338,8 @@ export class CoreProgram implements AnalysisInput {
   /** A read's node: where the occurrence takes its value. */
   readonly occNode = new Map<PlaceId, FlowNode | null>();
   readonly projOf = new Map<PlaceId, Projection>();
+  /** The place of an element step's index or key, by the place of the step (`projOf`). */
+  readonly indexOf = new Map<PlaceId, PlaceId>();
   /** The interned prefixes of the projections (`ProjectionPrefixes`), a read's target's path among them. */
   readonly #prefixes: { readonly records: Prefix[]; readonly byPlace: Map<PlaceId, number> } = {
     records: [],
@@ -579,7 +581,10 @@ export class CoreProgram implements AnalysisInput {
           end: use.operand.span.end.offset,
         };
         const place = this.placeBySite.get(siteKey(operand));
-        if (place !== undefined) this.#consumed(place, { kind: "use", what, span });
+        if (place === undefined) continue;
+        this.#consumed(place, { kind: "use", what, span });
+        const step = what === "index" ? this.placeBySite.get(siteKey(span)) : undefined;
+        if (step !== undefined) this.indexOf.set(step, place);
       }
     internPrefixes(this.#prefixes, this.projOf, this.occurrenceOf);
     for (const { file, access } of propertyAccesses(this.files.map((each) => each.program))) {

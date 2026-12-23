@@ -89,16 +89,8 @@ export class HandlerIndex {
       else into.push([from, at]);
     };
     // only a call that can run registers, as only a transfer that can run does
-    for (const site of flow.sites) {
-      if (site.callIn.dead) continue;
-      const caller = flow.callableOf(site.caller);
-      if (caller !== null) for (const callee of site.callees) edge(caller, site.callIn, callee);
-    }
-    for (const jump of flow.jumps) {
-      if (jump.node.dead) continue;
-      const from = flow.callableOf(jump.node.region);
-      if (from !== null) for (const file of jump.files) edge(from, jump.node, file);
-    }
+    for (const { node, from, into } of flow.entrances)
+      if (!node.dead && from !== null) for (const callee of into) edge(from, node, callee);
     const queue = flow.callables.filter((callable) => this.#facts.get(callable)!.registers);
     while (queue.length > 0) {
       const callee = queue.pop()!;

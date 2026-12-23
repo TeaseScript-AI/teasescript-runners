@@ -307,7 +307,7 @@ export class Environments {
       )
         impure.add(callable);
     }
-    // (a block a function registers runs later, outside it: its stores and calls are not followed)
+    // (a block a function registers runs later, outside it: registering one already makes the function impure)
     for (const region of flow.regions) {
       if (region.kind !== "handler") continue;
       for (let at: typeof region | null = region; at !== null;) {
@@ -316,26 +316,23 @@ export class Environments {
         at = callable === null ? program.handlerOf(at.creation) : null;
       }
     }
-    for (const jump of flow.jumps) {
-      const callable = program.callableAt(jump.node);
-      if (callable?.kind === "function") impure.add(callable);
-    }
     for (const region of flow.recursive) impure.add(region);
-    // (each caller of an impure callee, or of a file, is impure; each function's callees, for its depth)
+    // (a function that jumps, or calls an impure callee or a file, is impure; each function's callees, for its depth)
     const callers = new Map<Callable, Callable[]>();
     const callees = new Map<Callable, Callable[]>();
-    for (const site of flow.sites) {
-      const caller = flow.callableOf(site.caller);
-      if (caller === null || caller.kind !== "function") continue;
-      for (const callee of site.callees) {
-        if (callee.kind !== "function") impure.add(caller);
-        const above = callers.get(callee);
-        if (above === undefined) callers.set(callee, [caller]);
-        else above.push(caller);
-        const below = callees.get(caller);
-        if (below === undefined) callees.set(caller, [callee]);
-        else below.push(callee);
-      }
+    for (const { kind, from: caller, into } of flow.entrances) {
+      if (caller?.kind !== "function") continue;
+      if (kind !== "call") impure.add(caller);
+      else
+        for (const callee of into) {
+          if (callee.kind !== "function") impure.add(caller);
+          const above = callers.get(callee);
+          if (above === undefined) callers.set(callee, [caller]);
+          else above.push(caller);
+          const below = callees.get(caller);
+          if (below === undefined) callees.set(caller, [callee]);
+          else below.push(callee);
+        }
     }
     const queue = [...impure];
     for (let at = queue.pop(); at !== undefined; at = queue.pop())

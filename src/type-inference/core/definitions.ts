@@ -769,19 +769,16 @@ export class DefinitionIndex {
     };
     const onward = new Map<Callable, Callable[]>();
     const started: Callable[] = [];
-    const edge = (at: FlowNode, region: number, callees: readonly Callable[]): void => {
+    for (const { node, from, into } of flow.entrances) {
       work.charge("ownerSteps");
-      if (!this.program.live(at) || this.program.handlerOf(at) !== null) return;
-      const caller = flow.callableOf(region);
-      for (const callee of callees)
-        if (caller === null) started.push(callee);
+      if (!this.program.live(node) || this.program.handlerOf(node) !== null) continue;
+      for (const callee of into)
+        if (from === null) started.push(callee);
         else {
-          append(onward, caller, callee);
-          appendNew(this.#callers, callee, caller);
+          append(onward, from, callee);
+          appendNew(this.#callers, callee, from);
         }
-    };
-    for (const site of flow.sites) edge(site.callIn, site.caller, site.callees);
-    for (const jump of flow.jumps) edge(jump.node, jump.node.region, jump.files);
+    }
     for (const callable of started) reach(callable);
     while (queue.length > 0) for (const callee of onward.get(queue.pop()!) ?? []) reach(callee);
     return ordinary;
