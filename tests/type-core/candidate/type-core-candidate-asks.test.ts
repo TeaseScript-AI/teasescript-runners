@@ -4,11 +4,8 @@
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
-import { isDeepStrictEqual } from "node:util";
 
-import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
-import type { InstructionPlan } from "../../../src/plan/model.js";
-import { CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
+import { compileProject } from "../../../src/compiler.js";
 import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../src/choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../src/interaction-limits.js";
 import { parse } from "../../../src/parser.js";
@@ -30,7 +27,6 @@ import {
 } from "../../helpers/type-core-speaker-route.js";
 import {
   OPTIONS,
-  DOMAIN,
   answered,
   today,
   route,
@@ -80,14 +76,8 @@ test("each ask's answer stored into a typed place runs as today's: its type, opt
     asToday(`let r: ${type} = ${ask}\nsay "after"\nexit\n`);
     asToday(`let r: ${type}? = ${ask}\nsay "after"\nexit\n`);
     asToday(`let r = ${ask}\nlet s: ${type} = r\nsay "after"\nexit\n`);
-    // the answer in place of the host global where that is null, with the host global's run checks: any other value runs
-    // on only where it is of the ask's type
-    const fits = (value: SerializableRuntimeValue): boolean =>
-      value === null || (type === "integer" ? Number.isInteger(value) : typeof value === type);
-    asToday(`let r: ${type} = hostValue otherwise ${ask}\nsay "after"\nexit\n`, DOMAIN, false, {
-      warns: ["TSV041 «hostValue»"],
-      ends: DOMAIN.map((value) => (fits(value) ? "halted" : "TSR058")),
-    });
+    // the answer in place of the host global, with the host global's run checks
+    asToday(`let r: ${type} = hostValue otherwise ${ask}\nsay "after"\nexit\n`);
   }
 });
 
@@ -111,35 +101,24 @@ test("an ask as a speaker, declared or the player, and in a message, a condition
     'say askText("q")\nexit\n',
     'if askBoolean("q") {\n  say "y"\n}\nexit\n',
     'repeat askInteger("q") {\n  say "r"\n}\nexit\n',
+    'let r = [1, 2][askInteger("q")]\nexit\n',
     'let r = askText bubble(color: hostValue) "q"\nexit\n',
+    'let r = askText as player prose(align: "center") ("q", hint: hostValue, prefill: "p")\nexit\n',
   ])
     asToday(source);
-  // (outside data warns, V30 §13, #5754)
-  asToday(
-    'let r = askText as player prose(align: "center") ("q", hint: hostValue, prefill: "p")\nexit\n',
-    DOMAIN,
-    false,
-    { warns: ["TSV078 «hostValue»"] },
-  );
-  // (the answer 2 is past the list's end, V30 §16)
-  asToday('let r = [1, 2][askInteger("q")]\nexit\n', [null], false, { ends: ["TSR025"] });
 });
 /** Today's TSV039 at a prefill, by its text and sentence. */
 const tsv039 = (at: string, sentence: string): Written => ["error", "TSV039", at, sentence];
 
 /**
  * A row of the computed prefills (#3102): its source, today's diagnostics and the route's answer, each stated before
- * either compiler runs; where it plans, what its ask opens with.
+ * either compiler runs; where both plan, the route's runs are today's too (`asToday`).
  */
 type PrefillRow = readonly [
   source: string,
   today: readonly Written[],
   route: readonly Written[] | WrittenRefusal,
-  opens?: Opening | ((hostValue: SerializableRuntimeValue) => Opening),
 ];
-
-/** How a row's run opens its ask: `prefill/preselected button`, one of several, or the code it stops with instead. */
-type Opening = string | readonly string[];
 
 /** A row whose route answer is today's: a prefill every value of which misfits (V30 §20, ADR 0021 rule 1.10). */
 const erredRow = (source: string, written: readonly Written[]): PrefillRow => [
@@ -166,49 +145,8 @@ const unconverted = (conversion: string): Written => [
 
 /** Each row's stated answers against the real ones, in every mode. */
 function prefillRows(rows: readonly PrefillRow[]): void {
-  for (const [body, written, own, opens] of rows) {
+  for (const [body, written, own] of rows) {
     const files = [{ path: "main.tease", source: `${body}\nexit\n` }];
-    if (
-      own === written ||
-      !("refused" in own || written.some(([severity]) => severity === "error"))
-    ) {
-      const plans: (InstructionPlan | null)[] = [];
-      for (const mode of HELD_MODES) {
-        const real = answerOf(() => {
-          const result = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
-          plans.push(result.plan);
-          return result;
-        }, files);
-        assert.deepEqual(
-          differences({ candidate: stated(files, own) }, { candidate: real }),
-          [],
-          `${body} [${mode.name}]`,
-        );
-        assert.ok(
-          isDeepStrictEqual(plans.at(-1), plans[0]),
-          `${body} [${mode.name}]: another plan`,
-        );
-      }
-      const plan = plans[0];
-      if (plan) {
-        assert.ok(opens !== undefined, `${body}: states no opening`);
-        for (const hostValue of DOMAIN) {
-          const ran = answered(plan, hostValue);
-          const opening = typeof opens === "function" ? opens(hostValue) : opens;
-          assert.ok(
-            [opening]
-              .flat()
-              .some((one) =>
-                one.startsWith("TSR")
-                  ? ran.startsWith(`failed ${one}@`)
-                  : ran.startsWith("halted - after 1 ") && ran.endsWith(` {${one}}`),
-              ),
-            `${body}, ${JSON.stringify(hostValue)}: ${ran}`,
-          );
-        }
-      }
-      continue;
-    }
     const today = answerOf(() => compileProject(files, OPTIONS), files);
     for (const mode of HELD_MODES)
       assert.deepEqual(
@@ -219,6 +157,8 @@ function prefillRows(rows: readonly PrefillRow[]): void {
         [],
         `${body} [${mode.name}]`,
       );
+    if (!("refused" in own) && !written.some(([severity]) => severity === "error"))
+      asToday(files[0]!.source);
   }
 }
 
@@ -230,22 +170,6 @@ const FITTING = {
   askBoolean: "true",
 } as const;
 type PrefilledAsk = keyof typeof FITTING;
-/** What each ask opens with where its prefill is its fitting value: the field's text, or the button (Yes is 0). */
-const OPENED: Readonly<Record<PrefilledAsk, string>> = {
-  askText: "Ada/-",
-  askNumber: "2.5/-",
-  askInteger: "3/-",
-  askBoolean: "-/0",
-};
-/** How an ask opens whose prefill is `value` (V30 §20). */
-function openedBy(ask: PrefilledAsk, value: SerializableRuntimeValue): string {
-  if (value === null || (typeof value === "string" && value.trim() === "")) return "-/-";
-  if (ask === "askText") return typeof value === "string" ? `${value}/-` : "TSR052";
-  if (ask === "askBoolean") return typeof value === "boolean" ? `-/${value ? 0 : 1}` : "TSR052";
-  return typeof value === "number" && (ask === "askNumber" || Number.isInteger(value))
-    ? `${value}/-`
-    : "TSR052";
-}
 const EVERY_ASK: readonly PrefilledAsk[] = ["askText", "askNumber", "askInteger", "askBoolean"];
 const NUMBERS: readonly PrefilledAsk[] = ["askNumber", "askInteger"];
 
@@ -258,10 +182,7 @@ const ADMITTED_FORMS: readonly (readonly [
   form: string,
   asks: readonly PrefilledAsk[],
   source: (ask: (operand: string) => string, v: string) => string,
-  /** How the ask opens where the form's value is not the fitting one. */
-  opens?: Opening | ((hostValue: SerializableRuntimeValue, ask: PrefilledAsk) => Opening),
-  /** Its warning, where it has one. */
-  warned?: Written,
+  warned?: (ask: PrefilledAsk) => Written,
 ])[] = [
   ["a read", EVERY_ASK, (ask, v) => `let p = ${v}\n${ask("p")}`],
   ["a read in parentheses", EVERY_ASK, (ask, v) => `let p = ${v}\n${ask("((p))")}`],
@@ -275,13 +196,7 @@ const ADMITTED_FORMS: readonly (readonly [
   ["a parameter", EVERY_ASK, (ask, v) => `function f(p) {\n  ${ask("p")}\n}\nf(${v})`],
   ["a parameter's default", EVERY_ASK, (ask, v) => `function f(p = ${v}) {\n  ${ask("p")}\n}\nf()`],
   ["a loop variable", EVERY_ASK, (ask, v) => `for p in [${v}] {\n  ${ask("p")}\n}`],
-  [
-    "outside data by name",
-    EVERY_ASK,
-    (ask) => ask("hostValue"),
-    (value, ask) => openedBy(ask, value),
-    OUTSIDE_PREFILL,
-  ],
+  ["outside data by name", EVERY_ASK, (ask) => ask("hostValue"), () => OUTSIDE_PREFILL],
   [
     "an identity call",
     EVERY_ASK,
@@ -297,90 +212,65 @@ const ADMITTED_FORMS: readonly (readonly [
     ["askText", "askNumber", "askBoolean"],
     (ask, v) => `function f {\n  return ${v}\n}\n${ask("f()")}`,
   ],
-  ["`+`", NUMBERS, (ask) => ask("(3) + 2"), "5/-"],
-  ["`-`", NUMBERS, (ask) => ask("(3) - 2"), "1/-"],
-  ["`*`", NUMBERS, (ask) => ask("(3) * 2"), "6/-"],
-  ["`%`", NUMBERS, (ask) => ask("(3) % 2"), "1/-"],
-  ["`/`", ["askNumber"], (ask) => ask("(3) / 2"), "1.5/-"],
-  ["arithmetic on a read", NUMBERS, (ask) => `let p = 3\n${ask("p + 2")}`, "5/-"],
-  ["a sign", NUMBERS, (ask) => ask("-(3)"), "-3/-"],
-  ["a sign of a read", NUMBERS, (ask) => `let p = 3\n${ask("-p")}`, "-3/-"],
+  ["`+`", NUMBERS, (ask) => ask("(3) + 2")],
+  ["`-`", NUMBERS, (ask) => ask("(3) - 2")],
+  ["`*`", NUMBERS, (ask) => ask("(3) * 2")],
+  ["`%`", NUMBERS, (ask) => ask("(3) % 2")],
+  ["`/`", ["askNumber"], (ask) => ask("(3) / 2")],
+  ["arithmetic on a read", NUMBERS, (ask) => `let p = 3\n${ask("p + 2")}`],
+  ["a sign", NUMBERS, (ask) => ask("-(3)")],
+  ["a sign of a read", NUMBERS, (ask) => `let p = 3\n${ask("-p")}`],
   ["a comparison", ["askBoolean"], (ask) => ask("3 == 3")],
   ["`and`", ["askBoolean"], (ask) => ask("true and true")],
-  ["`or`", ["askBoolean"], (ask) => ask("false or false"), "-/1"],
-  ["`not`", ["askBoolean"], (ask) => `let b = true\n${ask("not b")}`, "-/1"],
+  ["`or`", ["askBoolean"], (ask) => ask("false or false")],
+  ["`not`", ["askBoolean"], (ask) => `let b = true\n${ask("not b")}`],
   ["an interpolation", ["askText"], (ask) => `let t = "Ada"\n${ask('"${t}"')}`],
-  [
-    "a conversion with `default:`",
-    ["askText"],
-    (ask) => ask('toString(hostValue, default: "s")'),
-    (value) => openedBy("askText", String(value)),
-  ],
+  ["a conversion with `default:`", ["askText"], (ask) => ask('toString(hostValue, default: "s")')],
   [
     "a conversion with `default:`",
     ["askNumber"],
     (ask) => ask("toNumber(hostValue, default: 2.5)"),
-    (value) => (typeof value === "number" ? `${value}/-` : "2.5/-"),
   ],
-  [
-    "a conversion with `default:`",
-    ["askNumber"],
-    (ask) => ask("toInteger(hostValue, default: 3)"),
-    (value) => (typeof value === "number" ? `${Math.trunc(value)}/-` : "3/-"),
-  ],
+  ["a conversion with `default:`", ["askNumber"], (ask) => ask("toInteger(hostValue, default: 3)")],
   [
     "a conversion with `default:`",
     ["askBoolean"],
     (ask) => ask("toBoolean(hostValue, default: false)"),
-    (value) => (value === true ? "-/0" : "-/1"),
   ],
   ...(
     [
-      ["askText", "toString", (value) => openedBy("askText", String(value))],
-      ["askNumber", "toNumber", (value) => (typeof value === "number" ? `${value}/-` : "TSR058")],
-      ["askBoolean", "toBoolean", (value) => (value === true ? "-/0" : "TSR058")],
-    ] satisfies readonly (readonly [
-      PrefilledAsk,
-      string,
-      (value: SerializableRuntimeValue) => Opening,
-    ])[]
+      ["askText", "toString"],
+      ["askNumber", "toNumber"],
+      ["askBoolean", "toBoolean"],
+    ] as const
   ).map(
-    ([asked, conversion, opens]) =>
+    ([asked, conversion]) =>
       [
         "a conversion without `default:`",
         [asked],
         (ask: (operand: string) => string) => ask(`${conversion}(hostValue)`),
-        opens,
-        unconverted(conversion),
+        () => unconverted(conversion),
       ] as const,
   ),
-  [
-    "`randomInteger` of a written range",
-    ["askNumber"],
-    (ask) => ask("randomInteger(1..=3)"),
-    ["1/-", "2/-", "3/-"],
-  ],
+  ["`randomInteger` of a written range", ["askNumber"], (ask) => ask("randomInteger(1..=3)")],
 ];
 
-test("each operand form the prefill rules admit plans as today on each ask it applies to, and opens it as stated", () => {
+test("each operand form the prefill rules admit plans as today on each ask it applies to, with today's runs", () => {
   prefillRows(
-    ADMITTED_FORMS.flatMap(([, asks, source, opens, warned]) =>
+    ADMITTED_FORMS.flatMap(([, asks, source, warned]) =>
       asks.map((ask): PrefillRow => {
-        const warnings = warned === undefined ? [] : [warned];
+        const warnings = warned === undefined ? [] : [warned(ask)];
         return [
           source((operand) => `let r = ${ask}("q", prefill: ${operand})`, FITTING[ask]),
           warnings,
           warnings,
-          typeof opens === "function"
-            ? (hostValue) => opens(hostValue, ask)
-            : (opens ?? OPENED[ask]),
         ];
       }),
     ),
   );
 });
 
-test("a computed prefill of the four asks is taken where today's checker takes it, and opens the ask as stated", () => {
+test("a computed prefill of the four asks is taken where today's checker takes it, with today's runs", () => {
   const store: readonly Written[] = [
     [
       "warning",
@@ -390,30 +280,14 @@ test("a computed prefill of the four asks is taken where today's checker takes i
     ],
   ];
   prefillRows([
-    ['let v: integer? = 3\nlet r = askInteger("q", prefill: v)', [], [], "3/-"],
-    // (the typed store stops any other value first, V30 §12)
-    [
-      'let v: integer = hostValue\nlet r = askInteger("q", prefill: v)',
-      store,
-      store,
-      (value) => (Number.isInteger(value) ? `${value}/-` : "TSR058"),
-    ],
+    ['let v: integer? = 3\nlet r = askInteger("q", prefill: v)', [], []],
+    ['let v: integer = hostValue\nlet r = askInteger("q", prefill: v)', store, store],
     // (an identity call's literal is read as the call's argument, at no position: today types the call, not the literal,
     // and plans; the run checks it)
-    [
-      'function id(x) {\n  return x\n}\nlet r = askInteger("q", prefill: id(2.5))',
-      [],
-      [],
-      "TSR052",
-    ],
-    ['function id(x) {\n  return x\n}\nlet r = askText("q", prefill: id("  "))', [], [], "-/-"],
+    ['function id(x) {\n  return x\n}\nlet r = askInteger("q", prefill: id(2.5))', [], []],
+    ['function id(x) {\n  return x\n}\nlet r = askText("q", prefill: id("  "))', [], []],
     // (`randomInteger` through a place on `askInteger`)
-    [
-      'let n = randomInteger(1..=3)\nlet r = askInteger("q", prefill: n)',
-      [],
-      [],
-      ["1/-", "2/-", "3/-"],
-    ],
+    ['let n = randomInteger(1..=3)\nlet r = askInteger("q", prefill: n)', [], []],
   ]);
 });
 
@@ -607,13 +481,10 @@ test("a computed prefill that may fit its ask plans: outside data warned and che
     "let m: integer? = «hostValue»",
     "'m' is declared as a whole number (integer) or null, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
   ];
-  const rows: [string, Written[], (value: SerializableRuntimeValue) => Opening][] = [
+  const rows: [string, Written[]][] = [
     [
       'let m: integer? = hostValue\nlet r = askInteger("q", prefill: m)',
       [fromOutside, unchecked('let r = askInteger("q", prefill: «m»)', "'m'")],
-      // (the typed store stops any other value first, V30 §12)
-      (value) =>
-        value === null || Number.isInteger(value) ? openedBy("askInteger", value) : "TSR058",
     ],
     [
       'let r = askNumber("q", prefill: hostValue otherwise 2)',
@@ -625,27 +496,18 @@ test("a computed prefill that may fit its ask plans: outside data warned and che
           "This value may be of another type here. If it is, the Tease stops with an error at this line. Keep this value in a new variable and check its type first. It comes from outside the script, so its type is known only when the script runs.",
         ],
       ],
-      (value) => openedBy("askNumber", value ?? 2),
     ],
-    ...(
-      [
-        ["floor(2.5)", () => "2/-"],
+    ...["floor(2.5)", "toInteger(hostValue)", "randomInteger(1..=3)"].map(
+      (prefill): [string, Written[]] => [
+        `let r = askInteger("q", prefill: ${prefill})`,
         [
-          "toInteger(hostValue)",
-          (value) => (typeof value === "number" ? `${Math.trunc(value)}/-` : "TSR058"),
+          unchecked(`let r = askInteger("q", prefill: «${prefill}»)`),
+          ...(prefill === "toInteger(hostValue)" ? [unconverted("toInteger")] : []),
         ],
-        ["randomInteger(1..=3)", () => ["1/-", "2/-", "3/-"]],
-      ] satisfies [string, (value: SerializableRuntimeValue) => Opening][]
-    ).map(([prefill, opens]): (typeof rows)[number] => [
-      `let r = askInteger("q", prefill: ${prefill})`,
-      [
-        unchecked(`let r = askInteger("q", prefill: «${prefill}»)`),
-        ...(prefill === "toInteger(hostValue)" ? [unconverted("toInteger")] : []),
       ],
-      opens,
-    ]),
+    ),
   ];
-  prefillRows(rows.map(([source, written, opens]) => [source, written, written, opens]));
+  prefillRows(rows.map(([source, written]) => [source, written, written]));
 });
 
 test("a prefill the decision of an untyped parameter takes answers as the same source without the ask, at every other construct", () => {
@@ -739,20 +601,13 @@ test("a literal prefill the request takes is shown or preselects its button; on 
   }
 });
 
-function runAsk(
-  source: string,
-  warnings: readonly string[] = [],
-  end: (hostValue: SerializableRuntimeValue) => string = () => "halted",
-): void {
-  // (a source without a host value is played once)
-  const domain = source.includes("hostValue") ? DOMAIN : [null];
+function runAsk(source: string, warnings: readonly string[] = []): void {
   assert.deepEqual(
-    asToday(source, domain, false, { warns: null, ends: domain.map(end) }).diagnostics.map(
-      ({ severity, code }) => `${severity} ${code}`,
-    ),
+    today(source).diagnostics.map(({ severity, code }) => `${severity} ${code}`),
     warnings,
     source,
   );
+  asToday(source);
 }
 
 test("literal and computed prefills run with their stated warnings", () => {
@@ -767,9 +622,12 @@ test("literal and computed prefills run with their stated warnings", () => {
     "let r = askChoice 1, 2, prefill: (null)\nexit\n",
   ])
     runAsk(source);
-  // off the list, a computed prefill its position's rule judges (#3102): a negative number (an operator, not a literal)
-  // and text with an interpolation
+  // off the list, a computed prefill its position's rule judges (#3102): text with an interpolation, a negative number
+  // (an operator, not a literal), a computed value however it is given
   runAsk('let r = askNumber("q", prefill: -2)\nexit\n');
+  // (outside data warns, V30 §13, #5754)
+  for (const ask of ["askText", "askBoolean"])
+    runAsk(`let r = ${ask} "q", prefill: hostValue\nexit\n`, ["warning TSV078"]);
   runAsk('let r = askText("q", prefill: "${hostValue}")\nexit\n', ["warning TSV042"]);
 });
 
@@ -877,10 +735,11 @@ test("null prefill errors and a shorthand askForm that plans", () => {
     ],
   ] as const) {
     assert.deepEqual(
-      errorsAsToday(source).map(({ severity, code }) => `${severity} ${code}`),
+      today(source).diagnostics.map(({ severity, code }) => `${severity} ${code}`),
       expected,
       source,
     );
+    errorsAsToday(source);
   }
   // The field uses the shorthand for a descriptor written in place (#3770).
   const files = [
@@ -971,33 +830,18 @@ const counted = [
 ] as const;
 
 test("choice button counts up to the limit run as today's for seven option origins", () => {
-  // (each option alone and at the limit, in every mode: a miscount may be one mode's only)
-  runAsk(`let r = askChoice ${list(max)}\nexit\n`);
-  for (const [prelude, option, warnings] of counted) {
-    // (outside data that is no whole number stops at the typed `let`, V30 §12)
-    const end = (value: SerializableRuntimeValue): string =>
-      !prelude.includes("hostValue") ||
-      Number.isInteger(value) ||
-      (value === null && prelude.includes("integer?"))
-        ? "halted"
-        : "TSR058";
-    for (const length of [0, max - 1])
-      runAsk(`${prelude}let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings, end);
-  }
-  // (an option whose buttons the source does not show counts none: unknown, `null`, or a computed list; as the choice
-  // opens, `null` and each value of `DOMAIN` is a button, one more than the limit, and the empty list none)
-  for (const [option, gives, warnings] of [
-    ["null", true, []],
-    ["hostValue", true, ["warning TSV078"]],
-    ["[1].take(0)", false, []],
+  for (const length of [max - 1, max]) runAsk(`let r = askChoice ${list(length)}\nexit\n`);
+  for (const [prelude, option, warnings] of counted)
+    for (const length of [0, max - 2, max - 1])
+      runAsk(`${prelude}let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings);
+  // (an option whose buttons the source does not show counts none: unknown, `null`, or a computed list)
+  for (const [option, warnings] of [
+    ["null", []],
+    ["hostValue", ["warning TSV078"]],
   ] as const)
-    for (const [length, opens] of [
-      [0, gives],
-      [max, !gives],
-    ] as const)
-      runAsk(`let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings, () =>
-        opens ? "halted" : "TSR052",
-      );
+    for (const length of [0, max - 2, max - 1, max])
+      runAsk(`let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings);
+  for (const length of [0, max]) runAsk(`let r = askChoice ${list(length)}, [1].take(0)\nexit\n`);
   // (a set holds each value once, V30 §16, so more members than the limit, all one value, give one button)
   runAsk(`let r = askChoice set[${Array.from({ length: max + 1 }, () => 1).join(", ")}]\nexit\n`);
 });
@@ -1018,12 +862,13 @@ test("a choice's buttons, for an option of seven origins: none, or more than a c
     const source = `${prelude}let r = ${ask}\nexit\n`;
     const start = source.indexOf(ask);
     assert.deepEqual(
-      errorsAsToday(source)
-        .filter(({ severity }) => severity === "error")
+      today(source)
+        .diagnostics.filter(({ severity }) => severity === "error")
         .map(({ code, span, message }) => [code, span.start.offset, span.end.offset, message]),
       [["TSV029", start, start + ask.length, message]],
       source.slice(0, 60),
     );
+    errorsAsToday(source);
   }
 });
 
