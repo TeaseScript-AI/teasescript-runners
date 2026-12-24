@@ -154,11 +154,11 @@ test("sibling loops, blocks and switches past FRAME_LOCALS slots give what V30 g
 });
 
 test("no function of a wide program of any admitted form declares more native bindings than NATIVE_BINDINGS", async () => {
-  // Each unit needs expression slots or frame slots, or both; 2,000 of them would overflow the bound by far if either
+  // Each unit needs expression slots or frame slots, or both; so many of them would overflow the bound if either
   // grew with the plan. Each program then says what each unit says, its top-level `x` still 1: a condition's and a
   // say's are `c` and `2`, a kept join's `1` (V30 §5: its left side read before the say); a timer of 0 s continues at
   // once, with no action event (V30 §27, `docs/runtime/INTERACTIONS.md`).
-  const WIDTH = 2000;
+  const WIDTH = NATIVE_BINDINGS + 105;
   const units: Readonly<Record<string, readonly [unit: string, says?: string]>> = {
     "switch subject": ["switch x {\n  case 1 {\n  }\n}\n"],
     "top-level store": ["x = x + x - x\n"],

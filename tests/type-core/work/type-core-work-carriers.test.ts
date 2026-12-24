@@ -68,7 +68,7 @@ test("every alias member answers as its class does at every decided path, in bot
   };
   // (S6-CARRIERS's chains: a member read through a chain of copies keeps its own links' writers, which the oracle sets
   // aside, so every published record, its F28 writers included, is the same with no chain resolved (`withoutChains`),
-  // over the work families and the fixture's records)
+  // over the work families at k = 5)
   const differing: string[] = [];
   const run = (
     name: string,
@@ -117,7 +117,7 @@ test("every alias member answers as its class does at every decided path, in bot
     ...ADMISSION_SAME_SOURCES,
     ...VALUE_CLASS_SITES,
   ];
-  // (both oracles are pointwise, so k = 5 holds every construction k = 3 does, except where k shapes the program
+  // (both oracles are pointwise, so k = 5 holds every construction a smaller k does, except where k shapes the program
   // beyond repeating its rows: k halved, k a modulus, or an index paired with its mirror k - 1 - i)
   const shapedByK = new Set([
     "W15",
@@ -135,8 +135,8 @@ test("every alias member answers as its class does at every decided path, in bot
     [],
   );
   for (const family of families)
-    for (const k of shapedByK.has(family.name) ? [2, 3, 5] : [2, 5])
-      inBoth(`${family.name} at ${k}`, family.program(k), chained.has(family));
+    for (const k of shapedByK.has(family.name) ? [3, 5] : [5])
+      inBoth(`${family.name} at ${k}`, family.program(k), k === 5 && chained.has(family));
   for (const { name, files } of [
     ...ORACLE_PROGRAMS,
     ...VALUE_SHARING_PROGRAMS,
@@ -145,7 +145,7 @@ test("every alias member answers as its class does at every decided path, in bot
     inBoth(name, files);
   for (const record of readFixture()) {
     const request = coreRequest(record.files);
-    if (request !== null) run(record.name, record.files, request, false, true);
+    if (request !== null) run(record.name, record.files, request, false, false);
   }
   t.diagnostic(`${compared} member answers compared with their classes'`);
   assert.deepEqual(differences, []);

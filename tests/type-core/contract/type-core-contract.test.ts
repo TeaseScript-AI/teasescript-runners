@@ -65,6 +65,7 @@ import {
   stopSet,
 } from "../../helpers/type-core-oracles.js";
 import { Retained } from "../../../src/type-inference/core/retained/retained.js";
+import { childAnswer, childTest, importable } from "../../helpers/child-bound.js";
 
 /*
  * The contract's identity and mark controls (checkpoint 9): every path that
@@ -408,7 +409,7 @@ test("the prefix index and the handler index grow with the copies and reads, not
 });
 
 /**
- * Native resilience: flat chains of 8,192 links run through every walk along aliases, copies, wrappers and
+ * Native resilience: flat chains of links run through every walk along aliases, copies, wrappers and
  * default sources on explicit stacks or loops (the default-source and alias-root walks recursed natively).
  */
 const CHAINS: readonly [string, string, (k: number) => string][] = [
@@ -438,12 +439,26 @@ const CHAINS: readonly [string, string, (k: number) => string][] = [
   ],
 ];
 
-test("flat chains of 8,192 links analyse without native recursion", () => {
-  assert.deepEqual(
-    CHAINS.map(([shape, , program]) => `${shape}: ${analysed(program(8192)).outcome}`),
-    CHAINS.map(([shape, outcome]) => `${shape}: ${outcome}`),
-  );
-});
+childTest(
+  "flat chains of 1,024 links analyse in a small stack and heap, with no native recursion and no object a link for each link below it",
+  async () => {
+    const script = `
+    import { readFileSync } from "node:fs";
+    import { analyseCore } from ${importable(new URL("../../../src/type-inference/core/answers.js", import.meta.url))};
+    import { coreRequest } from ${importable(new URL("../../helpers/type-core-analysis.js", import.meta.url))};
+    const sources = JSON.parse(readFileSync(0, "utf8"));
+    const outcome = (source) => analyseCore(coreRequest([{ path: "main.tease", source }])).outcome;
+    console.log(JSON.stringify(sources.map(outcome)));
+  `;
+    // (a tenth of Node's own stack, so a tenth of the links overflows it)
+    const outcomes = await childAnswer(
+      ["--stack-size=100", "--max-old-space-size=160"],
+      script,
+      JSON.stringify(CHAINS.map(([, , program]) => program(1_024))),
+    );
+    assert.equal(outcomes, JSON.stringify(CHAINS.map(([, outcome]) => outcome)));
+  },
+);
 
 /**
  * A literal's signature names each path by its id: `first` and `second` hold the same kinds in the same

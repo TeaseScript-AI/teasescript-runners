@@ -47,10 +47,16 @@ export interface MediaDeviceHost {
   reportLoad(mediaId: number, report: MediaLoadReport, phase: "load" | "playback"): void;
   /** Asks for a prompt time observation, for example after a range end. */
   requestObservation(): void;
-  /** Called whenever the browser refuses or allows audible playback for any instance. */
+  /** Called when the player starts or stops needing Enable audio. */
   blockedChanged(blocked: boolean): void;
   /** Calls `expired` after `ms` of wall time, unless the returned function cancels it first. */
   startDeadline(ms: number, expired: () => void): () => void;
+  /** Whether the script waits for this instance now, for its load or its end; not while the player holds the session. */
+  awaited(mediaId: number): boolean;
+  /** Whether the host has the file at `url`; `null` where the network or the host failed. */
+  hasFile(url: string): Promise<boolean | null>;
+  /** Calls `ask` once after each `later`, unless `stop` comes first. */
+  askingAgain(ask: () => void): { later(): void; stop(): void };
 }
 
 export const VIDEO_UNSUPPORTED_MESSAGE = "Video playback is not supported by this Playroom yet.";
@@ -69,6 +75,16 @@ const LANDING_TOLERANCE_MS = 30;
  * as failed: a seek the browser offered but never completes would otherwise hold it, and a script waiting for it, silent.
  */
 export const POSITION_DEADLINE_MS = 10_000;
+/**
+ * How many seconds the script waits for a sound that does not play on: as long as the Playroom waits for any answer of
+ * the host (`HOST_ANSWER_WAIT_MS`, #6504).
+ */
+const STILL_S = 10;
+/**
+ * How long each further play of a sound that was given up fails at once: a beat beside a question, its file hanging,
+ * would otherwise hold the script at every play, and the question would not come back.
+ */
+const REST_MS = 30_000;
 /**
  * The least wall time before an element is measured again at a range's end it has not reached: an element that stalls
  * just short of it is measured at this cadence, not at every task.
@@ -108,6 +124,12 @@ interface Entry {
   cancelDeadline: (() => void) | null;
   /** Cancels the measurement at the range's end of the pass that plays (`#armPassEnd`); `null` when none waits. */
   cancelPassEnd: (() => void) | null;
+  /** Cancels the count of the seconds the sound stands still (`#countStill`); `null` when none runs. */
+  cancelSecond: (() => void) | null;
+  /** Loads the source anew after the network lost it; `null` without an element. */
+  again: ReturnType<MediaDeviceHost["askingAgain"]> | null;
+  /** Whether the source failed while the host had its file: the next time, the browser cannot play it. */
+  failedThere: boolean;
   /** Whether the element waits for data since its last `waiting`, with no `playing` since. */
   stalled: boolean;
   metadata: boolean;
@@ -130,6 +152,10 @@ interface Entry {
 export class MediaDevice {
   readonly #host: MediaDeviceHost;
   readonly #entries = new Map<number, Entry>();
+  /** Whether no sound has loaded since one was given up: a load that fails then is not asked for again. */
+  #noLine = false;
+  /** The sources given up within the last `REST_MS`, each with what cancels its end. */
+  readonly #resting = new Map<string, () => void>();
   #blocked = false;
 
   constructor(host: MediaDeviceHost) {
@@ -175,17 +201,26 @@ export class MediaDevice {
     return this.#blocked;
   }
 
-  /** Retries refused playback; call from a user activation such as a click. */
+  /**
+   * Retries refused playback; call from a user activation such as a click. A sound retried is no longer refused, unless
+   * the browser refuses it again: WebKit leaves `play()` unanswered while the sound has too little data to start.
+   */
   retryBlocked(): void {
     for (const entry of this.#entries.values()) {
-      if (entry.blocked && entry.element !== null && this.#wantsPlayback(entry))
-        this.#play(entry, entry.element);
+      if (!entry.blocked || entry.element === null || !this.#wantsPlayback(entry)) continue;
+      entry.blocked = false;
+      this.#play(entry, entry.element);
+      this.#countStill(entry);
     }
+    this.#updateBlocked();
   }
 
   /** Stops and releases every element, for example before another session starts. */
   reset(): void {
     for (const entry of this.#entries.values()) this.#remove(entry);
+    this.#noLine = false;
+    for (const cancel of this.#resting.values()) cancel();
+    this.#resting.clear();
     this.#updateBlocked();
   }
 
@@ -215,12 +250,15 @@ export class MediaDevice {
         });
       }
       this.#apply(entry);
+      this.#countStill(entry);
     }
     this.#updateBlocked();
   }
 
   #create(projection: MediaPlaybackProjection): Entry {
-    const url = projection.media === "video" ? null : this.#host.resolveSource(projection.source);
+    const rests = !projection.loaded && this.#resting.has(projection.source);
+    const url =
+      projection.media === "video" || rests ? null : this.#host.resolveSource(projection.source);
     const entry: Entry = {
       mediaId: projection.mediaId,
       element: url === null ? null : this.#host.createElement(),
@@ -232,6 +270,9 @@ export class MediaDevice {
       origin: null,
       cancelDeadline: null,
       cancelPassEnd: null,
+      cancelSecond: null,
+      again: null,
+      failedThere: false,
       stalled: false,
       metadata: false,
       loadReported: false,
@@ -247,11 +288,16 @@ export class MediaDevice {
       this.#reportLoad(entry, {
         kind: "failed",
         message:
-          projection.media === "video" ? VIDEO_UNSUPPORTED_MESSAGE : SOURCE_UNAVAILABLE_MESSAGE,
+          projection.media === "video"
+            ? VIDEO_UNSUPPORTED_MESSAGE
+            : rests
+              ? LOAD_FAILED_MESSAGE
+              : SOURCE_UNAVAILABLE_MESSAGE,
       });
       return entry;
     }
     const element = entry.element;
+    entry.again = this.#host.askingAgain(() => (element.src = url!));
     const listen = (type: MediaDeviceEvent, listener: () => void) => {
       entry.listeners.push([type, listener]);
       element.addEventListener(type, listener);
@@ -259,7 +305,9 @@ export class MediaDevice {
     listen("loadedmetadata", () => this.#loadedMetadata(entry, element));
     listen("error", () => {
       if (this.#entries.get(entry.mediaId) !== entry) return;
-      this.#fail(entry, element);
+      if (entry.metadata || this.#noLine || !this.#host.awaited(entry.mediaId))
+        this.#fail(entry, element);
+      else void this.#askAgain(entry, element, url!);
     });
     listen("seeked", () => this.#seeked(entry, element));
     listen("ended", () => this.#ended(entry, element));
@@ -270,9 +318,87 @@ export class MediaDevice {
     return entry;
   }
 
+  /**
+   * Loads a source anew that the network lost before it was there (#8191), within the time `#countStill` gives it. An
+   * element reports a missing file, one it cannot play and a lost network alike, so the host is asked for the file: one
+   * it has was lost with a single request, or cannot be played, which a second load tells.
+   */
+  async #askAgain(entry: Entry, element: MediaDeviceElement, url: string): Promise<void> {
+    const there = await this.#host.hasFile(url);
+    if (this.#entries.get(entry.mediaId) !== entry || entry.failed) return;
+    if (there === null) entry.again?.later();
+    else if (there && !entry.failedThere) {
+      entry.failedThere = true;
+      element.src = url;
+    } else this.#fail(entry, element);
+  }
+
+  /**
+   * Counts the seconds the sound stands still while the script waits for it; call it whenever that may have begun.
+   */
+  #countStill(entry: Entry): void {
+    if (entry.cancelSecond === null && this.#holdsUp(entry)) this.#nextSecond(entry, 0);
+  }
+
+  /**
+   * Gives a sound up once the script waited ten seconds for it in which it did not play on, whatever became of its file
+   * (#8567). They are counted one by one, so that a computer that slept did not wait. A short sound that repeats may
+   * stand at its start at each of them, but its progress grows with every pass.
+   */
+  #nextSecond(entry: Entry, stillS: number): void {
+    const element = entry.element!;
+    const { currentTime } = element;
+    const { progressMs } = entry;
+    entry.cancelSecond = this.#host.startDeadline(1000, () => {
+      entry.cancelSecond = null;
+      if (!this.#holdsUp(entry)) return;
+      const played = element.currentTime !== currentTime || entry.progressMs !== progressMs;
+      const counted = played ? 0 : stillS + 1;
+      if (counted < STILL_S) return this.#nextSecond(entry, counted);
+      this.#noLine = true;
+      this.#rest(entry.projection.source);
+      this.#fail(entry, element);
+    });
+  }
+
+  #rest(source: string): void {
+    this.#resting.get(source)?.();
+    this.#resting.set(
+      source,
+      this.#host.startDeadline(REST_MS, () => this.#resting.delete(source)),
+    );
+  }
+
+  /**
+   * Whether the script waits for a sound that should load or play now; one the browser refused to start waits for the
+   * player.
+   */
+  #holdsUp(entry: Entry): boolean {
+    const { loaded, state } = entry.projection;
+    return (
+      this.#entries.get(entry.mediaId) === entry &&
+      !entry.failed &&
+      (!loaded || state === "running") &&
+      !entry.blocked &&
+      !entry.finished &&
+      this.#host.awaited(entry.mediaId)
+    );
+  }
+
+  #endWaits(entry: Entry): void {
+    this.#endSeconds(entry);
+    entry.again?.stop();
+  }
+
+  #endSeconds(entry: Entry): void {
+    entry.cancelSecond?.();
+    entry.cancelSecond = null;
+  }
+
   #loadedMetadata(entry: Entry, element: MediaDeviceElement): void {
     if (this.#entries.get(entry.mediaId) !== entry) return;
     entry.metadata = true;
+    this.#noLine = false;
     if (!entry.projection.loaded) {
       const durationMs = element.duration * 1000;
       this.#reportLoad(
@@ -550,6 +676,7 @@ export class MediaDevice {
     entry.intent = null;
     entry.origin = null;
     this.#endDeadline(entry);
+    this.#endWaits(entry);
     element.pause();
     // A failed element cannot be retried, so it no longer counts as refused playback.
     entry.blocked = false;
@@ -576,9 +703,6 @@ export class MediaDevice {
         // The runtime may have paused or stopped the instance, or asked for another place, while play() was pending.
         if (!this.#wantsPlayback(entry)) element.pause();
         else this.#armPassEnd(entry, element);
-        if (!entry.blocked) return;
-        entry.blocked = false;
-        this.#updateBlocked();
       },
       (error: unknown) => {
         // Never mute to get around a refusal: report no progress and offer a deliberate retry instead.
@@ -588,6 +712,7 @@ export class MediaDevice {
           this.#wantsPlayback(entry)
         ) {
           entry.blocked = true;
+          this.#endSeconds(entry);
           this.#updateBlocked();
         }
       },
@@ -598,6 +723,7 @@ export class MediaDevice {
     this.#entries.delete(entry.mediaId);
     this.#endDeadline(entry);
     this.#endPassEnd(entry);
+    this.#endWaits(entry);
     const { element } = entry;
     if (element === null) return;
     for (const [type, listener] of entry.listeners) element.removeEventListener(type, listener);

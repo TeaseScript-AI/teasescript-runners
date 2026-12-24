@@ -35,6 +35,19 @@ x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 display = x.XOpenDisplay(None)
 if not display:
     sys.exit("no screen")
+# Firefox and WebKit take the keys of the window under the pointer, which starts in the screen's middle, beside a window
+# of a phone's size: along to the first corner of a window then, which is the browser's own bar and not the page.
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+d, under = ctypes.c_void_p(display), ctypes.c_ulong()
+rest = [ctypes.byref(ctypes.c_int()) for _ in range(5)]
+for at in range(0, 200, 4):
+    x.XQueryPointer(d, ctypes.c_ulong(x.XDefaultRootWindow(d)), ctypes.byref(ctypes.c_ulong()), ctypes.byref(under), *rest)
+    if under.value != 0:
+        break
+    t.XTestFakeMotionEvent(d, -1, at, at, ctypes.c_ulong(0))
+    x.XSync(d, 0)
+else:
+    sys.exit("no window on the screen takes the keys")
 codes = []
 for name in sys.argv[1:]:
     # X knows a character by its code, and gives some key for a name it does not know.

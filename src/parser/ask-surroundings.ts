@@ -65,7 +65,7 @@ function isLetValue(parser: Parser, command: number): boolean {
 }
 
 /** A name that a `(` calls or that is a command, and no word of a statement, such as the `switch` of `switch (...)`. */
-export function isCalleeName(token: Token | undefined): boolean {
+function isCalleeName(token: Token | undefined): boolean {
   return token?.kind === TokenKind.Identifier && !Object.hasOwn(RESERVED_WORDS, token.lexeme);
 }
 

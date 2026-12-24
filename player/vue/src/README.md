@@ -75,8 +75,8 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   on overwrites its session. Start and Continue record the wall clock and the player's zone and presentation, which the host-supplied
   `temporalContext` resolves (the browser's by default). The host also owns the framework-independent `player/media/media-device.ts`: it reconciles the session's media
   projection onto `Audio` elements, reports loading through the adapter, and measures progress. Media progress is
-  included in every clock observation; while media loads or plays, sampling offers an observation opportunity every
-  100 ms. The begin of a Start or Continue waits for the browser's answer to any session-camera request
+  included in every clock observation; while a load report waits to be delivered, the Playroom offers an observation every
+  100 ms. `stage/askAgain.ts` says when a sound the network lost is asked for again. The begin of a Start or Continue waits for the browser's answer to any session-camera request
   (`player/media/session-camera.ts`; [`docs/SECURITY.md`](../../../docs/SECURITY.md) says when one is made), and a Start with script
   storage, which `main.ts` always gives, then reads the script's saved values again
   ([`DATA-AND-API.md`](../../../docs/DATA-AND-API.md#script-storage-in-the-browser)). The session's begin is sent after

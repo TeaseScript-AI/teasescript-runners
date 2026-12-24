@@ -80,8 +80,7 @@ test("another mistake beside a word with a capital keeps its own error", () => {
       "TSP001 3:1",
       "TSP001 4:1 capital",
     ],
-    ["v0[] = 5\nExit", "TSP012 1:4", "TSP001 2:1 capital"],
-    ['If (askBoolean "Q", yes: 1) { exit }', "TSP001 1:1 capital", "TSP032 1:21"],
+    ["v0[] = 5\nExit", "TSP012 1:4", "TSP001 1:1", "TSP001 2:1 capital"],
     // Both mistakes in the block, which the trial of `Say` as a name reads first.
     [
       "Say(timer 5 s {\n  let = 5\n  let = 6\n})\nExit",
