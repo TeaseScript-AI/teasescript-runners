@@ -2,7 +2,6 @@
 // the current checker and the form the new checker writes for it (#1195), with the forms' helpers.
 
 import type { CheckedDiagnostic } from "../../../src/type-inference/core/result.js";
-import { isLiteral, valueAgain } from "../../../src/type-inference/core/messages/words.js";
 import { VALUE_KINDS } from "../../../src/values/value-kinds.js";
 
 /** A diagnostic a rule found: a stop's own warning and marks (`budget`) name no fix and are never compared. */
@@ -117,8 +116,8 @@ export const checkForm = (
       : null;
   // (an askChoice whose buttons return more than one type: the variable declared with their union, V30 §19, #1352)
   return kept === null
-    ? `Keep the value in a new variable${keeps === null ? "" : ` declared with the type '${keeps}'`} and check that it ${words} first`
-    : `Keep the value in a new variable, as in 'let value${keeps === null ? "" : `: ${keeps}`} = ${subject}', ` +
+    ? `Keep '${subject}' in a new variable${keeps === null ? "" : ` declared with the type '${keeps}'`} and check that it ${words} first`
+    : `Keep '${subject}' in a new variable, as in 'let value${keeps === null ? "" : `: ${keeps}`} = ${subject}', ` +
         `and check it, as in 'if value ${test} { ${kept} }'`;
 };
 
@@ -291,7 +290,7 @@ export const PORTS: readonly Port[] = [
     to: (_, { subject, proved }) =>
       exact(
         proved && ownText(subject)
-          ? `To show ${isLiteral(subject) ? `'${subject}'` : valueAgain(subject)} as text, write '"\${${subject}}"'.`
+          ? `To show '${subject}' as text, write '"\${${subject}}"'.`
           : "To show the value as text, put it in a text.",
       ),
   },
@@ -314,16 +313,15 @@ export const PORTS: readonly Port[] = [
       const held = statement !== null && ownText(statement) ? statement : null;
       const kept =
         held !== null && held.split(subject).length === 2 ? held.replace(subject, "value") : null;
-      const named = /^\w+$/.test(subject);
       return exact(
         stablePath(subject)
           ? held === null
-            ? `Check ${named ? `the length of '${subject}'` : "its length"} first.`
-            : `Check ${named ? `'${subject}.length'` : "its length"} first, as in 'if ${subject}.length > 0 { ${held} }'.`
+            ? `Check the length of '${subject}' first.`
+            : `Check '${subject}.length' first, as in 'if ${subject}.length > 0 { ${held} }'.`
           : ownText(subject) && kept !== null
-            ? `Keep the value in a new variable, as in 'let value = ${subject}', and check its length, as ` +
+            ? `Keep '${subject}' in a new variable, as in 'let value = ${subject}', and check its length, as ` +
               `in 'if value.length > 0 { ${kept} }'.`
-            : `Keep the value in a new variable and check its length first.`,
+            : `Keep '${subject}' in a new variable and check its length first.`,
       );
     },
   },
@@ -567,7 +565,8 @@ export const PORTS: readonly Port[] = [
             ),
   },
   // #1241: '+' of a list and a value that is not one: a new list at the diagnosed site, the operation or the operand
-  // it names (`subject`), in words where its predicate does not hold; and an add for a `+=` alone (#8079)
+  // it names (`subject`), and an add only on a line of its own (it gives no list), each in words where
+  // its predicate does not hold
   {
     from: /^To add one element, use '.+', or write '.+' for a new list\.$/,
     to: (_, { subject, operands: [list = "", value = ""] }) =>
@@ -577,8 +576,8 @@ export const PORTS: readonly Port[] = [
             "To add one element, put the element in brackets for a new list)",
         ),
         code(
-          `(?:, or (?:add the element to '${escaped(list)}' itself with '${escaped(`${list}.add(${value})`)}'|` +
-            "call the add method) on a line of its own)?\\.",
+          `, or (?:add the element to '${escaped(list)}' itself with '${escaped(`${list}.add(${value})`)}'|` +
+            "call the add method) on a line of its own\\.",
         ),
       ),
   },

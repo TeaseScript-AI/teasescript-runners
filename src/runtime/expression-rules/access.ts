@@ -1,11 +1,7 @@
 import { fault, RuntimeFault } from "../errors.js";
-import { genderWithoutTermMessage } from "../../object-properties.js";
-import { GENDER_TERMS } from "../../speaker-terms.js";
 import type { SerializableRuntimeList } from "../../values/value-shapes.js";
 import { currentTemporalContext, type RuntimeSnapshot } from "../snapshot/state.js";
 import { playerProfileFieldValue } from "../host-data/player-profile.js";
-import { messageText } from "../values/text-length.js";
-import { quotedText } from "../values/value-text.js";
 import { type SourceSpan } from "./support.js";
 
 /**
@@ -32,16 +28,11 @@ export function playerProfileFieldOf(
   return value;
 }
 
-/** `TSR017`: a read of the property `name` that the speaker `identifier`, with its own `gender`, does not have. */
+/** `TSR017`: a read of the property `name` that the speaker `identifier` does not have. */
 export function noSpeakerProperty(
   identifier: string,
   name: string,
-  gender: unknown,
   span: SourceSpan,
 ): RuntimeFault {
-  const message =
-    typeof gender === "string" && GENDER_TERMS.has(name)
-      ? genderWithoutTermMessage(identifier, name, quotedText(messageText(gender)))
-      : `Speaker '${identifier}' has no property '${name}'.`;
-  return fault("TSR017", message, span);
+  return fault("TSR017", `Speaker '${identifier}' has no property '${name}'.`, span);
 }

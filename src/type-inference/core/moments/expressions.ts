@@ -255,8 +255,7 @@ export class Expressions {
     if (kinds === undefined) this.#operators.set(key, (kinds = this.#results(operator, sides)));
     if (joins && kinds !== 0 && (kinds & ~(LIST | SET)) === 0)
       return this.#together(kinds, operands[0]!, operands[1]!);
-    // (of kinds the operator does not take it gives nothing: the run fails there, or others come once more is known)
-    if (!any.includes(true)) return kinds === 0 ? values.nothing : values.of(kinds);
+    if (!any.includes(true)) return kinds === 0 ? values.unknown : values.of(kinds);
     // (of a number it does not say whether it is whole, but `1 / data` is a `number` whatever `data` is)
     const numeric = (kinds & (WHOLE | FRACTION)) !== 0 && (operator !== "/" || any[0]!);
     if (kindsIn(kinds).length === 1 && !numeric) return values.of(kinds);

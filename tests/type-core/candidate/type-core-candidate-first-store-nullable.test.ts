@@ -123,7 +123,7 @@ const MESSAGES: readonly Message[] = [
   [
     "a whole number or null into a written whole number",
     "function f(b) {\n  if b {\n    return 8\n  }\n}\nlet n: integer = f(true)",
-    `'f(true)' must be checked for null before it is used here: 'f' on line 6 can give null. Keep the value in a new variable and check that it is not null first, or give a fallback, as in 'f(true) otherwise 0'.`,
+    `'f(true)' must be checked for null before it is used here: 'f' on line 6 can give null. Keep 'f(true)' in a new variable and check that it is not null first, or give a fallback, as in 'f(true) otherwise 0'.`,
   ],
 ];
 

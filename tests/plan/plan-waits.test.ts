@@ -24,14 +24,16 @@ import {
 } from "../compiler-javascript/played.js";
 import { type Row, wrongRow } from "../compiler-javascript/waiting/played-rows.js";
 import type { OperationTrace, PlayStep } from "../helpers/expected-play/trace.js";
+import { generatedBuild, playStops } from "./generated-stops.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-/** A compiled project with its waits. */
+/** A compiled project with its waits, and its functions and blocks by name (a block by its creator's kind). */
 function analysed(files: Readonly<Record<string, string>>): {
   readonly plan: InstructionPlan;
   readonly waits: PlanWaits;
+  readonly marked: (name: string) => boolean;
 } {
   const compiled = compileProject(
     Object.entries(files).map(([path, source]) => ({ path, source })),
@@ -43,7 +45,15 @@ function analysed(files: Readonly<Record<string, string>>): {
   );
   const plan = compiled.plan!;
   const waits = planWaits(plan);
-  return { plan, waits };
+  return {
+    plan,
+    waits,
+    marked: (name) => {
+      const found = plan.functions.filter((definition) => definition.name === name);
+      assert.equal(found.length, 1, `one function named ${name}`);
+      return waits.functionMayWait(found[0]!.id);
+    },
+  };
 }
 
 const main = (source: string): Record<string, string> => ({ "main.tease": source });
@@ -56,7 +66,7 @@ function inFunction(plan: InstructionPlan, name: string, kind: Instruction["kind
   return found;
 }
 
-test("each instruction that can leave the session waiting waits; the others do not", () => {
+test("each instruction that can leave the session waiting marks its function; the others do not", () => {
   const cases: readonly (readonly [string, Instruction["kind"], boolean])[] = [
     ["wait 1 s", "wait", true],
     ['let name = askText "Your name?"', "interaction", true],
@@ -77,7 +87,11 @@ test("each instruction that can leave the session waiting waits; the others do n
     ["let beat = timer async hidden 1 s { }", "startTimer", false],
   ];
   for (const [statement, kind, waits] of cases) {
-    const { plan, waits: analysis } = analysed(main(`function f {\n  ${statement}\n}\nf()\nexit`));
+    const {
+      plan,
+      waits: analysis,
+      marked,
+    } = analysed(main(`function f {\n  ${statement}\n}\nf()\nexit`));
     const sites = inFunction(plan, "f", kind);
     assert.notEqual(sites.length, 0, `${statement} lowers to ${kind}`);
     assert.deepEqual(
@@ -85,11 +99,55 @@ test("each instruction that can leave the session waiting waits; the others do n
       sites.map(() => waits),
       statement,
     );
+    assert.equal(marked("f"), waits, statement);
   }
 });
 
+test("a call marks its caller exactly when what it calls may wait, through any depth and recursion", () => {
+  const { plan, waits, marked } = analysed(
+    main(
+      [
+        "function pause { wait 1 s }",
+        "function middle { pause() }",
+        "function outer { middle() }",
+        "function addUp(n: integer): integer { if n == 0 { return 0 }\n return n + addUp(n - 1) }",
+        "function ping(n: integer) { if n > 0 { pong(n - 1) } }",
+        "function pong(n: integer) { if n > 0 { ping(n - 1) } else { wait 1 s } }",
+        'function quiet { let total = addUp(3)\n say "${total}", instant }',
+        "outer()",
+        "quiet()",
+        "ping(2)",
+        "exit",
+      ].join("\n"),
+    ),
+  );
+  assert.deepEqual(
+    ["pause", "middle", "outer", "addUp", "ping", "pong", "quiet"].map((name) => [
+      name,
+      marked(name),
+    ]),
+    [
+      ["pause", true],
+      ["middle", true],
+      ["outer", true],
+      ["addUp", false],
+      ["ping", true],
+      ["pong", true],
+      ["quiet", false],
+    ],
+  );
+  assert.deepEqual(
+    inFunction(plan, "middle", "callFunction").map((index) => waits.mayWaitAt(index)),
+    [true],
+  );
+  assert.deepEqual(
+    inFunction(plan, "quiet", "callFunction").map((index) => waits.mayWaitAt(index)),
+    [false],
+  );
+});
+
 test("a file call marks its caller exactly when the called activation may wait, also through its gotos", () => {
-  const { plan, waits } = analysed({
+  const { plan, waits, marked } = analysed({
     "main.tease": [
       'function toWaiting { call "rooms/waits.tease" }',
       'function toQuiet { call "rooms/quiet.tease" }',
@@ -107,8 +165,6 @@ test("a file call marks its caller exactly when the called activation may wait, 
     // A goto in a function replaces the running activation, so the call stands below the wait it reaches.
     "rooms/passes.tease": 'function leave { goto "rooms/waits.tease" }\nleave()\nend',
   });
-  const marked = (name: string): boolean =>
-    waits.functionMayWait(plan.functions.find((definition) => definition.name === name)!.id);
   assert.deepEqual(
     ["toWaiting", "toQuiet", "toPassing", "toAny", "leave"].map((name) => [name, marked(name)]),
     [
@@ -120,12 +176,6 @@ test("a file call marks its caller exactly when the called activation may wait, 
       ["leave", false],
     ],
   );
-  assert.deepEqual(
-    ["toWaiting", "toQuiet"].map((name) =>
-      inFunction(plan, name, "transfer").map((index) => waits.mayWaitAt(index)),
-    ),
-    [[true], [false]],
-  );
   const file = (path: string): number =>
     plan.files.findIndex((candidate) => candidate.path === path);
   assert.deepEqual(
@@ -136,9 +186,128 @@ test("a file call marks its caller exactly when the called activation may wait, 
   );
 });
 
+test("a computed file call may reach every file", () => {
+  const { marked } = analysed({
+    "main.tease": [
+      'function toComputed { let next = script("rooms/quiet.tease")\n call (next) }',
+      "toComputed()",
+      "exit",
+    ].join("\n"),
+    "rooms/quiet.tease": 'say "Quiet.", instant\nend',
+    "rooms/waits.tease": "wait 1 s\nend",
+  });
+  assert.equal(marked("toComputed"), true);
+});
+
+test("a block's waits are its own, and a goto in a block reaching a waiting file marks every activation", () => {
+  const { plan, waits, marked } = analysed({
+    "main.tease": [
+      "function start { let beat = timer async hidden 1 s { wait 1 s } }",
+      'function quietStart { let beat = timer async hidden 1 s { say "Beat.", instant } }',
+      "start()",
+      "quietStart()",
+      'call "rooms/quiet.tease"',
+      "wait 2 s",
+      "exit",
+    ].join("\n"),
+    "rooms/quiet.tease": [
+      'let beat = timer async hidden 1 s { goto "rooms/waits.tease" }',
+      'say "Quiet.", instant',
+      "end",
+    ].join("\n"),
+    "rooms/waits.tease": "wait 1 s\nexit",
+  });
+  assert.deepEqual(
+    ["start", "quietStart"].map((name) => [name, marked(name)]),
+    [
+      ["start", false],
+      ["quietStart", false],
+    ],
+  );
+  const blocks = plan.functions.filter((definition) => definition.handler === "timer");
+  assert.deepEqual(
+    blocks.map((block) => waits.functionMayWait(block.id)),
+    [true, false, false],
+  );
+  const quiet = plan.files.findIndex((file) => file.path === "rooms/quiet.tease");
+  assert.equal(waits.fileMayWait(quiet), true);
+});
+
+test("an instruction that can make a block due while the script runs marks its function when that block may wait", () => {
+  const timerWaits = "let beat = timer async hidden 10 s { wait 1 s }";
+  const mediaWaits = 'let music = playAudio async "music.mp3" { finish { wait 1 s } }';
+  const cases: readonly (readonly [string, string, Instruction["kind"], boolean])[] = [
+    // An async timer whose round may be 0 starts its own block right after it.
+    [
+      "function f { let t = timer async hidden 0 s { wait 1 s } }\nf()",
+      "zero round",
+      "startTimer",
+      true,
+    ],
+    [
+      "function f(d) { let t = timer(duration: d, async: true) { wait 1 s } }\nf(2 s)",
+      "computed round",
+      "startTimer",
+      true,
+    ],
+    [
+      'function f { let t = timer async hidden 0 s { say "Beat.", instant } }\nf()',
+      "block that cannot wait",
+      "startTimer",
+      false,
+    ],
+    // A store into `remaining` or `position` may start any timer or media block.
+    [
+      `${timerWaits}\nfunction f(h) { h.remaining = 0 s }\nf(beat)`,
+      "remaining, timer block",
+      "assign",
+      true,
+    ],
+    [
+      `${mediaWaits}\nfunction f(h) { h.position = 10 s }\nf(music)`,
+      "position, media block",
+      "assign",
+      true,
+    ],
+    [
+      "let beat = timer async hidden 10 s { }\nfunction f(h) { h.remaining = 0 s }\nf(beat)",
+      "remaining, no block waits",
+      "assign",
+      false,
+    ],
+    // `pause()` or `resume()` may start any timer or media block: a timer with nothing remaining ends its round, and a
+    // media handle first commits the playback already reached, which can make its `finish` block due.
+    [`${timerWaits}\nfunction f(h) { h.pause() }\nf(beat)`, "pause, timer block", "evaluate", true],
+    [
+      `${mediaWaits}\nfunction f(h) { h.resume() }\nf(music)`,
+      "resume, only a media block",
+      "evaluate",
+      true,
+    ],
+    [
+      'let music = playAudio async "music.mp3" { finish { say "done", instant } }\nfunction f(h) { h.resume() }\nf(music)',
+      "resume, only a media block that cannot wait",
+      "evaluate",
+      false,
+    ],
+  ];
+  for (const [source, name, kind, expected] of cases) {
+    const { plan, waits, marked } = analysed(main(`${source}\nwait 2 s\nexit`));
+    const sites = inFunction(plan, "f", kind);
+    assert.notEqual(sites.length, 0, name);
+    assert.deepEqual(
+      sites.map((index) => waits.mayWaitAt(index)),
+      sites.map(() => expected),
+      name,
+    );
+    assert.equal(marked("f"), expected, name);
+  }
+});
+
 // The plays below run on generated code as they are, restored and forked at every stop, and give their stated lines
 // (`wrongRow`): a site left unable to start a block that says or waits starts it at the next wait, which moves its
-// lines.
+// lines; a transfer's mark is held by its analysis assertion alone. No play reads a function's, file's or file call's
+// mark, so each source is played again and its chain read at every stop (`playStops`): each live part is marked.
 
 const WAYS = ["-", "RF", "A"] as const;
 
@@ -165,9 +334,33 @@ const stackIn = (
       .join(" ")}`,
 });
 
-/** `row` played on generated code in each way gives its lines. */
+/**
+ * Each function and block frame at every stop of a play of `files` restored at every stop is marked, and so is each file
+ * call a called file's root stands above, with that file.
+ */
+async function liveMarked(files: Readonly<Record<string, string>>): Promise<void> {
+  const { plan, build } = await generatedBuild(files);
+  const waits = planWaits(plan);
+  playStops(plan, build, ({ frames }) => {
+    frames.forEach((frame, level) => {
+      const at = `${JSON.stringify(files)}: ${JSON.stringify(frame.region)} at ${frame.place}`;
+      if (frame.region.kind === "function")
+        assert.ok(waits.functionMayWait(frame.region.functionId), at);
+      const above = frames[level + 1]?.region;
+      if (frame.above === "root" && above?.kind === "root")
+        assert.deepEqual(
+          [waits.mayWaitAt(frame.place / 2), waits.fileMayWait(above.file)],
+          [true, true],
+          at,
+        );
+    });
+  });
+}
+
+/** `row` played on generated code in each way gives its lines, and each part live at its stops is marked. */
 async function playsAsStated(row: Omit<Row, "ways">): Promise<void> {
   assert.equal(await wrongRow({ ...row, ways: WAYS }), null);
+  await liveMarked(typeof row.files === "string" ? main(row.files) : row.files);
 }
 
 /** b's round, 1 s from 1 s, ends with the main path's 2 s wait, the older action, which settles first (TIME-AND-MEDIA). */
@@ -184,9 +377,9 @@ const TIED: readonly Expected[] = [
 ];
 const TIED_BLOCK = timerBlock("{ wait 1 s }");
 
-test("a block made due in a call's arguments waits above the function the call enters", async () => {
+test("a block made due in a call's arguments marks the function the call enters, where the block waits", async () => {
   // At 2 s the main path's delay ends first; then b's round is due, and h.pause() ends it while quiet's arguments are
-  // evaluated, so the block starts after quiet's frame is pushed, before quiet runs anything (#2769).
+  // evaluated, so the block starts after quiet's frame is pushed, before quiet runs anything (final review, #2769).
   const files = main(
     [
       tied,
@@ -197,6 +390,9 @@ test("a block made due in a call's arguments waits above the function the call e
       "exit",
     ].join("\n"),
   );
+  const { marked } = analysed(files);
+  assert.equal(marked("quiet"), true);
+  assert.equal(marked("f"), true);
   // quiet stands below the block's wait although it ran nothing.
   await playsAsStated({
     files,
@@ -213,8 +409,9 @@ test("a block made due in a call's arguments waits above the function the call e
   });
 });
 
-test("a block made due in a file call's destination waits above the file the call enters", async () => {
-  // The destination is evaluated, then the called file's frame is pushed, then the block starts above it (#2769).
+test("a block made due in a file call's destination marks the activation the call enters, where the block waits", async () => {
+  // The destination is evaluated, then the called file's frame is pushed, then the block starts above it (runtime
+  // review, #2769).
   const call = 'call (target.pause() otherwise script("quiet.tease"))';
   const files = {
     "main.tease": [
@@ -230,6 +427,11 @@ test("a block made due in a file call's destination waits above the file the cal
     ].join("\n"),
     "quiet.tease": 'say "quiet", instant\nend',
   };
+  const { plan, waits } = analysed(files);
+  const quiet = plan.files.findIndex((file) => file.path === "quiet.tease");
+  // The entered file and the call site are each marked: the destination starts the block above both.
+  const transfer = plan.instructions.findIndex((instruction) => instruction.kind === "transfer");
+  assert.deepEqual([waits.fileMayWait(quiet), waits.mayWaitAt(transfer)], [true, true]);
   await playsAsStated({
     files,
     lines: [
@@ -250,7 +452,7 @@ test("a block made due in a file call's destination waits above the file the cal
   });
 });
 
-test("a computed file call whose destination starts a block enters each file below the block's wait", async () => {
+test("a computed file call whose destination may start a block marks every activation it may enter", async () => {
   const project = (destination: string) => ({
     // No literal spells a room's path or name; `still` lies outside the caller's folder and before it in file order.
     "main.tease": ['go("rooms/qui" + "et.tease")', 'go("annex/sti" + "ll.tease")', "exit"].join(
@@ -270,9 +472,24 @@ test("a computed file call whose destination starts a block enters each file bel
     ].join("\n"),
     "annex/still.tease": 'say "Still.", instant\nend',
   });
+  const roomsOf = (plan: InstructionPlan): number[] =>
+    ["rooms/quiet.tease", "annex/still.tease"].map((path) =>
+      plan.files.findIndex((file) => file.path === path),
+    );
+  const plain = analysed(project("script(path)"));
+  assert.deepEqual(
+    roomsOf(plain.plan).map((room) => plain.waits.fileMayWait(room)),
+    [false, false],
+  );
   // Pausing the timer due as the wait ends starts its block above the activation the call enters.
   const destination = "script(target.pause() otherwise path)";
   const files = project(destination);
+  const { plan, waits } = analysed(files);
+  const transfer = plan.instructions.findIndex((instruction) => instruction.kind === "transfer");
+  assert.deepEqual(
+    [...roomsOf(plan).map((room) => waits.fileMayWait(room)), waits.mayWaitAt(transfer)],
+    [true, true, true],
+  );
   // The play enters both rooms with the block's wait above them.
   const room = (call: string, from: number, said: string): Expected[] => [
     hiddenTimer(100_000),
@@ -343,7 +560,7 @@ const CHOSEN: readonly string[] = [
 /** A say's reading time, `say "2"`'s: 1,500 ms and the larger of 300 ms a word and 30 ms a character. */
 const READING_MS = 1800;
 
-test("functions, blocks and file calls that wait in each other play as stated, restored and forked at every stop", async () => {
+test("at every wait of a played session, each live function, block and file call is marked", async () => {
   // The beat's round and pause(1)'s wait both end at 2 s; the round, the older action, first (`docs/runtime/TIME-AND-MEDIA.md`:
   // by scene time, phase and action ID). Its block interrupts the wait, which stands still meanwhile, and waits in a
   // second `pause` above the first.
@@ -406,13 +623,24 @@ test("functions, blocks and file calls that wait in each other play as stated, r
       closing(),
     ],
   });
-  // A file call stands below a goto's destination, which waits too.
+  // A file call stands below a goto's destination, which waits too: the call and both files are marked.
   const call = 'call "rooms/hall.tease"';
   const files = {
     "main.tease": `function visit { ${call} }\nrepeat 2 { visit() }\nexit`,
     "rooms/hall.tease": 'wait 1 s\nfunction onward { goto "rooms/side.tease" }\nonward()\nend',
     "rooms/side.tease": 'say "Which?", instant\nlet choice = askChoice "left", "right"\nend',
   };
+  const { plan, waits } = analysed(files);
+  const transfer = plan.instructions.findIndex((instruction) => instruction.kind === "transfer");
+  assert.deepEqual(
+    [
+      ...["rooms/hall.tease", "rooms/side.tease"].map((path) =>
+        waits.fileMayWait(plan.files.findIndex((file) => file.path === path)),
+      ),
+      waits.mayWaitAt(transfer),
+    ],
+    [true, true, true],
+  );
   const visited = stack(["visit", "visit()"], [null, call, "file"]);
   await playsAsStated({
     files,
@@ -751,6 +979,11 @@ test("a block due by the time a wait catches up is due at the wait", async () =>
       ],
     ],
   ] as const) {
+    const { plan, waits } = analysed(files);
+    assert.equal(
+      waits.fileMayWait(plan.files.findIndex((file) => file.path === "next.tease")),
+      true,
+    );
     await playsAsStated({ files, lines: [...lines, exit("exit", "next.tease")] });
   }
   // The handle read from a list or a dict is the first `b`; the second's round ends as the main path's wait catches up,
@@ -876,14 +1109,14 @@ test("a list with more elements than a call takes arguments is walked", () => {
       value: { ...instruction.value, elements: elements.fill(instruction.value.elements[0]!) },
     };
   });
-  const only = inFunction(plain, "f", "declareBinding")[0]!;
   assert.equal(
-    planWaits({ ...plain, instructions: widened }).mayStartBlockWithoutWaitingAt(only),
+    planWaits({ ...plain, instructions: widened }).functionMayWait(plain.functions[0]!.id),
     false,
   );
+  const f = plan.functions.find((definition) => definition.name === "f")!.id;
   // The walk takes the last element first, so the handle call stands at each end.
   const end = elements.length - 1;
-  for (const [place, element, mayStart] of [
+  for (const [place, element, mayWait] of [
     [end, pause!, true],
     [0, pause!, true],
     [end, zero!, false],
@@ -894,7 +1127,11 @@ test("a list with more elements than a call takes arguments is walked", () => {
       index === at ? { ...binding, value: { ...list, elements } } : instruction,
     );
     const wide = planWaits({ ...plan, instructions });
-    assert.equal(wide.mayStartBlockWithoutWaitingAt(at), mayStart, `${element.kind} at ${place}`);
+    assert.deepEqual(
+      [wide.mayStartBlockWithoutWaitingAt(at), wide.functionMayWait(f)],
+      [mayWait, mayWait],
+      `${element.kind} at ${place}`,
+    );
   }
 });
 

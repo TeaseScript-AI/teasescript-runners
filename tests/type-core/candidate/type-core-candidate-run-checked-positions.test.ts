@@ -9,9 +9,8 @@ import {
 import { RUN_CHECKED_VALUES } from "../../../src/type-inference/core/slice-builtins.js";
 import { calendarDuration, wholeDuration } from "../../../src/duration.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
-import { restoreGeneratedSession } from "../../../src/runtime/chain/session.js";
 import { type SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
-import { emittedBuild, firstStop, saidTexts } from "../../helpers/type-core/emitted-build.js";
+import { firstStop, saidTexts } from "../../helpers/type-core/emitted-build.js";
 import { candidate, insideSlice } from "../../helpers/type-core/type-core-candidate-setup.js";
 
 // Decision 81499 on #5869: each position the route plans past with TSV078 (`runCheckedPosition`) has a witness here,
@@ -23,7 +22,6 @@ const UNSETTLED = "[hostValue][0]";
 
 /** The positions that do not admit `UNSETTLED` and so keep the warning of a value the compiler cannot check yet. */
 const HELD_OPEN: ReadonlySet<string> = new Set([
-  "callExpression askImage.mime",
   "callExpression askImage.types",
   "callExpression takePhoto.tags",
   "interactionExpression askBooleans.cancel",
@@ -50,7 +48,7 @@ interface Witness {
    * The warning at `UNSETTLED`, of the kind `kindAt` gives: TSV078 where not given,
    * or the core's own warning there standing in for it.
    */
-  readonly warning?: "TSV042" | "TSV043";
+  readonly warning?: "TSV042";
   /** The gate the warning records. */
   readonly gate: string;
   /** Where a run's fault stands: the text it starts at. */
@@ -98,20 +96,6 @@ function numeric(call: string, domain: string, runs: Witness["runs"], valid = "9
 }
 
 const ANGLE = (degrees: number): SerializableRuntimeValue => ({ kind: "angle", degrees });
-
-/** An argument of a call whose result's kind its arguments decide: its row took any unknown before the lift. */
-function kinded(call: string, runs: Witness["runs"]): Witness {
-  return { ...numeric(call, "a number", runs), outside: "true" };
-}
-
-/** A media position's runs (V30 §22): a non-negative exact duration plays, any other value stops the run. */
-const POSITIONS: Witness["runs"] = [
-  [wholeDuration(2), []],
-  [wholeDuration(-1), "TSR050"],
-  [2, "TSR050"],
-  [calendarDuration({ months: 0, days: 1, milliseconds: 0 }), "TSR065"],
-  [null, "TSR050"],
-];
 
 /** A button's runs (V30 §20): text, or an object whose `text:` is text, opens the form; any other stops the run. */
 const BUTTON_RUNS: Witness["runs"] = [
@@ -319,50 +303,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
   ),
   // (#5691, decision 106085 point 5: a built-in's argument its own check refuses as the call runs)
-  // (V30 §13 "Numeric functions": the number of decimals, a whole number of at least 0; its whole-number use warns)
-  "callExpression round.decimals": {
-    ...numeric(
-      "round(2.345, decimals: _)",
-      "a whole number of at least 0; otherwise TSR039",
-      [
-        [2, ["2.35"]],
-        [1.5, "TSR039"],
-        [-1, "TSR039"],
-      ],
-      "2",
-    ),
-    warning: "TSV043",
-    written: "integer",
-  },
-  "callExpression mod.value": kinded("mod(_, 3)", [[7, ["1"]]]),
-  "callExpression mod.divisor": kinded("mod(7, _)", [[3, ["1"]]]),
-  "callExpression clamp.value": kinded("clamp(_, 0, 5)", [[9, ["5"]]]),
-  "callExpression clamp.min": kinded("clamp(1, _, 9)", [[2, ["2"]]]),
-  "callExpression clamp.max": kinded("clamp(9, 0, _)", [[5, ["5"]]]),
-  // (V30 §6: a range; one of no whole number has none to draw)
-  "callExpression randomInteger.range": {
-    domain: "a range",
-    source: `say "\${randomInteger(${UNSETTLED})}"\nexit\n`,
-    valid: "(2..=2)",
-    outside: "2",
-    gate: ARGUMENT,
-    faultAt: "randomInteger(",
-    written: "range",
-    runs: [
-      [{ kind: "range", start: 2, end: 2, inclusive: true }, ["2"]],
-      [{ kind: "range", start: 2, end: 2, inclusive: false }, "TSR041"],
-      [2, "TSR040"],
-      [null, "TSR040"],
-    ],
-  },
-  // (the message shows the stars that unescaped text would lose as markup)
-  "callExpression escapeMarkup.text": textArgument("escapeMarkup", "*a*", "*a*"),
-  "callExpression toBase64.text": textArgument("toBase64", "Ann", "QW5u"),
-  "callExpression hashText.text": textArgument(
-    "hashText",
-    "corner",
-    "45d227c4b297a0ba4ce42738ad3d448e19628a5ecfd509ea861b24a23009d08e",
-  ),
   // (V30 §29: `script(...)` takes the file's path as text; the reference it gives is a value, shown here)
   "callExpression script.path": {
     domain: "a text, the path of a file",
@@ -424,25 +364,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       [null, "TSR052"],
     ],
   },
-  // (V30 §20: `mime:` a list of image types, and each `allow…:` true or false, checked before the request opens)
-  "callExpression askImage.mime": {
-    domain: "a list of image types such as `image/png`",
-    source: `let image = askImage(mime: ${UNSETTLED})\nexit\n`,
-    valid: '["image/png"]',
-    outside: "[1]",
-    gate: ARGUMENT,
-    faultAt: "askImage(",
-    opens: true,
-    runs: [
-      [{ kind: "list", items: ["image/png"] }, []],
-      [{ kind: "list", items: ["png"] }, "TSR052"],
-      ["image/png", "TSR052"],
-      [null, "TSR052"],
-    ],
-  },
-  "callExpression askImage.allowCamera": imageSwitch("allowCamera"),
-  "callExpression askImage.allowFile": imageSwitch("allowFile"),
-  "callExpression askImage.allowSkip": imageSwitch("allowSkip"),
   // (V30 §13 "Encryption": `password:` text, or `true` for the lock dialog; with both other openers `false`, any other
   // value fails as the lock starts)
   "callExpression encryptText.password": {
@@ -543,7 +464,10 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   // `null` included, stops the run, TSR059)
   "callExpression min.value": minMax("min", [[1, ["1"]]]),
   "callExpression max.value": minMax("max", [[5, ["5"]]]),
-  "callExpression abs.value": kinded("abs(_)", [[-2.5, ["2.5"]]]),
+  "callExpression abs.value": {
+    ...numeric("abs(_)", "a number", [[-2.5, ["2.5"]]]),
+    outside: "true",
+  },
   // (V30 §35: a number before a unit; V30 §13 "Exponentials, logarithms, and angles": a number before `deg` or `rad`.
   // The check tests for a number, so `null` stands for every other kind)
   "unitExpression amount": unitAmount("s", "this unit expression", [
@@ -563,18 +487,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "timerStatement duration": length("timer (_)", false),
   // (a timer that gives its handle checks its length as it starts, and the script goes on without waiting)
   "timerExpression amount": length("let t = timer async (_) ms", true, false),
-  "timerExpression display": {
-    domain: '"visible", "mystery" or "hidden"',
-    source: `let t = timer(duration: 5 ms, async: true, display: ${UNSETTLED})\nsay "after"\nexit\n`,
-    valid: '"hidden"',
-    gate: INSTRUCTION,
-    faultAt: UNSETTLED,
-    runs: [
-      ["mystery", ["after"]],
-      ["mystery ", "TSR050"],
-      [null, "TSR050"],
-    ],
-  },
   "timerExpression duration": length("let t = timer(duration: _, async: true)", false, false),
   // (V30 §20 "Prefilled answers", "Multiple boolean choices", "Forms": a prefill the input accepts opens it with that
   // answer; `null` opens it empty, as blank text does at `askText`, `askNumber`, `askInteger` and an integer field,
@@ -892,29 +804,13 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     saysBeforeFault: ["v"],
   },
   "deleteStatement key": storageKey("delete (_)"),
-  "loadExpression key": storageKey("let x = load((_), default: 0)"),
   // (V30 §37, ADR 0018: a say's pacing is an exact duration, not negative; an evaluated "instant" is text, #5741)
   "sayStatement pacing": pacing('say "a", _'),
   "sayExpression pacing": pacing('let m = say("a", _)'),
-  ...messageOptions("sayStatement", 'say _ "a", instant', "a"),
-  ...messageOptions("sayExpression", 'let m = say _ ("a", instant)', "a"),
-  ...messageOptions("interactionExpression", 'let r = askText _ "Q?"', "Q?"),
-  ...messageOptions("callExpression", 'let r = askImage _ ("Q?")', "Q?", ARGUMENT),
   // (V30 §29: a computed target is a script reference of the project's file; a successful `call`, which needs a second
   // file, runs in #5691's family)
   "gotoStatement target": transfer("goto"),
   "callFileStatement target": transfer("call"),
-  // (V30 §22: `repeat:` true, false or a duration above 0; `endAt:` and a cue's position a non-negative exact duration)
-  ...plays("repeat", ", repeat: _)", "true", [
-    [true, []],
-    [false, []],
-    [wholeDuration(2), []],
-    [3, "TSR050"],
-    [null, "TSR050"],
-  ]),
-  ...plays("endAt", ", endAt: _)", "2 ms", POSITIONS),
-  ...plays("at", ') {\n  at (_) {\n    say "cue"\n  }\n}', "2 ms", POSITIONS),
-  ...plays("beforeEnd", ') {\n  beforeEnd (_) {\n    say "cue"\n  }\n}', "2 ms", POSITIONS),
   // (V30 §22: `startAt` a non-negative exact duration, `volume` a number from 0 through 1, each checked before it plays)
   "playMediaStatement startAt": media('playAudio(file: "a.mp3", async: true, startAt: _)', "2 ms", [
     [wholeDuration(2), []],
@@ -996,22 +892,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       [null, "TSR050"],
     ],
   },
-  // (V30 §33: a web address, `http` or `https`)
-  "openUrlStatement url": {
-    domain: "a web address, as text",
-    source: `openUrl(${UNSETTLED})\nexit\n`,
-    valid: '"https://example.com"',
-    outside: "2",
-    gate: INSTRUCTION,
-    faultAt: "openUrl",
-    opens: true,
-    runs: [
-      ["https://example.com", []],
-      ["example", "TSR050"],
-      [3, "TSR050"],
-      [null, "TSR050"],
-    ],
-  },
   // (V30 §33: `alwaysButton:` is true or false)
   "openUrlStatement alwaysButton": {
     domain: "true or false",
@@ -1030,42 +910,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
   },
 };
-
-/** `name` of a text: what it `gives` of `text`, and a stop at every other kind. */
-function textArgument(name: string, text: string, gives: string): Witness {
-  return {
-    domain: "text",
-    source: `say "\${${name}(${UNSETTLED})}"\nexit\n`,
-    valid: '"a"',
-    outside: "3",
-    gate: ARGUMENT,
-    faultAt: `${name}(`,
-    runs: [
-      [text, [gives]],
-      [3, "TSV043"],
-      [null, "TSV043"],
-    ],
-  };
-}
-
-/** An `askImage` option that takes true or false: either opens the request, any other value stops the run. */
-function imageSwitch(option: string): Witness {
-  return {
-    domain: "true or false",
-    source: `let image = askImage(${option}: ${UNSETTLED})\nexit\n`,
-    valid: "true",
-    outside: '"yes"',
-    gate: ARGUMENT,
-    faultAt: "askImage(",
-    opens: true,
-    runs: [
-      [true, []],
-      [false, []],
-      ["yes", "TSR052"],
-      [null, "TSR052"],
-    ],
-  };
-}
 
 /**
  * A say's pacing, `use` with `_` at it: an exact nonnegative duration says the text and waits it out; any other value
@@ -1088,33 +932,6 @@ function pacing(use: string): Witness {
       [calendarDuration({ months: 0, days: 1, milliseconds: 0 }), "TSR065"],
     ],
   };
-}
-
-/** The options of a mode a message takes that stop the run at a wrong value (V30 §37), `use` with `_` at the mode. */
-function messageOptions(
-  row: string,
-  use: string,
-  shown: string,
-  gate = INSTRUCTION,
-): Readonly<Record<string, Witness>> {
-  const option = (name: string, mode: string, valid: string, wrong: Witness["runs"]) => [
-    `${row} presentation.${name}`,
-    {
-      domain: "text the option takes, or none where `null` keeps its default",
-      source: `${use.replace("_", `${mode}(${name}: ${UNSETTLED})`)}\nexit\n`,
-      valid: JSON.stringify(valid),
-      outside: "2",
-      gate,
-      faultAt: /say|ask\w+/.exec(use)![0],
-      ...(use.includes("ask") ? { opens: true as const } : {}),
-      runs: [[valid, [shown]], [null, [shown]], [2, "TSR050"], ...wrong],
-    } satisfies Witness,
-  ];
-  return Object.fromEntries([
-    option("position", "prose", "center", [["middle", "TSR050"]]),
-    option("align", "prose", "left", [["middle", "TSR050"]]),
-    option("font", "bubble", "Georgia", []),
-  ]);
 }
 
 /**
@@ -1151,20 +968,6 @@ function media(use: string, valid: string, runs: Witness["runs"]): Witness {
     faultAt: UNSETTLED,
     opens: true,
     runs,
-  };
-}
-
-/** `media`'s witness of a play's `position` in the statement and in the value, `rest` the play after its `async:`. */
-function plays(
-  position: string,
-  rest: string,
-  valid: string,
-  runs: Witness["runs"],
-): Record<string, Witness> {
-  const play = `playAudio(file: "a.mp3", async: true${rest}`;
-  return {
-    [`playMediaStatement ${position}`]: media(play, valid, runs),
-    [`playMediaExpression ${position}`]: media(`let m = ${play}`, valid, runs),
   };
 }
 
@@ -1478,7 +1281,7 @@ test("a kind only an untyped parameter's other calls bring lifts with the warnin
   // (the call gives `whenMissing`, so its default `null` is the answer over all calls alone: only a position whose run
   // stops a `null` tells the rule. Where a whole number alone is taken the marked item keeps the base's refusal, which
   // #6008 leaves open for `null`)
-  const WHOLE_ONLY = new Set(["callExpression pow.exponent", "callExpression round.decimals"]);
+  const WHOLE_ONLY = new Set(["callExpression pow.exponent"]);
   for (const [name, witness] of Object.entries(WITNESSES)) {
     if (witness.unparenthesized || !stopsNull(witness) || WHOLE_ONLY.has(name)) continue;
     const operand = `pick(${UNSETTLED}, ${witness.valid})`;
@@ -1505,7 +1308,6 @@ function stopsNull(witness: Witness): boolean {
 function writtenType(witness: Witness): string {
   if (witness.written !== undefined) return witness.written;
   if (witness.valid.startsWith('"')) return "string";
-  if (witness.valid === "true") return "boolean";
   if (witness.valid.endsWith(" deg")) return "angle";
   return witness.valid.endsWith(" ms") ? "duration" : "number";
 }
@@ -1678,31 +1480,6 @@ test("a script that replaces a null and then waits plays, and a null a call brin
   assert.equal(played(cleared!.plan!, null).failure, `TSR050@${source.lastIndexOf("rest")}`);
 });
 
-test("a cue's position that a timer or a button changed after its test stops the run, live and restored (V30 §13, §22)", () => {
-  for (const cue of ["at", "beforeEnd"])
-    for (const undo of ["timer async hidden 1 s", 'showPermanentButton "Change"']) {
-      const source = `let o = { at: hostValue.first }\n${undo} { o.at = hostValue.last }\nif o.at is duration {\n  wait 2 s\n  playAudio(file: "a.mp3", async: true) {\n    ${cue} o.at { say "cue" }\n  }\n}\nexit\n`;
-      const plan = insideSlice(() => candidate(source))!.plan!;
-      const hostValue = { kind: "list" as const, items: [wholeDuration(2000), 5] };
-      const live = firstStop(plan, { globals: { hostValue } }).session;
-      const restored = restoreGeneratedSession(emittedBuild(plan), live.exportSave());
-      for (const session of [live, restored]) {
-        for (const { buttonId } of session.permanentButtonProjection())
-          session.pressPermanentButton(buttonId);
-        session.run();
-        session.observeTime(1999, []);
-        session.run();
-        const ended = [...session.observeTime(2000, []).events, ...session.run().events];
-        const failure = ended.find((event) => event.kind === "runtimeFailure");
-        assert.equal(
-          failure?.kind === "runtimeFailure" && `${failure.code}@${failure.span.start.offset}`,
-          `TSR050@${source.lastIndexOf("o.at")}`,
-          source,
-        );
-      }
-    }
-});
-
 test("pow's exponent beside a base the compiler sees is negative takes a whole number alone (V30 §12)", () => {
   const source = (fallback: string) =>
     `let base = -8\nsay "\${pow(base, ([hostValue][0] otherwise ${fallback}))}"\nexit\n`;
@@ -1711,18 +1488,6 @@ test("pow's exponent beside a base the compiler sees is negative takes a whole n
     null,
   );
   assert.notEqual(insideSlice(() => candidate(source("2")))?.plan ?? null, null);
-});
-
-test("round's decimals: takes a whole number alone, with one warning, and toBase64's warning advises no default: (V30 §12, §13)", () => {
-  const calls = (second: string) =>
-    `function show(n) {\n  say round(2.345, decimals: n)\n}\nshow(1)\nshow(${second})\nexit\n`;
-  assert.equal(answerAt(calls("1.5"), "n"), "refused");
-  assert.notEqual(insideSlice(() => candidate(calls("2")))?.plan ?? null, null);
-  const encoded = 'function show(v) {\n  say toBase64(v)\n}\nshow("a")\nshow("b")\nexit\n';
-  assert.deepEqual(
-    insideSlice(() => candidate(encoded))?.diagnostics.map((d) => d.message),
-    ["The compiler cannot check the type of 'v' here yet; it is checked when the script runs."],
-  );
 });
 
 test("the checker's own warning at a lifted operand stands in for TSV078, and both checks run (ruling 81629)", () => {
@@ -1739,17 +1504,14 @@ test("the checker's own warning at a lifted operand stands in for TSV078, and bo
     const result = insideSlice(() => candidate(source));
     assert.notEqual(result?.plan ?? null, null, name);
     const at = source.indexOf(OPERAND);
-    // (the one that records the gate first)
     assert.deepEqual(
-      result!.diagnostics
-        .flatMap((d) =>
-          d.code === witness.elsewhere
-            ? []
-            : [
-                `${d.code}@${d.span.start.offset}:${d.span.end.offset} ${d.runCheck?.kind}: ${d.runCheck?.gate}`,
-              ],
-        )
-        .sort((a, b) => Number(a.includes("undefined")) - Number(b.includes("undefined"))),
+      result!.diagnostics.flatMap((d) =>
+        d.code === witness.elsewhere
+          ? []
+          : [
+              `${d.code}@${d.span.start.offset}:${d.span.end.offset} ${d.runCheck?.kind}: ${d.runCheck?.gate}`,
+            ],
+      ),
       [
         `${witness.warning ?? "TSV043"}@${at}:${at + OPERAND.length} ${kindAt(name)}: ${witness.gate}`,
         // (the read's own warning beside the one that records the gate)
@@ -1885,51 +1647,3 @@ function storedFile(call: "fileToBase64" | "hashFile"): Witness {
     ],
   };
 }
-
-/** Scripts whose range end or load key may be `null`: the script, the operand warned at, and the warning's code. */
-const NULL_WARNINGS: readonly (readonly [string, string, "TSV010" | "TSV043"])[] = [
-  ['let n: integer? = load("n", default: null)\nwait (1..=n) ms\nexit\n', "n", "TSV010"],
-  ['let k: string? = load("k", default: null)\nsay load(k, default: 1)\nexit\n', "k", "TSV043"],
-  // (a value nobody knows, with a default of its own)
-  ['let id = 3\nlet n = load("n${id}", default: null)\nwait (n..=9) ms\nexit\n', "n", "TSV010"],
-  ["let n: integer? = null\nwait (1..=n) ms\nexit\n", "n", "TSV010"],
-  // (no cause is named: nothing changes the constant in the loop)
-  [
-    'const k: string? = load("k", default: null)\nrepeat 2 { say load(k, default: 1) }\nexit\n',
-    "k",
-    "TSV043",
-  ],
-];
-
-test("a possible null at a range's end or as a load's key warns with what the place needs and what a null used there does, and the run stops there (V30 §6, §13, §25, #8302)", () => {
-  for (const [source, at, code] of NULL_WARNINGS) {
-    const { plan, diagnostics } = candidate(source);
-    const needs =
-      code === "TSV010"
-        ? "A range needs a number at each end. If the Tease tries to make the range with null"
-        : "A load needs text (string) for its key. If the Tease tries to load with null as the key";
-    assert.deepEqual(
-      diagnostics.map((d) => [
-        d.severity,
-        d.code,
-        source.slice(d.span.start.offset, d.span.end.offset),
-        d.message,
-      ]),
-      [["warning", code, at, `'${at}' may be null here. ${needs}, it stops with an error.`]],
-      source,
-    );
-    const { session } = firstStop(plan!);
-    assert.equal(session.view().failure?.code, code === "TSV010" ? "TSR027" : "TSR054", source);
-  }
-});
-
-test("a range a for or randomInteger goes through keeps its own one answer (V30 §6, #8302)", () => {
-  for (const use of ["for i in 1..=n { say i }", "say randomInteger((1..=n))"])
-    assert.deepEqual(
-      candidate(`let n: integer? = load("n", default: null)\n${use}\nexit\n`).diagnostics.map(
-        (d) => [d.severity, d.code],
-      ),
-      [["error", "TSV010"]],
-      use,
-    );
-});

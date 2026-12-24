@@ -53,7 +53,7 @@ test("operations on numeric arguments must fit the receiving place", () => {
   assert.deepEqual(mismatches(inFunction("let y: string = x / 4", "say y")), [
     [
       "TSV041",
-      "'y' is declared as text (string), so it cannot take a number. To show the value as text, write '\"${x / 4}\"'.",
+      "'y' is declared as text (string), so it cannot take a number. To show 'x / 4' as text, write '\"${x / 4}\"'.",
       "x / 4",
     ],
   ]);
@@ -78,7 +78,7 @@ test("operations on numeric arguments must fit the receiving place", () => {
     );
   assert.equal(
     mismatches(inFunction("let y: string = (x / 4) + 1", "say y"))[0]?.[1] ?? "",
-    "'y' is declared as text (string), so it cannot take a number. To show the value as text, write '\"${(x / 4) + 1}\"'.",
+    "'y' is declared as text (string), so it cannot take a number. To show '(x / 4) + 1' as text, write '\"${(x / 4) + 1}\"'.",
   );
   assert.equal(
     mismatches(inFunction("let y: boolean = x / 4", "say y"))[0]?.[1] ?? "",
@@ -287,7 +287,7 @@ test("a numeric sum cannot initialize text or join a text operand", () => {
   assert.deepEqual(mismatches(inFunction("let y: string = (x / 4) + z", "say y")), [
     [
       "TSV041",
-      "'y' is declared as text (string), so it cannot take a number. To show the value as text, write '\"${(x / 4) + z}\"'.",
+      "'y' is declared as text (string), so it cannot take a number. To show '(x / 4) + z' as text, write '\"${(x / 4) + z}\"'.",
       "(x / 4) + z",
     ],
   ]);

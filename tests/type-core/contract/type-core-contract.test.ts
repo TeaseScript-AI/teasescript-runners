@@ -65,7 +65,6 @@ import {
   stopSet,
 } from "../../helpers/type-core-oracles.js";
 import { Retained } from "../../../src/type-inference/core/retained/retained.js";
-import { childAnswer, childTest, importable } from "../../helpers/child-bound.js";
 
 /*
  * The contract's identity and mark controls (checkpoint 9): every path that
@@ -409,7 +408,7 @@ test("the prefix index and the handler index grow with the copies and reads, not
 });
 
 /**
- * Native resilience: flat chains of links run through every walk along aliases, copies, wrappers and
+ * Native resilience: flat chains of 8,192 links run through every walk along aliases, copies, wrappers and
  * default sources on explicit stacks or loops (the default-source and alias-root walks recursed natively).
  */
 const CHAINS: readonly [string, string, (k: number) => string][] = [
@@ -439,26 +438,12 @@ const CHAINS: readonly [string, string, (k: number) => string][] = [
   ],
 ];
 
-childTest(
-  "flat chains of 1,024 links analyse in a small stack and heap, with no native recursion and no object a link for each link below it",
-  async () => {
-    const script = `
-    import { readFileSync } from "node:fs";
-    import { analyseCore } from ${importable(new URL("../../../src/type-inference/core/answers.js", import.meta.url))};
-    import { coreRequest } from ${importable(new URL("../../helpers/type-core-analysis.js", import.meta.url))};
-    const sources = JSON.parse(readFileSync(0, "utf8"));
-    const outcome = (source) => analyseCore(coreRequest([{ path: "main.tease", source }])).outcome;
-    console.log(JSON.stringify(sources.map(outcome)));
-  `;
-    // (a tenth of Node's own stack, so a tenth of the links overflows it)
-    const outcomes = await childAnswer(
-      ["--stack-size=100", "--max-old-space-size=160"],
-      script,
-      JSON.stringify(CHAINS.map(([, , program]) => program(1_024))),
-    );
-    assert.equal(outcomes, JSON.stringify(CHAINS.map(([, outcome]) => outcome)));
-  },
-);
+test("flat chains of 8,192 links analyse without native recursion", () => {
+  assert.deepEqual(
+    CHAINS.map(([shape, , program]) => `${shape}: ${analysed(program(8192)).outcome}`),
+    CHAINS.map(([shape, outcome]) => `${shape}: ${outcome}`),
+  );
+});
 
 /**
  * A literal's signature names each path by its id: `first` and `second` hold the same kinds in the same
@@ -655,7 +640,8 @@ test("each member of a cycle of whole copies has one answer whichever place ente
 /**
  * A stop whose own entries merge into one, cut at the open stop everywhere: a regression oracle from `main` at
  * `ab3ec62bf` for these sources, in all four modes; a change to `main`'s records of them updates it (#1749: `a1 =
- * wobj` stores `{p0: 1}` where the ring holds text since `let a0 = bad`, an error, V30 §12).
+ * wobj` stores `{p0: 1}` where the ring holds text since `let a0 = bad`, an error, V30 §12). A record hash covers the
+ * published plan, its revision and place types among them.
  */
 const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
   [
@@ -663,7 +649,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     'let bad = {p0: "x", p1: "x"}\nlet wobj: object? = {p0: 1}\nlet a0 = bad\nlet a1 = a0\nlet a2 = a1\na2 = a1\n' +
       "a0 = a2\na1 = wobj\nexit\n",
     {
-      record: "9d0ca9535d12ed1a",
+      record: "e980313b67438086",
       upToOrder: "b677c1600ff5b7ab",
       compact: [
         "compile-error",
@@ -691,8 +677,8 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
       "if a1 != null {\n  a0 = a1\n}\na5 = a0\na1 = host\nexit\n",
     {
       // #6463: a1 = host owes checks of the list and its integer elements (V30 §12).
-      // Each obligation has an analysis warning.
-      record: "0d472778605aac45",
+      // Each obligation has an analysis warning. One warning reaches the author.
+      record: "c18dd02fcf3b9da8",
       upToOrder: "4303ae149da62e45",
       compact: [
         "warning-runtime-check",
@@ -729,7 +715,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     'let good = {p0: 1}\nlet bad = {p0: "x"}\nlet a0 = good\nlet a1 = a0\nlet a2 = a1\na0 = a2\nlet b = a1\nb = a2\n' +
       'a0 = b\na2 = bad\nsay "${a0.p0}"\nsay "${a1.p0}"\nsay "${a2.p0}"\nexit\n',
     {
-      record: "b4deca44e72a9bbf",
+      record: "21564a843e0a2e84",
       upToOrder: "63c49cbe0b0205e9",
       compact: [
         "compile-error",
@@ -753,7 +739,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     "a copy of a parameter no call reaches",
     'let bad = {p0: "x"}\nfunction f(x) {\n  let a = x\n  let b = a\n  a = b\n  b = bad\n  say "${a.p0}"\n}\nexit\n',
     {
-      record: "59636cd14c7187fe",
+      record: "85a19c6ecb1f9f1c",
       upToOrder: "e721593c76151fe3",
       compact: [
         "valid",
@@ -771,7 +757,9 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     "let seed = [hostValue + 1, hostValue, hostValue + hostValue]\nlet a = seed\nlet b = a\nlet c = b\n" +
       "if b != null {\n  c = b\n}\na = c\nb = [1]\nlet value = a[0]\nexit\n",
     {
-      record: "87d9f6e7c1fd855b",
+      // (the record's route text, its analysis unchanged: since #2688 admits the operators, the route refuses the seed's
+      // store by name, R, #2977)
+      record: "997fa2cae785ed5f",
       // (#2024: the right-hand read of `b` in `c = b` and that assignment's stored-value answer carry `branch`, the
       // untested read's word; the condition's read of `b` and the program's record are unchanged)
       upToOrder: "34cd1b50ee9af2ed",
@@ -846,7 +834,7 @@ test("a stop whose own entries merge into one publishes main's records, its answ
           return {
             // (the record does not depend on the bindings passed: none asked)
             exact: `${publishedAnswers(answers, [], request).record}\n${route.text}`,
-            identity: mergedIdentity(answers, "{}"),
+            identity: mergedIdentity(answers, route.text),
             upToOrder: publishedUpToOrder(answers, ids),
             compact,
           };

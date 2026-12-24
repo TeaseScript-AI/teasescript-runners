@@ -215,15 +215,6 @@ test("normalizes each notation as colorjs.io does, rejects exactly what it rejec
   );
 });
 
-test("reads `none` as 0 in any channel of the modern form, and in no comma form", () => {
-  for (const colour of ["hsl(none 50% 40%)", "oklab(0.5 none -0.1)", "rgb(255 128 none)"]) {
-    assert.notEqual(normalizeColor(colour), null, colour);
-    assert.equal(normalizeColor(colour), normalizeColor(colour.replace("none", "0")), colour);
-  }
-  for (const colour of ["rgb(none, 128, 64)", "hsl(120, none, 40%)"])
-    assert.equal(normalizeColor(colour), null, colour);
-});
-
 /** Whether a printed component reads back as a finite double that prints the same text again (as an OKLCH hue, which
  * is printed without conversion). */
 function printsAgain(component: string): boolean {

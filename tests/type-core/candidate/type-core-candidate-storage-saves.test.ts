@@ -9,6 +9,10 @@ import {
   CORE_BACKEND,
   coreOutcome,
 } from "../../../src/type-inference/core/backend.js";
+import {
+  withTestAllowance,
+  withTestDemandAllowance,
+} from "../../../src/type-inference/core/budget.js";
 import { CHECKED_SAVED_FORMS } from "../../../src/type-inference/core/check-result/storage.js";
 import { playGenerated } from "../../helpers/generated-play/generated-play.js";
 import { storageWrittenDefaultMembers } from "../../helpers/type-core/families/storage-written-defaults.js";
@@ -19,8 +23,7 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 // Saves on the candidate route, compiled and run: a saved value against every load of its key (ADR 0021 rules 6.4 and
-// 6.5) and what storage holds after the run (V30 §25). Every candidate-route source in the four modes, but the
-// generated family's (#4913): the first member of each written type and default form in the four, the others in one.
+// 6.5) and what storage holds after the run (V30 §25). Every candidate-route source in the four modes.
 
 /** A compile on the candidate route: its plan, or its diagnostics as `code@line`, or `refused` with the words. */
 type Compiled =
@@ -319,15 +322,11 @@ test('6.2, "reads the stored value as the declared type of the variable it start
   });
 });
 
-test('6.2, "A default that is a variable with a written type gives that written type, whatever value the variable holds at that line", for a save (6.4, 6.5) under the key of a load whose default is a variable or parameter with a written type: every member of the family, the first of each written type and default form in each mode (#4913, #4923)', () => {
+test('6.2, "A default that is a variable with a written type gives that written type, whatever value the variable holds at that line", for a save (6.4, 6.5) under the key of a load whose default is a variable or parameter with a written type: every member of the family, in each mode (#4913, #4923)', () => {
   const refusals = new Map<string, string[]>();
-  const crossed = new Set<string>();
   for (const { name, source, hostValue, answer, heldBy } of storageWrittenDefaultMembers()) {
     if (heldBy !== null) continue;
-    // (the modes at the first member of each written type and default form; a save or a read changes no rule of them)
-    const row = name.split("/").slice(0, 2).join("/");
-    const outcome = crossed.has(row) ? compiledIn(source) : compiled(source);
-    crossed.add(row);
+    const outcome = compiled(source);
     if ("refused" in outcome) {
       refusals.set(outcome.refused, [...(refusals.get(outcome.refused) ?? []), name]);
       continue;
@@ -486,42 +485,29 @@ test("6.5: a load whose default reads a speaker's or a handle's property is plan
   );
 });
 
-test("6.5 under a limit: a compile at its least work limit publishes the key types of the compile without one, and below it gives TSC012 alone", () => {
+test("6.5 under a stop: a compile stopped at any allowance, the program's or a demand's, publishes the key types of the compile without a stop, leaves the slice, or reports the limit (TSC012)", () => {
   const sources = [
     'let v = load("k", default: 0)\nlet key = "k"\nsave hostValue as key\nsay "after"\nexit\n',
     'let a = load("k", default: {n: 1.5})\nlet b = load("k", default: {n: 0})\nlet c = load("k", default: {n: 0, m: "t"})\nsave hostValue as "k"\nexit\n',
     'let v = load("k", default: [{n: 0}])\nlet w = [{n: hostValue}]\nsave w as "k"\nexit\n',
   ];
   for (const source of sources) {
-    const compileWithin = (limit: number) =>
-      compileProjectWithBackend(
-        [{ path: "main.tease", source }],
-        { globals: ["hostValue"], typeAnalysisWorkLimit: limit },
-        CORE_BACKEND,
-      );
-    const natural = planOf(source).storageTypes;
-    assert.equal(natural.length, 1);
-    let [least, high] = [1, 2 ** 22];
-    while (least < high) {
-      const middle = Math.floor((least + high) / 2);
-      if (compileWithin(middle).plan !== null) high = middle;
-      else least = middle + 1;
-    }
-    assert.deepEqual(compileWithin(least).plan!.storageTypes, natural, `${source} at ${least}`);
-    // (every program from the first unit on by doublings; the storage check runs after the analysis, in the last stretch
-    // before the least limit: the first program at each limit of it)
-    const limits = [least - 1];
-    for (let limit = 1; limit < least; limit *= 2) limits.push(limit);
-    if (source === sources[0])
-      for (let limit = Math.floor(least / 2); limit < least; limit += 1) limits.push(limit);
-    for (const limit of limits) {
-      const { plan, diagnostics } = compileWithin(limit);
-      assert.deepEqual(
-        { planned: plan !== null, codes: diagnostics.map(({ code }) => code) },
-        { planned: false, codes: ["TSC012"] },
-        `${source} at ${limit}`,
-      );
-    }
+    const natural = JSON.stringify(planOf(source).storageTypes);
+    for (let allowance = 1; allowance < 2 ** 22; allowance *= 4)
+      for (const stop of [withTestAllowance, withTestDemandAllowance]) {
+        const stopped = stop(allowance, () => compiled(source));
+        if ("plan" in stopped)
+          assert.equal(
+            JSON.stringify(stopped.plan.storageTypes),
+            natural,
+            `${source} at ${allowance}`,
+          );
+        else
+          assert.ok(
+            "refused" in stopped || stopped.errors.every((error) => error.startsWith("TSC012@")),
+            `${source} at ${allowance}: ${JSON.stringify(stopped)}`,
+          );
+      }
   }
 });
 

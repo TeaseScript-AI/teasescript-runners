@@ -46,12 +46,6 @@ test("a publication is its parts joined, byte for byte as the whole was written 
       });
       assert.equal(publication(files, mode, GLOBALS), whole);
     }
-    // (the route's text is its plan without the version alone, #8593)
-    const { plan, text } = publishedRoute(files, GLOBALS);
-    assert.ok(typeof plan === "object" && plan !== null);
-    const { version, ...rest } = plan;
-    assert.equal(typeof version, "number");
-    assert.deepEqual(JSON.parse(text).plan, JSON.parse(JSON.stringify(rest)));
     // (the runner's form: each part's hash, the same texts)
     const parts = publicationParts(files, MODES[0]!, GLOBALS);
     assert.ok(parts !== null);

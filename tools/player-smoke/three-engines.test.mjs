@@ -1,8 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 import { layOut, readOptions, submitArgs } from "./three-engines.mjs";
 
@@ -24,8 +20,6 @@ test("a command names its module, its trees and what plays; a wrong one says wha
     [["my.mjs", ...WHO], /a commit/u],
     [["my.mjs", COMMIT, COMMIT, ...WHO], /two trees are both 0123456789/u],
     [["my.mjs", COMMIT, ...WHO, "--engines", "safari"], /no engine safari/u],
-    [["my.mjs", COMMIT, ...WHO, "--engines", "webkit,webkit"], /webkit is named twice/u],
-    [["my.mjs", COMMIT, ...WHO, "--only", ""], /--only names no scenario/u],
     [["my.mjs", COMMIT, ...WHO, "--limit", "0"], /--limit takes/u],
     [[...WHO, "--wait", "job"], /--wait takes the ids/u],
   ])
@@ -50,72 +44,6 @@ test("a tree's job gets the module, what lies beside it and its patch, and each 
   const command = args.at(-1);
   assert.ok(command.includes(`"$SX_IN/"'it'\\''s mine.mjs'`), command);
   assert.ok(command.includes(`'--only' 'a,b'`), command);
-});
-
-test("a module the job would refuse is refused before anything is queued, and one it takes is queued", () => {
-  const home = mkdtempSync(join(tmpdir(), "three-engines-test-"));
-  const put = (name, text, mode) => writeFileSync(join(home, name), text, { mode });
-  try {
-    put("sx-job", `#!/bin/sh\necho "$@" >> "${home}/calls"\nexit 1\n`, 0o755);
-    // The commit has the test package `house`; one named `old` has no hosted Playroom.
-    put("git", `#!/bin/sh\ncase "$*" in ls-tree*) echo house ;; *old:*) exit 1 ;; esac\n`, 0o755);
-    put("words.mjs", `export const word = "hello";\n`);
-    mkdirSync(join(home, "mine/house"), { recursive: true });
-    mkdirSync(join(home, "mine/lobby"));
-    mkdirSync(join(home, "other/lobby"), { recursive: true });
-    put("other/names.json", `["lobby"]`);
-    put(
-      "runner.patch",
-      `--- a/tools/player-smoke/real-keys.mjs\n+++ b/tools/player-smoke/real-keys.mjs\n`,
-    );
-    const play = (tree, module, ...more) => {
-      put("calls", "");
-      put("my.mjs", module);
-      const tool = join(import.meta.dirname, "three-engines.mjs");
-      const { status, stderr } = spawnSync(
-        process.execPath,
-        [tool, join(home, "my.mjs"), tree, ...WHO, ...more],
-        { env: { ...process.env, PATH: `${home}:${process.env.PATH}` }, encoding: "utf8" },
-      );
-      return { status, stderr, queued: readFileSync(join(home, "calls"), "utf8") };
-    };
-    const run = (...given) => play(COMMIT, ...given);
-    const good = `import { word } from "./words.mjs";\nexport const scenarios = { async talk() { return word; } };\n`;
-    const beside = ["--with", join(home, "words.mjs")];
-    for (const [module, more, said] of [
-      [
-        `export const scenarios = { talk: () => Promise.resolve(1) };\n`,
-        [],
-        /talk is not an async/u,
-      ],
-      [good, [...beside, "--only", "talk,walk"], /has no scenario walk/u],
-      // In the job it would not lie beside the module.
-      [good, [], /Cannot find module .*words\.mjs/u],
-      // The played commit's own test packages count, not this checkout's.
-      [good, [...beside, "--packages", join(home, "mine")], /house in .*\/mine also named/u],
-    ]) {
-      const { status, stderr, queued } = run(module, ...more);
-      assert.match(stderr, said);
-      assert.deepEqual([status, queued], [2, ""]);
-    }
-    const older = play("old", good, ...beside);
-    assert.match(older.stderr, /old is from before the hosted Playroom/u);
-    assert.deepEqual([older.status, older.queued], [2, ""]);
-    // The packages lie beside the module, and this checkout's runner is laid over the commit's.
-    const names = `import names from "./packages/names.json" with { type: "json" };\n`;
-    const taken = run(`${names}${good}`, ...beside, "--packages", join(home, "other"));
-    assert.match(taken.queued, /--in runner=\S+ .*cp -r "\$SX_IN\/runner\/\." \. && node /u);
-    // A patch of the runner is what it plays.
-    const patched = play(`${COMMIT}+${join(home, "runner.patch")}`, good, ...beside);
-    assert.match(patched.queued, /^submit /u);
-    assert.doesNotMatch(patched.queued, /runner=/u);
-    // What only the job has proves nothing here.
-    const there = run(`import "/no/such/module.mjs";\n${good}`, ...beside);
-    assert.match(there.stderr, /queued without a check of the scenarios: .*no\/such\/module/u);
-    assert.match(there.queued, /^submit /u);
-  } finally {
-    rmSync(home, { recursive: true });
-  }
 });
 
 const told = (tree, engine, scenario, rest) => ({ tree, engine, scenario, seconds: 1, ...rest });

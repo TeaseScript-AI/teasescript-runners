@@ -234,9 +234,8 @@ completes, the media and a blocking wait settle `stopped`, and its handle keeps 
 can run, the report is `executionPending` without changing anything, and the Playroom runs the engine and retries. A
 second `loaded` report, a report for settled media, and a second failure are `ignored`; unissued IDs are
 `unknownMedia`, and malformed input is `invalidReport`. The runtime defines no load timeout; a Playroom that gives up
-before loading reports `failed`, and one that cannot play a loaded media from its position, or to its end, reports the
-playback failure (Playroom projection, below). This Playroom gives up a sound the script waits for when it
-[does not play on for ten seconds](../ui/playroom-ui/STAGE-MEDIA-AND-TIMERS.md#stage-and-media-presentation).
+before loading reports `failed`, and one that cannot play a loaded media from its position reports the playback failure
+(Playroom projection, below).
 
 **Progress observations.** Playback progress enters only through validated observations:
 `observeTime(plan, snapshot, nowMs, [{ mediaId, segment, progressMs }])`, where `progressMs` is the active playback

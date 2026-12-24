@@ -36,29 +36,6 @@ export function rangeBoundRule(
   return `${start === null || end === null ? "A range" : `'${start}${inclusive ? "..=" : ".."}${end}'`} needs a number ${label === null ? `as its ${bound}` : `for '${label}'`}`;
 }
 
-const TWO_DOTS = "as in '1..3', which ends before 3, or '1..=3', which includes 3.";
-
-/**
- * What three dots are, where `end`, right after a range's two dots, starts with the `.3` of `1...3` (V30 §3), and how to
- * write a range; `null` for another end.
- */
-export function threeDotsFix(end: string): string | null {
-  if (!/^\.\d/.test(end)) return null;
-  const value = Number(end);
-  return `Three dots are read as the two dots of a range and a decimal point${Number.isNaN(value) ? "" : `, so this range ends at ${value}`}. Write two dots, ${TWO_DOTS}`;
-}
-
-/** The same, where a range's end is a number such as `.3` and nothing tells whether it is right after the two dots. */
-export const MAYBE_THREE_DOTS_FIX = `If you wrote three dots, the third is read as a decimal point: write two, ${TWO_DOTS}`;
-
-/** The range from `low` to `high`, each as written, as code: `.5` as `0.5` and `2.` as `2.0`, which give no third dot. */
-export function rangeCode(low: string, high: string, inclusive: boolean): string {
-  const [start, end] = [low, high].map((bound) =>
-    bound.replace(/^(-?)(?=\.)/, (sign) => `${sign}0`).replace(/\.$/, ".0"),
-  );
-  return `${start}${inclusive ? "..=" : ".."}${end}`;
-}
-
 /** How many whole numbers a range of whole numbers holds. */
 export function rangeLength(range: RangeBounds): number {
   return Math.max(0, range.end - range.start + (range.inclusive ? 1 : 0));
@@ -66,15 +43,10 @@ export function rangeLength(range: RangeBounds): number {
 
 /**
  * `subject` counts whole numbers, but `shown` says what it got, such as "this range is 1.5..=3" (runtime error
- * `TSR045`). `why` explains it, from a space, and `fix` says what to do.
+ * `TSR045`). `why` explains it, from a space.
  */
-export function wholeRangeMessage(
-  subject: string,
-  shown: string,
-  why = "",
-  fix = "Round the bounds with the floor, round or ceil function first.",
-): string {
-  return `${subject} needs a range of whole numbers, but ${shown}.${why} ${fix}`;
+export function wholeRangeMessage(subject: string, shown: string, why = ""): string {
+  return `${subject} needs a range of whole numbers, but ${shown}.${why} Round the bounds with the floor, round or ceil function first.`;
 }
 
 /** Why `subject` cannot draw from a range of whole numbers that holds none, or `null` (runtime error `TSR041`). */

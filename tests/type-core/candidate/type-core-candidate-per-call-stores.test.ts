@@ -600,11 +600,6 @@ test("a store or a call the script can wait before gets its check, not an error,
       7,
       error(7),
     ],
-    [
-      'function same(v) { return v }\nfunction put(x, y) {\n    let v = x\n    wait 1 ms\n    v = same(y)\n}\nput(1, 2)\nput("p", 3)\n',
-      8,
-      error(8),
-    ],
     // (after a list no error stood that could be kept, so the script plays, #7978)
     [
       'function put(x, y) {\n    if y is integer {\n        let tags = ["one"]\n        wait 1 ms\n        x[0] = y\n    }\n}\nput([1], 2)\nput(["p"], 3)\n',
@@ -764,24 +759,6 @@ test("outside data into a function's own variable is checked where the store sta
     `global score = 0\n${PUT}put("p", "q")\nlet n: number = 2\nif n is number { put(n, h) }\nexit`,
   );
   assert.ok(!number.codes.includes(`${DiagnosticSeverity.Warning} TSV041 4`));
-});
-
-test("outside data stored through a helper that hands back its argument plays, with the check of the place's written type", async () => {
-  const put = (place: string, stored: string) =>
-    shared(
-      `global score = 0\nfunction same(v) { return v }\nfunction put(x, y) {\n    let ${place} = x\n    v = ${stored}\n    say v, instant\n}\nput(1, 2)\nput(3, h)\nexit`,
-    );
-  const plays = [4, 0, [...says("2", "4"), closing()]] as const;
-  const compiled = put("v", "same(y)");
-  const grouped = put("v", "(same((y)))");
-  for (const { codes } of [compiled, grouped])
-    assert.deepEqual(codes, [`${DiagnosticSeverity.Warning} TSV078 9`]);
-  assert.ok(grouped.plan !== null);
-  assert.deepEqual(await wrongRuns(compiled, [plays]), []);
-  const written = put("v: integer", "same(y)");
-  assert.deepEqual(written.codes, [`${DiagnosticSeverity.Warning} TSV041 5`]);
-  const stop = [fault("TSR058", "store", "v = «same(y)»"), stack(["put", "put(3, h)"])];
-  assert.deepEqual(await wrongRuns(written, [plays, ["red", 0, [...says("2"), ...stop]]]), []);
 });
 
 test("the check takes a number where another writer's parameter can hold one, and null only where a road stores it", async () => {

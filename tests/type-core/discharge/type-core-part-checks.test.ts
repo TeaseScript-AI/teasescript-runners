@@ -17,6 +17,7 @@ import type { GeneratedEvent } from "../../../src/runtime/chain/session.js";
 import { everyStopResumed, unstartedResumed } from "../../helpers/type-core/emitted-build.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
+import { partProblems } from "../../helpers/type-core-oracles.js";
 
 /*
  * A typed part below a variable that holds host data (#1224): the analysis owes the part's check at each store that
@@ -299,8 +300,45 @@ test("a function's load typed by its default owes no part check where its result
   assert.deepEqual(ran(plan(source), { hostInit: false }), { said: ["2"], failure: null });
 });
 
-test("a part check stands at its own file's store where two files have a store at one offset (#1682)", () => {
-  // (#1690: offsets are each file's own, so the two stores below share one)
+test("the invariant's projection walks nested unions, so a part stricter than the whole check is no covered one (#1682)", () => {
+  // (a valid plan pair, not a compiled one, #1690: a whole check whose nested union holds an open object
+  // accepts `{p: "bad"}`, a part `.p: integer` alone rejects it)
+  const source = 'let copy = hostValue\nsay "REACHED"\nexit\n';
+  const variant = (edit: (store: Record<string, unknown>) => void): InstructionPlan => {
+    const copy: EditablePlan = JSON.parse(JSON.stringify(plan(source)));
+    const store = copy.instructions.find(
+      (instruction) => instruction["kind"] === "declareBinding",
+    )!;
+    edit(store);
+    // (read back as a plan, which validation checks below)
+    const edited: InstructionPlan = JSON.parse(JSON.stringify(copy));
+    assert.deepEqual(validateInstructionPlan(edited).errors, []);
+    return edited;
+  };
+  const whole = variant((store) => {
+    store["typeCheck"] = {
+      type: {
+        kind: "union",
+        members: [
+          { kind: "union", members: [{ kind: "object", properties: [] }, { kind: "null" }] },
+          { kind: "object", properties: [{ name: "p", type: { kind: "integer" } }] },
+        ],
+      },
+      place: "'copy'",
+    };
+  });
+  const part = variant((store) => {
+    store["partChecks"] = [
+      { path: [{ property: "p" }], type: { kind: "integer" }, place: "'copy.p'" },
+    ];
+  });
+  const { problems, covered } = partProblems(whole, part);
+  assert.equal(problems.length, 1, problems.join("; "));
+  assert.deepEqual(covered, []);
+});
+
+test("a store is known by its file and offset: a part changed in one of two files with a store at one offset is caught (#1682)", () => {
+  // (#1690: offsets are each file's own, so the two replacements below share one)
   const typed =
     'let seed: integer = 7\nlet copy = hostInit\ncopy.open = seed\ncopy = hostValue\nsay "REACHED"\nexit\n';
   const untyped =
@@ -334,6 +372,21 @@ test("a part check stands at its own file's store where two files have a store a
   const at = typed.indexOf("copy = hostValue");
   assert.ok(parts(natural).includes(`main.tease:assign@${at} .open {"kind":"integer"}`));
   assert.ok(!parts(natural).some((part) => part.startsWith("other.tease:")));
+  // the harmful variant: the first file's part made stricter; the second file's store at the same offset has none
+  const copy: EditablePlan = JSON.parse(JSON.stringify(natural));
+  const store = copy.instructions.findIndex(
+    (instruction, index) =>
+      instruction["kind"] === "assign" &&
+      Array.isArray(instruction["partChecks"]) &&
+      natural.files[planFileOf(natural, index)]!.path === "main.tease",
+  );
+  assert.ok(store >= 0);
+  copy.instructions[store]!["partChecks"] = [
+    { path: [{ property: "open" }], type: { kind: "string" }, place: "'copy.open'" },
+  ];
+  const harmful: InstructionPlan = JSON.parse(JSON.stringify(copy));
+  assert.deepEqual(validateInstructionPlan(harmful).errors, []);
+  assert.equal(partProblems(natural, harmful).problems.length, 1);
 });
 
 test("plan validation refuses part checks of another shape and a plan of an older revision (#1224)", () => {

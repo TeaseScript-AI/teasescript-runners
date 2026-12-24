@@ -1,9 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  MediaDevice,
-  type MediaDeviceElement,
-  type MediaDeviceHost,
-} from "../../../../player/media/media-device.js";
+import { MediaDevice, type MediaDeviceElement } from "../../../../player/media/media-device.js";
 import {
   advancePlayerRuntimeTime,
   observePlayerRuntimeTime,
@@ -173,25 +169,14 @@ export function assertPasses(media: ReturnType<typeof playerRuntimeMedia>["media
   }
 }
 
-/** What a device asks its host about waits and the network, for a test without them: a file that failed is missing. */
-export const NO_WAITS = {
-  awaited: () => false,
-  hasFile: async () => false,
-  askingAgain: () => ({ later: () => {}, stop: () => {} }),
-} satisfies Partial<MediaDeviceHost>;
-
 /**
  * The same loop the Playroom host runs, on a session of `source`'s generated build: reconcile after each session change,
- * observe with sampled progress. `held` is the build the harness started with; `hasFile`, what the host says of a file
- * that failed.
+ * observe with sampled progress. `held` is the build the harness started with.
  */
 export async function harness(
   source: string,
   resolve: (path: string) => string | null = (path) => `asset:${path}`,
-  {
-    reuse = false,
-    hasFile = false,
-  }: { readonly reuse?: boolean; readonly hasFile?: boolean | null } = {},
+  { reuse = false }: { readonly reuse?: boolean } = {},
 ) {
   const elements: FakeElement[] = [];
   const released: FakeElement[] = [];
@@ -201,14 +186,12 @@ export async function harness(
   /** The phase of each load report, in order (`MediaDeviceHost.reportLoad`). */
   const phases: Array<"load" | "playback"> = [];
   let blocked = false;
-  /** The device's deadlines that run, each until it expired or was cancelled. */
+  /** The device's deadlines that run, each until it expired or was cancelled, a range end's measurement or not. */
   const deadlines = new Set<{
     readonly ms: number;
     readonly expired: () => void;
-    readonly purpose: "position" | "passEnd" | "second" | "rest";
+    readonly passEnd: boolean;
   }>();
-  /** What the device asks again once `askAgain` runs it, as after the Playroom's own waits. */
-  const asks = new Set<() => void>();
   // A report made while the device samples goes on after the observation that sampled, as the Playroom's load queue
   // delivers it (`MediaLoadQueue`).
   let sampling = false;
@@ -242,41 +225,17 @@ export async function harness(
     },
     requestObservation: () => void observationRequests++,
     blockedChanged: (value) => (blocked = value),
-    awaited: (mediaId) =>
-      [session.state.foregroundAction, session.state.suspendedAction].some(
-        (action) => action?.kind === "mediaPlayback" && action.mediaId === mediaId,
-      ),
-    hasFile: async () => hasFile,
-    askingAgain: (ask) => ({ later: () => void asks.add(ask), stop: () => void asks.delete(ask) }),
     startDeadline: (ms, expired) => {
-      // The purpose is the method that starts it: a range's end is measured in `#armPassEnd`, seconds are counted in
-      // `#nextSecond`, and a sound given up rests in `#rest`.
-      const from = new Error().stack ?? "";
+      // The purpose is the method that starts it: the device measures a range's end in `#armPassEnd`.
       const deadline = {
         ms,
         expired,
-        purpose: from.includes("#armPassEnd")
-          ? "passEnd"
-          : from.includes("#rest")
-            ? "rest"
-            : from.includes("#nextSecond")
-              ? "second"
-              : "position",
-      } as const;
+        passEnd: new Error().stack?.includes("#armPassEnd") === true,
+      };
       deadlines.add(deadline);
       return () => deadlines.delete(deadline);
     },
   });
-  const lengths = (purpose: "position" | "passEnd") =>
-    [...deadlines].flatMap((deadline) => (deadline.purpose === purpose ? [deadline.ms] : []));
-  /** Lets the deadlines that run now expire; one they start meanwhile runs on. */
-  function expire(second: boolean) {
-    for (const deadline of Array.from(deadlines)) {
-      if ((deadline.purpose === "second") !== second || !deadlines.has(deadline)) continue;
-      deadlines.delete(deadline);
-      deadline.expired();
-    }
-  }
   function publish(next: PlayerRuntimeSession) {
     session = next;
     device.reconcile(media());
@@ -305,20 +264,16 @@ export async function harness(
       return observationRequests;
     },
     /** The lengths of the positioning deadlines that run; the device's measurements at a range's end are `passEnds`. */
-    deadlines: () => lengths("position"),
+    deadlines: () => [...deadlines].flatMap((deadline) => (deadline.passEnd ? [] : [deadline.ms])),
     /** The lengths of the device's measurements at a range's end that run. */
-    passEnds: () => lengths("passEnd"),
-    /** Lets every deadline that runs now expire, but for the seconds the device counts (`seconds`). */
-    expireDeadlines: () => expire(false),
-    /** Lets the device count `count` seconds in which nothing else happens. */
-    seconds(count: number) {
-      for (let second = 0; second < count; second++) expire(true);
-    },
-    /** Asks again now for whatever waits to be asked for. */
-    askAgain() {
-      for (const ask of Array.from(asks)) {
-        asks.delete(ask);
-        ask();
+    passEnds: () => [...deadlines].flatMap((deadline) => (deadline.passEnd ? [deadline.ms] : [])),
+    /** Lets every deadline that runs now expire; one they start meanwhile runs on. */
+    expireDeadlines() {
+      const started = Array.from(deadlines);
+      for (const deadline of started) {
+        if (!deadlines.has(deadline)) continue;
+        deadlines.delete(deadline);
+        deadline.expired();
       }
     },
     start() {

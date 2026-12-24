@@ -1,7 +1,6 @@
 import type { Expression } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
 import { expressionLabel } from "../../../operation-check-support.js";
-import { WHEN_REACHED } from "./words.js";
 
 /**
  * What the run checks at a gate the route plans past (#5691, `TSV078`): a value's type, that a receiver has a member,
@@ -43,12 +42,12 @@ export function runCheckedWarning(run: RunCheck): string {
     case "type":
       return `The compiler cannot check the type of ${name} here yet; it is checked when the script runs.`;
     case "outside": {
-      const named = unwrap(run.value).kind === "identifier";
-      const fix = named
-        ? "Check its type first."
-        : `Keep the value in a new variable${WHEN_REACHED} and check its type first.`;
+      const fix =
+        unwrap(run.value).kind === "identifier"
+          ? "Check its type first."
+          : `Keep ${name} in a new variable and check its type first.`;
       const may = label === null ? "This value may be" : `${name} may be a value`;
-      return `${may} of another type here. If it is, the Tease stops with an error at this line. ${fix} ${named ? name : "The value"} comes from outside the script, so its type is known only when the script runs.`;
+      return `${may} of another type here. If it is, the Tease stops with an error at this line. ${fix} ${label === null ? "It" : name} comes from outside the script, so its type is known only when the script runs.`;
     }
     case "member":
       return `The compiler cannot check here yet that ${name} has '${run.member}'; it is checked when the script runs.`;

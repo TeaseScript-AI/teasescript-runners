@@ -456,7 +456,7 @@ test("a widened call's warning names the parameter another call's fraction widen
     );
     assert.ok(
       diagnostics[0]!.message.endsWith(
-        `${name === "'n'" ? "'n' gets its value from" : "The value comes from"} a parameter of a function called from more than one place.`,
+        `${name} gets its value from a parameter of a function called from more than one place.`,
       ),
       diagnostics[0]!.message,
     );

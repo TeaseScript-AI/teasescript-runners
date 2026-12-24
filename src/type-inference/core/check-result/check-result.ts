@@ -58,12 +58,10 @@ import { writtenTypeErrors } from "../written.js";
 import {
   type CheckedDiagnostic,
   type CoreResult,
-  ofWrittenRange,
   outcomeOf,
   readChecksItself,
   type StaticDiagnostic,
   type StaticErrorRule,
-  type StaticRule,
   type CoreDiagnostic,
 } from "../result.js";
 import {
@@ -103,7 +101,7 @@ import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
 import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
-import { parkedFault, parkedOf } from "./parked-faults.js";
+import { PARKED_SENTENCE, parkedFault } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
 import { emptyListWays, ruledOutSelections } from "./ruled-out-selections.js";
 
@@ -127,6 +125,15 @@ function diagnosticOf(diagnostic: CheckedDiagnostic, source: MessageSource): Dia
       positionAt(source, diagnostic.site.file, diagnostic.site.end),
     ),
   );
+}
+
+/** An error that rule 1.11 parks (`parkedFault`), as the warning the compiler reports. */
+function parkedOf(error: Diagnostic): Diagnostic {
+  return {
+    ...error,
+    severity: DiagnosticSeverity.Warning,
+    message: `${error.message} ${PARKED_SENTENCE}`,
+  };
 }
 
 /** A source position at an offset of a file, its line and column from the source's line index (each file's once). */
@@ -206,7 +213,6 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
-          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
           (global) =>
             (
               checks.get(global) ??
@@ -356,10 +362,10 @@ export function coreCheckResult(
   );
   // (a function's place without a written type and the use of an untyped parameter's value, for every diagnostic
   // alike: `FunctionPlaces`; but a step with no result, whose proof reads no name, is that error wherever it stands,
-  // also in an untyped function's result, 107216 point 3, and a written range's warning reads literals alone)
+  // also in an untyped function's result, 107216 point 3)
   for (const diagnostic of published) {
     const refused =
-      (diagnostic.kind === "static" && diagnostic.code === "TSV050") || ofWrittenRange(diagnostic)
+      diagnostic.kind === "static" && diagnostic.code === "TSV050"
         ? null
         : places.refusal(diagnostic);
     if (refused !== null) refuse(refused, diagnostic);
@@ -1216,18 +1222,13 @@ function staticDiagnostics(
       }),
     });
   }
-  // V30 §6: a written range that holds no number, an ordinary warning; `written`, the range as the source writes it (a
-  // bound that an identity call gives is not written, r4-452)
-  const empty = (
-    range: Expression,
-    use: Extract<StaticRule, { rule: "empty-range" }>["use"],
-    written = range,
-  ): void => {
+  // V30 §6: a written range that holds no number, an ordinary warning where a loop, `toList()` or a draw reads it;
+  // `written`, the range as the source writes it (a draw's: an identity call's bound is not written, r4-452)
+  const empty = (range: Expression, use: "loop" | "list" | "draw", written = range): void => {
     const bounds = literalRange(written);
     if (
       bounds === undefined ||
-      // (a loop, `toList()` and a draw take whole bounds, so another one is an error or stops the run)
-      (use !== null && ![bounds.startText, bounds.endText].every((text) => /^-?\d+$/.test(text))) ||
+      ![bounds.startText, bounds.endText].every((text) => /^-?\d+$/.test(text)) ||
       (bounds.inclusive ? bounds.end >= bounds.start : bounds.end > bounds.start)
     )
       return;
@@ -1307,53 +1308,18 @@ function staticDiagnostics(
           statement,
         );
     }
-  // (each range once: read in place, or else as a value where no error speaks of it, with the parentheses around it, or
-  // of a bound; a `case` with such a range stops the type check, TSV047)
-  const judged = new Set<Expression>();
   for (const statement of index.statements)
-    if (statement.kind === "forStatement") {
-      judged.add(unwrap(statement.iterable));
-      empty(statement.iterable, "loop");
-    }
+    if (statement.kind === "forStatement") empty(statement.iterable, "loop");
   for (const call of index.calls)
-    if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name === "toList") {
-      judged.add(unwrap(call.callee.object));
+    if (call.callee.kind === "propertyAccessExpression" && call.callee.property.name === "toList")
       empty(call.callee.object, "list");
-    } else if (
+    else if (
       call.callee.kind === "identifier" &&
       call.callee.name === "randomInteger" &&
       call.arguments.length === 1 &&
       call.arguments[0]!.kind === "positionalArgument"
-    ) {
-      const drawn = call.arguments[0]!.value;
-      const written = answers.identity.sourceOf(drawn);
-      if (unwrap(written).kind === "rangeExpression") judged.add(unwrap(drawn));
-      empty(drawn, "draw", written);
-    }
-  const faulted = new Set(
-    [...answers.diagnostics, ...found].flatMap(({ class: severity, site }) =>
-      severity === "compile-error" ? [`${site.file}:${site.start}:${site.end}`] : [],
-    ),
-  );
-  const grouped = (range: Expression): Expression[] => {
-    const found = [range];
-    for (
-      let around = index.parentOf(range);
-      around?.kind === "parenthesizedExpression";
-      around = index.parentOf(around)
     )
-      found.push(around);
-    return found;
-  };
-  for (const range of index.expressions)
-    if (
-      range.kind === "rangeExpression" &&
-      !judged.has(range) &&
-      ![...grouped(range), range.start, range.end, unwrap(range.start), unwrap(range.end)].some(
-        (part) => faulted.has(siteKey(index.fileOf(range), part.span)),
-      )
-    )
-      empty(range, null, answers.identity.sourceOf(range));
+      empty(call.arguments[0]!.value, "draw", answers.identity.sourceOf(call.arguments[0]!.value));
   return found;
 }
 

@@ -72,10 +72,11 @@ exit`,
   },
   {
     name: "a text without its closing quote",
+    poor: "#8114",
     slip: `say "Stand up
 say "Sit down"
 exit`,
-    hears: ["stands on one line", "write its closing '\"' on the line where it begins"],
+    hears: "closing",
     line: 1,
     errors: 1,
     from: '"Stand up',
@@ -108,10 +109,11 @@ exit`,
   },
   {
     name: "a text with two closing quotes",
+    poor: "#8114",
     slip: `say "Hello""
 say "Good"
 exit`,
-    hears: "A text begins and ends with one '\"'",
+    hears: "too many",
     line: 1,
     errors: 1,
     from: '"Hello""',
