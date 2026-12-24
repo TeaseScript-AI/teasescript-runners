@@ -20,7 +20,6 @@ export type Statement =
   | ShowCameraStatement
   | HideCameraStatement
   | ShowPopupStatement
-  | OpenUrlStatement
   | ExportTextStatement
   | ShowPermanentButtonStatement
   | PlayMediaStatement
@@ -222,13 +221,6 @@ export interface ShowPopupStatement extends ShowPopupParts {
 /** A popup used as a value; like `showButton`, it evaluates to the elapsed waiting time as a `duration`. */
 export interface ShowPopupExpression extends ShowPopupParts {
   readonly kind: "showPopupExpression";
-}
-
-/** `openUrl(<url>)` (V30 §33): offers the player the URL to open; it gives no value. */
-export interface OpenUrlStatement {
-  readonly kind: "openUrlStatement";
-  readonly arguments: readonly CallArgument[];
-  readonly span: SourceSpan;
 }
 
 /**

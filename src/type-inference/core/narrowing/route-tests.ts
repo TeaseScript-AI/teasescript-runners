@@ -110,7 +110,6 @@ const PASSABLE: Readonly<Record<Statement["kind"], boolean>> = {
   showCameraStatement: true,
   hideCameraStatement: true,
   showPopupStatement: true,
-  openUrlStatement: true,
   exportTextStatement: true,
   showPermanentButtonStatement: false,
   playMediaStatement: true,

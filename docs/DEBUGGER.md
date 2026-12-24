@@ -149,8 +149,8 @@ on.
   ordinary observations ([`runtime/TIME-AND-MEDIA.md`](runtime/TIME-AND-MEDIA.md#timers-and-scene-time)). They are
   read-only inspection with accelerated time, not an active-debug fork, and change no script semantics.
   A jump advances by its whole amount across saves, deletes, photos, and draws, real host time counting toward it, and
-  keeps what the script shows in the order it has without the jump; it ends early at the creator's own input and at a
-  link the Playroom opens by itself (#6600). A jump through the script's exit is #6589.
+  keeps what the script shows in the order it has without the jump; it ends early at the creator's own input. A jump
+  through the script's exit is #6589.
 - **Countdowns** show the deadline of the current foreground wait from canonical state: an authored `wait` (a blocking
   `timer` stays a timer), a presented `showButton` with a timeout, or a message's reading time. An action suspended behind a running timer, media, or permanent-button block does not count; that
   block's own foreground work does. Seconds round up against the Playroom's display estimate of scene time. An elapsed
@@ -564,9 +564,8 @@ and bind nothing there.
   admission (`replay-census.ts`), compares each reply whole with the recorded one (a `debugView` group's scope or
   call, a variable's scope and a trace's ID as what they name, one to one over the span; `debugView` without the
   fields that show the trace: `replay-frames.ts`), and gives the session only at the witnessed publication, every
-  event through it historical, as after a Continue (a pending link asks for a click), and none where its random
-  history holds a site only in part (#3040 comment 73832). Either refuses with the binding that failed, and gives no
-  session.
+  event through it historical, as after a Continue, and none where its random history holds a site only in part (#3040
+  comment 73832). Either refuses with the binding that failed, and gives no session.
 - **After a lost Worker** (`useLossRecovery`, `player/debug/recovery-worker/`; #3040 design round 11), in a page that
   records on disk: the loss reserves the page's recording for the Start or Continue its journal took last, once the
   loss has witnessed the publication it shows; the cut is the rows confirmed once the writes admitted until then

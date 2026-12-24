@@ -87,7 +87,7 @@ diagnostic	TSV041	6641	a function or a call no run reaches, which is not checked
 diagnostic	TSV041	6642	a narrowing V30 keeps, or a use it proves invalid, which warns
 diagnostic	TSV041	7492	a store in code that never runs, which decides nothing where V30's source order counts it
 diagnostic	TSV041	6644	an extra error at a load whose default is the rejected value
-diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to openUrl's buttonText or exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
+diagnostic	TSV042	2720	an object a known call brings through an untyped parameter to exportText's title, which plans with TSV078 and stops when the script runs, where V30 gives its error
 diagnostic	TSV043	4367	a wrong call's operand that V30 types per call, which plans where V30 gives its error
 diagnostic	TSV043	4603	a compile error at a save of a fallback over outside data whose right side cannot be saved, which V30 compiles and stops when the script runs
 diagnostic	TSV043	5811	a compile error V30 gives a known argument without a finite result, such as tan(90 deg), which stops when the script runs

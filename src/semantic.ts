@@ -68,12 +68,13 @@ import {
   validateDistinctNamedArguments,
   validateImportTextArguments,
   validateFunctionCall,
-  validateLeadingArgument,
+  validateExportTextArguments,
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
+import { openUrlMessage } from "./semantic/open-url.js";
 import { ProjectNames } from "./semantic/project-names.js";
 import { startValueMessage, startValueOwner } from "./start-value-rules.js";
 import {
@@ -776,9 +777,8 @@ export class SemanticValidator {
         for (const argument of statement.arguments)
           this.validateExpression(argument.value, scope, null);
         return;
-      case "openUrlStatement":
       case "exportTextStatement":
-        validateLeadingArgument(this, statement);
+        validateExportTextArguments(this, statement);
         for (const argument of statement.arguments)
           this.validateExpression(argument.value, scope, null);
         return;
@@ -1275,7 +1275,6 @@ export class SemanticValidator {
             expression.name === "takePhoto" ||
             expression.name === "askImage" ||
             expression.name === "showPopup" ||
-            expression.name === "openUrl" ||
             expression.name === "exportText"
           ) {
             this.report(
@@ -1449,11 +1448,11 @@ export class SemanticValidator {
               yield* compileChild(
                 this.#validateExpressionTask(expression.presentation, scope, "speaker"),
               );
-          } else if (name === "openUrl" || name === "exportText") {
-            // A statement of its own is an `openUrlStatement` or an `exportTextStatement`.
+          } else if (name === "exportText") {
+            // A statement of its own is an `exportTextStatement`.
             this.report(
               semanticCode.functionValue,
-              `${name}(...) gives no value, so it can only be a statement of its own.`,
+              "exportText(...) gives no value, so it can only be a statement of its own.",
               expression.callee.span,
             );
           } else if (binding?.declaration !== undefined) {
@@ -1499,6 +1498,7 @@ export class SemanticValidator {
             !this.#reportFileName(name, expression.callee.span) &&
             !this.#reportForeignName(name, expression.callee.span, true)
           ) {
+            const fileHelp = fileNameHelp(this, "function", name);
             // A statement reads `say unskippable("Hi")` as a call, as before parentheses could hold a value's text, and an
             // ask reads `askText prose("Name?")` as a question that calls `prose`, as `say` does.
             const hint =
@@ -1511,10 +1511,12 @@ export class SemanticValidator {
                     ? ""
                     : functionQuestion(name, scope, this.#builtins) +
                       labelHelp(this, name) +
-                      fileNameHelp(this, "function", name);
+                      fileHelp;
             this.report(
               semanticCode.unknownFunction,
-              `Unknown function '${name}'.${hint}`,
+              (name === "openUrl" && fileHelp === ""
+                ? openUrlMessage(expression.arguments)
+                : `Unknown function '${name}'.`) + hint,
               expression.callee.span,
             );
           }

@@ -10,7 +10,6 @@ type ForegroundKind = PlayerForegroundPresentation["kind"];
 const FOREGROUND_PLACES = {
   "show-button": "controls",
   choose: "controls",
-  "open-url": "controls",
   "ask-image": "controls",
   form: "form",
   popup: "dialog",

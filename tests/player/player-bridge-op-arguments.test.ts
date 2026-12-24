@@ -470,7 +470,6 @@ const ROWS = {
       },
     },
   ),
-  openUrl: answering({}, {}),
   closePopup: answering({}, {}),
   closeExport: answering({}, {}),
   importText: answering({ text: "notes" }, { text: S }),

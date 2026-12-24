@@ -28,7 +28,6 @@ export const PARKED_OPS = {
   activateButton: "refused",
   cancelForm: "refused",
   skipImage: "refused",
-  openUrl: "refused",
   closePopup: "refused",
   closeExport: "refused",
   cancelImport: "refused",

@@ -98,7 +98,6 @@ const FAMILY: Readonly<Record<string, readonly [source: string, answer: Answer]>
   "playMediaStatement › operands": [`${L}playAudio line`, "no plan"],
   "showImageStatement › operands": [`${L}showImage line`, "no plan"],
   "showPopupStatement › operands": [`${L}showPopup line`, "no plan"],
-  "openUrlStatement › operands": [`${L}openUrl(line)`, "no plan"],
   "exportTextStatement › operands": [`${L}exportText(line)`, "no plan"],
   "saveStatement › value": [`${L}save line as "k"`, ["TSV043"]],
   "saveStatement › key": [`${L}save 1 as line`, "no plan"],

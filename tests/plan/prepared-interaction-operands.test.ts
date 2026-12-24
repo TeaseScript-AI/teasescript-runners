@@ -105,17 +105,6 @@ test("a popup's operands are its message and its button text", () => {
   assert.deepEqual(operands(popup), [9, 10]);
 });
 
-test("a link's operands are its address, its button text and whether it always shows its button", () => {
-  const url = {
-    kind: "url",
-    alwaysButtonTemporary: 13,
-    buttonTextTemporary: 12,
-    urlTemporary: 11,
-    accessibleName: NAME,
-  } as const;
-  assert.deepEqual(operands(url), [11, 12, 13]);
-});
-
 test("an export's operands are its text, its title and its file name", () => {
   const exported = {
     kind: "export",
@@ -143,10 +132,10 @@ test("an image request's and a form's one operand is its request", () => {
 test("a temporary named by two fields has one position, its first", () => {
   assert.deepEqual(
     operands({
-      kind: "url",
-      urlTemporary: 3,
-      buttonTextTemporary: 4,
-      alwaysButtonTemporary: 3,
+      kind: "export",
+      textTemporary: 3,
+      titleTemporary: 4,
+      fileNameTemporary: 3,
       accessibleName: NAME,
     }),
     [3, 4],
@@ -176,17 +165,17 @@ test("a descriptor holds each operand's position in its field, its other fields 
     [
       "a repeated temporary at its first position",
       {
-        kind: "url",
-        alwaysButtonTemporary: 3,
-        buttonTextTemporary: 4,
-        urlTemporary: 3,
+        kind: "export",
+        fileNameTemporary: 3,
+        titleTemporary: 4,
+        textTemporary: 3,
         accessibleName: NAME,
       },
       {
-        kind: "url",
-        alwaysButtonTemporary: 0,
-        buttonTextTemporary: 1,
-        urlTemporary: 0,
+        kind: "export",
+        fileNameTemporary: 0,
+        titleTemporary: 1,
+        textTemporary: 0,
         accessibleName: NAME,
       },
       [3, 4],
@@ -231,7 +220,6 @@ function everyKindPlan(): InstructionPlan {
     'let e = askChoice "A ${h}", "B", prefill: "B"',
     'showButton h, background: "#ff0000", timeout: 2 s',
     "showPopup(message: h, buttonText: h)",
-    'openUrl("https://example.com", buttonText: h, alwaysButton: true)',
     'exportText(h, title: h, fileName: "a.txt")',
     "let k = importText(title: h, prefill: h)",
     "let i = askImage(h, allowSkip: true)",

@@ -340,7 +340,7 @@ changes segments like the script's own controls; it is an open decision in [`OPE
 ## Camera capture
 
 `takePhoto()` implements specification
-[§33](../specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references). It is a reserved
+[§33](../specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-and-camera-references). It is a reserved
 call, not a builtin: hosts cannot inject or override it, it takes only an optional `tags:` list (`TSV020` otherwise;
 [§41](../specifications/accepted-syntaxes-v30.md#image-tags) gives its validation and catalog rules), it is not a value
 (`TSV028`), and it cannot run in a parameter default (`TSV032`). It lowers to a `capture` instruction whose result is handed off

@@ -66,7 +66,6 @@ const ANSWERS = {
   cancelForm: EDITED,
   skipImage: ACTION,
   answerImage: ACTION,
-  openUrl: ACTION,
   closePopup: ACTION,
   closeExport: ACTION,
   importText: ACTION,

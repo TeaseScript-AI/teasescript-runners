@@ -231,7 +231,6 @@ export function samples(
 /** A fitting value of each declared position: the command with it is a sample's fitting twin. */
 const FITTING_OPERANDS: Readonly<Partial<Record<SyntaxKind, Readonly<Record<string, string>>>>> = {
   showImageStatement: { image: '"a.png"' },
-  openUrlStatement: { url: '"https://example.com"', buttonText: '"Go"', alwaysButton: "true" },
   exportTextStatement: { text: '"t"', title: '"t"', fileName: '"f.txt"' },
   showPopupStatement: { message: '"m"', buttonText: '"Go"' },
   importTextExpression: { title: '"t"', prefill: '"p"' },
