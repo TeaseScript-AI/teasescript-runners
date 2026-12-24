@@ -17,12 +17,8 @@ const CSS_PERCENTAGE = `${CSS_NUMBER}%`;
 const CSS_COMPONENT = `${CSS_NUMBER}%?`;
 const CSS_HUE = `${CSS_NUMBER}(?:deg|grad|rad|turn)?`;
 
-// CSS Color 4: any channel and the opacity of the modern form, never of the comma form, may be the word `none`.
 function modern(first: string, second: string, third: string): string {
-  const [one, two, three, opacity] = [first, second, third, CSS_COMPONENT].map(
-    (part) => `(?:${part}|none)`,
-  );
-  return `${one}\\s+${two}\\s+${three}(?:\\s*/\\s*${opacity})?`;
+  return `${first}\\s+${second}\\s+${third}(?:\\s*/\\s*${CSS_COMPONENT})?`;
 }
 
 function legacy(first: string, second: string, third: string): string {
@@ -110,11 +106,11 @@ function parseColor(value: unknown): ParsedColor | null {
   } else if (!/^(?:#[\da-f]{3,8}|[a-z]+)$/u.test(source)) return null;
   try {
     const parsed = new Color(source);
-    // A channel or opacity colorjs.io leaves without a value (`none`) is 0, as its conversions take it.
+    // A channel colorjs.io leaves without a value (`none`) is 0, as its conversions take it.
     const color: ParsedColor = {
       spaceId: parsed.space.id,
       coords: [parsed.coords[0] ?? 0, parsed.coords[1] ?? 0, parsed.coords[2] ?? 0],
-      alpha: parsed.alpha ?? 0,
+      alpha: parsed.alpha,
     };
     return [...color.coords, color.alpha].every((coordinate) => Number.isFinite(coordinate))
       ? color

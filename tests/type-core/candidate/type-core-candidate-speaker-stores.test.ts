@@ -30,8 +30,6 @@ import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-const OWN = "a store into a speaker's own property";
-
 /**
  * The kinds of value a store in the product takes: the lines before the store, the stored expression, its kind (a
  * value the compiler cannot know is `unknown`), whether it shows a host value in its text (`${…}`), which the
@@ -411,28 +409,9 @@ const MINUS_HOST = `'-' needs a number, a duration, a calendar duration, an angl
 /** A compound store of the host value into `player.firstName` before any store, the read's place as `target` marks it. */
 const compoundFirstName = (target: string): readonly Written[] => [
   ["warning", "TSV043", "+= «hostValue»", PLUS_HOST],
-  ["warning", "TSV043", "+= «hostValue»", CHECKED["firstName"]!],
   ["error", "TSV043", target, NOT_YET["firstName"]!],
 ];
 const HOST_PLAYER = ["player", "hostValue"];
-const TITLE_MAY_LACK =
-  "'vera' may not have property 'title' here. If it does not, the Tease stops with an error at this line. Assign 'vera.title' before this line. 'vera' is a speaker, whose properties are known only when the script runs.";
-const declaredTitleReads: readonly Written[] = [
-  [
-    "warning",
-    "TSV043",
-    "«vera.title» +=",
-    "'+' needs text (string), but 'vera.title' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'vera.title' is text (string) first. The type of 'vera.title' is known only when the script runs.",
-  ],
-  ["warning", "TSV043", "«vera.title» +=", TITLE_MAY_LACK],
-  [
-    "warning",
-    "TSV042",
-    "${«vera.title»}",
-    "'${vera.title}' shows its value as text, but 'vera.title' may be a value of another type here. If it is, the Tease stops with an error at this line. The type of 'vera.title' is known only when the script runs.",
-  ],
-  ["warning", "TSV043", "${«vera.title»}", TITLE_MAY_LACK],
-];
 
 const directStore: readonly Written[] = [
   ["warning", "TSV043", "= «hostValue»", CHECKED["firstName"]!],
@@ -463,23 +442,8 @@ const WITNESSES: readonly Witness[] = [
         candidate: [],
         runs: [[1, null, ["shown"]]],
       },
-      {
-        name: `a store into its own property, the speaker declared ${name}`,
-        files: withStore("vera.score = 2"),
-        today: [],
-        candidate: { refused: OWN, at: "vera.score" },
-      },
     ];
   }),
-  // (the screen reads the name as the speaker's, so a store into its own property is refused by name, where the base
-  // walked it as the host value's: the stated exception of #2819 cut 1)
-  {
-    name: "a host value named player leaves a store into the speaker's own property refused",
-    files: main(["player.score = 4"]),
-    globals: HOST_PLAYER,
-    today: [],
-    candidate: { refused: OWN, at: "player.score" },
-  },
   // (a compound store reads the field first, which no way gave it here, V30 §37; a grouped name is the bare one)
   {
     name: "a compound store through a grouped name with no store before",
@@ -494,12 +458,10 @@ const WITNESSES: readonly Witness[] = [
     globals: HOST_PLAYER,
     today: [
       ["warning", "TSV043", "-= «hostValue»", MINUS_HOST],
-      ["warning", "TSV043", "-= «hostValue»", CHECKED["defaultSaySkippable"]!],
       ["error", "TSV043", "(player).«defaultSaySkippable»", NOT_YET["defaultSaySkippable"]!],
     ],
     candidate: [
       ["warning", "TSV043", "-= «hostValue»", MINUS_HOST],
-      ["warning", "TSV043", "-= «hostValue»", CHECKED["defaultSaySkippable"]!],
       ["error", "TSV043", "(player).«defaultSaySkippable»", NOT_YET["defaultSaySkippable"]!],
     ],
   },
@@ -517,8 +479,7 @@ const WITNESSES: readonly Witness[] = [
     today: directStore,
     candidate: directStore,
   },
-  // (a compound store reads the value a declaration gave and stores the result by the field's domain; its read and the
-  // message's are warned as any read of a declared speaker's field is, which the run's value settles)
+  // (a compound store reads the value a declaration gave and stores the result by the field's domain)
   {
     name: "a compound store into a title a declaration gave",
     files: main([
@@ -526,8 +487,8 @@ const WITNESSES: readonly Witness[] = [
       'vera.title += " Vera"',
       'say "${vera.title}"',
     ]),
-    today: declaredTitleReads,
-    candidate: declaredTitleReads,
+    today: [],
+    candidate: [],
     runs: [[1, null, ["Mistress Vera", "done"]]],
   },
   {
@@ -558,7 +519,7 @@ const WITNESSES: readonly Witness[] = [
       [3, "TSR058@3", []],
     ],
   },
-  // (past the screen: the gate takes a compound store's field diagnostic as the screen takes the store, `speakerStore`)
+  // (past the screen: the gate takes a compound store's field diagnostic as the screen takes the store)
   {
     name: "past the screen, the gate takes a compound store's field diagnostic",
     files: [{ path: "main.tease", source: "player.firstName += hostValue\nexit\n" }],

@@ -676,9 +676,9 @@ and the landing builder runs it again at landing unless the landed tree and the 
 `tools/same-code.mjs` shows that the keys differ only because of spacing and plain comments in the code that contributes
 to the baseline key (owner, 2026-11-20, 2026-11-29). The builder reads the replay out against the changes' comparison
 ledgers and reports what no ledger holds; the coordinator judges that remainder before the landing order.
-Its packages part compares the core's research route alone: it shows that the analysis of the converted packages stands,
-not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can
-change a plan. A change to one of those gives the count over the packages (`tools/refusal-count.mjs`) beside it (#7905).
+Its packages part compiles the converted packages as a creator's compile does, so a change to the syntax screen, a gate
+of the route or the store checks of single calls shows there, by outcome, code and hash. `tools/refusal-count.mjs` gives
+the sentences that moved (#7905, #7360).
 `tools/compiler-replay.mjs`'s `landing-submit`, `landing-read` and `landing-cleanup` queue the replay, read it against
 each change's own replay, and after the landing delete its branches and the clone's branches `cleanup` leaves.
 `landing-submit` needs `main`'s stored baseline: `sx-fill wait <main commit> --capped`, as a background command, returns
@@ -730,7 +730,7 @@ branches, for the landing builder to remove when no other builder works there. `
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as
 [Pull requests and rebases](#pull-requests-and-rebases) says.
 Changes that share a path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
-refusal while it is cheap.
+refusal while it is cheap, which of those changes conflict, and an order to stack them in with the fewest conflicts.
 After a red CI run, the builder reports it and its repair to the coordinator, whose approval must name the repaired
 head, and then runs `land-chain` again with the same list: `assemble` rebuilds the branch under the same pull request,
 so nothing is closed or deleted by hand. In a list of several, `drop` takes the red change out, so that the others need

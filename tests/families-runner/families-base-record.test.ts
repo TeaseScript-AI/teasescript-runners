@@ -51,8 +51,8 @@ export function compileProjectWithBackend(files, options, backend) {
   return { plan: { instructions: [], text, mode: globalThis.mode, apart, heap }, diagnostics: [] };
 }
 `,
-  "src/type-inference/core/backend.js": `export const CORE_BACKEND = { analyze: () => ({}) };
-export const coreOutcome = () => ({ checked: { diagnostics: [] }, facts: () => [] });
+  "src/type-inference/core/backend.js": `export const coreOutcome = () => ({ checked: { diagnostics: [] }, facts: () => [] });
+export const CORE_BACKEND = { analyze: coreOutcome };
 `,
   "src/type-inference/core/answers.js": `class Answers {
   diagnostics = [];

@@ -4,6 +4,7 @@ import {
   type XorShift32State,
 } from "../../src/runtime/random/random.js";
 import { WorkLedger } from "../../src/type-inference/core/budget.js";
+import { SpeakerSets } from "../../src/type-inference/core/speaker-fields/speaker-set.js";
 import {
   CONTEXT_WORDS,
   IngressGraph,
@@ -19,7 +20,11 @@ import {
 
 /** A fresh scope for item operations, with an allowance no test reaches unless it passes one. */
 export function itemScope(allowance = Number.MAX_SAFE_INTEGER): ItemScope {
-  return { work: new WorkLedger(allowance), ingress: new IngressGraph() };
+  return {
+    work: new WorkLedger(allowance),
+    ingress: new IngressGraph(),
+    speakers: new SpeakerSets(),
+  };
 }
 
 const TAGS: readonly ItemTag[] = [

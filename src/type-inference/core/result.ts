@@ -322,6 +322,8 @@ export type DiagnosticRule =
       readonly receiver: string;
       readonly member: string;
       readonly use: "read" | "call" | "store";
+      /** The speakers `receiver` may be whose blocks do not declare the property, where it may be only speakers. */
+      readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */
       readonly elements?: readonly ItemTag[];
       /** A call's receiver kinds without the method, where they are one kind of handle: its code and its sentence. */
@@ -340,6 +342,8 @@ export type DiagnosticRule =
       readonly store: SourceSite | null;
       /** The properties the receiver's objects have, which a read's sentence names (ADR 1.8). */
       readonly properties: readonly string[];
+      /** The speakers `receiver` may be, where none of their blocks declares the property (V30 §37). */
+      readonly speakers?: readonly string[];
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
@@ -421,9 +425,12 @@ export interface SiteExpectation {
  */
 export type Presence = true | "unproved";
 
-/** A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. */
+/**
+ * A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. A
+ * speaker's field has its speaker as root, and the field as its first step.
+ */
 export interface StoreRoot {
-  readonly kind: "let" | "global" | "parameter" | "result";
+  readonly kind: "let" | "global" | "parameter" | "result" | "speaker";
   readonly name: string;
   /** The declaration as written: a variable's `let` or `global` statement, a parameter with its type and default. */
   readonly site: SourceSite | null;

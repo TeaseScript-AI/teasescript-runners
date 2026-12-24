@@ -45,7 +45,9 @@ one wheel notch does move the same wherever the pointer is
 
 Smart follow is active while the user is following the newest content. New transcript entries and composer growth keep
 the newest content readable in that state. When the user intentionally scrolls upward, smart follow suspends and new
-content/composer growth must not drag the reading position back to the bottom.
+content/composer growth must not drag the reading position back to the bottom. Within 24 px of the end the user is still
+at the end: only a scroll back beyond that suspends it, and one within it stays where it is until it has ended and
+something new comes in (owner, 2026-12-24, #8120).
 
 While the user follows, the transcript keeps its end after every update, whatever its height or number of entries, also
 for what development time jumps add; only the user's own scroll suspends smart follow, and a user who wants to read back
@@ -58,9 +60,10 @@ nothing, such as a trackpad brushed sideways, leaves the user following. Since a
 to what keyboard focus reaches, shows a frame or more after it, the transcript's own move waits up to two frames for it,
 up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
-meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
-messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view for a user
-who navigates by keys; focus a form's field gives back to one who taps or clicks scrolls nothing (#8617).
+meanwhile shows then. A finger on an answer button holds nothing while the user follows, so that the button keeps its
+place, until that finger scrolls. While the thumb is held still, automatic scrolling waits until release; dragging can
+reveal new messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view
+for a user who navigates by keys; focus a form's field gives back to one who taps or clicks scrolls nothing (#8617).
 Start, Continue, and the states Debug's rewind shows open at the end of their history, as does a session's first content
 when the script shows it only once the host answered, such as after a media request.
 
@@ -86,11 +89,13 @@ rises from below, as in an ordinary chat, may prove best (owner, 2026-12-20, #74
 
 During live play, what newly appears in the transcript enters from below: a script message, a player-authored message,
 and the choice, button, or form controls of a new interaction fade in while rising slightly. While smart follow is
-active, the transcript glides up to make room for them instead of jumping. Only the drawing moves: the scroll position
+active, the transcript glides up to make room for them instead of jumping; controls that stand there already stay in
+their place meanwhile, so that no button slides away from a press. Only the drawing moves: the scroll position
 reaches its new place at once, so smart follow, the anchoring of the reading position, and its measurements behave as
 they would without the motion. Updates in quick succession continue one movement instead of queueing animations. A
-message changed in place does not enter again; while smart follow is active, the transcript glides when its height
-changes.
+message changed in place does not enter again, nor does a timed button that stays
+([Input growth, focus, and keyboard behavior](ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior));
+while smart follow is active, the transcript glides when its height changes.
 
 Content shows directly, without entering: the transcript at Start and Continue and the states Debug's rewind shows,
 also when input adopts one; a session's first content, also when it follows Start in a later update; what development

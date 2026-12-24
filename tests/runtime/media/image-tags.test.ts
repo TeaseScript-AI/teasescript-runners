@@ -331,7 +331,10 @@ test("tag lists and bounds are checked for their types, and runtime values are v
 
 test("a malformed tag query names the accepted form", () => {
   const cases: [string, string][] = [
-    ["showImage tagged intensity > 3", 'Write the tag name in quotes: "intensity".'],
+    [
+      "showImage tagged intensity > 3",
+      `Write a tag name in quotes, as in "bedroom". The value of a variable cannot be a tag name here.`,
+    ],
     [
       'showImage tagged 3 < "punishment"',
       'Write the quoted tag name before the comparison, such as "punishment" > 3.',

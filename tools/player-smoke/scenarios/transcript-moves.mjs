@@ -589,7 +589,6 @@ async function readerDecisionMissed(cdp, open) {
   }
   for (const [deltaY, second] of [
     [-96, false],
-    [-0.75, false],
     [96, false],
     [-96, true],
   ]) {
@@ -636,15 +635,15 @@ async function readerKeyLandingMissed(cdp, open) {
   return null;
 }
 
-/** What `awayNearEndGrows` missed: 16 px from the end, then the row read where it was after the last row's growth. */
+/** What `awayNearEndGrows` missed: 40 px from the end, then the row read where it was after a row below grew. */
 async function awayNearEndMissed(cdp) {
   const result = await evaluate(cdp, "return window.fixture.awayNearEndGrows();");
   return result.away.visibility === "visible" &&
     result.grown.visibility === "visible" &&
-    Math.abs(result.away.distance - 16) <= 1 &&
+    Math.abs(result.away.distance - 40) <= 1 &&
     Math.abs(result.grown.row - result.away.row) <= 1
     ? null
-    : `16 px from the end, then row 35 where it was after the last row grows, each read on a visible page: ${JSON.stringify(result)}`;
+    : `40 px from the end after a slow scroll back with a message under way, then row 35 where it was after a row below grows, each read on a visible page: ${JSON.stringify(result)}`;
 }
 
 /** What `stationaryTouch` missed: after the release and after the cancel, the view at the end with Return to latest hidden. */

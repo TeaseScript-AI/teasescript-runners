@@ -262,6 +262,11 @@ const EXCLUSIONS = [
     reason: "generated code's position, which today's engine has none of",
   },
   {
+    role: "state",
+    field: "flowBreaks",
+    reason: "how often the flow broke, which today's engine does not count",
+  },
+  {
     role: "facts",
     field: "steps",
     reason: "Debug's statement steps, which today's engine has none of",

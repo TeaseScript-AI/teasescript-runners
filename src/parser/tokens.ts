@@ -1,6 +1,6 @@
 import { KEYWORD_TOKENS } from "../language-facts.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
-import { TokenKind, type Token } from "../token.js";
+import { createToken, TokenKind, type Token } from "../token.js";
 
 const OPENING_DELIMITERS: ReadonlySet<TokenKind> = new Set([
   TokenKind.LeftParenthesis,
@@ -58,6 +58,18 @@ export const OPERAND_STARTS: ReadonlySet<TokenKind> = new Set([
 /** An identifier, or a word the lexer reads as a token of its own (`KEYWORD_TOKENS`), as a property name may be. */
 export function isWord(token: Token): boolean {
   return token.kind === TokenKind.Identifier || KEYWORD_TOKENS.get(token.lexeme) === token.kind;
+}
+
+/** The token of the word that `token` is but for its capital first letter, as `say` for `Say`, or `null`. */
+export function withSmallLetter({ kind, lexeme, span }: Token): Token | null {
+  const word = lexeme.charAt(0).toLowerCase() + lexeme.slice(1);
+  if (kind !== TokenKind.Identifier || word === lexeme) return null;
+  const keyword = KEYWORD_TOKENS.get(word);
+  return createToken(
+    keyword === undefined
+      ? { kind, lexeme: word, value: word, span }
+      : { kind: keyword, lexeme: word, span },
+  );
 }
 
 /** `=`, `+=` or `-=`, which after a target makes an assignment. */

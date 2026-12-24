@@ -767,46 +767,57 @@ stays refused (#5863), as does any other refusal. A default no call takes is not
 function (#4556); a function copied into its owner's request takes the owner's call alone, and checks its default only
 where that call omits the argument.
 
-**A store per call.** A store `place = value` stands at the top level of a function's body, after statements that are
-only `let`s, assignments, `say`s and `wait`s of variables, literals and operators (none calls, asks or branches), or in
-the branch of such a top-level `if` whose whole condition is `name is T`, `T` one of `integer`, `number`, `string` and
-`boolean`, not negated, after only such statements in that branch (#7414). The tested name is the function's parameter
-without a written type no store goes into, a top-level untyped `let name = p` no store goes into, or the parameter
-stored into once, by a whole `name = p` at the top level before the `if`; `p`, grouped or not, a parameter without a
-written type no store goes into. The place is an untyped `let` declared earlier at the body's top level from a read of
-the function's parameter without a written type, no store into that parameter standing anywhere; or that parameter
-itself, or a part `p[i]` of its list, its call deciding its type whatever else it stores. The value is a read of such a
+**A store per call.** A store `place = value` stands in a function's own code where it runs whenever the function is
+entered, or unless the function is left before it (the path proof of [r4-541](#r4-541), #7944; below, "surely runs" is
+either of the two), or in the branch of such an `if` whose whole
+condition is `name is T`, `T` one of `integer`, `number`, `string` and `boolean`, not negated, after only `let`s,
+assignments, `say`s, `wait`s, `save`s and `hideImage`s in that branch whose expressions are all of the kinds in the
+source's `PLAIN` (#7414, #7978). A store that cannot run (ADR 0021 rule 1.11) counts as none here. The tested name is
+the function's parameter
+without a written type no store goes into, an untyped `let name = p` that surely runs and no store goes into, or the
+parameter stored into once, by a whole `name = p` that surely runs before the `if`; `p`, grouped or not, a parameter
+without a written type no store goes into. The place is an untyped `let` in scope that surely runs, from a read of
+the function's parameter without a written type, no store going into that parameter; or that parameter
+itself, or a part `p[i]` of its list, its call deciding its type whatever else it stores. A `let` that starts as the
+literal `null`, and a place whose start is `null` in a call, take the type of the first store into them, where a
+parameter no store goes into gives its value and every store into the place that may run is one that surely runs
+(V30 §12, #7978). The value is a read of such a
 parameter no store goes into; a number, text, boolean or `null` literal, or a list literal of such; or, in the branch,
 a read of the tested name, `p`'s value there. A store in the branch is judged only in a call whose own facts, `p`'s
 among them in one request, prove the branch runs: `p`'s kind passes `is T`, the kind each call binds below (an
 argument's source type, whatever literal, read, operator, comparison or relay gave it; a left-out one's default's,
 computed or not), a number literal by its value (`2.0` is whole, `0.5` not; a computed number has no such value, so it
 passes `is number` alone); a call whose fact for `p` is not known, or does not pass, gets no error (one from outside
-data may get the check below). Such stores are judged on the work the allowance leaves once every other store is:
-where it does not suffice, the others' errors and checks stand and these keep their answers. A store in any other arm,
-or under any other test, keeps the base's answer.
-Then each live call (its result node live: a call whose callee cannot return is not) outside a block, directly or
-through calls each made at such a top level of a function that pass the parameters on unchanged, binds each parameter's
+data may get the check below). A store in any other arm, or under any other test, keeps the base's answer.
+Then each call that may run, outside a block, directly or
+through calls that each surely run in their function and pass the parameters on unchanged, binds each parameter's
 kind: an argument's source type (above), a list literal's from its elements' kinds where they agree (an integer beside
 a number a number, a list's level by level; an empty list none, #7015), a left-out one's default's.
 Where those kinds give the place one type (a part: its list's element type) and the value one V30 §12 does not admit
 beside it (a `null` start, a stored `null` and an integer beside a number are admitted, in a list's elements too), the
 outermost call of the chain that binds one of them from its own argument gets the store's compile error (`TSV041`),
 naming the parameters, the store's line and a list by its elements, unless the store's value has an error already.
-Where a chain is not followed (a call in a block, one that calls itself or that its function does not make whenever it
-runs, a parameter passed on after a store into it, a fact not proved, an argument that binds no parameter or one
+Where the function may be left before the store or before a call of the chain, the store gets the warning and the check
+below instead, in a tested branch too; a store that check does not take (a part or a list) keeps the error where only
+`let`s, assignments, `say`s and `wait`s of variables, literals and operators stand before it and before each such call
+at the top of their functions, and gets none elsewhere (ruling 158644 on #8042), nor in a script that r4-540's chosen
+check answers (ruling 159390).
+Where a chain is not followed (a call in a block, one that calls itself or that the path proof does not answer, a
+parameter passed on that a store goes into, a fact not proved, an argument that binds no parameter or one
 twice), a store of a name into a name as written outside a tested branch, whose place's contract holds definite scalar
 families alone (beside the unknown a parameter of several calls defers) and whose value may hold a kind one of them
 does not take (not the parameter that decides the place, which fits it in every call), and which has no check or error
 at its value, gets one warning (`TSV041`, naming the calls' lines) and, before it runs, the check its old value chooses
-(r4-540's lowering, #7352): a matched pair reached so gets the warning too, the compiler not telling it apart. In a
+(r4-540's lowering, #7352): a matched pair reached so gets the warning too, the compiler not telling it apart. A value
+of outside data may be of any kind; its place's families are then those every call's deciding value proves as a fact of
+r4-541's rows, and where one proves none the answer stays as it was (#7944). In a
 tested branch, a store of `p`'s value into such a place gets the same warning and check where a call the relation
 follows brings `p` a value the checker answers as outside data alone (some kind unknown for that reason alone, every
 other `null`; a copy of a host global so too) and `is T` lets through a type one of the place's families does not take;
 a value the checker knows, or has not worked out, or that a test narrows, and a chain not followed, keep its answer
 (#7414). Any other call, chain or form, the list part of #7352 among them (the lowering's chosen check takes a name
-stored into a name), and every store where this proof does not fit the work the allowance leaves, gives no error and
-leaves the answer as it was (#7245).
+stored into a name), gives no error and leaves the answer as it was (#7245). This judgement spends the analysis's work
+limit as every step does: past it the script is refused ([r4-459](stops-and-finishing.md#r4-459), #7643).
 
 **Reason.** V30 §11 and ADR 0021 rule 1.5: the requirement comes from the body, and each call types the parameter from
 its own argument; a parameter the body never stores into holds one of its calls' arguments or its default at every use,
@@ -1076,12 +1087,13 @@ root binding: admission there
 holds, without `null`, one or more kinds, all `object` (#1275's rule for stores); where it does not, the request takes
 the base dispatch, and the completion loses the roots' obligations. An internal step's name (`element`, `entry`,
 `index`, `iteration`) is a property already (`propertyStep`). The guard's work is
-counted apart, so a request it certifies no table for is the base dispatch's on its allowance; a work refusal under a
-table gives the base dispatch its own allowance, the attempt counted apart (`ownershipAttempt`). On the
+counted apart, so a request it certifies no table for is the base dispatch's on its allowance; where a pass does not
+confirm the table, the base dispatch has its own allowance, the attempt counted apart (`ownershipAttempt`), and a work
+refusal under a table refuses the script (#7643). On the
 candidate route a request whose table owns a read passes the base dispatch's eligibility screen first, and a refusal
-there stands; a request left to the base dispatch keeps it in its regional lift and proofs. Under a table no unit is
-charged after the dispatch decision: the answers the compile asks later (each read's admitted kinds) are stored inside
-it, and the ledger is then sealed, so a later charge fails.
+there stands; a request left to the base dispatch keeps it in its regional lift and proofs. With a table or without, no
+unit is charged once the route has settled its answer: the answers the compile asks later (each read's admitted kinds)
+are stored before, and the ledger is then sealed, so a later charge fails.
 
 **Reason.** The runtime reads an object's own field of any name as its property, so a field named `first` or `year`
 owes what one named `p` owes (V30 §§12, 13; ADR 0021 rules 1.3, 1.4, 5.4). F11's opaque selection gave it a member
@@ -1363,6 +1375,8 @@ calls' own arguments (#2768), one holding a collection (#5822), and a check with
 
 **Changed by [r4-499](#r4-499)** for a receiver assigned a copy or any value but a literal, where the analysis settles
 its element over all its writes.
+
+**Changed by [r4-547](#r4-547)** for an element whose kinds come from the calls' own arguments, where they are one.
 
 ### r4-497
 
@@ -1667,8 +1681,8 @@ object literal is: its receivers, use guard, kept bindings, frozen table and per
 under the table a read of the field is the form's own field, typed by its descriptor (V30 §20). Whether an ask is such
 a form is read on the source as its author wrote it, never on the analysis's view, where an identity call around the
 fields reads as its argument ([r4-452](#r4-452)): a form so wrapped keeps the base dispatch, table and refusal alike. A
-request that holds such a form and is left to the base dispatch (no table, an unconfirmed one, a work refusal under
-one) is refused at the ask where an ownable read's receiver is not a collection literal; the base dispatch's
+request that holds such a form and is left to the base dispatch (no table, or an unconfirmed one) is refused at the
+ask where an ownable read's receiver is not a collection literal; the base dispatch's
 eligibility screen asks no such question, so its own refusals still stand.
 
 **Reason.** The syntax screen refused such a form before (#5346). Lifting the screen alone left a read of the field to
@@ -1856,7 +1870,8 @@ keeps r4-467 for `text`, 2026-12-16), with #6829.
 **Rule.** Where the route's final refusal of one ordinary analysis is the check of such a store at its value, over all
 its calls, and every fact below holds on the same answers, the store plans: before
 it runs, each family the parameter's calls and default bring is tested on `old`'s value in turn, `fresh` is checked
-against the first that holds, and where none holds the run stops there; with one family, `fresh`'s one check. A family
+against the first that holds, and where none holds the run stops there; with one family, `fresh`'s one check. The rest
+of the script keeps every check, warning and error the route's other answers get (#7955). A family
 is read from the core's answer at each value's occurrence (`valueContract`), one definite scalar family each, and from
 the parameter's contract, whose `number` (one that can have decimals) makes each whole number of the parameter one
 (V30 §11); the two agree both ways. The facts: one file, at most one identity call read as its argument and no other
@@ -2093,9 +2108,10 @@ functions join to `[]`, with no load, are #8276's.
 1. Such a field of a `load` or `fromJson` (`nullOrAbsent`) is an unknown value beside the default's own `null` (V30 §13
    and §15). The load keeps whatever is stored there; each use is checked, and a place that types the field takes the
    `null`.
-2. Where the route refuses a program that has such a field, at a construct it does not cover or because the analysis
-   runs out of work (`TSC012`), its answer is the one with the field typed `null`, from a further analysis with an
-   allowance of its own, the work before it recorded apart as #6463's (`routeOutcome`). A stored value is then still
+2. Where the route refuses a program that has such a field at a construct it does not cover, its answer is the one with
+   the field typed `null`, from a further analysis with an allowance of its own, the work before it recorded apart as
+   #6463's (`routeOutcome`); an analysis that runs out of work refuses the program (`TSC012`), as the answer with the
+   `null` would write it over a stored value (#7643). A stored value is then still
    read as `null` there, and a `save` or a second `load` of the key is checked against that type, so a compile error
    comes or goes with a line that may concern another key (#8488). A line that refuses a value not known yet causes it,
    such as a sum, or a parameter or a result without a written type. #2768 ends it, and nothing else may use the
@@ -2109,5 +2125,125 @@ functions join to `[]`, with no load, are #8276's.
 **Reason.** Typed `null`, the field gave a stored score as `null`, and the next `save` wrote that over it. Whether a line
 refuses the open field is known only when the analysis ends, and no kind already carried on can be taken back.
 
-**Source.** #8305, decisions 164356 and 164521, rulings 166375 (the allowance), 167230 (points 2 to 4) and 168398 (work
-that runs out) on #8434, 2026-12-23.
+**Source.** #8305, decisions 164356 and 164521, rulings 166375 (the allowance) and 167230 (points 2 to 4) on #8434,
+2026-12-23; decision 169472 on #7643 (work that runs out), 2026-12-24.
+
+### r4-547
+
+**An add's element settles over several calls where every call that may run gives it one known kind.** It narrows
+[r4-495](#r4-495)'s bound "an element whose kinds come from the calls' own arguments (#2768)".
+
+**Rule.** In [r4-495](#r4-495)'s reading over all calls, the mark a parameter without a written type carries where more
+than one live call runs its function (`singleSite`) counts as no kind: a level settles by the other items beside it, one
+kind, integers beside numbers a number. Beside outside data the mark keeps the level unsettled. A call that never runs
+brings no item. Publication is unchanged: no union, no collection.
+
+**Reason.** V30 §11: "Each call types such a parameter from its argument". Where every call gives one kind, each call's
+own type is that kind, so the one check is every call's and no call's check is to be chosen. Outside data decides
+nothing (V30 §12), so the call that brings it may take another kind, which a check of the other calls' kind would stop.
+An empty list brings no item to the loop that reads it. A later add that gives its call's result a second known kind
+keeps the refusal. Another use of that result can still inherit the other call's kind: outside data stored whole in the
+variable that holds it is checked against that kind, with or without this entry (#2768).
+
+**Source.** #3706 (reading 143114, decision 143145, play 144377), 2026-12-22.
+
+**Bounded by:** calls that give several kinds, `null` beside a kind included, and outside data beside the mark (#2768).
+
+### r4-541
+
+**A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data.**
+
+**Rule.** A store `place = p` in a function's own code, not a block's, whose place is a global or a seeded `let` (whole,
+a part, or one cell `[p]`) and whose value `p` is a parameter without a written type, read whole or through `let`s
+stored into nowhere else, is judged on the rows of every writer of its place and path. Each call of `p`'s function is a
+row: parked where its entry may not run (ADR 0021 rule 1.11), a value's fact (outside
+data alone or with `null`, `null` alone, or one definite family, a whole number a number where its contract holds one
+and otherwise a fact only of a whole-number literal the source writes, signed or not)
+or an unchanged copy of its caller's own such parameter, either from a call outside every function or from a whole call
+with a path proof, or a gap; a call anywhere else (a block's handler), a call the program does
+not name, or a read it cannot reconcile, is a gap too. A writer is parked, such a store with a path proof
+and no gap in its parameter's rows, or an `=` store of a value with one fact; any other writer is a gap at
+each path it may write at, above or below, two paths told apart by a property's name alone (#7978), and so is a
+parameter whose copies come back to it or whose default is no known family or `null`.
+A gap leaves the decision the base's answer. Otherwise the earliest store in source order that a known road or value
+reaches decides the family, by its earliest known call (a seed with one family decides first). Only a decision made by a
+call and not inherited from a written type, with each conflicting family first supplied by a call and no existing error
+at the receiving stores, gives the call that disagrees with that earliest store an error (`TSV041`), once per call and
+destination, naming the store its road reaches; where the function may be left before a store or before a call on a road,
+or no chain of calls proved to run enters the function a road starts in, the store gets the check and the warning below
+instead of that error (rulings 155604, 157912 and 159390 on #8042). The path
+proof answers that a statement runs whenever its function is entered, or unless the function is left before it: by the
+default of an argument a call leaves out (it calls, asks or is of a form the proof does not know), or, in a program that
+holds a timer, media or button block in any of its files, at a statement the
+script can wait at (a `wait`, a `say` that is not `instant`) or that may make a block due (a store into a part named
+as a timer's `remaining` is), by the compiled plan's own answers, where a due block may end the session or
+jump away (V30 §27). Any other conflict,
+a seed's among them, stays the base's; and each store a road of
+outside data reaches gets a check, before it runs, and one warning there listing its own outside calls, and in such an
+unproved conflict the calls that disagree: against that family, a number where a road brings one or a parameter's
+default is a fraction, admitting `null` where the place starts with it or a road or store brings it. A call's argument
+gate into a parameter drops its `TSV078` where every running use of that parameter is such a checked store's value, an
+argument that fills a parameter whose uses all are, or the start of an unchanged `let` copy whose uses all are. The
+route chooses between its attempts on the base's answers; the decision then runs once, on the chosen answer, and a work
+limit it meets refuses the script ([r4-459](stops-and-finishing.md#r4-459), #7643).
+
+**Reason.** ADR 0021 rule 1.5: for a parameter without an annotation the check is at the store that requires the value,
+only when it runs, with one warning there that lists the calls; rule 1.1 and r4-466: of two known calls of different
+families the one that disagrees with the earliest store is the error (V30 §12). Completeness follows from the rows:
+every writer, call and use has positive evidence, an exclusion from the one may-run answer (rule 1.11), or a gap, so a
+family no row shows cannot reach the store; where
+the decision reads a fact, a row or a region, it names the kinds it admits and gives anything else, a missing one
+included, the gap, which leaves the base's answer.
+
+**Source.** #7509: decision 135874, ruling 136062 after the owner's decision on #7542 (only calls, stores and returns
+that may run decide running types, widening, optionality and checks), round 1 on #7598 (138120), the design round
+(138171 on #7509), ruling 138187 (construction B, the base's answer first) and rulings 138429, 138796, 139122 and
+139234 (the route's order, the take-outs, and the gap by default); which calls may run is ADR 0021 rule 1.11 (owner
+decision 140125 on #7663, ruling 142402).
+
+**Bounded by:** a value that is an expression of `p`, a compound store or a mutation, a capture in a block, a store or
+relay under control the path proof does not admit (#7414's joint tests), an unseeded local (#6305), `otherwise` (#2768),
+recursion, a seed whose existing check masks a known conflict, and every other form keep the base's answer.
+### r4-554
+
+**A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be.**
+
+**Rule.** This bounds F19a (an access through a speaker or a handle is opaque and owes its own member check) for a read
+of a built-in field through a speaker's name, `speaker` in a message, or a value whose completed kinds are named
+speakers and nothing else but `null` (`receiverOf`). The read gives the join of what the
+field holds for each of those speakers, and owes no member check. V30 §37 names these types:
+
+- a term and a name list: "A term holds text and a name list is a `string[]`, also before a copy of the player profile
+  gives them";
+- `gender`: "`gender` holds text in the same way, since every value it gives a meaning to is text";
+- `alias`: "It is always text: a speaker without one reads `""`";
+- `displayName` where the speaker has none of its own: "the engine joins the non-empty `title`, `firstName`, and
+  `lastName` fields in that order".
+
+V30 names no type for `title`, `shortTitle`, `firstName`, `lastName`, a `displayName` of the speaker's own, `color`,
+`font`, `avatar`, `presentation`, `bubble`, `prose` and `defaultSaySkippable`. A read of one has what its stores leave:
+`title` and `shortTitle` with each other's, as V30 has each return the other. Where a store took outside data, the
+field's setter has checked it (`SPEAKER_FIELD_TAKES`): where that setter takes one type, as of every field with a type
+above, the read has that type, and where it takes listed kinds, as of `font`, the read has those. A name, a title and a
+colour have the outside data, and the read the check of its type; but `${...}` of a name or title owes none, since its
+setter takes only what `${...}` shows (V30 §16). The setter of `bubble` and `prose` does not check what is in the
+object: where a store of one took outside data in any part, every read of that field in the script stays opaque by
+F19a.
+
+Whether the field is there is the answer of the flow check of speaker properties, by V30 §37: the compile error where no
+way to the read gives it, nothing where every way does, and the warning with the runtime's check (TSR017) where some way
+may not. The same check warns where some way reaches a message that reads `speaker` with no default speaker set (TSR071).
+Two forms warn although the field is there: a store through a value that may be one of several speakers is certain for
+none of them, also for a read through the same value; and a gender that gives no terms leaves a term uncertain, also
+where a later store replaced it.
+
+Opaque by F19a stay a receiver with a speaker the analysis does not name; a field of several kinds or with parts that a
+store through such a receiver may write; a read through a value inside a speaker's block; and a read of several fields
+that a test names, since narrowing follows one place. A term or `alias` that is text only by its default gets the error
+in a variable declared with another type, but only the warning as an operand, a repeat count or a condition.
+
+**Reason.** Opaque, each such read warned twice, of its type and of the field, also straight after `firstName: "Vera"`
+in the speaker's own block, and a read whose operand needs a known type refused the script. V30 §13 has a warning
+disappear where the code is certainly fine.
+
+**Source.** #6576 with #6611's places: the prototype review (comment 149723) and decision 149739, 2026-12-22.

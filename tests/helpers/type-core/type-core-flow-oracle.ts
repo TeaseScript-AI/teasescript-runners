@@ -337,23 +337,29 @@ const NUMBERS: Readonly<Record<string, (left: number, right: number) => Scalar>>
   "*": (left, right) => left * right,
 };
 
-/** The one way on that each `if`, `while` or `case` takes whose condition or values are written, by its instruction. */
+/** The one way on that each `if`, `while`, `case`, `and` or `or` takes that a written value decides, by instruction. */
 function writtenWays(lowered: Lowered): ReadonlyMap<number, FlowEdge["kind"]> {
   const out = new Map<number, FlowEdge["kind"]>();
   for (const [index, origin] of lowered.trace.origins) {
-    if (origin.kind === "operand" || origin.kind === "default") continue;
-    const { statement } = origin;
-    const holds =
-      origin.kind === "case"
-        ? writtenCase(lowered, origin.statement, origin.index)
-        : "condition" in statement
-          ? writtenValue(lowered, statement.condition)
-          : undefined;
+    const holds = writtenHolds(lowered, origin);
     if (typeof holds !== "boolean") continue;
     if (origin.kind === "loop") out.set(index, holds ? "iterate" : "exhausted");
     else out.set(index, holds ? "true" : "false");
   }
   return out;
+}
+
+/** What `origin` tests, where it is written: a condition, a `case`, or the left side of an `and` or `or`. */
+function writtenHolds(lowered: Lowered, origin: ControlOrigin): Scalar | undefined {
+  if (origin.kind === "default") return undefined;
+  if (origin.kind === "operand")
+    return origin.expression.operator === "otherwise"
+      ? undefined
+      : writtenValue(lowered, origin.expression.left);
+  if (origin.kind === "case") return writtenCase(lowered, origin.statement, origin.index);
+  return "condition" in origin.statement
+    ? writtenValue(lowered, origin.statement.condition)
+    : undefined;
 }
 
 /** Whether a written subject goes into the `case` at `at`, or `undefined` where a range or a type test may take it. */

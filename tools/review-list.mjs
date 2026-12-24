@@ -4,6 +4,11 @@
 // asks of them), the tests added, changed or removed, and the names newly exported. Run it in a checkout of the head:
 //
 //   node tools/review-list.mjs --base REV
+//   node tools/review-list.mjs --held FILE.test.ts…
+//
+// `--held` names by title the tests of each file that a held list holds (below), from any folder: ask it before a report
+// names a test as what guards something. A search of the lists for the file is no answer, as a test that a helper
+// registers is listed under the helper's file (Q-746).
 //
 // The comments include those of code a template literal holds, where it parses (`embeddedCode`); the files of a
 // changed literal it cannot read are named in one line.
@@ -14,19 +19,18 @@
 // table, a loop that makes rows; a blank or comment line aside) is `changed outside tests`, credited to no test: one
 // line per file, naming its one contiguous range of the head's lines, or how many there are and the lines they span.
 // An added or changed test that a held list (`HELD_LISTS`: `tests/helpers/core-refusals.ts`, `player-refusals.ts`) names
-// at the head, by its file, alone or left out whole, is skipped while it fails, so its rows are no evidence: its item
-// says so with the issue it waits for (`listedOf`). It says "may be" where the list holds a title the test's template
-// can give, or its title under a helper's file (an entry of a file that is no test file), which may register another
-// test of that title. A line below the tests says how to see whether any other test is skipped so, before a report
-// names it as what guards something (#8348).
+// at the head, by its file or by a helper's that the test file imports, alone or left out whole, is skipped while it
+// fails, so its rows are no evidence: its item says so with the issue it waits for (`listedOf`). It says "may be" where
+// the list holds a title the test's template can give, or its title under another helper's file (an entry of a file that
+// is no test file). A line below the tests names `--held` for any other test (#8348).
 // An export is a name a changed non-test file exports at the head and not at the base. Each list
 // is numbered, for a report to answer item by item. Untracked files count as added whole; it says first how many
 // (#4394: copies of `dist` in a reviewer's worktree listed about 92,000 comments). Exit status: 0, or 2 when it cannot run.
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { isLinted } from "./oxlint/files.mjs";
@@ -144,18 +148,33 @@ function embeddedCode(path, text) {
  * template's head and each span's literal, unescaped), and the Git lines it spans.
  */
 function tests(path, text) {
+  return testCalls(path, text).calls;
+}
+
+/**
+ * `tests`, and how many calls have a title that is not written out there (`unread`). A test is made by `test`, by `it`,
+ * or by another name that the file gives what `expectedTest` or `skipping` returns.
+ */
+function testCalls(path, text) {
   const [{ source }] = scriptsOf(path, text);
   const options = { allowJs: true, noLib: true, noResolve: true, types: [] };
   const host = ts.createCompilerHost(options);
   host.getSourceFile = (file) => (file === path ? source : undefined);
   const checker = ts.createProgram([path], options, host).getTypeChecker();
   const fileBindings = new Map(
-    ["test", "it"].map((name) => [
+    [
+      "test",
+      "it",
+      ...[...text.matchAll(/^const (\w+) = (?:expectedTest|skipping)\(/gmu)].map(
+        ([, name]) => name,
+      ),
+    ].map((name) => [
       name,
       checker.resolveName(name, source, ts.SymbolFlags.Value | ts.SymbolFlags.Alias, false),
     ]),
   );
   const calls = [];
+  let unread = 0;
   function visit(node) {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
@@ -165,31 +184,42 @@ function tests(path, text) {
         ts.isIdentifier(name) &&
         fileBindings.has(name.text) &&
         title !== undefined &&
-        (ts.isStringLiteralLike(title) || ts.isTemplateExpression(title)) &&
         checker.getSymbolAtLocation(name) === fileBindings.get(name.text)
-      )
-        calls.push({
-          title: title.getText(source).slice(1, -1),
-          parts: ts.isTemplateExpression(title)
-            ? [title.head.text, ...title.templateSpans.map((span) => span.literal.text)]
-            : [title.text],
-          text: node.getText(source),
-          line: lineOf(text, node.getStart(source)),
-          endLine: lineOf(text, node.getEnd() - 1),
-        });
+      ) {
+        if (!ts.isStringLiteralLike(title) && !ts.isTemplateExpression(title)) unread += 1;
+        else
+          calls.push({
+            title: title.getText(source).slice(1, -1),
+            parts: ts.isTemplateExpression(title)
+              ? [title.head.text, ...title.templateSpans.map((span) => span.literal.text)]
+              : [title.text],
+            text: node.getText(source),
+            line: lineOf(text, node.getStart(source)),
+            endLine: lineOf(text, node.getEnd() - 1),
+          });
+      }
     }
     ts.forEachChild(node, visit);
   }
   visit(source);
-  return calls;
+  return { calls, unread };
 }
 
+/** The files of the checkout that the module `path`, whose text is `text`, imports by a relative path. */
+const importedBy = (path, text) =>
+  new Set(
+    [...text.matchAll(/\bfrom\s+["'](\.{1,2}\/[^"']+)["']/gu)].map(([, module]) =>
+      posix.join(posix.dirname(path), module).replace(/\.js$/u, ".ts"),
+    ),
+  );
+
 /**
- * What a test item adds where `entries` (the held lists' at the head) list the test of `path` whose title's literal
- * pieces are `parts` (`tests`): under `path`, whole (`*`) or by its title, or under a helper's file, a template title by
- * each title its pieces can give, any text between them, as the header says; else nothing.
+ * The entries of `entries` (the held lists' at the head) that hold the test of `path`, whose text is `text`, with a title
+ * of the literal pieces `parts` (`tests`): `held`, under `path`, whole (`*`) or by its title, or under a helper's file, a
+ * template title by each title its pieces can give, any text between them; and whether that is `certain`, as the header
+ * says. None: no entry.
  */
-function listedOf(entries, path, parts) {
+function holding(entries, path, text, parts) {
   const matches =
     parts.length === 1
       ? (test) => test === parts[0]
@@ -203,16 +233,23 @@ function listedOf(entries, path, parts) {
       (file === path && test === "*") ||
       ((file === path || !file.endsWith(".test.ts")) && matches(test)),
   );
-  if (held.length === 0) return "";
+  const imported = importedBy(path, text);
   const own = held.filter(
-    ({ file, test }) => file === path && (test === "*" || parts.length === 1),
+    ({ file, test }) =>
+      test === "*" || (parts.length === 1 && (file === path || imported.has(file))),
   );
-  const shown = own.length > 0 ? own : held;
+  return { held: own.length > 0 ? own : held, certain: own.length > 0 };
+}
+
+/** What a test item adds where a held list holds its test (`holding`), else nothing. */
+function listedOf(...test) {
+  const { held: shown, certain } = holding(...test);
+  if (shown.length === 0) return "";
   const issues = [...new Set(shown.map(({ issue }) => issue))].sort((a, b) => a - b);
   const waits =
     `waits for ${issues.map((issue) => `#${issue}`).join(", ")}, ` +
     [...new Set(shown.map(({ list }) => list.split("/").at(-1)))].join(", ");
-  return own.length > 0
+  return certain
     ? ` (SKIPPED while it fails, no evidence: ${waits})`
     : ` (may be SKIPPED, then no evidence: a title that fits it ${waits})`;
 }
@@ -298,7 +335,7 @@ export function reviewList(root, base) {
       const titles = new Set(now.map((test) => test.title));
       const items = [];
       for (const test of now) {
-        const listed = listedOf(entries, path, test.parts);
+        const listed = listedOf(entries, path, head, test.parts);
         if (!then.has(test.title))
           items.push([test.line, `added   ${path}:${test.line} "${test.title}"${listed}`]);
         else if (!was.some((one) => one.title === test.title && one.text === test.text))
@@ -334,10 +371,58 @@ export function reviewList(root, base) {
   };
 }
 
+/** `--held`'s lines for the test file `file` (its compiled one too), by the held lists of the checkout it is in. */
+function heldLines(file) {
+  const source = resolve(file).replace(/\/dist\/(tests\/.*)\.js$/u, "/$1.ts");
+  if (!TEST_FILE.test(source) || !existsSync(source))
+    throw new CannotRun(`${file}: no such test file (seen from ${process.cwd()})`);
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: dirname(source),
+    encoding: "utf8",
+  }).trimEnd();
+  const path = relative(root, realpathSync(source));
+  const entries = refusalEntries(join(root, "tests"));
+  if (entries === null) throw new CannotRun(`${root} has no held list`);
+  const whole = entries.find((entry) => entry.file === path && entry.test === "*");
+  if (whole) return [`${path}: held whole, so every test skipped: #${whole.issue}`];
+  const text = readFileSync(source, "utf8");
+  const { calls, unread } = testCalls(path, text);
+  const lines = entries
+    .filter((entry) => entry.file === path)
+    .map(({ test, issue }) => `  held, so skipped: #${issue} "${test}"`);
+  for (const { parts } of calls) {
+    const { held, certain } = holding(entries, path, text, parts);
+    const helpers = held.filter((entry) => entry.file !== path);
+    lines.push(
+      ...helpers.map(
+        ({ test, issue }) =>
+          `  ${certain ? "held, so skipped" : "may be held (or another file's test of this title is)"}: #${issue} "${test}"`,
+      ),
+    );
+  }
+  const imported = importedBy(path, text);
+  if (unread > 0 && entries.some((entry) => imported.has(entry.file)))
+    lines.push(
+      `  ${unread} calls have no written title, and a helper's test may be held: run the file, which prints each skipped test`,
+    );
+  return [`${path}: ${lines.length > 0 ? "held tests" : "no test held"}`, ...lines];
+}
+
 function main(args) {
+  if (args[0] === "--held" && args.length > 1) {
+    try {
+      const lines = args.slice(1).flatMap(heldLines);
+      process.stdout.write(`${lines.join("\n")}\n`);
+      return 0;
+    } catch (error) {
+      if (!(error instanceof CannotRun)) throw error;
+      process.stderr.write(`review-list: ${error.message}\n`);
+      return 2;
+    }
+  }
   if (args.length !== 2 || args[0] !== "--base") {
     process.stderr.write(
-      "usage: node tools/review-list.mjs --base REV (in a checkout of the head)\n",
+      "usage: node tools/review-list.mjs --base REV | --held FILE.test.ts… (in a checkout of the head)\n",
     );
     return 2;
   }
@@ -374,8 +459,8 @@ function main(args) {
     if (heading === "Changed tests" && items.length > 0 && result.held > 0)
       out.push(
         `${result.held} tests or whole test files ("*") are skipped while they fail. Before you name a test as what ` +
-          "guards something, see that it is none of them, by its file, or the helper's that registers it: " +
-          "rg -F tests/ITS/FILE.test.ts tests/helpers/*-refusals.ts",
+          "guards something, also one of a file you did not change, see that it is none of them: " +
+          "node tools/review-list.mjs --held tests/ITS/FILE.test.ts",
       );
     if (heading === "Changed comments" && result.unread.length > 0)
       out.push(

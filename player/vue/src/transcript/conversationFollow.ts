@@ -7,7 +7,7 @@
 /** Following the end, or reading where they moved. */
 export type Reader = "following" | "reading";
 
-/** How near the end a move down must come to resume following. */
+/** How near the end still counts as at the end: only a scroll back beyond it stops following (owner, 2026-12-24). */
 const LATEST_REGION = 24;
 /** Less than this between two offsets is the browser's rounding, not travel. */
 const STILL = 0.5;
@@ -19,8 +19,9 @@ export function travelled(landed: number, observed: number): boolean {
 
 /**
  * The reader after the view went from `landed`, where the conversation last left it, to `observed`, judged in the range
- * of that landing, which ends at `end`: no travel keeps the reader, travel back reads, and travel down into the latest
- * region follows. The one transition of the player's own moves (#6920); End and Return to latest follow by themselves.
+ * of that landing, which ends at `end`: no travel keeps the reader, travel that ends in the latest region follows, and
+ * travel back beyond it reads. The one transition of the player's own moves (#6920); End and Return to latest follow by
+ * themselves.
  */
 export function readerAfterMove(
   reader: Reader,
@@ -30,8 +31,8 @@ export function readerAfterMove(
 ): Reader {
   const to = Math.min(Math.max(observed, 0), end);
   if (!travelled(landed, to)) return reader;
-  if (to < landed) return "reading";
-  return end - to <= LATEST_REGION ? "following" : reader;
+  if (end - to <= LATEST_REGION) return "following";
+  return to < landed ? "reading" : reader;
 }
 
 /**

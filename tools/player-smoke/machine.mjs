@@ -55,10 +55,10 @@ const PLACING = [
 
 /**
  * Each placing scenario at each density, by the name it plays under: the scenario's, "At" and the density in percent.
- * `followAtHeights` plays at 1.5 alone: at the other three the conversation loses a player at its end (#8120).
+ * `followAtHeights` plays at 0.8 alone, where the browser's rounding of the end showed at the most heights (#8120).
  */
 export const AT_DENSITY = new Map(
-  [...PLACING.map((scenario) => [scenario, DENSITIES]), ["followAtHeights", [1.5]]].flatMap(
+  [...PLACING.map((scenario) => [scenario, DENSITIES]), ["followAtHeights", [0.8]]].flatMap(
     ([scenario, densities]) =>
       densities.map((density) => [
         `${scenario}At${Math.round(density * 100)}`,

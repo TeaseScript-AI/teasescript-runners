@@ -14,6 +14,7 @@ import {
 import type { PlayerTranscriptEntryPresentation } from "../../../presentation/model.js";
 import {
   activePlayerRuntimeInteraction,
+  playerShownInteraction,
   answerRenderKey,
   playerRuntimeUrlRequest,
   choiceOptionId,
@@ -34,14 +35,12 @@ import {
 import type { ComposerState } from "./useComposerState.js";
 import { refusalMessage } from "./answerNotices.js";
 import { openFieldText, presentedForm, type FormUpdates } from "./useFormUpdates.js";
+import { useQuestionTurn, type QuestionTurn } from "./useQuestionTurn.js";
 
 /*
- * The answers the player gives (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Composer and foreground interactions"): each is
- * checked at once with the runtime's own rule (`src/interaction-completion.ts`). A locally invalid answer never leaves
- * the composer and shows the notice at once. A valid one is the one pending answer: its controls go at once, and the
- * runtime, which stays the authority, settles it. A refusal undoes it by its origin; the session's end settles it once
- * by its stage. Form edits are no answers: they go in order, never greyed, and a field's commit keeps its field
- * read-only, not greyed, until the form took it.
+ * The answers the player gives (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Composer and foreground interactions"):
+ * one is under way at a time, checked at once with the runtime's own rule (`src/interaction-completion.ts`) and settled
+ * by the runtime. One whose question stays in view behind a block waits for it (`useQuestionTurn`).
  */
 
 /** What an answer was given with, which decides what a refusal puts back. */
@@ -85,19 +84,40 @@ export interface PendingAnswer {
    * player's answer had when it was given, under the answer's row key (`answerRenderKey`).
    */
   readonly entry: PlayerTranscriptEntryPresentation | null;
-  /** Moves forward only, through `advance`. */
+  /** Moves forward through `advance`, and back only through `takeBack`. */
   readonly stage: AnswerStage;
 }
 
 const STAGES: readonly AnswerStage[] = ["accepted", "posted", "settled"];
 
-/** Moves `record` forward to `stage`, the one writer of a stage: never back, and nothing after `settled`. */
+/** Moves `record` forward to `stage`: never back, and nothing after `settled`. */
 function advance(record: PendingAnswer, stage: AnswerStage): boolean {
   if (STAGES.indexOf(stage) <= STAGES.indexOf(record.stage)) return false;
   // EVIDENCE: invariant: every record is this module's own object literal; `stage` is read-only to every other reader.
   (record as { stage: AnswerStage }).stage = stage;
   return true;
 }
+
+/** Takes a posted `record` back to `accepted` once the runtime said that it did not take it. */
+function takeBack(record: PendingAnswer) {
+  if (record.stage !== "posted") return;
+  // EVIDENCE: invariant: as in `advance`.
+  (record as { stage: AnswerStage }).stage = "accepted";
+}
+
+/** Whether `result` says that the runtime did not take an answer to `actionId` that it may still take later. */
+const refusedForNow = (result: InputResult, actionId: number) =>
+  result.kind === "unavailable" ||
+  (result.kind === "answered" &&
+    (result.outcome.kind === "staleAction" || result.outcome.kind === "suspendedAction") &&
+    playerRuntimeInteractionActionIds(result.session.state).includes(actionId));
+
+/**
+ * Whether an answer to `action` can wait for its question. A form's cannot: a field's edit before it would be lost. A
+ * link's neither: its tab opens on the player's own click, before the runtime answers.
+ */
+const canWait = (action: PlayerInteraction) =>
+  action.ui.kind !== "form" && action.ui.kind !== "url";
 
 /** Where the session stands for input: stopping until its final publication shows, stopped, or its connection lost. */
 export type SessionTerminal = "freezing" | "stopped" | "lost" | null;
@@ -117,6 +137,8 @@ export function useAnswerSubmission(host: {
   readonly chat: () => number;
   /** The session's activation token (`usePlayerSession`'s `epoch`), read when an answer is admitted. */
   readonly epoch: () => number;
+  /** Whether Debug's rewind holds the session. */
+  readonly held: () => boolean;
   /** The `epoch` the shown session was shown under (`usePlayerSession`'s `inputEpoch`). */
   readonly inputEpoch: () => number;
   /** Registers work run as `epoch` moves (`usePlayerSession`'s `onEpoch`); the returned function removes it. */
@@ -129,8 +151,11 @@ export function useAnswerSubmission(host: {
   readonly unansweredMessage: () => string;
   /** Submits the lock's password (`LockService.submit`). */
   readonly submitLock: (password: string) => void;
-  /** After a refusal or the session's end put an answer back (`RuntimeInteraction`'s focus). */
-  readonly undone?: (record: PendingAnswer) => void;
+  /**
+   * After a refusal or the session's end put an answer back (`RuntimeInteraction`'s focus); `late` where what it answered
+   * had ended just before, as a button's time that ran out.
+   */
+  readonly undone?: (record: PendingAnswer, late: boolean) => void;
 }) {
   const pending = shallowRef<PendingAnswer | null>(null);
   const notice = ref("");
@@ -146,8 +171,12 @@ export function useAnswerSubmission(host: {
     notice.value = "";
   }
 
-  const presentedAction = (session: PlayerSession | null) =>
-    session ? activePlayerRuntimeInteraction(session.state) : null;
+  /** The question an answer given now is for: one in view, or only one that can be answered now where none can wait. */
+  const presentedAction = (session: PlayerSession | null) => {
+    const shown = session && playerShownInteraction(session.state);
+    return shown && !canWait(shown) ? activePlayerRuntimeInteraction(session.state) : shown;
+  };
+  const beginTurn = useQuestionTurn(host);
 
   /**
    * Whether input is closed: the session stops, or it stopped or was replaced since it was shown, also once its level went
@@ -167,13 +196,18 @@ export function useAnswerSubmission(host: {
    * Settles `record` once: `released` keeps what the runtime published, `undone` puts back what its origin took,
    * `dropped` writes nothing. Every later settlement of the same record does nothing.
    */
-  function settle(record: PendingAnswer, how: "released" | "undone" | "dropped", message = "") {
+  function settle(
+    record: PendingAnswer,
+    how: "released" | "undone" | "dropped",
+    message = "",
+    late = false,
+  ) {
     if (!advance(record, "settled")) return;
     if (pending.value === record) pending.value = null;
     if (how === "undone") {
       if (returnsText(record)) host.composer.restoreChat(record.chat, record.sent);
       if (message) showNotice(message);
-      host.undone?.(record);
+      host.undone?.(record, late);
     }
     admitWaitingUrl();
   }
@@ -237,16 +271,32 @@ export function useAnswerSubmission(host: {
   /**
    * Begins `record` in the task that accepted it: the input section, which posts it only while its token holds. No
    * frame is waited for: the predicted line is in the page before any reply can come, which is a later task (#6970).
+   * With a `turn`, it is posted once its question can be answered, and again where a block came before it.
    */
-  async function dispatch(record: PendingAnswer, intent: InputIntent) {
+  async function dispatch(
+    record: PendingAnswer,
+    intent: InputIntent,
+    turn: QuestionTurn | null = null,
+  ) {
     let result: InputResult;
     try {
-      // A record settled meanwhile, or whose session stopped or was replaced, is never posted.
-      result = await run(
-        record.actionId,
-        intent,
-        () => current(record) && advance(record, "posted"),
-      );
+      for (;;) {
+        const ready = turn === null || turn();
+        if (ready !== true && !(await ready)) {
+          result = { kind: "unavailable" };
+          break;
+        }
+        // A record settled meanwhile, or whose session stopped or was replaced, is never posted.
+        result = await run(
+          record.actionId,
+          intent,
+          () => current(record) && advance(record, "posted"),
+        );
+        if (turn === null || disposition(record) !== null || host.terminal() !== null) break;
+        if (!refusedForNow(result, record.actionId)) break;
+        if (result.kind === "answered") host.publish(result.session);
+        takeBack(record);
+      }
     } catch (error) {
       settle(record, "undone");
       throw error;
@@ -257,13 +307,14 @@ export function useAnswerSubmission(host: {
     if (!current(record) || host.terminal() !== null) return;
     if (result.kind === "retired") return settle(record, "undone");
     if (result.kind === "unanswered") return settle(record, "undone", host.unansweredMessage());
-    // Only an answered result publishes; an unavailable action, or any other result, undoes the answer silently.
-    if (result.kind !== "answered") return settle(record, "undone");
+    // Only an answered result publishes; an unavailable action undoes the answer silently.
+    if (result.kind !== "answered") return settle(record, "undone", "", true);
     host.publish(result.session);
     const outcome = result.outcome;
     if (outcome.kind === "completed" || outcome.kind === "updated" || outcome.kind === "unchanged")
       return settle(record, "released");
-    settle(record, "undone", refusalMessage(outcome));
+    const late = outcome.kind === "staleAction" || outcome.kind === "suspendedAction";
+    settle(record, "undone", refusalMessage(outcome), late);
   }
 
   /** The input section's run for the presented action, readying an inspected state first. */
@@ -282,6 +333,15 @@ export function useAnswerSubmission(host: {
         ? playerRuntimePacingGate(current)?.actionId
         : activePlayerRuntimeInteraction(current.state)?.actionId;
     return runInput(section, actionId, targetId, intent, admit);
+  }
+
+  /**
+   * `true`, or a promise of it, once the question in view can be answered, for what its controls do beside answering;
+   * `false` where it left the view first.
+   */
+  function answerable(): boolean | Promise<boolean> {
+    const action = presentedAction(host.session());
+    return action !== null && beginTurn(action.actionId, true)();
   }
 
   /** Accepts an answer to the presented action: it is pending, its controls are gone, its text has left. */
@@ -353,18 +413,24 @@ export function useAnswerSubmission(host: {
     begin(action, typed ? "chat" : origin, row, typed, intent);
   }
 
-  /** Accepts and dispatches; a typed answer takes the chat's text along. */
+  /**
+   * Accepts and dispatches; a typed answer takes the chat's text along. With `waits`, it waits for its question behind a
+   * block. A `showButton`'s does so past something new: it offers no other answer to reconsider (#8513).
+   */
   function begin(
     action: PlayerInteraction,
     origin: AnswerOrigin,
     row: PredictedAnswer | null,
     typed: boolean,
     intent: InputIntent,
+    waits = canWait(action),
   ) {
     if (pending.value !== null || host.session() === null || closed()) return;
     const sent = typed ? host.composer.takeChat() : null;
     const record = accept(action, origin, row, sent);
-    if (record !== null) void dispatch(record, intent);
+    if (record === null) return;
+    const turn = waits ? beginTurn(action.actionId, action.ui.kind === "button") : null;
+    void dispatch(record, intent, turn);
   }
 
   /** Enter or Send in the composer, for the slot it shows; nothing while an answer is pending. */
@@ -470,12 +536,12 @@ export function useAnswerSubmission(host: {
 
   /**
    * "Use image": answers with the preview, which the page's own store holds (the capture offers "Use image" only with
-   * one), so its line is the image answer's.
+   * one), so its line is the image answer's. It does not wait for its question: a block drops the preview.
    */
   function useImage(intent: InputIntent): void {
     const action = presentedAction(host.session());
     if (action === null || action.ui.kind !== "image") return;
-    begin(action, "image", { text: IMAGE_ANSWER_TRANSCRIPT_TEXT }, false, intent);
+    begin(action, "image", { text: IMAGE_ANSWER_TRANSCRIPT_TEXT }, false, intent, false);
   }
 
   /**
@@ -626,6 +692,7 @@ export function useAnswerSubmission(host: {
     cancelForm,
     skipPacing,
     run,
+    answerable,
     closed,
   };
 }

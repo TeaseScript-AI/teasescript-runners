@@ -26,9 +26,9 @@ import type { ValueConstraint } from "../program.js";
 
 /*
  * What each built-in operation gives: one row per operation, which both dispatches (`contractOfOp`, `Values.#operation`),
- * the carriers (`operandsOf`) and the element levels (`rowLevel`) read. A new family, a new kind of row, or a new word
- * for a result in the language's own contracts fails to compile here or in a reader until it is answered; what has no
- * answer says so (`open`).
+ * the carriers (`operandsOf`), the element levels (`rowLevel`) and the moment table (`moments/expressions.ts`) read. A
+ * new family, a new kind of row, or a new word for a result in the language's own contracts fails to compile here or in
+ * a reader until it is answered; what has no answer says so (`open`).
  */
 
 /** An operation of the graph: a built-in with its contract, never a script's function. */

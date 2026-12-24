@@ -559,3 +559,50 @@ export const mode = (index, head = same) => ({
     (part) => head[part] === same[part],
   ),
 });
+
+/**
+ * A stand-in `sx-job` in `bin` that runs a submitted job's command at once, as the queue does, on the two trees of
+ * `home`, and keeps its result under `home`; `wait` ends at once. Its calls, one a line, in `calls`.
+ */
+export function queueThatRuns(bin, home) {
+  writeFileSync(
+    join(bin, "sx-job"),
+    `#!${process.execPath}
+const { spawnSync } = require("child_process");
+const fs = require("fs");
+const words = (line) => spawnSync("bash", ["-c", "printf '%s\\\\0' " + line], { encoding: "utf8" }).stdout.split("\\0").slice(0, -1);
+const [step, ...rest] = process.argv.slice(2);
+const batch = step === "submit-batch" ? fs.readFileSync(rest[0], "utf8").trim().split("\\n").map(words) : [];
+for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
+  fs.appendFileSync("${bin}/calls", JSON.stringify(args) + "\\n");
+  if (step !== "submit-batch") continue;
+  const id = String(fs.readFileSync("${bin}/calls", "utf8").split("\\n").length).padStart(14, "0");
+  const of = (name) => args.flatMap((arg, at) => (args[at - 1] === name ? [arg] : []));
+  const at = "${home}/jobs/results/" + of("--owner")[0] + "/" + of("--campaign")[0] + "/" + id;
+  fs.mkdirSync(at + "/in", { recursive: true });
+  fs.mkdirSync(at + "/out");
+  for (const file of of("--in")) fs.copyFileSync(file, at + "/in/" + file.split("/").at(-1));
+  const env = { ...process.env, SX_IN: at + "/in", SX_OUT: at + "/out" };
+  for (const tree of ["base", "head"]) env["SX_TREE_" + tree] = "${home}/" + tree;
+  const { status } = spawnSync("bash", ["-c", args.at(-1)], { env, stdio: "ignore" });
+  const record = { ...${JSON.stringify(ran("apart"))}, name: of("--name")[0], id, exit: status };
+  record.commits = Object.fromEntries(of("--commit").map((pair) => pair.split("=")));
+  const sha256 = (file) => require("crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  record.inputs = Object.fromEntries(of("--in").map((file) => [file.split("/").at(-1), sha256(file)]));
+  fs.writeFileSync(at + "/meta.json", JSON.stringify(process.env.LOST ? { ...record, exit: 1, outcome: "exit 1" } : record));
+  // (an attempt before the job's last, which the queue keeps beside it)
+  if (process.env.RETRIED) {
+    fs.mkdirSync(at + ".attempt1");
+    fs.writeFileSync(at + ".attempt1/meta.json", JSON.stringify({ ...record, exit: 1, outcome: "lost" }));
+  }
+  console.log(id);
+}
+`,
+    { mode: 0o755 },
+  );
+  return () =>
+    readFileSync(join(bin, "calls"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+}

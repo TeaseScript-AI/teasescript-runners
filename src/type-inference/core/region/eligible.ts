@@ -32,7 +32,7 @@ export interface ScreenInput {
   readonly context: boolean;
   /** Whether a source call has a live call site in the flow graph. */
   readonly live: (call: SourceCall) => boolean;
-  /** The constraints whose region is the function's. */
+  /** The constraints whose region is the function's, or a block's that it sets. */
   readonly constraints: readonly Constraint[];
   readonly places: readonly Place[];
   readonly work: WorkLedger;
