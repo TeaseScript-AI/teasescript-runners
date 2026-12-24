@@ -143,6 +143,7 @@ const MOVES = [
   "wheelWithBurst",
   "keyInterference",
   "keyLimits",
+  "keysByPreference",
   "estimatedFit",
   "clearanceFirst",
   "awayNearEndGrows",
@@ -160,6 +161,7 @@ const DRIVEN = new Set([
   "wheelWithBurst",
   "keyInterference",
   "keyLimits",
+  "keysByPreference",
   "removalDrawnInPlace",
   "manualReturnGlides",
   "estimatedFit",
@@ -171,13 +173,19 @@ const DRIVEN = new Set([
   "readerKeyLanding",
   "selectionBound",
 ]);
-// The moves played with motion; every other one, `followGrowthReduce` among them, has reduced motion.
+// The moves played with motion, those of a key's smooth scroll among them; every other one, `followGrowthReduce` among
+// them, has reduced motion, and `keysByPreference` sets both itself.
 const MOTION = new Set([
   "glide",
   "growthAbove",
   "followGrowth",
   "removalDrawnInPlace",
   "manualReturnGlides",
+  "pageUpAfterBurst",
+  "keyInterference",
+  "keyLimits",
+  "readerDecision",
+  "readerKeyLanding",
 ]);
 /**
  * What a follow move missed: following, the view ends at the end with the tracked row moved by the change. With
@@ -228,6 +236,7 @@ const QUERIES = {
   wheelWithBurst: "?view=320&rows=41&rowHeight=20",
   keyInterference: "?view=320&rows=41&rowHeight=20",
   keyLimits: "?view=320&rows=41&rowHeight=20",
+  keysByPreference: "?view=320&rows=41&rowHeight=20",
   estimatedFit: "?view=140&rows=40",
   clearanceFirst: "?view=340&rows=40",
   awayNearEndGrows: "?view=320&rows=41&rowHeight=20",
@@ -436,6 +445,51 @@ async function keyLimitsMissed(cdp) {
   if (!(result.grown - result.from >= result.step / 2 && result.back < result.grown))
     misses.push("a Page Down towards the growing end, then a Page Up back");
   return misses.length > 0 ? `${misses.join("; ")}: ${JSON.stringify(result)}` : null;
+}
+
+/**
+ * The presses one after another in one view with every row drawn: [keys pressed together, how far the view goes in all,
+ * whether a message arrives with them]. A page is seven eighths of the 320 px view, a line 40 px.
+ */
+const KEY_PRESSES = [
+  [["PageUp"], -280, false],
+  [["ArrowUp"], -40, false],
+  [["ArrowUp", "ArrowUp"], -80, false],
+  [["ArrowDown"], 40, false],
+  [["PageDown"], 280, false],
+  [["PageUp", "PageDown"], 0, false],
+  [["PageUp"], -280, true],
+];
+
+/**
+ * What `keysByPreference` missed (#8476): each of `KEY_PRESSES` goes as far with the reduced-motion preference as
+ * without it, within 2 px. With it, every frame after the keys shows the view there; without it, some show it on its way.
+ */
+async function keysByPreferenceMissed(cdp) {
+  const misses = [];
+  for (const preference of ["no-preference", "reduce"]) {
+    await cdp.call("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: preference }],
+    });
+    await evaluate(cdp, "return window.fixture.keysFromEnd();");
+    let moving = 0;
+    for (const [keys, distance, arrives] of KEY_PRESSES) {
+      const result = await evaluate(
+        cdp,
+        `return window.fixture.keysPressed(${JSON.stringify(keys)}, ${arrives});`,
+      );
+      const there = (top) => Math.abs(top - result.before - distance) <= 2;
+      const away = result.places.filter((top) => !there(top)).length;
+      moving += away;
+      if (!there(result.after) || (preference === "reduce" && away > 0))
+        misses.push(
+          `${keys.join(" and ")}${arrives ? " with a message" : ""} by ${distance} px${preference === "reduce" ? " in the first frame" : ""} (${preference}): ${JSON.stringify(result)}`,
+        );
+    }
+    if (preference === "no-preference" && moving === 0)
+      misses.push("a frame of a key's smooth scroll without the preference");
+  }
+  return misses.length > 0 ? misses.join("; ") : null;
 }
 
 /**
@@ -800,7 +854,9 @@ async function playMoves(cdp, port) {
                                   ? await readerKeyLandingMissed(cdp, open)
                                   : move === "selectionBound"
                                     ? await selectionBoundMissed(cdp)
-                                    : await wheelMissed(cdp, move);
+                                    : move === "keysByPreference"
+                                      ? await keysByPreferenceMissed(cdp)
+                                      : await wheelMissed(cdp, move);
           if (missed !== null) failures.push(`${move}: expected ${missed}`);
         } catch (error) {
           failures.push(`${move}: ${error.message}`);

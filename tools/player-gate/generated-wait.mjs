@@ -3,7 +3,7 @@
 // object; the page hidden, as a player leaves it; its keep read from the kept-session store; the page reloaded before
 // the wait's deadline; Continue; the wait completing at the kept scene time, the package's last `say` and the end
 // dialog. Before that, the same keep made invalid in the store (`refusedTrial`): the reloaded page offers Start alone,
-// whose click begins anew. A pass or fail with what it observed, not a cost cell (`drive.mjs`). First, on a host that
+// whose click begins anew. A pass or fail with what it observed, not a scenario of `drive.mjs`. First, on a host that
 // serves the same build and no development package (`confinement`): the build's engine Worker, started on `/player/` as
 // a page can start it, unnamed or under any name, refuses a `prepare` that carries a build and imports nothing of it,
 // and loads no package's build; `/player/?package=absent` shows the route's notice, and its own Worker

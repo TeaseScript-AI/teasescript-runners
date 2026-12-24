@@ -24,7 +24,7 @@ test("a variable that starts as null takes the type of its first non-null value 
     [
       "error",
       "TSV041",
-      "'best', declared on line 1, holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'best' as 'let best: string | integer | null = null'.",
+      "'best', declared on line 1, holds text (string) or null since line 2, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
       "5",
     ],
   ]);

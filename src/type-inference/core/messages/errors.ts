@@ -75,7 +75,6 @@ import {
   UNPROVED,
 } from "./code-forms.js";
 import { comparedAsk, joinedAsks } from "./asks.js";
-import { dateSumFix } from "./date-sums.js";
 import { numberBesideDuration, unitFix } from "./duration-numbers.js";
 import { declaration, elementOf, storeFix, storeSubject, textOf, typeAt } from "./stores.js";
 import { transferMessage } from "./transfers.js";
@@ -1109,7 +1108,6 @@ export function errorSentence(
       const fix =
         textListFix(rule, site, expects ?? UNPROVED, source, diagnosed) +
         temporalFix(rule, kinds, source, site, expects ?? UNPROVED, diagnosed) +
-        dateSumFix(rule, kinds) +
         listJoinFix(rule, kinds, site, expects ?? UNPROVED, source, diagnosed);
       return rule.operand
         ? `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${fix}`

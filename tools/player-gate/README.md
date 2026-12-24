@@ -1,7 +1,10 @@
 # The Worker activation gate kit
 
-The kit measures what the Worker activation gate's cost report needs to decide whether the Playroom's engine moves into its Worker. It
-runs real browsers and the Pixel 4a, outside CI, and never sets a threshold. It changes no product file. It measures:
+The kit measured what the Playroom's engine costs in its Worker. The gate is decided: the engine runs in its Worker, and
+#2410's description has the figures. The cost report that summed up the rows is gone (#6215); `drive.mjs` still runs each
+scenario, passes or fails each sample and writes its records.
+
+It runs real browsers and the Pixel 4a, outside CI, and never sets a threshold. It changes no product file. It measures:
 
 - the production Playroom builds it is given;
 - gate variants of those builds, made by `variants/vite.config.mjs`: an `instrumented` bridge seam,
@@ -10,57 +13,19 @@ runs real browsers and the Pixel 4a, outside CI, and never sets a threshold. It 
 Playwright is loaded from the package.json that `PLAYWRIGHT_PACKAGE` names. Without it, or without a phone, the kit
 exits 2.
 
-## Validation (#2122)
+## What passes a sample
 
-Every value a cell reports derives from records that passed the kit's shared validation; a sample that fails makes its
-cell incomplete and is never a value in a median. Every cell is labelled `measured, validated`, and the report
-says beside the label what that claims.
+Pass or fail is derived from the probe's records:
 
-- **One parse.** `report.mjs` parses each row once (`lib/records.mjs`) against its scenario's closed shape
-  (`lib/row-shapes.mjs`). Every path is declared, with its type and domain. An undeclared path, a missing required
-  value, a wrong type or a number outside its domain fails the result section that owns it. Clock readings and recorded
-  durations lie in [0, 2^53 − 1] ms, so no difference, sum or median over them overflows. The row's own summaries are
-  not copied. Its cached flags and outcomes are kept apart and only compared.
-- **Validated copies, read strictly.** The derivations read only those copies, through `lib/evidence.mjs`'s strict
-  reader: `nullable` and its `NULLABLE` list for a value that may be absent, `span` for an interval, and a write
-  refused. `buildReport` takes no row the parser did not make, so no derivation can reach a raw row, whatever form a
-  read takes.
-- **Each scenario's parts** (`validate.mjs` `PARTS`) check their order relations and the evidence a trial needs before
-  they derive. Examples: each reply after its request, a tap's handler after its event, a keep trial's hiding, a
-  transaction's end with its outcome.
-- **Every check has a witness.** A kit test (`check-sites.test.mjs`) reads every `span` call, `ok: false` return,
-  `problems.push` and evidence-error `throw` in the derivation modules. Each named check site needs a witness at that
-  position or an explicit implication from an earlier check. An implied site has an ordering row instead of an
-  independently killing one: the row breaks both checks and expects the earlier one's reason, so a reorder fails a
-  test. Every read of a value that may be absent there (`nullable`, also through the reader passed on as `read`) and
-  every `??` or `||` default either has a row where its absence, in a context that requires the value, makes the cell
-  incomplete, or a stated reason the absence is permitted. A check written in
-  another form, or in another module, is outside that test until its kind is added.
-- **Three cells per scenario**, each its own failure boundary:
-  - the timing cell (`ms`, `boolean`): the only one in the headline, the summary (`--json`) and the R0 comparison;
-  - `<cell> / bytes and counts`;
-  - `<cell> / cross-clock`: the signed differences between the page's clock and the Worker's, its sign kept.
-
-  A section's failure fails the cells whose fields read it, and no other.
-
-- **A measured failure is a value** (`cells.mjs`): a pass/fail scenario's failing run is its result.
-
-The validation is of the records. It does not prove that a derivation pairs the right records or computes the right
-formula. Four things stay trusted code, reviewed and covered by the kit's tests rather than checked:
-
-- which records a derivation pairs, and its formula;
-- a derivation that swallows a reader error;
-- which of two fields of one type a value comes from;
-- a derivation that reaches records through anything but its arguments (a file read, a global).
-
-Pass or fail is derived from primary records, never from a cached flag:
-
-- the smoke's pass comes from its exit status;
+- a session's pass comes from its playable times, its first save and its turns;
 - the demo's pass comes from its errors and turns;
 - the keys' pass comes from each case's outcome against its expected one and its errors;
-- a keep trial's outcome comes from its lifecycle and transactions;
-- a byte request's phase comes from its start against the cold page's mark, not its cached phase flag;
-- a cached flag that disagrees with its records is a problem.
+- a keep trial's outcome comes from its lifecycle and transactions, `keepDurable`'s from its stored scene time.
+
+The derivations read a value that may be absent with `lib/evidence.mjs`'s `nullable`, whose `NULLABLE` lists each such
+field, and a session's and a keep trial's intervals with its `span`, which refuses a missing end and one before the
+start. A keep trial's records are read strictly: any other missing value is refused too. A refusal fails the sample,
+whose row then holds the error.
 
 ## Files
 
@@ -68,7 +33,7 @@ Pass or fail is derived from primary records, never from a cached flag:
   sample with its raw records (`lib/sample-row.mjs`). The scenarios:
   - `session`: cold open to playable, the first save, cold-load bytes and heap; reload and Continue; turns and the
     final heap. On the CDP engines it also counts bytes on a second cold page. The byte page may be loaded twice,
-    cold, when CDP leaves a request open on the first; each cell shows how many were discarded. The timing page never
+    cold, when CDP leaves a request open on the first; the row keeps the discarded one's requests. The timing page never
     is.
   - `sessionInstrumented`;
   - `aa`: the full probe's incremental cost beyond the shared observer, over the cold interval;
@@ -92,7 +57,7 @@ Pass or fail is derived from primary records, never from a cached flag:
     the focus their continuation gives.
     A Start the host prepares over each of those questions or the lock's dialog, alone or after an error stop in the
     same task, is reached by the pointer and by Tab, and activates.
-- **`generated-wait.mjs`** is no cost cell: a pass or fail of a Playroom package address for a session of generated
+- **`generated-wait.mjs`** runs by itself: a pass or fail of a Playroom package address for a session of generated
   code (#2831's slice B2) on `wait-say`'s package, which `tools/generated-build/write-package.mjs` writes. It
   first requires a host of the same build that serves no development package to run no generated code: its engine
   Worker, started on plain `/player/` unnamed or under any name, and the one `/player/?package=absent`
@@ -106,7 +71,7 @@ Pass or fail is derived from primary records, never from a cached flag:
   A package address plays only generated code (#1695); a checkout before that measures the interpreter. With the
   instrumented variant it also measures the keep
   after hiding, the restore and the first publication after Continue.
-- **`generated-asks.mjs`** is no cost cell either: a pass or fail of the same route answering a session of generated
+- **`generated-asks.mjs`** runs by itself too: a pass or fail of the same route answering a session of generated
   code's asks (#3032), on `ask-play`'s package, or with `--package ask-form-play` that one's. On `ask-play` it skips the
   reading time with Space (on the Pixel, a tap near the chat's top), answers each ask through its own control, reloads
   at the choice from the keep its presentation made (no hiding), presses Continue and plays to the end dialog. On
@@ -115,27 +80,19 @@ Pass or fail is derived from primary records, never from a cached flag:
   in the development preview (`&dev`), which plays the same build, and passes when both show the same asks, transcript and settled asks. Each route's row records how
   its link settled, its tab, and whether the Playroom was hidden meanwhile. On the Pixel (`--engine pixel`) it runs from
   the gate tree as `generated-wait.mjs` does.
-- **`validate.mjs`** derives every field again from a row's validated records, scenario by scenario and part by part,
-  and checks each value against its unit's domain.
-- **`report.mjs`** prints the cost report: `node tools/player-gate/report.mjs --phase r0|r1 --artifacts FILE
-ROWS.jsonl...`. Beside each number it writes the conditions it depends on. The report is incomplete (exit 1) in any
-  of these cases:
-  - a required cell has no samples, or for `aa` lacks either arm;
-  - a cell has a failing sample;
-  - there is no artifact inventory.
-- **`cells.mjs`** decides every cell: required, or excluded with its reason.
+- **`cells.mjs`** lists the values each axis of a row may have; `drive.mjs` refuses any other.
 - **`artifacts.mjs`** lists a build's files with raw, gzip and brotli sizes, each marked eager, lazy or Worker (what a
   Worker entry imports, also by `import()`); a JavaScript file no root reaches, or an `import(` it cannot read, fails it.
   It reads the imports written in the build's own files: what a package's module, handed to the generated-build loader
   as data, imports when it runs is not counted, so its Worker total holds for the module text of the measured packages.
 
-Every number names its route (the full Playroom's), its backend and its cohort:
+Every row names its route (the full Playroom's), its backend and its engine:
 
-- headline numbers come from unmodified builds with the passive probe;
+- the `session` rows come from unmodified builds with the passive probe;
 - the instrumented variant is a diagnostic;
 - taps are an active-input cohort.
 
-## Running R0
+## Running the kit
 
 Each step runs through the queue; nothing runs on the LXC except the Pixel, which runs on the LXC under the phone lock.
 
@@ -143,7 +100,7 @@ Each step runs through the queue; nothing runs on the LXC except the Pixel, whic
 --in r0.sh -- bash -c 'bash "$SX_IN/r0.sh" <engine>'` runs for `chromium`, then `firefox`, then `webkit`. One
   engine at a time keeps their measurements off each other's load.
   - `r0.sh` builds the instrumented variant.
-  - It then runs every R0 scenario of that engine.
+  - It then runs every scenario of that engine.
   - Its Chromium run also packs the gate tree for the Pixel from the built checkout:
     `node tools/player-gate/pack-tree.mjs --out "$SX_OUT/gate-tree.tgz" --add <folder>...`. The tree holds the
     checkout's `dist/playground`, `dist/src`, `dist/player`, `dist/player-app` and `package.json`, the installed
@@ -158,8 +115,7 @@ Each step runs through the queue; nothing runs on the LXC except the Pixel, whic
   runs `tools/player-browser-smoke.mjs` unchanged.
 - **The keys.** The keys job builds the `delayed` variant at 250 ms and runs `drive.mjs --scenario keys` in each
   desktop engine, with `--packages tests/fixtures/packages`.
-- **The report.** Run `artifacts.mjs` on the tree's `dist/player-app`, then `report.mjs --phase r0` over every
-  engine's rows.
+- **The sizes.** Run `artifacts.mjs` on the tree's `dist/player-app`.
 
 ## Recorded conditions
 

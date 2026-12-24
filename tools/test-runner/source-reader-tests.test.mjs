@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { SOURCE_READER_TESTS, sourceReaderTestFiles } from "./source-reader-tests.mjs";
+import {
+  COMPARING_TESTS,
+  SOURCE_READER_TESTS,
+  sourceReaderTestFiles,
+} from "./source-reader-tests.mjs";
 import { pathsNamedIn } from "./test-uses.mjs";
 
 const root = new URL("../../", import.meta.url);
@@ -99,6 +103,28 @@ test("a changed path selects each listed test that reads it or is it, and those 
   } finally {
     rmSync(empty, { recursive: true, force: true });
   }
+});
+
+test("a change to either part that a listed test compares selects it, each path stands, and each test that plays through flow-differential.ts is listed", () => {
+  const folder = fileURLToPath(root);
+  for (const [name, { reads }] of Object.entries(COMPARING_TESTS))
+    for (const path of reads) {
+      assert.ok(existsSync(join(folder, path)), `${name}: ${path}`);
+      assert.ok(
+        sourceReaderTestFiles([path.endsWith("/") ? `${path}a.ts` : path], folder).includes(
+          `dist/tests/${name.replace(/ts$/u, "js")}`,
+        ),
+        `${name}: ${path}`,
+      );
+    }
+  const playing = globSync("**/*.test.ts", { cwd: join(folder, "tests") }).filter((name) =>
+    readFileSync(join(folder, "tests", name), "utf8").includes('/flow-differential.js"'),
+  );
+  assert.ok(playing.length > 0);
+  assert.deepEqual(
+    playing.filter((name) => !Object.hasOwn(COMPARING_TESTS, name)),
+    [],
+  );
 });
 
 test("each repository or tests/ path a listed test with its own paths names, its imports aside, lies under what its entry reads or holds a file it reads", () => {

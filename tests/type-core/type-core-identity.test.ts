@@ -601,15 +601,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "core/invocations/summary.ts": [1, "a value: whether a parameter's default is a literal"],
   "core/messages.ts": [1, "places: a changed value's receiver chain (`changedOf`, P1)"],
   "core/messages/causes.ts": [1, "a value a message names"],
-  "core/messages/name-uses.ts": [2, "values, on the source: a load's key and its null default"],
   "core/messages/run-checked.ts": [1, "a value a message names"],
   "core/messages/site.ts": [
     8,
     "values: what a message names and where, a changing call's callee (`changedBy`)",
-  ],
-  "core/messages/warnings.ts": [
-    2,
-    "values, on the source: a warned `load` and its key (`nullDefaultFix`)",
   ],
   "core/messages/words.ts": [1, "a kind a message names"],
   "core/named-forms.ts": [

@@ -365,27 +365,13 @@ function storeToday(type: Kind, result: Kind): string {
 function storeFix(type: Kind, result: Kind, call: string, inner: boolean): string {
   if (type === "integer" && result === "number")
     return "Round the number with the floor, round or ceil function first.";
+  if (type === "text" && ["integer", "number", "boolean"].includes(result))
+    return "To show the value as text, put it in a text.";
   const union = `${WRITTEN[type]} | ${WRITTEN[result]}`;
-  if (type === "text" && ["integer", "number", "boolean"].includes(result)) {
-    const shown = "To show the value as text, put it in a text.";
-    if (result === "number") return shown;
-    const declared = inner ? `with the type '${union}'` : `as 'let r: ${union} = ${call}'`;
-    return `${shown} To allow both, declare 'r' ${declared}.`;
-  }
   return inner
     ? `To allow both, declare it with the type '${union}'.`
     : `To allow both, declare it as 'let r: ${union} = ${call}'.`;
 }
-
-/** How a date or a moment moves by a number (V30 §35, #7879). */
-const movedBy = (kind: "date" | "datetime" | "absolute", operator: string): string =>
-  ({
-    date: `A date moves only by calendar units, as in 'getDate() ${operator} 3 calendar days'.`,
-    datetime:
-      `A date and time moves by calendar units, as in 'getDateTime() ${operator} 3 calendar days'. To move a date and ` +
-      `time by hours, convert the date and time for the sum, as in '(getDateTime().toAbsoluteDateTime() ${operator} 3 h).toDateTime()'.`,
-    absolute: `Give the number a unit, as in 'getAbsoluteDateTime() ${operator} 3 h'.`,
-  })[kind];
 
 /**
  * `C + 1`'s operator items by the result (the plan's addendum table, V30 §4, §35): today's over the operation, the
@@ -405,10 +391,11 @@ function sumItems(result: Kind): {
           sentence: (call) => `'+' needs a number, but '${call}' is true or false (boolean).`,
         },
       };
-    case "date": {
-      const today = `'+' cannot combine a date and ${integer}. ${movedBy("date", "+")}`;
-      return { today, candidate: { whole: true, sentence: () => today } };
-    }
+    case "date":
+      return {
+        today: `'+' cannot combine a date and ${integer}.`,
+        candidate: { whole: true, sentence: () => `'+' cannot combine a date and ${integer}.` },
+      };
     case "time":
       return {
         today: `'+' cannot combine a time and ${integer}: arithmetic on a time is not available. Combine it with a date first, as in 'toDateTime(date, time)'.`,
@@ -424,8 +411,7 @@ function sumItems(result: Kind): {
         today: `'+' adds only a duration to ${WORDS[result]}, not ${integer}. Give the number a unit, such as '1 s'.`,
         candidate: {
           whole: true,
-          sentence: () =>
-            `'+' cannot combine ${WORDS[result]} and ${integer}. ${movedBy(result, "+")}`,
+          sentence: () => `'+' cannot combine ${WORDS[result]} and ${integer}.`,
         },
       };
     default:
@@ -1101,7 +1087,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDateTime("2026-10-04T18:00")',
-        `'+' needs a number, but 'toDateTime("2026-10-04T18:00")' is a date and time. Write the date and time first. ${movedBy("datetime", "+")}`,
+        `'+' needs a number, but 'toDateTime("2026-10-04T18:00")' is a date and time.`,
       ],
     ],
   },
@@ -1130,7 +1116,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDateTime("2026-10-04T18:00") + 1',
-        `'+' cannot combine a date and time and a whole number (integer). ${movedBy("datetime", "+")}`,
+        "'+' cannot combine a date and time and a whole number (integer).",
       ],
     ],
   },
@@ -1150,7 +1136,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDate("2026-10-04") + 1',
-        `'+' cannot combine a date and a whole number (integer). ${movedBy("date", "+")}`,
+        "'+' cannot combine a date and a whole number (integer).",
       ],
     ],
     candidate: [
@@ -1158,7 +1144,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDate("2026-10-04") + 1',
-        `'+' cannot combine a date and a whole number (integer). ${movedBy("date", "+")}`,
+        "'+' cannot combine a date and a whole number (integer).",
       ],
     ],
   },
@@ -1170,7 +1156,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDate("2026-10-04") - 1',
-        `'-' cannot combine a date and a whole number (integer). ${movedBy("date", "-")}`,
+        "'-' cannot combine a date and a whole number (integer).",
       ],
     ],
     candidate: [
@@ -1178,7 +1164,7 @@ const WITNESSES: readonly Witness[] = [
         "error",
         "TSV043",
         'toDate("2026-10-04") - 1',
-        `'-' cannot combine a date and a whole number (integer). ${movedBy("date", "-")}`,
+        "'-' cannot combine a date and a whole number (integer).",
       ],
     ],
   },

@@ -94,12 +94,7 @@ is words. A warning's form that only wraps the diagnosed read at the same site m
 
 A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
 complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
-initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
-on, the text form and the written union (V30 §12), and the union only where the script then compiles.
-
-A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
-type. A check or `otherwise` is advised only where another load declares the key: elsewhere each leaves `default: null`
-without the declared type it needs.
+initializer into a replacement declaration.
 
 A kept value uses `value`, else the first free `value2`, `value3`, and so on. Avoid identifier spellings across every
 project file, before or after the use, including functions, parameters, paired names, identifiers within text or
