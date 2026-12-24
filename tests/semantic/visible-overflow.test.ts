@@ -219,7 +219,7 @@ test("at the last scene time, a positive wait, timer, timeout, or timer round fa
     [
       'let elapsed = showButton "Go", timeout: 5 s\nexit',
       "TSR050",
-      "Scene time has reached its limit, so this showButton timeout cannot run. Remove the timeout to wait without a time limit.",
+      "Scene time has reached its limit, so this showButton timeout cannot run. Remove 'timeout:' to wait without a time limit.",
     ],
     [
       'let answers = askForm fields: { n: { type: "integer", value: 1 } }, timeout: 1 s, onTimeout: "submit"\nexit',

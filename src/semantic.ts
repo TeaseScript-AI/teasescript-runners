@@ -1394,7 +1394,6 @@ export class SemanticValidator {
           scope.resolve(expression.callee.name)?.declaration !== undefined;
         // Only an author function's parameters are known here; for every other callee a repeated name is still an error.
         if (!authorFunction) validateDistinctNamedArguments(this, expression);
-        let argumentSpeaker = contextualSpeaker;
         // Grouping a method does not detach it from its receiver: `(text.trim)()` calls `text.trim()`.
         const method = unwrap(expression.callee);
         // A list or dict of the player profile changes in place as one of anything else does, also when a list is
@@ -1444,11 +1443,11 @@ export class SemanticValidator {
                 );
           } else if (isAskImageCall(expression)) {
             validateAskImageArguments(this, expression);
-            // `speaker` in its mode and in every argument is the asking speaker, as in a basic ask.
-            argumentSpeaker = this.#contextualSpeaker(expression.speaker ?? null, scope);
+            // `askImage` has no `as`, so the default speaker asks: `speaker` in its mode and in every argument is that
+            // speaker, as in a basic ask.
             if (expression.presentation !== undefined)
               yield* compileChild(
-                this.#validateExpressionTask(expression.presentation, scope, argumentSpeaker),
+                this.#validateExpressionTask(expression.presentation, scope, "speaker"),
               );
           } else if (name === "openUrl" || name === "exportText") {
             // A statement of its own is an `openUrlStatement` or an `exportTextStatement`.
@@ -1563,6 +1562,7 @@ export class SemanticValidator {
             );
           }
         }
+        const argumentSpeaker = isAskImageCall(expression) ? "speaker" : contextualSpeaker;
         for (const argument of expression.arguments) {
           // `copyFrom` takes the player profile as a whole; the type check reports any other form of it.
           if (
@@ -1902,9 +1902,7 @@ function visitExpression(
                 current.label,
                 ...showButtonOptions(current).map((option) => option.value),
               ]
-            : current.kind === "callExpression" && current.speaker !== undefined
-              ? [current.speaker, ...expressionChildren(current)]
-              : expressionChildren(current);
+            : expressionChildren(current);
     for (let i = children.length - 1; i >= 0; i--) work.push(children[i]!);
   }
 }
