@@ -29,6 +29,11 @@ export interface RegexProgram {
    * take part; `null` when nothing matches there. Text before `from` still decides `^`, `$`, and `\b` at `from`.
    */
   search(text: string, from: number, groups: boolean, work: RegexWork): number[] | null;
+  /**
+   * `false` where a search from the start of every text nests past `MAX_NFA_NESTING` before its first character, as with
+   * a long unsorted list of words at the start. `true` promises no search: a text may still bring one past it later on.
+   */
+  canSearch(): boolean;
 }
 
 /** The most units of work one regex operation may use: see `docs/RESOURCE-LIMITS.md`. */
@@ -166,6 +171,19 @@ class Re2Program implements RegexProgram {
     return this.#execute(text, from, UNANCHORED, groups ? 2 * (this.groups + 1) : 2, work);
   }
 
+  canSearch(): boolean {
+    // (every operation searches at a text's start first, where only what follows tells `$`, `\b` and `\B` apart: the
+    // end, a line break, a word character or another one; without groups the search nests least)
+    return ["", "\n", "a", "!"].some((text) => {
+      try {
+        this.matchesPart(text, new RegexWork());
+      } catch (error) {
+        if (error !== REGEX_WORK_EXCEEDED) throw error;
+      }
+      return searchStart !== "nested too deep";
+    });
+  }
+
   /**
    * Runs re2js's NFA on `text` from `from`, asking for `offsets` capture offsets, while `work` is charged. Each number
    * of offsets charges the NFA's setup once per operation, as if its queues were allocated, and each search the offsets
@@ -178,6 +196,7 @@ class Re2Program implements RegexProgram {
     offsets: number,
     work: RegexWork,
   ): number[] | null {
+    searchStart = "open";
     const classes = nfaClasses();
     if (!work.widths.has(offsets)) {
       work.charge(this.size * (4 + 2 * offsets) + this.#keptOffsets);
@@ -276,6 +295,8 @@ let activeWork: RegexWork | null = null;
  */
 const MAX_NFA_NESTING = 500;
 let nesting = 0;
+/** Whether the last search passed `MAX_NFA_NESTING` before its first step, went on to that step, or did neither. */
+let searchStart: "open" | "nested too deep" | "stepped" = "open";
 
 function charge(units: number): void {
   if (activeWork === null) throw new Error("A regex search ran without counting its work.");
@@ -292,7 +313,10 @@ function meteredMachine(machine: Re2Machine, runeWork: number): Re2Machine {
   const add = machine.add;
   machine.add = function (this: Re2Machine, q, pc, pos, capArray, capOffset, cond) {
     nesting += 1;
-    if (nesting > MAX_NFA_NESTING) throw REGEX_WORK_EXCEEDED;
+    if (nesting > MAX_NFA_NESTING) {
+      if (searchStart === "open") searchStart = "nested too deep";
+      throw REGEX_WORK_EXCEEDED;
+    }
     add.call(this, q, pc, pos, capArray, capOffset, cond);
     nesting -= 1;
   };
@@ -315,6 +339,7 @@ function meteredMachine(machine: Re2Machine, runeWork: number): Re2Machine {
     anchor,
     atEnd,
   ) {
+    searchStart = "stepped";
     charge(runq.size * (1 + this.ncap + runeWork));
     step.call(this, runq, nextq, pos, nextPos, rune, nextCond, anchor, atEnd);
   };

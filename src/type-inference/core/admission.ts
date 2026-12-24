@@ -356,19 +356,19 @@ export class Admission {
    * key and did not stop enters (`memoCell`).
    */
   cellMemo: { readonly forgets: number; readonly answers: Map<string, CellAnswer> } | null = null;
-  get liveCopies(): ReceivingDomain["liveCopies"] {
-    return this.pass.receivingDomain.liveCopies;
+  get keptCopies(): ReceivingDomain["keptCopies"] {
+    return this.pass.receivingDomain.keptCopies;
   }
   /** The keys where what a place's stores definitely hold meets (`groups`): checked where the copy meets it. */
   readonly atCopies = new Set<CanonicalKey>();
   /** The keys a type test's named part lands at through copies (`groups`' `provedLandings`), decided by their stores. */
   readonly provedLandings = new Set<CanonicalKey>();
-  /** The keys a member of a live group owes where the group's contributions meet (`finishHeld`, read by `groups`). */
+  /** The keys a member of a kept group owes where the group's contributions meet (`finishHeld`, read by `groups`). */
   readonly groupMeetings: CanonicalKey[] = [];
-  /** Each place's live stores, each with its own points and reads (`liveOwn`), for a live group's members. */
-  readonly liveStores = new Map<PlaceId, readonly HeldOwn[]>();
-  /** The places with definitions, every one of them dead in this pass (`liveOwn`). */
-  readonly deadOnly = new Set<PlaceId>();
+  /** Each place's kept stores, each with its own points and reads (`keptOwn`), for a kept group's members. */
+  readonly keptStores = new Map<PlaceId, readonly HeldOwn[]>();
+  /** The places with definitions, every one of them rejected (`keptOwn`). */
+  readonly rejectedOnly = new Set<PlaceId>();
 
   public constructor(
     readonly pass: CorePass,
@@ -414,7 +414,7 @@ export class Admission {
           readonly string[],
           { readonly at: readonly string[]; readonly key: Key }
         >();
-        for (const { path, binding, strip, cellsLive, literal } of copySources(this, d.value)) {
+        for (const { path, binding, strip, cellsKept, literal } of copySources(this, d.value)) {
           const written = writtenOf(program.place(binding).kind);
           const term = written === null ? null : permittedAt(written, strip);
           if (term === null && (written !== null || !this.inheriting.has(binding))) continue;
@@ -441,7 +441,7 @@ export class Admission {
               from: binding,
               strip,
               store: d,
-              cellsLive,
+              cellsKept,
             });
         }
       }

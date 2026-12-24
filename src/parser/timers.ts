@@ -98,12 +98,19 @@ function* readBlockWithoutDuration(parser: Parser): ParseTask<void> {
   else parser.synchronizeStatement();
 }
 
+/** Reads a timer (see `readTimer`) and keeps it by the place where it ends. */
+export function* parseTimerParts(parser: Parser, statement = false): ParseTask<TimerParts | null> {
+  const parts = yield* parseChild(readTimer(parser, statement));
+  if (parts !== null) parser.shared.timers.set(parser.current, parts);
+  return parts;
+}
+
 /**
  * Parses `timer [async] [visible|mystery|hidden] <duration> [unit] ["label"] [{ ... }]` or
  * `timer(name: value, ...) [{ ... }]`. The modifiers are contextual words directly after `timer`. `statement` says that
  * the timer is a statement of its own, and no value.
  */
-export function* parseTimerParts(parser: Parser, statement = false): ParseTask<TimerParts | null> {
+function* readTimer(parser: Parser, statement: boolean): ParseTask<TimerParts | null> {
   const command = parser.advance();
   if (startsCallForm(command, parser.peek())) {
     return yield* parseChild(parser.withinDelimiters(parseNamedTimer(parser, command)));
@@ -201,7 +208,7 @@ function* parseShortDuration(parser: Parser, form: ShortTimer): ParseTask<Expres
 
 type TimerWord = "async" | TimerDisplay;
 
-function isTimerWord(word: string): word is TimerWord {
+export function isTimerWord(word: string): word is TimerWord {
   return word === "async" || TIMER_DISPLAYS.some((display) => display === word);
 }
 

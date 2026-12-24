@@ -1,6 +1,6 @@
 // Work that grows with the program over lists: a list's other members (#1573), lists of one set of choices in many
-// orders (#1397), runs of joins with their indexed queries and holder bound (#1384), and joins over lists nested deeper
-// on each turn (#2800, #2763).
+// orders (#1397), runs of joins with their indexed queries and holder bound (#1384), joins over lists nested deeper
+// on each turn (#2800, #2763), and chains of loops that fill lists (#8074).
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
@@ -424,6 +424,23 @@ regressionCase(
           );
         });
     }
+  },
+);
+
+/** #8074: whether a loop ran is decided once a loop, not at each read past it, which doubled a chain's work per loop. */
+regressionCase(
+  "a chain of loops, each filling a list from the one before, grows with its length (#8074)",
+  { pr: 8327, atBase: /The type analysis passed its work limit\./ },
+  () => {
+    const [small, large] = [24, 48].map((loops) => {
+      const source = `let a0 = [1]\n${many(loops, (i) => `let a${i + 1} = []\nfor x${i} in a${i} { a${i + 1}.add(x${i}) }`)}\nsay a${loops}.first\nexit`;
+      const request = coreRequest([{ path: "main.tease", source }]);
+      assert.ok(request !== null, source);
+      const { budget, work } = withTestAllowance(300_000, () => analyseCore(request));
+      assert.equal(budget.exhausted, null, `a chain of ${loops} loops ends below the allowance`);
+      return work.total;
+    });
+    assert.ok(large! <= 2.2 * small!, `${small} units at 24 loops, ${large} at 48`);
   },
 );
 

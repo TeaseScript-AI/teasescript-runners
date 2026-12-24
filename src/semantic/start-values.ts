@@ -1,5 +1,5 @@
 import type { Expression, GlobalStatement, SpeakerDeclaration } from "../ast.js";
-import { expressionChildren, unwrap } from "../expression-children.js";
+import { expressionChildren } from "../expression-children.js";
 import type { SemanticValidator } from "../semantic.js";
 import { startValueMessage, startValueOwner } from "../start-value-rules.js";
 import { semanticCode } from "./diagnostics.js";
@@ -66,13 +66,11 @@ export function validateStartValue(
           continue;
         const used = binding.project;
         if (used === undefined) {
-          const value = owner.kind === "globalStatement" ? unwrap(owner.initial) : null;
           validator.report(
             semanticCode.invalidStartValue,
             startValueMessage(subject, {
               kind: "local",
               name: expression.name,
-              assigned: value?.kind === "identifier" ? value.name : "...",
               defaulted: owner.kind === "globalStatement" && owner.assignment !== null,
             }),
             expression.span,

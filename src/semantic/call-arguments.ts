@@ -102,7 +102,7 @@ export function validateFunctionCall(
         missingArgumentMessage(
           functionName,
           `a value for '${parameter.name.name}'`,
-          `Add it by position or as '${parameter.name.name}: ...'.`,
+          `Give that value by name, with '${parameter.name.name}:' in front of it.`,
         ),
         expression.span,
       );
@@ -227,7 +227,7 @@ const LEADING_ARGUMENT = {
   exportTextStatement: {
     command: "exportText",
     argument: "one text",
-    example: 'exportText(report, title: "Your report")',
+    example: 'exportText("Day 1: done", title: "Your report")',
     options: EXPORT_TEXT_OPTIONS,
     named: "text",
   },

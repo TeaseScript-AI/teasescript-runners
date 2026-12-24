@@ -681,6 +681,7 @@ test("plan validation rejects malformed storage types and load types", () => {
 
 test("loaded parts that no type decided stay checked where they are used", () => {
   // Regression (#690): a value added to a loaded empty list decided the type of the stored elements too.
+  // (one warning, at the load, whose check stops the text before the read, #8512)
   for (const [fallback, element] of [
     ["[]", "a[0]"],
     ["set[]", "a.toList()[0]"],
@@ -688,7 +689,10 @@ test("loaded parts that no type decided stay checked where they are used", () =>
     const stored = fallback === "[]" ? "list" : "set";
     const result = playValid(
       `let a = load("k", default: ${fallback})\na.add(1)\nlet n: integer = ${element}\nexit`,
-      { scriptStorage: [{ key: "k", value: { kind: stored, items: ["bad"] } }] },
+      {
+        scriptStorage: [{ key: "k", value: { kind: stored, items: ["bad"] } }],
+        warnings: ["TSV041"],
+      },
     );
     assert.equal(result.failure?.code, "TSR058", fallback);
   }
