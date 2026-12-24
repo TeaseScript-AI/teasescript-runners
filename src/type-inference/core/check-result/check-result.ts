@@ -400,6 +400,7 @@ export function coreCheckResult(
     published,
     (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
+    request.files.map((file) => file.path),
   );
   const shown = new Set(reportedDiagnostics(answers, published));
   // A literal may store several outside values at one site. For each writer, the value's own

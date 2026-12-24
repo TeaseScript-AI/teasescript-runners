@@ -397,8 +397,7 @@ test("the regex methods and a regex's members are checked", () => {
   assert.deepEqual(diagnostics('let r = /a/\nlet ok = r.matches("a")\nexit'), [
     [
       "TSV043",
-      // #6410: the remedy to call a method of the text with the regex is gone.
-      "A regex has no method 'matches', so 'r.matches(\"a\")' cannot be used. Convert the value to text first with the toString function.",
+      "A regex has no method 'matches'. Call a method of the text with the regex instead, such as text.contains(regex) or text.matches(regex).",
       'r.matches("a")',
     ],
   ]);

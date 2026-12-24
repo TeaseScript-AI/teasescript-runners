@@ -130,7 +130,7 @@ test("an add of a quotient decides the list before a conflicting text element", 
     [
       [
         "TSV041",
-        "'ys' holds numbers (number[]) since line 3, so it cannot contain text (string). To allow both, declare it as 'let ys: (number | string)[] = []'.",
+        "'ys', declared on line 2, holds numbers (number[]) since line 3, so it cannot contain text (string). To allow both, declare it as 'let ys: (number | string)[] = []'.",
         '"a"',
       ],
     ],
