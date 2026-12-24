@@ -93,18 +93,6 @@ function faultMayRunAt(
   return mayRunAt(answers, index, site, named);
 }
 
-/** `parkedFault` of the error at `site` of `operand` (`operandErrors`), asked before its diagnostic is made. */
-export function parkedOperandError(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  site: SourceSite,
-): boolean {
-  return (
-    STATIC_FAULTS.operand === "parks" && faultMayRunAt(answers, index, site, operand) === false
-  );
-}
-
 /** Whether the code a diagnostic is about cannot run, a known value's error at the code it names. */
 function cannotRun(answers: Answers, index: SliceIndex, diagnostic: CheckedDiagnostic): boolean {
   const named =

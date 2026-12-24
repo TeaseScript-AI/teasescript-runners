@@ -37,7 +37,6 @@ import {
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
-import { callsAuthor, operandNodes, statementOperandNodes } from "./check-result/operand-nodes.js";
 import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
 import type { CoreDiagnostic } from "./result.js";
@@ -983,11 +982,7 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
         continue;
       }
       const at = nodeOf(answers, index, operand);
-      // (a load's key only warns: docs/specifications/type-inference-accepted-record/contract.md#r4-567)
-      const diagnostic =
-        node.kind === "loadExpression"
-          ? answers.warnedNull(at, held.item, held.takes, "key")
-          : answers.nullAtOperand(at, held.item, held.takes, held.fits);
+      const diagnostic = answers.nullAtOperand(at, held.item, held.takes, held.fits);
       const error = diagnostic?.class === "compile-error";
       const outside = error
         ? null
@@ -995,28 +990,37 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
       if (diagnostic !== null && outside === null) made.push(diagnostic);
       found.set(operand, error ? "error" : (outside ?? "warning"));
     }
-  for (const operand of rangeEnds(answers, index)) {
-    const at = nodeOf(answers, index, operand);
-    const items = answers.writtenUnionAt(at) ?? answers.at(at)?.items ?? [];
-    // (also an unknown value's own `default: null`, which V30 §13 warns of)
-    const item = items.find(({ tag }) => tag === "null");
-    if (item === undefined) continue;
-    const diagnostic = answers.warnedNull(at, item, ["integer", "number"], "range");
-    if (diagnostic !== null) made.push(diagnostic);
-  }
   return { answers: found, made };
 }
 
+/** Every node `outsideAnswers` reads operands of (`runCheckedOperands`), but a call of a function the script declares. */
+function operandNodes(index: SliceIndex): readonly (Statement | Expression)[] {
+  return [
+    ...index.units,
+    ...index.calls.filter((call) => !callsAuthor(index, call)),
+    ...statementOperandNodes(index),
+  ];
+}
+
+/** The statements and expressions, no unit and no call, whose operands the table lists. */
+function statementOperandNodes(index: SliceIndex): readonly (Statement | Expression)[] {
+  return [
+    ...index.statements,
+    ...index.asks,
+    ...index.buttons,
+    ...index.commands,
+    ...index.says,
+    ...index.interpolated,
+    ...index.tagQueries,
+  ];
+}
+
 /**
- * The bounds of each range, which the table has no row for, but one whose bounds the graph judges as whole numbers (a
- * `for`'s and `randomInteger`'s, `rangeUses`): the run needs them as numbers as it makes the range (V30 §6).
+ * Whether an argument of `call` is a store into a parameter of a function the script declares: its check is the stores'
+ * rule, and no built-in reads it.
  */
-function* rangeEnds(answers: Answers, index: SliceIndex): Generator<Expression, void> {
-  const judged = new Set(answers.program().flow.rangeUses.map((use) => use.operand));
-  for (const range of index.expressions)
-    if (range.kind === "rangeExpression")
-      for (const operand of [range.start, range.end])
-        if (!judged.has(unwrap(operand))) yield operand;
+function callsAuthor(index: SliceIndex, call: CallExpression): boolean {
+  return call.arguments.some((argument) => index.calleeOf(argument) !== undefined);
 }
 
 /**
@@ -1185,9 +1189,9 @@ function base64LetDefault(
 
 /**
  * An unadmitted operand's refusal, run-checked at a position whose admission and runtime check are one contract
- * (`runCheckedPosition`, #5691); held where the operand names a kind outside the domain that the rule cannot leave to
- * the run (`onlyOutside`; `otherKinds` leaves each), but a `null` that `nullOperands` warns of, or the row's `form`
- * refuses its known value: decision 81499 on #5869.
+ * (`runCheckedPosition`, #5691), its warning inside the operand's parentheses, where the core's own stands; held where
+ * the operand names a kind outside the domain that the rule cannot leave to the run (`onlyOutside`), but a `null` that
+ * `nullOperands` warns of, or the row's `form` refuses its known value: decision 81499 on #5869.
  */
 function checkedAt(
   answers: Answers,
@@ -1205,15 +1209,14 @@ function checkedAt(
     (rule !== undefined &&
       runCheckedPosition(node.kind, position) &&
       (rule.form === undefined || rule.form(run.value)) &&
-      (rule.otherKinds !== undefined ||
-        kindsFit(
-          answers,
-          index,
-          run.value,
-          takes,
-          takesWholeAlone(node, takes, rule.elements),
-          rule.elements,
-        )));
+      kindsFit(
+        answers,
+        index,
+        run.value,
+        takes,
+        takesWholeAlone(node, takes, rule.elements),
+        rule.elements,
+      ));
   if (!lifted)
     return { ...refused, because: () => heldBecause(answers, index, node, position, run.value) };
   return runChecked(

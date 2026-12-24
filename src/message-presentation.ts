@@ -25,20 +25,6 @@ export function isMessagePresentationOption(
   return options.includes(name);
 }
 
-/** The options whose value of a wrong kind stops the run; a wrong colour falls back to the next default (V30 §37). */
-const KIND_CHECKED_OPTIONS = ["position", "align", "font"] as const;
-export type KindCheckedOption = (typeof KIND_CHECKED_OPTIONS)[number];
-
-export const isKindCheckedOption = (name: string): name is KindCheckedOption =>
-  KIND_CHECKED_OPTIONS.some((option) => option === name);
-
-/** The compile error's sentence at such an option's wrong value. */
-export function kindCheckedOptionProblem(option: KindCheckedOption): string {
-  return option === "font"
-    ? "A message's font must be text (string)."
-    : `A message's ${option} must be "left", "center", or "right".`;
-}
-
 export function isMessagePresentation(value: unknown): value is MessagePresentation {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   // EVIDENCE: invariant: the object is narrowed above; every field is validated below.

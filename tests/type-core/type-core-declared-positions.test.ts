@@ -351,11 +351,12 @@ test("the samples' origins are complete: each conversion the slice admits, and a
     if (!VALUE_KINDS[kind].written) assert.ok(kind in HOSTLESS_VALUES, kind);
 });
 
-/** The sampled templates at no position of the table: a message's or a question's colour, and a `say`'s value. */
+/** The sampled templates at no position of the table: a `say`'s presentation and value, and an ask's presentation. */
 const UNTABLED_TEMPLATES: ReadonlySet<string> = new Set([
-  "sayStatement color",
+  "sayStatement presentation",
   "sayStatement value",
-  "interactionExpression askText.color",
+  "interactionExpression askText.presentation",
+  "interactionExpression askBoolean.presentation",
 ]);
 
 test("each position of the table has its templates and each template its position, where `positionsOf` reads the template's `hostValue`", () => {
