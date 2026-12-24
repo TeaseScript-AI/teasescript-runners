@@ -1,4 +1,4 @@
-import { commandFacts, KEYWORD_TOKENS } from "../language-facts.js";
+import { KEYWORD_TOKENS } from "../language-facts.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
 import { createToken, TokenKind, type Token } from "../token.js";
 
@@ -108,19 +108,6 @@ export function isBinaryOperatorKind(kind: TokenKind): boolean {
   );
 }
 
-/**
- * Whether the token at `index` starts a binary operator, also a symbol that the parser reads as a word operator, such
- * as `&&`, `||`, or `??`. After a value, `-` and `+` subtract and add; `not` and `!` only negate the value after them.
- * A single `|` only separates the types of a union, which the type's own context continues (see `TypeContext`).
- */
-export function startsBinaryOperator(tokens: readonly Token[], index: number): boolean {
-  const token = tokens[index]!;
-  const next = tokens[index + 1];
-  if (token.kind === TokenKind.Question || token.kind === TokenKind.Pipe)
-    return next?.kind === token.kind && next.span.start.offset === token.span.end.offset;
-  return isBinaryOperatorKind(token.kind);
-}
-
 /** Whether an operand may stand right behind a token of `kind`; the words of commands are the caller's to know. */
 export function mayLeadValue(kind: TokenKind): boolean {
   return (
@@ -145,19 +132,6 @@ export function spanFrom(start: SourceSpan, end: SourceSpan): SourceSpan {
 export function copySpan(span: SourceSpan): SourceSpan {
   return createSourceSpan(span.start, span.end);
 }
-
-/** `say`, `showButton` or another command that starts a statement and can also be a value (V30 §37). */
-export function isValueCommand({ kind, lexeme }: Token): boolean {
-  return kind === TokenKind.KeywordSay || commandFacts(lexeme)?.value === true;
-}
-
-/** For each closing delimiter, the kind of the opening one that it closes. */
-export const OPENERS: Readonly<Partial<Record<TokenKind, TokenKind>>> = {
-  [TokenKind.RightParenthesis]: TokenKind.LeftParenthesis,
-  [TokenKind.RightBracket]: TokenKind.LeftBracket,
-  [TokenKind.RightBrace]: TokenKind.LeftBrace,
-  [TokenKind.InterpolationEnd]: TokenKind.InterpolationStart,
-};
 
 export function delimiterClosers(tokens: readonly Token[]): Map<number, number> {
   const closers = new Map<number, number>();
