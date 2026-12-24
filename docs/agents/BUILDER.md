@@ -66,7 +66,8 @@ writes code.
   runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs` (its header). To read
   your tree's type errors alone, run
   `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
-  also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run.
+  also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole suite is not among them; it
+  runs in the landing's CI run.
 - Before a queue job, check a `--route` case file for syntax errors and `TSV001` (a declared name that is protected or
   already in use, as a parameter named like a global) with `pnpm run probe --syntax --cases <file.json>`, and one name
   against the protected ones with `node tools/protected-names.mjs [NAME]`; both read the source with no build.
@@ -194,9 +195,11 @@ inputs, by spacing or comments alone too. One that moves it gets the landing rep
 
 READY of a change to `src/type-inference/core/**` carries the whole frozen survey at its head, unless
 `tools/same-code.mjs` shows each of its files there changed in spacing and plain comments only, run and counted as
-[Frozen retained state](../TESTING.md#frozen-retained-state) says. It runs whole once, at the head READY names, and
-again only where a later repair changes `src/type-inference/core/**` (a type-core test file that a repair adds or
-changes is surveyed alone); before that, run the focused tests or the frozen subset CI runs (`FROZEN_IN_CI`,
+[Frozen retained state](../TESTING.md#frozen-retained-state) says. A change that touches only `core/messages/` and lands
+in a list whose top carries the survey needs none of its own: READY says so and names its files. The survey catches a
+write to what the core keeps between runs, and a message's words keep nothing. It runs whole once, at the head READY
+names, and again only where a later repair changes `src/type-inference/core/**` (a type-core test file that a repair
+adds or changes is surveyed alone); before that, run the focused tests or the frozen subset CI runs (`FROZEN_IN_CI`,
 `tests/helpers/retained-subset.ts`).
 
 A count of the candidate route's refusals over a folder of packages, per sentence and form, as a READY gives it for a

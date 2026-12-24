@@ -2661,6 +2661,8 @@ playVideo videos
 ```
 
 Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes the `openUrl(urls)` example when #8610 builds
+it.
 
 Runtime behavior:
 
@@ -5443,6 +5445,9 @@ openUrl("https://example.com")
 
 `openUrl(...)` performs navigation and returns no value.
 
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl(...)` and its options when #8610
+builds it: a website is a link in a message, `say "[Watch this](https://example.com/video)"`.
+
 Button text and a button that always shows:
 
 ```text
@@ -5455,6 +5460,8 @@ immediate, and when the browser needs a click from the player first, the Playroo
 `showButton` shows its button, without the URL. After a reload, a restore, or a replay the Playroom never opens the URL
 by itself: a restored waiting `openUrl(...)` shows the button. Only `http` and `https` URLs open: another URL is a
 compile error where the compiler can see it, as for a written one, and fails at runtime otherwise.
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) replaces this paragraph when #8610 builds it: the
+script does not wait for a link. The limit to `http` and `https` stays for a link.
 
 Rules:
 
@@ -5465,6 +5472,9 @@ Rules:
   once after a recent click and shows the button only when the browser needs that click.
 - Either way the script goes on once the tab is open.
 - A wrong type or an unknown named argument is a compile error, as for other named arguments.
+
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes these rules, and "opens the URL" in the next
+sentence, when #8610 builds it.
 
 How the browser internally stores or resolves references, handles permissions, or opens the URL is an engine implementation detail, not part of the language syntax.
 
