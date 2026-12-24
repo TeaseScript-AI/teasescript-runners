@@ -13,6 +13,7 @@ let n: integer = a
 say "${n}", instant
 exit
 === 4650 wrong 1
+@@ expect store 6 (#4650)
 let xs: (integer | string)[] = [1, 2]
 function change {
     xs[0] = "text"
@@ -22,6 +23,7 @@ let t: integer = xs.removeAt(change())
 say "${t}", instant
 exit
 === 4650 wrong 2
+@@ expect store 6 (#4650)
 let xs: (integer | string)[] = [1, 2]
 function change {
     xs[0] = "text"
@@ -34,6 +36,10 @@ exit
 say "other", instant
 end
 === 4650 wrong 3
+@@ expect read 6 t (#4650)
+@@ expect store 6 (#4650)
+@@ expect read 7 t (#4650)
+@@ expect read 8 t (#4650)
 let d: integer? dict = dict{a: 1}
 function clear {
     d["a"] = null
@@ -46,6 +52,10 @@ function unusedPart {
     hideImage
 }
 === 4650 wrong 4
+@@ expect read 8 kept (#4650)
+@@ expect store 8 (#4650)
+@@ expect read 9 kept (#4650)
+@@ expect read 10 kept (#4650)
 let rows: integer?[] = [1, 2]
 let kept: integer = 0
 function pick: integer {

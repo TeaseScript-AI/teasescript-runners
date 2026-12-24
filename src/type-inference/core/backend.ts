@@ -57,7 +57,6 @@ import {
   type CoreAnalysisRequest,
   type CoreFile,
   type CoreProgram,
-  type LaterAnalysis,
   siteKey,
 } from "./program.js";
 import type { RegionalRequest } from "./region/request.js";
@@ -81,7 +80,7 @@ import {
   runChecked,
   speakerNames,
 } from "./slice-syntax.js";
-import { neverMatching, nullOperands, outsideAnswers } from "./slice-answers.js";
+import { neverMatching, outsideAnswers } from "./slice-answers.js";
 import { keyDeclarations, readsOf, unionCellReads, unionReads } from "./written-union-reads.js";
 
 /*
@@ -502,15 +501,19 @@ interface Settled {
 
 /** A listing meets even gates the route can lift. Ask the route which analysis to list first. */
 function listGates(request: TypeAnalysisRequest): void {
-  const choice: { later: LaterAnalysis | undefined } = { later: undefined };
+  const choice: { withoutOutsideParts: number | undefined } = { withoutOutsideParts: undefined };
   try {
     routeOutcome(request, "refused", null, false, choice);
   } catch (error) {
     if (!(error instanceof CandidateOutsideSlice || error instanceof TypeAnalysisRefused))
       throw error;
   }
-  const { later } = choice;
-  routeWithEnvironmentRetry(later === undefined ? request : { ...request, later }, "every", false);
+  const { withoutOutsideParts } = choice;
+  routeWithEnvironmentRetry(
+    withoutOutsideParts === undefined ? request : { ...request, withoutOutsideParts },
+    "every",
+    false,
+  );
 }
 
 interface RouteAnswer {
@@ -521,27 +524,16 @@ interface RouteAnswer {
   readonly work: WorkLedger;
 }
 
-/**
- * The program's answer. Where the analysis left a default's field open (`nullParts`) and is refused at a construct or
- * runs out of work, the answer is the base's, which types the field `null` (#8305). Where it made outside-part
- * obligations, a further analysis without them keeps the new checks only where the rest of the answer agrees (#6463).
- */
-// DEPTH: two calls: the second reports no open field (`nullParts.met`), so it makes no third
+/** #6463: keep new checks only where the rest of the answer agrees with the analysis without them. */
 function routeOutcome(
-  request: LaterRequest,
+  request: TypeAnalysisRequest,
   refusals: Refusals,
   regional: Extract<CallMode, { kind: "regional" }> | null = null,
   base = false,
-  choice?: { later: LaterAnalysis | undefined },
+  choice?: { withoutOutsideParts: number | undefined },
 ): TypeAnalysisOutcome {
   // A region answers no call in an environment and leaves the comparison to its parent.
   if (regional !== null) return routeAttempt(request, refusals, regional, base).outcome;
-  /** The analysis after this one, for a listing too. */
-  const next = (parts: Pick<LaterAnalysis, "outsideParts" | "nullParts">): LaterRequest => {
-    const later = { ...parts, earlierWork: dispatchWork(dispatches, request.later?.earlierWork) };
-    if (choice !== undefined) choice.later = later;
-    return { ...request, later };
-  };
   // Keep the stores of different ownership and environment attempts apart. An analysis may
   // stop after making an obligation but before returning its answers.
   const stores = new Map<WorkLedger, Set<FlowNode>>();
@@ -550,13 +542,12 @@ function routeOutcome(
     if (claimed === undefined) stores.set(work, (claimed = new Set()));
     if (store !== undefined) claimed.add(store);
   };
-  let open = false;
   const dispatches = new Map<WorkLedger, number>();
   const final: FinalRefusal = {};
   let first: RouteAnswer | undefined;
   try {
     first = routeWithEnvironmentRetry(
-      { ...request, onOutsidePart, onNullPart: () => void (open = true) },
+      { ...request, onOutsidePart },
       refusals,
       base,
       dispatches,
@@ -573,18 +564,15 @@ function routeOutcome(
           ? chosenOutcome(final)
           : null;
       if (chosen !== null) return chosen;
+      throw error;
     }
-    if (open && (error instanceof CandidateOutsideSlice || error.limit === "work")) {
-      forget(final);
-      const closed = next({ outsideParts: true, nullParts: false });
-      return routeOutcome(closed, refusals, null, base, choice);
-    }
-    if (stores.size === 0) throw error;
   }
   forget(final);
+  const spent = dispatchWork(dispatches);
   // A refusal of the second analysis is itself the answer.
+  if (choice !== undefined) choice.withoutOutsideParts = spent;
   const second = routeWithEnvironmentRetry(
-    next({ outsideParts: false, nullParts: request.later?.nullParts ?? true }),
+    { ...request, withoutOutsideParts: spent },
     refusals,
     base,
   ).outcome;
@@ -602,7 +590,7 @@ function routeOutcome(
     )
   )
     return second;
-  if (choice !== undefined) choice.later = request.later;
+  if (choice !== undefined) choice.withoutOutsideParts = undefined;
   return candidate;
 }
 
@@ -797,7 +785,7 @@ function environmentRetry(
 
 /** A gate that cannot distinguish calls by environment must defer to the answer over all calls (#2768 step 3a). */
 function routeWithEnvironmentRetry(
-  request: LaterRequest & Pick<CoreAnalysisRequest, "onOutsidePart" | "onNullPart">,
+  request: TypeAnalysisRequest & Pick<CoreAnalysisRequest, "onOutsidePart" | "withoutOutsideParts">,
   refusals: Refusals,
   base: boolean,
   dispatches = new Map<WorkLedger, number>(),
@@ -816,17 +804,18 @@ function routeWithEnvironmentRetry(
         (error.end !== null || error.gates.some((gate) => gate.lift === undefined)))
     ))
       throw error;
-    retry = environmentRetry(ledgers, dispatches, request.later?.earlierWork);
+    retry = environmentRetry(ledgers, dispatches, request.withoutOutsideParts);
     if (retry === null) throw error;
   }
   forget(final);
   return routeAttempt(root, refusals, retry, base);
 }
 
-type LaterRequest = TypeAnalysisRequest & Pick<CoreAnalysisRequest, "later">;
-
 /** The route owns the dispatch ledgers. They must stay outside the program frozen at indexing. */
-type DispatchRequest = LaterRequest & { readonly dispatches?: Map<WorkLedger, number> };
+type DispatchRequest = TypeAnalysisRequest &
+  Pick<CoreAnalysisRequest, "withoutOutsideParts"> & {
+    readonly dispatches?: Map<WorkLedger, number>;
+  };
 
 // DEPTH: the base screen and work-refusal fallback both set `base`, so neither can recurse again.
 function routeAttempt(
@@ -854,10 +843,9 @@ function routeAttempt(
     const reached = pastLiftable(request, answers, index, settled, base || !answers.ownsAny);
     // (under a table every read's admitted kinds, the known values' only question of the analysis, are stored here,
     // inside the decision, and the ledger is sealed: the published known values read stored data alone, r4-483; a
-    // region publishes its parent's; also where a default's field is open, so that no later question of the compiler
-    // runs out of work past `routeOutcome`'s other answer, #8305)
+    // region publishes its parent's)
     const sealed = answers.speculative && callMode.kind !== "regional";
-    if (sealed || answers.program().nullParts.wasMet()) {
+    if (sealed) {
       try {
         settleKnownReads(answers, index);
       } catch (error) {
@@ -915,9 +903,9 @@ function routeAttempt(
       callMode,
       true,
       ledgers,
-      request.dispatches === undefined || request.later === undefined
+      request.dispatches === undefined || request.withoutOutsideParts === undefined
         ? ownershipWork + answers.work.whole
-        : dispatchWork(request.dispatches, request.later.earlierWork),
+        : dispatchWork(request.dispatches, request.withoutOutsideParts),
     );
   }
 }
@@ -1512,7 +1500,6 @@ function outcomeOf(
     );
   };
   try {
-    const nulls = nullOperands(answers, index);
     if (refusals !== "past") {
       // (#3965: a store the identity view would make a key's declaration, then a read of a written union at a cell and
       // at every other consumer outside the closed set, first: a later answer's refusal of its use is its consequence)
@@ -1522,13 +1509,7 @@ function outcomeOf(
         for (const outside of unionCellReads(reads)) meet(outside);
         for (const outside of unionReads(reads)) meet(outside);
       }
-      for (const outside of outsideAnswers(
-        answers,
-        index,
-        speakerNames(core.files),
-        addCandidates,
-        nulls,
-      ))
+      for (const outside of outsideAnswers(answers, index, speakerNames(core.files), addCandidates))
         meet(outside);
       for (const outside of neverMatching(answers, index)) meet(outside);
     }
@@ -1559,7 +1540,6 @@ function outcomeOf(
           heard,
           addCandidates,
           (outside) => meet(outside),
-          nulls.made,
         ),
         answers.work,
       ),

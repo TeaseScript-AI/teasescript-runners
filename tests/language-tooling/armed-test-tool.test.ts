@@ -17,12 +17,13 @@ test("the armed test sees each fault it plants in itself, and says so of one it 
   for (const fault of unseen) assert.match(fault, /NOT SEEN/);
 });
 
-// (what `difference` keeps, #4309: once that is repaired, take another script of the lists)
-const STOPS = `let ys = [null, 1]
-let a = 1
-if ys.length == 2 {
-  a = ys.difference([1])[0]
+// (`xs[0]` changes while its place is worked out, #4650: once that is repaired, take another script of the lists)
+const STOPS = `let xs: (integer | string)[] = [1, 2]
+function change {
+  xs[0] = "text"
+  return 0
 }
+let t: integer = xs.removeAt(change())
 exit
 `;
 // (a timer's `display` checks its own store and warns)
@@ -78,11 +79,11 @@ const heldText = (text: string): string[] => heldToList(look, "a list", text);
 const PLAIN = "=== plain\nlet x = 1\nsay x, instant\nexit\n";
 
 test("a list fails on a stop it lacks, on one that comes no more and where nothing was watched", () => {
-  assert.deepEqual(heldText(`=== known\n@@ expect store 4 (#4309)\n${STOPS}${right}`), []);
+  assert.deepEqual(heldText(`=== known\n@@ expect store 6 (#4650)\n${STOPS}${right}`), []);
   const [added, ...others] = heldText(`=== new\n${STOPS}${PLAIN}`);
-  assert.match(added!, /^new: NEW: store 4: /);
+  assert.match(added!, /^new: NEW: store 6: /);
   assert.deepEqual(others, []);
-  assert.deepEqual(heldText(PLAIN.replace("\n", "\n@@ expect store 1 (#4309)\n")), [
+  assert.deepEqual(heldText(PLAIN.replace("\n", "\n@@ expect store 1 (#4650)\n")), [
     "plain: listed, but stops no more: store 1",
   ]);
   // (one name in two functions is two reads)
@@ -109,7 +110,7 @@ test("a play that does not end is said, and keeps the wrong value it met before"
   const { finds, missed } = hurried([{ path: "main.tease", source }], { globals: { on: true } });
   assert.deepEqual(
     finds.map(({ question, line }: { question: string; line: number }) => [question, line]),
-    [["store", 3]],
+    [["store", 5]],
   );
   assert.deepEqual(missed, ["a play of it does not end"]);
 });

@@ -5,7 +5,7 @@ import type { SourceSite } from "../../graph.js";
 import type { Answers } from "../answers.js";
 import type { CheckedDiagnostic, StaticErrorRule } from "../result.js";
 import { isStatement } from "../slice-syntax/union-reads.js";
-import { mayRunAt, type SliceIndex } from "./slice-index.js";
+import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
 
 /*
  * ADR 0021 rule 1.11: a fault where code cannot run is a warning. Here alone is decided which: every error but the kept
@@ -81,25 +81,13 @@ export function parkedFault(
   return parked;
 }
 
-/** `mayRunAt` for a fault: one in a parameter's default stays an error, since its function checks the default (rule 1.5). */
-function faultMayRunAt(
-  answers: Answers,
-  index: SliceIndex,
-  site: SourceSite,
-  named?: Expression | Statement,
-): boolean | null {
-  const at = named ?? index.findExpressionAt(site);
-  if (at !== undefined && !isStatement(at) && index.inDefault(at)) return true;
-  return mayRunAt(answers, index, site, named);
-}
-
-/** Whether the code a diagnostic is about cannot run, a known value's error at the code it names. */
+/** Whether the code a diagnostic is about cannot run (`siteCannotRun`), a known value's error at the code it names. */
 function cannotRun(answers: Answers, index: SliceIndex, diagnostic: CheckedDiagnostic): boolean {
   const named =
     diagnostic.kind === "static" && diagnostic.class === "compile-error"
       ? diagnostic.at
       : undefined;
-  return faultMayRunAt(answers, index, diagnostic.site, named) === false;
+  return siteCannotRun(answers, index, diagnostic.site, named);
 }
 
 /**
@@ -114,10 +102,36 @@ export function refusalCannotRun(
   site: SourceSite,
   diagnostic: CheckedDiagnostic | undefined,
 ): boolean {
-  if (answers.program().regional || faultMayRunAt(answers, index, site) !== false) return false;
+  if (answers.program().regional || !siteCannotRun(answers, index, site)) return false;
   for (let at = index.findExpressionAt(site); at !== undefined; at = index.parentOf(at))
     if (at.kind === "loadExpression") return false;
   const rule = diagnostic !== undefined && "rule" in diagnostic ? diagnostic.rule : undefined;
   const cause = rule?.rule === "store" ? rule.brought : rule?.rule === "absent" ? rule.store : null;
-  return cause === null || faultMayRunAt(answers, index, cause) === false;
+  return cause === null || siteCannotRun(answers, index, cause);
+}
+
+/**
+ * Whether the code at `site` cannot run by rule 1.11's list, outside a parameter's default: by the flow graph's node
+ * there, else at the nearest expression around it that has one, else by its statement's place (a store's target has no
+ * node of its own). `at` is the code itself where the caller holds it. `false` too where `site` holds no code.
+ */
+function siteCannotRun(
+  answers: Answers,
+  index: SliceIndex,
+  site: SourceSite,
+  at: Expression | Statement | undefined = index.findExpressionAt(site) ??
+    index.findStatementAt(site),
+): boolean {
+  if (at !== undefined && !isStatement(at) && index.inDefault(at)) return false;
+  if (answers.graph.expressionAt(site) ?? answers.graph.statementAt(site))
+    return answers.cannotRunAt(site);
+  let around = at;
+  while (around !== undefined && !isStatement(around)) {
+    const node = flowNodeAt(answers, index, around);
+    if (node !== undefined) return !answers.program().mayRun(node);
+    around = index.parentOf(around) ?? index.statementOf(around);
+  }
+  if (around === undefined) return false;
+  const place = statementPlace(answers, index, around);
+  return place === null || !answers.program().mayRun(place);
 }

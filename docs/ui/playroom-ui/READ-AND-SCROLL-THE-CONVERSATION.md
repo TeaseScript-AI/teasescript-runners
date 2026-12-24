@@ -146,13 +146,35 @@ entry, or unread indication. A change does not scroll to the message or resume s
 content stays readable when an earlier entry changes height, and while reading history the text in view stays in place,
 also when an entry that changed out of view is measured again as it scrolls back. When a change removes the element
 inside the message that had focus, such as a link, focus moves to the message itself without scrolling, which is a tab
-stop only until focus leaves it. Because a changed message may be out of view or already read, the Playroom speaks
-changes that live play produces from a polite status region outside the transcript list, as `speaker: text`, or `message
-cleared` for empty text: coalesced per message to its latest text, one at a time, at most one each second and the same
-message at most once every five seconds, and not when the visible text is what was last shown or spoken. A popup or
-another dialog of the same page does not hide the region from a screen reader. Start, Continue, and states that Debug's
-rewind shows speak nothing of their history. The intervals are accessibility tuning of the Playroom, not limits a script
-can observe.
+stop only until focus leaves it.
+
+For a screen reader, the Playroom speaks what live play brings from a polite status region outside the transcript list,
+at most one announcement each second (#7896). Messages queue in the order they first came or changed; the first that may
+be spoken goes first, and a new one takes every other new one with it. The transcript itself is no live region: it draws
+only the rows near the view, so scrolling back would be spoken as news.
+
+- **New messages** that wait are spoken together, as `speaker: text`, a message of `player` as `You: text`. The name
+  comes where a group of the transcript begins, and again where the group goes on after a changed message was spoken. A
+  message or line without a closing mark gets a full stop where another follows, since a voice would run on. The
+  player's own answer is not repeated. A message that changes before its turn is spoken once, as it is then, and one
+  removed before its turn not at all.
+- **A changed message**, which may be out of view or already read, is spoken as `speaker: text`, or `message cleared` for
+  empty text: coalesced to its latest text, one at a time, the same message at most once every five seconds, and not
+  when the visible text is what was last shown or spoken.
+- **While the player presses keys or edits a field**, nothing is spoken until 1.5 seconds after the last one: each key
+  silences a screen reader, which drops what waits. Enter and Space end that wait, unless they write in a field, so that
+  a reply comes at once.
+- **While the page is hidden**, as behind another tab, nothing is spoken: a screen reader passes over a hidden page. What
+  waits or comes meanwhile is spoken 1.5 seconds after the return, as it is then: at the return the reader first says
+  where the player is.
+- **Every message is handed over** also where they come faster than a voice reads them; the voice then falls behind. A
+  screen reader can still cut short what it was given, as at the player's next key.
+
+A popup or another dialog of the same page does not hide the region from a screen reader. Start speaks its first
+messages; Continue and states that Debug's rewind shows speak nothing of their history, and the live session shown again
+only what came meanwhile. What still waits when a normal session goes on in the debug room is not spoken there. The
+region's text is left out of a selection, so that Select All copies each message once. The intervals are accessibility
+tuning of the Playroom, not limits a script can observe.
 
 A script message can also leave the conversation through its handle's `remove()` (#836). From then on the transcript
 leaves it out, also in history, after Continue, and in the states Debug's rewind shows: it takes no row and no list

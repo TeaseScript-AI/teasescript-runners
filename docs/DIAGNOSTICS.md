@@ -34,8 +34,7 @@ decision, 2026-10-09). It names its subject, such as the file, value, or place, 
 decision, 2026-10-27). A sentence that authors read uses no implementation terms, such as "compiler", "follow", or
 "store", unless they help the author fix the problem, and says "type", never "kind" (owner decision, 2026-10-27). Where
 a whole number is required, a value of type `number` is "a number that can have decimals", and the message names the
-line that brings them; elsewhere "a number" stays the general word (owner decision, 2026-10-27). A line of another
-file is named with that file, as in `line 1 of main.tease`. A warning says its
+line that brings them; elsewhere "a number" stays the general word (owner decision, 2026-10-27). A warning says its
 consequence, true for the case it reports, and how to fix it (owner decision, 2026-10-27, #1195). Give a warning only
 where the creator can write something that avoids it (owner, 2026-11-28); those that stand only because the type checker
 still lacks a rule are lowered in [phase 2](review-and-audit/TYPE-CHECKER.md#two-phases). A warning of a check the run
@@ -62,19 +61,12 @@ When one known name is near a name that is not known, the sentence asks whether 
 before it says how to add a name (#8114). The question names a spelling and does not promise that the name fits the
 place. `nearestName` (`src/nearest-name.ts`) decides what is near, and names none at a tie or in a series.
 
-A name known as something else, such as a function, a label, or a name of another file, can get a sentence after the
-question that says what the name is and how such a thing is used (#8114). Its words hold for every value and place, and
-an example holds no name of the script: what a variable holds or when a line runs is not known there. Where following
-the sentence would give no error but another result, such as `null` from a function that ends without returning a value,
-the sentence says so. Where the use it names is refused or would change the order of reads, as in a start value or for a
-tag beside other tests, the message leaves the sentence out.
-
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
 use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,
-and a suggested first showable property is a plain value. A fixed example of a comparison is true for some values and
-false for others (#8079). A method call is not described as an assignment, a speaker's method call gets the no-methods
-advice without a property cause, and a literal condition gets `Compare it instead.` (2026-10-28, #1213).
+and a suggested first showable property is a plain value. A method call is not described as an assignment, a speaker's
+method call gets the no-methods advice without a property cause, and a literal condition gets `Compare it instead.`
+(2026-10-28, #1213).
 
 Every code suggestion, including a type inside prose, uses the same validity rule: prove operand or receiver types,
 accepted result types, grouping, reads, and presence at the suggested position, accounting for severity and any divisor
@@ -83,8 +75,7 @@ evaluate, proved non-null at every depth (2026-10-28, #1296).
 
 The proof covers a fallback the fix introduces and an absence the diagnostic reports; a diagnosed missing key or
 property gives words. A fallback the fix writes is words where the value divides at the diagnostic's site, including
-through a calculation or member receiver, or is itself the bound of a range that a number is drawn from. A function
-argument's requirement is proved even for an unannotated parameter.
+through a calculation or member receiver. A function argument's requirement is proved even for an unannotated parameter.
 Values the script already computes and the fix only names correctly keep the script's runtime behavior, as does a stored
 value divided on a later line (2026-10-28, #1296).
 
@@ -104,8 +95,6 @@ When an assignment types an object's property but checks the value the object co
 property and where the narrowest expression owning it gets its value, in words. Advise giving the property its type in a
 `load` default only when that type excludes null and the origin is proved: the load is bound once, the property path is
 plain with no other definition at any prefix, and the receiver's category is proved (2026-10-30, #1488). For a property
-below a collection that a `load` or `fromJson` default leaves empty, as `names` in `{ names: [] }`, give no advice: it
-would ask for an element the creator never meant (2026-12-23, #6048). For a property
 below a partly external value, this advice precedes the generic whole-value test, except that a declared place without a
 type test keeps its existing advice. Find the owning expression through object literals, selected list elements, and
 either `otherwise` operand. Where the value's destination is unknown or outside the checked place's path, keep the
@@ -189,28 +178,6 @@ and none of these diagnostics is published.
 | `TSL007` | Unterminated block comment | error | lexer |
 | `TSL008` | Newline inside a single-line string | error | lexer |
 | `TSL009` | Unterminated regex | error | lexer |
-
-A script that compiles is read by the rules of the language alone. One that does not, and may miss a quote, is read a
-second time (`src/lexer-open-text.ts`): each text without its closing quote then ends at its line, which usually leaves
-the lines below readable. What the script hears of its quotes:
-
-- `TSL003` at the quote that opens the text. A bracket, a comma, the `{` of a block, or a comment that the text swallowed
-  at the end of its line counts for what stands around the text. A `//` right behind a word or a colon, as in an address,
-  and a `/*` without its `*/` on the line, as in `images/*.jpg`, stay in the text, so a comment of several lines that
-  begins there is read as code.
-- `TSL003` at a quote that opens no text, as the last one of `say "Hello""` and `say Stand up"`. The quote is skipped.
-- `TSL005` at a `${` that has no `}` on its line, or whose value lacks a quote. A text that stands apart from the value
-  before it, as in `${name "x"}`, is read as a text, unless it begins with a sign that may follow a text, as in
-  `${name " + "}`; the operator missing before it is the parser's to report.
-- `TSL008` at the first line break of a text that was meant to go on below it. That takes evidence: its closing quote
-  stands where no text can begin, and no line on the way starts a statement or assigns.
-- `TSL001` at the first quote of a text between single or curly quotes, which is read as a text.
-
-Some scripts allow two readings, and get the more likely one. A line of a text over several lines that begins with a
-command or with quoted speech counts as a line of the script, two values side by side in a `${…}` as a missing quote or
-operator, and punctuation at the end of a text without its quote as that of the code around it. Between curly double
-quotes a straight one before a comma or a closing bracket ends the text, and between single quotes the apostrophe of
-`dogs' bowls` does. A `"""` without its end still runs to the end of the file.
 
 ## Parser (TSP)
 
@@ -341,7 +308,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV061` | Wait or timer written in days or weeks | warning | compiler |
 | `TSV062` | Fallback that is never used | warning | type checker |
 | `TSV063` | `speaker` without a speaker | error | name pass |
-| `TSV064` | Invalid regex | error | name pass, type checker |
+| `TSV064` | Invalid regex | error | name pass |
 | `TSV065` | Code that never runs | warning | plan analysis |
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
@@ -437,9 +404,6 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV057`
   - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only
-- `TSV064`
-  - name pass: a regex literal whose flags or pattern do not compile, among them one over the size limits
-  - type checker: a regex literal that compiles, but with which every search of a text would stop at its start (`regex.nfa-nesting` in [Resource limits](RESOURCE-LIMITS.md))
 - `TST004`
   - parser: a tag that a file header gives two different numbers (`conflictingTagMessage`)
   - compiler: the same rule with the same text, naming the image, for the keywords of an image

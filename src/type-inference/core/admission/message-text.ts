@@ -58,12 +58,11 @@ function pathKinds(admission: Admission, d: Definition): readonly Item[] {
   const { values } = admission.pass;
   const read = (node: FlowNode): readonly Item[] =>
     withoutEmpty(admission.run(values.keyItems(d.recv!, node)));
-  const { prepared } = d.node;
-  const resolved = read(prepared ?? d.prep ?? d.node);
+  const resolved = read(d.prep ?? d.node);
   const handles = onlyHandles(resolved);
   if (
     d.kind !== "whole" ||
-    prepared === undefined ||
+    d.prep === null ||
     handles === null ||
     handles.includes("messageHandle")
   )

@@ -10,7 +10,6 @@ import type { FlowNode } from "../../flow-graph.js";
 import {
   firstWriter,
   makeItem,
-  mergeItems,
   REASON,
   type Item,
   type ItemTag,
@@ -44,7 +43,6 @@ import {
   unlistedObject,
 } from "../names.js";
 import { nullWarning, obligation, propertiesOf } from "../reports/warnings.js";
-import { addedList } from "./signatures.js";
 
 // A method's or a member's receiver, and the receiver of every store through a member and every add: not null, has the
 // member, a property present; a reference's member (`REFERENCE`) is the runtime's, but a handle's property of one type
@@ -88,7 +86,7 @@ export function methodReceiver(
     walk.skip(receiver);
     return;
   }
-  const kinds = kindsAtBothMoments(walk, receiver, node, takes);
+  const kinds = receiverKinds(walk, receiver, node);
   const label = shownLabel(walk, keyLabel(walk, receiver));
   walk.boundariesAt(kinds, () => {
     const text = label();
@@ -323,65 +321,7 @@ function propertyPresence(walk: Consumers, receiver: Key, property: string): Pre
   return presence;
 }
 
-/**
- * Whether nothing can change what stands at `key` between `from` and `to`: no change of it, and no block that may.
- */
-function unmoved(walk: Consumers, key: Key, from: FlowNode, to: FlowNode): boolean {
-  const { lists, handlers } = walk.pass;
-  return (
-    from === to ||
-    (lists.eventBetween(key, from, to) === null &&
-      !(handlers.handlerTouches(key) && handlers.afterSomeCreation(to)))
-  );
-}
-
-/**
- * The kinds of what a step or a method is asked of, at both its moments (V30 §5): where the path is resolved, a step
- * that is an error is that error then, a missing method included (`validateReceiver`), and where it is used, one that
- * is gone is that error.
- */
-export function kindsAtBothMoments(
-  walk: Consumers,
-  value: PlaceId,
-  node: FlowNode,
-  takes: (tag: ItemTag) => boolean,
-): Item[] {
-  const { program } = walk.pass;
-  const used = receiverKinds(walk, value, node);
-  const use = program.projOf.get(value)?.node ?? program.occNode.get(value) ?? node;
-  const resolved = program.flow.resolvedAt(use);
-  if (resolved === use) return used;
-  const { root, path } = program.targetRoot(program.occurrenceOf.get(value) ?? value);
-  return program.place(root).kind.kind === "value"
-    ? used
-    : atBothMoments(walk, used, keyOf(root, path), resolved, use, takes);
-}
-
-/**
- * `used`, the kinds at `key` where it is used, with those that fail where its path was resolved, if anything may have
- * changed `key` between the two. Wrong for certain at either moment is wrong.
- */
-function atBothMoments(
-  walk: Consumers,
-  used: Item[],
-  key: Key,
-  resolved: FlowNode,
-  use: FlowNode,
-  takes: (tag: ItemTag) => boolean,
-): Item[] {
-  if (unmoved(walk, key, resolved, use)) return used;
-  const fails = (item: Item): boolean =>
-    item.tag === "null" || (concrete(item) && !REFERENCE.has(item.tag) && !takes(item.tag));
-  const wrong = (items: readonly Item[]): boolean =>
-    items.length > 0 && items.every((item) => item.cert === "def" && fails(item));
-  if (wrong(used)) return used;
-  const before = withoutEmpty(walk.run(walk.pass.values.keyItems(key, resolved)));
-  return wrong(before)
-    ? before
-    : mergeItems([...used, ...before.filter(fails)], walk.pass.program.scope);
-}
-
-/** Every store through a member and every add: its receiver, and whether the list an `addAll` takes may be `null`. */
+/** Every store through a member and every add: its receiver. */
 export function receivers(walk: Consumers): void {
   const { program, definitions, values } = walk.pass;
   walk.enter(2);
@@ -393,6 +333,7 @@ export function receivers(walk: Consumers): void {
     walk.reading = d.prep ?? d.node;
     const store = handleStoreOf(walk.admission, d);
     const own = store !== null && store.kind !== "messageHandle" ? store.receiver : null;
+    const receiver = own ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const owner = d.into === undefined ? undefined : program.projOf.get(d.into)?.owner;
     const at = d.into !== undefined ? ownSpan(walk, d.into, d.site) : d.site;
     const recvPath = keyPath(d.recv!);
@@ -405,6 +346,17 @@ export function receivers(walk: Consumers): void {
             labelRoot(walk.pass.contract, d.place),
           ),
     );
+    for (const item of receiver)
+      walk.admission.boundaryFor(item, () => {
+        const text = label();
+        return obligation(
+          "null-check",
+          at,
+          text,
+          ["non-null"],
+          `check that ${text} accepts the store`,
+        );
+      });
     const property = d.kind === "whole" ? (d.path.at(-1) ?? null) : null;
     const method =
       d.kind === "add"
@@ -420,28 +372,6 @@ export function receivers(walk: Consumers): void {
         : property === "element"
           ? tag === "list" || tag === "dict"
           : tag === "object";
-    const use = d.prep ?? d.node;
-    const receiver =
-      own ??
-      atBothMoments(
-        walk,
-        withoutEmpty(walk.run(values.keyItems(d.recv!, use))),
-        d.recv!,
-        d.node.prepared ?? program.flow.resolvedAt(use),
-        use,
-        takes,
-      );
-    for (const item of receiver)
-      walk.admission.boundaryFor(item, () => {
-        const text = label();
-        return obligation(
-          "null-check",
-          at,
-          text,
-          ["non-null"],
-          `check that ${text} accepts the store`,
-        );
-      });
     const what =
       d.kind === "add"
         ? `.${method}()`
@@ -511,7 +441,6 @@ export function receivers(walk: Consumers): void {
       undefined,
       own !== null,
     );
-    if (method === "addAll" && d.value !== undefined) addedList(walk, d.value, d.node, d.site);
   }
   // (an add on a value no name holds makes no definition, `Definitions.#store`: its receiver is judged here as a call's,
   // at the call as a named method's is, #4142; the change itself is lost, TSV067 at `changedCopies`; each projection to

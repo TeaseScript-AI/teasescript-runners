@@ -7,7 +7,6 @@ import type {
   Callable,
   FlowGraph,
   FlowNode,
-  NamingNode,
   FunctionRegion,
   HandlerRegion,
 } from "../flow-graph/model.js";
@@ -37,15 +36,6 @@ export interface AnalysisInput {
   readonly work: WorkLedger;
   /** Whether to check parts of whole outside values and how to report one to the route (#6463). */
   readonly outsideParts: { readonly owed: boolean; readonly made: (store?: FlowNode) => void };
-  /**
-   * Whether a field a default gives as `null` or leaves out is a value not known yet where the base types it `null`
-   * (`typedDefault`), how to report one to the route, and whether one was reported (#8305).
-   */
-  readonly nullParts: {
-    readonly open: boolean;
-    readonly met: () => void;
-    readonly wasMet: () => boolean;
-  };
   readonly scope: ItemScope;
   /** The view of the request the pass reads: each call of an identity function read as its argument (#2493). */
   readonly identity: IdentityView;
@@ -81,14 +71,9 @@ export interface AnalysisInput {
    * each of its call sites and one more.
    */
   singleBinding(fn: number): boolean;
-  exprAt(site: SourceSite): NamingNode | null;
+  exprAt(site: SourceSite): FlowNode | null;
   syntaxAt(site: SourceSite): Expression | null;
   readAt(site: SourceSite): FlowNode | null;
-  /**
-   * The node whose expression names the path a read reads: its own, where `occNode` and a projection's node say when it
-   * is read (`FlowGraph.usedAt`).
-   */
-  nameNode(read: PlaceId): NamingNode | null;
   effectNode(site: SourceSite): FlowNode | null;
   isHost(id: PlaceId): boolean;
   /**
@@ -110,7 +95,6 @@ export interface AnalysisInput {
   writer(kind: string, site: SourceSite): Writer;
   reached(node: FlowNode): boolean;
   live(node: FlowNode): boolean;
-  liveWay(before: FlowNode, node: FlowNode): boolean;
   position(node: FlowNode): number;
   positionEnd(node: FlowNode): number;
   handlerOf(node: FlowNode): HandlerRegion | null;

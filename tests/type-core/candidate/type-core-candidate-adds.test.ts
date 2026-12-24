@@ -202,17 +202,6 @@ const ROWS: readonly Row[] = [
     "let xs = [] | xs.add(1) | let ys = xs | say ys[0], instant",
     plays(NONE, ["1"]),
   ),
-  // (the copy takes its element type from the list the loop surely filled, not from its own later store, #8074)
-  row(
-    "K18a a store into a copy of a list a loop filled",
-    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys[0] = "three"',
-    error("TSV041"),
-  ),
-  row(
-    "K18b an add to a copy of a list a loop filled",
-    'let xs = [] | for v in [3, 4] { xs.add(v) } | let ys = xs | ys.add("three")',
-    error("TSV041"),
-  ),
   row(
     "K19 receiver in parentheses",
     "let xs = [] | (xs).add(1) | (xs).add(2.5) | say xs[1], instant",

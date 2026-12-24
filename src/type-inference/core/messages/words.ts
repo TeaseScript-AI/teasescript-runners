@@ -6,15 +6,13 @@ import {
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
 } from "../../../choice-rules.js";
-import { dictProperty } from "../../../dict-operations.js";
-import { listProperty, SORT_RULE } from "../../../list-methods.js";
+import { SORT_RULE } from "../../../list-methods.js";
 import { FOR_SOURCE_RULE, REPEAT_COUNT_RULE } from "../../../loop-rules.js";
 import { LIST_INDEX_RULE, logicalOperandRule } from "../../../operand-rules.js";
 import { JOIN_RULE } from "../../../shown-text-rules.js";
 import { SKIP_DEFAULT_RULE } from "../../../speaker-terms.js";
 import { argumentFix } from "../../../text-operations.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
-import { declaredProperty, measuresLength, selectsElement } from "../method-categories.js";
 import { propertyName } from "../program.js";
 import type { ItemTag } from "../items.js";
 import type { CoreCode, CountUse, DiagnosticRule } from "../result.js";
@@ -208,45 +206,6 @@ export function memberNoun(member: string): string {
   return member.endsWith("()")
     ? `method '${member.slice(1, -2)}'`
     : `property '${member.slice(1)}'`;
-}
-
-/**
- * Whether the language's tables give a type the property `name`: the consumers' `hasProperty`, which the messages may
- * not import, for the types whose stores a message words (no handle's).
- */
-function hasOwnProperty(kind: ItemTag, name: string): boolean {
-  if (kind === "list" || kind === "set") return listProperty(name) !== undefined;
-  if (kind === "dict") return dictProperty(name) !== undefined;
-  return kind === "string" ? measuresLength(name) : declaredProperty(kind, name) !== undefined;
-}
-
-/**
- * Whether a member's use sets a built-in property one of `kinds` has, which can only be read: a list's `length`, a
- * date's `year`. Not a list's `first`, `last` or `random`, which V30 §5 lets a store set (#1140).
- */
-export function setsOwnProperty(
-  rule: Extract<DiagnosticRule, { rule: "member" }>,
-  kinds: readonly ItemTag[],
-): boolean {
-  if (!setsProperty(rule)) return false;
-  const name = rule.member.slice(1);
-  return (
-    !(kinds.includes("list") && selectsElement(name)) &&
-    kinds.some((kind) => hasOwnProperty(kind, name))
-  );
-}
-
-/**
- * The member `kinds` lack, as its sentence names it, true of each of them: a property that can only be read lacks its
- * store, and a set, which holds elements, their numbers.
- */
-export function missingMember(
-  rule: Extract<DiagnosticRule, { rule: "member" }>,
-  kinds: readonly ItemTag[],
-): string {
-  const noun = memberNoun(rule.member);
-  if (!rule.member.startsWith(".") && kinds.includes("set")) return `numbered ${noun}`;
-  return setsOwnProperty(rule, kinds) ? `${noun} that can be set` : noun;
 }
 
 /**

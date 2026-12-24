@@ -125,19 +125,11 @@ function nearestSpeakerProperty(name: string, given: readonly string[]): string 
     : own;
 }
 
-/**
- * The message (TSV043) for a storage key such as `player.score`, written without the quotes of a fixed name (V30 §25),
- * where `speaker` has no property `name`.
- */
-export function unquotedStorageKeyMessage(speaker: string, name: string): string {
-  return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
-}
-
 /** How to give the speaker of `read` the property before the read. */
 function speakerPropertyFix({ speaker, name, sources, example }: SpeakerPropertyRead): string {
   if (speaker === PLAYER)
     return sources.length === 0 || !PERSON_FIELDS.has(name)
-      ? `Assign 'player.${name}' before this line.`
+      ? `Assign it before this line, as in 'player.${name} = ...'.`
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
   return sources.includes("gender")

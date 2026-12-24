@@ -1,6 +1,6 @@
 import type { Statement } from "./ast.js";
 import type { ControlOrigin } from "./compiler/compile-program.js";
-import type { FlowEdge, FlowSuccessor, PlanControlFlow } from "./plan/control-flow.js";
+import type { FlowEdge, PlanControlFlow } from "./plan/control-flow.js";
 import type { PlanSourceLocation } from "./plan/model.js";
 import type { SourceSpan } from "./source.js";
 
@@ -44,7 +44,7 @@ export class DeadWays {
   readonly #flags = new Map<number, number>();
 
   public constructor(
-    private readonly flow: PlanControlFlow,
+    flow: PlanControlFlow,
     origins: ReadonlyMap<number, ControlOrigin>,
     private readonly facts: WayFacts,
   ) {
@@ -90,33 +90,10 @@ export class DeadWays {
     }
   }
 
-  /** The possible ways on from the instruction at `index`: the plan's ({@link possible}), and {@link roundEnd}. */
-  public successors(index: number): FlowSuccessor[] {
-    const out = this.flow.successors(index).filter(({ edge }) => this.possible(index, edge.kind));
-    const end = this.roundEnd(index);
-    if (end !== null) out.push(end);
-    return out;
-  }
-
   /**
-   * The way to its loop's end that a `continue` at `index` has beside the plan's, or `null`. A `repeat` or `for` loop
-   * that certainly runs its body once is not left from its start before that ({@link possible}); the plan sends the
-   * `continue` back to that start, so the loop is left after it.
+   * Whether the way of `edge` from the instruction at `index` may run: not a branch or loop way that the facts rule out.
+   * A loop that runs its body at least once is left only after it ran (see {@link runsOnce}).
    */
-  public roundEnd(index: number): { readonly edge: FlowEdge; readonly target: number } | null {
-    const { instructions } = this.flow.plan;
-    const instruction = instructions[index];
-    if (instruction?.kind !== "loopControl" || instruction.action !== "continue") return null;
-    const start = this.flow.loopStart(instruction.loopId);
-    const loop = start === undefined ? undefined : instructions[start];
-    return start !== undefined &&
-      loop?.kind === "loopStart" &&
-      ((this.#flags.get(start) ?? 0) & RUNS_ONCE) !== 0
-      ? { edge: { kind: "exhausted" }, target: loop.target }
-      : null;
-  }
-
-  /** Whether the way of `edge` from the instruction at `index` is possible: no branch or loop way the facts rule out. */
   public possible(index: number, edge: FlowEdge["kind"]): boolean {
     const flags = this.#flags.get(index) ?? 0;
     switch (edge) {
@@ -131,6 +108,14 @@ export class DeadWays {
       default:
         return true;
     }
+  }
+
+  /**
+   * Whether the `repeat` or `for` loop that starts at `index` certainly runs its body once: then its end follows a
+   * `continue`, which the plan sends back to its start, rather than the start itself.
+   */
+  public runsOnce(index: number): boolean {
+    return ((this.#flags.get(index) ?? 0) & RUNS_ONCE) !== 0;
   }
 
   /** Whether the right side of the `and`, `or`, or `otherwise` at `span` of file `file` never runs. */

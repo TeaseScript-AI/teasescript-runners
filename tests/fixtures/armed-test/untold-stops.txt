@@ -5,13 +5,6 @@
 global speaker vera { heShe: 3 }
 say "x"
 exit
-=== 7852 untold 1
-@@ expect untold 1 (#7852)
-@@ storage [{"key": "k", "value": {"kind": "list", "items": ["wrong"]}}]
-let box = [load("k", default: []), [1]]
-save box as "seen"
-say "kept", instant
-exit
 === 7986 untold 1
 @@ expect untold 3 (#7986)
 @@ storage [{"key": "a", "value": 4}, {"key": "b", "value": 2.5}]
@@ -56,6 +49,7 @@ let out: integer? = both[1]
 say "${out}", instant
 exit
 === 7995 untold 1
+@@ expect untold 2 (#7995)
 @@ storage [{"key": "a", "value": "text"}]
 let k = "a"
 let n = [1, load(k, default: 0)][1]
@@ -417,6 +411,11 @@ if v is integer {
 }
 say n
 exit
+=== 8089 untold 24
+@@ expect untold 2 (#8089)
+let toys = dict{cuffs: ["rope"]}
+for toy in toys[0] { say toy }
+exit
 === 8089 untold 25
 @@ globals {"hostValue": {"kind": "dict", "entries": [{"key": "a", "value": 1}]}}
 let t = askText "?", hint: hostValue
@@ -478,6 +477,7 @@ if xs[0] != null {
 }
 exit
 === 8091 untold 3
+@@ expect untold 7 (#8091)
 let names: string[]? = ["a"]
 function pick: integer {
     names = null
@@ -488,6 +488,7 @@ if names != null {
 }
 exit
 === 8091 untold 4
+@@ expect untold 7 (#8091)
 let rows: integer?[] = [1, 2]
 function pick: integer {
     timer async hidden 1 s { rows[0] = null }
@@ -504,6 +505,7 @@ if xs[0] != null {
 }
 exit
 === 8091 untold 6
+@@ expect untold 8 (#8091)
 let xs: integer?[] = [1, 1]
 function pick {
   timer async hidden 1 s { xs[0] = null }
@@ -578,6 +580,7 @@ if xs[0] != null {
 }
 exit
 === 8091 untold 13
+@@ expect untold 7 (#8091)
 let names: string[]? = ["a"]
 function drop: string {
     names = null

@@ -18,7 +18,6 @@ import {
 } from "../../src/runtime/operations/timed-work.js";
 import type { PlayerLockAnswer } from "../../player/runtime/runtime-adapter.js";
 import type { RuntimeStatus } from "../../src/runtime/snapshot/state.js";
-import type { SerializableRuntimeValue } from "../../src/values/value-shapes.js";
 import { emittedBuild } from "./type-core/emitted-build.js";
 
 /*
@@ -63,10 +62,10 @@ export interface FlowVariants {
 const MAX_CLOCK_MOVES = 100;
 
 /**
- * Plays the project's generated debug build once per knob subset, moving the clock to the next due moment until it ends,
- * fails or waits. `answer` goes into each ask (a form is submitted as it stands), `lock` answers each lock step (`null`:
- * it stops there), a lock's ask first letting due blocks run; `pressButtons` presses each permanent button once, as soon
- * as it takes a press, before the clock moves.
+ * Plays the project's generated debug build once per knob subset, through each statement stop, moving the clock to the
+ * next due moment until the script ends, fails or waits for the player or host. `answer` goes into each ask and `lock`
+ * answers each lock step (`null`: it stops there), a lock's ask first letting due blocks run; `pressButtons` presses
+ * each permanent button once, as soon as it takes a press, before the clock moves.
  */
 export function compileAndPlayVariants(
   files: readonly ProjectSourceFile[],
@@ -75,9 +74,8 @@ export function compileAndPlayVariants(
   answer: string | null = null,
   lock: FlowLockAnswer | null = null,
   pressButtons = false,
-  globals: Readonly<Record<string, SerializableRuntimeValue>> = {},
 ): FlowVariants {
-  const compiled = compileProject(files, { globals: Object.keys(globals) });
+  const compiled = compileProject(files);
   const runs: FlowRun[] = [];
   if (compiled.plan !== null && !compiled.diagnostics.some((d) => d.severity === "error")) {
     const build = emittedBuild(compiled.plan, "debug");
@@ -85,7 +83,6 @@ export function compileAndPlayVariants(
       const stored = knobs.filter((_, index) => (subset & (1 << index)) !== 0);
       const session = createFreshGeneratedSession(build, {
         playerProfile,
-        globals,
         scriptStorage: stored.map((knob) => ({ key: knob.key, value: knob.value ?? true })),
         baseDelayMs: 0,
         delayPerWordMs: 0,
@@ -120,12 +117,11 @@ export function compileAndPlayVariants(
         }
         const action = view.foregroundAction;
         if (waiting && action?.kind === "interaction" && answer !== null) {
-          const isForm = action.interactionKind === "form";
           const request = {
             actionId: action.actionId,
             actionKind: "interaction",
             interactionKind: action.interactionKind,
-            payload: isForm ? { kind: "submit" } : { kind: "submittedText", submittedText: answer },
+            payload: { kind: "submittedText", submittedText: answer },
           };
           said(session.completeAction(request).events);
           continue;

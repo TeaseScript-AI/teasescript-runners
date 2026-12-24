@@ -23,10 +23,7 @@ export function* expressionTask(
   };
   if (expression.kind === "callExpression") {
     const lazy = lazyDefaultArgument(expression)?.argument;
-    const called = yield* compileChild(
-      expressionTask(builder, expression.callee, context, current),
-    );
-    let cursor = called;
+    let cursor = yield* compileChild(expressionTask(builder, expression.callee, context, current));
     if (expression.presentation !== undefined)
       cursor = yield* compileChild(
         expressionTask(builder, expression.presentation, context, cursor),
@@ -37,7 +34,6 @@ export function* expressionTask(
     const callee = unwrap(expression.callee);
     const callIn = builder.own("call-in", context, expression.span);
     builder.link(cursor, callIn);
-    if (callee.kind === "propertyAccessExpression") builder.pathGoesOn(called, callIn, true);
     const out = remember(builder.own("expression", context, expression.span, { expression }));
     builder.link(callIn, out);
     if (callee.kind === "identifier")
@@ -88,7 +84,7 @@ export function* expressionTask(
       const last = yield* compileChild(expressionTask(builder, lazy.value, context, null));
       builder.skippedInto.set(last, accepted);
       // (a default its literals rule out is not on rule 1.11's list: it may run)
-      builder.joinDead(first, out, "may-run");
+      builder.joinDead(first, out, true);
     }
     if (runs !== "always") builder.link(out, accepted);
     return accepted;
@@ -133,7 +129,7 @@ export function* expressionTask(
       const first = builder.nodes.length;
       const right = yield* compileChild(expressionTask(builder, expression.right, context, null));
       builder.skippedInto.set(right, node);
-      builder.joinDead(first, left, listedNever ? "cannot-run" : "may-run");
+      builder.joinDead(first, left, !listedNever);
     }
     // (the way past the right side, by both decisions; where liveness alone rules it out, a dead edge the list passes)
     if (runs !== "always" || !listedAlways) {
@@ -172,20 +168,10 @@ export function* expressionTask(
     for (const entry of expression.entries)
       builder.keyUses.push({ file, span: entry.key.span, operand: unwrap(entry.key) });
   let cursor = current;
-  let first: FlowNode | null = null;
-  for (const part of expressionParts(expression)) {
+  for (const part of expressionParts(expression))
     cursor = yield* compileChild(expressionTask(builder, part, context, cursor));
-    first ??= cursor;
-  }
   const node = remember(builder.own("expression", context, expression.span, { expression }));
   builder.link(cursor, node);
-  if (expression.kind === "identifier") builder.pathRoot(node, expression);
-  else if (
-    expression.kind === "propertyAccessExpression" ||
-    expression.kind === "indexExpression" ||
-    expression.kind === "parenthesizedExpression"
-  )
-    builder.pathGoesOn(first, node);
   for (const block of handlerBlocks(expression))
     yield* compileChild(builder.handlerRegion(block, node, context, expression.kind));
   return node;

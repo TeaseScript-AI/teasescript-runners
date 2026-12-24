@@ -14,7 +14,7 @@ import { getProof } from "../values.js";
 import { wholeOf } from "./eligibility.js";
 import { typedByDefault } from "./ingress-landings.js";
 import { concrete, deciding } from "./kinds.js";
-import { chooses, liveValue } from "./links.js";
+import { chooses, live } from "./links.js";
 import type { Candidate, Expansion, Part } from "./model.js";
 import { permittedAt, unrestricted } from "./permitted.js";
 import { sourceOfRead } from "./structure.js";
@@ -366,7 +366,7 @@ function expressionOf(admission: Admission, place: PlaceId): Expression | null {
 /** Whether a part of a task may supply its value: it runs, and its operation may give it (`chooses`). */
 function* gives(admission: Admission, task: Expansion, part: Part): Reads<boolean> {
   return (
-    liveValue(admission, part.value) &&
+    live(admission, part.value) &&
     (part.role === null ||
       (yield* chooses(
         admission,

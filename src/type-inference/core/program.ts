@@ -2,7 +2,6 @@ import type { Expression, FileTarget, Program, PropertyAccessExpression } from "
 import type { SourceSpan } from "../../source.js";
 import type { TypeAnalysisFile, TypeAnalysisRequest } from "../backend.js";
 import { collectGraph } from "../collector.js";
-import { listMethod } from "../../list-methods.js";
 import type {
   Constraint,
   ConstraintGraph,
@@ -20,7 +19,6 @@ import {
   type Callable,
   type FlowGraph,
   type FlowNode,
-  type NamingNode,
   type FlowRegion,
   type FunctionRegion,
   type HandlerRegion,
@@ -55,18 +53,6 @@ export type CallMode =
   | { readonly kind: "retryWithoutEnvironments"; readonly previousWork: number }
   | { readonly kind: "regional"; readonly debit: Debit };
 
-/**
- * An analysis the route runs after another of the same program: whether it still makes the outside-part obligations
- * (#6463), whether it still leaves a default's `null` or absent field open (#8305), and the work before it, which it
- * counts apart in its own allowance: the sum of all dispatches, base screens and retries included, each unit once. No
- * third use may join before #2768 removes the second (`routeOutcome`'s row in `exceptions.tsv`).
- */
-export interface LaterAnalysis {
-  readonly outsideParts: boolean;
-  readonly nullParts: boolean;
-  readonly earlierWork: number;
-}
-
 export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   readonly files: readonly CoreFile[];
   /**
@@ -78,19 +64,18 @@ export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   readonly leftSlice?: (site: SourceSite, what?: string) => never;
   /** Direct analyses start with environments, as the route does. */
   readonly callMode?: CallMode;
-  readonly later?: LaterAnalysis;
+  /**
+   * Sum of the first route's dispatches, including base screens and retries, each unit
+   * once. This route runs without outside-part obligations and counts that sum apart (#6463).
+   */
+  readonly withoutOutsideParts?: number;
   /** A region shares the enclosing attempt's decision and reports to the same root. */
   readonly outsideParts?: AnalysisInput["outsideParts"];
   /** The root attempt hears of a new obligation even when the analysis ends before returning answers. */
   readonly onOutsidePart?: (work: WorkLedger, store?: FlowNode) => void;
-  /** The root hears of a default's field it left open; a region admits no `load` (`region/eligible.ts`). */
-  readonly onNullPart?: () => void;
 }
 
-/**
- * A projection of an owner value into a place (`project`): its step as its resolver gives it, and the node where it is
- * read (`FlowGraph.usedAt`); the node whose expression names it is `nameNode`'s.
- */
+/** A projection of an owner value into a place (`project`): its step as its resolver gives it, and its node. */
 export interface Projection {
   readonly owner: PlaceId;
   readonly step: ResolvedStep;
@@ -128,12 +113,7 @@ export function joinOperands(c: ValueConstraint): readonly [PlaceId, PlaceId] | 
   const { family, name } = c.contract;
   if (family === "operator" && name === "+" && c.arguments.length === 2)
     return [c.arguments[0]!, c.arguments[1]!];
-  if (
-    family === "method" &&
-    listMethod(name)?.elements === "both" &&
-    c.receiver !== null &&
-    c.arguments.length === 1
-  )
+  if (family === "method" && name === "union" && c.receiver !== null && c.arguments.length === 1)
     return [c.receiver, c.arguments[0]!];
   return null;
 }
@@ -345,7 +325,6 @@ export class CoreProgram implements AnalysisInput {
   /** A region's request (`CallMode` `regional`): the compiler's own program around a function, not the creator's. */
   readonly regional: boolean;
   readonly outsideParts: AnalysisInput["outsideParts"];
-  readonly nullParts: AnalysisInput["nullParts"];
   /** The outermost blocks nested past the nesting limit, by file and start: the analysis is refused for them. */
   readonly deep: readonly SourceSite[];
   /**
@@ -361,8 +340,6 @@ export class CoreProgram implements AnalysisInput {
   readonly projOf = new Map<PlaceId, Projection>();
   /** The place of an element step's index or key, by the place of the step (`projOf`). */
   readonly indexOf = new Map<PlaceId, PlaceId>();
-  /** The reads used later than their name stands, by the node of their own expression (`nameNode`). */
-  readonly #names = new Map<PlaceId, NamingNode>();
   /** The interned prefixes of the projections (`ProjectionPrefixes`), a read's target's path among them. */
   readonly #prefixes: { readonly records: Prefix[]; readonly byPlace: Map<PlaceId, number> } = {
     records: [],
@@ -428,20 +405,11 @@ export class CoreProgram implements AnalysisInput {
     this.outsideParts =
       shared === undefined
         ? {
-            owed: asked.later?.outsideParts ?? true,
+            owed: asked.withoutOutsideParts === undefined,
             made: (store) => asked.onOutsidePart?.(this.work, store),
           }
         : // A region signals the attempt, but cannot claim a store in the original files.
           { owed: shared.owed, made: () => shared.made() };
-    let nullPartMet = false;
-    this.nullParts = {
-      open: asked.later?.nullParts ?? true,
-      met: () => {
-        nullPartMet = true;
-        asked.onNullPart?.();
-      },
-      wasMet: () => nullPartMet,
-    };
     this.#graph = collectGraph(request);
     this.flow = buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
       this.identity.sourceOf(node),
@@ -486,23 +454,18 @@ export class CoreProgram implements AnalysisInput {
     for (let at = 0; at < collected.length; at += 1) {
       const constraint = this.constraints[at]!;
       switch (constraint.kind) {
-        case "read": {
-          const { site } = constraint.point;
+        case "read":
           this.occurrenceOf.set(constraint.occurrence, constraint.binding);
-          this.occNode.set(constraint.occurrence, this.readAt(site));
-          this.#named(constraint.occurrence, this.exprAt(site));
+          this.occNode.set(constraint.occurrence, this.readAt(constraint.point.site));
           break;
-        }
         case "project": {
           // EVIDENCE: invariant: `constraints` maps the collected constraints one to one, so this one is a projection.
           const step = baseStep((collected[at] as ProjectConstraint).step);
-          const own = this.exprAt(constraint.site);
           this.projOf.set(constraint.into, {
             owner: constraint.owner,
             step,
-            node: own === null ? null : this.flow.usedAt(own),
+            node: this.exprAt(constraint.site),
           });
-          this.#named(constraint.into, own);
           if (OWNABLE.has(step.op)) this.ownable.push(constraint.into);
           break;
         }
@@ -643,7 +606,6 @@ export class CoreProgram implements AnalysisInput {
     Retained.programPart(this, (program) => ({
       accessSteps: program.#accessSteps,
       accessPlaces: program.#accessPlaces,
-      names: program.#names,
       prefixes: program.#prefixes,
       functions: program.#functions,
       functionRegions: program.#functionRegions,
@@ -851,9 +813,8 @@ export class CoreProgram implements AnalysisInput {
   }
 
   /** The node of the expression at `site`, or `null`. */
-  public exprAt(site: SourceSite): NamingNode | null {
-    // EVIDENCE: invariant: the graph finds this node by the expression at `site`, so that expression names it.
-    return (this.flow.expressionAt(site) as NamingNode | undefined) ?? null;
+  public exprAt(site: SourceSite): FlowNode | null {
+    return this.flow.expressionAt(site) ?? null;
   }
 
   /** The expression at `site` as the view writes it, or `null`. */
@@ -861,25 +822,10 @@ export class CoreProgram implements AnalysisInput {
     return this.flow.syntaxAt(site) ?? null;
   }
 
-  /**
-   * The node a read at `site` reads its variable's state at: where its path is used (`FlowGraph.usedAt`), or its typed
-   * call's snapshot (F18).
-   */
+  /** The node a read at `site` reads its variable's state at: its own, or its typed call's snapshot (F18). */
   public readAt(site: SourceSite): FlowNode | null {
     const node = this.exprAt(site);
-    return node === null ? null : this.flow.usedAt(this.flow.snapshotOf(node));
-  }
-
-  /** Keeps `own`, the node of `read`'s expression, where the read is used at another one. */
-  #named(read: PlaceId, own: NamingNode | null): void {
-    if (own !== null && this.flow.usedAt(own) !== own) this.#names.set(read, own);
-  }
-
-  /** The node whose expression names `read`'s path (`AnalysisInput.nameNode`). */
-  public nameNode(read: PlaceId): NamingNode | null {
-    const node = this.projOf.get(read)?.node ?? this.occNode.get(read) ?? null;
-    // EVIDENCE: invariant: a read `#names` lacks is used where its name stands, or has its call's snapshot (F18).
-    return this.#names.get(read) ?? (node as NamingNode | null);
+    return node === null ? null : this.flow.snapshotOf(node);
   }
 
   /**
@@ -964,11 +910,6 @@ export class CoreProgram implements AnalysisInput {
    */
   public live(node: FlowNode): boolean {
     return !node.dead && this.reached(node);
-  }
-
-  /** Whether the checker follows the edge from `before` into `node`: `before` is live, and the edge is not a dead one. */
-  public liveWay(before: FlowNode, node: FlowNode): boolean {
-    return this.live(before) && !this.flow.isDeadEdge(before, node);
   }
 
   /**

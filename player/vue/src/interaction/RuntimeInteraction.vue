@@ -49,7 +49,7 @@ import {
 import { invalidAnswerMessage } from "../../../../src/interaction-answers.js";
 import { useFormUpdates } from "./useFormUpdates";
 import { useImportDraft } from "./useImportDraft";
-import { focusMark } from "./scheduledFocus";
+import { focusMark, releasedFocusMark } from "./scheduledFocus";
 import { answerSpace } from "./answerSpace";
 import { useFreshPress } from "./useFreshPress";
 import type { ImageCapture } from "../stage/useImageCapture";
@@ -539,6 +539,18 @@ function focusInput() {
 }
 
 const { defaultFocus } = usePlayerConditions();
+function focusByDefault() {
+  // Default focus is not keyboard navigation, so it must not reveal a navigation outline.
+  document.documentElement.dataset.playerKeyboardFocus = "false";
+  focusInput();
+}
+/** Called before controls outside the interaction go: the question that stays takes the focus that goes with one. */
+async function takeReleasedFocus() {
+  const released = releasedFocusMark();
+  await nextTick();
+  if (released() && foreground.value && !dialog.value && defaultFocus()) focusByDefault();
+}
+defineExpose({ takeReleasedFocus });
 // The default focus an `openUrl`'s button is owed, with its focus mark, for when the Playroom's own attempt hides it.
 let urlButtonOwed: (() => boolean) | null = null;
 watch(
@@ -560,19 +572,20 @@ watch(
     restoreChoiceFocus = false;
     const keyboardNavigation = document.documentElement.dataset.playerKeyboardFocus === "true";
     const free = focusMark();
+    const released = releasedFocusMark();
     clearFeedback();
     await nextTick();
     // The answer's publication goes first.
     await nextTick();
     // A control that took the focus meanwhile, such as a form field's button after its commit, keeps it.
     if (!free()) return;
-    // A control outside the interaction that this update removed, such as Start, leaves focus unowned as well.
-    const releasedFocus =
-      !ownedFocus &&
-      active instanceof HTMLElement &&
-      !active.isConnected &&
-      (document.activeElement === null || document.activeElement === document.body) &&
-      defaultFocus();
+    // A control that this update removed, such as Start or a button whose time ran out, leaves focus unowned as well.
+    const releasedFocus = released() && defaultFocus();
+    // Keyboard navigation goes on from one question's controls to the next one's.
+    const nextControl =
+      keyboardNavigation && !unownedFocus && (ownedFocus || returnToChoice)
+        ? root.value?.querySelector<HTMLButtonElement>("[data-foreground-controls] button")
+        : null;
     // Progression may restore composer focus, but must not steal it from Tools/dialogs. A popup and an exportText
     // dialog focus their own button, an importText dialog its field.
     if (
@@ -589,14 +602,8 @@ watch(
       } else if (wasEditing) focusInput();
       // A date or time control and the text field replace each other; the editing focus Send kept moves to the new one.
       else if (composerFocused && !root.value?.contains(document.activeElement)) focusInput();
-      else if (unownedFocus || releasedFocus) {
-        // Default focus is not keyboard navigation, so it must not reveal a navigation outline.
-        document.documentElement.dataset.playerKeyboardFocus = "false";
-        focusInput();
-      } else if (keyboardNavigation)
-        root.value
-          ?.querySelector<HTMLButtonElement>("[data-foreground-controls] button")
-          ?.focus({ preventScroll: true });
+      else if (nextControl) nextControl.focus({ preventScroll: true });
+      else if (unownedFocus || releasedFocus) focusByDefault();
     }
   },
   { immediate: true },
@@ -875,10 +882,7 @@ watch(
     pacedAt = performance.now();
     await nextTick();
     const active = document.activeElement;
-    if ((!active || active === document.body) && defaultFocus()) {
-      document.documentElement.dataset.playerKeyboardFocus = "false";
-      focusInput();
-    }
+    if ((!active || active === document.body) && defaultFocus()) focusByDefault();
   },
 );
 

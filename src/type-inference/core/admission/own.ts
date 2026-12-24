@@ -12,8 +12,8 @@ import { stopsOf } from "./walk.js";
 
 interface OwnMemos {
   readonly owns: Map<PlaceId, OwnStructure | null>;
-  /** Each place's own contributions from its kept stores. */
-  readonly keptOwns: Map<PlaceId, HeldOwn | null>;
+  /** Each place's own contributions from its live stores. */
+  readonly liveOwns: Map<PlaceId, HeldOwn | null>;
 }
 
 /** Each admission's own-contribution memos, kept as long as the admission (a pass's). */
@@ -22,7 +22,7 @@ const OWN_MEMOS = new WeakMap<Admission, OwnMemos>();
 function ownMemosOf(admission: Admission): OwnMemos {
   let known = OWN_MEMOS.get(admission);
   if (known === undefined)
-    OWN_MEMOS.set(admission, (known = { owns: new Map(), keptOwns: new Map() }));
+    OWN_MEMOS.set(admission, (known = { owns: new Map(), liveOwns: new Map() }));
   return known;
 }
 
@@ -151,30 +151,30 @@ export function contributionOf(
 }
 
 /**
- * The values within a stored literal that a rejected cell holds, with every value nested in them; walked through the
- * literal's cells, once per value.
+ * The values within a stored literal that a rejected cell holds (dead in this pass, as the value
+ * side has it), with every value nested in them; walked through the literal's cells, once per value.
  */
-function rejectedCells(admission: Admission, value: PlaceId): ReadonlySet<PlaceId> {
+function deadCells(admission: Admission, value: PlaceId): ReadonlySet<PlaceId> {
   const { program, definitions, lists } = admission.pass;
   const out = new Set<PlaceId>();
   const pending: [PlaceId, boolean][] = [[value, false]];
   while (pending.length > 0) {
-    const [at, rejected] = pending.pop()!;
+    const [at, dead] = pending.pop()!;
     program.work.charge("indexSteps");
-    if (rejected) out.add(at);
+    if (dead) out.add(at);
     for (const has of program.hasOf.get(at) ?? [])
       for (const [, field] of fieldsOf(has.type))
         if (field.kind === "ref")
           for (const d of definitions.cellDefs.get(field.place) ?? [])
-            if (d.value !== undefined) pending.push([d.value, rejected || !lists.kept(d)]);
+            if (d.value !== undefined) pending.push([d.value, dead || !lists.live(d)]);
   }
   return out;
 }
 
-/** A place's own contributions from its kept stores only, once. */
-export function keptOwn(admission: Admission, place: PlaceId): HeldOwn | null {
-  const { keptOwns } = ownMemosOf(admission);
-  const known = keptOwns.get(place);
+/** A place's own contributions from its live stores only, once. */
+export function liveOwn(admission: Admission, place: PlaceId): HeldOwn | null {
+  const { liveOwns } = ownMemosOf(admission);
+  const known = liveOwns.get(place);
   if (known !== undefined) return known;
   const { definitions, lists } = admission.pass;
   const work = admission.pass.program.work;
@@ -185,19 +185,19 @@ export function keptOwn(admission: Admission, place: PlaceId): HeldOwn | null {
   const below: (readonly string[])[] = [];
   const reads: { readonly at: readonly string[]; readonly source: Key }[] = [];
   const held: HeldExtra = { points: [], reads: [], opens: [] };
-  // (each kept store's own slice of them)
+  // (each live store's own slice of them)
   const stores: HeldOwn[] = [];
   const root = keyOf(place, []);
-  let kept = false;
-  let rejected = false;
+  let live = false;
+  let dead = false;
   for (const key of [root, ...definitions.keysBelow(root)])
     for (const d of definitions.byKey.get(key) ?? []) {
       work.charge("indexSteps");
-      if (!lists.kept(d)) {
-        rejected = true;
+      if (!lists.live(d)) {
+        dead = true;
         continue;
       }
-      kept = true;
+      live = true;
       const [fromPoints, fromBelow, fromReads, fromHeldPoints, fromHeldReads, fromOpens] = [
         points.length,
         below.length,
@@ -222,7 +222,7 @@ export function keptOwn(admission: Admission, place: PlaceId): HeldOwn | null {
           copies,
           { points, below, reads, held },
           undefined,
-          rejectedCells(admission, d.value),
+          deadCells(admission, d.value),
         );
       }
       stores.push({
@@ -236,7 +236,7 @@ export function keptOwn(admission: Admission, place: PlaceId): HeldOwn | null {
         },
       });
     }
-  admission.keptStores.set(place, stores);
+  admission.liveStores.set(place, stores);
   const found =
     points.length === 0 &&
     below.length === 0 &&
@@ -246,7 +246,7 @@ export function keptOwn(admission: Admission, place: PlaceId): HeldOwn | null {
     held.opens.length === 0
       ? null
       : { points, below, reads, held };
-  if (rejected && !kept) admission.rejectedOnly.add(place);
-  keptOwns.set(place, found);
+  if (dead && !live) admission.deadOnly.add(place);
+  liveOwns.set(place, found);
   return found;
 }

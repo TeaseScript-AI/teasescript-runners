@@ -701,7 +701,8 @@ The merge checklist:
    the prototype review's and the design rounds' reports stand beside the page.
 5. The evidence manifest verifies, where the route has evidence beyond CI, and READY of a change to
    `src/type-inference/core/**` carries the whole frozen survey, unless `tools/same-code.mjs` shows each of its files
-   there changed in spacing and plain comments only ([`TESTING.md`](TESTING.md#frozen-retained-state)).
+   there changed in spacing and plain comments only, or it touches only `core/messages/` and its list's top carries the
+   survey ([`TESTING.md`](TESTING.md#frozen-retained-state)).
 6. The complete-diff review and the pattern scan pass.
 7. No owner hold is open: no `owner: blocking` label on the issue or the pull request, and no owner comment on the
    pull request asking to hold.
@@ -783,6 +784,12 @@ pnpm install --frozen-lockfile
 pnpm run check
 git diff --check
 ```
+
+`pnpm run check` is the whole suite. It runs once for a change, in the CI run of the landing the change is part of
+([Merge](#merge), point 3). Before READY a builder runs `check-changed --quick` and the tests it names for what the
+change touches. A whole suite before the landing is for a change whose risk those tests cannot show; it then runs once,
+at the head READY names, and READY says why. The reason is the owner's: computing is not spent on a run that tells
+nothing new (2026-12-24).
 
 The repository installs with pnpm, at the version `package.json`'s `packageManager` names, from `pnpm-lock.yaml`
 (#2638): one store holds each package once for every worktree (`pnpm-workspace.yaml` turns on its global virtual store),

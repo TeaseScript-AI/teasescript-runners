@@ -23,7 +23,7 @@ import { Retained } from "../retained/retained.js";
 /**
  * The names' memos: per value read, its key (`readKey`), `null` for none; what a label's walk up a projection chain
  * asks, once per value (the element step below each owner, and whether each chain passes a derived list or starts at
- * no place); and each index step's owner by its site (`indexOwner`), made at its first ask.
+ * no place); and each projection's owner by its site, asked at an index (`indexOwner`), made at its first ask.
  */
 interface NameMemos {
   readonly readKeys: Map<PlaceId, Key | null>;
@@ -556,15 +556,13 @@ export function indexProjection(
   return indexOwner(walk, { file, start: span.start.offset, end: span.end.offset });
 }
 
-/** The owner of the index projection at a site. A loop's variable steps into the list or dict at that list's own site. */
+/** The owner of the index projection at a site. */
 export function indexOwner(walk: Consumers, site: SourceSite): PlaceId | undefined {
   const known = memosOf(walk);
   if (known.indexProjections === null) {
     known.indexProjections = new Map();
-    const { constraints, projOf } = walk.pass.program;
-    for (const c of constraints)
-      if (c.kind === "project" && projOf.get(c.into)!.step.op === "index")
-        known.indexProjections.set(siteKey(c.site), c.owner);
+    for (const c of walk.pass.program.constraints)
+      if (c.kind === "project") known.indexProjections.set(siteKey(c.site), c.owner);
   }
   return known.indexProjections.get(siteKey(site));
 }

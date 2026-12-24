@@ -16,7 +16,7 @@ import type { PlaceId } from "../../graph.js";
 import { conditionShape } from "../../narrowing-shapes.js";
 import { joinParts, keepText, keptArray, keptParts, type WorkLedger } from "../budget.js";
 import { keyBelow, keyOf, type Key } from "../definitions.js";
-import type { Callable, FlowNode, NamingNode } from "../flow-graph.js";
+import type { Callable, FlowNode } from "../flow-graph.js";
 import {
   mergeItems,
   provedItem,
@@ -1075,7 +1075,7 @@ export class NarrowingIndex {
         node: at,
         file: site.file,
         offset: site.end,
-        owner: program.flow.regions[at.region]!.kind === "handler" ? null : program.callableAt(at),
+        owner: program.flow.ownerOf(at.region),
         inBlock: program.inBlockCode(at),
       };
       if (list === undefined) {
@@ -1359,7 +1359,7 @@ export class NarrowingIndex {
       const list: { readonly at: number; readonly holds: Set<string> }[] = [];
       let ordered = true;
       for (const at of each(work, "indexSteps", program.flow.predecessors(join))) {
-        if (!program.liveWay(at, join)) continue;
+        if (!program.live(at) || program.flow.isDeadEdge(at, join)) continue;
         if (list.length > 0 && program.position(at) < list.at(-1)!.at) ordered = false;
         list.push({ at: program.position(at), holds: new Set() });
       }
@@ -1560,7 +1560,7 @@ export class NarrowingIndex {
    * a step below names no tested path.
    */
   public pathAt(
-    node: NamingNode,
+    node: FlowNode,
     below: { readonly length: number; at(index: number): string | undefined } = NO_STEPS,
   ): StablePath | null {
     this.program.work.charge("eventSteps");
@@ -1591,7 +1591,7 @@ export class NarrowingIndex {
    * consumer's demand below the read (`${xs}`'s element, #1073; a copy's properties, #3844), each step charged.
    */
   public nearestAt(
-    node: NamingNode,
+    node: FlowNode,
     below: { readonly length: number; at(index: number): string | undefined } = NO_STEPS,
     owns: ((index: number) => boolean) | null = null,
   ): Narrowing | null {

@@ -1,6 +1,6 @@
 import type { WorkLedger } from "../budget.js";
 import type { Key } from "../definitions.js";
-import type { FlowNode, NamingNode } from "../flow-graph.js";
+import type { FlowNode } from "../flow-graph.js";
 import { copied, each, passing, some, steps } from "../charged-iteration.js";
 import { EVERY, FRACTION, KINDS, kindBits, NULL, WHOLE, type Allowed } from "./kind-bits.js";
 import {
@@ -122,7 +122,7 @@ export class NarrowingProofs {
    * those holding that branch's tested operand (one step back); and the proof of the join around it.
    */
   public partsAt(
-    node: NamingNode,
+    node: FlowNode,
     below?: { readonly length: number; at(index: number): string | undefined },
   ): readonly Narrowing[] {
     this.#work.charge("eventSteps");
@@ -210,7 +210,7 @@ export class NarrowingProofs {
   }
 
   /**
-   * A join's live ways in (`liveWay`) with the definitions of the demand's scopes
+   * A join's live ways in (dead edges and dead ways aside, `isDeadEdge`) with the definitions of the demand's scopes
    * that hold each way's last node and have their entries in the join's branches, and the inner join on the way; `null`
    * where a way has neither (it proves nothing: the join's proof is the one around it).
    */
@@ -236,7 +236,7 @@ export class NarrowingProofs {
       readonly inner: FlowNode | null;
     }[] = [];
     for (const at of each(work, "eventSteps", program.flow.predecessors(join))) {
-      if (!program.liveWay(at, join)) continue;
+      if (!program.live(at) || program.flow.isDeadEdge(at, join)) continue;
       const found: Narrowing[] = [];
       for (const location of each(work, "eventSteps", demand.scopes))
         for (const g of each(work, "eventSteps", this.index.enclosing(location, at, after)))

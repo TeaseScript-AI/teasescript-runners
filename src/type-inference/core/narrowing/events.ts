@@ -387,7 +387,7 @@ export class NarrowingEvents {
       (!prefix && reaching!.rest.length > 0) ||
       best.kind !== "whole" ||
       best.value === undefined ||
-      !lists.kept(best) ||
+      !lists.live(best) ||
       !program.live(best.node) ||
       program.inBlockCode(best.node)
     )
@@ -816,7 +816,7 @@ export class NarrowingEvents {
     work.charge("eventSteps");
     const { program } = this.pass;
     this.#scratch ??= corridorScratch(work);
-    return liveCorridor(program, work, this.#scratch, from, to);
+    return liveCorridor(program.flow, program.dom, work, this.#scratch, from, to);
   }
 
   /** The reached nodes by position, once. */
@@ -860,7 +860,7 @@ export class NarrowingEvents {
         keys.push(lower);
       for (const at of each(this.#work, "indexSteps", keys))
         for (const d of each(this.#work, "indexSteps", definitions.byKey.get(at) ?? []))
-          if (lists.kept(d) && program.live(d.node) && !program.inBlockCode(d.node)) add(d);
+          if (lists.live(d) && program.live(d.node) && !program.inBlockCode(d.node)) add(d);
     } else
       for (const d of each(this.#work, "indexSteps", lists.definitionsOf(key).list))
         if (!program.inBlockCode(d.node) && d.orig === undefined) add(d);
@@ -887,16 +887,15 @@ export class NarrowingEvents {
   /**
    * `holds` in an operand region: the region is one expression's, which the read stands in, so the read has its test's
    * boundary and loops, no store stands between them, and the events between are its calls, adds, removals and
-   * invalidations completed between the test's end and the read's, left to right (a call after its arguments, a path
-   * after its keys): each list's text offsets in that range, a binary search each.
+   * invalidations completed between the test's end and the read, left to right (a call after its arguments): each
+   * list's text offsets in that range, a binary search each.
    */
   #inOperand(g: Narrowing, node: FlowNode): ContextWord | null {
     this.#work.charge("eventSteps");
     const { program } = this.pass;
     const region = g.region!;
-    const start = node.span?.start.offset ?? -1;
-    const at = node.span?.end.offset ?? -1;
-    if (node.file !== region.file || start < region.start || at > region.end) return "branch";
+    const at = node.span?.start.offset ?? -1;
+    if (node.file !== region.file || at < region.start || at > region.end) return "branch";
     const boundary = program.dom.edom(node);
     if (program.dom.edom(g.node) !== boundary)
       return boundary?.statement?.kind === "labelStatement" ? "label" : "call";
@@ -1062,7 +1061,7 @@ export class NarrowingEvents {
     }
     if (g.region !== null && node.span !== null)
       for (const [byFile] of each(work, "eventSteps", this.#textLists(g)))
-        cuts.push(`t${lowerBound(work, byFile?.get(node.file) ?? [], node.span.end.offset)}`);
+        cuts.push(`t${lowerBound(work, byFile?.get(node.file) ?? [], node.span.start.offset)}`);
     // (where `#queries` admits a structural query, the read's own: an event counts on the ways between the two
     // where G, the read or it is in or at a loop, another by the span, a call by its own policy; the size first)
     if (
@@ -1104,7 +1103,7 @@ export class NarrowingEvents {
         keys.push(lower);
     for (const at of each(program.work, "eventSteps", keys))
       for (const d of each(program.work, "eventSteps", definitions.byKey.get(at) ?? [])) {
-        if (!lists.kept(d) || !program.live(d.node) || program.inBlockCode(d.node)) continue;
+        if (!lists.live(d) || !program.live(d.node) || program.inBlockCode(d.node)) continue;
         // (a call's effect follows its arguments: where its site ends)
         const list = byFile.get(d.site.file);
         if (list === undefined) byFile.set(d.site.file, [d.site.end]);
@@ -1543,7 +1542,7 @@ export class NarrowingEvents {
       if (
         d.kind !== "whole" ||
         statement?.kind !== "assignmentStatement" ||
-        !lists.kept(d) ||
+        !lists.live(d) ||
         !program.live(d.node) ||
         program.inBlockCode(d.node)
       )

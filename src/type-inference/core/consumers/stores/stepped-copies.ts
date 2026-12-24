@@ -203,8 +203,8 @@ function makeStepped(walk: Consumers, root: PlaceId): Stepped | null {
   if (initializer === undefined || copy === undefined) return null;
   const whole = (d: Definition): boolean => d.kind === "whole" && !d.weak && d.path.length === 0;
   if (!whole(initializer) || !whole(copy) || copy.how !== "assignment") return null;
-  // (kept, and in live code: a copy in `repeat 0` or `while false` passes no value)
-  if (!lists.kept(copy) || !program.live(copy.node) || copy.node.loops.length === 0) return null;
+  // (live: admission keeps it and the flow reaches it; a copy in `repeat 0` or `while false` passes no value)
+  if (!lists.live(copy) || !program.live(copy.node) || copy.node.loops.length === 0) return null;
   if (initializer.value === undefined || literalOf(walk, initializer.value) !== "objectLiteral")
     return null;
   const projection = copy.value === undefined ? undefined : program.projOf.get(copy.value);

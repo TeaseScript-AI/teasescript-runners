@@ -13,14 +13,8 @@ import { CORE_RUNTIME_BUILTINS } from "./language-facts.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 import type { DeadWays } from "./way-facts.js";
 
-/** The advice for a loop with no way out. A `break` is an error in a loop of `label` and `goto` (TSV008). */
-function noWayOutMessage(loop: "while" | "goto"): string {
-  const fix =
-    loop === "while"
-      ? "Add a condition with 'break' to leave the loop, or use 'exit' to finish the session."
-      : "To leave the loop, add a condition with a 'goto' to a label outside it. To finish the session, add a condition with 'exit'.";
-  return `If this loop starts, it has no way to stop. ${fix}`;
-}
+const NO_WAY_OUT =
+  "If this loop starts, it has no way to stop. Add a condition with `break` to leave the loop, or use `exit` to finish the session.";
 
 /**
  * Warns about each loop with no way out once it starts (#578): a `while true`, and a top-level `goto` back to an
@@ -122,7 +116,7 @@ export function closedLoops(
         createDiagnostic(
           DiagnosticSeverity.Warning,
           "TSV058",
-          noWayOutMessage(statement.kind === "whileStatement" ? "while" : "goto"),
+          NO_WAY_OUT,
           statement.kind === "whileStatement"
             ? createSourceSpan(statement.span.start, statement.condition.span.end)
             : statement.span,

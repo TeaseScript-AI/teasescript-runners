@@ -83,13 +83,6 @@ export interface FlowNode {
   readonly fallthrough?: FlowNode | null;
 }
 
-declare const naming: unique symbol;
-/**
- * The node of an expression a reader takes the path or the text of. When the value it names is read is another
- * question (`FlowGraph.usedAt`), whose answer is a plain `FlowNode`: the type check refuses that moment here.
- */
-export type NamingNode = FlowNode & { readonly [naming]: true };
-
 interface RegionBase {
   readonly id: number;
   readonly file: number;
@@ -289,20 +282,10 @@ export interface FlowGraph {
   snapshotOf(node: FlowNode): FlowNode;
   /** Whether a typed default contains a state read or computation needing the value-side snapshot reader. */
   snapshotNeedsValue(node: FlowNode): boolean;
-  /**
-   * Where the value an expression's `node` names is read (V30 §5): for a part of a path from a variable, where the whole
-   * path is used, the node of its last step, after every key, or of the method call on it, after its arguments
-   * (`call-in`); for the receiver of a store's target, where the target is resolved (`target-prepared`); else the node
-   * itself. It says when alone: the path itself is `node`'s expression, never this node's.
-   */
-  usedAt(node: FlowNode): FlowNode;
-  /**
-   * Where the path used at `moment` was resolved, its last key evaluated (V30 §5): for a method's call, before its
-   * arguments; else `moment` itself. A store's target says it as `FlowNode.prepared`.
-   */
-  resolvedAt(moment: FlowNode): FlowNode;
   /** The function or file whose activation runs the region's code: a block's creator's; `null` for the startup. */
   callableOf(region: number): Callable | null;
+  /** As {@link callableOf}, but `null` for a block's code, which a handler runs. */
+  ownerOf(region: number): Callable | null;
   /** The node of the expression at `site`. */
   expressionAt(site: SourceSite): FlowNode | undefined;
   /** The expression at `site` as the analysis's view writes it, whatever node stands for it there. */

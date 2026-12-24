@@ -15,5 +15,6 @@ tests/semantic/backward-analyses.test.ts
 tests/semantic/reachability-differential.test.ts
 tests/semantic/speaker-flow-differential.test.ts
 tests/test-output-filter.test.ts
+tests/type-core/narrowing/narrowing-line-order.test.ts
 tests/type-core/narrowing/narrowing-order-differential.test.ts
 tests/type-core/type-core-flow-graph.test.ts
