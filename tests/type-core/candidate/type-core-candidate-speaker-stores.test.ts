@@ -643,7 +643,7 @@ test("a null the script can store into a field that takes none is rule 1.9's err
             `'nick' must be checked for null before it is used here: it is set to null on line 3. ${
               value === "nick"
                 ? `Check 'nick' first, as in 'if nick != null { player.${field} = nick }',`
-                : `Keep '(nick)' in a new variable, as in 'let value = (nick)', and check it, as in 'if value != null { player.${field} = value }',`
+                : `Keep the value in a new variable, as in 'let value = (nick)', and check it, as in 'if value != null { player.${field} = value }',`
             }`,
           ],
         ],

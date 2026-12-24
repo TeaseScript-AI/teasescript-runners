@@ -3,6 +3,7 @@ import type { SourceSpan } from "../../../source.js";
 import { type CheckedLength, checkedLength, formatDuration } from "../../../duration.js";
 import {
   blockingRepeatMessage,
+  FINISH_NEVER_RUNS_MESSAGE,
   isMediaPosition,
   isMediaRange,
   isMediaRepeatCount,
@@ -82,6 +83,11 @@ export function mediaValueProblems(
     found.push(
       problem(repeat, blockingRepeatMessage(play.media === "audio" ? "playAudio" : "playVideo")),
     );
+  // (V30 §22: `finish` "is a compile error on media that repeats indefinitely"; blocking media has the error above)
+  const finish =
+    play.handlers?.kind === "cues" && play.handlers.cues.find((cue) => cue.kind === "finish");
+  if (indefinite && play.async && finish)
+    found.push(problem({ span: finish.keywordSpan }, FINISH_NEVER_RUNS_MESSAGE));
   const position = (operand: Expression, subject: string): CheckedLength | undefined => {
     const length = checked(operand);
     if (length === undefined || isMediaPosition(length.milliseconds)) return length;

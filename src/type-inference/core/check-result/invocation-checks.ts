@@ -3,9 +3,25 @@ import { type Diagnostic, DiagnosticSeverity } from "../../../diagnostics.js";
 import { type CoreRuntimeChecks, NO_CORE_CHECKS, type TypeCheckResult } from "../../backend.js";
 import type { WorkLedger } from "../budget.js";
 
+/**
+ * Whether an answer lacks a key of `keyed`, itself one of `given` and asked in their order: once every answer has the
+ * first's keys, one that some answer lacks is one the first lacks, so the work grows with the keys, not their square.
+ */
+function lacked(
+  given: readonly ReadonlyMap<string, unknown>[],
+  keyed: ReadonlyMap<string, unknown>,
+  key: string,
+): boolean {
+  const first = given[0]!;
+  return keyed === first ? given.some((other) => !other.has(key)) : !first.has(key);
+}
+
+/** The fields of a result the publisher reads. */
+type ReadFields = Pick<TypeCheckResult, "diagnostics" | "runtimeChecks" | "coreChecks">;
+
 /** What one regional request gave, in its own positions (the driver's `RegionalOutput`). */
 export interface RegionOutput {
-  readonly checked: TypeCheckResult;
+  readonly checked: ReadFields;
   readonly refusals: readonly { readonly start: number; readonly end: number }[];
 }
 
@@ -201,8 +217,7 @@ export function publishInvocations(
       return keys;
     });
     for (const keys of said)
-      for (const [key, [from, to]] of keys)
-        if (said.some((other) => !other.has(key))) return differs(from, to);
+      for (const [key, [from, to]] of keys) if (lacked(said, keys, key)) return differs(from, to);
     if (outside || said.some((keys) => keys.size > 0)) return { kind: "base" };
     for (const part of parts) {
       const inFile = sorted[part.file] ?? [];
@@ -244,7 +259,7 @@ export function publishInvocations(
       });
       for (const keyed of given)
         for (const [key, { from, to, value }] of keyed) {
-          if (given.some((other) => !other.has(key))) return differs(from, to);
+          if (lacked(given, keyed, key)) return differs(from, to);
           const part = partOf(from);
           if (part === undefined) return { kind: "base" };
           const shift = part.start - part.at;
@@ -260,7 +275,7 @@ export function publishInvocations(
 }
 
 /** A field's entries, each node with its payload (`true` for a set's member). */
-function entriesOf(checked: TypeCheckResult, field: Merged): Iterable<readonly [Node, unknown]> {
+function entriesOf(checked: ReadFields, field: Merged): Iterable<readonly [Node, unknown]> {
   const core = checked.coreChecks ?? NO_CORE_CHECKS;
   switch (field) {
     case "runtimeChecks":

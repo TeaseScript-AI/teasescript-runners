@@ -5,13 +5,7 @@ import { type SyntaxKind } from "../../../src/type-inference/core/slice-syntax.j
 import { CONVERSIONS, isConversion } from "../../../src/conversions.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import type { ValueKind } from "../../../src/values/value-kinds.js";
-import {
-  CHOICE_REFUSED,
-  PREFILL_LITERALS,
-  PREFILL_OPERANDS,
-  PREFILLED_ASKS,
-  SCALAR_LITERALS,
-} from "./ask-templates.js";
+import { PREFILL_LITERALS, PREFILL_OPERANDS, SCALAR_LITERALS } from "./ask-templates.js";
 import { CONVERSION_INPUTS, declaration, spoken, SAMPLED_TEMPLATES } from "./row-templates.js";
 
 /** A literal of each kind the slice writes one of: a sample's first origin. */
@@ -228,53 +222,6 @@ export function samples(
   });
 }
 
-/** A fitting value of each declared position: the command with it is a sample's fitting twin. */
-const FITTING_OPERANDS: Readonly<Partial<Record<SyntaxKind, Readonly<Record<string, string>>>>> = {
-  showImageStatement: { image: '"a.png"' },
-  openUrlStatement: { url: '"https://example.com"', buttonText: '"Go"', alwaysButton: "true" },
-  exportTextStatement: { text: '"t"', title: '"t"', fileName: '"f.txt"' },
-  showPopupStatement: { message: '"m"', buttonText: '"Go"' },
-  importTextExpression: { title: '"t"', prefill: '"p"' },
-  waitStatement: { duration: "2 s" },
-  timerStatement: { display: '"hidden"', duration: "2 s", amount: "2", label: '"t"' },
-  playMediaStatement: {
-    file: '"a.mp3"',
-    repeat: "false",
-    startAt: "1 s",
-    endAt: "2 s",
-    volume: "0.5",
-  },
-  saveStatement: { key: '"k"' },
-  deleteStatement: { key: '"k"' },
-  showButtonStatement: { label: '"Go"', background: '"red"', timeout: "2 s" },
-  sayStatement: { pacing: "instant" },
-  sayExpression: { pacing: "instant" },
-  gotoStatement: { target: 'script("part.tease")' },
-  callFileStatement: { target: 'script("part.tease")' },
-  interactionExpression: {
-    ...Object.fromEntries(
-      [...PREFILLED_ASKS, "askPassword"].flatMap((ask) => [
-        [`${ask}.question`, '"q"'],
-        [`${ask}.hint`, '"h"'],
-      ]),
-    ),
-    "askText.prefill": '"p"',
-    "askNumber.prefill": "2.5",
-    "askInteger.prefill": "2",
-    "askBoolean.question": '"q"',
-    "askBoolean.yesText": '"y"',
-    "askBoolean.noText": '"n"',
-    "askBoolean.prefill": "true",
-    "askChoice.prefill": "2",
-    "askChoice.option": "1",
-    "askChoice.element": "1",
-    "askChoice.label": '"A"',
-    "askChoice.labelledElement": '"A"',
-    "askChoice.background": '"red"',
-    "askChoice.text": '"t"',
-  },
-};
-
 /**
  * The fitting twins written whole, for a position whose fitting value no expression of the slice writes without the host
  * global, which a context narrows to no value of its kind: a date or time prefill, whose twin asks without one.
@@ -291,11 +238,6 @@ const OWN_KINDS: Readonly<Record<string, string>> = {
   "askTime.prefill": "time",
   "askDateTime.prefill": "datetime",
 };
-
-/** A sample's fitting twin: its command with the position's fitting value, or the twin written whole. */
-const twinCommand = (sample: Sample): string =>
-  FITTING_COMMANDS[sample.operand] ??
-  commandWith(sample.row, sample.operand, FITTING_OPERANDS[sample.row]![sample.operand]!);
 
 /**
  * The positions of open rows whose host global, or sample (`samples`), the route refuses after the syntax gate, by
@@ -405,15 +347,13 @@ export const DECLARED_REFUSALS: readonly {
       row: sample.row,
       position: `${sample.operand}, ${sample.kind} (${sample.origin})`,
       refused: `${sample.prelude}${sample.command}`,
-      // (where the host global is refused, a value of the position's kind: a choice object's text or value,
-      // `askBooleans`' texts and cancel shorthand and `askForm`'s submit shorthand, which take only proven text; a
-      // cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:`, #5691)
+      // (where the host global is refused, a value of the position's kind: `askBooleans`' texts and cancel shorthand and
+      // `askForm`'s submit shorthand, which take only proven text; a cue's position, a date or time prefill, `askForm`'s
+      // `onTimeout:` and a field's `optional:`, #5691)
       admitted: commandWith(
         sample.row,
         sample.operand,
         {
-          "askChoice.returnedText": '"t"',
-          "askChoice.value": '"t"',
           "askBooleans.texts": '["A"]',
           "askBooleans.cancel": '"No"',
           "askForm.submit": '"Go"',
@@ -469,50 +409,13 @@ export const DECLARED_REFUSALS: readonly {
         row: "interactionExpression" as const,
         position,
         refused,
-        admitted:
-          FITTING_COMMANDS[operand] ??
-          commandWith(
-            "interactionExpression",
-            operand,
-            FITTING_OPERANDS.interactionExpression![operand]!,
-          ),
+        admitted: FITTING_COMMANDS[operand]!,
         gate: screened
           ? "askPrefillAdmitted (src/type-inference/core/slice-syntax.ts)"
           : "outsideAnswers (src/type-inference/core/slice-answers.ts)",
         text: screened ? "this ask" : "an operand its instruction does not take",
       };
     }),
-  // (an `askChoice` button the core's check of the buttons has something to say of, `CHOICE_REFUSED`)
-  ...samples()
-    .filter((sample) => CHOICE_REFUSED[sample.operand]?.includes(`${sample.origin} ${sample.kind}`))
-    .map((sample) => ({
-      row: "interactionExpression" as const,
-      position: `${sample.operand}, ${sample.kind} (${sample.origin})`,
-      refused: `${sample.prelude}${sample.command}`,
-      admitted: twinCommand(sample),
-      gate: "outsideAnswers (src/type-inference/core/slice-answers.ts)",
-      text: "this operand",
-    })),
-  // (a choice object's text or value from the host: what the button returns, which the script cannot know)
-  ...[
-    [
-      "askChoice.returnedText",
-      "let r = askChoice {text: hostValue}",
-      'let r = askChoice {text: "t"}',
-    ],
-    [
-      "askChoice.value",
-      'let r = askChoice {value: hostValue, text: "t"}',
-      'let r = askChoice {value: 1, text: "t"}',
-    ],
-  ].map(([position, refused, admitted]) => ({
-    row: "interactionExpression" as const,
-    position: `${position!}, the host global`,
-    refused: refused!,
-    admitted: admitted!,
-    gate: "outsideAnswers (src/type-inference/core/slice-answers.ts)",
-    text: "this operand",
-  })),
 ];
 
 /**

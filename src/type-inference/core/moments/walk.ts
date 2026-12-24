@@ -40,12 +40,29 @@ interface Ways {
   readonly no: State | null;
 }
 
+/** A live edge from a node. */
+interface Onward {
+  readonly to: FlowNode;
+  /** `FlowGraph.outcomeOf`. */
+  readonly outcome: boolean | null;
+  /** Whether it leads to an `and` or an `or` past its right operand, so that the left one decides it. */
+  readonly decides: boolean;
+}
+
+interface Leads {
+  readonly blocks: readonly FlowNode[];
+  /** Where the script goes on, but for the callees and files it enters and the way back from them. */
+  readonly on: readonly Onward[];
+}
+
 /**
  * How often a node or the blocks' changes take a changed state, and how often a node is asked again for a value it reads
  * elsewhere, before what still changes counts as not known: a change that comes round once more for each variable or
  * property of a ring ends here.
  */
 const PATIENCE = 24;
+/** How often a function may have been entered another way for a call to wait until it is left again (`#enter`). */
+const WAITS = 3;
 const NOWHERE: State = { variables: null, blocks: null };
 const PARTS = COLLECTIONS | OBJECT;
 
@@ -80,9 +97,13 @@ class Walk {
   /** What holds where a function is left, and where a region's code ends the running file (`FlowGraph.endingsOf`). */
   readonly #left = new Map<FlowRegion, State>();
   readonly #ended = new Map<FlowRegion, State>();
-  readonly #endsAt = new Map<FlowNode, FlowRegion>();
+  readonly #endings = new Set<FlowNode>();
+  /** Where each node leads, by its number, once it was asked (`#leadsFrom`). */
+  readonly #leads: (Leads | undefined)[];
   /** The nodes from which the script went on in a file. */
   readonly #startedFrom = new Map<FlowRegion, Set<FlowNode>>();
+  /** The calls that go on once their callee is left again (`#enter`). */
+  readonly #settling = new Set<FlowNode>();
   readonly #results = new Map<FlowRegion, PlaceId>();
   readonly #parameters = new Map<FlowRegion, readonly PlaceId[]>();
   readonly #stops: FlowNode[] = [];
@@ -110,6 +131,8 @@ class Walk {
   /** The nodes to ask again: when a value they read from another node changes, and when a place's sum does. */
   readonly #readers = new Map<PlaceId, Set<FlowNode>>();
   readonly #askers = new Map<PlaceId, Set<FlowNode>>();
+  /** The places that took more since those that ask for their sum were told (`#tellAskers`). */
+  readonly #grown = new Set<PlaceId>();
   /** How often a node was asked again because a value it read elsewhere or a place's sum had changed. */
   readonly #asked: Uint8Array;
   readonly #queue: WorkQueue;
@@ -124,11 +147,12 @@ class Walk {
     const { flow } = program;
     this.#changes = new Uint8Array(flow.nodes.length);
     this.#asked = new Uint8Array(flow.nodes.length);
+    this.#leads = new Array<Leads | undefined>(flow.nodes.length);
     for (const { kind, from, inBlock, into } of flow.entrances)
       if (kind === "label" && (inBlock || (from !== null && flow.blockCalled.has(from))))
         for (const file of into) this.#enteredByBlock.add(file);
     for (const region of flow.regions)
-      for (const node of flow.endingsOf(region)) this.#endsAt.set(node, region);
+      for (const node of flow.endingsOf(region)) this.#endings.add(node);
     for (const { id, result, parameters } of program.functions) {
       const region = program.functionRegion(id);
       if (region === undefined) continue;
@@ -197,30 +221,49 @@ class Walk {
     for (;;) {
       for (let node = this.#queue.next(); node !== undefined; node = this.#queue.next())
         this.#visit(node);
-      if (!this.#blocksRan() && !this.#readApart() && !this.#countUnmet()) return;
+      if (
+        !this.#blocksBegan() &&
+        !this.#queue.again() &&
+        !this.#settled() &&
+        !this.#tellAskers() &&
+        !this.#blocksRan() &&
+        !this.#readApart() &&
+        !this.#countUnmet()
+      )
+        return;
     }
   }
 
+  /** Lets the calls go on whose callee was left as before; whether there were any. */
+  #settled(): boolean {
+    if (this.#settling.size === 0) return false;
+    for (const callIn of this.#settling) this.#return(callIn, this.#entered.get(callIn)!);
+    return true;
+  }
+
+  /** What every block begins with, whichever stop it begins at. */
+  #begun(): Variables {
+    const values = this.#values;
+    return values.begun(values.trees.merge(this.#meanwhile!.variables, this.#earlier, values.laid));
+  }
+
   /**
-   * Hands on, once per sweep, what the blocks changed and what they may begin with; whether it asked a node again. The
-   * blocks that a block's code set begin before that, so a chain of them, each set by the one before it, is found link
-   * by link and handed on once.
+   * Lets the blocks begin that a block's code set, before the nodes that wait for `again`: a chain of them, each set by the
+   * one before it, is found link by link and what it changed is handed on once. Whether there was one.
    */
+  #blocksBegan(): boolean {
+    if (this.#meanwhile === null || this.#unbegun.length === 0) return false;
+    const { trees, sum } = this.#values;
+    const blocks = trees.merge(this.#meanwhile.blocks, this.#late.blocks, sum);
+    const state = { variables: this.#begun(), blocks };
+    for (const region of this.#unbegun.splice(0))
+      this.#arrive(this.program.flow.regions[region]!.entry, both(state));
+    return true;
+  }
+
+  /** Hands on, once per sweep, what the blocks changed and what they may begin with; whether it asked a node again. */
   #blocksRan(): boolean {
     const { flow } = this.program;
-    const values = this.#values;
-    const begun = (): Variables =>
-      values.begun(values.trees.merge(this.#meanwhile!.variables, this.#earlier, values.laid));
-    if (this.#meanwhile !== null && this.#unbegun.length > 0) {
-      const { blocks } = this.#meanwhile;
-      const state = {
-        variables: begun(),
-        blocks: values.trees.merge(blocks, this.#late.blocks, values.sum),
-      };
-      for (const region of this.#unbegun.splice(0))
-        this.#arrive(flow.regions[region]!.entry, both(state));
-      if (this.#queue.waiting) return true;
-    }
     if (this.#lateChanged) {
       this.#lateChanged = false;
       for (const node of this.#stops) if (this.#in[node.id] !== undefined) this.#queue.add(node);
@@ -229,8 +272,8 @@ class Walk {
     if (this.#meanwhileChanged) {
       this.#meanwhileChanged = false;
       const { blocks } = this.#meanwhile!;
-      const state = { variables: begun(), blocks };
-      for (const [region] of values.trees.entries(blocks))
+      const state = { variables: this.#begun(), blocks };
+      for (const [region] of this.#values.trees.entries(blocks))
         this.#arrive(flow.regions[region]!.entry, both(state));
     }
     return this.#queue.waiting;
@@ -330,10 +373,9 @@ class Walk {
       state = this.#hostRan(state);
     state = this.#blocksSet(state, node);
     if (script.stops(node) !== null) state = this.#stopped(state, node);
-    const ending = this.#endsAt.get(node);
-    if (ending !== undefined) this.#end(ending, state);
+    if (this.#endings.has(node)) this.#end(node, state);
     const left = node.kind === "function-exit" ? flow.callableOf(node.region) : null;
-    if (left !== null) this.#leave(left, state);
+    if (left !== null) this.#leave(left, state, node);
     if (entering !== undefined) this.#enter(node, entering, state);
     const jump = script.jumpAt(node);
     if (jump?.kind === "file") this.#start(node, jump.files, state);
@@ -353,29 +395,40 @@ class Walk {
     return passes(node) ? ways : both(state);
   }
 
-  #goOn(node: FlowNode, ways: Ways): void {
+  #leadsFrom(node: FlowNode): Leads {
+    return (this.#leads[node.id] ??= this.#leadsOf(node));
+  }
+
+  #leadsOf(node: FlowNode): Leads {
     const { flow } = this.program;
     const entering = this.#script.enteringAt(node);
     const enters = entering !== undefined || this.#script.jumpAt(node)?.kind === "file";
+    const blocks: FlowNode[] = [];
+    const on: Onward[] = [];
+    for (const to of flow.successors(node)) {
+      if (flow.isDeadEdge(node, to)) continue;
+      if (to.kind === "handler-entry") blocks.push(to);
+      else if (
+        to !== entering?.site.callOut &&
+        !(enters && (to.kind === "function-entry" || to.kind === "file-entry"))
+      )
+        on.push({ to, outcome: flow.outcomeOf(node, to), decides: passes(to) });
+    }
+    return { blocks, on };
+  }
+
+  #goOn(node: FlowNode, ways: Ways): void {
     if (node.statement?.kind === "gotoStatement" && ways.yes !== null) {
       // (the file's own code goes on, with the tests it made before the body it leaves was run)
       const variables = this.#values.asked(ways.yes.variables);
       ways = both({ ...ways.yes, variables });
     }
-    for (const next of flow.successors(node)) {
-      if (flow.isDeadEdge(node, next) || next.kind === "handler-entry") continue;
-      // (nothing runs after the session's end)
-      if (next.kind === "program-end") continue;
-      if (enters && (next.kind === "function-entry" || next.kind === "file-entry")) continue;
-      if (next === entering?.site.callOut) continue;
-      const outcome = flow.outcomeOf(node, next);
-      if (outcome === null) this.#arrive(next, ways);
+    for (const { to, outcome, decides } of this.#leadsFrom(node).on) {
+      if (outcome === null) this.#arrive(to, ways);
       else {
         const state = outcome ? ways.yes : ways.no;
         if (state === null) continue;
-        // (the left operand decides an `and` or an `or` it skips the right one of)
-        const decides = passes(next);
-        this.#arrive(next, {
+        this.#arrive(to, {
           yes: decides && !outcome ? null : state,
           no: decides && outcome ? null : state,
         });
@@ -396,6 +449,7 @@ class Walk {
     this.#entered.set(node, entering);
     const values = this.#values;
     const given = this.#accepted(entering, node);
+    let settles = false;
     for (const callee of entering.site.callees) {
       const { names, stops } = this.#script.reachOf(callee);
       let { variables } = this.#within(state, names);
@@ -409,18 +463,22 @@ class Walk {
           // (the calls that are read as their argument never enter the body: what they give may be there at any call)
           if (this.#script.relaying.has(parameter))
             value = this.#sum(parameter, node) ?? values.unknown;
-          this.#madeAnew(parameter, state);
+          this.#madeAnew(parameter, state, node);
           variables = values.trees.set(variables, parameter, value);
           if (given.has(parameter)) this.#blockGave(parameter, value, node);
         }
       }
       // (a callee that never stops runs no block, so what is set by now says nothing to it)
       this.#arrive(callee.entry, both({ variables, blocks: stops ? state.blocks : null }));
+      settles ||= this.#queue.has(callee.entry) && this.#changes[callee.entry.id]! <= WAITS;
       // (a file that ended goes back below, with the others the call may start)
       if (callee.kind === "function" && this.#ended.has(callee))
         this.#endCaller(callee, node, entering);
     }
-    this.#return(node, entering);
+    // (what the callee left an earlier call would take back what was set since, and the calls after this one would hand
+    // that on, one a round; not for long, since of a helper that is called everywhere each call would then be a round)
+    if (settles) this.#settling.add(node);
+    else this.#return(node, entering);
   }
 
   /** What each parameter takes of a call's arguments. */
@@ -446,7 +504,8 @@ class Walk {
   }
 
   /** The caller goes on with what its callees left, or those of them that left it another way than before. */
-  #return(callIn: FlowNode, { site }: Entering, changed = site.callees): void {
+  #return(callIn: FlowNode, { site }: Entering, left = site.callees): void {
+    const changed = this.#settling.delete(callIn) ? site.callees : left;
     const before = this.#before.get(callIn)!;
     if (this.program.flow.isDeadEdge(site.callIn, site.callOut)) return;
     this.program.work.charge("momentSteps", changed.length);
@@ -466,34 +525,48 @@ class Walk {
     const { flow } = this.program;
     const reach = this.#script.reachOf(callee);
     const result = this.#results.get(callee);
-    const names =
-      result === undefined ? reach.writes : trees.set(reach.writes, result, values.nothing);
+    // (each entry into a file has its own variables, and what it called had theirs: V30 §29)
+    const writes =
+      callee.kind === "file"
+        ? trees.merge(reach.writes, this.#script.own, trees.less)
+        : reach.writes;
+    const names = result === undefined ? writes : trees.set(writes, result, values.nothing);
     let taken = trees.merge(end.variables, names, trees.within);
     // (what a function did not test itself says nothing against what a file's own code tested before the call)
     if (flow.regions[caller]?.kind === "file") taken = values.asked(taken);
     const kept = trees.merge(before.variables, names, trees.less);
-    // (a block set in an earlier call keeps that call's variables)
-    const own = trees.merge(before.variables, this.#script.kept, trees.within);
-    const variables = trees.merge(trees.merge(kept, taken, trees.over), own, values.laid);
+    const variables = trees.merge(kept, taken, trees.over);
     const after = { variables, blocks: trees.merge(before.blocks, end.blocks, values.sum) };
     return reach.stops ? this.#ran(after) : after;
   }
 
   /** A function's body is left: each caller goes on from there. */
-  #leave(callee: Callable, state: State): void {
+  #leave(callee: Callable, state: State, node: FlowNode): void {
     this.#left.set(callee, state);
+    this.#keep(callee, state, node);
     for (const site of this.program.flow.sitesOf(callee)) {
       const entering = this.#entered.get(site.callIn);
       if (entering !== undefined) this.#return(site.callIn, entering, [callee]);
     }
   }
 
-  /** A region's code ends the running file: the file's caller goes on, whatever called the region. */
-  #end(region: FlowRegion, state: State): void {
-    const pending: (readonly [FlowRegion, State])[] = [[region, state]];
+  /** A call or an entry is left: a block it set keeps its variables as they are then, whatever another one does (V30 §14). */
+  #keep(callee: Callable, state: State, node: FlowNode): void {
+    const { trees } = this.#values;
+    const { keeps } = this.#script.reachOf(callee);
+    this.#holds(trees.merge(state.variables, keeps, trees.within));
+    for (const [place] of trees.entries(trees.merge(keeps, state.variables, trees.less)))
+      this.#madeAnew(place, state, node);
+  }
+
+  /** The code of a node's region ends the running file there: the file's caller goes on, whatever called the region. */
+  #end(node: FlowNode, state: State): void {
+    const pending: (readonly [FlowNode, State])[] = [[node, state]];
     const { flow } = this.program;
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-      const [ends, given] = next;
+      const [at, given] = next;
+      const ends = flow.regions[at.region]!;
+      if (ends.kind === "function" || ends.kind === "file") this.#keep(ends, given, at);
       const known = this.#ended.get(ends) ?? null;
       const joined = this.#joined(known, given)!;
       if (joined === known) continue;
@@ -507,8 +580,8 @@ class Walk {
         if (entering !== undefined) this.#endCaller(ends, site.callIn, entering, pending);
       }
       if (ends.kind !== "file") continue;
-      for (const node of this.#startedFrom.get(ends) ?? [])
-        pending.push(this.#endOf(node, joined, ends));
+      for (const from of this.#startedFrom.get(ends) ?? [])
+        pending.push([from, this.#endOf(from, joined, ends)]);
     }
   }
 
@@ -517,33 +590,29 @@ class Walk {
     ends: FlowRegion,
     callIn: FlowNode,
     entering: Entering,
-    pending?: (readonly [FlowRegion, State])[],
+    pending?: (readonly [FlowNode, State])[],
   ): void {
     if (ends.kind === "file") this.#return(callIn, entering, [ends]);
     else if (ends.kind === "function") {
-      const caller = this.#endOf(callIn, this.#ended.get(ends)!, ends);
-      if (pending === undefined) this.#end(...caller);
-      else pending.push(caller);
+      const state = this.#endOf(callIn, this.#ended.get(ends)!, ends);
+      if (pending === undefined) this.#end(callIn, state);
+      else pending.push([callIn, state]);
     }
   }
 
   #endAfter(node: FlowNode, ended: State, callee: Callable): void {
-    this.#end(...this.#endOf(node, ended, callee));
+    this.#end(node, this.#endOf(node, ended, callee));
   }
 
-  #endOf(node: FlowNode, ended: State, callee: Callable): readonly [FlowRegion, State] {
-    const region = this.program.flow.regions[node.region]!;
-    return [region, this.#after(this.#before.get(node)!, ended, callee, node.region)];
+  #endOf(node: FlowNode, ended: State, callee: Callable): State {
+    return this.#after(this.#before.get(node)!, ended, callee, node.region);
   }
 
   // Blocks
 
   #blocksSet(state: State, node: FlowNode): State {
-    const { flow } = this.program;
     const { trees, nothing } = this.#values;
-    const set = flow
-      .successors(node)
-      .filter((next) => next.kind === "handler-entry" && !flow.isDeadEdge(node, next));
+    const set = this.#leadsFrom(node).blocks;
     if (set.length === 0) return state;
     const blocks = set.reduce((sum, { region }) => trees.set(sum, region, nothing), state.blocks);
     if (this.program.blockReachable(node)) {
@@ -579,14 +648,14 @@ class Walk {
     const seen = this.#within(after, this.#script.blockNames);
     const meanwhile = this.#joined(this.#meanwhile, seen)!;
     if (meanwhile !== this.#meanwhile) {
-      this.#meanwhileChanges += 1;
+      this.#meanwhileChanges += this.#meanwhileChanged ? 0 : 1;
       this.#meanwhileChanged = true;
       this.#meanwhile =
         this.#meanwhileChanges > PATIENCE * 2 ? { ...meanwhile, variables: null } : meanwhile;
     }
     const region = node.region < 0 ? undefined : this.program.flow.regions[node.region];
     if (this.#blocksEnd && region !== undefined && region.kind !== "handler")
-      this.#end(region, after);
+      this.#end(node, after);
     return after;
   }
 
@@ -633,8 +702,6 @@ class Walk {
         const from = script.nodeOf(value);
         if (from === undefined || !script.changedBetween(from, node)) return operand(value);
         const { root, steps } = script.pathOf(value);
-        const { kind } = this.program.place(root).kind;
-        if (kind !== "binding" && kind !== "parameter") return operand(value);
         const again = read(this.#values, this.#variable(root, state, node), chosenBefore(steps));
         return this.#values.join(operand(value), again);
       },
@@ -671,10 +738,12 @@ class Walk {
     const known = find(state.variables, place);
     if (known !== null) return known;
     if (this.program.isHost(place)) return values.outside;
-    // (what nothing gives a value holds the same at every moment: `#declareRest`)
-    if (!this.#script.defined.has(place)) return this.#took(place);
     const took = this.#sum(place, node);
-    return took === null ? values.unknown : values.with(took, { marks: took.marks | SUMMED });
+    if (took === null) return values.unknown;
+    // (not carried, so read as it ever was: what the graph alone gives, as a media block's handle, and a parameter whose
+    // calls never come back)
+    if (!this.#script.defined.has(place)) return took;
+    return values.with(took, { marks: took.marks | SUMMED });
   }
 
   /** What a place ever took, for a node that is asked again when it takes more; `null` where that came too often. */
@@ -730,12 +799,20 @@ class Walk {
     const sum = this.#values.join(known, this.#values.timeless(value));
     if (sum === known) return;
     this.#sums.set(place, sum);
-    const askers = this.#askers.get(place);
-    if (askers === undefined) return;
-    // (each asks again where it reads the place again)
-    this.#askers.delete(place);
-    this.program.work.charge("momentSteps", askers.size);
-    for (const node of askers) this.#askAgain(node);
+    if (this.#askers.has(place)) this.#grown.add(place);
+  }
+
+  /** Asks the nodes again that read what a place ever takes, once for all that it took meanwhile; whether there were any. */
+  #tellAskers(): boolean {
+    for (const place of this.#grown) {
+      const askers = this.#askers.get(place)!;
+      // (each asks again where it reads the place again)
+      this.#askers.delete(place);
+      this.program.work.charge("momentSteps", askers.size);
+      for (const node of askers) this.#askAgain(node);
+    }
+    this.#grown.clear();
+    return this.#queue.waiting;
   }
 
   /**
@@ -759,7 +836,7 @@ class Walk {
     const { trees } = values;
     const { root, steps, does } = change;
     const whole = steps.length === 0 && WHOLE_CHANGES.has(does);
-    if (whole && this.#script.makes(node, root)) this.#madeAnew(root, state);
+    if (whole && this.#script.makes(node, root)) this.#madeAnew(root, state, node);
     const written = this.#writtenValue(root) !== null;
     const given = change.value === undefined ? values.nothing : this.#given(change.value, node);
     const known = whole || find(state.variables, root) !== null;
@@ -805,12 +882,16 @@ class Walk {
     return elsewhere === true ? values.join(before, made) : made;
   }
 
-  /** A variable is made anew: a block set before keeps the one it shares. */
-  #madeAnew(place: PlaceId, state: State): void {
-    const { trees, sum, nothing } = this.#values;
-    const held = find(state.variables, place);
-    if (held === null || held === nothing || find(this.#script.kept, place) === null) return;
-    const earlier = trees.merge(this.#earlier, trees.set(null, place, held), sum);
+  /** A variable is made anew: a block set before keeps the one it shares, with what it ever took where the walk gave up on it. */
+  #madeAnew(place: PlaceId, state: State, node: FlowNode): void {
+    if (find(this.#script.kept, place) === null) return;
+    this.#holds(this.#values.trees.set(null, place, this.#now(place, state, node)));
+  }
+
+  /** Adds what blocks set before may still hold. */
+  #holds(variables: Variables): void {
+    const { trees, sum } = this.#values;
+    const earlier = trees.merge(this.#earlier, variables, sum);
     if (earlier === this.#earlier) return;
     this.#earlier = earlier;
     this.#meanwhileChanged = this.#meanwhile !== null;

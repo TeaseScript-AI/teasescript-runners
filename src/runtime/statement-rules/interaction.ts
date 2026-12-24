@@ -48,7 +48,7 @@ import {
   type RuntimeInteractionActionSnapshot,
   type RuntimeFormStateSnapshot,
 } from "../actions/model.js";
-import { materializeForm } from "../actions/form/materialize.js";
+import { materializeForm, wholeNumberFix, wholeNumberRule } from "../actions/form/materialize.js";
 import {
   cloneFormState,
   cloneFormUi,
@@ -660,7 +660,7 @@ function interactionPrefill(
     if (typeof value !== "number" || !Number.isSafeInteger(value))
       throw fault(
         "TSR052",
-        "The prefill of askInteger must be a whole number. Round the prefill with the floor, round or ceil function, or ask without 'prefill:'.",
+        `The prefill of askInteger must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
         span,
       );
     return numberAnswerText(value);

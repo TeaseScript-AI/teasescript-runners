@@ -1047,7 +1047,7 @@ test("a null check also names a fallback of the value's type, but not for a valu
     );
   // A value that is not a variable, and a store into a narrower place.
   assert.deepEqual(messages('say "a/b".lastIndexOf("/") + 1'), [
-    `'"a/b".lastIndexOf("/")' must be checked for null before it is used here: 'lastIndexOf' on line 1 can give null. Keep '"a/b".lastIndexOf("/")' in a new variable, as in 'let value = "a/b".lastIndexOf("/")', and check it, as in 'if value != null { say value + 1 }', or give a fallback, as in '("a/b".lastIndexOf("/") otherwise 0)'.`,
+    `'"a/b".lastIndexOf("/")' must be checked for null before it is used here: 'lastIndexOf' on line 1 can give null. Keep the value in a new variable, as in 'let value = "a/b".lastIndexOf("/")', and check it, as in 'if value != null { say value + 1 }', or give a fallback, as in '("a/b".lastIndexOf("/") otherwise 0)'.`,
   ]);
   assert.deepEqual(messages('let n: integer? = load("n", default: null)\nlet m: integer = n'), [
     `${cause("n")} Check that 'n' is not null first, or give a fallback, as in 'n otherwise 0'.`,

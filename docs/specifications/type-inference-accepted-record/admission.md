@@ -683,10 +683,12 @@ field and multiplied its work twentyfold (#1572's join).
 
 **Bounded by.** A left of no written type and no type the compiler can know (a host value, an untyped parse, stored
 data, an unwritten call's result) is held to the fallback's type and checked when the script runs (ruling 63965 on
-#4217); its missing warning on the storing line is #6130's. A bare list's element typed from its function's returns,
-with V30 §12's compile error for a literal fallback of another type and a `string` check on a parsed fallback, stays
-the base's answer under #5835. An `otherwise` on a loop variable over a written list keeps the fallback's check: the
-binder has no written type of its own (V30 §23) and r4-476 follows no named read through its stores.
+#4217). A bare list's element typed from its function's returns, with V30 §12's compile error for a literal fallback of
+another type and a `string` check on a parsed fallback, stays the base's answer under #5835. An `otherwise` on a loop
+variable over a written list keeps the fallback's check: the binder has no written type of its own (V30 §23) and r4-476
+follows no named read through its stores.
+
+**Changed by [r4-570](#r4-570)** for the storing line: where the store is checked, it has the warning now.
 
 ### r4-512
 
@@ -747,9 +749,11 @@ the coordinator's ruling 98301).
 **Source.** #6130 (#6120's ruling 92540 and rounds 1 and 6); #6343 (ruling 98301), 2026-12-11.
 
 **Bounded by.** Each keeps its check without the warning: outside data in a record literal's field, a batch beside
-named outside data, a batch's second inline value, and an outside field inside a fallback record (#6130); a whole
-store's own outside data into an element of such a place (`dest[0] = hostValue`, #6130). When both operands of an
-`otherwise` are outside reads, either arm can reach the same check without a warning (#6130).
+named outside data, a batch's second inline value, and an outside field inside a fallback record (#6130). When both
+operands of an `otherwise` are outside reads, either arm can reach the same check without a warning (#6130).
+
+**Changed by [r4-570](#r4-570)** for a whole store's own outside data, into an element of such a place too: it gets the
+warning.
 
 ### r4-525
 
@@ -1060,8 +1064,13 @@ lies over the admission.
 
 **Source.** #5754 (the prototype review, comment 149479, and the coordinator's decision 149501), 2026-12-22.
 
-**Bounded by:** a variable whose fallback decides its type (`let v = hostValue otherwise "a"`, #7852); a built-in's list
-argument and a key without a row (#6431, #7908); a parameter in a function that never returns (#7907).
+**Bounded by:** a built-in's list argument and a key without a row (#6431, #7908); a parameter in a function that never
+returns (#7907).
+
+**Changed by [r4-570](#r4-570)** for a variable whose fallback decides its type (`let v = hostValue otherwise "a"`): it
+warns where the variable is given the value.
+
+**Changed by** [r4-569](#r4-569): at a part that a written type leaves open, a lost test takes no warning away.
 
 ### r4-552
 
@@ -1082,6 +1091,9 @@ show any value that text can show, #6308), so a form that is not named has nothi
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
 2026-12-22.
+
+**Changed by** [r4-569](#r4-569): a value that a place holds is admitted too, where the place's written type leaves it
+open.
 
 ### r4-563
 
@@ -1134,3 +1146,52 @@ place for such a property, so the store is found by the property's name.
 
 **Bounded by.** The value itself, as in `n: hostValue otherwise 3`, and a property the two limits leave out keep the
 base's answer until the property has a place (#4557, after #7933).
+
+### r4-570
+
+**A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning.**
+
+**Rule.** This extends [r4-507](#r4-507) from an add to what a `let`, a `global` or an assignment keeps, an assignment to
+an element or a field included. Where no contribution decides the place and no named outside data stands at the path,
+the store's own value of no known kind gets the store warning, unless the proof query proves it fits. It stands at that
+value's read, in `let c = hostValue otherwise "C"` at `hostValue`; in a function nothing calls or a file nothing starts,
+where no read is selected, at the stored value whole. Nothing below the store's level warns. The check, the plan and
+every run stay as they were.
+
+**Reason.** V30 §13: where a check moves to the runtime, "the code compiles, the value is checked there when the script
+runs, and the compiler gives a warning that names the place and says how to let the compiler check it now". A written
+type, or a type another store decides, already gave this warning at the same value; where the fallback alone gave the
+type, the Tease stopped without it.
+
+**Source.** #8583 (the prototype's page 171808 and the coordinator's decision 172067), 2026-12-24.
+
+**Bounded by.** Each keeps the base's answer, without this warning:
+
+- two outside values in one chain (`other otherwise hostValue otherwise "C"`) and a part of a literal
+  (`{c: hostValue otherwise "C"}`), #6130 and #8075;
+- a returned value, an argument, a parameter's default and a loop's variable, #8075;
+- a list, dict or object whose test names no part: after `if hostValue is list?`, `let xs = hostValue otherwise ["a"]`
+  still stops on `[5]` without a word, since the wrong value stands below the store's level, and so does `xs += more`
+  after `if more is list`, where the one warning is about `xs` (#6130);
+- a `save`, with a fallback or without (`save hostValue otherwise "C" as "name"`), #8089.
+### r4-569
+
+**An operand of outside data in a part that its place's written type leaves open is admitted, with the warning unless a
+test of it still holds.**
+
+**Rule.** This extends [r4-552](#r4-552) from a value with no place of its own to a part whose type `object`, a bare
+`list` or `dict`, or a list or dict of one of them leaves open: a field of an `object[]`'s element, an element of a
+`list`, and the same part of a copy or a loop variable, which has the type it was copied with (V30 §12). Such a type
+says nothing of the part, so it does not refuse the operand. The value is still admitted only where its unknown has
+outside data for its only reason, with [r4-551](#r4-551)'s warning or the one that stands there. A type test takes that
+warning away only where it still holds: one that a timer, button or media block, or a store at another index, may have
+undone does not, unlike r4-551's rule 2, since no row that refused the operand first warns of it any more. A part of a
+written kind that the position does not take, and a part the script itself fills with such a kind, still refuse it. A
+prefill and a form field's start keep their own rule for the place read.
+
+**Reason.** V30 §12 has a value whose type the compiler cannot know "not rejected at compile time", and a written
+`object` tells no more of a field than no type does: `for entry in rows { say escapeMarkup(entry.name) }` planned after
+`let rows = load("s", default: [])` and was refused after `let rows: object[] = load("s", default: [])`.
+
+**Source.** #5691 (the first reading, comment 168642, section 2, and the coordinator's decision 168664), 2026-12-23; the
+lost test, the coordinator's ruling 172328 on #8572, 2026-12-24.

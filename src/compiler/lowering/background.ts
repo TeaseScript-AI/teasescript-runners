@@ -173,9 +173,10 @@ export function* lowerMediaTask(
       media.repeat === null
         ? { kind: "once" }
         : media.repeat.kind === "indefinite"
-          ? media.async
+          ? media.async && finishFunctionId === null
             ? { kind: "indefinite" }
-            : // (only code that cannot run repeats blocking media without end, ADR 0021 rule 1.11: as `repeat: true`)
+            : // (ADR 0021 rule 1.11: only code that cannot run repeats blocking media, or media with a `finish`, without
+              // end: as `repeat: true`)
               {
                 kind: "value",
                 value: { kind: "literal", value: true, span: planSpan(media.repeat.span) },

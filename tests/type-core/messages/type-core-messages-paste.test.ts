@@ -190,42 +190,22 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
   ],
 ];
 
-/**
- * #1241: an `add` a list fix offers on a line of its own, which gives no list: pasted as a line before the
- * join's line, the list itself where the join stood, `⟦…⟧` around the join; the run says the lines given.
- */
-const ADDS: readonly (readonly [string, readonly string[]])[] = [
-  ['let names = ["Ann"]\nsay (⟦names + "Bo"⟧).length\nexit\n', ["2"]],
-  ["let xs = [1]\nlet ys: integer[] = ⟦xs + 2⟧\nsay ys.length\nexit\n", ["2"]],
-];
-
-test("a list fix's add, on a line of its own, compiles and runs where the fix offers it (#1241)", () => {
-  for (const [marked, says] of ADDS) {
-    const source = marked.replace(/[⟦⟧]/g, "");
-    const request = coreRequest([{ path: "main.tease", source }]);
-    assert.ok(request !== null, source);
-    const { diagnostics } = analyseCore(request);
-    const text = messageSource([source], diagnostics);
-    const found = diagnostics
-      .map((diagnostic) =>
-        /add the element to '([^']*)' itself with '([^']*)' on a line of its own/.exec(
-          coreMessage(diagnostic, text),
-        ),
-      )
-      .find((match) => match !== null);
-    assert.ok(found !== undefined && found !== null, `an add: ${source}`);
-    const [, list, statement] = found;
-    const line = marked.split("\n").find((candidate) => candidate.includes("⟦"))!;
-    const fixed = marked.replace(line, `${statement!}\n${line.replace(/⟦[^⟧]*⟧/, list!)}`);
-    const compiled = compileProject([{ path: "main.tease", source: fixed }]);
-    assert.deepEqual(
-      compiled.diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
-      [],
-      fixed,
-    );
-    assert.ok(compiled.plan !== null, fixed);
-    assert.deepEqual(saidTexts(firstStop(compiled.plan).events), says, fixed);
-  }
+test("a list fix's add compiles and runs in the place of the '+=' the fix offers it for (#1241, #8079)", () => {
+  const source = 'let names = ["Ann"]\nnames += "Bo"\nsay names.length\nexit\n';
+  const request = coreRequest([{ path: "main.tease", source }]);
+  assert.ok(request !== null);
+  const { diagnostics } = analyseCore(request);
+  const text = messageSource([source], diagnostics);
+  const [, add] =
+    /add the element to 'names' itself with '([^']*)' on a line of its own/.exec(
+      diagnostics.map((diagnostic) => coreMessage(diagnostic, text)).join("\n"),
+    ) ?? [];
+  assert.ok(add !== undefined);
+  const fixed = source.replace('names += "Bo"', add);
+  const compiled = compileProject([{ path: "main.tease", source: fixed }]);
+  assert.deepEqual(compiled.diagnostics, [], fixed);
+  assert.ok(compiled.plan !== null, fixed);
+  assert.deepEqual(saidTexts(firstStop(compiled.plan).events), ["2"], fixed);
 });
 
 /**

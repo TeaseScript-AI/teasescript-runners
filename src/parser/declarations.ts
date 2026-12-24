@@ -238,7 +238,7 @@ function parseFunctionParameter(parser: Parser): FunctionParameter | null {
   if (!parser.checkDeclarationName()) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedParameter,
-      "Expected a function parameter identifier.",
+      parser.numberWithComma() ?? "Expected a function parameter identifier.",
     );
     parser.synchronizeParameter();
     return null;

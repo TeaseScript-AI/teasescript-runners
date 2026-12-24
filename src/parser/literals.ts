@@ -51,9 +51,10 @@ export function* parseParenthesized(
   parser.skipNewlines();
   if (expression === null || !parser.match(TokenKind.RightParenthesis)) {
     if (expression !== null) {
+      const message = "Expected ')' after the expression.";
       parser.reportMissingCloser(
         parserDiagnosticCode.expectedDelimiter,
-        "Expected ')' after the expression.",
+        parser.numberWithComma(parser.current + 1, message) ?? message,
       );
     }
     return null;
@@ -208,7 +209,9 @@ function* parseObjectPropertyName(parser: Parser): ParseTask<Identifier | null> 
   if (!isWord(parser.peek())) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedPropertyName,
-      atQuotedName(parser) ? QUOTED_OBJECT_NAME : "Expected an object property name.",
+      atQuotedName(parser)
+        ? QUOTED_OBJECT_NAME
+        : (parser.numberWithComma() ?? "Expected an object property name."),
     );
     return null;
   }
@@ -246,7 +249,7 @@ function* parseDictKey(parser: Parser): ParseTask<Expression | null> {
   if (!isWord(token)) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedPropertyName,
-      "Expected a dict key: a name, quoted text, or [expression].",
+      parser.numberWithComma() ?? "Expected a dict key: a name, quoted text, or [expression].",
     );
     return null;
   }
@@ -350,7 +353,11 @@ function* parseStringInterpolation(
       const message = parser.check(TokenKind.Colon)
         ? "Only identifiers and chained property access are supported in string interpolation."
         : "Only one complete expression is allowed in string interpolation.";
-      parser.reportToken(parserDiagnosticCode.unsupportedStringExpression, message, parser.peek());
+      parser.reportToken(
+        parserDiagnosticCode.unsupportedStringExpression,
+        parser.noteHere() ?? parser.numberWithComma(parser.current + 1, message) ?? message,
+        parser.peek(),
+      );
     }
     parser.synchronizeInterpolation();
     parser.match(TokenKind.InterpolationEnd);

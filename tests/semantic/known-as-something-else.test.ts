@@ -135,7 +135,7 @@ const FIRST_ERRORS: readonly (readonly [
     project('say "${visits}"\nlet visits = 1\nexit', {
       "room.tease": 'let visits = 0\nsay "${visits}"\nexit',
     }),
-    "TSV002 Unknown variable 'visits'.",
+    "TSV002 Unknown variable 'visits'. 'visits' is declared on line 2, below this line. Only what stands below its declaration knows it.",
   ],
   [
     "a call of a name that a loop of the file declares, not explained with another file's function",

@@ -14,12 +14,14 @@ import {
   collectionText,
   described,
   expressionKind,
+  isLiteral,
   known,
   type Known,
   ownText,
   parsedExpression,
   plural,
   typeText,
+  valueAgain,
 } from "./words.js";
 import { codeAt, type Diagnosed } from "./code-forms.js";
 
@@ -348,7 +350,10 @@ export function storeFix(
   const values = known(kinds);
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
-  if (conversion !== "") return conversion;
+  if (conversion !== "")
+    return whole
+      ? conversion
+      : conversion + unionBesideText(rule, place, values, source, diagnosed);
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -475,13 +480,35 @@ function conversionFix(
     const code = converted(`"\${${text}}"`, values, ["integer", "number", "boolean"], ["string"]);
     return code === null
       ? " To show the value as text, put it in a text."
-      : ` To show '${text}' as text, write '${code}'.`;
+      : ` To show ${isLiteral(text) ? `'${text}'` : valueAgain(text)} as text, write '${code}'.`;
   }
   return "";
 }
 
+/**
+ * The written union beside the text form (V30 §12), for a whole number or a truth value stored in a variable or a
+ * parameter that holds text; "" where the union may be refused: with `number`, by loads anywhere in the project
+ * (`Reads.held`); at every `global` (rulings 153290 and 155117); and by the code around it (`takesUnion`).
+ */
+function unionBesideText(
+  rule: StoreRule,
+  place: readonly Known[],
+  values: readonly Known[],
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string {
+  const { root, steps, type } = rule;
+  if (place[0] !== "string" || steps.length > 0 || values.includes("number")) return "";
+  if (root?.kind !== "let" && root?.kind !== "parameter") return "";
+  if (root.site === null || !source.takesUnion(root.name, root.site.file)) return "";
+  const both = typeText([...type, ...values]);
+  if (both === null) return "";
+  const declared = declaration(root, both, source, diagnosed, `'${root.name}'`);
+  return declared === null ? "" : ` To allow both, ${declared}.`;
+}
+
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */
-function textLiteral(code: string): string | null {
+export function textLiteral(code: string): string | null {
   const expression = ownText(code) ? parsedExpression(code)?.expression : undefined;
   return expression === undefined ? null : textOf(expression);
 }

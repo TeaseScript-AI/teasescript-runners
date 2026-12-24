@@ -18,9 +18,9 @@ export interface WayFacts {
   /** For `and`, `or`, and `otherwise`, by place: whether the right side may run, and whether it may be skipped. */
   readonly operands: ReadonlyMap<string, readonly boolean[]>;
   /**
-   * The statements of a statement list, and the calls, that cannot run by ADR 0021 rule 1.11's list
-   * (`CoreProgram.mayRun`), by place (`placeKey`), also where the plan's ways reach them: the list decides a condition
-   * beyond its literals and types (a comparison of literals, a switch).
+   * The statements of a statement list, the calls, and the right sides of `and` and `or`, that cannot run by ADR 0021
+   * rule 1.11's list (`CoreProgram.mayRun`), by place (`placeKey`), also where the plan's ways reach them: the list
+   * decides a condition beyond its literals and types (a comparison of literals, a switch).
    */
   readonly cannotRun: ReadonlySet<string>;
 }

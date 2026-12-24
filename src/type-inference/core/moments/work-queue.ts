@@ -3,8 +3,9 @@ import type { AnalysisFlow } from "../region/input.js";
 
 /**
  * The nodes to visit, in sweeps over one order: by rank, then as they run, a node after those that lead to it but for a
- * loop's way back. A node asked for again behind the one being visited waits for the next sweep, so that what a sweep
- * finds is taken together.
+ * loop's way back. A node whose turn has passed waits: for the next sweep where it was not visited yet, and otherwise
+ * until no sweep is left (`again`). What many functions change one after the other is then one change to the code before
+ * them.
  */
 export class WorkQueue {
   readonly #turnOf: Uint32Array;
@@ -12,12 +13,16 @@ export class WorkQueue {
   /** This sweep's turns, as a heap, and the next one's. */
   #now: number[] = [];
   #next: number[] = [];
+  /** The turns that have passed of the nodes to visit again. */
+  #later: number[] = [];
   readonly #waits: Uint8Array;
+  readonly #visited: Uint8Array;
   #at: FlowNode | null = null;
 
   public constructor(flow: AnalysisFlow, rankOf: (node: FlowNode) => number) {
     this.#turnOf = new Uint32Array(flow.nodes.length);
     this.#waits = new Uint8Array(flow.nodes.length);
+    this.#visited = new Uint8Array(flow.nodes.length);
     const byRank = new Map<number, FlowNode[]>();
     for (const node of asTheyRun(flow)) {
       const rank = rankOf(node);
@@ -38,7 +43,7 @@ export class WorkQueue {
   }
 
   public get waiting(): boolean {
-    return this.#now.length > 0 || this.#next.length > 0;
+    return this.#now.length > 0 || this.#next.length > 0 || this.#later.length > 0;
   }
 
   public has(node: FlowNode): boolean {
@@ -49,11 +54,19 @@ export class WorkQueue {
     if (this.#waits[node.id] !== 0) return;
     this.#waits[node.id] = 1;
     const turn = this.#turnOf[node.id]!;
-    if (this.#at === null || turn <= this.#turnOf[this.#at.id]!) this.#next.push(turn);
+    if (this.#at === null || turn <= this.#turnOf[this.#at.id]!)
+      (this.#visited[node.id] === 0 ? this.#next : this.#later).push(turn);
     else push(this.#now, turn);
   }
 
-  /** The next node to visit, `undefined` once none waits. */
+  /** Lets the nodes to visit again have their turn, once `next` has none; whether there are any. */
+  public again(): boolean {
+    this.#next = this.#later;
+    this.#later = [];
+    return this.#next.length > 0;
+  }
+
+  /** The next node to visit, `undefined` once none waits but those of `again`. */
   public next(): FlowNode | undefined {
     if (this.#now.length === 0) {
       // (a sorted array is a heap)
@@ -64,6 +77,7 @@ export class WorkQueue {
     if (turn === undefined) return undefined;
     this.#at = this.#byTurn[turn]!;
     this.#waits[this.#at.id] = 0;
+    this.#visited[this.#at.id] = 1;
     return this.#at;
   }
 }
