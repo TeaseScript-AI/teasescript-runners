@@ -133,6 +133,14 @@ export function copySpan(span: SourceSpan): SourceSpan {
   return createSourceSpan(span.start, span.end);
 }
 
+/** For each closing delimiter, the kind of the opening one that it closes. */
+export const OPENERS: Readonly<Partial<Record<TokenKind, TokenKind>>> = {
+  [TokenKind.RightParenthesis]: TokenKind.LeftParenthesis,
+  [TokenKind.RightBracket]: TokenKind.LeftBracket,
+  [TokenKind.RightBrace]: TokenKind.LeftBrace,
+  [TokenKind.InterpolationEnd]: TokenKind.InterpolationStart,
+};
+
 export function delimiterClosers(tokens: readonly Token[]): Map<number, number> {
   const closers = new Map<number, number>();
   const open: number[] = [];
