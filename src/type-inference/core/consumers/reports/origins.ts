@@ -17,27 +17,17 @@ export interface StoreOrigin {
 }
 
 /**
- * The origin of a value whose load's or parse's default leaves a collection empty on the way to the place, as
- * `{ names: [] }` does an element of `names`: a fix that types the place would ask for an element the author never
- * meant, so none is said.
- */
-export const EMPTY_DEFAULT = "empty default";
-
-/**
  * Each proved store rule's origin, by the rule object the consumers made for its one warning: beside the published
  * diagnostic, never in it, so a record holds nothing its message does not show. A rule copied or rebuilt has none.
  */
-const origins = new WeakMap<DiagnosticRule, StoreOrigin | typeof EMPTY_DEFAULT>();
+const origins = new WeakMap<DiagnosticRule, StoreOrigin>();
 
 /** Records `origin` for `rule`, a rule made for one warning. */
-export function proveOrigin(
-  rule: DiagnosticRule,
-  origin: StoreOrigin | typeof EMPTY_DEFAULT,
-): void {
+export function proveOrigin(rule: DiagnosticRule, origin: StoreOrigin): void {
   origins.set(rule, origin);
 }
 
-/** The load proved for `rule` or `EMPTY_DEFAULT`, else `undefined`, also where its value has another source. */
-export function originOf(rule: DiagnosticRule): StoreOrigin | typeof EMPTY_DEFAULT | undefined {
+/** The load proved for `rule`, else `undefined`, also where its value has another source. */
+export function originOf(rule: DiagnosticRule): StoreOrigin | undefined {
   return origins.get(rule);
 }

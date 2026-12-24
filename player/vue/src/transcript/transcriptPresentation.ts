@@ -73,6 +73,24 @@ export function adjoins(
   );
 }
 
+/**
+ * Whether the row `last` goes on in the group of `first`, under one name: each row adjoins the one before it, passing
+ * over those removed between them. `first` counts also once it was removed.
+ */
+export function sameGroup(
+  entries: readonly PlayerTranscriptEntryPresentation[],
+  first: number,
+  last: number,
+): boolean {
+  let below = entries[last];
+  for (let row = last - 1; row >= first; row -= 1) {
+    if (row > first && isRemovedEntry(entries[row])) continue;
+    if (!adjoins(below, entries[row])) return false;
+    below = entries[row];
+  }
+  return true;
+}
+
 export function nameOf(
   speakers: Readonly<Record<string, PlayerSpeakerPresentation>>,
   entry: PlayerTranscriptEntryPresentation,

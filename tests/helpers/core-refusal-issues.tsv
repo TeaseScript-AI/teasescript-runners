@@ -77,7 +77,6 @@ diagnostic	TSV038	2768	a key a call of an untyped function gives as a number or 
 diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into
-diagnostic	TSV041	8512	a loaded list warned of again at a later join or read, after the load's check has stopped a wrong one
 diagnostic	TSV041	6410	a compile message that names a line of another file without the file
 diagnostic	TSV041	6536	a timer's property read into or stored from a typed place, which warns where V30 types it by the handle
 diagnostic	TSV041	6493	a get default of another type than the elements or values that a later add or store to the list or dict decides

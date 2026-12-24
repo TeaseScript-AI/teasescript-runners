@@ -216,6 +216,12 @@ export function parsesDefault(program: AnalysisInput, fallback: PlaceId): boolea
   return false;
 }
 
+/** The kind of a unit literal: `2 s`, `1 calendar day`, `20 deg`. */
+export function unitKind(family: "unit" | "angle", name: string): ItemTag {
+  if (family === "angle") return "angle";
+  return name.startsWith("calendar ") ? "calendarDuration" : "duration";
+}
+
 /** A conversion's result as a value kind. */
 export function conversionKind(result: string): ItemTag {
   const kind = VALUE_KIND_NAMES.find((candidate) => candidate === result);

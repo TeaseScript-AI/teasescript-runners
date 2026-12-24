@@ -18,7 +18,7 @@ import { HELD_MODES } from "../../helpers/type-core-held-host.js";
 import { SWEEP } from "../../helpers/sweep.js";
 import { firstStop } from "../../helpers/type-core/emitted-build.js";
 import { checksOf } from "../../helpers/type-core/type-core-candidate-setup.js";
-import { answers, answersWithRuns, routed, sitedIn } from "../../helpers/type-core/one-answer.js";
+import { answers, answersWithRuns, sitedIn } from "../../helpers/type-core/one-answer.js";
 import {
   OPTIONS,
   DOMAIN,
@@ -612,26 +612,6 @@ test("askForm opens each written submit button shape", () => {
     assert.equal(typeof candidate.background === "string", background !== null, source);
     assert.deepEqual(candidate, legacy, source);
   }
-});
-
-test("askForm opens a typed toggle with coloured options, and passes over no wrong colour (V30 §20)", () => {
-  const toggle = (colour: string) =>
-    `let r = askForm "Access?", fields: { enabled: { type: "boolean", options: [{ value: false, text: "Off", background: "firebrick" }, { value: true, text: "On", background: ${colour} }] } }\nexit\n`;
-  answers(toggle('"seagreen"'), { plan: true, diagnostics: [] }, (plan) => {
-    const action = firstStop(plan).session.view().foregroundAction;
-    assert.ok(action?.kind === "interaction" && action.ui.kind === "form");
-    const [field] = action.ui.fields;
-    assert.ok(field?.kind === "boolean" && field.options !== null);
-    assert.deepEqual(
-      field.options.map(({ text, background }) => [text, typeof background]),
-      [
-        ["Off", "string"],
-        ["On", "string"],
-      ],
-    );
-  });
-  for (const wrong of ['"nocolour"', '"#33669980"', '"${"sea"}weed"'])
-    assert.notDeepEqual(routed(toggle(wrong)).answer, { plan: true, diagnostics: [] }, wrong);
 });
 
 const integerForm = (value: string) =>

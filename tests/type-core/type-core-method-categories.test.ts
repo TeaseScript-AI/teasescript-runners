@@ -32,8 +32,16 @@ const DICTS: readonly DictMethod[] = Object.values(DICT_METHODS);
 /** The methods whose additions the graph already holds as stores into the receiver's elements (`collector.ts`). */
 const STORED = new Set(["add", "addAll"]);
 
-/** The methods whose calls the graph holds as constraints of their own: a store, or `get` with its default. */
-const NOT_MODELLED = new Set([...STORED, "get"]);
+/**
+ * The methods without a category, by receiver kind, whose result the core reads elsewhere: an addition is a store into
+ * the receiver, `get` reads an element or a value, and a set operation gives its receiver's own kind (`same`).
+ */
+const RESULT_ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
+  list: ["add", "addAll", "difference", "get", "intersection", "union"],
+  dict: ["get"],
+  // (the captured groups are the runtime's; every other text method's result is its contract's, `declaredMethod`)
+  text: ["capture"],
+};
 
 const DECLARED: Readonly<Record<string, string>> = {
   null: "null",
@@ -42,9 +50,6 @@ const DECLARED: Readonly<Record<string, string>> = {
   "integer?": "integer|null",
   string: "string",
   "string?": "string|null",
-  "string[]": "list",
-  // (`capture`'s groups are the runtime's)
-  "string?[]?": "nothing",
 };
 
 test("every method that changes its receiver's elements has its effect in the core's categories", () => {
@@ -64,55 +69,41 @@ test("every method that changes its receiver's elements has its effect in the co
 
 test("a method's category gives what the contract of each receiver kind that has it declares", () => {
   const wrong: string[] = [];
+  const without: Record<string, string[]> = { list: [], dict: [], text: [] };
   // a declared result, a removal's (a dict's removed value, a list's element or `null`), a copy's kind (and whether it
-  // may hold none: one that takes a count), some of the receiver's elements, a join
-  const given = (owner: string, name: string): string => {
+  // may hold none: one that takes a count)
+  const check = (owner: string, name: string, result: string, counts = false): void => {
     const gives = methodCategory(name)?.gives;
-    switch (gives?.kind) {
-      case undefined:
-        return declaredMethod(owner === "text" ? "string" : owner, name)?.join("|") ?? "nothing";
-      case "declared":
-        return declaredResult(name, gives.kinds, owner === "text" ? "string" : owner).join("|");
-      case "removed":
-        return owner === "dict" ? "value" : gives.fromList;
-      case "copy":
-        return `${gives.into}${gives.mayHoldNone ? " or none" : ""}`;
-      default:
-        return gives!.kind;
+    if (gives === undefined) {
+      if (owner !== "text" || declaredMethod("string", name) === undefined)
+        without[owner]!.push(name);
+      return;
     }
-  };
-  const check = (
-    owner: string,
-    name: string,
-    result: string,
-    expected = DECLARED[result],
-  ): void => {
-    if (given(owner, name) !== expected)
-      wrong.push(`${owner} ${name}: ${given(owner, name)}, declared ${result}`);
+    const given =
+      gives.kind === "declared"
+        ? declaredResult(name, gives.kinds, owner === "text" ? "string" : owner).join("|")
+        : gives.kind === "removed"
+          ? owner === "dict"
+            ? "value"
+            : gives.fromList
+          : `${gives.into}${gives.mayHoldNone ? " or none" : ""}`;
+    const expected =
+      gives.kind === "declared" ? DECLARED[result] : `${result}${counts ? " or none" : ""}`;
+    if (given !== expected) wrong.push(`${owner} ${name}: ${given}, declared ${result}`);
   };
   for (const method of LISTS)
     check(
       "list",
       method.name,
       method.result,
-      NOT_MODELLED.has(method.name)
-        ? "notModelled"
-        : method.result === "same"
-          ? method.elements === "both"
-            ? "joined"
-            : "filtered"
-          : (DECLARED[method.result] ??
-            `${method.result}${method.parameters.some(({ kind }) => kind === "count") ? " or none" : ""}`),
+      method.parameters.some((parameter) => parameter.kind === "count"),
     );
   for (const method of TEXTS) check("text", method.name, method.result);
-  for (const method of DICTS)
-    check(
-      "dict",
-      method.name,
-      method.result,
-      NOT_MODELLED.has(method.name) ? "notModelled" : (DECLARED[method.result] ?? method.result),
-    );
+  for (const method of DICTS) check("dict", method.name, method.result);
   assert.deepEqual(wrong, []);
+  // a method with neither a category nor a place on the list was forgotten
+  for (const names of Object.values(without)) names.sort();
+  assert.deepEqual(without, RESULT_ELSEWHERE);
 });
 
 /**

@@ -24,9 +24,6 @@ export const TAG_QUERY_MATCHES = {
   scripts: "script",
 } as const satisfies Readonly<Record<TagQueryExpression["catalog"], string>>;
 
-/** A tag query by its catalog and what it selects, as the type checker's graph names it. */
-export type TagQueryName = `${TagQueryExpression["catalog"]}.${TagQueryExpression["select"]}`;
-
 export function isTagListOption(name: string): name is TagListOption {
   return TAG_LIST_OPTIONS.includes(name);
 }

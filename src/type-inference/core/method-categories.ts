@@ -1,40 +1,42 @@
-import type { InteractionExpression } from "../../ast.js";
-import { CONVERSIONS, isConversion, type ConversionResult } from "../../conversions.js";
-import { dictMethod, dictProperty, type DictMethod } from "../../dict-operations.js";
+import type { SyntaxEvidence } from "../graph.js";
+import {
+  CONVERSIONS,
+  FILE_TEXT_FUNCTIONS,
+  isConversion,
+  type ConversionResult,
+} from "../../conversions.js";
+import { dictMethod, dictProperty } from "../../dict-operations.js";
 import { HANDLE_KINDS, handleMethod } from "../../handle-members.js";
+import { LOCK_CALLS } from "../../capture-call.js";
+import { listMethod, listProperty } from "../../list-methods.js";
 import {
-  type CORE_RUNTIME_BUILTINS,
-  type ClockFunctionName,
-  type ConversionName,
-  type ListFunctionName,
-  type NumericFunctionName,
-  type PLATFORM_STANDARD_LIBRARY_PRELUDE,
-  type RandomFunctionName,
-} from "../../language-facts.js";
-import {
-  listMethod,
-  listProperty,
-  type ListMethod,
-  type ListMethodResult,
-} from "../../list-methods.js";
+  isNumericFunction,
+  NUMERIC_CONTRACTS,
+  type NumericArgument,
+  type NumericFunction,
+} from "../../numeric-functions.js";
+import { isRandomFunction, RANDOM_CONTRACTS, type RandomFunction } from "../../random-functions.js";
 import {
   CALENDAR_DURATION_PARTS,
+  CLOCK_CONTRACTS,
   hasTemporalField,
   isCalendarDurationPart,
+  isClockFunction,
   isTemporalKind,
   isTemporalMethod,
   TEMPORAL_FIELDS,
   TEMPORAL_METHODS,
-  type TemporalMethod,
 } from "../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS, type TextResult } from "../../text-operations.js";
+import { TAG_QUERY_MATCHES } from "../../tag-query.js";
+import { PERSON_FIELDS, SPEAKER_NAME_LISTS } from "../../speaker-terms.js";
 import type { ValueKind } from "../../values/value-kinds.js";
 
 /*
- * What each built-in operation does to the values the core follows, by the category the core is to read instead of a
- * name (accepted record, `solver-and-work.md#section-category-extensibility`), made from the language's own tables, as
- * the runtime's are; `operation-rows/gives.ts` says per operation which of them answers it. Argument checks and the run
- * stand elsewhere (README, "a built-in list method").
+ * What each built-in operation does to the values the core follows, by the category the core is to read instead
+ * of a name (accepted record, `solver-and-work.md#section-category-extensibility`). A `METHODS` row gives a result
+ * alone: argument checks and the run stand elsewhere (README, "a built-in list method"). What a method does to its
+ * receiver's elements, the selections and the conversions come from the language's own tables, as the runtime's do.
  */
 
 /** What a method of a collection does and gives. */
@@ -51,90 +53,36 @@ export interface MethodCategory {
     /** F7: an element it removed (from a dict, its value), or `null` from a list or set where `null` says so. */
     | { readonly kind: "removed"; readonly fromList: "element" | "null" }
     /** F10: a new list or set of the receiver's elements, which may hold none where it takes a count. */
-    | { readonly kind: "copy"; readonly into: "list" | "set"; readonly mayHoldNone: boolean }
-    /**
-     * A new collection of the receiver's kind of some of its elements, or none (V30 §16). A node answers it by its
-     * receiver; over all runs it has no answer yet (#8080, 1c).
-     */
-    | { readonly kind: "filtered" }
-    /** A new collection of the receiver's kind of its elements and the argument's (`joinOperands`). */
-    | { readonly kind: "joined" }
-    /**
-     * No answer: `add` and `addAll`, which the graph holds as stores, and `get`, which has a constraint of its own, each
-     * in a shape those do not take, which the screen refuses.
-     */
-    | { readonly kind: "notModelled" };
+    | { readonly kind: "copy"; readonly into: "list" | "set"; readonly mayHoldNone: boolean };
 }
 
 const declared = (...kinds: readonly ValueKind[]): MethodCategory => ({
   gives: { kind: "declared", kinds },
 });
 
-const NOT_MODELLED: MethodCategory = { gives: { kind: "notModelled" } };
-const JOINED: MethodCategory = { gives: { kind: "joined" } };
-const FILTERED: MethodCategory = { gives: { kind: "filtered" } };
-
-/** The declared results of a collection's or a date or time value's method, by the word of its contract. */
-const DECLARED = {
-  null: declared("null"),
-  boolean: declared("boolean"),
-  integer: declared("integer"),
-  "integer?": declared("integer", "null"),
-  string: declared("string"),
-  datetime: declared("datetime"),
-  absoluteDateTime: declared("absoluteDateTime"),
-} as const satisfies Readonly<
-  Record<
-    Exclude<ListMethodResult, "element" | "list" | "set" | "same"> | TemporalMethod["result"],
-    MethodCategory
-  >
->;
-
-/** A copy's category: it may hold none where the method takes a count. */
-const copied = (into: "list" | "set", mayHoldNone: boolean): MethodCategory => ({
-  gives: { kind: "copy", into, mayHoldNone },
-});
-const COPIES = {
-  list: { whole: copied("list", false), counted: copied("list", true) },
-  set: { whole: copied("set", false), counted: copied("set", true) },
-} as const;
-
-/** The category of a list's or set's method that takes nothing out of its receiver, by its contract alone. */
-function listCategory(method: ListMethod): MethodCategory {
-  switch (method.result) {
-    case "null":
-      return method.changes === "adds" ? NOT_MODELLED : DECLARED.null;
-    case "boolean":
-    case "integer":
-    case "integer?":
-    case "string":
-      return DECLARED[method.result];
-    case "list":
-    case "set":
-      return COPIES[method.result][
-        method.parameters.some((parameter) => parameter.kind === "count") ? "counted" : "whole"
-      ];
-    case "same":
-      return method.elements === "both" ? JOINED : FILTERED;
-    case "element":
-      return NOT_MODELLED;
-    default:
-      return method satisfies never;
-  }
-}
-
-/** The category of a dict's method that takes nothing out of its receiver, by its contract alone. */
-function dictCategory(method: DictMethod): MethodCategory {
-  switch (method.result) {
-    case "null":
-    case "boolean":
-      return DECLARED[method.result];
-    case "value":
-      return NOT_MODELLED;
-    default:
-      return method.result satisfies never;
-  }
-}
+/** The methods of the built-in values the core models that remove none of their receiver's elements, by name. */
+const METHODS: Readonly<Record<string, MethodCategory>> = {
+  // a date or time value's method: its contract's one result (V30 §35); first, so that a row below of the same name
+  // stays as it is
+  ...Object.fromEntries(
+    Object.entries(TEMPORAL_METHODS).map(([name, method]) => [name, declared(method.result)]),
+  ),
+  contains: declared("boolean"),
+  count: declared("integer"),
+  indexOf: declared("integer", "null"),
+  lastIndexOf: declared("integer", "null"),
+  join: declared("string"),
+  uppercase: declared("string"),
+  lowercase: declared("string"),
+  trim: declared("string"),
+  sort: declared("null"),
+  shuffle: declared("null"),
+  reverse: declared("null"),
+  toSet: { gives: { kind: "copy", into: "set", mayHoldNone: false } },
+  toList: { gives: { kind: "copy", into: "list", mayHoldNone: false } },
+  take: { gives: { kind: "copy", into: "list", mayHoldNone: true } },
+  takeLast: { gives: { kind: "copy", into: "list", mayHoldNone: true } },
+};
 
 /** F6: a method that clears its receiver gives `null`. */
 const CLEARS: MethodCategory = { receiver: "clears", gives: { kind: "declared", kinds: ["null"] } };
@@ -146,45 +94,43 @@ const REMOVES: Readonly<Record<"element" | "null", MethodCategory>> = {
 };
 
 /**
- * A method's category from the contracts of the collections, or of the date and time values, that have it; `undefined`
- * for a name none of them has: text's own methods (`declaredMethod`), a handle's, and a name the language lacks.
+ * A method's category, or `undefined` for one the core does not model (its result is the runtime's): a method that
+ * removes or clears its receiver's elements has its category from its contracts; one that adds them is a store into
+ * them.
  */
 export function methodCategory(name: string): MethodCategory | undefined {
   const list = listMethod(name);
-  const dict = dictMethod(name);
-  const changes = list?.changes ?? dict?.changes;
+  const changes = list?.changes ?? dictMethod(name)?.changes;
   if (changes === "clears") return CLEARS;
   if (changes === "removes") return REMOVES[list?.result === "null" ? "null" : "element"];
-  if (list !== undefined) return listCategory(list);
-  if (dict !== undefined) return dictCategory(dict);
-  return isTemporalMethod(name) ? DECLARED[TEMPORAL_METHODS[name].result] : undefined;
+  return Object.hasOwn(METHODS, name) ? METHODS[name] : undefined;
 }
 
-/** The element of a list a text method gives: its kinds, and whether the list may hold none. */
-interface TextElement {
-  readonly kinds: readonly ValueKind[];
-  readonly mayHoldNone: boolean;
-}
+/** The results of text's methods as declared kinds, for the results a method with a declared result has. */
+const TEXT_RESULTS: Readonly<Partial<Record<TextResult, readonly ValueKind[]>>> = {
+  boolean: ["boolean"],
+  integer: ["integer"],
+  "integer?": ["integer", "null"],
+  string: ["string"],
+  "string?": ["string", "null"],
+};
 
 /**
- * The results of text's methods (V30 §8) as declared kinds, with the element of `split`'s and `findAll`'s list of text;
- * `undefined` for `capture`'s, the runtime's: a kind that may be `null` makes a later check take `null` also where a
- * test kept it out (#4712), which waits for the walk (#7927).
+ * Text's methods that give a new list of text (V30 §8), by their result: the list's kinds, its element's, and whether
+ * it may hold none. `split`'s and `findAll`'s `string[]`; any other list result is the runtime's.
  */
-const TEXT_RESULTS: Readonly<
-  Record<
-    TextResult,
-    { readonly kinds: readonly ValueKind[]; readonly element?: TextElement } | undefined
+const TEXT_LISTS: Readonly<
+  Partial<
+    Record<
+      TextResult,
+      {
+        readonly kinds: readonly ValueKind[];
+        readonly element: readonly ValueKind[];
+        readonly mayHoldNone: boolean;
+      }
+    >
   >
-> = {
-  boolean: { kinds: ["boolean"] },
-  integer: { kinds: ["integer"] },
-  "integer?": { kinds: ["integer", "null"] },
-  string: { kinds: ["string"] },
-  "string?": { kinds: ["string", "null"] },
-  "string[]": { kinds: ["list"], element: { kinds: ["string"], mayHoldNone: true } },
-  "string?[]?": undefined,
-};
+> = { "string[]": { kinds: ["list"], element: ["string"], mayHoldNone: true } };
 
 /**
  * F25: what a method with a declared result (`kinds`, a collection's) gives on a receiver of `receiver`'s kind: on text,
@@ -196,14 +142,22 @@ export function declaredResult(
   kinds: readonly ValueKind[],
   receiver: string,
 ): readonly ValueKind[] {
-  const text = isTextMethod(name) ? TEXT_RESULTS[TEXT_METHODS[name].result]?.kinds : undefined;
+  const text = isTextMethod(name) ? TEXT_RESULTS[TEXT_METHODS[name].result] : undefined;
   if (text === undefined || (receiver !== "string" && receiver !== "unknown")) return kinds;
   return receiver === "string" ? text : [...new Set([...kinds, ...text])];
 }
 
-/** The kinds a method of a category declares; none for another category's result (an element, a copy, a join). */
-const declaredKinds = ({ gives }: MethodCategory): readonly ValueKind[] =>
-  gives.kind === "declared" ? gives.kinds : [];
+/**
+ * A list's, a set's or a dict's method's results as declared kinds, for the results that are one value of a kind the
+ * core models; an element, a copy or the receiver's own kind (`same`) are not.
+ */
+const COLLECTION_RESULTS: Readonly<Partial<Record<string, readonly ValueKind[]>>> = {
+  null: ["null"],
+  boolean: ["boolean"],
+  integer: ["integer"],
+  "integer?": ["integer", "null"],
+  string: ["string"],
+};
 
 /**
  * The methods whose call gives one value of a kind whenever it returns, whatever the receiver was (#3963, #3968): a
@@ -240,19 +194,17 @@ export const FIXED_RESULTS: Readonly<Record<string, ValueKind>> = {
 /**
  * The one kind every value that has the method `name` declares for it (text's, a list's or a set's, a dict's, a date
  * or time value's contract); `undefined` where one declares another kind, or more than one, or something the core does
- * not model, or a list with its elements, where a handle has the method, or where it changes its receiver's elements or
- * their order (#3706, #3923).
+ * not model, where a handle has the method, or where it changes its receiver's elements or their order (#3706, #3923).
  */
 export function tablesResult(name: string): ValueKind | undefined {
   if (HANDLE_KINDS.some((kind) => handleMethod(kind, name) !== undefined)) return undefined;
   const list = listMethod(name);
   const dict = dictMethod(name);
   if (list?.changes !== undefined || dict?.changes !== undefined) return undefined;
-  const text = isTextMethod(name) ? TEXT_RESULTS[TEXT_METHODS[name].result] : null;
   const declared = [
-    text === null ? null : text?.element === undefined ? (text?.kinds ?? []) : [],
-    list === undefined ? null : declaredKinds(listCategory(list)),
-    dict === undefined ? null : declaredKinds(dictCategory(dict)),
+    isTextMethod(name) ? (TEXT_RESULTS[TEXT_METHODS[name].result] ?? []) : null,
+    list === undefined ? null : (COLLECTION_RESULTS[list.result] ?? []),
+    dict === undefined ? null : (COLLECTION_RESULTS[dict.result] ?? []),
     isTemporalMethod(name) ? [TEMPORAL_METHODS[name].result] : null,
   ].filter((kinds) => kinds !== null);
   const kinds = new Set(declared.flat());
@@ -314,23 +266,73 @@ export function declaredProperty(kind: string, name: string): ValueKind | undefi
     : undefined;
 }
 
+/** A clock read's declared kind (V30 §35), as an ask's declared answer, with no external data in it. */
+export function clockResult(name: string): ValueKind | undefined {
+  return isClockFunction(name) ? CLOCK_CONTRACTS[name].result : undefined;
+}
+
 /**
- * F25: a text value's method's declared result (V30 §8), read from the language's table; `undefined` on another kind or
- * method, and for `capture`.
+ * The one kind a built-in numeric call or random draw that succeeds has from its contract (V30 §4, §13, §16, §40), by
+ * its shape alone: a numeric contract's constant kind, `round`'s by `decimals:`, `pow`'s `number`, a draw's;
+ * `undefined` where the result depends on the arguments' kinds (`abs`, `mod`, `clamp`: #3264), and for a weighted
+ * choice, whose result `weightedOrLineItems` gives.
  */
-export function declaredMethod(kind: string, name: string): readonly ValueKind[] | undefined {
-  return kind === "string" && isTextMethod(name)
-    ? TEXT_RESULTS[TEXT_METHODS[name].result]?.kinds
+export function contractKind(
+  name: string,
+  positional: number,
+  named: readonly string[],
+): ValueKind | undefined {
+  const takes = (parameters: readonly string[], names: readonly string[] = []): boolean =>
+    positional === parameters.length &&
+    new Set(named).size === named.length &&
+    named.every((key) => names.includes(key));
+  if (isNumericFunction(name)) {
+    const numeric: NumericFunction = NUMERIC_CONTRACTS[name];
+    if (!takes(numeric.parameters, numeric.named)) return undefined;
+    // V30 §13: `pow` always gives a `number` (owner, 2026-10-22), where the shared contract, today's checker's, gives
+    // an `integer` base with a known whole exponent of at least 0 an `integer` (#2724)
+    if (name === "pow") return "number";
+    const rule = numeric.result;
+    if (typeof rule !== "function") return rule;
+    if (name !== "round") return undefined;
+    const input: NumericArgument = { type: "number", known: undefined };
+    const kind = rule(
+      numeric.parameters.map(() => input),
+      Object.fromEntries(named.map((key) => [key, input])),
+    );
+    return kind === "unknown" ? undefined : kind;
+  }
+  if (!isRandomFunction(name)) return undefined;
+  const random: RandomFunction = RANDOM_CONTRACTS[name];
+  if (random.takes === "choices") return undefined;
+  return takes(random.parameters, random.takes === "numbers" ? random.named : [])
+    ? random.result
     : undefined;
 }
 
 /**
- * The element of a text value's method that gives a list (`declaredMethod`); `undefined` on another kind or method.
+ * F25: a text value's method with a declared result, of one or two kinds (V30 §8), that the categories above do not
+ * give, read from the language's table, a list of text's (`TEXT_LISTS`) included; `undefined` on another kind, and
+ * where its result is another list (`capture`), the runtime's.
  */
-export function declaredElement(kind: string, name: string): TextElement | undefined {
-  return kind === "string" && isTextMethod(name)
-    ? TEXT_RESULTS[TEXT_METHODS[name].result]?.element
-    : undefined;
+export function declaredMethod(kind: string, name: string): readonly ValueKind[] | undefined {
+  if (kind !== "string") return undefined;
+  if (!isTextMethod(name)) return undefined;
+  const result = TEXT_METHODS[name].result;
+  return TEXT_RESULTS[result] ?? TEXT_LISTS[result]?.kinds;
+}
+
+/**
+ * The element of a text value's method that gives a list of text (`declaredMethod`): its kinds, and whether the list
+ * may hold none; `undefined` on another kind or method.
+ */
+export function declaredElement(
+  kind: string,
+  name: string,
+): { readonly kinds: readonly ValueKind[]; readonly mayHoldNone: boolean } | undefined {
+  if (kind !== "string" || !isTextMethod(name)) return undefined;
+  const list = TEXT_LISTS[TEXT_METHODS[name].result];
+  return list === undefined ? undefined : { kinds: list.element, mayHoldNone: list.mayHoldNone };
 }
 
 /**
@@ -356,9 +358,31 @@ export function memberName(step: string): boolean {
 }
 
 /**
+ * F25, F19a: what the other interactions give: a button's or a popup's duration, a
+ * permanent button's or a camera's handle.
+ */
+const SHOWN: Readonly<Record<string, ValueKind>> = {
+  showButton: "duration",
+  showPopup: "duration",
+  showPermanentButton: "permanentButton",
+  showCamera: "camera",
+};
+
+export function shownResult(name: string): ValueKind | undefined {
+  return Object.hasOwn(SHOWN, name) ? SHOWN[name] : undefined;
+}
+
+/** The members of the built-in values that give a declared result whatever their receiver: F14's `length`. */
+const MEMBERS: Readonly<Record<string, readonly ValueKind[]>> = { length: ["integer"] };
+
+export function memberResult(name: string): readonly ValueKind[] | undefined {
+  return Object.hasOwn(MEMBERS, name) ? MEMBERS[name] : undefined;
+}
+
+/**
  * What an interaction gives: F25's declared answer, or one of its options' values (`askChoice`): authored options give
  * their authored kinds, and only an option from external data (a host read, a load, `fromJson`) brings it in, at that
- * option (C9).
+ * option (C9). Any other interaction's answer is the runtime's.
  */
 export type InteractionCategory =
   | { readonly kind: "asks"; readonly result: ValueKind }
@@ -367,37 +391,27 @@ export type InteractionCategory =
   | { readonly kind: "toggles" }
   /** `askForm` (V30 §20): an object with a property per field, its answer. */
   | { readonly kind: "form" }
-  /** `askImage` (V30 §20, §33): a picture's reference, or `null` where it may give none. */
-  | { readonly kind: "image" }
   /** `importText` (V30 §31): the imported text, or `null` when the player cancels. */
   | { readonly kind: "import" };
 
-const asks = (result: ValueKind): InteractionCategory => ({ kind: "asks", result });
-
-/** Every ask by its interaction kind, `askImage` and `importText`. */
-const INTERACTIONS: Readonly<
-  Record<InteractionExpression["interactionKind"] | "askImage" | "importText", InteractionCategory>
-> = {
-  text: asks("string"),
-  password: asks("string"),
-  number: asks("number"),
-  integer: asks("integer"),
-  date: asks("date"),
-  time: asks("time"),
-  datetime: asks("datetime"),
-  boolean: asks("boolean"),
-  booleans: { kind: "toggles" },
-  form: { kind: "form" },
-  choice: { kind: "options" },
-  askImage: { kind: "image" },
-  importText: { kind: "import" },
+/** The interactions with a declared answer, by the collector's interaction kinds. */
+const ASKS: Readonly<Record<string, ValueKind>> = {
+  text: "string",
+  password: "string",
+  number: "number",
+  integer: "integer",
+  date: "date",
+  time: "time",
+  datetime: "datetime",
+  boolean: "boolean",
 };
-const INTERACTION_ROWS: ReadonlyMap<string, InteractionCategory> = new Map(
-  Object.entries(INTERACTIONS),
-);
 
 export function interactionCategory(name: string): InteractionCategory | undefined {
-  return INTERACTION_ROWS.get(name);
+  if (Object.hasOwn(ASKS, name)) return { kind: "asks", result: ASKS[name]! };
+  if (name === "booleans") return { kind: "toggles" };
+  if (name === "form") return { kind: "form" };
+  if (name === "importText") return { kind: "import" };
+  return name === "choice" ? { kind: "options" } : undefined;
 }
 
 /** The answer of an `askForm` field by its written `type:`, as the matching ask answers (V30 §20). */
@@ -427,6 +441,51 @@ export function toggleKinds(
   return rest.length === 1 && rest.at(0) === "element" ? ["boolean"] : [];
 }
 
+/**
+ * The kinds of a person field of the player profile at a path below it, or `null` for another name: text, or a name
+ * list, which holds at least one text (V30 §37; the session's start refuses a profile that holds anything else).
+ */
+export function personFieldKinds(
+  field: string,
+  rest: { readonly length: number; at(index: number): string | undefined },
+): readonly ValueKind[] | null {
+  if (!PERSON_FIELDS.has(field)) return null;
+  if (!SPEAKER_NAME_LISTS.has(field)) return rest.length === 0 ? ["string"] : [];
+  if (rest.length === 0) return ["list"];
+  return rest.length === 1 && rest.at(0) === "element" ? ["string"] : [];
+}
+
+/**
+ * A media request: `takePhoto()` gives a photo's engine-managed reference, as text, or `null` without a usable camera
+ * (V30 §33); `askImage(...)` an image's, or also `null` where it may be skipped (V30 §20, its syntax evidence).
+ */
+export type MediaRequest = "photo" | "image" | "skippable image";
+
+export function mediaRequest(
+  family: string,
+  name: string,
+  evidence: SyntaxEvidence | undefined,
+): MediaRequest | undefined {
+  if (family === "capture" && name === "takePhoto") return "photo";
+  if (family !== "interaction" || name !== "askImage") return undefined;
+  return evidence?.kind === "image" && !evidence.skippable ? "image" : "skippable image";
+}
+
+/** A media request's answer: its reference, and `null` where it may give none. */
+const MEDIA_ANSWERS: Readonly<Record<MediaRequest, readonly ValueKind[]>> = {
+  photo: ["string", "null"],
+  image: ["string"],
+  "skippable image": ["string", "null"],
+};
+
+/** A media request's kinds at a path below it: a media request has kinds at its root only (`MEDIA_ANSWERS`). */
+export function mediaKinds(
+  request: MediaRequest,
+  rest: { readonly length: number },
+): readonly ValueKind[] {
+  return rest.length > 0 ? [] : MEDIA_ANSWERS[request];
+}
+
 /** What a conversion gives: a value of its result kind (with its default or `null`), or parsed external data. */
 export type ConversionCategory =
   | {
@@ -453,37 +512,44 @@ export function conversionCategory(name: string): ConversionCategory | undefined
   };
 }
 
-/** The language's built-ins that no contract table of their own types (`CORE_RUNTIME_BUILTINS`), and the prelude's. */
-type OtherBuiltinName =
-  | Exclude<
-      (typeof CORE_RUNTIME_BUILTINS)[number],
-      | RandomFunctionName
-      | ConversionName
-      | NumericFunctionName
-      | ListFunctionName
-      | ClockFunctionName
-    >
-  | (typeof PLATFORM_STANDARD_LIBRARY_PRELUDE)[number];
-
 /**
  * What a built-in of the language that is no conversion gives where it gives one kind: a script reference, or text (a
  * file or hash function's, a lock call's, the prelude's `escapeMarkup`); a function the host gives has none
  * (`undefined`), its result outside data (#5697).
  */
-const BUILTINS: Readonly<Record<OtherBuiltinName, ValueKind>> = {
+const BUILTINS: Readonly<Record<string, ValueKind>> = {
   script: "script",
-  fileFromBase64: "string",
-  fileToBase64: "string",
-  hashText: "string",
-  hashFile: "string",
-  encryptText: "string",
-  encryptFile: "string",
-  decryptText: "string",
-  decryptFile: "string",
+  ...Object.fromEntries(
+    [...FILE_TEXT_FUNCTIONS.keys(), ...LOCK_CALLS].map((name) => [name, "string"] as const),
+  ),
   escapeMarkup: "string",
 };
-const BUILTIN_ROWS: ReadonlyMap<string, ValueKind> = new Map(Object.entries(BUILTINS));
 
 export function builtinResult(name: string): ValueKind | undefined {
-  return BUILTIN_ROWS.get(name);
+  return Object.hasOwn(BUILTINS, name) ? BUILTINS[name]! : undefined;
+}
+
+/**
+ * The element of the list a tag query gives (`TAG_QUERY_MATCHES`), by its contract's name (`collector.ts`: its catalog
+ * and selection); `undefined` for a pick, one match (`tagQueryPick`).
+ */
+const TAG_QUERY_LISTS: Readonly<Record<string, ValueKind>> = {
+  "images.list": TAG_QUERY_MATCHES.images,
+  "scripts.list": TAG_QUERY_MATCHES.scripts,
+};
+
+export function tagQueryElement(name: string): ValueKind | undefined {
+  return Object.hasOwn(TAG_QUERY_LISTS, name) ? TAG_QUERY_LISTS[name] : undefined;
+}
+
+/**
+ * The one match `showImage tagged` picks (V30 §41), by its contract's name; `undefined` for a list and for the file a
+ * `goto tagged` or `call tagged` picks, which the transfer consumes and the runtime answers.
+ */
+const TAG_QUERY_PICKS: Readonly<Record<string, ValueKind>> = {
+  "images.random": TAG_QUERY_MATCHES.images,
+};
+
+export function tagQueryPick(name: string): ValueKind | undefined {
+  return Object.hasOwn(TAG_QUERY_PICKS, name) ? TAG_QUERY_PICKS[name] : undefined;
 }
