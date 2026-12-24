@@ -69,7 +69,9 @@ writes code.
   runs it on the queue, but for a change of documents alone, whose document checks it runs here (its header); the
   browser smoke runs there only as queue jobs, the whole of it with `node tools/player-smoke/queue-smoke.mjs`, and
   scenarios of your own in Chromium, Firefox and WebKit, on one commit or several side by side, with
-  `node tools/player-smoke/three-engines.mjs` (their headers). To read your tree's type errors alone, run
+  `node tools/player-smoke/three-engines.mjs` (their headers). The whole smoke that READY names runs on the head merged
+  with `main`, pushed as a commit of its own where the head lacks `main`'s tip: no CI run plays it, and two changes that
+  each pass alone can fail it together (#8745). To read your tree's type errors alone, run
   `focused-run node_modules/.bin/tsc --noEmit -p tsconfig.json`: about 10 s, here at low priority, never plainly; it
   also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole suite is not among them; it
   runs in the landing's CI run.
