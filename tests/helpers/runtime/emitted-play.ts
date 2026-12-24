@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { ProjectImageFile } from "../../../src/image-catalog.js";
-import type { InstructionPlan } from "../../../src/plan/model.js";
 import { loadBuild, type ProgramFunction } from "../../../src/runtime/chain/build.js";
+import type { GeneratedSessionView } from "../../../src/runtime/chain/host-operations.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { runtimeTimedWork } from "../../../src/runtime/operations/timed-work.js";
 import {
@@ -71,12 +71,6 @@ export function playValid(script: Script, options: PlayOptions = {}) {
 /** How a play across waits ends: as the test expects it, `halted` unless it says `failed`. */
 export interface ContinuedOptions extends PlayOptions {
   readonly ending?: "halted" | "failed";
-  /** The plan and program played for the compiled one, for a form no script gives (`withLevels`). */
-  readonly built?: (compiled: InstructionPlan) => {
-    readonly plan: InstructionPlan;
-    readonly module: string;
-    readonly table: object;
-  };
   /** Names the play in a failed assertion; by default the source's first line, or `main.tease` for a project. */
   readonly scenarioName?: string;
   /** How long each media the script loads plays; a script whose media is never loaded needs none. */
@@ -91,7 +85,8 @@ export interface ContinuedOptions extends PlayOptions {
 /**
  * `script` played to its end, a host serving each stop (`hostStep`): plainly, and restored or forked after each
  * operation that leaves a stop or an end. The plays must agree operation by operation, each host operation accepted,
- * a continued session saving as its source, and events in sequence order. A play that never waits is refused.
+ * a continued session saving as its source, and events in sequence order. A play that never waits is refused. A save
+ * leaves out how often the flow broke (`FlowBreaks`), so only a fork is held to that.
  */
 export async function playContinued(script: Script, options: ContinuedOptions = {}) {
   const {
@@ -102,13 +97,12 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
     scenarioName,
     mediaDurationMs,
     press,
-    built = (plan) => ({ plan, ...generateJavaScript(plan) }),
     ...fresh
   } = options;
   const name =
     scenarioName ?? (typeof script === "string" ? script.split("\n", 1)[0]! : "main.tease");
-  const { plan, ...program } = built(compiled(script, options));
-  const build = await loadPlay(plan, program);
+  const plan = compiled(script, options);
+  const build = await loadPlay(plan, generateJavaScript(plan));
   const play = (at: (session: GeneratedRuntimeSession) => GeneratedRuntimeSession) => {
     let session = createFreshGeneratedSession(
       build,
@@ -118,7 +112,7 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
     const operations: {
       outcome: string | null;
       events: readonly GeneratedEvent[];
-      view: unknown;
+      view: GeneratedSessionView;
       state: unknown;
     }[] = [];
     // One operation's result as the host sees it, then the session it continues on.
@@ -158,11 +152,14 @@ export async function playContinued(script: Script, options: ContinuedOptions = 
   };
   const plain = play((session) => session);
   assert.ok(plain.waits > 0, `${name}: never waits, so nothing is restored or forked`);
-  for (const [way, continued] of [
-    ["restored", play((session) => restoreGeneratedSession(build, session.exportSave(), builtins))],
-    ["forked", play((session) => session.fork())],
-  ] as const)
-    assert.deepEqual(continued.operations, plain.operations, `${name}: ${way} after every stop`);
+  const saved = ({ operations }: typeof plain) =>
+    operations.map((operation) => ({ ...operation, view: { ...operation.view, flowBreaks: 0 } }));
+  const restored = play((session) =>
+    restoreGeneratedSession(build, session.exportSave(), builtins),
+  );
+  assert.deepEqual(saved(restored), saved(plain), `${name}: restored after every stop`);
+  const forked = play((session) => session.fork());
+  assert.deepEqual(forked.operations, plain.operations, `${name}: forked after every stop`);
   const view = plain.session.view();
   assert.equal(view.status, ending, `${name}: ends ${ending}`);
   const events = plain.operations.flatMap((operation) => operation.events);
@@ -188,7 +185,6 @@ export async function playToEnd(script: Script, options: ContinuedOptions = {}) 
     scenarioName,
     mediaDurationMs: _media,
     press: _press,
-    built: _built,
     ...start
   } = options;
   const first = playValid(script, start);

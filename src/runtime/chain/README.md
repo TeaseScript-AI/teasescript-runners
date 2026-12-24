@@ -183,8 +183,8 @@ Any other parked action, and another media's wait, stays parked.
 
 **The driver** takes, on each turn, the first that applies: a halted or failed session stays as it is; a fresh one gets
 `main.tease`'s root frame at its start place; a waiting one catches up toward the observed time through catch-up
-(`catchUpThrough`) with `generatedExecution`; then, at an instruction boundary, the queued block that may start
-(`nextBlock`, `blocks.ts`) starts: it parks the foreground action if present, one of `PARKED_KINDS` (any
+(`catchUpThrough`) with `generatedExecution`; then, at an instruction boundary, the first queued block
+starts when it may (`blockMayStart`): `blocks.ts` parks the foreground action if present, one of `PARKED_KINDS` (any
 other is a defect), and pushes its frame; while the foreground action is pending the operation stops; otherwise the top frame
 re-enters at its place. A block of a play whose handle the top frame has still to store (`blockStartsAt`) starts at the
 boundary after that store instead. On `rt.CALL` with the call
@@ -290,7 +290,7 @@ the frame that runs, kept beside the state by button ID (`creators.ts`), with on
 block**), or behind a storage write admits it at the observed time, queued after catch-up settles the work due by that
 time (`admittedPresses`);
 its button is busy while the click is admitted or queued or the block runs, and a press is refused (`executionPending`),
-to be retried, while work may run first (`nextBlock`); an accepted click's block runs when it can start. `remove()`
+to be retried, while work may run first (`blockMayStart`); an accepted click's block runs when it can start. `remove()`
 is `callPermanentButton`'s: the button and its queued or admitted click go. A transfer that leaves the activation
 removes its non-persistent buttons, with their clicks, as it stops its timers, and `exit` removes every button. A
 button's creator stays while the button is shown or its click is queued or runs. A button's record and its click have no
@@ -472,9 +472,14 @@ in-memory base from that position without allocating consumed items; a range's b
 **The host's operations** read the state and, for a position, the chain: `generatedView` takes the top frame's place
 and a running block's interruption from it, and `generatedCallStack` reads its frames. A running button's block makes its
 button busy; `runnable` holds for a ready or running session, and for a waiting one when a queued block may start
-(`nextBlock`), and never while a draw is pending. The
-view (`GeneratedSessionView`, `host-operations.ts`) holds `place` for its instruction; `interruptions` gives, per
-running block and outermost first, the action it parked and its start.
+(`blockMayStart`), and never while a draw is pending. The
+view (`GeneratedSessionView`, `host-operations.ts`) holds `place` for its instruction; `suspendedAtMs` is the running
+block's start. `flowBreaks` counts how often the flow broke: at a `goto` of a label or a file, at an `end` that abandoned
+a block, at the return of a block that asked a question, and at each question of another statement than the last one's: the
+places of the chain's frames tell, so a function's statement is another one for each place that calls it. A host can so
+tell a statement that asks again, as in a loop, from another question, which the events alone do not always show. A fork
+takes the count along; no save holds it, so a restored session counts from 0 again, a block that runs at the restore counts
+as having asked, and a Debug recording's witness leaves the count out (`normalizedPublication`).
 `callStack` gives the active calls outermost first, the bottom root none: each function frame from its caller's `callFunction` at the caller's place `2i` and the plan's definition; a called file's root frame,
 or the one a `goto` in it put in its place, `kind: "file"` with no function, from the
 file `call` at the caller's place `2i`, its span the call's and its return instruction `i + 1`; a block frame as a timer's, a button's or a media block, from its handler's definition, with interruption `"timer"`, `"button"`

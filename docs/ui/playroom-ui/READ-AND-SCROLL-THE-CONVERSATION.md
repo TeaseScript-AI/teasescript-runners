@@ -58,8 +58,10 @@ nothing, such as a trackpad brushed sideways, leaves the user following. Since a
 to what keyboard focus reaches, shows a frame or more after it, the transcript's own move waits up to two frames for it,
 up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
-meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
-messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view.
+meanwhile shows then. A finger on an answer button holds nothing while the user follows, so that the button keeps its
+place, until that finger scrolls. While the thumb is held still, automatic scrolling waits until release; dragging can
+reveal new messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view
+for a user who navigates by keys; focus a form's field gives back to one who taps or clicks scrolls nothing (#8617).
 Start, Continue, and the states Debug's rewind shows open at the end of their history, as does a session's first content
 when the script shows it only once the host answered, such as after a media request.
 
@@ -85,11 +87,13 @@ rises from below, as in an ordinary chat, may prove best (owner, 2026-12-20, #74
 
 During live play, what newly appears in the transcript enters from below: a script message, a player-authored message,
 and the choice, button, or form controls of a new interaction fade in while rising slightly. While smart follow is
-active, the transcript glides up to make room for them instead of jumping. Only the drawing moves: the scroll position
+active, the transcript glides up to make room for them instead of jumping; controls that stand there already stay in
+their place meanwhile, so that no button slides away from a press. Only the drawing moves: the scroll position
 reaches its new place at once, so smart follow, the anchoring of the reading position, and its measurements behave as
 they would without the motion. Updates in quick succession continue one movement instead of queueing animations. A
-message changed in place does not enter again; while smart follow is active, the transcript glides when its height
-changes.
+message changed in place does not enter again, nor does a timed button that stays
+([Input growth, focus, and keyboard behavior](ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior));
+while smart follow is active, the transcript glides when its height changes.
 
 Content shows directly, without entering: the transcript at Start and Continue and the states Debug's rewind shows,
 also when input adopts one; a session's first content, also when it follows Start in a later update; what development
@@ -138,6 +142,17 @@ Authored Standard-chat `say` messages carry the typed structure defined by the
 blocks, spans, values, and validated HTTP(S) links; it does not interpret authored HTML or use a raw-HTML rendering
 path. Links open a new browsing context with opener isolation. Spoiler markup and reveal controls are removed. Answers
 remain plain text and do not enter the markup parser; a message of `player` is an authored message.
+
+**A link's whole address** shows in the shared tooltip before the player follows it (owner, 2026-12-24, #8610), while
+the conversation shows the link. One address shows at a time. Hovering a link shows its address after the usual delay.
+Moving keyboard focus to a link shows its address immediately and cancels any earlier hover, even one still waiting.
+Scrolling without changing the link under the pointer preserves that choice. When hover ends, the focused link's address
+returns if that link is still in view. Escape hides the address until a new hover or focus.
+
+An address is never cut short: it wraps, and where the window is too low for it, it scrolls, by the wheel over it and by
+Arrow Up and Arrow Down on its focused link, which scroll the conversation again from its start and end. A link whose
+text is its own address shows none, since the text is there whole and a screen reader would read it twice. A touch shows
+none; what a phone shows is not decided.
 
 A script message can change in place through its handle
 ([`runtime/INTERACTIONS.md`](../../runtime/INTERACTIONS.md#message-handles)). Its entry keeps its identity, place,

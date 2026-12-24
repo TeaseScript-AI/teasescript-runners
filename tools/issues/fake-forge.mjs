@@ -293,6 +293,10 @@ export function fakeForge({
       }
     }
     const commentPath = /^\/issues\/comments\/(\d+)$/u.exec(path);
+    if (commentPath && method === "PATCH") {
+      const comment = state.comments.find((each) => each.id === Number(commentPath[1]));
+      return reply(200, Object.assign(comment, data));
+    }
     if (commentPath && method === "GET") {
       const comment = state.comments.find((each) => each.id === Number(commentPath[1]));
       // (like Forgejo, a review's address names an id this route answers with no comment)
@@ -307,7 +311,8 @@ export function fakeForge({
         ...comment,
         pull_request_url: on,
         issue_url: "",
-        html_url: `${on}#issuecomment-${comment.id}`,
+        // (an issue's comment, given with its own address)
+        html_url: comment.html_url ?? `${on}#issuecomment-${comment.id}`,
       });
     }
     const statusPath = /^\/commits\/([0-9a-f]{40})\/status$/u.exec(path);

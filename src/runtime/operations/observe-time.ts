@@ -29,6 +29,7 @@ import {
   mediaSpan,
 } from "./media-lifecycle.js";
 import {
+  blockMayStart,
   expireTimerAction,
   RoundRecorder,
   type TimerActionIn,
@@ -49,7 +50,6 @@ import { type DueWork, type OtherDueWork, timedWorkOf } from "./timed-work.js";
 import type {
   CatchUpState,
   CompletionSink,
-  QueuedBlock,
   RequestOwnerOf,
   SettlementOwnerOf,
 } from "./catch-up-state.js";
@@ -174,8 +174,12 @@ function processDueWorkThrough<S extends CatchUpState<SettlementOwnerOf<S>>>(
 ): void {
   // A failed session is terminal: later observations record time but settle nothing.
   if (current.status === "failed") return;
+  const blockRunning = (state: S): boolean => execution.blockRunning(state);
   for (;;) {
-    if (runnable(current, execution) || timerHandlerHoldsCatchUp<SettlementOwnerOf<S>>(current))
+    if (
+      runnable<SettlementOwnerOf<S>, S>(current, blockRunning) ||
+      timerHandlerHoldsCatchUp<SettlementOwnerOf<S>>(current)
+    )
       return;
     const due = nextDueWork<SettlementOwnerOf<S>>(current);
     const press = current.admittedPresses[0];
@@ -202,13 +206,16 @@ function processDueWorkThrough<S extends CatchUpState<SettlementOwnerOf<S>>>(
   }
 }
 
-/** Whether a session's state has work to run now: `execution` says which queued block may start in it. */
-export function runnable<S extends CatchUpState<SettlementOwnerOf<S>>>(
+/**
+ * Whether a session's state has work to run now; `blockRunning` says whether a block runs now in the state it is
+ * given, so that the per-instruction path passes a function and builds none.
+ */
+export function runnable<Owner extends object, S extends CatchUpState<Owner>>(
   state: S,
-  execution: Pick<DelayPositions<S>, "nextBlock">,
+  blockRunning: (state: S) => boolean,
 ): boolean {
   if (state.status === "ready" || state.status === "running") return true;
-  return state.status === "waiting" && execution.nextBlock(state) !== null;
+  return state.status === "waiting" && blockMayStart<Owner, S>(state, blockRunning);
 }
 
 /** Media departures happen after other work at the same scene time; everything else is phase 0. */
@@ -287,13 +294,10 @@ export interface DelayPositions<in out S extends CatchUpState<SettlementOwnerOf<
   ): TimedSettlementCore & SettlementOwnerOf<S>;
   /** The owner fields that `action`'s settlement records. */
   settlementOwner(action: TimedActionCore & SettlementOwnerOf<S>): SettlementOwnerOf<S>;
-  /**
-   * The queued block that may start now in `state`, or `null`. Where in the script it starts is `blockStartsAt`'s
-   * (`../chain/blocks.ts`).
-   */
-  nextBlock(state: S): QueuedBlock | null;
-  /** The actions the running blocks of `state` interrupted, outermost first, whose completion events stay reserved. */
-  parkedActions(state: S): readonly ForegroundActionOf<SettlementOwnerOf<S>>[];
+  /** Whether a block runs now in `state`, interrupting the session's other work. */
+  blockRunning(state: S): boolean;
+  /** The action the running block of `state` interrupted, which keeps its completion events reserved; `null` if none. */
+  parkedAction(state: S): ForegroundActionOf<SettlementOwnerOf<S>> | null;
   /**
    * The owner of an action requested now in `state`, for the await at `resume`: it holds the fields its settlement's
    * owner takes from it, so the action is one of `state`'s.
@@ -395,7 +399,7 @@ function settleForegroundTimedAction<S extends CatchUpState<SettlementOwnerOf<S>
 ): void {
   const completionEventSequence = takeSequenceOwing(
     state,
-    owedCompletionEvents(state, execution.parkedActions(state)) -
+    owedCompletionEvents(state, execution.parkedAction(state)) -
       requiredActionCompletionEvents(action),
   );
   const owner = execution.settlementOwner(action);

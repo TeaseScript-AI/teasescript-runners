@@ -88,7 +88,10 @@ if (process.argv[2] === "--files") {
       findings += 1;
     }
   }
-  const result = spawnSync(process.execPath, [oxlint(), ...OXLINT_OPTIONS, ...files], {
+  // (Node's types beside them: a JavaScript file is in no project and gets the types of the files it is linted with, so
+  // alone it passed an async function given to `createServer`, which the whole lint refuses, #8731)
+  const types = fileURLToPath(import.meta.resolve("./node-types.ts"));
+  const result = spawnSync(process.execPath, [oxlint(), ...OXLINT_OPTIONS, ...files, types], {
     cwd: repositoryRoot,
     stdio: "inherit",
   });

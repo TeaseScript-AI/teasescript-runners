@@ -17,6 +17,7 @@ import {
   warnUnreachableCues,
 } from "./media-lifecycle.js";
 import type { RandomDrawPendingOutcome } from "../random/random-control.js";
+import { blockMayStart } from "./timer-lifecycle.js";
 import type { SettlementOwnerOf } from "./catch-up-state.js";
 import { randomDrawPending } from "./model.js";
 
@@ -44,8 +45,8 @@ export type MediaReportOutcome =
 
 /**
  * A load report on any session's state, before its catch-up: the outcome, and for `accepted` the report recorded at
- * the observed time, `events` given what it published. Every other outcome changes nothing. `blockMayStart` says
- * whether a queued block may start now, which the report then waits for.
+ * the observed time, `events` given what it published. Every other outcome changes nothing. `blockRunning` says whether
+ * a block runs now in the state it is given.
  */
 export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
   plan: InstructionPlan,
@@ -54,7 +55,7 @@ export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
   report: unknown,
   events: MediaEvents<S> & MediaWarnings,
   hooks: MediaHooks<S>,
-  blockMayStart: () => boolean,
+  blockRunning: (state: S) => boolean,
 ): MediaReportOutcome {
   const paused = randomDrawPending(current);
   if (paused !== null) return paused;
@@ -79,7 +80,10 @@ export function mediaLoadReport<S extends MediaState<SettlementOwnerOf<S>>>(
     return { kind: "ignored" };
   }
   // A load result is host input at the observed time: scene time must have caught up, and a due block runs first.
-  if (current.currentSessionTimeMs < current.observedSessionTimeMs || blockMayStart()) {
+  if (
+    current.currentSessionTimeMs < current.observedSessionTimeMs ||
+    blockMayStart(current, blockRunning)
+  ) {
     return { kind: "executionPending", mediaId };
   }
   const span = mediaSpan(plan, action.owningInstruction);

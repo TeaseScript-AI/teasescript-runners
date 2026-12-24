@@ -9,7 +9,7 @@ import {
   shownPermanentButton,
 } from "../background/permanent-buttons.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
-import { type ParkedActions, owedCompletionEvents, takeSequenceOwing } from "./support.js";
+import { type ActionKind, owedCompletionEvents, takeSequenceOwing } from "./support.js";
 import { copySpan } from "../../plan/source-location.js";
 
 export type PermanentButtonPressOutcome =
@@ -38,15 +38,15 @@ export interface PressState
     Pick<RuntimeSnapshot, "status" | "observedSessionTimeMs" | "nextPermanentButtonId"> {}
 
 /**
- * How a session presses its buttons: the buttons whose blocks run now (`running`), whether a queued block may start
- * now (`mayStart`), whether a storage write holds catch-up (`held`), the actions the running blocks parked (`parked`),
- * and a click's queue entry (`entry`).
+ * How a session presses its buttons: the button whose block runs now (`running`, or `null`), whether a queued block
+ * may start now (`mayStart`), whether a storage write holds catch-up (`held`), the action a running block parked
+ * (`parked`), and a click's queue entry (`entry`).
  */
 export interface ButtonPress<S extends PressState> {
-  readonly running: readonly number[];
+  readonly running: number | null;
   mayStart(): boolean;
   held(): boolean;
-  readonly parked: ParkedActions;
+  readonly parked: ActionKind;
   entry(action: ButtonActionIn<S>, dueAtMs: number): S["pendingTimerHandlers"][number];
 }
 

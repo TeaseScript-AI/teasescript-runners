@@ -24,8 +24,7 @@ import {
   copyActivation,
   copyScope,
   type GeneratedState,
-  innermostBlock,
-  runningBlocks,
+  runningBlock,
 } from "./chain.js";
 
 // Who started each timer, showed each button and played each media with blocks in a session of generated code
@@ -97,17 +96,17 @@ export function owedCues(
 type GeneratedTimer = TimerAction;
 
 /**
- * The timer hooks of a session of generated code whose frames are `chain` (`TimerHooks`): the actions its blocks
- * parked are its catch-up's, a block is queued without who started it (its timer's creator stays here), a round's end
- * is noted on the innermost block's interruption. A release drops nothing: a `say` may roll back the state it released
+ * The timer hooks of a session of generated code whose frames are `chain` (`TimerHooks`): the action a running block
+ * parked is its catch-up's, a block is queued without who started it (its timer's creator stays here), a round's end
+ * is noted on the running block's interruption. A release drops nothing: a `say` may roll back the state it released
  * in, so creators go by `pruneCreators` on the state an operation kept (`README.md`, "Each operation").
  */
 export function creatorHooks(
-  execution: Pick<CatchUpExecution<GeneratedState>, "parkedActions">,
+  execution: Pick<CatchUpExecution<GeneratedState>, "parkedAction">,
   chain: readonly ChainFrame[],
 ): TimerHooks<GeneratedState, GeneratedTimer> {
   return {
-    parkedActions: (state) => execution.parkedActions(state),
+    parkedAction: (state) => execution.parkedAction(state),
     released: () => undefined,
     queue: (state, action, handlerFunctionId, dueAtMs) => {
       const { timerId } = action.timer;
@@ -119,7 +118,7 @@ export function creatorHooks(
       }));
     },
     roundEnded: (_state, timerId, ranOutMs) => {
-      const block = innermostBlock(chain);
+      const block = runningBlock(chain);
       if (block !== undefined) noteRoundEnd(block.interruption, timerId, ranOutMs);
     },
   };
@@ -164,10 +163,13 @@ export function pruneCreators(
       neededMedia.add(invocation.mediaId);
       used.add(media.get(invocation.mediaId)?.activation);
     }
-  for (const { interruption } of runningBlocks(chain))
-    if ("timerId" in interruption) neededTimers.add(interruption.timerId);
-    else if ("buttonId" in interruption) neededButtons.add(interruption.buttonId);
-    else neededMedia.add(interruption.mediaId);
+  const interruption = runningBlock(chain)?.interruption;
+  if (interruption !== undefined && "timerId" in interruption)
+    neededTimers.add(interruption.timerId);
+  if (interruption !== undefined && "buttonId" in interruption)
+    neededButtons.add(interruption.buttonId);
+  if (interruption !== undefined && "mediaId" in interruption)
+    neededMedia.add(interruption.mediaId);
   for (const [timerId, creator] of timers)
     if (!neededTimers.has(timerId)) timers.delete(timerId);
     else if (!used.has(creator.activation)) creator.activation = null;

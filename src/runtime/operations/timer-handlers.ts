@@ -18,9 +18,9 @@ type QueuedBlock = { readonly dueAtMs: number; count: number } & (
 );
 
 /**
- * What starting the queued block `invocation` does to any session's state, whoever keeps its frames: one counted expiry
- * of the entry is taken (the entry itself at its last), the foreground action is parked as `interruptible` gives it and
- * the session runs. Gives the interruption the block runs under.
+ * What starting the first queued block does to any session's state, whoever keeps its frames: one counted expiry of the
+ * entry is taken (the entry itself at its last), the foreground action is parked as `interruptible` gives it and the
+ * session runs. Gives the interruption the block runs under.
  */
 export function startBlock<F extends ForegroundActionKind, P>(
   state: {
@@ -29,11 +29,11 @@ export function startBlock<F extends ForegroundActionKind, P>(
     status: RuntimeSnapshot["status"];
     readonly currentSessionTimeMs: number;
   },
-  invocation: QueuedBlock,
   interruptible: (action: F) => P | null,
 ): TimerInterruptionOf<P> {
+  const invocation = state.pendingTimerHandlers[0]!;
   if (invocation.count > 1) invocation.count -= 1;
-  else state.pendingTimerHandlers.splice(state.pendingTimerHandlers.indexOf(invocation), 1);
+  else state.pendingTimerHandlers.shift();
   const foreground = state.foregroundAction;
   const suspendedAction = foreground === null ? null : interruptible(foreground);
   if (foreground !== null && suspendedAction === null) {
