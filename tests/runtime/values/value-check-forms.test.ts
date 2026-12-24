@@ -469,7 +469,7 @@ test("a camera view's property it does not have is a compile error through a cop
  */
 function lengthFamilies(): readonly Family[] {
   const playing = 'playAudio(file: "a.mp3", ';
-  const timeout = "Remove 'timeout:' to wait for the click without a time limit.";
+  const timeout = "Remove the timeout to wait for the click without a time limit.";
   const form = 'let a = askForm "Q", fields: { rope: false }, ';
   const formTimeout = "Remove 'timeout:' and 'onTimeout:' to wait without a time limit.";
   return [
