@@ -140,6 +140,17 @@ blocks, spans, values, and validated HTTP(S) links; it does not interpret author
 path. Links open a new browsing context with opener isolation. Spoiler markup and reveal controls are removed. Answers
 remain plain text and do not enter the markup parser; a message of `player` is an authored message.
 
+**A link's whole address** shows in the shared tooltip before the player follows it (owner, 2026-12-24, #8610), while
+the conversation shows the link. One address shows at a time. Hovering a link shows its address after the usual delay.
+Moving keyboard focus to a link shows its address immediately and cancels any earlier hover, even one still waiting.
+Scrolling without changing the link under the pointer preserves that choice. When hover ends, the focused link's address
+returns if that link is still in view. Escape hides the address until a new hover or focus.
+
+An address is never cut short: it wraps, and where the window is too low for it, it scrolls, by the wheel over it and by
+Arrow Up and Arrow Down on its focused link, which scroll the conversation again from its start and end. A link whose
+text is its own address shows none, since the text is there whole and a screen reader would read it twice. A touch shows
+none; what a phone shows is not decided.
+
 A script message can change in place through its handle
 ([`runtime/INTERACTIONS.md`](../../runtime/INTERACTIONS.md#message-handles)). Its entry keeps its identity, place,
 grouping, speaker, and presentation and shows the new text; history shows the current text, with no edit marker, new

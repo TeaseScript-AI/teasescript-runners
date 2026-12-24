@@ -24,6 +24,7 @@ import TranscriptMessage from "./TranscriptMessage.vue";
 import ConversationScrollbar from "./ConversationScrollbar.vue";
 import { conversationKey, focusKind } from "./conversationKeys";
 import { displayedAt, displayedLength, displayedList, rowKey } from "./displayedList";
+import { provideLinkPreview } from "./linkPreview";
 import { recordSpeakerAvatarMessage, speakerAvatarPalette } from "./speakerAvatar";
 import { adjoins, isProse, shownEntryIndex, shownPosition } from "./transcriptPresentation";
 import { ConversationWindow } from "./conversationWindow";
@@ -57,6 +58,7 @@ const props = defineProps<{
 }>();
 // `moved`: a conversation key moved the view, as the player's own scrolling.
 const emit = defineEmits<{ space: [event: KeyboardEvent]; returned: []; moved: [] }>();
+provideLinkPreview();
 type Entry = PlayerTranscriptEntryPresentation;
 // The rows the conversation shows: the entries, then the pending answer until its entry arrives (`displayedList`).
 const listed = displayedList();

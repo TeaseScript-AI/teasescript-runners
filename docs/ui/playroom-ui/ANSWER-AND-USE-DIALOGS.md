@@ -127,7 +127,9 @@ Standard keyboard behavior is:
   nothing to edit: with focus on nothing, a button, a link, the conversation or a message, or in the composer's empty
   text field; in a text field with text and in a date or time field they stay the field's. Dialogs, menus, tool panels
   and other controls that use a key themselves, such as the splitter, keep their keys, and while a modal dialog is open
-  no key scrolls the conversation. Home and End go to the first and the latest message, also with Shift or Ctrl. With
+  no key scrolls the conversation. On a link whose shown address is too long for the window, Arrow Up and Arrow Down
+  first scroll [that address](READ-AND-SCROLL-THE-CONVERSATION.md#message-presentation-and-provenance). Home and End go
+  to the first and the latest message, also with Shift or Ctrl. With
   Alt or Meta, as with every other of these keys and a modifier, the conversation leaves the key to its target or the
   browser, Shift+Space on the conversation excepted. The other keys scroll by the browser's smooth scrolling, which finishes at once when the conversation or
   the layout changes during it; with a reduced-motion preference they move the conversation at once. Taps and touch

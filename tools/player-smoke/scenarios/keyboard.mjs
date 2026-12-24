@@ -3,8 +3,9 @@
  * on it never scrolls and does what it does in the empty composer, a held key presses no new button, and Return to
  * latest gives focus back to the composer; a link's button whose tab the browser blocked has the default focus; the
  * composer has default focus after a key, never after a touch, and after a mouse only with a desktop's pointers (#6793).
- * A link in the conversation keeps focus while messages arrive past it, and Tab goes on from it (#6920). The composer
- * takes the focus that goes with its control, and no other (#8598).
+ * A link in the conversation keeps focus while messages arrive past it, and Tab goes on from it (#6920); its whole
+ * address shows and can be read to its end (#8610). The composer takes the focus that goes with its control, and no
+ * other (#8598).
  * Each compared state is read in the page, in one evaluate, once the view settled; the waits between the moves read a
  * predicate there.
  */
@@ -377,6 +378,189 @@ async function focusedRowKept(cdp, origin) {
   expect(next.next, "Tab from that link reaches the element after it", next);
 }
 
+// The link with a keyboard's focus shows its address, the one it opens, while the conversation shows the link; a link
+// under the mouse shows its own alone meanwhile; and the arrows read an address the window is too low for (#8610).
+async function linkAddresses(cdp, origin) {
+  await setViewport(cdp, 620, 420, { touch: false });
+  await navigate(cdp, `${origin}/player/?package=link-addresses`);
+  await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+  await physicalClick(cdp, "[data-session-activation] button");
+  await waitFor(
+    cdp,
+    `document.querySelector('.transcript-entry')?.getAttribute('aria-setsize') === '34' && !!${field}`,
+  );
+  await evaluate(cdp, KEYS);
+  // A key in the composer's field is editing, after which a script's focus still counts as the mouse's.
+  await evaluate(cdp, "document.activeElement.blur();");
+  await key(cdp, "Home");
+  await waitFor(cdp, `${view}.querySelectorAll('a').length === 3`);
+  await settled(cdp);
+  const link = (index) => `${view}.querySelectorAll('a')[${index}]`;
+  const shows = (index, what) =>
+    waitFor(
+      cdp,
+      `(() => {
+        const tips = [...document.querySelectorAll('[data-link-address]')].filter((tip) => tip.checkVisibility({ visibilityProperty: true }));
+        const link = ${index === null ? null : link(index)};
+        if (link === null) return tips.length === 0;
+        const described = document.getElementById(link.getAttribute('aria-describedby'));
+        return tips.length === 1 && tips[0].contains(described) && described.textContent.trim() === link.href
+          && tips[0].querySelector('span').textContent === link.href;
+      })()`,
+      8_000,
+      `Keyboard: ${what}`,
+    );
+  const mouse = async (x, y) => {
+    for (const step of [0, 1])
+      await cdp.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + step, y });
+  };
+
+  await evaluate(cdp, `${link(0)}.focus();`);
+  await shows(0, "a link with a keyboard's focus did not show its address");
+  const change = (label) =>
+    evaluate(
+      cdp,
+      `[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === '${label}').click();`,
+    );
+  await change("Change the notes");
+  await waitFor(cdp, `${link(0)}.href === 'https://two.example/notes'`);
+  await shows(0, "a changed link did not show and describe its new address");
+
+  const at = await evaluate(
+    cdp,
+    `const box = ${link(1)}.getBoundingClientRect();
+    return { x: Math.round(box.left + 10), y: Math.round(box.top + box.height / 2) };`,
+  );
+  await mouse(at.x, at.y);
+  await shows(1, "the link under the mouse did not show its address alone");
+
+  // Longer than the tooltip's delay, so that a hover that still waits would have shown by then.
+  const stays = async (index, what) => {
+    await delay(1_000);
+    await shows(index, what);
+  };
+  // A scroll that moves the page a little under a mouse that stands still, on the link or, with `off`, away from it.
+  const nudge = async (deltaY, { off = false } = {}) => {
+    const from = (await settled(cdp)).top;
+    await cdp.call("Input.dispatchMouseEvent", {
+      type: "mouseWheel",
+      x: at.x + 1,
+      y: at.y,
+      deltaX: 0,
+      deltaY,
+    });
+    await waitFor(cdp, `${view}.scrollTop !== ${from}`);
+    const { top } = await settled(cdp);
+    const hit = await evaluate(
+      cdp,
+      `const under = document.elementFromPoint(${at.x + 1}, ${at.y})?.closest('a') ?? null;
+      return under === ${off ? "null" : link(1)};`,
+    );
+    expect(hit && top === from + deltaY, `the mouse is ${off ? "off" : "still on"} the link`, {
+      from,
+      top,
+      hit,
+    });
+  };
+  const focus = () => evaluate(cdp, `${link(0)}.blur(); ${link(0)}.focus();`);
+  // What the browser sends when the player goes to another tab and comes back with the mouse where it was, at `x`: the
+  // focused link loses the focus and gets it again, and on a scaled display the mouse's place is up to a pixel off.
+  const comeBack = (x, y) =>
+    evaluate(
+      cdp,
+      `const focused = document.activeElement, under = document.elementFromPoint(${x + 1}, ${y});
+      const place = { bubbles: true, pointerType: 'mouse', clientX: ${x + 1}, clientY: ${y} };
+      focused.dispatchEvent(new FocusEvent('blur'));
+      under.dispatchEvent(new PointerEvent('pointerout', { ...place, relatedTarget: null }));
+      focused.dispatchEvent(new FocusEvent('focus'));
+      for (const type of ['pointerover', 'pointermove']) under.dispatchEvent(new PointerEvent(type, place));`,
+    );
+  await nudge(6);
+  await stays(1, "a small scroll took the address of the link under the mouse");
+  await focus();
+  await shows(0, "a later focus did not show its address over the mouse's");
+  await nudge(-6);
+  await stays(0, "a small scroll gave the mouse's link the address back over a later focus");
+  await comeBack(at.x + 1, at.y);
+  await stays(0, "a mouse that stood still took the address when the player came back to the page");
+  await mouse(at.x + 4, at.y);
+  await shows(1, "a mouse that moves on its link did not show its address");
+  await comeBack(at.x + 5, at.y);
+  await stays(1, "an earlier focus took the address when the player came back to the page");
+  // Slowly over the room between the link and its tooltip, where Reka's own tooltips stay open.
+  const between = await evaluate(
+    cdp,
+    `const tip = document.querySelector('[data-link-address]').getBoundingClientRect();
+    const link = ${link(1)}.getBoundingClientRect();
+    return (Math.max(tip.top, link.top) + Math.min(tip.bottom, link.bottom)) / 2;`,
+  );
+  await mouse(at.x + 4, between);
+  await delay(600);
+  await mouse(at.x + 4, between);
+  await shows(1, "a mouse on its slow way to the tooltip lost the address");
+  await mouse(5, 5);
+  await shows(0, "the focused link's address did not come back");
+
+  await evaluate(cdp, `${link(0)}.blur();`);
+  await stays(null, "an address stayed without a focus or a mouse");
+  await focus();
+  await key(cdp, "Escape");
+  await comeBack(6, 5);
+  await stays(null, "an address closed with Escape came back with the player");
+  await evaluate(cdp, `${link(0)}.blur();`);
+  await mouse(at.x, at.y);
+  await key(cdp, "Escape");
+  await stays(null, "a waiting hover came after Escape");
+  await mouse(5, 5);
+  await mouse(at.x, at.y);
+  await focus();
+  await stays(0, "a waiting hover came over a later focus");
+  await mouse(5, 5);
+  await evaluate(cdp, `${link(0)}.blur();`);
+  await mouse(at.x, at.y);
+  await shows(1, "the link under the mouse did not show its address without a focus");
+  await nudge(6);
+  await stays(1, "a small scroll without a focus took the address of the link under the mouse");
+  await nudge(-6);
+  // Off the link and not yet on the next one, with the link still in the conversation's view.
+  await nudge(22, { off: true });
+  await stays(null, "an address stayed after the page took its link from under the mouse");
+  await nudge(-22);
+
+  await focus();
+  await mouse(at.x + 4, at.y);
+  await shows(1, "the link under the mouse did not show its address again");
+  await change("Write the summary out");
+  await shows(0, "the focused link's address did not come back when the other link's went");
+  await mouse(5, 5);
+
+  // Just above the conversation's view, over the stage, not out of the window, where the tooltip hides by itself.
+  const above = `return ${link(0)}.getBoundingClientRect().bottom <= ${view}.getBoundingClientRect().top;`;
+  for (let press = 0; press < 10 && !(await evaluate(cdp, above)); press += 1) {
+    await key(cdp, "ArrowDown");
+    await settled(cdp);
+  }
+  const top = await evaluate(cdp, `return ${link(0)}.getBoundingClientRect().top;`);
+  expect(top > 0 && (await evaluate(cdp, above)), "the link stands above the view", { top });
+  await shows(null, "an address stayed after its link left the view");
+  await key(cdp, "Home");
+  await shows(0, "the address did not come back with its link");
+
+  await evaluate(cdp, `${link(2)}.focus();`);
+  await shows(2, "the long address did not show");
+  const span = "document.querySelector('[data-link-address] > span')";
+  const atEnd = `${span}?.scrollTop > 0 && ${span}.scrollTop + ${span}.clientHeight >= ${span}.scrollHeight - 1`;
+  const before = await settled(cdp);
+  for (let press = 0; press < 40 && !(await evaluate(cdp, `return ${atEnd};`)); press += 1)
+    await key(cdp, "ArrowDown");
+  const after = await settled(cdp);
+  expect(
+    (await evaluate(cdp, `return ${atEnd};`)) && after.top === before.top,
+    "Arrow Down reads a long address to its end with the conversation still",
+    { before, after },
+  );
+}
+
 export { POINTERS };
 
 /** A browser with `pointers`, one of `POINTERS`; `run` gets its DevTools connection. */
@@ -388,6 +572,7 @@ export async function keyboardScenario(cdp, origin) {
   await buttonKeys(cdp, origin);
   await blockedLinkFocus(cdp, origin);
   await focusedRowKept(cdp, origin);
+  await linkAddresses(cdp, origin);
 }
 
 const composerFocused = "return document.activeElement?.matches('[data-composer-input]') ?? false;";

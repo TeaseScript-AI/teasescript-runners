@@ -1248,6 +1248,14 @@
         "pieces"
       ]
     },
+    "player/vue/src/transcript/TranscriptLink.vue": {
+      "control": [
+        "href",
+        "piece",
+        "rel",
+        "target"
+      ]
+    },
     "player/vue/src/transcript/TranscriptMarkup.vue": {
       "control": [
         "appearance",
@@ -5014,10 +5022,22 @@
       "expression": "piece",
       "description": "Transcript text run selected by the markup adapter",
       "issue": 5842,
-      "fields": ["text"],
-      "destinations": [
-        "player/vue/src/transcript/TranscriptLine.vue#a",
-        "player/vue/src/transcript/TranscriptLine.vue#span"
+      "projections": [
+        {
+          "fields": ["text"],
+          "destinations": [
+            "player/vue/src/transcript/TranscriptLine.vue#span",
+            "player/vue/src/transcript/TranscriptLink.vue#a"
+          ]
+        },
+        {
+          "fields": ["address"],
+          "destinations": [
+            "player/vue/src/components/ui/tooltip/TooltipContent.vue#TooltipContent",
+            "player/vue/src/transcript/TranscriptLink.vue#TooltipContent @aria-label",
+            "player/vue/src/transcript/TranscriptLink.vue#span"
+          ]
+        }
       ]
     },
     {
@@ -5399,6 +5419,9 @@
     }
   ],
   "originSites": {
+    "008408c8aee078f820b6": {
+      "[\"text\"]": ["794964362181de97faa5"]
+    },
     "0104bec700ae604a06c5": {
       "[\"reason\"]": ["70bb1a8037620c0bc383"]
     },
@@ -5688,6 +5711,10 @@
     },
     "1d0cbf6c8e4a92fc44d1": {
       "[\"result\",\"lines\",\"[]\",\"segments\",\"[]\",\"text\"]": ["5d3aa3533257863841e7"]
+    },
+    "1e8aa136f9a16c6320f9": {
+      "[\"address\"]": ["0e97a0f765e118006246", "17f0565a3f15ca97da17", "729277b9832ef4b7a129"],
+      "[\"text\"]": ["bc94b141776dd543973a"]
     },
     "205bd29a335748446c29": {
       "[\"value\",\"[]\",\"text\"]": ["fd0441505ef1fdff1253"]
@@ -7012,9 +7039,6 @@
     },
     "e6cd092f340a86aa05c1": {
       "[\"name\"]": ["5d8e77631e3139189188", "e24fc9027d73a7e32adf"]
-    },
-    "e759e19b9789a79bf946": {
-      "[\"text\"]": ["0342abfb891d34911811", "8cb1cd16394f7ba94943"]
     },
     "e790af4cdbd9431414ad": {
       "[\"hint\"]": [
