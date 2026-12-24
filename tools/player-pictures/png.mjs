@@ -103,14 +103,19 @@ export const pixelHash = ({ width, height, rgba }) =>
 // The rendering noise two pictures of one state differ by on the desktop worker: over 2 × 2 runs of all 110 pictures of
 // main and one of another commit (#7503), at most 30 pixels, each by at most 7 in a channel, all at edges.
 export const NOISE = { pixels: 64, delta: 8 };
+/**
+ * The difference in a channel up to which a pixel counts as the same, on however many pixels: nobody sees it, so it is no
+ * change of the design (the owner, 2026-12-24, on twelve pictures whose buttons' gradient had moved by 1 to 4; #8740).
+ */
+const UNSEEN = 4;
 
-/** Whether `a` and `b` show the same screen: the same size, and what differs within NOISE. */
+/** Whether `a` and `b` show the same screen: the same size, and what differs by more than UNSEEN within NOISE. */
 export function alike(a, b) {
   if (a.width !== b.width || a.height !== b.height) return false;
   let count = 0;
   for (let i = 0; i < a.rgba.length; i += 4) {
     const delta = largestDelta(a.rgba, i, b.rgba, i);
-    if (delta > 0 && (delta > NOISE.delta || ++count > NOISE.pixels)) return false;
+    if (delta > UNSEEN && (delta > NOISE.delta || ++count > NOISE.pixels)) return false;
   }
   return true;
 }

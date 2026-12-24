@@ -15,7 +15,7 @@ import {
   splitName,
   touchesApproved,
 } from "./approved.mjs";
-import { differences, pixelHash, readPng, writePng } from "./png.mjs";
+import { alike, differences, pixelHash, readPng, writePng } from "./png.mjs";
 import {
   PICTURES_COMMAND,
   compareRun,
@@ -50,6 +50,19 @@ const picture = (left) => ({
   width: 2,
   height: 1,
   rgba: Buffer.from([...left, 255, 255, 255, 255, 255]),
+});
+
+test("a picture shows the same screen with every pixel at most 4 off, or a few further off, and another with a faint line", () => {
+  // a grey picture of 100 × 10 whose first `count` pixels are lighter by `off`
+  const lighter = (off, count = 1000) => {
+    const rgba = Buffer.alloc(4000, 100);
+    for (let i = 0; i < count * 4; i++) if (i % 4 !== 3) rgba[i] += off;
+    return { width: 100, height: 10, rgba };
+  };
+  const same = (off, count) => alike(lighter(0), lighter(off, count));
+  assert.deepEqual([same(4), same(5), same(8, 64), same(8, 65)], [true, false, true, false]);
+  // (one pixel over the most, and a line one pixel high over the whole width)
+  assert.deepEqual([same(9, 1), same(10, 100)], [false, false]);
 });
 
 test("the pixels of a PNG file are read under each of its five line filters", () => {
