@@ -1,13 +1,12 @@
 // `askBooleans` on the candidate route (V30 §20): each operand form it takes planned and run as today's compiler does,
 // its answer, the operands it refuses, and outside data stored where its answer decided the type.
 
-import assert from "node:assert/strict";
 import baseTest from "node:test";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import {
   DOMAIN,
-  today,
   asToday,
+  type Stated,
   refusedAsToday,
   refusedWhereTodayPlans,
   errorsAsToday,
@@ -39,34 +38,64 @@ const togglesAsToday = (
   body: string,
   domain: readonly SerializableRuntimeValue[] = body.includes("hostValue") ? TOGGLE_DOMAIN : [null],
   cancel = body.includes("cancel:"),
-) => asToday(`${body}\nsay "after"\nexit\n`, domain, cancel);
+  stated: Stated = {},
+) => asToday(`${body}\nsay "after"\nexit\n`, domain, cancel, stated);
+/** Each host value's end: halted for `fits`, `code` for any other. */
+const but = (code: string, ...fits: readonly SerializableRuntimeValue[]): string[] => {
+  const known = fits.map((value) => JSON.stringify(value));
+  return TOGGLE_DOMAIN.map((value) => (known.includes(JSON.stringify(value)) ? "halted" : code));
+};
+/** A host value of a wrong length stops the ask (TSR058), one of another kind the operand's check (TSR052). */
+const LISTED = TOGGLE_DOMAIN.map((value) =>
+  JSON.stringify(value) === JSON.stringify(listOf(true, false))
+    ? "halted"
+    : value !== null && typeof value === "object"
+      ? "TSR058"
+      : "TSR052",
+);
+const OUTSIDE = "TSV041 «hostValue»";
+/** V30 §13's warning at an operand that may hold a host value (#5754). */
+const operand = (text: string): string => `TSV078 «${text}»`;
 
 test("askBooleans plans as today's, with today's checks and runs, for each operand form it takes (V30 §20)", () => {
   const scalars: readonly SerializableRuntimeValue[] = ["text", 2];
   const lists: readonly SerializableRuntimeValue[] = [listOf("A"), listOf(1), 2];
-  for (const body of [
+  const rows: readonly (string | readonly [string, Stated])[] = [
     // the message
     `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}`)}`,
     `let r = ${toggles(`message: "Q?", ${TEXTS}, ${PREFILL}`)}`,
     `let r = ${toggles(`${TEXTS}, ${PREFILL}`)}`,
     `let n = 3\nlet r = ${toggles(`"Q \${n}?", ${TEXTS}, ${PREFILL}`)}`,
-    `let r = ${toggles(`hostValue, ${TEXTS}, ${PREFILL}`)}`,
     `let r = askBooleans bubble(background: "gold") "Q?", ${TEXTS}, ${PREFILL}`,
     // `texts:`, proven text: written, a let, typed (its check at the `let`, below), a computed list of known text, a host
     // value a test proves text
     `let ts = ["A", "B"]\nlet r = ${toggles(`"Q?", texts: ts, ${PREFILL}`)}`,
-    `function f(ts: string[]) {\n  let r = ${toggles(`"Q?", texts: ts, prefill: [true]`)}\n}\nf(["A"])\nf(hostValue)`,
+    // (#6358: a second warning at the same store)
+    [
+      `function f(ts: string[]) {\n  let r = ${toggles(`"Q?", texts: ts, prefill: [true]`)}\n}\nf(["A"])\nf(hostValue)`,
+      { warns: [OUTSIDE, OUTSIDE], ends: but("TSR058", listOf("A")) },
+    ],
     `let ns: string[] = ["A"]\nlet r = ${toggles('"Q?", texts: ns + [], prefill: [true]')}`,
     `let h = hostValue\nif h is string {\n  let r = ${toggles(`"Q?", texts: [h], prefill: [true]`)}\n}`,
     // `prefill:`, whose run checks each element (TSR052)
     `let ps = [true, false]\nlet r = ${toggles(`"Q?", ${TEXTS}, prefill: ps`)}`,
     `let n = 3\nlet r = ${toggles(`"Q?", ${TEXTS}, prefill: [n > 1, n == 2]`)}`,
-    `let r = ${toggles(`"Q?", ${TEXTS}, prefill: hostValue`)}`,
-    `let r = ${toggles(`"Q?", ${TEXTS}, prefill: [hostValue, true]`)}`,
+    [
+      `let r = ${toggles(`"Q?", ${TEXTS}, prefill: hostValue`)}`,
+      { warns: [operand("hostValue")], ends: LISTED },
+    ],
+    [
+      `let r = ${toggles(`"Q?", ${TEXTS}, prefill: [hostValue, true]`)}`,
+      { warns: [operand("[hostValue, true]")], ends: but("TSR052", true) },
+    ],
     `let first = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}`)}\nlet r = ${toggles(`"Again?", ${TEXTS}, prefill: first`)}`,
     // a list read from a place whose elements the rule takes, whatever it holds now
-    `let p: boolean[] = []\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`,
-    `let p = []\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`,
+    // (here none, for one text: the ask's lists need one length)
+    [
+      `let p: boolean[] = []\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`,
+      { ends: ["TSR058"] },
+    ],
+    [`let p = []\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`, { ends: ["TSR058"] }],
     `let o = { v: [true] }\nlet q = o.v\nlet r = ${toggles('"Q?", texts: ["A"], prefill: q')}`,
     `let b: boolean? = null\nb = true\nlet r = ${toggles('"Q?", texts: ["A"], prefill: [b]')}`,
     // a text the value proves where its place has an open element (`list`)
@@ -74,15 +103,34 @@ test("askBooleans plans as today's, with today's checks and runs, for each opera
     `let ts: string[]? = ["A"]\nlet r = ${toggles('"Q?", texts: ts, prefill: [true]')}`,
     // `cancel:`, text or a button object
     `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: "No"`)}`,
-    `let c: string = hostValue\nlet r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: c`)}`,
+    [
+      `let c: string = hostValue\nlet r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: c`)}`,
+      {
+        warns: [OUTSIDE],
+        ends: [...but("TSR058", "text", "", "  "), ...but("TSR058", "text", "", "  ")],
+      },
+    ],
     `let c = hostValue\nif c is string {\n  let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: c`)}\n}`,
     `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: { text: "No", background: "firebrick" }`)}`,
     `let c = { text: "No" }\nlet r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: c`)}`,
-  ])
-    togglesAsToday(body);
+  ];
+  for (const row of rows) {
+    const [body, stated] = typeof row === "string" ? [row, {}] : row;
+    togglesAsToday(body, undefined, undefined, stated);
+  }
+  // (its message is text, V30 §20; a number is still shown, #6308)
+  togglesAsToday(
+    `let r = ${toggles(`hostValue, ${TEXTS}, ${PREFILL}`)}`,
+    ["text", listOf("A")],
+    false,
+    { warns: [operand("hostValue")], ends: ["halted", "TSR021"] },
+  );
+  // (#6358: a second warning at the same store)
   togglesAsToday(
     `let ts: string[] = hostValue\nlet r = ${toggles(`"Q?", texts: ts, prefill: [true]`)}`,
     lists,
+    false,
+    { warns: [OUTSIDE, OUTSIDE], ends: ["halted", "TSR058", "TSR058"] },
   );
   // its operands evaluated once, in written order, before the form opens
   togglesAsToday(
@@ -90,45 +138,59 @@ test("askBooleans plans as today's, with today's checks and runs, for each opera
       `let r = ${toggles('"Q?", prefill: p(), cancel: "No", texts: t()')}`,
     [null],
     false,
+    { says: ["p | t | Q? | after"] },
   );
   // each element of a list written in place proven by the place it is read from: a text, a value of another kind
   // stopped at its store, a list of either and one of no list
-  for (const [body, domain] of [
+  for (const [body, domain, warns, ends] of [
     [
       `let caption: string = hostValue\nlet r = ${toggles(`"Q?", texts: [caption], prefill: [true]`)}`,
       scalars,
+      [OUTSIDE],
+      ["halted", "TSR058"],
     ],
+    // (#6358: a second warning at the same store)
     [
       `let labels: string[] = hostValue\nlet r = ${toggles(`"Q?", texts: [labels[0]], prefill: [true]`)}`,
       lists,
+      [OUTSIDE, OUTSIDE],
+      ["halted", "TSR058", "TSR058"],
     ],
     [
       `function f(labels: list) {\n  if labels[0] is string {\n    let r = ${toggles('"Q?", texts: [labels[0]], prefill: [true]')}\n  }\n}\nf(hostValue)`,
       lists,
+      [OUTSIDE],
+      ["halted", "halted", "TSR058"],
     ],
     [
       `let b: boolean = hostValue\nlet r = ${toggles('"Q?", texts: ["A"], prefill: [b]')}`,
       [true, 2],
+      [OUTSIDE],
+      ["halted", "TSR058"],
     ],
   ] as const)
-    togglesAsToday(body, domain);
+    togglesAsToday(body, domain, false, { warns, ends });
   // an element place of no written kind, filled from outside: a fitting list, an element the run refuses, no list
-  togglesAsToday(`let p: list = hostValue\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`, [
-    listOf(true),
-    listOf(1),
-    2,
-  ]);
-  // an open place's element as a toggle's text and the cancel label it opens with
+  togglesAsToday(
+    `let p: list = hostValue\nlet r = ${toggles('"Q?", texts: ["A"], prefill: p')}`,
+    [listOf(true), listOf(1), 2],
+    false,
+    { warns: [OUTSIDE, operand("p")], ends: ["halted", "TSR052", "TSR058"] },
+  );
+  // an open place's element as a toggle's text and the cancel label it opens with (known text, which V30 warns nothing
+  // about: #6319, here and in the next row)
   togglesAsToday(
     `let labels: list = ["A"]\nlet r = ${toggles('"Q?", texts: [labels[0]], prefill: [true], cancel: labels[0]')}`,
     [null],
     false,
+    { warns: [operand("labels[0]")] },
   );
   // a text read from a place that may hold `null`, which its known value does not: the label it opens with
   togglesAsToday(
     `let c: string? = "No"\nlet r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: c`)}`,
     [null],
     false,
+    { warns: [operand("c")] },
   );
 });
 
@@ -165,24 +227,19 @@ test("askBooleans' answer is a list of booleans, never empty, and with cancel: a
 
 test("askBooleans rejects known misfits (V30 §20)", () => {
   // every value a known misfit (ADR 0021 rule 1.10): written text, lists of lists, `null`, numbers, and `cancel:` a list
-  for (const operands of [
-    '"Q?", texts: "A", prefill: [true]',
-    `"Q?", texts: [["A"], ["B"]], ${PREFILL}`,
-    `"Q?", ${TEXTS}, prefill: null`,
-    `"Q?", ${TEXTS}, prefill: [1, 0]`,
-    `"Q?", ${TEXTS}, prefill: [true, null]`,
-    `"Q?", ${TEXTS}, ${PREFILL}, cancel: ["No"]`,
-  ])
-    errorsAsToday(`let r = ${toggles(operands)}\nexit\n`);
+  for (const [operands, at] of [
+    ['"Q?", texts: "A", prefill: [true]', '"A"'],
+    [`"Q?", texts: [["A"], ["B"]], ${PREFILL}`, '[["A"], ["B"]]'],
+    [`"Q?", ${TEXTS}, prefill: null`, "null"],
+    [`"Q?", ${TEXTS}, prefill: [1, 0]`, "[1, 0]"],
+    [`"Q?", ${TEXTS}, prefill: [true, null]`, "[true, null]"],
+    [`"Q?", ${TEXTS}, ${PREFILL}, cancel: ["No"]`, '["No"]'],
+  ] as const)
+    errorsAsToday(`let r = ${toggles(operands)}\nexit\n`, [`error TSV043 «${at}»`]);
   // (a list holding a read of a place written `integer` that outside data is stored into: every run fails, at the store
   // or at the ask)
   const source = `let n: integer = hostValue\nlet r = ${toggles('"Q?", texts: ["A"], prefill: [n]')}\nexit\n`;
-  assert.deepEqual(
-    today(source).diagnostics.map(({ severity, code }) => `${severity} ${code}`),
-    ["warning TSV041", "error TSV043"],
-    source,
-  );
-  errorsAsToday(source);
+  errorsAsToday(source, [`warning ${OUTSIDE}`, "error TSV043 «[n]»"]);
 });
 
 test("an askBooleans operand gives its one answer, V30's, and each run ends as it states (V30 §20)", () => {
@@ -401,11 +458,27 @@ test("an askBooleans operand none of whose values it takes is today's error (V30
 
 test("outside data stored into a place askBooleans' answer decided keeps today's check (#3844)", () => {
   const plain = `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}`)}`;
-  for (const body of [
-    `${plain}\nr = hostValue\nsay "\${r[0]}"`,
-    `${plain}\nlet x = r[0]\nx = hostValue\nsay "\${x}"`,
-    `${plain}\nr[0] = hostValue\nsay "\${r[0]}"`,
-    `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: "No"`)}\nlet c = r\nc = hostValue\nif c != null {\n  say "\${c[0]}"\n}`,
-  ])
-    togglesAsToday(body);
+  const lists = listOf(true, false);
+  const kept = but("TSR058", null, lists);
+  // (each store is checked, so V30 §13 asks no warning at the reads after it, #4862; it asks one at the last row's
+  // store, which has none, #8089)
+  for (const [body, warns, ends] of [
+    [
+      `${plain}\nr = hostValue\nsay "\${r[0]}"`,
+      [OUTSIDE, "TSV042 «r[0]»", "TSV043 «r[0]»"],
+      but("TSR058", lists),
+    ],
+    [
+      `${plain}\nlet x = r[0]\nx = hostValue\nsay "\${x}"`,
+      [OUTSIDE, "TSV042 «x»"],
+      but("TSR058", true),
+    ],
+    [`${plain}\nr[0] = hostValue\nsay "\${r[0]}"`, [OUTSIDE, "TSV042 «r[0]»"], but("TSR058", true)],
+    [
+      `let r = ${toggles(`"Q?", ${TEXTS}, ${PREFILL}, cancel: "No"`)}\nlet c = r\nc = hostValue\nif c != null {\n  say "\${c[0]}"\n}`,
+      ["TSV042 «c[0]»", "TSV043 «c[0]»"],
+      [...kept, ...kept],
+    ],
+  ] as const)
+    togglesAsToday(body, undefined, undefined, { warns, ends });
 });

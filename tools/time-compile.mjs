@@ -83,7 +83,9 @@ async function one(tree, subject) {
   const allocated = (getHeapStatistics().total_allocated_bytes - bytes) / 1e6;
   const peak = (process.resourceUsage().maxRSS * 1024) / 1e6;
   const hash = createHash("sha256");
-  for (const { plan, diagnostics } of answers) hash.update(JSON.stringify([plan, diagnostics]));
+  // (a plan without its version, which a change raises in every plan alike, #8593)
+  for (const { plan, diagnostics } of answers)
+    hash.update(JSON.stringify([plan && { ...plan, version: undefined }, diagnostics]));
   return { allocated, cpu: (user + system) / 1000, wall, peak, answers: hash.digest("hex") };
 }
 

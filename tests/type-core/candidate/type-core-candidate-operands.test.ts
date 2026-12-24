@@ -28,6 +28,7 @@ import {
   checksOf,
 } from "../../helpers/type-core/type-core-candidate-setup.js";
 import { skipping } from "../../helpers/core-refusals.js";
+import { childAnswer, childTest } from "../../helpers/child-bound.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -845,7 +846,7 @@ test("the known values the conversions' checks read are folded once, however man
   assert.ok(large <= 2.15 * small, `folds at 32 and 64: ${small}, ${large}`);
 });
 
-test("a known value under a test reads the branch's narrowing, and a long copy chain's value is still found iteratively (#1073 PR 2 phase 2)", () => {
+test("a known value under a test reads the branch's narrowing (#1073 PR 2 phase 2)", () => {
   // (a dead branch is no static error: the narrowing admits no kind of the value there; a live one keeps it)
   for (const [source, plans] of [
     ["let n = 1.5\nif n is integer { repeat n {} }\nexit\n", true],
@@ -859,16 +860,27 @@ test("a known value under a test reads the branch's narrowing, and a long copy c
     ],
   ] as const)
     assert.equal(inBothOrders(() => candidate(source)).plan !== null, plans, source);
-  // (#1884: the filter applies after the evaluator's own iterative walk, so 8,192 copies take no native frame
-  // each, and the known count still plans and runs)
-  const chain =
-    Array.from({ length: 8192 }, (_, i) => `let n${i} = ${i === 0 ? "1" : `n${i - 1}`}`).join(
-      "\n",
-    ) + '\nrepeat n8191 { say "AFTER" }\nexit\n';
-  const compiled = inBothOrders(() => candidate(chain));
-  assert.notEqual(compiled.plan, null);
-  assert.deepEqual(
-    compiled.diagnostics.map((diagnostic) => diagnostic.code),
-    [],
-  );
 });
+
+childTest(
+  "the value of a chain of 1,024 copies is found in a small stack, iteratively, and a count of it plans (#1884)",
+  async () => {
+    // (the narrowing's filter applies after the evaluator's own iterative walk, so no copy takes a native frame)
+    const copies = Array.from(
+      { length: 1_024 },
+      (_, i) => `let n${i} = ${i === 0 ? "1" : `n${i - 1}`}`,
+    );
+    const chain = `${copies.join("\n")}\nrepeat n1023 { say "AFTER" }\nexit\n`;
+    const setup = JSON.stringify(
+      new URL("../../helpers/type-core/type-core-candidate-setup.js", import.meta.url).href,
+    );
+    const script = `
+    import { readFileSync } from "node:fs";
+    import { candidate, inBothOrders } from ${setup};
+    const source = readFileSync(0, "utf8");
+    const { plan, diagnostics } = inBothOrders(() => candidate(source));
+    console.log(JSON.stringify([plan !== null, diagnostics.map(({ code }) => code)]));
+  `;
+    assert.equal(await childAnswer(["--stack-size=100"], script, chain), "[true,[]]");
+  },
+);

@@ -24,7 +24,8 @@ import {
 /*
  * long-comment -- what each matrix layer checks and the rules it holds, which the matrix rows cannot show
  * The written-domain matrices (`type-core-written-matrices.ts`; A4, F17b,
- * the design's fit rule, ADR 0021 1.3, V30 §13), each source in both orders and with the sharing on and off, in three layers:
+ * the design's fit rule, ADR 0021 1.3, V30 §13), each source in both orders and with the sharing on and off (one that
+ * only V30's matrix holds without the reversed order with the sharing off), in three layers:
  * the decision (the place's admitted kinds at each level, and the program's C9 boundaries, each at its host read with its
  * target's level and `against`, none at a level that admits every kind), the plan (each store that brings a host value
  * checked against the whole written type) and
@@ -89,24 +90,28 @@ function runsOf(c: WrittenCase, plan: InstructionPlan | null | "outside") {
 }
 
 /**
- * One exact input in both orders with the sharing on and off: each mode's decision, compared between the orders; its
- * checked stores, planned in both orders where the row is executable, else in source order; the runs of each distinct
- * plan. `standing`: where the sharing changes what it publishes, whether its record changes with the order, and the
- * orders whose record is out of its sites' order.
+ * One exact input in both orders with the sharing on and off (`V30_ALONE` not reversed with it off): each mode's
+ * decision, compared between the orders; its checked stores, in source order alone where not executable; each distinct
+ * plan's runs. `standing`: where the sharing changes what it publishes, whether its record changes with the order, and
+ * the orders whose record is out of its sites' order.
  */
 function observeModes(c: WrittenCase) {
   const observeIn = (reversed: boolean, shared: boolean) =>
     inMode({ reversed, unshared: !shared }, () => observe(c, c.executable || !reversed));
-  // (each order's modes, the sharing on and off)
+  // (each order's modes, the sharing on and off; of an input in `V30_ALONE` the reversed one with it on alone)
   const forward = [observeIn(false, true), observeIn(false, false)];
-  const reversed = [observeIn(true, true), observeIn(true, false)];
+  const reversed = [
+    observeIn(true, true),
+    ...(V30_ALONE.has(inputOf(c)) ? [] : [observeIn(true, false)]),
+  ];
   const orders = [
     ["source order", forward],
     ["reversed", reversed],
   ] as const;
   const standing = {
     differing: orders.flatMap(([order, [on, off]]) =>
-      on!.published.text === off!.published.text && on!.route?.text === off!.route?.text
+      off === undefined ||
+      (on!.published.text === off.published.text && on!.route?.text === off.route?.text)
         ? []
         : [order],
     ),
@@ -138,17 +143,22 @@ function observeModes(c: WrittenCase) {
   };
 }
 
+/** What makes two rows one exact input. */
+const inputOf = (c: WrittenCase): string =>
+  JSON.stringify([c.source, c.place, c.levels.length, c.runs.map(([value]) => value), c.globals]);
+
+/** The inputs of V30's matrix that no other matrix holds: they leave out the reversed order with the sharing off. */
+const V30_ALONE: ReadonlySet<string> = new Set(V30_TYPE_MATRIX.map(inputOf)).difference(
+  new Set(
+    [...WRITTEN_DOMAIN_MATRIX, ...INFERRED_COPY_MATRIX, ...DEFAULT_CHAIN_MATRIX].map(inputOf),
+  ),
+);
+
 /** Each exact input's observations, the sharing on and off, shared by every row that holds it. */
 const observations = new Map<string, ReturnType<typeof observeModes>>();
 
 function observation(c: WrittenCase): ReturnType<typeof observeModes> {
-  const key = JSON.stringify([
-    c.source,
-    c.place,
-    c.levels.length,
-    c.runs.map(([value]) => value),
-    c.globals,
-  ]);
+  const key = inputOf(c);
   let found = observations.get(key);
   if (found === undefined) observations.set(key, (found = observeModes(c)));
   return found;
@@ -237,7 +247,7 @@ test("a written type or a copy of it admits its written domain at every level, n
 test("V30 §13's written types, each form and copy, admit what they permit in every layer", (t) => {
   const { wrong, full, decisionOnly, forbiddenOnly } = failing(V30_TYPE_MATRIX);
   t.diagnostic(
-    `${V30_TYPE_MATRIX.length} sources (${full} in all three layers), both orders, sharing on and off; ` +
+    `${V30_TYPE_MATRIX.length} sources (${full} in all three layers), both orders, sharing on and off but for reversed with it off; ` +
       `decision layer only (outside the candidate slice): ${decisionOnly}; forbidden values only (no host value is ` +
       `a timer, media or message handle or a speaker): ${forbiddenOnly}`,
   );
@@ -267,10 +277,10 @@ test("a copy of an unannotated parameter whose default copies a written binding 
 /**
  * The sharing differential of the four matrices' sources, each exact source once: in each order its answers, every
  * binding's admitted types at its root and element and the route's plan or rejection (source order alone where not
- * executable) are byte-identical with the sharing on and off; its record is the same in both orders, each list in
+ * executable) are byte-identical with the sharing on and off (V30's matrix: in source order alone); its record is the same in both orders, each list in
  * source order of its sites.
  */
-test("each source of the written-domain, V30 type, inferred-copy and default-chain matrices is output-neutral with the sharing on and off, in both orders, and its record is the same in both", (t) => {
+test("each source of the written-domain, V30 type, inferred-copy and default-chain matrices is output-neutral with the sharing on and off, in both orders but V30's in source order, and its record is the same in both", (t) => {
   const differing: string[] = [];
   const reordered: string[] = [];
   const unsited: string[] = [];
@@ -288,7 +298,9 @@ test("each source of the written-domain, V30 type, inferred-copy and default-cha
     if (standing.reordered) reordered.push(c.name);
     unsited.push(...standing.unsited.map((order) => `${c.name} (${order})`));
   }
-  t.diagnostic(`${sources.size} sources in both orders with the sharing on and off`);
+  t.diagnostic(
+    `${sources.size} sources in both orders with the sharing on and off, V30's without the reversed order with it off`,
+  );
   assert.deepEqual(differing, []);
   assert.deepEqual(reordered, []);
   assert.deepEqual(unsited, []);

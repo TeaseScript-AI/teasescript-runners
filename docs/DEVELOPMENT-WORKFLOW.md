@@ -222,8 +222,8 @@ The pull request is the implementation handoff record.
 
 Every pull request that fully completes an assigned issue must include the closing reference: `Closes #123`
 Write one keyword per issue (`Closes #123, closes #124`): the forge and the landing tool close only the issue a keyword
-names, and the landing tool reads keywords only on a line that begins with one; its `check` names each issue that a
-keyword inside a line leaves open.
+names, and the landing tool only where the keyword begins a line or a sentence, or follows on a reference
+(`Refs #1; closes #2`); its `check` names each issue that another keyword leaves open.
 
 Use `Refs #123` only when the pull request is related to the issue but intentionally does not complete it.
 

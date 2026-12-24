@@ -1,3 +1,4 @@
+import { SWEEP } from "../sweep.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 
 const nested = "let raw = hostValue\nlet root = {nested: {f0: [1, raw][1], f1: [1, raw][1]}}\n";
@@ -306,7 +307,15 @@ export const WRITTEN_COPY_MATRIX: readonly WrittenCopyCase[] = (() => {
       [list(["text"]), 2],
     );
   }
-  return out;
+  // (`docs/TESTING.md`, "Sampled sweeps": every kind, depth, nullability and decision, their three host forms in turn,
+  // so any three axes meet in every way; the fixed shapes after them each time; all under `SWEEP`)
+  const host = (at: number): number =>
+    ((Math.floor(at / 3) % 3) +
+      (Math.floor(at / 9) % 2) +
+      (Math.floor(at / 18) % 4) +
+      Math.floor(at / 72)) %
+    3;
+  return out.filter((_, at) => SWEEP || at >= 288 || at % 3 === host(at));
 })();
 
 /*

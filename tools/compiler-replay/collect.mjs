@@ -23,7 +23,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { ROOT, Usage, jsonWriter, labelOf, usage } from "./common.mjs";
+import { ROOT, Usage, jsonWriter, labelOf, planVersionText, usage } from "./common.mjs";
 import { storedName } from "../../tests/families/baseline-key.mjs";
 import { coverageText, ranWhole, rowPlace } from "../../tests/families/coverage.mjs";
 import { readText } from "../../tests/families/base-record.mjs";
@@ -220,6 +220,7 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
     plan,
     digest,
     file: planFile,
+    commits,
     areaShards,
     setShards,
     attempts,
@@ -366,6 +367,7 @@ export function report(prefix, results, replace = [], readBase = storedBase) {
     computed: [...computed.values()],
     coverage,
     capped: cappedOf(plan),
+    planVersion: planVersionText(commits),
     atLimit,
     areas: Object.fromEntries(areas),
     set,
@@ -609,6 +611,7 @@ export function collect({ positional: [prefix], options }) {
     process.stdout.write(
       `areas compared from two finished stores, no source run again: base ${base}, head ${head}\n`,
     );
+  if (r.planVersion !== null) process.stdout.write(`${r.planVersion}\n`);
   // (first: a capped replay's cap, then what now meets a limit, apart from every other difference, #5829)
   if (r.capped !== null)
     process.stdout.write(`${[cappedText(r.capped), ...dailyLines(r.capped)].join("\n")}\n`);
