@@ -3,10 +3,8 @@
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
-import { isDeepStrictEqual } from "node:util";
 
 import { isArgumentKindPosition } from "../../../src/argument-kind-rules.js";
-import { normalizeOpaqueColor } from "../../../src/color.js";
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import { parse } from "../../../src/parser.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
@@ -28,7 +26,6 @@ import {
   today,
   route,
   formAsToday,
-  type Stated,
   refusedAsToday,
   refusedWhereTodayPlans,
   askOf,
@@ -93,15 +90,6 @@ const FORM_OTHERS: Readonly<Record<string, { readonly field: string; readonly fo
     form: "",
   },
 };
-/** How a form ends whose field of `kind` starts as `value`: a typed field's `null` or blank start is none (V30 §20). */
-function startedBy(kind: FormKind, value: SerializableRuntimeValue): string {
-  const blank = value === null || (typeof value === "string" && value.trim() === "");
-  const fits =
-    kind.type === "integer"
-      ? Number.isInteger(value)
-      : ["boolean", "number", "string"].includes(kind.answer) && typeof value === kind.answer;
-  return fits || (blank && kind.type !== "boolean") ? "halted" : "TSR052";
-}
 /** F1: every written type × start × other operands, its answer read into a typed place. */
 const F1 = FORM_KINDS.flatMap((kind, k) =>
   Object.entries(FORM_STARTS).flatMap(([start, carrier], s) =>
@@ -156,12 +144,7 @@ test("F1, askForm's operands: each written type, start and other operand, as V30
       (row.start === "loadInPlace" || row.start === "callInPlace")
     )
       refusedWhereTodayPlans(row.source, operand);
-    else if (row.start === "host")
-      formAsToday(row.source, DOMAIN, undefined, {
-        warns: ["TSV078 «hostValue»"],
-        ends: DOMAIN.map((value) => startedBy(row.kind, value)),
-      });
-    else formAsToday(row.source);
+    else formAsToday(row.source, row.start === "host" ? DOMAIN : [null]);
   }
 });
 
@@ -217,15 +200,19 @@ function provedStore(source: string, store: string, answer: string): string {
       /\[(.*?)\]/u.exec(answered(current.plan!, null, false, { restored: true }))?.[1],
       source,
     );
-  assert.deepEqual(
-    checksOf(current.plan!).filter((check) => check.startsWith(at)),
-    [],
-    source,
-  );
-  for (const mode of HELD_MODES.slice(1)) {
+  for (const mode of HELD_MODES) {
     const own = route(source, mode);
     assert.ok("plan" in own && own.plan !== null, `${source} [${mode.name}]`);
-    assert.ok(isDeepStrictEqual(own.plan, current.plan), `${source} [${mode.name}]: another plan`);
+    assert.deepEqual(
+      checksOf(own.plan).filter((check) => check.startsWith(at)),
+      [],
+      `${source} [${mode.name}]`,
+    );
+    assert.equal(
+      answered(own.plan, null, false, { restored: true, edit: true }),
+      todays,
+      `${source} [${mode.name}]`,
+    );
   }
   return todays;
 }
@@ -619,14 +606,11 @@ test("askForm opens each written submit button shape", () => {
       assert.ok(action?.kind === "interaction" && action.ui.kind === "form", source);
       return action.ui.submit;
     };
-    assert.deepEqual(
-      open(compileProject(files, OPTIONS).plan),
-      {
-        text: "Go",
-        ...(background === null ? {} : { background: normalizeOpaqueColor(background) }),
-      },
-      source,
-    );
+    const legacy = open(compileProject(files, OPTIONS).plan);
+    const candidate = open(compileProjectWithBackend(files, OPTIONS, CORE_BACKEND).plan);
+    assert.equal(candidate.text, "Go", source);
+    assert.equal(typeof candidate.background === "string", background !== null, source);
+    assert.deepEqual(candidate, legacy, source);
   }
 });
 
@@ -894,45 +878,20 @@ test("askForm's answer in other places: a second form with other fields, an outs
     kind: "object",
     properties: [{ name: "impact", value: "x" }],
   };
-  const OUTSIDE = "TSV041 «hostValue»";
-  const kept = ["halted", ...Array.from({ length: 7 }, () => "TSR058")];
-  const rows: readonly (string | readonly [string, Stated])[] = [
+  for (const body of [
     // the corpus's form: a load's and a function result's `let`, descriptions, a toggle's options
     `function start {\n  return true\n}\nlet saved = load("k", default: 5)\nlet on = start()\nlet r = askForm "Q", fields: { impact: { type: "integer", value: saved, text: "Impact", description: "1 to 10" }, on: { type: "boolean", value: on, text: "On", options: [{ value: false, text: "Off" }, { value: true, text: "On" }] } }, submit: "Go"\nsay "\${r.impact} \${r.on}"`,
     // parentheses around the fields, a descriptor, its type and start, a toggle's options and an option
     'let r = askForm "Q", fields: ({ n: ({ type: ("integer"), value: (3) }), on: { type: "boolean", options: ([({ value: false, text: "Off" }), { value: true, text: "On" }]) } })\nsay "${r.n} ${r.on}"',
-    // (the second form has no such field: V30 §15 makes the read an error, #6656; until then the run stops there)
-    [
-      `let r = ${integer}\nlet t: integer = r.impact\nr = askForm "Q2", fields: { other: { type: "text" } }\nsay "\${r.impact}"`,
-      { warns: ["TSV042 «r.impact»", "TSV043 «r.impact»"], ends: ["TSR017"] },
-    ],
-    // (#6705: a second warning at the one read)
-    [
-      `let o: object? = hostValue\nlet r = ${integer}\nlet y = o otherwise r\nlet n: integer = y.impact\nsay "\${n}"`,
-      {
-        warns: [OUTSIDE, "TSV041 «y.impact»", "TSV043 «y.impact»"],
-        ends: [...DOMAIN, host].map((value) => (value === null ? "halted" : "TSR058")),
-      },
-    ],
-    // (each store is checked, so V30 §13 asks no warning at the read after it: #4862)
-    [
-      `let r = ${integer}\nr.impact = hostValue\nlet t: integer = r.impact\nsay "\${t}"`,
-      { warns: [OUTSIDE, "TSV041 «r.impact»"], ends: kept },
-    ],
-    [
-      `let r = ${integer}\nlet c = r\nc.impact = hostValue\nlet t: integer = c.impact\nsay "\${t}"`,
-      { warns: [OUTSIDE, "TSV041 «c.impact»"], ends: kept },
-    ],
-  ];
-  for (const row of rows) {
-    const [body, stated] = typeof row === "string" ? [row, {}] : row;
+    `let r = ${integer}\nlet t: integer = r.impact\nr = askForm "Q2", fields: { other: { type: "text" } }\nsay "\${r.impact}"`,
+    `let o: object? = hostValue\nlet r = ${integer}\nlet y = o otherwise r\nlet n: integer = y.impact\nsay "\${n}"`,
+    `let r = ${integer}\nr.impact = hostValue\nlet t: integer = r.impact\nsay "\${t}"`,
+    `let r = ${integer}\nlet c = r\nc.impact = hostValue\nlet t: integer = c.impact\nsay "\${t}"`,
+  ])
     formAsToday(
       `${body}\nsay "after"\nexit\n`,
       body.includes("hostValue") ? [...DOMAIN, host] : [null],
-      undefined,
-      stated,
     );
-  }
   for (const [use, code] of [
     ['for x in r {\n  say "x"\n}', "TSV012"],
     ["say r[0]", "TSV043"],

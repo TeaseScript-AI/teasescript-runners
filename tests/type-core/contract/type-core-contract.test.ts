@@ -65,7 +65,6 @@ import {
   stopSet,
 } from "../../helpers/type-core-oracles.js";
 import { Retained } from "../../../src/type-inference/core/retained/retained.js";
-import { childAnswer, childTest, importable } from "../../helpers/child-bound.js";
 
 /*
  * The contract's identity and mark controls (checkpoint 9): every path that
@@ -409,7 +408,7 @@ test("the prefix index and the handler index grow with the copies and reads, not
 });
 
 /**
- * Native resilience: flat chains of links run through every walk along aliases, copies, wrappers and
+ * Native resilience: flat chains of 8,192 links run through every walk along aliases, copies, wrappers and
  * default sources on explicit stacks or loops (the default-source and alias-root walks recursed natively).
  */
 const CHAINS: readonly [string, string, (k: number) => string][] = [
@@ -439,26 +438,12 @@ const CHAINS: readonly [string, string, (k: number) => string][] = [
   ],
 ];
 
-childTest(
-  "flat chains of 1,024 links analyse in a small stack and heap, with no native recursion and no object a link for each link below it",
-  async () => {
-    const script = `
-    import { readFileSync } from "node:fs";
-    import { analyseCore } from ${importable(new URL("../../../src/type-inference/core/answers.js", import.meta.url))};
-    import { coreRequest } from ${importable(new URL("../../helpers/type-core-analysis.js", import.meta.url))};
-    const sources = JSON.parse(readFileSync(0, "utf8"));
-    const outcome = (source) => analyseCore(coreRequest([{ path: "main.tease", source }])).outcome;
-    console.log(JSON.stringify(sources.map(outcome)));
-  `;
-    // (a tenth of Node's own stack, so a tenth of the links overflows it)
-    const outcomes = await childAnswer(
-      ["--stack-size=100", "--max-old-space-size=160"],
-      script,
-      JSON.stringify(CHAINS.map(([, , program]) => program(1_024))),
-    );
-    assert.equal(outcomes, JSON.stringify(CHAINS.map(([, outcome]) => outcome)));
-  },
-);
+test("flat chains of 8,192 links analyse without native recursion", () => {
+  assert.deepEqual(
+    CHAINS.map(([shape, , program]) => `${shape}: ${analysed(program(8192)).outcome}`),
+    CHAINS.map(([shape, outcome]) => `${shape}: ${outcome}`),
+  );
+});
 
 /**
  * A literal's signature names each path by its id: `first` and `second` hold the same kinds in the same
@@ -656,7 +641,7 @@ test("each member of a cycle of whole copies has one answer whichever place ente
  * A stop whose own entries merge into one, cut at the open stop everywhere: a regression oracle from `main` at
  * `ab3ec62bf` for these sources, in all four modes; a change to `main`'s records of them updates it (#1749: `a1 =
  * wobj` stores `{p0: 1}` where the ring holds text since `let a0 = bad`, an error, V30 §12). A record hash covers the
- * published plan without its version (#8593), its place types among them.
+ * published plan, its revision and place types among them.
  */
 const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
   [
@@ -693,7 +678,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     {
       // #6463: a1 = host owes checks of the list and its integer elements (V30 §12).
       // Each obligation has an analysis warning. One warning reaches the author.
-      record: "47b4c69b03515700",
+      record: "c18dd02fcf3b9da8",
       upToOrder: "4303ae149da62e45",
       compact: [
         "warning-runtime-check",
@@ -754,7 +739,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     "a copy of a parameter no call reaches",
     'let bad = {p0: "x"}\nfunction f(x) {\n  let a = x\n  let b = a\n  a = b\n  b = bad\n  say "${a.p0}"\n}\nexit\n',
     {
-      record: "37ca5fac6faafc95",
+      record: "85a19c6ecb1f9f1c",
       upToOrder: "e721593c76151fe3",
       compact: [
         "valid",

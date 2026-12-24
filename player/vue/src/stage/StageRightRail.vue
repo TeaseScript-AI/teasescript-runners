@@ -77,6 +77,7 @@ useResizeObserver(
       ref="pane"
       class="stage-right-rail-controls"
       viewport-class="overscroll-y-contain"
+      stop-only-while-scrolling
       :viewport-attrs="{ role: 'group', 'aria-label': 'Background controls and status' }"
     >
       <div

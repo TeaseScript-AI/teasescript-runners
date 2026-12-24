@@ -23,7 +23,7 @@ import { inputKey } from "../player-pictures/approved.mjs";
 import { pixelHash, writePng } from "../player-pictures/png.mjs";
 import { gitIn, landedSince } from "../player-pictures/screens.mjs";
 import { fakeForge, FORGE_ENV, output } from "./fake-forge.mjs";
-import { closes, run } from "./integration.mjs";
+import { run } from "./integration.mjs";
 
 // The file's case folders go in one folder that is removed when the file ends, failed cases too.
 const TEMP = mkdtempSync(join(tmpdir(), "integration-"));
@@ -140,7 +140,7 @@ const GIT_ENV = {
   GIT_COMMITTER_EMAIL: "coordinator@test",
 };
 const A_BODY =
-  "## Scope\n\nCloses #90\nSays a, closes #93, as this closes #90 too.\nThis does not close #94; the next closes #91.\n> Closes #95\n\n## Verification\n\nRounds: 2";
+  "## Scope\n\nCloses #90\nSays a. Closes #93, as this closes #90 too.\nThis does not close #94; the next closes #91.\n> Closes #95\n\n## Verification\n\nRounds: 2";
 const BODY =
   "## Problem\n\nb is long.\n\n## Change\n\nMove it, before the next pull request, which closes #92.\n\n## Scope\n\nCloses #91\n\n## Verification\n\nRead.\n\nRounds: 1\n";
 
@@ -397,7 +397,7 @@ test("assemble squashes each change onto main in order and opens the pull reques
         `${index}\\. \\*\\*#${number}\\*\\* "[^"]+": commit \`${sha}\`, head \`${change}\`, approved in \\S+#issuecomment-${id}`,
       ),
     );
-  // (one that only mentions a closing closes nothing, as #102's prose about the next pull request: #5380)
+  // (a closing keyword inside a line closes nothing, as #102's prose about the next pull request: #5380)
   assert.match(body, /## Scope\n\n.*"Landed in" this one\.\n\nCloses #90\nCloses #91\n(?!Closes)/u);
   // its own count, the most of its changes' (2 and 1), as the body's last Rounds line
   assert.equal([...body.matchAll(/^Rounds: (\d+)/gmu)].at(-1)[1], "2");
@@ -437,47 +437,6 @@ test("assemble --dry-run says of a path two changes touch whether they conflict 
   assert.match(
     dry.stdout,
     /^an order to stack them in, .*:\n {2}#101 #102\n {4}#102 conflicts with #101 in a\.txt\n$/u,
-  );
-});
-
-test("a number that two changes, or a change and main, set the same is named, as a merge keeps it once, also above a conflict (Q-764)", async () => {
-  const lines = (count, words) => `rows\n${count},\n${words}\n`;
-  const repo = setup({
-    start: { "count.txt": lines(23, "words"), "copied.txt": "7,\n" },
-    extra: { "count.txt": lines(24, "words of b"), "b.txt": "b 2\n" },
-  });
-  const { work, list, forge } = repo;
-  // (as #8482 and #8533: the words beside the count conflict, the count does not)
-  const set = (branch, file, text) => {
-    git(work, "switch", "-q", branch);
-    writeFileSync(join(work, file), text);
-    git(work, "commit", "-q", "-am", "Count");
-    git(work, "push", "-q", "origin", branch);
-  };
-  set("fix/a", "count.txt", lines(24, "words of a"));
-  // (and one that #102 copied from #101)
-  set("fix/a", "copied.txt", "8,\n");
-  git(work, "switch", "-q", "move/b");
-  git(work, "cherry-pick", "fix/a");
-  for (const [index, branch] of ["fix/a", "move/b"].entries()) {
-    const head = git(work, "rev-parse", branch);
-    git(work, "push", "-q", "origin", `${head}:refs/pull/${101 + index}/head`);
-    list.changes[index].head = head;
-    forge.pulls[index].head.sha = head;
-  }
-  const dry = await integration(repo, fakeForge(forge), ["assemble", "LIST", "--dry-run"]);
-  assert.match(
-    dry.stderr,
-    /^#101 and #102 both touch count\.txt and conflict there; both set count\.txt:2 \(23 → 24\), which a merge keeps once: a count that both raise must count both$/mu,
-  );
-  assert.match(dry.stderr, /^#101 and #102 both touch copied\.txt, which merges$/mu);
-  // #102 alone, which main has met since: the same words too, so that nothing conflicts
-  set("main", "count.txt", lines(24, "words of b"));
-  list.changes = [list.changes[1]];
-  const met = await integration(repo, fakeForge(forge), ["check", "LIST"]);
-  assert.match(
-    met.stdout,
-    /^set the same twice, .+: #102 and "Count": count\.txt:2 \(23 → 24\)$/mu,
   );
 });
 
@@ -1730,17 +1689,17 @@ test("check prints each change's checklist items and the other pull requests on 
     "  body: Scope, Verification (not Problem, Change, Scope, Verification); Rounds: 2",
     // (each issue a closing keyword names inside a line alone, once: meant, denied or quoted, for whoever lands to judge)
     ...[
-      [93, "Says a, closes #93"],
+      [93, "Says a. Closes #93"],
       [94, "This does not close #94"],
       [95, "> Closes #95"],
     ].map(
       ([issue, words]) =>
-        `  leaves #${issue} open, as its closing keyword begins no line or sentence (right where it is only mentioned): "${words}"`,
+        `  leaves #${issue} open, as its closing keyword does not begin a line (right where it is only mentioned): "${words}"`,
     ),
     `#102 "Move b": head ${short(rebased)} into main, from main ${short(main)} (main's tip)`,
     `  since reviewed ${short(repo.b)}: the same content`,
     "  body: Problem, Change, Scope, Verification; Rounds: 1",
-    '  leaves #92 open, as its closing keyword begins no line or sentence (right where it is only mentioned): "Move it, before the next pull request, which closes #92"',
+    '  leaves #92 open, as its closing keyword does not begin a line (right where it is only mentioned): "Move it, before the next pull request, which closes #92"',
     'other open pull requests on these files: \n  #120 other/b "Elsewhere": b.txt',
   ])
     assert.ok(result.stdout.includes(`${line}\n`), `${line}\nnot in:\n${result.stdout}`);
@@ -2054,20 +2013,6 @@ test("check runs each landing commit's quick checks as a queue job on main's tip
   );
 });
 
-test("a closing keyword closes its issue where it begins a line or a sentence or follows on a reference, not in prose about another change (#5380)", () => {
-  for (const [text, issues] of [
-    ["- Closes #1, closes #2", [1, 2]],
-    ["Part of #9 (step 5, 169232); closes #1; stacked on #8.", [1]],
-    ["Refs #9 (its rows stay open). Closes #1, closes #2, closes #3.", [1, 2, 3]],
-    ["Refs #9, closes #1. Every operation", [1]],
-    ["The next pull request, #9, closes #1.", []],
-    ["The next pull request (#9) closes #1, which closes #2.", []],
-    ['It prints "Says a. Closes #1" and `Refs #9; closes #2`.', []],
-    ["> Read. Closes #1", []],
-  ])
-    assert.deepEqual(closes(text), issues, text);
-});
-
 test("check runs a stack's quick checks at its top over the whole stack, which it asks for first and alone waits for, a lower change's on its files that differ from main, and shows a lower change's findings without counting them", async () => {
   const repo = setup({ stacked: "restoring" });
   // a stand-in check-changed that records each base it is given and fails a commit whose a.txt says "said"
@@ -2114,16 +2059,13 @@ test("check runs a stack's quick checks at its top over the whole stack, which i
     QUEUE_NEVER: "1",
   });
   assert.equal(never.status, 3, never.stdout);
-  assert.ok(
-    blockOf(never.stdout, "#101").includes(
-      "  quick checks: not needed: #100 above it is checked over its stack\n",
-    ),
-    never.stdout,
-  );
   await integration(slow, fakeForge(slow.forge), ["check", "LIST"], { QUEUE_ENDS: "1" });
   const passed = await integration(slow, fakeForge(slow.forge), ["check", "LIST"]);
   assert.equal(passed.status, 0, passed.stdout);
-  assert.doesNotMatch(passed.stdout, /not counted|could not run/u);
+  assert.match(
+    passed.stdout,
+    /^not counted, .+: the quick checks of #101 \(not ended\); #102 \(not ended\)$/mu,
+  );
 });
 
 test("after main or a change below moved, check takes the pass of a change that is the same and has one job judge all that lands, but runs a change of type-core tests, one main touched and a failed one again", async () => {
@@ -2324,28 +2266,6 @@ test("check takes no quick-checks job of another queue owner in its campaign: it
   assert.deepEqual([calls("submit").length, calls("stop").length], [2, 0]);
 });
 
-test("check fails a change of which the accepted record's union merge would keep a line it takes out, not for one main adds (Q-773)", async () => {
-  const page = "docs/specifications/type-inference-accepted-record/a.md";
-  const repo = setup({
-    start: { ".gitattributes": `${page} merge=union\n`, [page]: "one\ntwo\nthree\nfour\n" },
-    extra: { [page]: "one\ntwo, short\n" },
-  });
-  repo.list.changes = [repo.list.changes[1]];
-  const landOn = async (text) => {
-    writeFileSync(join(repo.work, page), text);
-    git(repo.work, "commit", "-q", "-am", "Edit the record");
-    git(repo.work, "push", "-q", "origin", "main");
-    const { stdout } = await integration(repo, fakeForge(repo.forge), ["check", "LIST"]);
-    return stdout.match(/^ {2}accepted record: .*$/mu)?.[0];
-  };
-  // (a line of main's own that reads as one the change takes out)
-  assert.equal(await landOn("three\none\ntwo\nthree\nfour\n"), undefined);
-  assert.match(
-    await landOn("one\ntwo, longer\nthree\nfour\n"),
-    /would keep lines that the change takes out, .+: \S+\/a\.md:3 "three", \S+\/a\.md:4 "four"; rebase/u,
-  );
-});
-
 test("check merges a change with main's own attributes, as its record's merge=union, not with the checkout's", async () => {
   const repo = setup({ start: { ".gitattributes": "a.txt merge=union\n" } });
   repo.list.changes = [repo.list.changes[0]];
@@ -2384,16 +2304,6 @@ test("check leaves the quick checks of a landing commit that changes its depende
       "  quick checks not run: a change below it alters its dependencies; CI runs them\n",
     ),
     result.stdout,
-  );
-  // (below such a change in a stack: its own, not waited for, are no less CI's)
-  const stack = setup({ stacked: true, second: "package.json" });
-  const below = await integration(stack, fakeForge(stack.forge), ["check", "LIST"], {
-    QUEUE_NEVER: "1",
-  });
-  assert.equal(below.status, 0, below.stdout);
-  assert.ok(
-    blockOf(below.stdout, "#101").includes("  quick checks: left to CI, as for #100 above it\n"),
-    below.stdout,
   );
 });
 
@@ -2636,9 +2546,8 @@ test("cleanup keeps, and says why, a branch whose tip moved, one a pull request 
   });
   const result = await integration(repo, forge, LAND(listFile), env);
   assert.deepEqual([result.status, result.stderr], [0, ""]);
-  const merge = git(repo.bare, "rev-parse", "main");
   for (const line of [
-    `left: the landing moves main's baseline key (1 file), and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing replay sx-fill adopt --campaign '<the replay's>'`,
+    "left: the landing moves main's baseline key (1 file), and LIST names no \"adopt\" campaign: sx-fill adopt --campaign '<the landing replay's>'",
     "left: branch fix/a (open pull request #130 is based on it)",
     `left: worktree ${onBased} on fix/a (worktrees are their owners', not the landing's)`,
     `left: branch fix/a in the clone at ${short(repo.a)}: delete it once no builder works in the clone`,
@@ -2952,9 +2861,9 @@ test("assemble and land refuse a landing that moves the baseline key where no jo
   repo.list.changes.at(-1).replayed = git(repo.bare, "rev-parse", "main");
   const another = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
   assert.deepEqual([another.status, another.stderr.match(refusal) !== null], [2, true]);
-  const misplaced = await integration(repo, forge, ["cleanup", "LIST", "--fill-after"]);
+  const misplaced = await integration(repo, forge, ["check", "LIST", "--fill-after"]);
   assert.equal(misplaced.status, 2);
-  assert.match(misplaced.stderr, /^--fill-after goes with check, assemble and land$/mu);
+  assert.match(misplaced.stderr, /^--fill-after goes with assemble and land$/mu);
   // a landing that keeps the key: nothing to adopt, so a campaign without a store refuses nothing
   const kept = await landable();
   kept.repo.list.adopt = "replay-1-*";

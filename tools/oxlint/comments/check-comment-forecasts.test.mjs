@@ -408,7 +408,7 @@ test("two entries of one number that a union merge joins, under two headings or 
       readFileSync(new URL("../../../.gitattributes", import.meta.url)),
     );
     const entry = (name) =>
-      `\n### r4-7\n\n**${name}.**\n\n**Rule.** ${name}'s rule.\n\n**Reason.** ${name}'s reason.\n\n**Source.** ${name}'s source.\n\n**Bounded by:** ${name}'s bound.\n`;
+      `\n### r4-7\n\n**${name}.**\n\n**Rule.** ${name}'s rule.\n\n**Reason.** ${name}'s reason.\n\n**Source.** ${name}'s source.\n`;
     const page = join(root, record, "c.md");
     writeFileSync(page, "### r4-6\n\n**Rule.** Six's rule.\n\n```\n**Rule.** in code\n```\n");
     writeFileSync(join(root, record, "b.md"), "### r4-8\n\n```\n### r4-8\n```\n");
@@ -441,11 +441,6 @@ test("two entries of one number that a union merge joins, under two headings or 
           lineOf(`**${part}.** One's ${part.toLowerCase()}.`),
           `r4-7 holds a second line that begins **${part}.**`,
         ]),
-        [
-          `${record}/c.md`,
-          lineOf("**Bounded by:** One's bound."),
-          "r4-7 holds a second line that begins **Bounded by",
-        ],
         [`${record}/c.md`, lineOf("### r4-7"), "r4-7 heads a second entry of the accepted record"],
       ],
     );
@@ -530,11 +525,10 @@ test("the TABLE citation check reads every file Git lists, by its exact path, an
       "tools/repository-checks/markdown.mjs",
       readFileSync(new URL("../../repository-checks/markdown.mjs", import.meta.url)),
     );
-    for (const file of ["entries.mjs", "lines-back.mjs"])
-      write(
-        `tools/accepted-record/${file}`,
-        readFileSync(new URL(`../../accepted-record/${file}`, import.meta.url)),
-      );
+    write(
+      "tools/accepted-record/entries.mjs",
+      readFileSync(new URL("../../accepted-record/entries.mjs", import.meta.url)),
+    );
     write("tools/oxlint/comments/comment-forecasts-allowed.json", "[]\n");
     write("tools/oxlint/comments/comment-citations.json", "{}\n");
     // entries on every record page Git lists: the README, a nested page and another Markdown extension too

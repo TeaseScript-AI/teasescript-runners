@@ -202,7 +202,7 @@ function focusRandom(event: Event) {
           data-random-draw-location
         />
       </DialogHeader>
-      <CodeWindow class="draw-body" label="Random draw">
+      <CodeWindow class="draw-body">
         <div v-if="code" ref="source" class="grid min-w-0 gap-1" data-random-draw-source>
           <CodeBlock
             v-model:rows="sourceRows"

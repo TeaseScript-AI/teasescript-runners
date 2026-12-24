@@ -319,7 +319,6 @@ export const UNSELECTED_READERS = {
     "the refusals a listed body's child processes write to a temporary file under TEASESCRIPT_LISTED=refusals",
   "tests/helpers/frozen-files.ts": "the frozen files under tests/ its callers name",
   "tests/helpers/bridge/frozen-record.ts": "the frozen records under tests/ its callers name",
-  "tests/bridge/frozen-record.test.ts": "what it writes in a temporary folder",
   "tests/families-runner/families-base-record.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-differential.test.ts": "what it writes in a temporary tree",
   "tests/families-runner/families-stored-lines.test.ts": "what it writes in a temporary tree",
@@ -417,21 +416,6 @@ export const COMPARING_TESTS = {
       "src/runtime/native/operations/speakers.ts",
     ],
   },
-  // (a raised snapshot number fails each until its stored plays are recorded again, as its failure says; the tests of
-  // the expected plays too, some 50 files that docs/runtime/FORMATS.md names as `recorded` and no list here does)
-  ...Object.fromEntries(
-    [
-      "runtime/chain/unadmitted.test.ts",
-      "type-core/candidate/type-core-candidate-direct.test.ts",
-      "type-core/region/region-family.test.ts",
-    ].map((file) => [
-      file,
-      {
-        what: "its stored plays, whose states hold the snapshot's number, against a run's",
-        reads: ["src/runtime/snapshot/snapshot-format.ts"],
-      },
-    ]),
-  ),
 };
 
 /** Every test this module selects by the paths it reads. */

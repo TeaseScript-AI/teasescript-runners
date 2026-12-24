@@ -338,7 +338,7 @@ watch(copyTooltipOpen, (open) => {
         @close-auto-focus="returnToTool"
       >
         <DialogTitle class="sr-only">{{ label }}</DialogTitle>
-        <CodeWindow :label="label">
+        <CodeWindow>
           <CodeBlock
             v-model:wrap="wrap"
             :lines="lines"
