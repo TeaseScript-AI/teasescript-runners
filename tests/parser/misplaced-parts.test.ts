@@ -120,9 +120,12 @@ test("a form that may mean something else keeps the general answer", () => {
     ['timer async 5 s { say "x" } hidden', "1:29"],
     ["timer(duration: 5 s) async", "1:22"],
     ["let all = [timer async 5 s] hidden", "1:29"],
+    ["let ratio = 4:3", "1:14"],
     ["let left = card.timer s:30", "1:24"],
     ["wait 5:", "1:7"],
     ["goto room.name", "1:10"],
+    ["goto my hall.tease", "1:9"],
+    ["label room:", "1:11"],
     ['say instant "Hello"', "1:13"],
     ['say 3 "points"', "1:7"],
     ['let line = say "Hi" as vera', "1:21"],
@@ -131,7 +134,7 @@ test("a form that may mean something else keeps the general answer", () => {
     assert.equal(first?.[0], `TSP002 ${place}`, slip);
     assert.match(first[1], /^The statement is already complete before /, slip);
   }
-  for (const slip of ["let half = (50%)", "let y = o.chance(50%)"])
+  for (const slip of ["let half = (50%)", "let y = o.chance(50%)", "let y = chance(2 * 5%)"])
     assert.equal(
       errors(slip)[0]?.[1],
       "Expected an expression after the arithmetic operator.",

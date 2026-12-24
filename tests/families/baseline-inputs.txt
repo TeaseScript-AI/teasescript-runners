@@ -81,7 +81,6 @@ src/parser/diagnostic-log.ts
 src/parser/finite-literals.ts
 src/parser/literals.ts
 src/parser/media.ts
-src/parser/misspelt-words.ts
 src/parser/name-and-value.ts
 src/parser/say.ts
 src/parser/statement-end.ts
