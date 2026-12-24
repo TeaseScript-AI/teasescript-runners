@@ -127,8 +127,7 @@ Standard keyboard behavior is:
   no key scrolls the conversation. Home and End go to the first and the latest message, also with Shift or Ctrl. With
   Alt or Meta, as with every other of these keys and a modifier, the conversation leaves the key to its target or the
   browser, Shift+Space on the conversation excepted. The other keys scroll by the browser's smooth scrolling, which finishes at once when the conversation or
-  the layout changes during it; with a reduced-motion preference they move the conversation at once. Taps and touch
-  scrolling behave as before;
+  the layout changes during it. Taps and touch scrolling behave as before;
 - a future user preference may invert or otherwise refine that choice;
 - whitespace-only ordinary submissions are rejected;
 - the maintained default hint is `Type your response…` when an interaction does not provide its own hint. An explicit

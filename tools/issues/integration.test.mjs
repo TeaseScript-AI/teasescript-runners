@@ -1396,56 +1396,47 @@ function taken(repo, outcome) {
   return folder;
 }
 
-test("check asks the queue once for the pictures of what lands, again where a state was not pictured, and waits for them beside its quick checks, naming the job, before it judges them (#7677); a job not ended by then is refused", async () => {
-  const screen = await screened({ before: 10 });
-  const { repo, forge, listFile } = screen;
-  rmSync(join(repo.root, "screens"), { recursive: true });
-  const check = (env) => integration(repo, forge, ["check", listFile], { ...screen.env, ...env });
-  const waiting = await check({ QUEUE_NEVER: "1" });
-  const [, first] =
-    /refused: what lands: its pictures, queue job (fake\d+), have not ended: check again once they have/u.exec(
-      waiting.stdout,
-    ) ?? [];
-  assert.ok(first, waiting.stdout);
-  assert.equal(waiting.status, 3);
-  assert.match(
-    waiting.stderr,
-    new RegExp(
-      `^check waits at most 15 min for its queue jobs: .+, ${first} \\(pictures\\)$`,
-      "mu",
-    ),
-  );
-  const failed = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "failed") });
-  const [, second] =
-    new RegExp(
-      `queue job ${first} did not picture start-page-360x667; queue job (fake\\d+) takes them; check again once`,
-      "u",
-    ).exec(failed.stdout) ?? [];
-  assert.ok(second, failed.stdout);
-  assert.equal(failed.status, 3);
-  // the newest job decides, whichever order the queue lists them in (#7589): the second job is put back to running
-  // before each order
-  const state = join(`${placesOf(repo).SX_JOB}.jobs`, second, "state.json");
-  const running = readFileSync(state, "utf8");
-  for (const order of [{ QUEUE_OLDEST_FIRST: "1" }, {}]) {
-    writeFileSync(state, running);
-    rmSync(join(repo.root, "screens"), { recursive: true, force: true });
-    const judged = await check({
-      ...order,
-      QUEUE_ENDS: "1",
-      QUEUE_PICTURES: taken(repo, "pictured"),
-    });
+// the newest job decides, whichever order the queue lists them in (#7589)
+for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
+  test(`check asks the queue once for the pictures of what lands, again where a state was not pictured, and waits for them beside its quick checks, naming the job, before it judges them (#7677); a job not ended by then is refused${order.QUEUE_OLDEST_FIRST ? " (the queue lists oldest first)" : ""}`, async () => {
+    const screen = await screened({ before: 10 });
+    const { repo, forge, listFile } = screen;
+    rmSync(join(repo.root, "screens"), { recursive: true });
+    const check = (env) =>
+      integration(repo, forge, ["check", listFile], { ...screen.env, ...order, ...env });
+    const waiting = await check({ QUEUE_NEVER: "1" });
+    const [, first] =
+      /refused: what lands: its pictures, queue job (fake\d+), have not ended: check again once they have/u.exec(
+        waiting.stdout,
+      ) ?? [];
+    assert.ok(first, waiting.stdout);
+    assert.equal(waiting.status, 3);
+    assert.match(
+      waiting.stderr,
+      new RegExp(
+        `^check waits at most 15 min for its queue jobs: .+, ${first} \\(pictures\\)$`,
+        "mu",
+      ),
+    );
+    const failed = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "failed") });
+    const [, second] =
+      new RegExp(
+        `queue job ${first} did not picture start-page-360x667; queue job (fake\\d+) takes them; check again once`,
+        "u",
+      ).exec(failed.stdout) ?? [];
+    assert.ok(second, failed.stdout);
+    assert.equal(failed.status, 3);
+    const judged = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "pictured") });
     assert.match(
       judged.stdout,
       new RegExp(`^screens of what lands: pictured by queue job ${second}, `, "mu"),
     );
     assert.doesNotMatch(judged.stdout, /refused: what lands/u);
-  }
-  const submits = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
-    .split("\n")
-    .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
-  assert.equal(submits.length, 2);
-});
+    const submits = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
+      .split("\n")
+      .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
+    assert.equal(submits.length, 2);
+  });
 
 test("check judges the newest whole set of pictures where a newer job of the same inputs pictured fewer (a timeout), and asks the queue for none (#7589)", async () => {
   const { repo, forge, env, listFile } = await screened({ before: 10 });
