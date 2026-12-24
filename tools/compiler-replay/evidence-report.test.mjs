@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
-import { readingRecord } from "./base-records.mjs";
 import { loadInputs, packageLabels } from "./evidence-inputs.mjs";
 import {
   FIXED_LIMIT,
@@ -1623,17 +1622,12 @@ test("evidence-report: only the jobs the manifest submitted are read, each on it
   ]);
   foreign[`p-set/${other}/meta.json`] = [meta("set", "set-0of1", other)];
   foreign[`p-set/${other}/out/plans.jsonl`] = [apart];
-  // (a second job under the name of one that ran out: never read, and the run not whole)
+  // (a job of another submission, or a second attempt, under the same name: never read, and the run not whole)
   const beside = reportOf({ ...run, ...foreign });
   assert.equal(beside.status, 3);
   assert.deepEqual(
     [beside.notRun, beside.parts.set.differences],
-    [
-      [
-        `p-set: ${other} is no job this manifest submitted, nor in place of one: set-0of1 (${SMALL.set}) ran out, and a job that ran out is never replaced`,
-      ],
-      [],
-    ],
+    [[`p-set: ${other} is no job this manifest submitted`], []],
   );
   // (a job of another submission in the checks' campaign leaves the set as it is)
   const checks = `p-checks/${SMALL.checks}`;
@@ -1815,195 +1809,5 @@ test("evidence-report: only the jobs the manifest submitted are read, each on it
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("evidence-report: a job stopped or lost before it ran out is replaced by the one that ran out and was asked the same; one asked anything else, or beside a job that ran out, leaves the evidence not whole (#7821)", () => {
-  const compared = (runner, rest, file) =>
-    `node "$SX_TREE_head/tests/families/${runner}.mjs" "$SX_TREE_base" "$SX_TREE_head" ${rest} --out "$SX_OUT/${file}.jsonl" > "$SX_OUT/${file}.log"`;
-  const scripts = {
-    plan: `node "$SX_TREE_head/tests/families/plan.mjs" "$SX_OUT" --set 1`,
-    set: compared("plans", "corpus --shard 0/1 --timeout 900 --memory 2048", "plans"),
-    owed: `node "$SX_TREE_head/tests/families/plans.mjs" corpus --shard 0/1 --owed`,
-    packages: compared(
-      "packages",
-      "--root '/k' --shard 0/1 --timeout 3600 --memory 6500",
-      "packages",
-    ),
-    checks: `node tools/check-changed.mjs --base ${BASE}; node tools/test-output-filter.mjs 'dist/a.test.js'`,
-  };
-  const [again, second] = ["9".repeat(14), "8".repeat(14)];
-  const kept = (fields = {}, jobFields = () => ({})) => {
-    const [m] = smallRun()["manifest.json"];
-    const jobs = m.jobs.map((j) => ({
-      ...j,
-      script: scripts[j.part],
-      node: "26",
-      ...jobFields(j),
-    }));
-    return { ...m, ...fields, jobs };
-  };
-  /** The small run whose job of `part` was submitted again under each id of `by`, `fields` over that one's record. */
-  const run = (part, by, { first = null, manifest: m = kept(), files = smallRun() } = {}) => {
-    const at = `p-${part}/${SMALL[part]}/`;
-    const own = Object.entries(files).filter(([file]) => file.startsWith(at));
-    const out = { ...files, "manifest.json": [m] };
-    const [record] = files[`${at}meta.json`];
-    for (const [file] of own) if (first === null) delete out[file];
-    if (first !== null) out[`${at}meta.json`] = [{ ...record, ...first }];
-    for (const [id, fields] of Object.entries(by)) {
-      for (const [file, rows] of own) out[file.replace(SMALL[part], id)] = rows;
-      out[`p-${part}/${id}/meta.json`] = [
-        {
-          ...record,
-          id,
-          command: ["bash", "-c", scripts[part]],
-          inputs: part === "set" ? { "plan/out/plan.json": K } : {},
-          in_result: part === "set" ? { plan: SMALL.plan } : {},
-          node: "26",
-          patch_from_commit: null,
-          worktree_onto: null,
-          merged_with: {},
-          merged: null,
-          ...fields,
-        },
-      ];
-    }
-    return reportOf(out);
-  };
-  const whole = reportOf(smallRun());
-  const stopped = { exit: null, outcome: "cancelled" };
-  const script = (part, from, to) => {
-    assert.ok(scripts[part].includes(from), `${part}: ${from}`);
-    return { command: ["bash", "-c", scripts[part].replace(from, to)] };
-  };
-  for (const part of Object.keys(SMALL)) {
-    const { name } = kept().jobs.find((j) => j.part === part);
-    for (const [first, why] of [
-      [null, "not received"],
-      [stopped, "did not run out (cancelled)"],
-    ]) {
-      // (an attempt that was itself stopped is no second job in its place)
-      const r = run(part, { [second]: stopped, [again]: {} }, { first });
-      assert.deepEqual([r.status, r.verdict, r.notRun, r.again], [0, whole.verdict, [], []], part);
-      const line = `replaced: ${name}: ${again}, the same job submitted again, for ${SMALL[part]}, ${why}`;
-      assert.ok(reportLines(r).includes(line), reportLines(r).join("\n"));
-      // (the scripts hold the packages' folders, and stay in the manifest)
-      assert.ok(!JSON.stringify(r).includes("SX_"), part);
-    }
-    // (without one, the report says how to get it, and only where its manifest could hold it to the first)
-    const lost = run(part, {});
-    assert.deepEqual([lost.status, lost.again], [3, [SMALL[part]]]);
-    assert.ok(reportLines(lost).some((line) => line.includes(`sx-job again ${SMALL[part]};`)));
-    assert.deepEqual(run(part, {}, { manifest: smallRun()["manifest.json"][0] }).again, []);
-  }
-  // (what the replacement found is the run's: a difference in it is one of the run)
-  const apart = [setMode("forward", compile(), compile({ plan: "q" })), ...each().slice(1)];
-  const differing = smallRun({ setRecord: setRecord("s0", apart) });
-  assert.equal(run("set", { [again]: {} }, { files: differing }).status, 1);
-  // (the one difference allowed: the base read from an earlier run, never in a run asked with --two-trees)
-  const plan = (part) => (part === "set" ? { plan: SMALL.plan } : {});
-  const reading = (part) => ({
-    command: ["bash", "-c", readingRecord(scripts[part])],
-    inputs: { "record/out/f.jsonl": K, ...(part === "set" ? { "plan/out/plan.json": K } : {}) },
-    in_result: { record: second, ...plan(part) },
-  });
-  for (const part of ["set", "packages"])
-    assert.equal(run(part, { [again]: reading(part) }).status, 0, part);
-
-  const command = "its command is not the one evidence queued";
-  const inputs = "it was not given the inputs evidence gave";
-  const cases = [
-    // (the four of #7821: other limits, another test list, the head's tree twice, a set shard's limits)
-    ["packages", script("packages", "--timeout 3600", "--timeout 60"), command],
-    ["packages", script("packages", "--memory 6500", "--memory 65000"), command],
-    ["checks", script("checks", "dist/a.test.js", "dist/b.test.js"), command],
-    ["packages", script("packages", '"$SX_TREE_base"', '"$SX_TREE_head"'), command],
-    ["set", script("set", '"$SX_TREE_base"', '"$SX_TREE_head"'), command],
-    ["set", script("set", "--memory 2048", "--memory 512"), command],
-    ["set", script("set", "--timeout 900", "--timeout 9"), command],
-    // (a command that is no script, or a base read from any other place)
-    ["set", { command: ["node", "-e", scripts.set] }, command],
-    ["set", { command: undefined }, command],
-    ["set", script("set", " --out ", ' --base-record "$SX_TREE_head/plans.jsonl" --out '), command],
-    // (a patch, another input, a changed checkout, another Node, other trees)
-    ["checks", { inputs: { "patch.diff": K } }, inputs],
-    ["checks", { in_result: { tree: second } }, inputs],
-    ["set", { in_result: {}, inputs: {} }, inputs],
-    ...["plan", "owed", "packages", "checks"].map((p) => [
-      p,
-      { in_result: { plan: second } },
-      inputs,
-    ]),
-    // (a record beside a script that reads none, and a script that reads one without it)
-    ["set", { in_result: { record: second, ...plan("set") } }, inputs],
-    ["packages", { ...reading("packages"), in_result: {}, inputs: {} }, inputs],
-    ["checks", { in_result: undefined }, "its record names no inputs"],
-    ["checks", { inputs: undefined }, "its record names no inputs"],
-    ["checks", { patch_from_commit: { "": HEAD } }, "its checkout was changed"],
-    ["checks", { worktree_onto: { "": { head: HEAD } } }, "its checkout was changed"],
-    ["checks", { merged_with: { "": { sha: BASE } } }, "its checkout was changed"],
-    ["checks", { merged: { "": BASE } }, "its checkout was changed"],
-    ...["patch_from_commit", "worktree_onto", "merged_with", "merged"].map((field) => [
-      "checks",
-      { [field]: undefined },
-      "its checkout was changed",
-    ]),
-    ["set", { node: "24" }, "it ran under Node 24, not 26"],
-    ["packages", { node: undefined }, "it ran under Node undefined, not 26"],
-    ["set", { commits: { base: HEAD, head: HEAD } }, "ran on other trees than the manifest's"],
-    ["set", { name: "set-1of2" }, "its name is no job's"],
-    ["set", { id: second }, "its record names another job"],
-  ];
-  const refused = (r, why) => {
-    assert.equal(r.status, 3, why);
-    assert.ok(
-      r.notRun.some((reason) => reason.includes(why)),
-      `${why}: ${r.notRun.join("; ")}`,
-    );
-    assert.ok(!JSON.stringify(r).includes("SX_"), why);
-  };
-  for (const [part, fields, why] of cases) refused(run(part, { [again]: fields }), why);
-  const twoTrees = kept({ twoTrees: true });
-  for (const part of ["set", "packages"]) {
-    refused(run(part, { [again]: reading(part) }, { manifest: twoTrees }), command);
-    const unread = { in_result: { record: second, ...plan(part) } };
-    refused(run(part, { [again]: unread }, { manifest: twoTrees }), inputs);
-    assert.equal(run(part, { [again]: {} }, { manifest: twoTrees }).status, 0, part);
-  }
-  refused(run("set", { [again]: {}, [second]: {} }), "2 jobs ran out in its place");
-  // (a base of another Node than the head's: the checks run under the head's, the jobs on both trees under the base's)
-  for (const [trees, checks] of [
-    ["24", "26"],
-    ["26", "24"],
-  ]) {
-    const manifest = kept({}, ({ part }) => ({ node: part === "checks" ? checks : trees }));
-    for (const [part, own, other] of [
-      ["checks", checks, trees],
-      ["set", trees, checks],
-    ]) {
-      assert.equal(run(part, { [again]: { node: own } }, { manifest }).status, 0, part);
-      refused(
-        run(part, { [again]: { node: other } }, { manifest }),
-        `it ran under Node ${other}, not ${own}`,
-      );
-    }
-  }
-  // (one asked something else beside the one that would stand, though it did not run out)
-  const other = { ...script("set", "--memory 2048", "--memory 512"), ...stopped };
-  refused(run("set", { [again]: {}, [second]: other }), command);
-  for (const first of [{}, { exit: 1, outcome: "exit 1" }])
-    refused(run("set", { [again]: {} }, { first }), "a job that ran out is never replaced");
-  const older = { manifest: smallRun()["manifest.json"][0] };
-  refused(run("set", { [again]: {} }, older), "before it kept each job's command and Node");
-  // (a manifest that keeps one of the two alone, beside a record without it too: nothing to hold it to, never alike)
-  for (const field of ["script", "node"]) {
-    const manifest = kept({}, () => ({ [field]: undefined }));
-    const without = field === "node" ? { node: undefined } : { command: undefined };
-    refused(
-      run("set", { [again]: without }, { manifest }),
-      "before it kept each job's command and Node",
-    );
-    assert.deepEqual(run("set", {}, { manifest }).again, [], field);
   }
 });

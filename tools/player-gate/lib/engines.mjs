@@ -39,7 +39,7 @@ export function adb(serial, ...args) {
   return execFileSync("adb", ["-s", serial, ...args], { encoding: "utf8" });
 }
 
-/** The phone's battery level, temperature and power source, which each of its samples records. */
+/** The phone's battery level, temperature and power source, as the report states them beside phone numbers. */
 export function phoneBattery(serial) {
   const text = adb(serial, "shell", "dumpsys", "battery");
   const field = (name) => new RegExp(`^\\s*${name}: (.+)$`, "mu").exec(text)?.[1]?.trim() ?? null;

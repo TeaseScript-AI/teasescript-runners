@@ -47,12 +47,7 @@ test(
         written.stdout,
       );
       assert.ok(entries.some((entry) => entry.text === "  return total + values.length + 1;"));
-      const checked = move.command(
-        "--declare",
-        "declare.json",
-        "--renames",
-        move.renames(splitFamily),
-      );
+      const checked = move.run("--declare", "declare.json", "--renames", move.renames(splitFamily));
       assert.equal(checked.status, 0, checked.out);
     } finally {
       move.done();
@@ -105,7 +100,7 @@ test(
       );
       const entries = JSON.parse(readFileSync(join(move.root, "declare.json"), "utf8"));
       assert.deepEqual(entries.slice(0, 2), kept);
-      const checked = move.command("--declare", "declare.json");
+      const checked = move.run("--declare", "declare.json");
       assert.equal(checked.status, 0, checked.out);
     } finally {
       move.done();

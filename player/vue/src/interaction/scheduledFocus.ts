@@ -16,15 +16,3 @@ export function focusMark(): () => boolean {
     );
   };
 }
-
-/**
- * Marks the control that has the focus now. The returned check holds once that control left the page and took the focus
- * with it: not where the player left the focus on nothing or on selected text, nor where something else has it since.
- */
-export function releasedFocusMark(): () => boolean {
-  const from = document.activeElement;
-  return () =>
-    from !== null &&
-    !from.isConnected &&
-    (document.activeElement === null || document.activeElement === document.body);
-}

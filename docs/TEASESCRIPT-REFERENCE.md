@@ -1492,8 +1492,6 @@ players), #7578 (the profile's data, its changes and the player's history) ·
   waited; `openUrl` opens the page in a new tab, with a button when the browser needs a click; `exportText` offers the
   text to copy or download.
 - **Fails:** a URL that is not `http` or `https`.
-- [ADR 0034](decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl` from this entry when #8610 builds
-  it: a website is a [link in a message](#message-markup).
 - **Status:** Implemented; `notify "message"` (a system notification) is not built (#7579) ·
   [§31](specifications/accepted-syntaxes-v30.md#31-popups-and-system-notifications),
   [§33](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references)

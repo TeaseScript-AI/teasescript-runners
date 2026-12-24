@@ -1,8 +1,11 @@
-// One session of the hosted Playroom: a cold open to playable, the first save, the heap at Start
+// One session of the hosted Playroom, the headline cohort: a cold open to playable, the first save, the heap at Start
 // enabled, playable and the first save; then a reload and Continue to playable again (the repeat), up to `turns` turns
 // on the continued session and the heap after them and after a final forced collection. On the CDP engines a second
 // cold page then counts the bytes served (`coldBytes`), apart, since the account pauses each Worker at its start. Each
-// page starts cold: a fresh context on the desktop, the origin's data and the HTTP cache cleared on the Pixel.
+// page starts cold: a fresh context on the desktop, the origin's data and the HTTP cache cleared on the Pixel. The
+// headline session's numeric report fields and their domains are in `validate.mjs` (`NUMBERS.session`, `UNITS`). For
+// raw result fields see `lib/row-shapes.mjs`. `NUMBERS.sessionInstrumented` and `NUMBERS.aa` define the variant
+// reports.
 import { cdpReads, clearOrigin } from "../lib/cdp.mjs";
 import { cdpSession } from "../lib/engines.mjs";
 import { gateProbe, probeConfig } from "../lib/probe.mjs";
@@ -62,8 +65,7 @@ export async function session({
     const cdp = await cdpSession(opened, page);
     const url = `${origin}/player/?package=${encodeURIComponent(script)}`;
     if (opened.engine === "pixel") await clearOrigin(cdp, new URL(origin).origin);
-    // An unmodified build's pages: heap reads only, no pause; the instrumented variant's injection pauses the engine
-    // Worker.
+    // The headline pages: heap reads only, no pause; the instrumented cohort's injection pauses the engine Worker.
     reads = cdp === null ? null : await cdpReads(cdp, { inject: instrumented });
     const memory = [];
     const heap = async (at, of, gc = false) => {
@@ -165,7 +167,7 @@ export async function session({
             turn: entry.turn,
             kind: entry.kind,
             of: entry.of ?? null,
-            // What `turnTimes` derives the turn from: its send time, the state before it and how it ended.
+            // What the report derives the turn from again: its send time, the state before it and how it ended.
             sentAt: entry.sentAt,
             before: entry.before,
             end: entry.end,
@@ -178,7 +180,7 @@ export async function session({
       const repeatTimeOrigin = await page.evaluate(() => performance.timeOrigin);
       const repeatWorkerLog = reads === null ? null : await reads.workerLog();
       diagnostics = {
-        // The raw logs of the instrumented port, each page's (`requestsOf` reads the requests from one).
+        // The raw logs of the instrumented port, each page's, from which the report derives the requests again.
         bridgeLogs: { cold: coldLog, repeat: repeatLog },
         // The raw logs, with each page's clock origin: the Worker's times are epoch-based, the page's from its origin.
         workerLogs: reads === null ? null : { cold: coldWorkerLog, repeat: repeatWorkerLog },
