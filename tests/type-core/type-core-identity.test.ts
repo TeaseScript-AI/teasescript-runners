@@ -517,10 +517,6 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a `let`'s or a global's play (`ownHandlesRefused`)",
   ],
-  "core/check-result/per-call-stores.ts": [
-    2,
-    "values: a call's argument or a known store's value, on the source a whole-number literal it writes itself (`writtenInteger`)",
-  ],
   "core/check-result/reserved-cells.ts": [
     2,
     "values: a reserved cell's value, by its site and as the rule's key (`reservedCells`, #4551)",
@@ -538,8 +534,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a join's stored list, the call's argument, a seed's literal and its items, a joined item, an add's receiver (`#prove`, `seededKind`, `#uses`)",
   ],
   "core/check-result/slice-index.ts": [
-    8,
-    "places: a store's target chain (P1, a stored parameter's or global's root, `targetRoot`); the rest values: a method's callee read through parentheses, its receiver visited as without them, an operand's sites, a count's or an index's role, a node's site, a transferred value's site, a dict literal key's site, a `remove`'s key site",
+    9,
+    "places: a store's target chain (P1, a stored parameter's or global's root, `targetRoot`); the rest values: a method's callee read through parentheses, its receiver visited as without them, an operand's sites, a count's or an index's role, a node's site, a transferred value's site, a stored speaker field's speaker, a dict literal key's site, a `remove`'s key site",
   ],
   "core/check-result/start-values.ts": [
     2,
@@ -553,10 +549,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     4,
     "values: a load default's literal kind and literal parts, whether it reads a variable (`writtenDefaultPlan`), and a saved value's form (`savedForm`)",
   ],
-  "core/check-result/store-contracts.ts": [
-    8,
-    "values: literal data, a level's collections and objects, a value's provenance",
-  ],
+  "core/check-result/store-contracts.ts": [5, "values: literal data, a value's provenance"],
   "core/check-result/ways.ts": [
     9,
     "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts; `unwrapped` itself, each parenthesis charged",
@@ -602,8 +595,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a test's operands and their receiver chains, a plain test's names (`#plainlyRead`)",
   ],
   "core/invocations/arrivals.ts": [
-    2,
-    "values: a statement's expressions before a certain call or store, admitted as plain (`PLAIN`), and a left-out argument's default, admitted as a literal form (`INDEPENDENT`), each read for nothing else",
+    1,
+    "values: a statement's expressions before a certain call or store, admitted as plain (`PLAIN`), read for nothing else",
   ],
   "core/invocations/summary.ts": [1, "a value: whether a parameter's default is a literal"],
   "core/messages.ts": [1, "places: a changed value's receiver chain (`changedOf`, P1)"],
@@ -614,11 +607,6 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: what a message names and where, a changing call's callee (`changedBy`)",
   ],
   "core/messages/words.ts": [1, "a kind a message names"],
-  "core/moments/script.ts": [
-    4,
-    "values: a tested operand (`#test`), an index' literal position; on the source, the call that the view has parentheses for, and the argument it gives back (`#placeRelays`)",
-  ],
-  "core/moments/walk.ts": [1, "a kind: parentheses hand a condition's two outcomes on (`passes`)"],
   "core/named-forms.ts": [
     1,
     "a value, on the source: an `askForm`'s `fields:` through its parentheses (`namesSelectionField`)",
@@ -632,7 +620,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values on the files as written: a test's subject and its receiver chain to its root (`testMentions`); a grouping's kind, which tests nothing (`testedBy`)",
   ],
   "core/narrowing/narrowings.ts": [
-    19,
+    18,
     "places: a stable path's receiver chain as a store's root (`stablePath`, P1); the rest values: a test's subject (`testForm`, `define`), a `switch`'s subject once for its arms, a read's or a tested path, an index it reads, a condition's own parentheses, a case value (a range, also as its `if` test, `caseTestForms`); `peel` itself",
   ],
   "core/narrowing/proof-query.ts": [

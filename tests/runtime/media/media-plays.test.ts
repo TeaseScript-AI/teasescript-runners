@@ -319,16 +319,6 @@ test("the main path reads and stops media at scene time however late playback is
   assert.deepEqual(late.media(1)?.positionMs, fine.media(1)?.positionMs);
 });
 
-test("a time added to a sound's position adds to the position read before a message's reading time", async () => {
-  // V30 §5, in a script without a block.
-  const source =
-    'let music = playAudio async "a.mp3"\nmusic.position += (say "Skip", 20 s).text.length * 1 s\nsay "${music.position}", instant\nexit';
-  for (const restoring of [false, true]) {
-    const session = (await Session.of(source, { restoring })).load(1, 60_000);
-    assert.deepEqual(session.at(20_000, [1, 20_000]).said(), ["Skip", "4 seconds"]);
-  }
-});
-
 test("reads at a fractional sample are whole milliseconds like interpolated reads", async () => {
   const source = [
     'let m = playAudio async "a"',

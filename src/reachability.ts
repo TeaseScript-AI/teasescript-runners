@@ -34,13 +34,11 @@ export interface StatementFlow {
 /**
  * A `call` of a file, for the check of the running file (see {@link Reachability.runningFileDiagnostics}): how it names
  * its file, the files it may start by index or `null` for any file, and for one of them whether the call can start it:
- * `true` for certain, `false` when it cannot after all, or `null` where only the run decides. `written` says that the
- * source names the files, not a reference that a value holds, which may be the one file the project has references to.
+ * `true` for certain, `false` when it cannot after all, or `null` where only the run decides.
  */
 export interface FileCall {
   readonly form: FileCallTarget["form"];
   readonly files: readonly number[] | null;
-  readonly written: boolean;
   readonly starts: (file: number) => boolean | null;
   readonly span: SourceSpan;
 }
@@ -1008,31 +1006,6 @@ export class Reachability {
   }
 
   /**
-   * What a session, which starts at the top of `main.tease`, reaches: the instructions, then the hubs of `ways`. A
-   * statement that ADR 0021 rule 1.11 says cannot run leads nowhere, nor does an instruction of `stops`.
-   * {@link #reached} starts at every file's top.
-   */
-  #session(ways: ComputedWays, stops: Iterable<number> = []): readonly (true | null)[] {
-    const parked = new Set(stops);
-    for (const [statement, range] of this.trace.statements)
-      if (
-        range.start < range.end &&
-        this.ways.cannotRun(this.#flow.fileOf(range.start), statement.span)
-      )
-        parked.add(range.start);
-    return solveForward<true, string>(
-      {
-        nodeCount: this.plan.instructions.length + ways.hubs.length,
-        successors: (node) => (parked.has(node) ? [] : this.#computedSuccessors(ways, node)),
-        join: () => true,
-        equals: () => true,
-        transfer: () => true,
-      },
-      [[this.plan.files[0]!.startInstruction, true]],
-    );
-  }
-
-  /**
    * Where blocks stay (see {@link #staying}), which of them stay at each place (see {@link #blocksStayingAt}), and where
    * a block that may leave the code it interrupts may start, `interrupted`: where one that may start anywhere stays, and
    * where code may wait, a block that may start anywhere may return to, or a file is called, while one stays. Found once
@@ -1284,10 +1257,9 @@ export class Reachability {
   }
 
   /**
-   * long-comment -- invariant: where a call of a running file is certain, and where only the run decides
    * A `call` starts another file, so a call that can start the running file is an error (TSV072, V30 §29). A file's own
-   * code, its top level and the functions that not only blocks call, runs in that file, so a call there that can start
-   * the file is an error, also where nothing runs it. A global function runs in every
+   * code, its top level and its functions, runs in that file, so a call there that can start the file is an error, also
+   * where it cannot run itself, as a call of the file it stands in is an error anywhere. A global function runs in every
    * file whose code calls it where it can run, also through other global functions, but whether its call runs while
    * such a file runs depends on the run: on its tests and defaults, and on the blocks that may end a wait first. It is an
    * error only where a file's own code that can run calls a global function from which every way certainly makes that
@@ -1311,8 +1283,6 @@ export class Reachability {
     // found once, then passed on to the functions the region calls: a file as itself, a block's start as `-1 - start`.
     const running = new Map<number, Set<number>>();
     const later = new Map<number, number>();
-    // Every call of a function by its region, also one that cannot run.
-    const written = new Map<number, number[]>();
     const work: (readonly [number, number])[] = [];
     const runs = (node: number, file: number): void => {
       const files = running.get(node) ?? new Set<number>();
@@ -1326,21 +1296,16 @@ export class Reachability {
       later.set(node, start);
       work.push([node, -1 - start]);
     };
-    const add = (calls: Map<number, number[]>, caller: number, callee: number): void => {
-      const list = calls.get(caller);
-      if (list === undefined) calls.set(caller, [callee]);
-      else list.push(callee);
-    };
     this.plan.instructions.forEach((instruction, index) => {
-      if (instruction.kind === "callFunction") add(written, region(index), instruction.functionId);
       if (this.#reached[index] === 0) return;
-      if (instruction.kind === "callFunction") add(callees, region(index), instruction.functionId);
+      if (instruction.kind === "callFunction") {
+        const caller = region(index);
+        const list = callees.get(caller);
+        if (list === undefined) callees.set(caller, [instruction.functionId]);
+        else list.push(instruction.functionId);
+      }
       for (const handler of this.#flow.handlersOf(index)) runsLater(handler, index);
     });
-    // The blocks, and the functions they call: a block may run once its file has ended, and may be switched off.
-    const inBlocks = new Set<number>();
-    for (const { id, handler } of this.plan.functions) if (handler !== null) inBlocks.add(id);
-    for (const node of inBlocks) for (const callee of written.get(node) ?? []) inBlocks.add(callee);
     this.plan.files.forEach((_, file) => runs(-1 - file, file));
     for (let pair = work.pop(); pair !== undefined; pair = work.pop()) {
       const [node, fact] = pair;
@@ -1374,15 +1339,10 @@ export class Reachability {
     };
     for (const [index, call] of calls) {
       const node = region(index);
+      const files = running.get(node) ?? new Set<number>();
       const definition = this.#flow.functionOf(index);
       const global =
         definition?.global === true && definition.handler === null ? definition.name : null;
-      const start = later.get(node);
-      const known = running.get(node);
-      // A function of the file that no code which can run calls, nor a block, is still the file's own code. No value has
-      // reached it, so only a file that the source names is certain.
-      const own = known === undefined && call.written && global === null && !inBlocks.has(node);
-      const files = known ?? new Set(own ? [this.#flow.fileOf(index)] : []);
       let certain: number | undefined;
       let made = false;
       let guarded: number | undefined;
@@ -1402,8 +1362,9 @@ export class Reachability {
         }
         // In a global function, which is the only code with a certain target left here.
         if (starts === true) guarded ??= file;
-        else if (starts === null && known !== undefined) possible ??= file;
+        else if (starts === null) possible ??= file;
       }
+      const start = later.get(node);
       if (
         certain === undefined &&
         guarded === undefined &&
@@ -1488,7 +1449,24 @@ export class Reachability {
     const count = this.plan.instructions.length;
     const computed = targets();
     const ways = this.#waysOf(computed);
-    const states = this.#session(ways);
+    // (no way leads on from a statement rule 1.11's list says cannot run, `WayFacts.cannotRun`)
+    const parked = new Set<number>();
+    for (const [statement, range] of this.trace.statements)
+      if (
+        range.start < range.end &&
+        this.ways.cannotRun(this.#flow.fileOf(range.start), statement.span)
+      )
+        parked.add(range.start);
+    const states = solveForward<true, string>(
+      {
+        nodeCount: count + ways.hubs.length,
+        successors: (node) => (parked.has(node) ? [] : this.#computedSuccessors(ways, node)),
+        join: () => true,
+        equals: () => true,
+        transfer: () => true,
+      },
+      [[this.plan.files[0]!.startInstruction, true]],
+    );
     this.plan.files.forEach((file, index) => {
       if (states[file.entryInstruction] !== null || runsNothing(this.plan, index)) return;
       // A start value stands in its file but runs at the start of the session, with those of `main.tease`.
@@ -1519,26 +1497,11 @@ export class Reachability {
     return { files: diagnostics, referencesRun };
   }
 
-  /**
-   * Whether a session can reach an `exit`, which the project needs (TSV053, ADR 0022 §4.1). A call that cannot run, as in
-   * an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that it takes no
-   * file that the host could not load for unused.
-   */
-  public reachesExit(targets: () => ReadonlyMap<number, ComputedTarget>): boolean {
-    const calls = new Set<number>();
-    this.plan.instructions.forEach(({ kind, span }, index) => {
-      if (kind === "callFunction" && this.ways.cannotRun(this.#flow.fileOf(index), span))
-        calls.add(index);
-    });
-    const session = this.#session(this.#waysOf(targets()), calls);
-    for (const [statement, { start }] of this.trace.statements)
-      if (
-        statement.kind === "exitStatement" &&
-        session[start] === true &&
-        !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
-      )
-        return true;
-    return false;
+  /** Whether an `exit` can run, which the project needs (TSV053, ADR 0022 §4.1). */
+  public reachesExit(): boolean {
+    return this.plan.instructions.some(
+      (instruction, index) => instruction.kind === "exit" && this.#reached[index] === 1,
+    );
   }
 
   /**

@@ -163,10 +163,6 @@ const RUNS_HELD: ReadonlyMap<string, string> = new Map([
     "cp9-cells/review/returned-record-reference",
     "cp9-cells/3b/paths/reference",
   ].map((name) => [name, "a read of `player`, a speaker the oracle does not keep"] as const),
-  [
-    "cp9-cells/r46/m3/own/ledger/reference-store",
-    "a speaker's own field, which the oracle does not keep",
-  ],
   ...[
     "cp9-cells/3b/invalidation/shuffle/changed",
     "cp9-cells/3b/review-early/a1-reorder-shuffle",

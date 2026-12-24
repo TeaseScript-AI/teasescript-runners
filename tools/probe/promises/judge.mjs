@@ -33,7 +33,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { placeIn, promiseOf } from "./sentences.mjs";
 import { bare, cellsAt, holdsNothing, isLiteral, syntaxOf } from "./syntax.mjs";
-import { kindsInto, kindsNamed, passes, pathText, typeOfText, typesIn, within } from "./types.mjs";
+import { kindsAt, kindsNamed, passes, pathText, typeOfText, typesIn, within } from "./types.mjs";
 
 const NONE = new Map();
 const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
@@ -84,13 +84,6 @@ export function judge({ result, request, checked, facts }) {
       start: diagnostic.span.start.offset,
       end: diagnostic.span.end.offset,
     }));
-  // (a sentence about a variable's parts gives a stored list's elements, which only the store shows)
-  for (const { promise, file, start, end } of published) {
-    if (!promise?.into?.parts) continue;
-    let [at] = syntax.nodesAt(file, start, end);
-    while (at != null && at.kind !== "assignmentStatement") at = parent.get(at);
-    promise.into.list = at != null && bare(at.value).kind === "listLiteral";
-  }
 
   const finds = [];
   const note = (verdict, group, node, why = "") =>
@@ -301,7 +294,7 @@ export function judge({ result, request, checked, facts }) {
     if (into === undefined || at === null)
       return typesIn(type).some((kinds) => same(statedKinds(form, kinds)));
     if (into.root !== at.root) return false;
-    const kinds = kindsInto(type, at.path, into);
+    const kinds = kindsAt(type, at.path, into.path);
     return kinds !== null && same(kinds);
   };
   /** The warnings that stand at a node, in it or around it. */
@@ -454,7 +447,7 @@ export function judge({ result, request, checked, facts }) {
     // there; a value passes where each of them lets it)
     const there = kept
       .filter(({ at }) => at !== null && at.root === into?.root)
-      .map(({ type, at }) => kindsInto(type, at.path, into));
+      .map(({ type, at }) => kindsAt(type, at.path, into.path));
     const looking = there.filter((kinds) => kinds !== null);
     const wider = (kinds) =>
       note(

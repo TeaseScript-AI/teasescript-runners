@@ -1,10 +1,12 @@
 import type {
+  AssignmentStatement,
   CallExpression,
   Expression,
   ExpressionStatement,
   GlobalStatement,
   Identifier,
   Program,
+  PropertyAccessExpression,
   SpeakerDeclaration,
   Statement,
 } from "./ast.js";
@@ -103,6 +105,20 @@ export function projectSpeakerNames(programs: readonly Program[]): ReadonlySet<s
       declaration.kind === "speakerDeclaration" ? [declaration.name.name] : [],
     ),
   ]);
+}
+
+/**
+ * The property `store` writes through the name of a speaker of `speakers`, its receiver in parentheses too, which group
+ * without making a value (V30 §5); `null` for any other store. Each caller judges the operator and the field.
+ */
+export function speakerStoreTarget(
+  store: AssignmentStatement,
+  speakers: ReadonlySet<string>,
+): PropertyAccessExpression | null {
+  const { target } = store;
+  if (target.kind !== "propertyAccessExpression") return null;
+  const receiver = unwrap(target.object);
+  return receiver.kind === "identifier" && speakers.has(receiver.name) ? target : null;
 }
 
 /**

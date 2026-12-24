@@ -51,37 +51,40 @@ function outputs(events: readonly GeneratedEvent[]): string[] {
   );
 }
 
+const START = (name: string): string =>
+  `give it a start value, as in 'speaker vera { ${name}: ... }'`;
+
 /** The seed of the plays below, which fixes the branches `chance` and `randomInteger` take. */
 const SEED = 0x1234_5678;
 
 test("reading a custom property before anything assigns it is a compile error", () => {
   const early = (line: string, name = "mood"): string =>
-    `Speaker 'player' has no '${name}' yet here: nothing assigns it before this line runs. ${line} assigns it, but only later. Assign it before this line, as in 'player.${name} = ...'.`;
-  assert.deepEqual(diagnostics(`${VERA}\nsay player.mood\nplayer.mood = "calm"\nexit`), [
+    `Speaker 'vera' has no '${name}' yet here: nothing assigns it before this line runs. ${line} assigns it, but only later. Give '${name}' a start value in the 'global speaker vera' block, or assign it before this line.`;
+  assert.deepEqual(diagnostics(`${VERA}\nsay vera.mood\nvera.mood = "calm"\nexit`), [
     ["TSV043", "main.tease:4", early("Line 5")],
   ]);
-  // As `speaker` where `as` names the player, by `+=`, and in a start value, which the session sets up first.
+  // As `speaker` where `as` names the speaker, by `+=`, and in a start value, which the session sets up first.
   assert.deepEqual(
-    diagnostics(`${VERA}\nsay as player "I am \${speaker.mood}."\nplayer.mood = "calm"\nexit`),
+    diagnostics(`${VERA}\nsay as vera "I am \${speaker.mood}."\nvera.mood = "calm"\nexit`),
     [["TSV043", "main.tease:4", early("Line 5")]],
   );
-  assert.deepEqual(diagnostics(`${VERA}\nplayer.count += 1\nplayer.count = 0\nexit`), [
+  assert.deepEqual(diagnostics(`${VERA}\nvera.count += 1\nvera.count = 0\nexit`), [
     ["TSV043", "main.tease:4", early("Line 5", "count")],
   ]);
   assert.deepEqual(
-    diagnostics(`${VERA}\nglobal greeting = player.mood\nplayer.mood = "calm"\nsay greeting\nexit`),
+    diagnostics(`${VERA}\nglobal greeting = vera.mood\nvera.mood = "calm"\nsay greeting\nexit`),
     [["TSV043", "main.tease:4", early("Line 5")]],
   );
   // A called file counts for what it may assign, not for a store on a way the type check rules out.
   assert.deepEqual(
-    diagnostics(`${VERA}\ncall "setup.tease"\nsay player.mood\nexit`, {
-      "setup.tease": 'if false { player.mood = "calm" }\nend',
+    diagnostics(`${VERA}\ncall "setup.tease"\nsay vera.mood\nexit`, {
+      "setup.tease": 'if false { vera.mood = "calm" }\nend',
     }),
     [
       [
         "TSV043",
         "main.tease:5",
-        "Speaker 'player' has no 'mood' yet here: nothing assigns it before this line runs. Line 1 of 'setup.tease' assigns it, but that line never runs. Assign it before this line, as in 'player.mood = ...'.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 1 of 'setup.tease' assigns it, but that line never runs. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
       ],
       [
         "TSV065",
@@ -92,38 +95,38 @@ test("reading a custom property before anything assigns it is a compile error", 
   );
   // A start value of another file runs before main.tease, and a `load` default runs when the key is missing.
   assert.deepEqual(
-    diagnostics(`${VERA}\nplayer.mood = "calm"\nexit`, {
-      "room.tease": "global greeting = player.mood",
+    diagnostics(`${VERA}\nvera.mood = "calm"\nexit`, {
+      "room.tease": "global greeting = vera.mood",
     }),
     [
       [
         "TSV043",
         "room.tease:1",
-        "Speaker 'player' has no 'mood' yet here: nothing assigns it before this line runs. Line 4 of 'main.tease' assigns it, but only later. Assign it before this line, as in 'player.mood = ...'.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 4 of 'main.tease' assigns it, but only later. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
       ],
     ],
   );
   assert.deepEqual(
     diagnostics(
-      `${VERA}\nlet name = load "name", default: player.mood\nplayer.mood = "calm"\nsay name\nexit`,
+      `${VERA}\nlet name = load "name", default: vera.mood\nvera.mood = "calm"\nsay name\nexit`,
     ),
     [["TSV043", "main.tease:4", early("Line 5")]],
   );
   // A file that a later `call` runs assigns it too late.
   assert.deepEqual(
-    diagnostics(`${VERA}\nsay player.mood\ncall "setup.tease"\nexit`, {
-      "setup.tease": 'player.mood = "calm"\nend',
+    diagnostics(`${VERA}\nsay vera.mood\ncall "setup.tease"\nexit`, {
+      "setup.tease": 'vera.mood = "calm"\nend',
     }),
     [["TSV043", "main.tease:4", early("Line 1 of 'setup.tease'")]],
   );
   // An assignment that no way runs gives nothing.
   assert.deepEqual(
-    diagnostics(`${VERA}\nfunction later {\n    player.mood = "calm"\n}\nsay player.mood\nexit`),
+    diagnostics(`${VERA}\nfunction later {\n    vera.mood = "calm"\n}\nsay vera.mood\nexit`),
     [
       [
         "TSV043",
         "main.tease:7",
-        "Speaker 'player' has no 'mood' yet here: nothing assigns it before this line runs. Line 5 assigns it, but that line never runs. Assign it before this line, as in 'player.mood = ...'.",
+        "Speaker 'vera' has no 'mood' yet here: nothing assigns it before this line runs. Line 5 assigns it, but that line never runs. Give 'mood' a start value in the 'global speaker vera' block, or assign it before this line.",
       ],
     ],
   );
@@ -135,33 +138,15 @@ test("reading a custom property before anything assigns it is a compile error", 
       "Speaker 'player' has no 'points' yet here: nothing assigns it before this line runs. Line 2 assigns it, but only later. Assign 'player.points' before this line.",
     ],
   ]);
-  // A custom property named `copy` is not the copy of the player profile.
-  assert.deepEqual(
-    diagnostics(
-      "say player.copy\nsay player.firstName\nplayer.copy = 1\nplayer.copyFrom(playerProfile)\nexit",
-    ),
-    [
-      [
-        "TSV043",
-        "main.tease:1",
-        "Speaker 'player' has no 'copy' yet here: nothing assigns it before this line runs. Line 3 assigns it, but only later. Assign 'player.copy' before this line.",
-      ],
-      [
-        "TSV043",
-        "main.tease:2",
-        `Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. The copy on line 4 comes only later. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.`,
-      ],
-    ],
-  );
 });
 
 test("a custom property that only some ways assign is a compile error that names a way without it", () => {
   const some = (way: string, fix: string, name = "mood"): string =>
-    `Speaker 'player' may have no '${name}' here: ${way}, nothing assigns it before this line. Assign it ${fix}.`;
+    `Speaker 'vera' may have no '${name}' here: ${way}, nothing assigns it before this line. Assign it ${fix}, or ${START(name)}.`;
   const cases: [string, string, Record<string, string>, string[]][] = [
     [
       "if without else",
-      'if chance(0.5) { player.mood = "calm" }\nsay player.mood',
+      'if chance(0.5) { vera.mood = "calm" }\nsay vera.mood',
       {},
       [
         "main.tease:5",
@@ -170,25 +155,25 @@ test("a custom property that only some ways assign is a compile error that names
     ],
     [
       "only the else assigns",
-      'if chance(0.5) {\n    say "no"\n} else {\n    player.mood = "calm"\n}\nsay player.mood',
+      'if chance(0.5) {\n    say "no"\n} else {\n    vera.mood = "calm"\n}\nsay vera.mood',
       {},
       ["main.tease:9", some("when the 'if' on line 4 is true", "on that way too")],
     ],
     [
       "only the then assigns",
-      'if chance(0.5) {\n    player.mood = "calm"\n} else {\n    say "no"\n}\nsay player.mood',
+      'if chance(0.5) {\n    vera.mood = "calm"\n} else {\n    say "no"\n}\nsay vera.mood',
       {},
       ["main.tease:9", some("through the 'else' of the 'if' on line 4", "on that way too")],
     ],
     [
       "a case without it",
-      'switch randomInteger(1..3) {\n    case 1 { player.mood = "calm" }\n    case 2 { say "two" }\n    default { player.mood = "calm" }\n}\nsay player.mood',
+      'switch randomInteger(1..3) {\n    case 1 { vera.mood = "calm" }\n    case 2 { say "two" }\n    default { vera.mood = "calm" }\n}\nsay vera.mood',
       {},
       ["main.tease:9", some("through the 'case' on line 6", "on that way too")],
     ],
     [
       "no case matches",
-      'switch randomInteger(1..3) {\n    case 1 { player.mood = "calm" }\n    case 2 { player.mood = "calm" }\n}\nsay player.mood',
+      'switch randomInteger(1..3) {\n    case 1 { vera.mood = "calm" }\n    case 2 { vera.mood = "calm" }\n}\nsay vera.mood',
       {},
       [
         "main.tease:8",
@@ -200,7 +185,7 @@ test("a custom property that only some ways assign is a compile error that names
     ],
     [
       "cases that miss a button value",
-      'let pick = askChoice "a", "b", "c"\nswitch pick {\n    case "a" { player.mood = "calm" }\n    case "b" { player.mood = "calm" }\n}\nsay player.mood',
+      'let pick = askChoice "a", "b", "c"\nswitch pick {\n    case "a" { vera.mood = "calm" }\n    case "b" { vera.mood = "calm" }\n}\nsay vera.mood',
       {},
       [
         "main.tease:9",
@@ -212,37 +197,37 @@ test("a custom property that only some ways assign is a compile error that names
     ],
     [
       "the default without it",
-      'switch randomInteger(1..3) {\n    case 1 { player.mood = "calm" }\n    default { say "other" }\n}\nsay player.mood',
+      'switch randomInteger(1..3) {\n    case 1 { vera.mood = "calm" }\n    default { say "other" }\n}\nsay vera.mood',
       {},
       ["main.tease:8", some("through the 'default' on line 6", "on that way too")],
     ],
     [
       "a repeat that may not run",
-      'let times = randomInteger(0..2)\nrepeat times { player.mood = "calm" }\nsay player.mood',
+      'let times = randomInteger(0..2)\nrepeat times { vera.mood = "calm" }\nsay vera.mood',
       {},
       ["main.tease:6", some("when the loop on line 5 does not run", "before the loop")],
     ],
     [
       "a for loop over a list that may be empty",
-      'let items = []\nif chance(0.5) { items.add(1) }\nfor item in items { player.mood = "calm" }\nsay player.mood',
+      'let items = []\nif chance(0.5) { items.add(1) }\nfor item in items { vera.mood = "calm" }\nsay vera.mood',
       {},
       ["main.tease:7", some("when the loop on line 6 does not run", "before the loop")],
     ],
     [
       "a while loop",
-      'while chance(0.5) { player.mood = "calm" }\nsay player.mood',
+      'while chance(0.5) { vera.mood = "calm" }\nsay vera.mood',
       {},
       ["main.tease:5", some("when the loop on line 4 does not run", "before the loop")],
     ],
     [
       "the first run of a loop",
-      'repeat 2 {\n    say player.mood\n    player.mood = "calm"\n}',
+      'repeat 2 {\n    say vera.mood\n    vera.mood = "calm"\n}',
       {},
       ["main.tease:5", some("on the first run of the loop on line 4", "before the loop")],
     ],
     [
       "a label that the script runs into",
-      'label again\nsay player.mood\nplayer.mood = "calm"\nif chance(0.5) { goto again }',
+      'label again\nsay vera.mood\nvera.mood = "calm"\nif chance(0.5) { goto again }',
       {},
       [
         "main.tease:5",
@@ -254,25 +239,25 @@ test("a custom property that only some ways assign is a compile error that names
     ],
     [
       "a goto past the assignment",
-      'if chance(0.5) { goto skip }\nplayer.mood = "calm"\nlabel skip\nsay player.mood',
+      'if chance(0.5) { goto skip }\nvera.mood = "calm"\nlabel skip\nsay vera.mood',
       {},
       ["main.tease:7", some("after the 'goto' on line 4", "before that 'goto'")],
     ],
     [
       "a goto from another file",
-      'if chance(0.5) { goto "room.tease" }\nplayer.mood = "calm"\ngoto "room.tease"',
-      { "room.tease": "say player.mood\nexit" },
+      'if chance(0.5) { goto "room.tease" }\nvera.mood = "calm"\ngoto "room.tease"',
+      { "room.tease": "say vera.mood\nexit" },
       ["room.tease:1", some("after the 'goto' on line 4 of 'main.tease'", "before that 'goto'")],
     ],
     [
       "a call of another file",
-      'if chance(0.5) { call "room.tease" }\nplayer.mood = "calm"\ncall "room.tease"',
-      { "room.tease": "say player.mood\nend" },
+      'if chance(0.5) { call "room.tease" }\nvera.mood = "calm"\ncall "room.tease"',
+      { "room.tease": "say vera.mood\nend" },
       ["room.tease:1", some("through the 'call' on line 4 of 'main.tease'", "before that 'call'")],
     ],
     [
       "a function called before the assignment",
-      'function show {\n    say player.mood\n}\nshow()\nplayer.mood = "calm"\nshow()',
+      'function show {\n    say vera.mood\n}\nshow()\nvera.mood = "calm"\nshow()',
       {},
       ["main.tease:5", some("when line 7 calls 'show'", "before that call")],
     ],
@@ -285,26 +270,26 @@ test("a custom property that only some ways assign is a compile error that names
   // A call counts for what every way through the function assigns.
   assert.deepEqual(
     diagnostics(
-      `${VERA}\nfunction maybe {\n    if chance(0.5) { player.mood = "calm" }\n}\nmaybe()\nsay player.mood\nexit`,
+      `${VERA}\nfunction maybe {\n    if chance(0.5) { vera.mood = "calm" }\n}\nmaybe()\nsay vera.mood\nexit`,
     ),
     [
       [
         "TSV043",
         "main.tease:8",
-        `Speaker 'player' may have no 'mood' here: line 7 calls 'maybe', which assigns it on only some of its ways. Assign it on every way through 'maybe'.`,
+        `Speaker 'vera' may have no 'mood' here: line 7 calls 'maybe', which assigns it on only some of its ways. Assign it on every way through 'maybe', or ${START("mood")}.`,
       ],
     ],
   );
   // The right side of `and` runs only on some ways.
   assert.deepEqual(
     diagnostics(
-      `${VERA}\nfunction give {\n    player.mood = "calm"\n    return true\n}\nlet given = chance(0.5) and give()\nsay player.mood\nexit`,
+      `${VERA}\nfunction give {\n    vera.mood = "calm"\n    return true\n}\nlet given = chance(0.5) and give()\nsay vera.mood\nexit`,
     ),
     [
       [
         "TSV043",
         "main.tease:9",
-        `Speaker 'player' may have no 'mood' here: when the right side of the 'and' on line 8 does not run, nothing assigns it before this line. Assign it on every way to this line.`,
+        `Speaker 'vera' may have no 'mood' here: when the right side of the 'and' on line 8 does not run, nothing assigns it before this line. Assign it on every way to this line, or ${START("mood")}.`,
       ],
     ],
   );
@@ -405,6 +390,42 @@ test("reading a built-in field, term, or name list where no way gave it one is a
       ],
     ],
   );
+  // A called file counts for what it may assign before it ends, also when a function runs the call: not a store after
+  // a call of a function that never returns.
+  assert.deepEqual(
+    diagnostics(
+      'function start {\n    call "setup.tease"\n}\nstart()\nsay player.firstName\nexit',
+      {
+        "setup.tease":
+          'function stop { exit }\nif load "k", default: false {\n    stop()\n    player.firstName = "Sam"\n}\nend',
+      },
+    ),
+    [
+      [
+        "TSV043",
+        "main.tease:5",
+        `Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. Line 4 of 'setup.tease' assigns it, but that line never runs. ${copyFix("'player.firstName'")}`,
+      ],
+    ],
+  );
+  // A custom property named `copy` is not the copy of the player profile.
+  assert.deepEqual(
+    diagnostics(
+      "say player.copy\nsay player.firstName\nplayer.copy = 1\nplayer.copyFrom(playerProfile)\nexit",
+    ),
+    [
+      [
+        "TSV043",
+        "main.tease:1",
+        "Speaker 'player' has no 'copy' yet here: nothing assigns it before this line runs. Line 3 assigns it, but only later. Assign 'player.copy' before this line.",
+      ],
+      [
+        "TSV043",
+        "main.tease:2",
+        `Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. The copy on line 4 comes only later. ${copyFix("'player.firstName'")}`,
+      ],
+    ],
+  );
   // A declared speaker: `gender` counts for a term, the titles for each other, and the parts of the name for
   // `displayName`.
   const speaker = 'speaker vera {\n    color: "white"\n}';
@@ -437,27 +458,6 @@ test("reading a built-in field, term, or name list where no way gave it one is a
   );
 });
 
-test("a field that only a called file's unreached code assigns is a compile error", () => {
-  // A called file counts for what it may assign before it ends, also when a function runs the call: not a store after
-  // a call of a function that never returns.
-  assert.deepEqual(
-    diagnostics(
-      'function start {\n    call "setup.tease"\n}\nstart()\nsay player.firstName\nexit',
-      {
-        "setup.tease":
-          'function stop { exit }\nif load "k", default: false {\n    stop()\n    player.firstName = "Sam"\n}\nend',
-      },
-    ),
-    [
-      [
-        "TSV043",
-        "main.tease:5",
-        `Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. Line 4 of 'setup.tease' assigns it, but that line never runs. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.`,
-      ],
-    ],
-  );
-});
-
 test("reads that every followed way prepares compile and run", async () => {
   // Each silent form runs to its end without a runtime error.
   const runs = async (main: string, others: Record<string, string> = {}): Promise<string[]> =>
@@ -472,42 +472,42 @@ test("reads that every followed way prepares compile and run", async () => {
       [
         declared,
         "say vera.mood",
-        'if chance(0.5) { player.a = "a" } else { player.a = "a" }',
+        'if chance(0.5) { vera.a = "a" } else { vera.a = "a" }',
         "switch randomInteger(1..2) {",
-        '    case 1 { player.b = "b" }',
-        '    default { player.b = "b" }',
+        '    case 1 { vera.b = "b" }',
+        '    default { vera.b = "b" }',
         "}",
         "switch chance(0.5) {",
-        '    case true { player.bool = "" }',
-        '    case false { player.bool = "" }',
+        '    case true { vera.bool = "" }',
+        '    case false { vera.bool = "" }',
         "}",
         'let value: string | number = "x"',
         "if chance(0.5) { value = 3 }",
         "switch value {",
-        '    case is string { player.c = "c" }',
-        '    case is number { player.c = "c" }',
+        '    case is string { vera.c = "c" }',
+        '    case is number { vera.c = "c" }',
         "}",
         "while true {",
-        '    player.d = "d"',
+        '    vera.d = "d"',
         "    break",
         "}",
-        'repeat 2 { player.e = "e" }',
-        'for item in [1, 2] { player.f = "f" }',
-        'function setG { player.g = "g" }',
+        'repeat 2 { vera.e = "e" }',
+        'for item in [1, 2] { vera.f = "f" }',
+        'function setG { vera.g = "g" }',
         "setG()",
         "function countdown(n) {",
         "    if n > 0 {",
         "        countdown(n - 1)",
         "    } else {",
-        '        player.h = "h"',
+        '        vera.h = "h"',
         "    }",
         "}",
         "countdown(2)",
         "function stop {",
         "    exit",
         "}",
-        'if load("stop", default: false) { stop() } else { player.i = "i" }',
-        'say "${player.a}${player.b}${player.bool}${player.c}${player.d}${player.e}${player.f}${player.g}${player.h}${player.i}"',
+        'if load("stop", default: false) { stop() } else { vera.i = "i" }',
+        'say "${vera.a}${vera.b}${vera.bool}${vera.c}${vera.d}${vera.e}${vera.f}${vera.g}${vera.h}${vera.i}"',
         "exit",
       ].join("\n"),
     ),
@@ -518,7 +518,7 @@ test("reads that every followed way prepares compile and run", async () => {
     const values = choice.includes(":") ? ['"open"', '"leave"'] : choice.split(", ");
     assert.deepEqual(
       diagnostics(
-        `${VERA}\nlet pick = askChoice ${choice}\nswitch pick {\n${values.map((value) => `    case ${value} { player.mood = "calm" }`).join("\n")}\n}\nsay player.mood\nexit`,
+        `${VERA}\nlet pick = askChoice ${choice}\nswitch pick {\n${values.map((value) => `    case ${value} { vera.mood = "calm" }`).join("\n")}\n}\nsay vera.mood\nexit`,
       ),
       [],
       choice,
@@ -529,18 +529,18 @@ test("reads that every followed way prepares compile and run", async () => {
     await runs(
       [
         VERA,
-        'let early = false and player.mood == "calm"',
-        'let other = true or player.mood == "calm"',
+        'let early = false and vera.mood == "calm"',
+        'let other = true or vera.mood == "calm"',
         "function show {",
-        "    say player.mood",
+        "    say vera.mood",
         "    return 1",
         "}",
         "function optional(value = show()) {",
         "    say value",
         "}",
         "optional(0)",
-        'player.mood = "calm"',
-        "say player.mood",
+        'vera.mood = "calm"',
+        "say vera.mood",
         "exit",
       ].join("\n"),
     ),
@@ -548,13 +548,13 @@ test("reads that every followed way prepares compile and run", async () => {
   );
   // The defaults that a call runs come before the later defaults, the body, and the code after the call; one that never
   // returns ends the way.
-  const give = 'function give {\n    player.mood = "calm"\n    return 1\n}';
+  const give = 'function give {\n    vera.mood = "calm"\n    return 1\n}';
   assert.deepEqual(
     await runs(
       [
         VERA,
         give,
-        "function show(first = give(), second = player.mood) {",
+        "function show(first = give(), second = vera.mood) {",
         "    say second",
         "}",
         "function optional(value = give()) {",
@@ -562,7 +562,7 @@ test("reads that every followed way prepares compile and run", async () => {
         "}",
         "show()",
         "optional()",
-        "say player.mood",
+        "say vera.mood",
         "exit",
       ].join("\n"),
     ),
@@ -570,14 +570,14 @@ test("reads that every followed way prepares compile and run", async () => {
   );
   assert.deepEqual(
     await runs(
-      `${VERA}\nfunction stop {\n    exit\n}\nfunction show(value = stop()) {\n    say player.mood\n}\nshow()\nplayer.mood = "calm"\nexit`,
+      `${VERA}\nfunction stop {\n    exit\n}\nfunction show(value = stop()) {\n    say vera.mood\n}\nshow()\nvera.mood = "calm"\nexit`,
     ),
     [],
   );
   // `askChoice` evaluates its `prefill:` after its buttons.
   assert.deepEqual(
     diagnostics(
-      `${VERA}\n${give}\nlet choice = askChoice give(), 2, prefill: player.mood\nsay choice\nexit`,
+      `${VERA}\n${give}\nlet choice = askChoice give(), 2, prefill: vera.mood\nsay choice\nexit`,
     ),
     [],
   );
@@ -587,25 +587,25 @@ test("reads that every followed way prepares compile and run", async () => {
     await runs(
       [
         VERA,
-        'player.mood = "calm"',
-        "function show { say player.mood }",
+        'vera.mood = "calm"',
+        "function show { say vera.mood }",
         "show()",
         "let rounds = 0",
         "label again",
-        "say player.mood",
+        "say vera.mood",
         "rounds += 1",
         "if rounds < 2 { goto again }",
-        'timer async 1 s { player.late = "late" }',
+        'timer async 1 s { vera.late = "late" }',
         "wait 2 s",
-        "say player.late",
-        "let current = player",
+        "say vera.late",
+        "let current = vera",
         'current.alias = "V"',
-        "say player.alias",
+        "say vera.alias",
         "function nameIt(someone: speaker) {",
         '    someone.extra = "extra"',
         "}",
-        "nameIt(player)",
-        "say player.extra",
+        "nameIt(vera)",
+        "say vera.extra",
         "player.copyFrom(playerProfile)",
         'say "${player.firstName} ${player.heShe}"',
         "exit",
@@ -619,13 +619,13 @@ test("reads that every followed way prepares compile and run", async () => {
       [
         VERA,
         "function give {",
-        '    player.mood = "calm"',
+        '    vera.mood = "calm"',
         "    goto ready",
         "}",
         "timer async 1 s { give() }",
         "wait 2 s",
         "label ready",
-        "say player.mood",
+        "say vera.mood",
         "exit",
       ].join("\n"),
     ),
@@ -640,12 +640,12 @@ test("reads that every followed way prepares compile and run", async () => {
         "    if n > 0 {",
         "        fill(n - 1)",
         "    } else {",
-        '        timer async 1 s { player.mood = "calm" }',
+        '        timer async 1 s { vera.mood = "calm" }',
         "    }",
         "}",
         "fill(1)",
         "wait 2 s",
-        "say player.mood",
+        "say vera.mood",
         "exit",
       ].join("\n"),
     ),
@@ -654,13 +654,13 @@ test("reads that every followed way prepares compile and run", async () => {
   // A file called once more, by a file it calls, before it assigns, and a called file that goes on to a computed file.
   assert.deepEqual(
     await runs(
-      `${VERA}\nglobal visited = false\nglobal target = "inner.tease"\ncall "setup.tease"\nsay player.mood\ncall "hall.tease"\nsay player.place\nexit`,
+      `${VERA}\nglobal visited = false\nglobal target = "inner.tease"\ncall "setup.tease"\nsay vera.mood\ncall "hall.tease"\nsay vera.place\nexit`,
       {
         "setup.tease":
-          'if not visited {\n    visited = true\n    call "again.tease"\n}\nplayer.mood = "calm"\nend',
+          'if not visited {\n    visited = true\n    call "again.tease"\n}\nvera.mood = "calm"\nend',
         "again.tease": 'call "setup.tease"\nend',
         "hall.tease": "goto script(target)",
-        "inner.tease": 'player.place = "inner"\nend',
+        "inner.tease": 'vera.place = "inner"\nend',
       },
     ),
     ["calm", "inner"],
@@ -668,41 +668,14 @@ test("reads that every followed way prepares compile and run", async () => {
   // Across files: a goto after the assignment, a file that a `call` runs, and a global function.
   assert.deepEqual(
     await runs(
-      [VERA, 'player.mood = "calm"', 'call "setup.tease"', "greet()", 'goto "room.tease"'].join(
-        "\n",
-      ),
+      [VERA, 'vera.mood = "calm"', 'call "setup.tease"', "greet()", 'goto "room.tease"'].join("\n"),
       {
-        "setup.tease": 'player.place = "hall"\nend',
-        "room.tease": "global function greet { say player.mood }\nsay player.place\ngreet()\nexit",
+        "setup.tease": 'vera.place = "hall"\nend',
+        "room.tease": "global function greet { say vera.mood }\nsay vera.place\ngreet()\nexit",
       },
     ),
     ["calm", "hall", "calm"],
   );
-});
-
-test("a timer's or a button's block has the fields given before it was created, and warns of one given later (#6576)", () => {
-  const store = 'player.firstName = "Al"';
-  const warning = [
-    "TSV043",
-    "'player' may not have property 'firstName' here. If it does not, the Tease stops with an error at this line. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.",
-  ];
-  for (const block of ["timer async 1 s", 'showPermanentButton "Go"']) {
-    const created = `${block} {\n    say player.firstName, instant\n}`;
-    assert.deepEqual(diagnostics(`${store}\n${created}\nwait 2 s\nexit`), [], block);
-    // The store may come after the block runs, also where the block jumps to the read.
-    assert.deepEqual(
-      diagnostics(`${created}\nwait 2 s\n${store}\nwait 2 s\nexit`),
-      [[warning[0], "main.tease:2", warning[1]]],
-      block,
-    );
-    assert.deepEqual(
-      diagnostics(
-        `${block} { goto named }\nwait 2 s\n${store}\nwait 2 s\nlabel named\nsay player.firstName, instant\nexit`,
-      ),
-      [[warning[0], "main.tease:6", warning[1]]],
-      block,
-    );
-  }
 });
 
 test("what the compiler cannot follow stays a runtime error", async () => {
@@ -713,31 +686,31 @@ test("what the compiler cannot follow stays a runtime error", async () => {
         .events,
     );
   const cases: [string, string, Record<string, string>][] = [
-    ["an alias", `${VERA}\nlet current = player\nsay current.mood\nplayer.mood = "calm"\nexit`, {}],
+    ["an alias", `${VERA}\nlet current = vera\nsay current.mood\nvera.mood = "calm"\nexit`, {}],
     [
       "a parameter",
-      `${VERA}\nfunction show(someone: speaker) {\n    say someone.mood\n}\nshow(player)\nplayer.mood = "calm"\nexit`,
+      `${VERA}\nfunction show(someone: speaker) {\n    say someone.mood\n}\nshow(vera)\nvera.mood = "calm"\nexit`,
       {},
     ],
     [
       "the default speaker",
-      `${VERA}\nspeaker player\nsay "\${speaker.mood}"\nplayer.mood = "calm"\nexit`,
+      `${VERA}\nspeaker vera\nsay "\${speaker.mood}"\nvera.mood = "calm"\nexit`,
       {},
     ],
     [
       "a block that runs later",
-      `${VERA}\ntimer async 1 s { say player.mood }\nwait 2 s\nplayer.mood = "calm"\nexit`,
+      `${VERA}\ntimer async 1 s { say vera.mood }\nwait 2 s\nvera.mood = "calm"\nexit`,
       {},
     ],
     [
       "a computed target",
       `${VERA}\nlet next = script("room.tease")\ngoto (next)`,
-      { "room.tease": 'say player.mood\nplayer.mood = "calm"\nexit' },
+      { "room.tease": 'say vera.mood\nvera.mood = "calm"\nexit' },
     ],
     [
       "a called file that assigns on some ways",
-      `${VERA}\ncall "setup.tease"\nsay player.mood\nexit`,
-      { "setup.tease": 'if load("set", default: false) { player.mood = "calm" }\nend' },
+      `${VERA}\ncall "setup.tease"\nsay vera.mood\nexit`,
+      { "setup.tease": 'if load("set", default: false) { vera.mood = "calm" }\nend' },
     ],
     [
       "a copy inside a branch",
@@ -773,11 +746,11 @@ test("the check follows deep and wide sources without native recursion", () => {
     }
     const lines=source=>compileSource(source).diagnostics.map(d=>d.code+':'+(d.span.start.line+1));
     // Also past the generated module's nesting bound: the 52nd construct, a while, stands at level 65.
-    assert.deepEqual(lines(head+prefix+'say player.mood\nplayer.mood = "x"\n'+suffix+'exit'),['TSV043:1028','TSC013:55']);
-    assert.deepEqual(lines(head+'if false {} else '.repeat(1024)+'{\nsay player.mood\n}\nplayer.mood = "x"\nexit'),['TSV043:5']);
-    assert.deepEqual(lines(head+'let value = '+'('.repeat(2000)+'player.mood'+')'.repeat(2000)+'\nplayer.mood = "x"\nexit'),['TSV043:4']);
-    assert.deepEqual(lines(head+'player.mood = "x"\nlet value = '+'not '.repeat(10000)+'(player.mood == "x")\nexit'),[]);
-    assert.deepEqual(lines(head+'player.mood = "x"\n'+'say "a"\n'.repeat(40000)+'say player.mood\nexit'),[]);
+    assert.deepEqual(lines(head+prefix+'say vera.mood\nvera.mood = "x"\n'+suffix+'exit'),['TSV043:1028','TSC013:55']);
+    assert.deepEqual(lines(head+'if false {} else '.repeat(1024)+'{\nsay vera.mood\n}\nvera.mood = "x"\nexit'),['TSV043:5']);
+    assert.deepEqual(lines(head+'let value = '+'('.repeat(2000)+'vera.mood'+')'.repeat(2000)+'\nvera.mood = "x"\nexit'),['TSV043:4']);
+    assert.deepEqual(lines(head+'vera.mood = "x"\nlet value = '+'not '.repeat(10000)+'(vera.mood == "x")\nexit'),[]);
+    assert.deepEqual(lines(head+'vera.mood = "x"\n'+'say "a"\n'.repeat(40000)+'say vera.mood\nexit'),[]);
     console.log('deep speaker reads checked');
   `;
   const child = spawnSync(

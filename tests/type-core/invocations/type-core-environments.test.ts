@@ -322,25 +322,34 @@ test("when only the base screen uses environments, both dispatches retry with th
   }
 });
 
-test("the analysis that types a default's open field `null` has an allowance of its own, counts the one before it once, and does not run where that one runs out of work (#8305, #7643)", (t) => {
+test("the analysis that types a default's open field `null` has an allowance of its own, runs too where the one before it runs out of work, and counts that one once (#8305)", (t) => {
   const programs = indexedPrograms(t);
   const files = main(
     'let v = load("k", default: [{a: 1, n: null}, {a: 2}])\nlet t = 0\nt += v[0].n otherwise 0\nsay t\nexit\n',
+  );
+  const asked = main(
+    'let v = load("k", default: [{a: 1, n: null}, {a: 2}])\nfunction twice(q) { return q }\nlet a = twice(1)\nlet b = twice("x")\nsay a\nsay v[0].n otherwise 0\nexit\n',
   );
   for (const mode of MODES) {
     programs.clear();
     inMode(mode, () => publishedRoute(files, []));
     const [open, closed] = [...programs].map(({ work }) => work.total);
     assert.ok(open! > closed!, JSON.stringify(mode));
+    for (const limit of [open!, closed!]) {
+      programs.clear();
+      const { plan } = inMode(mode, () => publishedRoute(files, [], limit));
+      assert.ok(plan !== null && plan !== "outside", JSON.stringify(mode));
+      const [first, second, ...rest] = [...programs].map(({ work }) => work);
+      assert.ok(first && second && rest.length === 0, JSON.stringify(mode));
+      assert.equal(second.apartCounts().get("earlierAnalyses"), first.whole, JSON.stringify(mode));
+    }
+    assert.equal(inMode(mode, () => publishedRoute(files, [], closed! - 1)).plan, null);
+    // one whose last unit goes to a known value the compiler asks after the route's answer
     programs.clear();
-    const { plan } = inMode(mode, () => publishedRoute(files, [], open));
+    inMode(mode, () => publishedRoute(asked, []));
+    const [whole] = [...programs].map(({ work }) => work.total);
+    const { plan } = inMode(mode, () => publishedRoute(asked, [], whole! - 1));
     assert.ok(plan !== null && plan !== "outside", JSON.stringify(mode));
-    const [first, second, ...rest] = [...programs].map(({ work }) => work);
-    assert.ok(first && second && rest.length === 0, JSON.stringify(mode));
-    assert.equal(second.apartCounts().get("earlierAnalyses"), first.whole, JSON.stringify(mode));
-    programs.clear();
-    assert.equal(inMode(mode, () => publishedRoute(files, [], open! - 1)).plan, null);
-    assert.equal(programs.size, 1, JSON.stringify(mode));
   }
 });
 

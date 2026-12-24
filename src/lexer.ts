@@ -38,11 +38,9 @@ import {
   openerOf,
   OPENING_QUOTES,
   planTextEdits,
-  signsForQuote,
   standsBehindText,
   type TextEdits,
   type TextSplit,
-  unclosingSign,
   wordEndsAt,
   wordStartsAt,
   writtenEnd,
@@ -664,15 +662,7 @@ class Lexer {
     if (reported || COPIED_QUOTES.has(quote)) return;
     this.#report(
       block ? diagnosticCodes.unterminatedBlockString : diagnosticCodes.unterminatedString,
-      block
-        ? UNCLOSED_BLOCK_TEXT
-        : quote === '"'
-          ? unclosedText(
-              stringParts
-                .filter((part) => part.kind === "text")
-                .map(({ tokenIndex }) => this.#tokens[tokenIndex]!),
-            )
-          : ONE_LINE_TEXT,
+      block ? UNCLOSED_BLOCK_TEXT : unclosedText(this.source.slice(textOffset, this.#offset)),
       stringStart,
       end,
     );
@@ -1207,12 +1197,14 @@ const UNCLEAR_VALUE = "Unterminated string interpolation.";
 
 const UNPAIRED_QUOTES = `A text in this '\${…}' lacks a '"', or has one too many. Write the '"' that is missing where that text begins or ends, or leave out the one too many.`;
 
-/** What to say of a text of `parts` without its closing quote: another sign in it may stand for one, or be shown. */
-function unclosedText(parts: readonly Token[]): string {
-  const signs = signsForQuote(parts);
-  return signs.length === 0
+/** What to say of `text`, which has no closing quote: another sign at its end may stand for one. */
+function unclosedText(text: string): string {
+  if (text.endsWith('\\"'))
+    return `The '\\"' at the end of this line is part of the text, so the text has no closing '"'. Write '"' where the text ends, and '\\\\' for a backslash in it.`;
+  const other = /[^\s]([”“„’'`])$/u.exec(text)?.[1];
+  return other === undefined
     ? ONE_LINE_TEXT
-    : `${unclosingSign(signs, "this text")} If not, write '"' where the text ends, or put a text of several lines between '"""' and '"""'.`;
+    : `A '${other}' does not close a text, so this text has no closing '"' on its line. Write '"' in its place.`;
 }
 
 /** The next line that is neither blank nor a `//` comment, where it begins with a text or a value's name, as `no:`. */

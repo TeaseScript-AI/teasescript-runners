@@ -2,13 +2,7 @@ import { DURATION_UNIT_MILLISECONDS, wholeDuration } from "../duration.js";
 import { PlanControlFlow } from "./control-flow.js";
 import { expressionPlanChildren } from "./expression-children.js";
 import { instructionExpressions } from "./instruction-expressions.js";
-import type {
-  DurationUnitPlan,
-  ExpressionPlan,
-  Instruction,
-  InstructionPlan,
-  SayInstruction,
-} from "./model.js";
+import type { DurationUnitPlan, ExpressionPlan, Instruction, InstructionPlan } from "./model.js";
 
 /**
  * Which parts of a plan may be live while the session waits for the host; not checkpoint eligibility, restored waits or
@@ -37,13 +31,8 @@ export interface PlanWaits {
   fileMayWait(file: number): boolean;
 }
 
-/** What of an instruction decides whether it waits by itself: its kind, and a `say`'s pacing. */
-export type WaitingParts =
-  | { readonly kind: Exclude<Instruction["kind"], "say"> }
-  | { readonly kind: "say"; readonly pacing: SayInstruction["pacing"] };
-
 /** Whether the instruction can leave the session waiting by itself; every kind is named, so a new kind is decided here. */
-export function instructionWaits(instruction: WaitingParts): boolean {
+function instructionWaits(instruction: Instruction): boolean {
   switch (instruction.kind) {
     case "say":
       // An instant say shows its message and goes on; any other pacing may hold for reading time.
@@ -113,13 +102,6 @@ const HANDLE_STORES: ReadonlySet<string> = new Set([
   "volume",
 ]);
 
-/** Whether a store into a property of this name may make a block due, which the runtime then starts right after it. */
-export const storeMayStartBlock = (property: string): boolean => HANDLE_STORES.has(property);
-
-/** Whether it is a stop of audio or a shown or hidden image: each commits a media's playback, which can finish it. */
-export const stopsMedia = (kind: Instruction["kind"]): boolean =>
-  kind === "stopAudio" || kind === "showImage";
-
 /**
  * long-comment -- the classes of instruction that may make a block due, which only this function counts and the handle-operations test sets against the runtime's queue writers
  * The blocks an instruction may make due while the script runs, which the runtime then starts without a wait. Each
@@ -152,7 +134,7 @@ function blocksItMayStart(instruction: Instruction): {
       break;
     case "stopAudio":
     case "showImage":
-      timerOrMediaBlocks = stopsMedia(instruction.kind);
+      timerOrMediaBlocks = true;
       break;
     case "playMedia":
       // A play of video replaces the running video before it waits, and that video first commits its playback, which

@@ -511,7 +511,8 @@ test("a save holds the speakers, the default and the warned ones", async () => {
 });
 
 test("a frame's prepared say parts are saved as values", async () => {
-  const fixture = await waitingFixture("speaker-calls");
+  // The say's speaker's display name is a speaker's property, known only when the script runs.
+  const fixture = await waitingFixture("speaker-calls", ["TSV042", "TSV043"]);
   // `later` waits above main's root frame, which holds the first say's prepared speaker and contextual speaker.
   const save = stopped(fixture, 0).exportSave();
   const slots = list(JSON.parse(save).state, "chain", 0, "slots");

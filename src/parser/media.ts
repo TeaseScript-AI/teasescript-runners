@@ -329,15 +329,14 @@ function* parseMediaHandlerBlock(parser: Parser): ParseTask<MediaHandlers | fals
         parser.peek(),
       );
     }
-    let statement: Statement | null = null;
     if (cueStart) {
       const cue = yield* parseChild(parseMediaCue(parser));
       if (cue !== null) cues.push(cue);
     } else {
-      statement = yield* parseChild(parser.parseStatement());
+      const statement = yield* parseChild(parser.parseStatement());
       if (statement !== null) statements.push(statement);
     }
-    parser.endStatement(statement, startIndex, diagnosticCount, true);
+    parser.endStatement(startIndex, diagnosticCount, true);
   }
   if (!parser.closeBlock(leftBrace)) return false;
   const span = spanFrom(leftBrace.span, parser.previous().span);

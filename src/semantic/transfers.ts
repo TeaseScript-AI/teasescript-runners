@@ -24,12 +24,7 @@ import { semanticCode } from "./diagnostics.js";
 import { staticText, unwrap } from "../expression-children.js";
 import { interpolatedTexts } from "./expressions.js";
 import type { SemanticScope } from "./scope.js";
-import {
-  PART_THAT_COMES_BACK,
-  otherTargetMessage,
-  unknownFileMessage,
-  unknownLabelMessage,
-} from "./unknown-names.js";
+import { otherTargetMessage, unknownFileMessage, unknownLabelMessage } from "./unknown-names.js";
 
 /**
  * Why a `goto` or `call` cannot name a label of a file, or a `script(...)` reference one (V30 §29): a file starts at its
@@ -70,15 +65,13 @@ export function validateTransferTarget(
     const isLabel = validator.labels.has(label);
     const problem =
       (isLabel ? null : otherTargetMessage(validator, label, transfer, scope)) ??
-      (transfer === "callFileStatement" && !isLabel
+      (transfer === "callFileStatement"
         ? `A call only starts a file, at its top, so 'call ${label}' cannot go to a label or function of this file. Write 'goto ${label}' to continue at a label, or '${label}()' to run a function.`
         : validator.globalFunction !== null
-          ? `A global function can run in any file, so it cannot go to label '${label}' of '${path}'. A 'goto' to a file starts it at the top and does not come back. For work that comes back, call a global function that returns.`
-          : transfer === "callFileStatement"
-            ? `A call only starts a file, at its top, so 'call ${label}' cannot go to label '${label}' of this file. Write 'goto ${label}' to continue at the label, which does not come back. ${PART_THAT_COMES_BACK}`
-            : isLabel
-              ? null
-              : unknownLabelMessage(validator, label));
+          ? `A global function can run in any file, so it cannot go to label '${label}' of '${path}'. Put the part after the label in a file of its own and 'goto' that file, or in a global function that does the work and returns.`
+          : isLabel
+            ? null
+            : unknownLabelMessage(validator, label));
     if (problem === null) return true;
     validator.report(
       transfer === "callFileStatement" ? semanticCode.invalidFileTarget : semanticCode.invalidLabel,

@@ -5,6 +5,7 @@ C UNTOLD | cell, the value indexExpression	#8089 (3a)
 C UNTOLD | cell, the value propertyAccessExpression	#8089 (3a)
 C UNTOLD | part @letStatement, the value identifier	#8089 (no step yet): a part's check that no warning names
 C UNTOLD | whole @assignmentStatement compound, the value identifier	#8089 (no step yet): a kept check, whose value counts as proved
+C UNTOLD | whole @assignmentStatement, of a parameter, the value identifier	#8089 (no step yet): a kept check, whose value counts as proved
 C UNTOLD | whole @assignmentStatement, the value binaryExpression	#6130
 C UNTOLD | whole @assignmentStatement, the value callExpression union	#6130
 C UNTOLD | whole @assignmentStatement, the value identifier	#6130

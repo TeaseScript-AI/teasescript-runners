@@ -41,7 +41,6 @@ import { ReceivingDomain } from "../../src/type-inference/core/inherited/receivi
 import { PathSteps } from "../../src/type-inference/core/contract/key-ids.js";
 import { ContractCounters, SupportIds } from "../../src/type-inference/core/contract/model.js";
 import { IngressGraph } from "../../src/type-inference/core/items.js";
-import { Moments } from "../../src/type-inference/core/moments/moments.js";
 import { CoreProgram } from "../../src/type-inference/core/program.js";
 import {
   retainedCopy,
@@ -92,10 +91,6 @@ const IDENTITY_CLASSES: ReadonlyMap<unknown, string> = new Map<unknown, string>(
   [
     ReceivingDomain,
     "A4's receiving domain, which admission makes and writes: its retained state is #1072 step 1b part ii's to record",
-  ],
-  [
-    Moments,
-    "the table of what a value may be: whole before it is kept, it only reads what the walk found, and nothing writes that after",
   ],
   [InstrumentProbe, "a negative control's own marker, never changed"],
 ]);

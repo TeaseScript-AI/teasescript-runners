@@ -1,10 +1,4 @@
-import type {
-  Block,
-  FileTarget,
-  InteractionExpression,
-  Program,
-  PropertyAccessExpression,
-} from "./ast.js";
+import type { Block, FileTarget, InteractionExpression, Program } from "./ast.js";
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
 import { shortCircuitWarnings } from "./short-circuit-warnings.js";
@@ -22,7 +16,7 @@ import {
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
 import type { ScriptHeader } from "./script-header.js";
-import { runsOnItsOwn } from "./project-globals.js";
+import { projectSpeakerNames, runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
 import { type PlanValidationError, validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
@@ -68,7 +62,7 @@ import {
 import { analyzeTypes } from "./type-inference/index.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
-import { DeadWays, placeKey } from "./way-facts.js";
+import { DeadWays } from "./way-facts.js";
 import {
   type CheckedProject,
   unusedUnreadable,
@@ -498,17 +492,15 @@ function checkProject(
     ).checked;
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
+    const speakers = projectSpeakerNames(files.map((file) => file.result.program));
     const typed = types.diagnostics.map((diagnostics, index) => {
       const program = files[index]!.result.program;
       // A presentation value the compiler knows is checked as its literal is (V30 §37). The type check reports the
       // problems of literals too, so each problem is kept once.
       const reported = new Set(diagnostics.map(diagnosticKey));
-      const { stores } = types.speakerFlow;
-      const reaches = ({ span }: PropertyAccessExpression) =>
-        (stores.get(placeKey(index, span))?.speakers.length ?? 0) > 0;
       return [
         ...diagnostics,
-        ...knownPresentationDiagnostics(program, types.known, reaches).filter(
+        ...knownPresentationDiagnostics(program, types.known, speakers).filter(
           (diagnostic) => !reported.has(diagnosticKey(diagnostic)),
         ),
         ...dayWaitWarnings(program, files[index]!.source),
@@ -569,12 +561,9 @@ function checkProject(
   }
 }
 
-/** The codes of the type check's warnings on what a read gives: its value's type, that type as text, and its property. */
-const READ_WARNINGS: ReadonlySet<string> = new Set(["TSV041", "TSV042", "TSV043"]);
-
 /**
- * Removes the type check's warnings on a read that the flow check of speaker properties reports as an error, at the
- * property's name in the same access (#5735): it has no value whose type could be wrong.
+ * Removes the type check's TSV043 warning that a read may find no property where the flow check of speaker properties
+ * reports that read as an error, at the property's name in the same access (#5735).
  */
 function withoutReadWarnings(file: CompiledProjectFile, errors: readonly Diagnostic[]): void {
   if (errors.length === 0) return;
@@ -586,7 +575,7 @@ function withoutReadWarnings(file: CompiledProjectFile, errors: readonly Diagnos
       Math.max(starts.get(error.span.end.offset) ?? -1, error.span.start.offset),
     );
   const replaced = (diagnostic: Diagnostic): boolean =>
-    READ_WARNINGS.has(diagnostic.code) &&
+    diagnostic.code === "TSV043" &&
     diagnostic.severity === DiagnosticSeverity.Warning &&
     (starts.get(diagnostic.span.end.offset) ?? -1) >= diagnostic.span.start.offset;
   const semanticDiagnostics = Object.freeze(
@@ -663,10 +652,7 @@ function checkFlow(
       ...endings[index]!,
       ...transfers[index]!.filter((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error),
     ]);
-    if (
-      !errors.some((diagnostics) => diagnostics.length > 0) &&
-      !reachability.reachesExit(targets)
-    ) {
+    if (!errors.some((diagnostics) => diagnostics.length > 0) && !reachability.reachesExit()) {
       const main = files[0]!.result.program;
       errors[0]!.push(
         createDiagnostic(
@@ -714,14 +700,11 @@ function checkFlow(
     if (errors.some((diagnostics) => diagnostics.length > 0)) return { plan: null, unused };
     const flow = speakerFlowDiagnostics(planFlow, trace.origins, ways, checked.speakerFlow);
     if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused };
-    const missing = flow.map((diagnostics) =>
-      diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.Error),
-    );
     flow.forEach((diagnostics, index) => {
-      withoutReadWarnings(files[index]!, missing[index]!);
+      withoutReadWarnings(files[index]!, diagnostics);
       addSemanticDiagnostics(files[index]!, diagnostics);
     });
-    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused };
+    return { plan: null, unused };
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     const main = files[0]!;

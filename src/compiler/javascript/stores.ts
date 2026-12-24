@@ -207,10 +207,10 @@ export function targetCode(
 }
 
 /**
- * Whether something that may change the current value prepared at `at` into `id` stands between it and its join: an
- * author call, a wait, where time moves a handle's property and a block may run, an instruction that may start a block,
- * or an expression `mayChangeValue` finds. For a reference no call and no block changes (`callFixedReferences`), only
- * an expression that may change its variable's own list counts (`mayChangeHeld`).
+ * Whether something that may change the current value prepared at `at` into `id` in place stands between it and its join:
+ * an author call, or an expression `mayChangeValue` finds. In a plan with a block, a stop counts too: a block may run at
+ * a wait or once an instruction made one due. For a reference no call and no block changes
+ * (`callFixedReferences`), only an expression that may change its variable's own list counts (`mayChangeHeld`).
  */
 function changesBeforeJoin(generation: Generation, at: number, id: number): boolean {
   const { plan, waits } = generation;
@@ -221,7 +221,11 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
     const instruction = plan.instructions[index]!;
     if (instruction.kind === "assign" && readsTemporary(instruction.value, id)) return false;
     if (instruction.kind === "callFunction" && own === null) return true;
-    if (own === null && (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index)))
+    if (
+      own === null &&
+      generation.blocks &&
+      (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index))
+    )
       return true;
     if (instructionExpressions(instruction).some(changes)) return true;
   }

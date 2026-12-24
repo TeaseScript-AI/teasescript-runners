@@ -12,10 +12,8 @@
 // their SHAs. `evidence` queues the plan job (`<prefix>-plan`), the set (`<prefix>-set`, as `submit` queues it) and its
 // owed job (`<prefix>-owed`, `plans.mjs --owed`), the three left out by `--areas ""` (without `--packages`, the checks
 // job alone runs); with each `--packages` folder,
-// every package below it, analysed and compiled as a creator compiles, through every gate of the route
-// (`tests/families/packages.mjs`, `<prefix>-packages`, the folders as `--data`, each package bounded by `--timeout`
-// seconds and `--memory` MB); the converted Teases are such a folder, whose current one `~/work/importer-corpus/README.md`
-// names in its first lines; and one checkout of the head
+// every package below it through the research route (`tests/families/packages.mjs`, `<prefix>-packages`, the folders as
+// `--data`, each package bounded by `--timeout` seconds and `--memory` MB); and one checkout of the head
 // (`<prefix>-checks`) that records the checkout it runs in and the base it runs against, then runs `check-changed` and
 // `pin-suites --run` against the base, then the `--tests` files, each a compiled test file `dist/….js` (a `.ts` path or
 // any other is refused, a `.ts` one naming its `dist/` file); a failing step skips none after it. With `--no-checks`

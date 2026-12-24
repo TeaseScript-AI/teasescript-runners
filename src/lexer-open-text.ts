@@ -285,13 +285,7 @@ class CutReading {
             ? doubled && end !== undefined && this.#wordBehind(end)
             : doubled || (index === open && this.#isBlank(index))
         )
-          return {
-            offset,
-            message:
-              previous.lexeme !== '"'
-                ? BEHIND_BLOCK_TEXT
-                : unclearQuote(this.#signsIn(from, index)),
-          };
+          return { offset, message: previous.lexeme !== '"' ? BEHIND_BLOCK_TEXT : UNCLEAR_QUOTE };
       }
       const empty = end === index + 1 && this.tokens[end]!.lexeme === '"';
       // Outside a text a `${` has no meaning, so one right behind an empty text belongs to the text that was meant.
@@ -302,19 +296,10 @@ class CutReading {
           ? beforeValue || this.#wordBetweenQuotes(end)
           : index < open && (beforeValue || !mayFollowValue(this.tokens[end + 1]!)))
       )
-        return { offset, message: unclearQuote(this.#signsIn(from, index)) };
+        return { offset, message: UNCLEAR_QUOTE };
     }
     if (open === undefined || !this.#touchesBefore(open) || this.#mayOpen(open)) return null;
-    return {
-      offset: this.tokens[open]!.span.start.offset,
-      message: noPartner(this.#signsIn(from, open)),
-    };
-  }
-
-  /** The signs in the texts of the tokens `from` up to `to` that may have been written for a closing quote. */
-  #signsIn(from: number, to: number): readonly string[] {
-    const texts = this.tokens.slice(from, to).filter(({ kind }) => kind === TokenKind.StringText);
-    return signsForQuote(texts);
+    return { offset: this.tokens[open]!.span.start.offset, message: NO_PARTNER };
   }
 
   /**
@@ -635,41 +620,9 @@ const BEHIND_TEXT = /[ \t]*(?:\r?\n|$|[-+*/%<>=,)\]}{|&]|!=|\.\.|as\s+")/uy;
 
 const NEXT_QUOTE = /[ \t]*"/uy;
 
-/** What to say where no sign tells which quote of the line is wrong, behind texts that hold `signs`. */
-function unclearQuote(signs: readonly string[]): string {
-  const unclosing = signs.length === 0 ? "" : ` ${unclosingSign(signs, "a text")}`;
-  return `Check the quotes on this line.${unclosing} A text begins and ends with one '"' or with '"""', and '\\"' shows a '"' inside a text.`;
-}
+/** The signs around a quote do not tell which one of its line is wrong. */
+const UNCLEAR_QUOTE = "Unterminated string literal.";
 
 const BEHIND_BLOCK_TEXT = `The first '"""' here closes the text, so this '"' is left over. Write '\\"' for a '"' at the end of the text.`;
 
-/** What to say of a quote that no text begins with, behind texts that hold `signs`. */
-function noPartner(signs: readonly string[]): string {
-  const write = signs.length === 0 ? "Write" : `${unclosingSign(signs, "a text")} If not, write`;
-  return `This '"' has no partner on its line. ${write} the '"' that is missing earlier on the line, where a text begins or ends, or leave this one out. A '"' inside a text is written '\\"'.`;
-}
-
-const ESCAPE_OR_QUOTE = /\\[^]|[”“„’'`]/gu;
-
-/**
- * The signs in `texts`, each once, that somebody may have written for a closing quote: a `\"`, a `”`, and another quote
- * behind which no word goes on, as one does in `don't`.
- */
-export function signsForQuote(texts: readonly Token[]): readonly string[] {
-  const signs = new Set<string>();
-  for (const { lexeme } of texts)
-    for (const { 0: sign, index } of lexeme.matchAll(ESCAPE_OR_QUOTE))
-      if (sign === '\\"' || sign === "”" || (sign.length === 1 && !wordStartsAt(lexeme, index + 1)))
-        signs.add(sign);
-  return [...signs];
-}
-
-/**
- * What `signs` do not do, and what to write where one was meant to close `subject`. How many signs were meant to, as both
- * in `Kneel''` and the last in `“go””`, only the creator knows.
- */
-export function unclosingSign(signs: readonly string[], subject: string): string {
-  const named = signs.map((sign) => `'${sign}'`).join(" or ");
-  const backslash = signs.includes('\\"') ? ", each backslash as '\\\\'" : "";
-  return `A ${named} does not close a text. If one was meant to close ${subject}, write one '"' in place of all that was to close it, and keep what the text shows${backslash}.`;
-}
+const NO_PARTNER = `This '"' has no partner on its line. Write the '"' that is missing earlier on the line, where a text begins or ends, or leave this one out. A '"' inside a text is written '\\"'.`;

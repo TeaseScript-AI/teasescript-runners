@@ -181,7 +181,7 @@ function processDueWorkThrough<S extends CatchUpState<SettlementOwnerOf<S>>>(
       timerHandlerHoldsCatchUp<SettlementOwnerOf<S>>(current)
     )
       return;
-    const due = nextDueWork<SettlementOwnerOf<S>>(current, blockRunning(current));
+    const due = nextDueWork<SettlementOwnerOf<S>>(current);
     const press = current.admittedPresses[0];
     // An admitted click is input at its time: work due by then goes first, then its block is queued there.
     if (press !== undefined && (due === null || press.observedAtMs < due.deadlineMs)) {
@@ -235,16 +235,12 @@ function precedes(
 }
 
 /**
- * The earliest timed work due by the observed time, by `(deadline, phase, action ID)`. A due foreground delay, reading
- * time, or button timeout waits while an expiry block that became due earlier is queued: the block interrupts it first,
- * and it stands still until the block returns.
+ * The earliest timed work due by the observed time, by `(deadline, phase, action ID)`. Catch-up asks it only while no
+ * queued block may start, so a block due earlier than a wait's end interrupts the wait first.
  */
-function nextDueWork<Owner extends object>(
-  state: CatchUpState<Owner>,
-  blockRunning: boolean,
-): DueWork<Owner> | null {
+function nextDueWork<Owner extends object>(state: CatchUpState<Owner>): DueWork<Owner> | null {
   let earliest: DueWork<Owner> | null = null;
-  for (const candidate of timedWork(state, blockRunning)) {
+  for (const candidate of timedWorkOf(state)) {
     if (candidate.deadlineMs > state.observedSessionTimeMs) continue;
     if (
       earliest === null ||
@@ -267,26 +263,18 @@ function nextDueWork<Owner extends object>(
 function nextOtherWork<Owner extends object>(
   snapshot: CatchUpState<Owner>,
   actionId: number,
-  blockRunning: boolean,
 ): { readonly deadlineMs: number; readonly phase: number; readonly actionId: number } {
   let boundary = { deadlineMs: snapshot.observedSessionTimeMs, phase: 0, actionId: Infinity };
   const press = snapshot.admittedPresses[0];
   if (press !== undefined && press.observedAtMs < boundary.deadlineMs)
     boundary = { deadlineMs: press.observedAtMs, phase: 2, actionId: Infinity };
-  for (const candidate of timedWork<Owner>(snapshot, blockRunning)) {
+  for (const candidate of timedWorkOf<Owner>(snapshot)) {
     const work = { ...candidate, phase: workPhase(candidate) };
     if (candidate.actionId !== actionId && precedes(work, boundary)) {
       boundary = { deadlineMs: work.deadlineMs, phase: work.phase, actionId: work.actionId };
     }
   }
   return boundary;
-}
-
-function timedWork<Owner extends object>(
-  state: CatchUpState<Owner>,
-  blockRunning: boolean,
-): DueWork<Owner>[] {
-  return timedWorkOf(state, blockRunning || state.pendingTimerHandlers.length === 0);
 }
 
 /**
@@ -334,9 +322,8 @@ export interface CatchUpExecution<
 }
 
 /**
- * A timer's round due at `deadlineMs`, as catch-up settles it in any session (`hooks` its own, `blockRunning` whether a
- * block runs now): scene time moves to the deadline, the anchored silent rounds due before the next other work are
- * skipped, and the round ends at its deadline.
+ * A timer's round due at `deadlineMs`, as catch-up settles it in any session (`hooks` its own): scene time moves to the
+ * deadline, the anchored silent rounds due before the next other work are skipped, and the round ends at its deadline.
  */
 export function settleDueTimer<S extends CatchUpState<SettlementOwnerOf<S>> & TimerState>(
   current: S,
@@ -345,13 +332,12 @@ export function settleDueTimer<S extends CatchUpState<SettlementOwnerOf<S>> & Ti
   span: SourceSpan,
   events: TimerEvents,
   hooks: TimerHooks<S, TimerActionIn<S>>,
-  blockRunning: boolean,
   trace: TraceStore | null,
   control: RandomControl | null,
 ): void {
   current.currentSessionTimeMs = Math.max(current.currentSessionTimeMs, deadlineMs);
   // Silent rounds may be skipped only up to the next other work, which could observe or change this timer.
-  const boundary = nextOtherWork<SettlementOwnerOf<S>>(current, action.actionId, blockRunning);
+  const boundary = nextOtherWork<SettlementOwnerOf<S>>(current, action.actionId);
   skipSilentRounds(
     action.timer,
     boundary.deadlineMs,
@@ -378,7 +364,7 @@ export function settleDueTimer<S extends CatchUpState<SettlementOwnerOf<S>> & Ti
 
 /**
  * Settles one due media event of any session's state at its scene time: one timeline event per iteration, so a queued
- * cue block holds catch-up like a timer expiry. `blockRunning` says whether a block runs now in the state it is given.
+ * cue block holds catch-up like a timer expiry.
  */
 export function settleDueMedia<S extends MediaState<SettlementOwnerOf<S>>>(
   plan: InstructionPlan,
@@ -386,18 +372,13 @@ export function settleDueMedia<S extends MediaState<SettlementOwnerOf<S>>>(
   due: Extract<OtherDueWork<SettlementOwnerOf<S>>, { readonly kind: "media" }>,
   events: MediaEvents<S>,
   hooks: MediaHooks<S>,
-  blockRunning: (state: S) => boolean,
 ): void {
   current.currentSessionTimeMs = Math.max(current.currentSessionTimeMs, due.deadlineMs);
   const media = due.action.media;
   let event = due.event;
   if (repeatsSilently(media)) {
     // Silent pass ends may be skipped only up to the next other work, which could observe or change this media.
-    const boundary = nextOtherWork<SettlementOwnerOf<S>>(
-      current,
-      due.actionId,
-      blockRunning(current),
-    );
+    const boundary = nextOtherWork<SettlementOwnerOf<S>>(current, due.actionId);
     skipSilentPasses(
       media,
       boundary.deadlineMs,

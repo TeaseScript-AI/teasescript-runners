@@ -1,5 +1,4 @@
 import type { SourceSite } from "../../../graph.js";
-import { SPEAKER_FIELD_DOMAINS } from "../../../../speaker-terms.js";
 import {
   concrete,
   contributes,
@@ -145,11 +144,8 @@ export function admittedStores(walk: Consumers): void {
   const binding = declaredRead(walk);
   function* decided(): Generator<readonly [DecidedAt, Decision]> {
     for (const group of walk.order<DecidedAt>(admission.groups())) {
-      // (a speaker's built-in field takes what its domain takes, no type its first store decides: `speakerField`; what
-      // several speakers' fields give is judged at each field)
-      const field = program.place(group.root).kind;
-      if (field.kind === "speakerProperties") continue;
-      if (field.kind === "speakerProperty" && SPEAKER_FIELD_DOMAINS.has(field.name)) continue;
+      // (a speaker's built-in field takes what its domain takes, no type its first store decides: `speakerFields`)
+      if (program.place(group.root).kind.kind === "speakerProperty") continue;
       const decision = decide(walk, group);
       // (its decision ended: what a stop forgets by is kept for its place only while another can stop it, #1599)
       walk.pass.contract.decided(group.root);
