@@ -51,9 +51,9 @@ default drops stored extra fields and fails on a missing one", not "Today's type
 default so that stored extra properties fail and a missing field is not repaired". Create an issue with
 `node tools/issues/create-issue.mjs` (`--help`): it refuses a title with a prefix or an issue without an area label
 or `--met-by` (who can meet the problem), writes the chosen form's headings, and can put the issue on a milestone.
-Comment on, replace the body of, close or reopen an issue or pull request, or retitle an issue, with
-`node tools/issues/write-issue.mjs` (`--help`). The forge shows a single newline in issue and pull-request text as a
-line break, so write each paragraph on one line. Change labels only when the state changes.
+Comment on, replace the body of, put on a milestone, close or reopen an issue or pull request, or retitle an issue,
+with `node tools/issues/write-issue.mjs` (`--help`). The forge shows a single newline in issue and pull-request text as
+a line break, so write each paragraph on one line. Change labels only when the state changes.
 
 Before implementation, the issue states the problem or goal, evidence, scope and exclusions, and acceptance criteria,
 which state the outcome the change is for as whoever relies on it meets it, such as a player, a creator, the next

@@ -181,8 +181,7 @@ export function publishInvocations(
       const keys = new Map<string, readonly [number, number]>();
       const note = (said: string, from: number, to: number): void => {
         const key = `${said}|${from}|${to}`;
-        // (by the marked code, which a message may quote whole: a wording moves no work limit)
-        work.charge("regionSteps", to - from);
+        work.charge("regionSteps", key.length);
         if (from < copied) keys.set(key, [from, to]);
       };
       // (a warning past the published parts, in a stub, an outer `let` or the generated call, is not the answer's to
