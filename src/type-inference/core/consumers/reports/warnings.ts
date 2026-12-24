@@ -29,6 +29,7 @@ import {
   type CoreDiagnostic,
   type DiagnosticKind,
   type DiagnosticRule,
+  type NullWarned,
   type Obligation,
   type ObligationKind,
   type RequiredKind,
@@ -82,14 +83,7 @@ export function nullAtOperand(
   domain: readonly ItemTag[],
   fits: readonly Item[],
 ): CoreDiagnostic {
-  const target = walk.pass.program.textAt(site);
-  const owes = obligation(
-    "null-check",
-    site,
-    target,
-    domain.map((tag) => requiredKind(tag)),
-    `check that ${target} is not null`,
-  );
+  const owes = nullCheck(walk, site, domain);
   const rule = { rule: "run-checked", domain } as const;
   const error =
     arriving === undefined
@@ -98,6 +92,33 @@ export function nullAtOperand(
   return error === null || losesCheck(walk, site, error)
     ? owed(walk, "operator", site, item, owes, rule, fits)
     : error;
+}
+
+/**
+ * The warning of a possible `null` (`item`) at a place that only warns (`NullWarned`): no route is asked, and no fact
+ * for a fix, as it names none.
+ */
+export function warnedNull(
+  walk: Consumers,
+  site: SourceSite,
+  item: Item,
+  domain: readonly ItemTag[],
+  warned: NullWarned,
+): CoreDiagnostic {
+  const rule = { rule: "run-checked", domain, warned } as const;
+  return owed(walk, "operator", site, item, nullCheck(walk, site, domain), rule, []);
+}
+
+/** The check for `null` the run owes at `site`, an operand that takes `domain`. */
+function nullCheck(walk: Consumers, site: SourceSite, domain: readonly ItemTag[]): Obligation {
+  const target = walk.pass.program.textAt(site);
+  return obligation(
+    "null-check",
+    site,
+    target,
+    domain.map((tag) => requiredKind(tag)),
+    `check that ${target} is not null`,
+  );
 }
 
 /** The steps that read an element of a collection. */

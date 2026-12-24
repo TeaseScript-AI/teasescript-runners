@@ -2247,3 +2247,37 @@ in the speaker's own block, and a read whose operand needs a known type refused 
 disappear where the code is certainly fine.
 
 **Source.** #6576 with #6611's places: the prototype review (comment 149723) and decision 149739, 2026-12-22.
+
+### r4-567
+
+**A possible `null` at a range's end or as a load's key warns, and is no error yet.**
+
+**Rule.** The run needs a number at each end of a range as it makes the range (V30 §6), and text as a load's key (V30
+§25). Where the value there may be `null` by what the compiler knows, it warns, with `TSV010` at a range's end, as at a
+`for`'s, and `TSV043` at a key; the script plans, and the run checks the value as it did. A range written in a `for` or a
+`randomInteger` keeps its own rule. V30 §13 asks a compile error where no check stands on some route, but a warning for
+an unknown value that may be `null` only by its own `default: null`: that error comes with the walk (#7927), and this
+entry then ends.
+
+The warning says what may be `null`, what the place needs, and that the Tease stops if it uses a `null` there. Unlike
+other warnings ([Messages](../../DIAGNOSTICS.md#messages)) it does not say how to fix it, as each edit tried could break a
+script that works: a test around the statement skips it, a copy before it moves the read, and a fallback of 2.5 for a
+whole number is an error (V30 §18). It names no moment, as an end of a range may be read and the range never made
+(`lim..upper()`, where `upper` ends the script), no line, as the run reports the first of two `null` ends, and no cause,
+as nothing proves one.
+
+**Reason.** Such a script compiled without a word and stopped for each player with nothing stored. The rule that gives
+the error at other uses also refuses right scripts here, as it does not know which value reaches the place; a warning
+refuses none.
+
+**Source.** #8302 (decision 167232, the prototype 167980, its review 168217, decision 168226) and #8533 (the rulings
+171184, 173032 and 173383 on the message), 2026-12-24.
+
+**Bounded by:** at a range's end, a value of a kind nobody knows stays without a word, as `1..hostValue` or a property of
+a loaded object (#6774), and so does a copy of such a value. A type test ends the stop but not the warning in a block,
+and around a load inside its `default:`. A needless warning stands where a store or a check settled the value and
+its read still holds a `null` (#6833), where a block or a function reads it, and for a load into a place that may be
+`null` whose default is not (#8509); and, as the type of the place holds the `null`, at a fixed element beside one
+(`[null, 8][1]`: a list or dict has one element type, ADR 0021 rule 1.3) and at a call of a function whose written result
+type has a `?`, though its body returns `x otherwise 7` (V30 §17). When an edit is safe to name is #8615. When #6774
+judges the ends of every range, it takes over that half of this rule.

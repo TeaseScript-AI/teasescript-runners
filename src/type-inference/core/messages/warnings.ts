@@ -16,7 +16,13 @@ import { hasIdentity, VALUE_KINDS } from "../../../values/value-kinds.js";
 import { EMPTY_DEFAULT, originOf } from "../consumers/reports/origins.js";
 import { REFERENCE } from "../contract.js";
 import type { ContextWord, ItemTag } from "../items.js";
-import type { ContextDetail, DiagnosticRule, SiteExpectation, StoreStep } from "../result.js";
+import type {
+  ContextDetail,
+  DiagnosticRule,
+  NullWarned,
+  SiteExpectation,
+  StoreStep,
+} from "../result.js";
 import { changingMethod, type Landing, type LandingStep, type MessageSource } from "./site.js";
 import {
   argumentFixOf,
@@ -156,6 +162,19 @@ function callsFrom(calls: readonly CallLine[], defaulted: boolean): string {
             .join(", ")} and ${calls.at(-1)!.line}`
         : `the calls on ${named.slice(0, -1).join(", ")} and ${named.at(-1)!}`;
   return defaulted ? `${listed} and from a default` : listed;
+}
+
+/**
+ * The whole message of a possible `null` that only warns: what may be `null`, what the place needs, and what a `null`
+ * used there does. It names no edit, no moment and no cause, as the checker proves none
+ * (docs/specifications/type-inference-accepted-record/contract.md#r4-567).
+ */
+export function warnedNullMessage(text: string, warned: NullWarned): string {
+  const [needs, uses] =
+    warned === "key"
+      ? ["A load needs text (string) for its key.", "load with null as the key"]
+      : ["A range needs a number at each end.", "make the range with null"];
+  return `'${text}' may be null here. ${needs} If the Tease tries to ${uses}, it stops with an error.`;
 }
 
 export function warningSentence(
@@ -715,6 +734,8 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   if (union !== null && rule.rule === "store" && rule.root?.kind === "let")
     return `To allow either, declare the union: '${declaredBy(rule.root, source)} ${rule.root.name}: ${union} = ${text}'.`;
   const subject = rule.rule === "member" ? rule.receiver : text;
+  // (its message is `warnedNullMessage`'s, which names no edit)
+  if (rule.rule === "run-checked" && rule.warned !== undefined) return "";
   // (the elements a call reads, and what toJson writes below its argument: no test of the value read fixes them; join's
   // elements of a known type are selected from)
   if (rule.rule === "elements")
