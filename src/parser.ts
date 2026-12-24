@@ -121,7 +121,7 @@ import {
   parseReturnStatement,
 } from "./parser/declarations.js";
 import { isTypeWord, notATypeAfter, parseTypeTask } from "./parser/types.js";
-import { COMPARE_VALUES, EQUALS_FOR_COLON } from "./parser/name-and-value.js";
+import { EQUALS_FOR_COLON } from "./parser/name-and-value.js";
 import {
   afterStatementMessage,
   capitalWordMessage,
@@ -567,12 +567,8 @@ export class Parser {
   readonly #fixOffers: FixOffer[] = [];
   /** Whether this parser reads ahead for another, which keeps what it reads for the parse that counts (see `parseOnce`). */
   #speculative = false;
-  /** What to say where a statement, or a part of one, ends at the token `at` (see `noteAtEnd`), or at a `=` further on. */
-  #endNote: {
-    readonly at: number;
-    readonly note: string | null;
-    readonly equals?: { readonly at: number; readonly note: string };
-  } | null = null;
+  /** What a statement that ends at the token `at` says there (see `noteAtStatementEnd`). */
+  #endNote: { readonly at: number; readonly note: string | null } | null = null;
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   #equalsInCall: number | null = null;
   /**
@@ -1443,62 +1439,14 @@ export class Parser {
     );
   }
 
-  /** Whether `value`, which was just read, is a name with a `=` after it, as in `playAudio file = "a.mp3"`. */
-  public isNameWithEquals(value: Expression | null): value is Identifier {
-    return (
-      value?.kind === "identifier" &&
-      this.check(TokenKind.Equal) &&
-      this.previous().span.start.offset === value.span.start.offset
-    );
+  /** Keeps what to say about such a `,` after a command that ends here, in case the statement around it ends here too. */
+  public noteOptionWithEquals(names: readonly string[], message: string): void {
+    if (this.atOptionWithEquals(names)) this.noteAtStatementEnd(message);
   }
 
-  /**
-   * Keeps what to say about such a `,` after a command that ends here (see `noteAtEnd`): `message`, and `otherwise` for
-   * another word on the same line. A list, a call or a `say` that took the `,` as its own ends at the `=`, which may
-   * then be a comparison, too. A command inside this one that ends here keeps its note where it has the option, or where
-   * its own error is enough.
-   */
-  public noteOptionWithEquals(names: readonly string[], message: string, otherwise?: string): void {
-    if (this.noteHere() === null) return;
-    if (this.atOptionWithEquals(names)) {
-      const equals = this.current + this.offsetAfterComma()! + 1;
-      if (this.#endNote?.equals?.at !== equals)
-        this.#endNote = {
-          at: this.current,
-          note: message,
-          equals: { at: equals, note: `${message} ${COMPARE_VALUES}` },
-        };
-    } else if (
-      otherwise !== undefined &&
-      this.noteHere() === undefined &&
-      this.check(TokenKind.Comma) &&
-      isWord(this.peek(1)) &&
-      this.peek(2).kind === TokenKind.Equal
-    )
-      this.noteAtEnd(otherwise);
-  }
-
-  /**
-   * Keeps what to say about the token here, in case the statement, or the part of one, around the command that ends
-   * here cannot go on; `null` where an error before it is enough for the statement.
-   */
-  public noteAtEnd(note: string | null): void {
+  /** Keeps what to say about the token here, in case the statement around it ends here; `null` where an error before it is enough. */
+  public noteAtStatementEnd(note: string | null): void {
     this.#endNote = { at: this.current, note };
-  }
-
-  /** The note for the token here, `undefined` without one. */
-  public noteHere(): string | null | undefined {
-    const { equals } = this.#endNote ?? {};
-    if (equals?.at === this.current) return equals.note;
-    return this.#endNote?.at === this.current ? this.#endNote.note : undefined;
-  }
-
-  /** Reports that the part of a statement being read cannot go on here, as the command before it noted or as `message`. */
-  public reportPartEnd(
-    code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string,
-  ): void {
-    this.reportInsertion(code, this.noteHere() ?? message);
   }
 
   /**
@@ -2348,7 +2296,7 @@ export class Parser {
         this.skipNewlines();
         if (index === null || !this.match(TokenKind.RightBracket)) {
           if (index !== null) {
-            this.reportPartEnd(
+            this.reportInsertion(
               parserDiagnosticCode.expectedDelimiter,
               "Expected ']' after the index expression.",
             );
@@ -2798,7 +2746,7 @@ export class Parser {
     message: string,
   ): void {
     this.#returnToLineEnd();
-    this.reportPartEnd(code, message);
+    this.reportInsertion(code, message);
   }
 
   /** Gives back the newlines just skipped. */
@@ -2869,7 +2817,7 @@ export class Parser {
     ) {
       return;
     }
-    const noted = this.noteHere();
+    const noted = this.#endNote?.at === this.current ? this.#endNote.note : undefined;
     if (noted !== null && !this.#reportedHere()) {
       const timer = this.shared.timers.get(this.current);
       const known = statementEndMessage({
