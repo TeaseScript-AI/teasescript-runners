@@ -17,9 +17,24 @@ import { staticText } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
 import { mayGiveGlobalStart, mayNameEnclosingPart, ownsNamesAfter } from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import {
+  askEquals,
+  askEqualsOrCompared,
+  askOtherEquals,
+  CHOICE_OTHER_VALUE,
+  CHOICE_VALUE_FIRST,
+} from "./name-and-value.js";
 import { numberLiteral } from "./literals.js";
-import { copySpan, isExpressionStart, isWord, PRESENTATION_MODES, spanFrom } from "./tokens.js";
+import {
+  copySpan,
+  isAssignmentOperator,
+  isExpressionStart,
+  isWord,
+  PRESENTATION_MODES,
+  spanFrom,
+} from "./tokens.js";
 import { requireExactDuration } from "./units.js";
+import { IMAGE_REQUEST_OPTIONS } from "../image-input.js";
 import {
   NAMED_ASK_OPTIONS,
   PASSWORD_OPTIONS,
@@ -213,6 +228,7 @@ export function* parseInteractionExpression(
       );
       parser.synchronizeStatement();
     }
+    noteOptionWithEquals(parser, command, interactionKind, question);
     return askExpression(
       parser,
       command,
@@ -310,12 +326,6 @@ export function* parseInteractionExpression(
     let separatorSpan: SourceSpan | null = null;
     // As for a prefill, inside delimiters a comma on the next line continues the options.
     const commaOffset = parser.offsetAfterComma();
-    const quotedValue =
-      optionValue === null &&
-      expression.kind === "stringLiteral" &&
-      parser.check(TokenKind.Colon) &&
-      !(parser.blockEndsCompactInteraction && parser.atColonBlock()) &&
-      !(options.length > 0 && mayNameEnclosingPart(parser, commandIndex));
     if (commaOffset !== null) {
       while (parser.check(TokenKind.Newline)) parser.advance();
       parser.advance();
@@ -346,9 +356,7 @@ export function* parseInteractionExpression(
         } else {
           parser.reportSpan(
             parserDiagnosticCode.expectedChoiceSeparator,
-            quotedValue
-              ? quotedChoiceValueMessage(parser, expression)
-              : "Expected ',' or the end of the statement after a choice option.",
+            choiceSeparatorMessage(parser, options, commandIndex),
             parser.peek().span,
           );
         }
@@ -518,10 +526,40 @@ function isRefusedChoiceValue(parser: Parser): boolean {
   );
 }
 
+/**
+ * What to say where no `,` follows the last of the `options` of an `askChoice`. After the first option a name may belong
+ * to what surrounds the ask.
+ */
+function choiceSeparatorMessage(
+  parser: Parser,
+  options: readonly InteractionChoiceOption[],
+  command: number,
+): string {
+  const { value, expression } = options.at(-1)!;
+  const afterNext = parser.peek(1).kind;
+  if (
+    value !== null ||
+    !parser.check(TokenKind.Colon) ||
+    // (in a block's head, a `:` at the end of the line has no text after it to be the button's)
+    (parser.blockEndsCompactInteraction &&
+      (afterNext === TokenKind.Newline || afterNext === TokenKind.EndOfFile)) ||
+    (options.length > 1 && mayNameEnclosingPart(parser, command))
+  )
+    return "Expected ',' or the end of the statement after a choice option.";
+  // Before a `:` the option read as a button's text may be its value.
+  return expression.kind === "stringLiteral"
+    ? quotedChoiceValueMessage(parser, expression)
+    : CHOICE_OTHER_VALUE;
+}
+
 /** The error for a button's value in quotes: the name without them, or a button object where the text is no name. */
 function quotedChoiceValueMessage(parser: Parser, value: Expression): string {
   const text = staticText(value);
-  if (text !== undefined && isChoiceValueName(text))
+  const named = text !== undefined && isChoiceValueName(text);
+  // Without a text after the `:`, the one in quotes may be the button's text, as in `askChoice "Slow": 1`.
+  if (parser.peek(1).kind !== TokenKind.StringStart)
+    return `${CHOICE_VALUE_FIRST} If the text in quotes is the value, ${named ? `write '${text}:' without the quotes.` : "it stands after 'value:' in an object, with the button's text after 'text:'."}`;
+  if (named)
     return `A button's value stands before ':' without quotes. Write '${text}:' instead of '"${text}":'.`;
   const advice = buttonObjectAdvice(parser, 1, text);
   return `Text in quotes cannot be a button's value before ':'. ${advice[0]!.toUpperCase()}${advice.slice(1)}`;
@@ -586,6 +624,30 @@ function askOptionAt(parser: Parser, offset: number, names: readonly string[]): 
   if (token.kind !== TokenKind.Identifier || parser.peek(offset + 1).kind !== TokenKind.Colon)
     return null;
   return names.includes(token.lexeme) ? token.lexeme : null;
+}
+
+/** Keeps what to say about a `=` after the name of an option, or after another word, where the compact ask ends. */
+function noteOptionWithEquals(
+  parser: Parser,
+  command: Token,
+  interactionKind: InteractionExpression["interactionKind"],
+  question: Expression | null,
+): void {
+  const names = askOptionNames(interactionKind);
+  if (parser.isNameWithEquals(question) && names.includes(question.name)) {
+    parser.noteAtEnd(askEqualsOrCompared(interactionKind));
+    return;
+  }
+  // On the next line the name may be a variable that gets a value, so that only the comma is wrong.
+  if (!parser.insideDelimiters && parser.peek(1).kind === TokenKind.Newline) return;
+  parser.noteOptionWithEquals(
+    names,
+    askEquals(interactionKind),
+    // A `default` may belong to the `load`, the `global` or the call around the ask.
+    parser.peek(1).lexeme === "default"
+      ? undefined
+      : askOtherEquals(command.lexeme, interactionKind),
+  );
 }
 
 /**
@@ -679,36 +741,86 @@ function atQuestionPresentation(parser: Parser): boolean {
   );
 }
 
+/** Whether the line after the line break here assigns, as in `title = "x"`, `row.title = "x"` and `tags[0] += "x"`. */
+function assignsOnNextLine(parser: Parser): boolean {
+  let index: number | undefined = parser.shared.newlineRuns.ends[parser.current]!;
+  while (index !== undefined) {
+    const token: Token = parser.tokens[index]!;
+    if (token.kind === TokenKind.LeftBracket || token.kind === TokenKind.LeftParenthesis)
+      index = parser.closerOf(index);
+    else if (!isWord(token) && token.kind !== TokenKind.Dot) return isAssignmentOperator(token);
+    if (index !== undefined) index += 1;
+  }
+  return false;
+}
+
 /**
- * `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the question's mode, as for a basic ask
- * (#832). Parentheses after the mode hold its options only when the arguments follow them.
+ * `askImage as speaker (arguments)`, `askImage bubble(options) (arguments)` or `askImage prose (arguments)`: the asking
+ * speaker, then the question's mode, as for a basic ask (#832). Parentheses after the mode hold its options only when
+ * the arguments follow them.
  */
-export function* parseAskImageWithPresentation(parser: Parser): ParseTask<CallExpression | null> {
+export function* parseAskImageForm(parser: Parser): ParseTask<CallExpression | null> {
   const command = parser.advance();
-  const closer = parser.closerOf(parser.current + 1);
-  const withOptions =
-    parser.peek(1).kind === TokenKind.LeftParenthesis &&
-    closer !== undefined &&
-    parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
-  const presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
+  let asked: Pick<CallExpression, "asSpan" | "speaker"> = {};
+  if (parser.match(TokenKind.KeywordAs)) {
+    const asSpan = copySpan(parser.previous().span);
+    if (!parser.check(TokenKind.Identifier)) {
+      parser.reportMissingSpeakerAfterAs();
+      return null;
+    }
+    asked = { asSpan, speaker: parser.identifier(parser.advance()) };
+  }
+  let presentation: ObjectLiteral | null = null;
+  if (parser.check(TokenKind.Identifier) && PRESENTATION_MODES.has(parser.peek().lexeme)) {
+    const closer = parser.closerOf(parser.current + 1);
+    const withOptions =
+      parser.peek(1).kind === TokenKind.LeftParenthesis &&
+      closer !== undefined &&
+      parser.tokens[closer + 1]?.kind === TokenKind.LeftParenthesis;
+    presentation = yield* parseChild(parseSayPresentation(parser, withOptions));
+  }
   if (!parser.check(TokenKind.LeftParenthesis)) {
+    const after = (speaker: string | undefined) =>
+      [
+        ...(speaker === undefined ? [] : [`as ${speaker}`]),
+        ...(presentation === null ? [] : [staticModeName(presentation)]),
+      ].join(" ");
+    const { speaker } = asked;
     parser.reportInsertion(
       parserDiagnosticCode.expectedDelimiter,
-      `askImage takes its question in parentheses after '${staticModeName(presentation)}', as in 'askImage ${staticModeName(presentation)} ("Show me")'.`,
+      `askImage takes its question in parentheses after '${after(speaker?.name)}', as in 'askImage ${after(speaker && "vera")} ("Show me")'.`,
     );
-    parser.synchronizeStatement();
+    // The question and its options are read, so that the block, list or call around them goes on after them.
+    if (isExpressionStart(parser.peek())) yield* parseChild(parser.parseOr());
+    for (
+      let offset = parser.offsetAfterComma();
+      offset !== null && askOptionAt(parser, offset, [...IMAGE_REQUEST_OPTIONS]) !== null;
+      offset = parser.offsetAfterComma()
+    ) {
+      for (let skipped = 0; skipped < offset + 2; skipped += 1) parser.advance();
+      if (parser.check(TokenKind.Newline) && assignsOnNextLine(parser)) break;
+      const value = yield* parseChild(parser.parseColonValueTask(false));
+      if (value !== null) continue;
+      // The line break is given back, so that the statement on the next line is read.
+      if (parser.previous().kind === TokenKind.Newline)
+        parser.current = parser.shared.newlineRuns.starts[parser.current - 1]!;
+      break;
+    }
+    if (!parser.insideDelimiters && !parser.check(TokenKind.LeftBrace))
+      parser.synchronizeStatement();
     return null;
   }
   const call = yield* parseChild(
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
+  if (presentation === null) return Object.freeze({ ...call, ...asked });
   if (
     !call.arguments.some(
       (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
     )
   )
     reportQuestionlessPresentation(parser, command, presentation);
-  return Object.freeze({ ...call, presentation });
+  return Object.freeze({ ...call, ...asked, presentation });
 }
 
 function interactionChoiceValue(parser: Parser, token: Token): Identifier | NumberLiteral {

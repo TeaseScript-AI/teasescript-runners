@@ -347,9 +347,11 @@ function* parseStringInterpolation(
   parser.skipNewlines();
   if (!parser.match(TokenKind.InterpolationEnd)) {
     if (!reported && !parser.check(TokenKind.StringEnd) && !parser.check(TokenKind.EndOfFile)) {
-      const message = parser.check(TokenKind.Colon)
-        ? "Only identifiers and chained property access are supported in string interpolation."
-        : "Only one complete expression is allowed in string interpolation.";
+      const message =
+        parser.noteHere() ??
+        (parser.check(TokenKind.Colon)
+          ? "Only identifiers and chained property access are supported in string interpolation."
+          : "Only one complete expression is allowed in string interpolation.");
       parser.reportToken(parserDiagnosticCode.unsupportedStringExpression, message, parser.peek());
     }
     parser.synchronizeInterpolation();
