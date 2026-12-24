@@ -18,6 +18,7 @@ import type {
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
+import { skipPastCloser, skipRestOfPart } from "./bracket-recovery.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { EQUALS_FOR_COLON, QUOTED_OBJECT_NAME } from "./name-and-value.js";
 import { amountLiteral } from "./finite-literals.js";
@@ -42,20 +43,23 @@ export function* parseParenthesized(
   parser: Parser,
   start: Token,
 ): ParseTask<ParenthesizedExpression | null> {
+  const opener = parser.current - 1;
   parser.skipNewlines();
   if (parser.atGroupEnd(true)) {
     parser.reportMissingCloser(parserDiagnosticCode.expectedExpression, "Expected an expression.");
     return null;
   }
   const expression = yield* parseChild(parser.parseRequiredExpressionTask());
+  if (expression === null) {
+    skipPastCloser(parser, opener);
+    return null;
+  }
   parser.skipNewlines();
-  if (expression === null || !parser.match(TokenKind.RightParenthesis)) {
-    if (expression !== null) {
-      parser.reportMissingCloser(
-        parserDiagnosticCode.expectedDelimiter,
-        "Expected ')' after the expression.",
-      );
-    }
+  if (!parser.match(TokenKind.RightParenthesis)) {
+    parser.reportMissingCloser(
+      parserDiagnosticCode.expectedDelimiter,
+      "Expected ')' after the expression.",
+    );
     return null;
   }
   return Object.freeze({
@@ -170,6 +174,7 @@ function* parseBracedEntries<Key, Entry>(
   messages: Readonly<Record<"colon" | "equals" | "afterComma" | "close", string>>,
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
   const entries: Entry[] = [];
+  const brace = parser.current - 1;
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
     // A literal left open ends as after `let o = {` (see `atGroupEnd`); `let: 1` stays a property.
@@ -190,8 +195,13 @@ function* parseBracedEntries<Key, Entry>(
       break;
     }
     const value = yield* parseChild(parser.parseColonValueTask(true));
-    if (value === null) break;
-    entries.push(entry(key, keyStart, value));
+    if (value !== null) entries.push(entry(key, keyStart, value));
+    else {
+      // The entry behind its comma is still read, as in a list; not behind a comma of a bracket inside the value, as in
+      // `pos: (x, y)`.
+      skipRestOfPart(parser, brace);
+      if (!parser.check(TokenKind.Comma) || parser.shared.openers[parser.current] !== brace) break;
+    }
     parser.skipNewlines();
     if (!parser.match(TokenKind.Comma)) break;
     parser.skipNewlines();

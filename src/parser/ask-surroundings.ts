@@ -35,11 +35,15 @@ export function mayGiveGlobalStart(parser: Parser, command: number): boolean {
  */
 export function mayNameEnclosingPart(parser: Parser, command: number): boolean {
   if (isCalleeName(parser.tokens[command - 1])) return true;
-  const opener = enclosingOpener(parser, command);
-  const kind = parser.tokens[opener]?.kind;
+  return namesParts(parser.tokens, enclosingOpener(parser, command));
+}
+
+/** Whether the bracket at `opener` holds parts written `name:`: the properties of an object or the arguments of a call. */
+export function namesParts(tokens: readonly Token[], opener: number): boolean {
+  const kind = tokens[opener]?.kind;
   return (
     kind === TokenKind.LeftBrace ||
-    (kind === TokenKind.LeftParenthesis && isCalleeName(parser.tokens[opener - 1]))
+    (kind === TokenKind.LeftParenthesis && isCalleeName(tokens[opener - 1]))
   );
 }
 

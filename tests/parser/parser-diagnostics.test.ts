@@ -197,6 +197,89 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     ],
     ["let v = [playAudio(file: }, 4]", ["TSP012", "TSP017"], [4], ["let", "exit"]],
     ["let v = [[playAudio }, 4], 5]", ["TSP012"], [4, 5], ["let", "exit"]],
+    // An error inside a bracket that is closed ends where the bracket goes on, so its closer is not called missing.
+    ['if (askBoolean "Q", yes: 1) {\n  let v = 4\n}', ["TSP032"], [4], ["if", "exit"]],
+    // Below a comma a list, call or object goes on, but a `name:` in a list or a group belongs to the ask.
+    ['let v = [\n  askBoolean "Q",\n  yes: 1,\n  no: 2,\n  4\n]', ["TSP032"], [4], ["let", "exit"]],
+    ['let v = (askInteger "Q", min: 1,\n  max: 2) + 4', ["TSP032"], [4], ["let", "exit"]],
+    ['let v = f(askBoolean "Q",\n  yes: 1,\n  4)', ["TSP032"], [4], ["let", "exit"]],
+    ['let v = { a: askBoolean "Q", yes: 1,\n  say: 4 }', ["TSP032"], [4], ["let", "exit"]],
+    [
+      'let v = [(askBoolean "Q", yes:\n  1 +\n  2\n  - 3\n  , 5), 4]',
+      ["TSP032"],
+      [4],
+      ["let", "exit"],
+    ],
+    ["let v = { a: , b: 4 }", ["TSP012"], [4], ["let", "exit"]],
+    // After a value without a result, a group, an object and a call go on behind it, and a text ends as written.
+    ['let v = { a: (askChoice("A", "B")), b: 4 }', ["TSP032"], [4], ["let", "exit"]],
+    ["let v = { a: (1 +) * 2,\n  b: 4 }", ["TSP012"], [4], ["let", "exit"]],
+    ["let v = f((1 +) * 2,\n  4)", ["TSP012"], [4], ["let", "exit"]],
+    ["let v = [prose[1 +], 4]", ["TSP012"], [4], ["let", "exit"]],
+    ['let v = ["${askBoolean "Q", yes: 1}", 4]', ["TSP032"], [4], ["let", "exit"]],
+    ['let v = [(askBoolean "Q", yes:\n  say("a").text), 4]', ["TSP032"], [4], ["let", "exit"]],
+    ['let v = xs[showPopup "A", buttonText: "B"].length + 4', ["TSP032"], [4], ["let", "exit"]],
+    ["let v = [playAudio(volume: (1 2), file: 3), 4]", ["TSP017"], [4], ["let", "exit"]],
+    ["playAudio(\n  file: 1 2,\n  repeat: 3\n) {\n  finish { exit }\n}", ["TSP017"], [], ["exit"]],
+    ["playAudio(file: 1\nlet w = 4)", ["TSP017", "TSP002"], [4], ["let", "exit"]],
+    // A closer that is missing is still named, and the lines below keep their errors.
+    ['let v = [askBoolean "Q", yes: 1\nlet w =', ["TSP032", "TSP017", "TSP012"], [], ["let"]],
+    // The same where the only closer is one too many on a line below, also below a comma.
+    [
+      'let v = (askBoolean "Q", yes: 1\nlet w = 4)',
+      ["TSP032", "TSP017", "TSP002"],
+      [4],
+      ["let", "exit"],
+    ],
+    [
+      'let v = (askBoolean "Q", yes: 1,\nlet w = 4)',
+      ["TSP032", "TSP017", "TSP002"],
+      [4],
+      ["let", "exit"],
+    ],
+    // Other lines that start a statement, also inside the part with the error and below an operator.
+    [
+      'let v = (askBoolean "Q", yes: 1,\nscore += 4\n)',
+      ["TSP032", "TSP017", "TSP001"],
+      [4],
+      ["assignment", "exit"],
+    ],
+    [
+      'let v = (askBoolean "Q", yes: 1,\nwait 4 s\n)',
+      ["TSP032", "TSP017", "TSP001"],
+      [4],
+      ["wait", "exit"],
+    ],
+    [
+      'let v = (askBoolean "Q", yes: 1,\nsetScore(4)\n)',
+      ["TSP032", "TSP017", "TSP001"],
+      [4],
+      ["expression", "exit"],
+    ],
+    [
+      'let v = (askBoolean "Q", yes: f(\nlet w = 4\n))',
+      ["TSP032", "TSP017", "TSP001"],
+      [4],
+      ["let", "exit"],
+    ],
+    ["let v = (xs[1 +\nlet w = 4\n])", ["TSP012", "TSP017", "TSP001"], [4], ["let", "exit"]],
+    [
+      "let v = [askChoice 5, prefill: 1 2\nlet w =",
+      ["TSP032", "TSP017", "TSP012"],
+      [1, 5],
+      ["let"],
+    ],
+    // A comma of a bracket inside a value is not the object's.
+    ["let v = { a: (1, 2), b: 4 }", ["TSP017", "TSP017"], [], ["let", "exit"]],
+    // The closer of a bracket around it is not a bracket's own.
+    ['let v = [(askBoolean "Q", yes: 1], 4)', ["TSP032", "TSP017", "TSP017"], [], ["let", "exit"]],
+    ["let v = [f(xs[1 +), 4]", ["TSP012"], [4], ["let", "exit"]],
+    ["let v = [xs[1 +, 4]", ["TSP012"], [4], ["let", "exit"]],
+    ["let v = xs[1, 2], 4)", ["TSP017"], [], ["let", "exit"]],
+    // What stands in brackets after a mode is a text, not an index.
+    ['say prose ["a", "b"][4]', [], [4], ["say", "exit"]],
+    ["say prose []", [], [], ["say", "exit"]],
+    ['say bubble(color: "red") []', [], [], ["say", "exit"]],
     ["switch 1 { case playAudio }", ["TSP012"], [1], ["switch", "exit"]],
     [
       "speaker actor { textColor: playAudio }",
