@@ -63,8 +63,8 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `benchmark-runtime.mjs`: a build's results against its baseline, or two builds' CPU time.
 - `deep-save-route/`: a save's deep-value cases in three browsers' Workers.
 - `player-browser-smoke.mjs`: `pnpm run test:player:browser` (queue).
-- `player-smoke/`: whole run `queue-smoke.mjs`, own scenarios `three-engines.mjs`, review `clips/`,
-  `phone-run.mjs`, timings, Pixel `page-timed/`: `baseline.mjs`; helpers: `driver.mjs`.
+- `player-smoke/`: whole run `queue-smoke.mjs`, review `clips/`, `phone-run.mjs`, timings, Pixel baseline
+  `page-timed/`: `baseline.mjs`; helpers: `agent-outline tools/player-smoke/driver.mjs`.
 - `player-pictures/`: the hosted Playroom's states pictured and measured (queue).
 - `player-preview-checks.mjs`: `pnpm run test:player:preview`, a preview's checks.
 - `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`, the camera in Firefox.
