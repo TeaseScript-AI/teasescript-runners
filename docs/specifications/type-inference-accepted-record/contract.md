@@ -1204,7 +1204,6 @@ method's name (`remove`, `stop`, `pause`, `resume`) is judged by its arguments o
 list's `remove()` lacks the value it takes. A kind that surely lacks the member is an error, one that may is a warning
 with the runtime's check. A handle's properties but those [r4-529](#r4-529) types, and a speaker's members, stay
 opaque by F19a.
-**Changed by [r4-572](#r4-572)** for a property the handle does not have: it is no longer opaque.
 
 **Reason.** V30 §22, §27, §28 and §37 give each kind's methods and their arguments, and V30 §27 makes an unknown
 member of a handle a compile error; the runtime checks every call by the same tables, `TSR028` for the arguments.
@@ -1852,9 +1851,8 @@ camera view's `placement`; a parameter's mark of several call sites is no other 
 with. A message's `text` keeps [r4-467](#r4-467)'s rule, which looks only at the reference kinds. A kind without the
 property, two types, a type
 that may be `null` (a timer's `label` and `repeatDuration`, media's `remaining` and `duration`, #6946), a receiver
-that may hold another kind, a store into the property and a speaker's member stay as before: opaque by F19a, with the
-runtime's member check.
-**Changed by [r4-572](#r4-572)** for a member the handles do not have: it is no longer opaque.
+that may hold another kind, a store into the property, a speaker's member and an unknown member stay as before: opaque
+by F19a, with the runtime's member check.
 
 **Reason.** V30 §22, §27 and §37 give each property's type, and the runtime reads each from the handle's record with
 that type (`timerProperty`, `mediaProperty`, `cameraProperty`, `messageProperty`), while the handle runs, after it
@@ -2249,40 +2247,3 @@ in the speaker's own block, and a read whose operand needs a known type refused 
 disappear where the code is certainly fine.
 
 **Source.** #6576 with #6611's places: the prototype review (comment 149723) and decision 149739, 2026-12-22.
-
-### r4-572
-
-**A member that a handle never has is a compile error where the receiver holds handles alone.**
-
-**Rule.** This bounds F19a (an access through a speaker or a handle is opaque and owes its own member check) for a read
-or a store whose receiver's kinds are handles and nothing else but `null`; a parameter's mark of several call sites is
-no kind, as [r4-529](#r4-529) has it.
-
-- **A property.** Where they are one kind of handle, a read of a property `HANDLE_MEMBERS` does not give that kind, and
-  a store into one it does not let a script assign, is an error at the whole access, with the kind's code and the
-  sentence the run gives.
-- **An index.** No handle has elements, so an index is an error whatever kinds of handle they are.
-- **The kinds.** A store's are asked where its path is resolved and again after its right side has run (V30 §5). A
-  variable's key tells no call's result, no value written in place and no play's own handle in its blocks (V30 §22);
-  where the expression gives one kind of handle and nothing else but `null`, it tells the kinds, and the store is judged
-  as one through a variable, also by [r4-549](admission.md#r4-549) and for a possible `null`.
-- **The way out.** Behind a parameter without a written type, the sentence names the type test around the use, as in
-  `if x is messageHandle { … }`, for each kind of handle that has the property and a type name. A test counts only at the
-  places V30 §13 lists, so one kept in a variable does not.
-- **In a function.** Such an error, and an object's, a text's or a list's missing member, is not refused as one over all
-  calls: every receiver lacks the member, and each call's receivers are among them. One on a `null` receiver is still
-  refused, since another call may bring a value.
-
-What keeps its warning and the runtime's check: a receiver that may hold another kind, several kinds of handle at a
-property (#2768), a value under a type test of its path (#4479), and a property V30 gives the kind that is not built
-(a permanent button's `disabled`, #1111). A store through a call's result that may hold several kinds keeps no
-diagnostic, as before: its call may bring the right one (#2768). A store through an element of a literal written in
-place is not judged.
-
-**Reason.** V30 §27: "Unknown handle members are compile errors when the handle's variable is initialized from `timer
-async`, also through a copy of the handle"; §15 makes a read or store an error "when every receiver it can reach lacks
-the property"; and ADR 0021 rule 1.11 checks code behind a parameter "that every call passes as `false`" as code that
-runs. Opaque, the script only warned, or, where no variable holds the receiver, said nothing, and stopped at the line.
-
-**Source.** #6536 with #6655 and #7871: the page (comment 165387), ruling 166102, the prototype review 177040 and
-decision 177067, 2026-12-24.

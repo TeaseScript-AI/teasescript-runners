@@ -55,6 +55,7 @@ import {
   runGlobals,
 } from "../../helpers/type-core-route.js";
 import { recordDifferences } from "../../helpers/type-core-records.js";
+import { SWEEP } from "../../helpers/sweep.js";
 import {
   OPTIONS,
   candidate,
@@ -617,8 +618,14 @@ test("reached positive-list records plan as derived and run as derived where the
         flowAt !== undefined,
       record.name,
     );
-    // a record of one file compiles alike on the one-file route
-    const single = record.files.length === 1 ? inBothOrders(() => candidate(source)) : null;
+    // a record of one file compiles alike on the one-file route, which only wraps the project's (one record in eight,
+    // each whose sentences repeat, and under `SWEEP` every one)
+    const sentences = result.diagnostics.map(({ message }) => message);
+    const repeats = new Set(sentences).size < sentences.length;
+    const single =
+      record.files.length === 1 && (SWEEP || positive % 8 === 1 || repeats)
+        ? inBothOrders(() => candidate(source))
+        : null;
     if (single !== null)
       assert.deepEqual(diagnosed(single), diagnosed(result), `${record.name}: the one-file route`);
     if (result.plan === null) continue;

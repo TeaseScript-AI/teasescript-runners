@@ -12,7 +12,6 @@ import {
   answered,
   asToday,
   route,
-  today,
 } from "../../helpers/type-core/type-core-candidate-asks-setup.js";
 
 const PRODUCERS = { split: '"a b".split(" ")', findAll: '"a1 b2".findAll(/[a-z]/)' } as const;
@@ -36,9 +35,12 @@ const TRAVELS = {
  * of the list is outside the route's slice: #4307.)
  */
 const READS = {
-  "store into an integer": { read: "let y: integer = xs.first\nsay y\n", answer: "TSV041" },
+  "store into an integer": {
+    read: "let y: integer = xs.first\nsay y\n",
+    answer: "TSV041 «xs.first»",
+  },
   "store into text": { read: "let y: string = xs.first\nsay y\n", answer: "plan" },
-  "text and a number joined": { read: "say xs.first + 1\n", answer: "TSV043" },
+  "text and a number joined": { read: "say xs.first + 1\n", answer: "TSV043 «xs.first + 1»" },
   "the buttons of a choice": {
     read: "let selected = askChoice xs\nsay selected\n",
     answer: "plan",
@@ -63,25 +65,21 @@ function source(producer: string, template: string, read: string): string {
   return `${template.replace("{P}", producer).replace("{R}", read)}exit\n`;
 }
 
-/** Today's error `code` of a source, and the route's in every mode, at today's site: the route publishing nothing. */
-function erredAtTodaysSite(text: string, code: string): void {
-  const site = today(text).diagnostics.find((found) => found.code === code);
-  assert.ok(site?.severity === "error", `${text}: today`);
+/** A source's one diagnostic, an error `CODE «text»`, in every mode, the route publishing nothing. */
+function errs(text: string, error: string): void {
   for (const mode of HELD_MODES) {
     const own = mode.run(() =>
       compileProjectWithBackend([{ path: "main.tease", source: text }], OPTIONS, CORE_BACKEND),
     );
     const at = `${text} [${mode.name}]`;
     assert.equal(own.plan, null, at);
-    assert.ok(
-      own.diagnostics.some(
-        (found) =>
-          found.severity === "error" &&
-          found.code === code &&
-          found.span.start.offset === site.span.start.offset &&
-          found.span.end.offset === site.span.end.offset,
+    assert.deepEqual(
+      own.diagnostics.map(
+        ({ severity, code, span }) =>
+          `${severity} ${code} «${text.slice(span.start.offset, span.end.offset)}»`,
       ),
-      `${at}: ${own.diagnostics.map((found) => `${found.severity} ${found.code}@${found.span.start.offset}`).join(" ")}`,
+      [`error ${error}`],
+      at,
     );
   }
 }
@@ -95,7 +93,7 @@ for (const [name, producer] of Object.entries(PRODUCERS))
         held += 1;
         const body = source(producer, template, text);
         if (answer === "plan") asToday(body, [null]);
-        else erredAtTodaysSite(body, answer);
+        else errs(body, answer);
       }
     // (every combination is held here or named in NOT_HELD)
     assert.equal(held + NOT_HELD.size, Object.keys(TRAVELS).length * Object.keys(READS).length);
@@ -117,7 +115,7 @@ for (const [name, producer] of Object.entries(PRODUCERS))
   test(`${name}'s list read through the contract decides its holder: a later store of whole numbers errs as today`, () => {
     const templates = Object.values(THROUGH_THE_CONTRACT);
     for (const template of name === "findAll" ? [...templates, JOINED] : templates)
-      erredAtTodaysSite(source(producer, template, "xs = [5]\nsay xs.length\n"), "TSV041");
+      errs(source(producer, template, "xs = [5]\nsay xs.length\n"), "TSV041 «5»");
   });
 
 test("a value that does not reach the holder gives it no element type", () => {
@@ -127,11 +125,15 @@ test("a value that does not reach the holder gives it no element type", () => {
     `${findEmpty}let base = null\nif hostValue is string {\n  base = []\n}\nif hostValue is string {\n` +
       '  let xs = base otherwise findEmpty()\n  xs = [9]\n  say xs.first\n  exit\n}\nsay "skip"\nexit\n',
     ["text", null],
+    false,
+    { warns: ["TSV041 «base otherwise findEmpty()»"] },
   );
   asToday(
     `${findEmpty}function buckets {\n  return [[]]\n}\nlet xs = buckets().get(0, default: findEmpty())\n` +
       "xs = [9]\nsay xs.first\nexit\n",
     [null],
+    false,
+    { warns: ["TSV041 «buckets().get(0, default: findEmpty())»"] },
   );
   // (a present `null` is no empty list: V30 gives it and leaves the default unevaluated, so the store settles the
   // holder, V30 §12; today errs here)
@@ -147,5 +149,7 @@ test("a value that does not reach the holder gives it no element type", () => {
   asToday(
     'let raw = null\nrepeat 1 {\n  let held = raw\n  held = [9]\n  say "done"\n}\nraw = "abc".findAll(/z/)\nexit\n',
     [null],
+    false,
+    { warns: ["TSV041 «raw»"] },
   );
 });
