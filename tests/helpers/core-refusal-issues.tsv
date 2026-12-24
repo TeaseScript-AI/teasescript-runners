@@ -69,8 +69,7 @@ diagnostic	TSV012	6642	a loop over an optional list a let narrowed, which warns 
 diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or with by: beside it, which compiles and stops when the script runs
 diagnostic	TSV049	6416	a code the registry gives the type checker, which does not report it (it answers TSV078)
 diagnostic	TSV036	6848	a cue's position the compiler knows, which plans and stops when the script runs
-diagnostic	TSV038	6847	a key the compiler sees is no text, at a load or behind a sign, which plans and stops with TSR054
-diagnostic	TSV038	2768	a key a call of an untyped function gives as a number or true, which plans where V30 gives the error
+diagnostic	TSV038	6847	a key the compiler sees is no text behind a sign, which plans and stops with TSR054
 diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into

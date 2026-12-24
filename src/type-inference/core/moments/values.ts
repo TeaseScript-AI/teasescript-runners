@@ -1,6 +1,7 @@
 import type { ValueKind } from "../../../values/value-kinds.js";
 import { type Allowed, FRACTION, kindBits, KINDS, NULL, WHOLE } from "../narrowing/kind-bits.js";
-import { drop, find, type Held, keep, type Merge, pairOf, type Tree, Trees } from "./maps.js";
+import { drop, find, type Held, keep, type Merge, type Tree, Trees } from "./maps.js";
+import { Pairs } from "./pairs.js";
 
 /*
  * What a value may be, as the moment table's walk holds it: the kinds it may be of, and in a word of their own the marks
@@ -88,7 +89,7 @@ export class Values {
   readonly #values = new Map<string, Value>();
   /** The number of each property name met. */
   readonly names = new Map<string, number>();
-  readonly #joins: Known<Value> = new Map();
+  readonly #joins = new Pairs<Value>();
   readonly trees: Trees<Value>;
   /** The value of code that gives none: nothing arrives. */
   readonly nothing: Value;
@@ -151,8 +152,9 @@ export class Values {
     if (a === this.nothing) return b;
     if (a === this.unknown || b === this.unknown) return this.unknown;
     if (((a.marks ^ b.marks) & UNMET) !== 0) return (a.marks & UNMET) !== 0 ? b : a;
-    const pair = a.id < b.id ? pairOf(a, b) : pairOf(b, a);
-    let joined = this.#joins.get(pair);
+    const first = Math.min(a.id, b.id);
+    const second = Math.max(a.id, b.id);
+    let joined = this.#joins.get(first, second);
     if (joined === undefined) {
       this.charge();
       const kinds = a.kinds | b.kinds;
@@ -173,7 +175,7 @@ export class Values {
         cells,
         length,
       });
-      this.#joins.set(pair, joined);
+      this.#joins.set(first, second, joined);
     }
     return joined;
   }
@@ -204,7 +206,7 @@ export class Values {
       right: this.#opened[left]!,
       both: (a: Value, b: Value) => this.join(a, b),
       same: keep,
-      known: new Map(),
+      known: new Pairs(),
     })),
   );
   /** Two maps' keys, a value of both joined: a key one of them lacks brought nothing there. */
@@ -213,9 +215,9 @@ export class Values {
     return this.#sum;
   }
   /** Where two ways meet: a key that either lacks is not known there. */
-  readonly met: Merge<Value> = { ...this.#sum, left: drop, right: drop, known: new Map() };
+  readonly met: Merge<Value> = { ...this.#sum, left: drop, right: drop, known: new Pairs() };
   /** The left map with what the right one's stores may have put there; a key it lacks stays not known. */
-  readonly laid: Merge<Value> = { ...this.#sum, right: drop, known: new Map() };
+  readonly laid: Merge<Value> = { ...this.#sum, right: drop, known: new Pairs() };
 
   /** What is made of `owner`: where no value passes the test before that, none comes of it either. */
   public madeOf(owner: Value, given: Value): Value {
@@ -387,14 +389,14 @@ export class Values {
     level: (value: Value, type: Value) => Value,
     right: Merge<Value>["right"],
   ): {
-    readonly known: Known<Value>;
+    readonly known: Pairs<Value>;
     readonly parts: Merge<Value>;
     readonly cells: (cells: Tree<Value> | null, type: Value) => Tree<Value> | null;
   } {
     const cells = new Map<number, Known<Tree<Value> | null>>();
     return {
-      known: new Map(),
-      parts: { left: keep, right, both: level, same: keep, known: new Map() },
+      known: new Pairs(),
+      parts: { left: keep, right, both: level, same: keep, known: new Pairs() },
       cells: (tree, type) => {
         let known = cells.get(type.id);
         if (known === undefined) cells.set(type.id, (known = new Map()));
@@ -414,8 +416,7 @@ export class Values {
   public widened(value: Value, type: Value): Value {
     if (type === this.unknown) return this.#untyped(value);
     if (value === type || value.kinds === 0 || type.kinds === 0) return value;
-    const pair = pairOf(value, type);
-    let made = this.#widened.known.get(pair);
+    let made = this.#widened.known.get(value.id, type.id);
     if (made === undefined) {
       const wider = (value.kinds & WHOLE) !== 0 && (value.marks & PROVED) === 0;
       const { element } = type;
@@ -432,7 +433,7 @@ export class Values {
             }),
         parts: this.trees.merge(value.parts, type.parts, this.#widened.parts),
       });
-      this.#widened.known.set(pair, made);
+      this.#widened.known.set(value.id, type.id, made);
     }
     return made;
   }
@@ -474,8 +475,7 @@ export class Values {
       return value;
     const kinds = value.kinds & type.kinds;
     if (kinds === 0 || (value.marks & (UNKNOWN | OUTSIDE)) !== 0) return type;
-    const pair = pairOf(value, type);
-    let made = this.#fitted.known.get(pair);
+    let made = this.#fitted.known.get(value.id, type.id);
     if (made === undefined) {
       const { element } = type;
       made = this.with(value, {
@@ -493,7 +493,7 @@ export class Values {
             }),
         parts: this.trees.merge(value.parts, type.parts, this.#fitted.parts),
       });
-      this.#fitted.known.set(pair, made);
+      this.#fitted.known.set(value.id, type.id, made);
     }
     return made;
   }

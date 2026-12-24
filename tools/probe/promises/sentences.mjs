@@ -86,7 +86,7 @@ export function promiseOf(d) {
     const into = placeIn(found[1]);
     return naming({ form: "store", chosen: true, into, allowed: kindsIn(found[2]) });
   }
-  found = /^The (?:fallback|default) '.*?' stands in for (.*?), but '/s.exec(m);
+  found = /^The (?:fallback|default) '.*?' stands in for (.*?), but (?:'|the value )/s.exec(m);
   if (found) return naming({ form: "fallback", allowed: kindsIn(found[1]) });
   found =
     /^(.*?)(?:, declared on line \d+(?: of .+?)?,)? (?:is declared as|holds?|hold) (.*?), but '/s.exec(

@@ -55,31 +55,35 @@ type Names = Tree<Value> | null;
 
 /** What a callable's code may touch, its calls' code included. */
 export interface Reach {
-  /** The variables it names. */
+  /** The variables it names, those of its own that only a block names among them. */
   readonly names: Names;
   /** The variables it may change that its caller sees. */
   readonly writes: Names;
+  /** The variables a call of it makes anew that code a block may run names. */
+  readonly keeps: Names;
   readonly stops: boolean;
 }
 
 interface Growing {
   names: Names;
   writes: Names;
+  keeps: Names;
   stops: boolean;
 }
 
 export class Script {
-  readonly #valuesAt = new Map<FlowNode, PlaceId[]>();
-  readonly #stopsAt: ReturnType<typeof stopsOf>;
-  readonly #nodeOf = new Map<PlaceId, FlowNode>();
-  readonly #changesAt = new Map<FlowNode, Change[]>();
+  readonly #valuesAt: Numbered<PlaceId[]>;
+  readonly #stopsAt: Numbered<Stop>;
+  readonly #nodeOf: Numbered<FlowNode>;
+  readonly #changesAt: Numbered<Change[]>;
   /** The variables that something in the script gives a value. */
   readonly defined = new Set<PlaceId>();
-  readonly #testsAt = new Map<FlowNode, Test>();
+  readonly #testsAt: Numbered<Test>;
   /** The elements a test names by a key, as the source writes them. */
   readonly #keyed = new Set<string>();
-  readonly #enteringAt = new Map<FlowNode, Entering>();
-  readonly #jumpAt = new Map<FlowNode, Jump>();
+  readonly #testedByKey: Numbered<boolean>;
+  readonly #enteringAt: Numbered<Entering>;
+  readonly #jumpAt: Numbered<Jump>;
   readonly #reach = new Map<Callable, Growing>();
   readonly #relayed = new Map<PlaceId, readonly PlaceId[]>();
   /** The parameters and results of the identity functions that `relayedBy` gives for some call. */
@@ -95,14 +99,25 @@ export class Script {
    */
   blockNames: Names = null;
   kept: Names = null;
+  /** The variables of a call or of an entry into a file. */
+  own: Names = null;
 
   public constructor(
     readonly program: CoreProgram,
     private readonly definitions: DefinitionIndex,
     private readonly values: Values,
   ) {
-    this.#changesBefore = new Uint32Array(program.flow.nodes.length + 1);
-    this.#stopsAt = stopsOf(program.flow);
+    const nodes = program.flow.nodes.length;
+    this.#changesBefore = new Uint32Array(nodes + 1);
+    this.#valuesAt = numbered(nodes);
+    this.#stopsAt = numbered(nodes);
+    this.#nodeOf = numbered(program.places.length);
+    this.#testedByKey = numbered(program.places.length);
+    this.#changesAt = numbered(nodes);
+    this.#testsAt = numbered(nodes);
+    this.#enteringAt = numbered(nodes);
+    this.#jumpAt = numbered(nodes);
+    for (const [node, stop] of stopsOf(program.flow)) this.#stopsAt[node.id] = stop;
     this.#placeValues();
     this.#placeChanges();
     this.#placeCalls();
@@ -115,29 +130,29 @@ export class Script {
 
   /** The values whose expressions stand at a node, an owner before its part. */
   public valuesAt(node: FlowNode): readonly PlaceId[] {
-    return this.#valuesAt.get(node) ?? [];
+    return this.#valuesAt[node.id] ?? NONE;
   }
 
   /** The node a value is read at, `undefined` for one no node stands for. */
   public nodeOf(value: PlaceId): FlowNode | undefined {
-    return this.#nodeOf.get(value);
+    return this.#nodeOf[value];
   }
 
   /** What a node changes, after the values that stand at it. */
   public changesAt(node: FlowNode): readonly Change[] {
-    return this.#changesAt.get(node) ?? [];
+    return this.#changesAt[node.id] ?? NONE;
   }
 
   public testAt(node: FlowNode): Test | undefined {
-    return this.#testsAt.get(node);
+    return this.#testsAt[node.id];
   }
 
   public enteringAt(node: FlowNode): Entering | undefined {
-    return this.#enteringAt.get(node);
+    return this.#enteringAt[node.id];
   }
 
   public jumpAt(node: FlowNode): Jump | undefined {
-    return this.#jumpAt.get(node);
+    return this.#jumpAt[node.id];
   }
 
   public reachOf(callable: Callable): Reach {
@@ -171,6 +186,10 @@ export class Script {
   /** Whether a test names the element at `value` by the same key of its variable, so that what it showed is not followed. */
   public testedByKey(value: PlaceId): boolean {
     if (this.#keyed.size === 0) return false;
+    return (this.#testedByKey[value] ??= this.#namedByKey(value));
+  }
+
+  #namedByKey(value: PlaceId): boolean {
     const { site } = this.program.places[value]!;
     return (
       site !== null && this.#keyed.has(keyedAs(this.pathOf(value).root, this.program.textAt(site)))
@@ -188,7 +207,7 @@ export class Script {
       at = step.owner;
     }
     const root = program.occurrenceOf.get(at) ?? at;
-    return { root, steps: steps.reverse(), start: this.#nodeOf.get(at) };
+    return { root, steps: steps.reverse(), start: this.#nodeOf[at] };
   }
 
   public stepOf(value: PlaceId): Step {
@@ -217,8 +236,8 @@ export class Script {
   }
 
   #placeValue(value: PlaceId, node: FlowNode): void {
-    append(this.#valuesAt, node, value);
-    this.#nodeOf.set(value, node);
+    addAt(this.#valuesAt, node.id, value);
+    this.#nodeOf[value] = node;
   }
 
   #placeChanges(): void {
@@ -229,12 +248,12 @@ export class Script {
       const { name } = c.contract;
       const does = (listMethod(name) ?? dictMethod(name))?.changes;
       if (does === undefined || does === "adds") continue;
-      const node = this.#nodeOf.get(value);
+      const node = this.#nodeOf[value];
       const change = {
         ...this.pathOf(c.receiver),
         does: does === "clears" ? "clear" : "unplace",
       } as const;
-      if (node !== undefined) append(this.#changesAt, node, change);
+      if (node !== undefined) addAt(this.#changesAt, node.id, change);
     }
     for (const defs of definitions.byKey.values())
       for (const d of defs) {
@@ -242,7 +261,7 @@ export class Script {
         this.defined.add(d.place);
         const change = this.#changeOf(d);
         this.#placeMade(d);
-        if (change !== null) append(this.#changesAt, d.node, change);
+        if (change !== null) addAt(this.#changesAt, d.node.id, change);
       }
   }
 
@@ -278,9 +297,9 @@ export class Script {
     program.work.charge("momentSteps", program.flow.sites.length + program.flow.jumps.length);
     for (const site of program.flow.sites) {
       const entering = { site, call: calls.get(site.callOut) ?? null };
-      this.#enteringAt.set(site.callIn, entering);
+      this.#enteringAt[site.callIn.id] = entering;
     }
-    for (const jump of program.flow.jumps) this.#jumpAt.set(jump.node, jump);
+    for (const jump of program.flow.jumps) this.#jumpAt[jump.node.id] = jump;
   }
 
   #placeTests(): void {
@@ -295,7 +314,7 @@ export class Script {
     }
     for (const { condition, file, cases, branches } of flow.switchUses) {
       const subject = placeAt(program, file, condition.span);
-      const from = subject === undefined ? undefined : this.#nodeOf.get(subject);
+      const from = subject === undefined ? undefined : this.#nodeOf[subject];
       for (const [at, { typeTest }] of (cases ?? []).entries())
         if (typeTest !== null && from !== undefined && branches[at]!.mayRun)
           this.#test(
@@ -341,7 +360,7 @@ export class Script {
         if (keyed) this.#keyed.add(keyedAs(root, textOf(program, node.file, tested)));
         if (program.isHost(root))
           this.hosts = this.values.trees.set(this.hosts, root, this.values.nothing);
-        this.#testsAt.set(node, { root, steps: steps.reverse(), type, negated, keyed });
+        this.#testsAt[node.id] = { root, steps: steps.reverse(), type, negated, keyed };
         if (node !== from) this.#switched.push([node, from]);
         return;
       }
@@ -377,14 +396,14 @@ export class Script {
     const { nodes } = this.program.flow;
     for (const [at, node] of nodes.entries()) {
       const changes =
-        this.#enteringAt.has(node) ||
-        this.#stopsAt.has(node) ||
-        (node.kind === "expression" && this.#changesAt.has(node));
+        this.enteringAt(node) !== undefined ||
+        this.stops(node) !== null ||
+        (node.kind === "expression" && this.changesAt(node).length > 0);
       this.#changesBefore[at + 1] = this.#changesBefore[at]! + (changes ? 1 : 0);
     }
     // (what ran between a subject and its case may have changed the subject)
     for (const [node, from] of this.#switched)
-      if (this.changedBetween(from, node)) this.#testsAt.delete(node);
+      if (this.changedBetween(from, node)) this.#testsAt[node.id] = undefined;
   }
 
   // What code reaches
@@ -407,7 +426,7 @@ export class Script {
       const named: PlaceId[] = [];
       for (const value of this.valuesAt(node)) {
         const binding = program.occurrenceOf.get(value);
-        // (what nothing gives a value never changes, so it is not carried: `Walk.#now`)
+        // (what no definition gives a value is not carried: `Walk.#now`)
         if (binding !== undefined && this.defined.has(binding)) named.push(binding);
       }
       const changed = this.changesAt(node).map(({ root }) => root);
@@ -426,21 +445,23 @@ export class Script {
       }
       if (own !== null && this.stops(node) !== null) stopping.add(own);
     }
-    const kept: PlaceId[] = [];
+    const kept = new Map<Callable, PlaceId[]>();
     for (const [callable, own] of declared)
       for (const place of own)
         if (blockNames.has(place)) {
-          kept.push(place);
-          append(writes, callable, place);
+          append(kept, callable, place);
+          append(names, callable, place);
         }
     const { trees, nothing } = this.values;
     const all = (places: Iterable<PlaceId> = []): Names => trees.of(places, nothing);
     this.blockNames = all(blockNames);
-    this.kept = all(kept);
+    this.kept = all([...kept.values()].flat());
+    this.own = all([...declared.values()].flat());
     for (const callable of flow.callables) {
       this.#reach.set(callable, {
         names: all(names.get(callable)),
         writes: all(writes.get(callable)),
+        keeps: all(kept.get(callable)),
         stops: stopping.has(callable),
       });
     }
@@ -448,7 +469,7 @@ export class Script {
 
   /** What stops the script at a node. */
   public stops(node: FlowNode): Stop {
-    return this.#stopsAt.get(node) ?? null;
+    return this.#stopsAt[node.id] ?? null;
   }
 
   /** Adds to each callable what the code it calls, starts or continues in does. */
@@ -463,11 +484,12 @@ export class Script {
         for (const callee of into) edges.get(from)!.push({ producer: callee, weight: 0 });
     // (callees come first, and those that call each other in a ring touch the same)
     for (const ring of components(program.work, edges)) {
-      const all: Growing = { names: null, writes: null, stops: false };
-      const take = ({ names, writes, stops }: Growing): void => {
+      const all: Growing = { names: null, writes: null, keeps: null, stops: false };
+      const take = ({ names, writes, keeps, stops }: Growing): void => {
         program.work.charge("momentSteps");
         all.names = trees.merge(all.names, names, trees.over);
         all.writes = trees.merge(all.writes, writes, trees.over);
+        all.keeps = trees.merge(all.keeps, keeps, trees.over);
         all.stops ||= stops;
       };
       for (const callable of ring) {
@@ -481,6 +503,15 @@ export class Script {
     for (const reach of this.#reach.values())
       if (reach.stops) reach.names = trees.merge(reach.names, this.blockNames, trees.over);
   }
+}
+
+/** What stands at each node, or what is known of each place, by its number: the walk asks it at each of its visits. */
+type Numbered<T> = (T | undefined)[];
+const numbered = <T>(length: number): Numbered<T> => new Array<T | undefined>(length);
+const NONE: readonly never[] = [];
+
+function addAt<T>(lists: Numbered<T[]>, at: number, value: T): void {
+  (lists[at] ??= []).push(value);
 }
 
 function append<K, V>(map: Map<K, V[]>, key: K, value: V): void {

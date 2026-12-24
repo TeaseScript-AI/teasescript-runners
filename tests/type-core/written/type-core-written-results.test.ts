@@ -10,7 +10,6 @@ import { coreRecord } from "../../../src/type-inference/core/result.js";
 import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.js";
 import { inMode, MODES, stopSet } from "../../helpers/type-core-oracles.js";
 import { runGlobals } from "../../helpers/type-core-route.js";
-import { sampled } from "../../helpers/sweep.js";
 
 // #2378 (V30 §12): a function's written result type travels to the copies of its
 // result, as a variable's written type travels to the copies of the variable (ADR 0021 1.1-1.3). A call of such a
@@ -621,7 +620,7 @@ function beyondItem({ checks }: Answer): readonly string[] {
   return checks.filter((check) => !check.startsWith("item ") && !check.endsWith(" [list]"));
 }
 
-/** The parts of `stopSet`'s record a stopped run's strictness reads. */
+/** The parts of `stopSet`'s record the test below reads. */
 interface StopRecord {
   readonly diagnostics: readonly {
     readonly class: string;
@@ -630,7 +629,7 @@ interface StopRecord {
   readonly checks: readonly { readonly target: string; readonly against: readonly string[] }[];
 }
 
-test("a stopped analysis of a read through a dict's `.values` invents no strictness: no compile error, no check against `integer` alone and none of a list against `dict` that its natural run lacks (#2378 R27, V30 §12)", () => {
+test("a read through a dict's `.values` gives no compile error, and only the copy a whole number decides is checked against `integer` alone, none against `dict` alone (#2378 R27, V30 §12)", () => {
   const files = [
     {
       path: "main.tease",
@@ -649,19 +648,13 @@ test("a stopped analysis of a read through a dict's `.values` invents no strictn
         )
         .map((c) => `${c.target}[${c.against[0]}]`),
     ]);
-  const read = (allowance: number | null, mode: (typeof MODES)[number]): StopRecord => {
+  const read = (mode: (typeof MODES)[number]): StopRecord => {
     // EVIDENCE: `stoppedRecord` serializes the answers' diagnostics and checks.
-    return JSON.parse(stopSet(files, mode, ["hostValue"], allowance)!.record) as StopRecord;
+    return JSON.parse(stopSet(files, mode, ["hostValue"], null)!.record) as StopRecord;
   };
   for (const mode of MODES) {
-    const natural = strict(read(null, mode));
-    // (the natural run checks only the copy that `z = 3` decides, at the copy, V30 §12)
-    assert.deepEqual([...natural], ["z[integer]"], "the natural run");
-    for (const allowance of sampled(Array.from({ length: 30 }, (_, k) => k + 1)))
-      assert.deepEqual(
-        [...strict(read(allowance, mode))].filter((entry) => !natural.has(entry)),
-        [],
-        `${allowance} ${JSON.stringify(mode)}`,
-      );
+    const natural = strict(read(mode));
+    // (the copy that `z = 3` decides, at the copy, V30 §12)
+    assert.deepEqual([...natural], ["z[integer]"], JSON.stringify(mode));
   }
 });

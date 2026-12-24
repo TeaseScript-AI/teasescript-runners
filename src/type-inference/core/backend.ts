@@ -4,6 +4,7 @@ import { validateProjectSemantics } from "../../semantic.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../../diagnostics.js";
 import type { SourceSpan } from "../../source.js";
 import {
+  NO_CORE_CHECKS,
   TypeAnalysisRefused,
   type TypeAnalysisBackend,
   type TypeAnalysisOutcome,
@@ -1277,14 +1278,16 @@ export function regionalOutput(
         }
       }
     const result = type === undefined ? null : (WRITTEN_SCALARS.get(type) ?? null);
-    return { checked: outcome.checked, refusals: [], result };
+    const { diagnostics, runtimeChecks, coreChecks = NO_CORE_CHECKS } = outcome.checked;
+    return { checked: { diagnostics, runtimeChecks, coreChecks }, refusals: [], result };
   } catch (error) {
     if (error instanceof GatesMet && error.checked !== null) {
       const refusals: RegionalOutput["refusals"][number][] = [];
       for (const { refusal } of debitedArray(debit, error.gates)) {
         refusals.push({ what: refusal.what, start: refusal.site.start, end: refusal.site.end });
       }
-      return { result: null, checked: error.checked, refusals };
+      const { diagnostics, runtimeChecks, coreChecks = NO_CORE_CHECKS } = error.checked;
+      return { result: null, checked: { diagnostics, runtimeChecks, coreChecks }, refusals };
     }
     if (
       error instanceof GatesMet ||

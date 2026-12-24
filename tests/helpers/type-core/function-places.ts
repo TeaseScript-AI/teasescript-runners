@@ -597,8 +597,7 @@ export interface ParameterRow {
 }
 
 const NULL_FIX = (read: string) => `give a fallback, as in '${read} otherwise 0'.`;
-const ELEMENT = (read: string) =>
-  ` '${read}' is a list element, and any element of the list may be null.`;
+const ELEMENT = " The value is a list element, and any element of the list may be null.";
 const MAYBE_NULL = (read: string) =>
   `'${read}' may be null here. If it is, the Tease stops with an error at this line.`;
 
@@ -626,15 +625,15 @@ function elementWarning(use: ParameterRow["use"], read: string) {
       code: "TSV011",
       message:
         `A repeat count must be a whole number (integer) of at least 0, but ${MAYBE_NULL(read)} ` +
-        `Keep '${read}' in a new variable, as in 'let value2 = ${read}', and check it, as in ` +
-        `'if value2 != null { repeat value2 {} }', or ${NULL_FIX(read)}${ELEMENT(read)}`,
+        `Keep the value in a new variable, as in 'let value2 = ${read}', and check it, as in ` +
+        `'if value2 != null { repeat value2 {} }', or ${NULL_FIX(read)}${ELEMENT}`,
     };
   return {
     severity: "warning" as const,
     code: "TSV041",
     message:
       `'n' is declared as a whole number (integer), but ${MAYBE_NULL(read)} ` +
-      `Keep '${read}' in a new variable and check that it is not null first, or ${NULL_FIX(read)}${ELEMENT(read)}`,
+      `Keep the value in a new variable and check that it is not null first, or ${NULL_FIX(read)}${ELEMENT}`,
   };
 }
 

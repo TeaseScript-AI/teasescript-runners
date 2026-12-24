@@ -27,12 +27,13 @@
 //   failed, a run whose storage the output does not give (`null`: the probe stopped it, or generated code did not
 //   admit it) failing; or, for an input V30 lets end more than one way, `{ "anyOf": [<run's answer>, …] }`, the
 //   admissible answers of those two forms, at least one, each written before the play: the run passes on any of
-//   them, and its line names which. Where the output plays each input on several paths (`--every-path`), an input's
-//   answer is each of its runs', one run a path, so a path that differs fails; `{ "paths": { "<build> <continuation>":
-//   <run's answer, or its anyOf>, … } }` gives each path its own, every path the output plays named, a line naming a
-//   run `<input> (<build> <continuation>)`;
+//   them, and its line names which. Where the output plays each input on several paths (`--every-path`, `--stepped`), an
+//   input's answer is each of its runs', one run a path, so a path that differs fails; `{ "paths": { "<build>
+//   <continuation>": <run's answer, or its anyOf>, … } }` gives each path its own, every path the output plays named, a
+//   line naming a run `<input> (<build> <continuation>)`;
 //   Each kind of the runtime's events (`GeneratedEvent`) is written: `say` (a message, an ask's question included) as
-//   `say: <text>`, `messageUpdated` as `message updated: <text>`, `developerWarning` as `warning <code>`,
+//   `say: <text>`, or `say at <time> ms: <text>` where the output has times (`--message-times`), `messageUpdated` as
+//   `message updated: <text>`, `developerWarning` as `warning <code>`,
 //   `runtimeFailure` as `fail <code>`, or as `fail any at <path>:<line>[:<column>]` for a stop there whatever its code
 //   (V30 names a stop's place, not its code), which fails on a run that does not stop there or stops elsewhere, a stop
 //   without a place included; `playerTranscript` (an answer the chat shows as the player's text, such as an ask's),
@@ -49,7 +50,7 @@
 // `"<case>": no expected answer` for a record the file does not name, its modes counted as not as expected;
 // `"<case>": no record` per expected case without one; then `N case-modes as expected, K not; E expected cases without
 // a record`. It fails where K or E is above 0.
-import { PATHS } from "../probe-route.mjs";
+import { PATHS, STEPPED_PATHS } from "../probe-route.mjs";
 import { FAILURE, recordsOf, runName, UnreadableOutput } from "./compare.mjs";
 
 const ANSWERS = new Map([
@@ -63,7 +64,9 @@ const PLACED = new Set(["path", "line", "offset", "end"]);
 const UNWRITTEN = new Set(["place", "part"]);
 const UNJUDGED = new Set(["actionCompleted", "exit"]);
 const RUN_FIELDS = new Set(["events", "storage"]);
-const PATH_NAMES = new Set(PATHS.map(({ build, continuation }) => `${build} ${continuation}`));
+const PATH_NAMES = new Set(
+  [...PATHS, ...STEPPED_PATHS].map(({ build, continuation }) => `${build} ${continuation}`),
+);
 /** A place an answer writes (`<path>:<line>[:<column>]`); the header's `fail any at <place>` and `<code> at <place>`. */
 const PLACE = String.raw`.+:[1-9]\d*(?::[1-9]\d*)?`;
 const ANY_STOP = new RegExp(`^fail any at (${PLACE})$`, "u");

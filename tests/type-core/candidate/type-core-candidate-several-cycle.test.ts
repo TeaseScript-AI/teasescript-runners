@@ -61,7 +61,7 @@ const ROWS: readonly {
     source: `let a = {xs: [1], inner: {inner: {xs: ["bad", "worse"]}}}\n${CALL}`,
     copy: "function advance { a = «a.inner» }",
     checks: ["2 {xs: list<integer>, inner: {inner: {xs: list<string>}}}", "4 integer"],
-    word: "'a.inner' is set outside 'advance', before 'advance' is called.",
+    word: "The value is set outside 'advance', before 'advance' is called.",
   },
   {
     name: "two sources on a deeper lap, one a store",

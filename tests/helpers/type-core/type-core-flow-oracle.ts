@@ -702,10 +702,10 @@ function effectOf(
   }
 }
 
-/** Each place where the plan and a graph's `stopsOf` differ on whether the script waits, or where a due block begins. */
+/** Waits that the plan or the graph's `stopsOf` lacks, and block starts of the plan with no such stop in the graph. */
 function stopDifferences(lowered: Lowered, graph: FlowGraph): string[] {
   const { plan, flow } = lowered;
-  const waits = planWaits(plan, flow);
+  const waits = planWaits(plan);
   const stops = stopsOf(graph);
   const bySpan = new Map<string, FlowNode[]>();
   for (const node of graph.nodes) {

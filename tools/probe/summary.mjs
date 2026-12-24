@@ -120,6 +120,9 @@ function checkText({ path, line, field, type, place, part }) {
     .join(" ");
 }
 
+/** What a message's event starts with: `say: <text>`, or `say at <time> ms: <text>`, whose time stays with its text. */
+const SAY = /^say(?:: | at )/u;
+
 /**
  * A `--route --run` run: its input and path (`runName`), its end or what it threw, its failure's code, place and
  * message (`probe.mjs`' `runtime failure <code> at <place>: <message>`, the place a file path with or without its line
@@ -143,8 +146,8 @@ function routeRunText(run) {
           found[3] === undefined ? "" : ` «${found[3]}»`
         }`;
   const lines = [...listOf(run.events)]
-    .filter((event) => typeof event === "string" && event.startsWith("say: "))
-    .map((event) => event.slice("say: ".length));
+    .filter((event) => typeof event === "string" && SAY.test(event))
+    .map((event) => event.replace(SAY, ""));
   const said = lines.join(" + ");
   const characters = [...said];
   const cut =

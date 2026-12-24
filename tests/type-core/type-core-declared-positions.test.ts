@@ -351,12 +351,11 @@ test("the samples' origins are complete: each conversion the slice admits, and a
     if (!VALUE_KINDS[kind].written) assert.ok(kind in HOSTLESS_VALUES, kind);
 });
 
-/** The sampled templates at no position of the table: a `say`'s presentation and value, and an ask's presentation. */
+/** The sampled templates at no position of the table: a message's or a question's colour, and a `say`'s value. */
 const UNTABLED_TEMPLATES: ReadonlySet<string> = new Set([
-  "sayStatement presentation",
+  "sayStatement color",
   "sayStatement value",
-  "interactionExpression askText.presentation",
-  "interactionExpression askBoolean.presentation",
+  "interactionExpression askText.color",
 ]);
 
 test("each position of the table has its templates and each template its position, where `positionsOf` reads the template's `hostValue`", () => {
@@ -421,7 +420,7 @@ const kindOf = (value: SerializableRuntimeValue): ItemTag =>
 
 test("the host global at a position, the unknown the table admits: its instruction refuses a value it does not take before the statement acts, in every mode", () => {
   let judged = 0;
-  // (the guard's templates: a choice object's positions refuse the host global, `CHOICE_OBJECT_OPERANDS`)
+  // (the guard's templates; a choice object's positions, `CHOICE_OBJECT_OPERANDS`, are the asks test's)
   for (const kind of TABLE_ROWS)
     for (const [operand, templates] of Object.entries(OPERAND_TEMPLATES[kind] ?? {})) {
       const rule = operandRules(kind)?.[operand];

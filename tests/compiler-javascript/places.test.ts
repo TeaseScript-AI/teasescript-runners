@@ -94,11 +94,11 @@ test("the table names each file, function, block, speaker and global at its plac
   );
 
   assert.deepEqual(
-    table.functions.map((entry) => [entry.name, entry.file, entry.global, entry.mayWait]),
+    table.functions.map((entry) => [entry.name, entry.file, entry.global]),
     [
-      ["wait2", 0, false, true],
-      ["quick", 0, false, false],
-      ["shout", 1, true, false],
+      ["wait2", 0, false],
+      ["quick", 0, false],
+      ["shout", 1, true],
     ],
   );
   for (const entry of table.functions)
@@ -108,14 +108,13 @@ test("the table names each file, function, block, speaker and global at its plac
     table.blocks.map((block) => [
       block.handler,
       block.file,
-      block.mayWait,
       block.createdBy.map((place) => plan.instructions[at(place)]!.kind),
     ]),
     [
-      ["timer", 0, false, ["startTimer"]],
-      ["button", 0, true, ["showPermanentButton"]],
-      ["media", 0, false, ["playMedia"]],
-      ["media", 0, false, ["playMedia"]],
+      ["timer", 0, ["startTimer"]],
+      ["button", 0, ["showPermanentButton"]],
+      ["media", 0, ["playMedia"]],
+      ["media", 0, ["playMedia"]],
     ],
   );
   for (const block of table.blocks)

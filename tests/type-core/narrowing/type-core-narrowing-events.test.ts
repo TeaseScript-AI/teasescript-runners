@@ -570,7 +570,10 @@ test("a deep path's narrowing makes no text per prefix: its events' kept text gr
   const charge = WorkLedger.prototype.charge;
   let units = 0;
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
-    if (args[0] === "literalUnits" && /narrowing\/(narrowings|events)\.js/.test(new Error().stack!))
+    if (
+      args[0] === "literalUnits" &&
+      /narrowing\/(narrowings|events)\.[jt]s/.test(new Error().stack!)
+    )
       units += args[1] ?? 1;
     charge.apply(this, args);
   };
