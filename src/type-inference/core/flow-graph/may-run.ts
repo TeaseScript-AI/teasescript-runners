@@ -153,9 +153,6 @@ export function admittedSource(
   return seen.get(written) === true;
 }
 
-/** What rule 1.11's list says of the code behind an edge liveness drops, which each maker of a dead edge states. */
-export type ListedWord = "cannot-run" | "may-run";
-
 /**
  * Which nodes may run by rule 1.11's list: a way from the session's start over the edges liveness keeps and those it
  * drops the list does not name (`passedEdges`: a call no callee returns from; a default every call supplies; a
@@ -164,6 +161,7 @@ export type ListedWord = "cannot-run" | "may-run";
  */
 export function decideMayRun(builder: FlowGraphBuilder): void {
   const mayRun = new Uint8Array(builder.nodes.length);
+  for (const site of builder.sites) builder.passedEdges.add(edgeKey(site.callIn, site.callOut));
   const work: BuildNode[] = [builder.program.entry];
   mayRun[builder.program.entry.id] = 1;
   while (work.length > 0) {

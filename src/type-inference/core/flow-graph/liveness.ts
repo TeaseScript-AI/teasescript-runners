@@ -36,17 +36,13 @@ export function decideDefaults(builder: FlowGraphBuilder): void {
   }
 }
 
-/**
- * Drops an edge that rule 1.11's list keeps: a default's choice, which is checked at its function, and the way after a
- * call no callee returns from.
- */
+/** An edge liveness drops and rule 1.11's list keeps: a default's choice is checked at its function (`decideMayRun`). */
 function kill(builder: FlowGraphBuilder, key: number): void {
   builder.deadEdges.add(key);
   builder.passedEdges.add(key);
 }
 
 /**
- * long-comment -- invariant: the three facts of the fixpoint, and what gives each to a node
  * Which calls can return, by one least fixpoint over three facts, each node taking each fact once. Two are carried
  * backward over each region's own nodes: a node can reach its function's exit (a `return`), or it can reach an `end`
  * of the running file. A file's exit (its `end` statements, and its end, which the compiler's
@@ -179,7 +175,7 @@ export function decideReturns(builder: FlowGraphBuilder): void {
   }
   for (const site of builder.sites)
     if (!site.callees.some((callee) => returns[callee.id] === 1))
-      kill(builder, edgeKey(site.callIn, site.callOut));
+      builder.deadEdges.add(edgeKey(site.callIn, site.callOut));
 }
 
 /**
@@ -193,10 +189,10 @@ export function joinUnentered(builder: FlowGraphBuilder): void {
       (region.kind === "function" || region.kind === "file") &&
       builder.built(region.entry).predecessors.length === 0
     )
-      builder.link(from, builder.built(region.entry), "cannot-run");
+      builder.link(from, builder.built(region.entry), true);
   for (const node of builder.nodes)
     if (node.predecessors.length === 0 && node !== builder.program.entry)
-      builder.link(from, node, "cannot-run");
+      builder.link(from, node, true);
   // A cycle that nothing enters, such as a function that only calls itself, hangs there by its first node.
   const reached = new Uint8Array(builder.nodes.length);
   const reach = (start: BuildNode): void => {
@@ -212,7 +208,7 @@ export function joinUnentered(builder: FlowGraphBuilder): void {
   reach(builder.program.entry);
   for (const node of builder.nodes)
     if (reached[node.id] === 0) {
-      builder.link(from, node, "cannot-run");
+      builder.link(from, node, true);
       reach(node);
     }
 }

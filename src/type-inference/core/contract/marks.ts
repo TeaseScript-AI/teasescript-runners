@@ -361,8 +361,7 @@ function readsAt(contract: Contract, reads: Holder["reads"], rest: readonly stri
 }
 
 /**
- * long-comment -- invariant: every contribution and the holder it goes to
- * Every contribution, once per pass before the first query: each kept stored read of a key with a tested key below
+ * Every contribution, once per pass before the first query: each live stored read of a key with a tested key below
  * it into its source's holder (stores, adds, arguments, returns, literal cells, alias bindings); each literal's reads
  * as references from the literal's holder under their path, and its guarded reads' paths. A literal another literal
  * holds is among that literal's: its reads stand in the outer literal's index at their paths below it, so its own
@@ -394,7 +393,7 @@ function collectAll(contract: Contract): void {
     }
   for (const d of stores) {
     program.work.charge("invSteps");
-    if (d.value === undefined || !lists.kept(d)) continue;
+    if (d.value === undefined || !lists.live(d)) continue;
     // (a copy of a read of a binding no test names, which may be a wrapper, marks nothing: its key, never in
     // `belowTested`, is not made here, while the marks are built, before its family's lane may be known: `keyLane`)
     if (copiesUntested(contract, d.value)) continue;

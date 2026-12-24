@@ -48,7 +48,7 @@ export function* blockTask(
       if (statement.kind === "labelStatement") {
         // A label after code that does not go on is reached only by a `goto`; until then it is dead code.
         const label = yield* compileChild(statementTask(builder, statement, context, null));
-        builder.link(lastLive, label, "cannot-run");
+        builder.link(lastLive, label, true);
         current = label;
         deadCursor = null;
         continue;
@@ -57,7 +57,7 @@ export function* blockTask(
       const next: FlowNode | null = yield* compileChild(
         statementTask(builder, statement, context, deadCursor),
       );
-      if (deadCursor === null) builder.joinDead(first, lastLive, "cannot-run");
+      if (deadCursor === null) builder.joinDead(first, lastLive);
       deadCursor = next;
       continue;
     }

@@ -40,14 +40,14 @@ const ASKED: readonly (readonly [
   [
     "a label, before how to add one, also beside a variable of exactly the name",
     'let finsih = false\ngoto finsih\nlabel finish\nsay "there"\nexit',
-    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. A script reference in a variable is written in parentheses, as in 'goto (next)'. The path of a file as text is written in 'script', as in 'goto script(path)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
+    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? For a new label, write 'label' followed by its name at the outer level of the file.",
     'let finsih = false\ngoto finish\nlabel finish\nsay "there"\nexit',
     "there",
   ],
   [
     "a label in quotes",
     'goto "again"\nlabel again\nsay "there"\nexit',
-    "TSV057 'again' is not a package file path: the path does not name a .tease file. Did you mean the label 'again'? A label is written without quotes.",
+    "TSV057 'again' is not a package file path: the path does not name a .tease file. Did you mean the label 'again'?",
     'goto again\nlabel again\nsay "there"\nexit',
     "there",
   ],
@@ -68,7 +68,7 @@ const ASKED: readonly (readonly [
   [
     "a variable in a store, not a function as near",
     'let points = 3\nfunction pont { return 5 }\npoint = pont()\nsay "${points}"\nexit',
-    "TSV003 Cannot assign to unknown variable 'point'. Did you mean the variable 'points'? For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.",
+    "TSV003 Cannot assign to unknown variable 'point'. Did you mean the variable 'points'?",
     'let points = 3\nfunction pont { return 5 }\npoints = pont()\nsay "${points}"\nexit',
     "5",
   ],

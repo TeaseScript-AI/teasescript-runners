@@ -75,7 +75,7 @@ export class ReceivingDomain {
       readonly path: readonly string[];
       readonly binding: PlaceId;
       readonly strip: readonly string[];
-      readonly cellsKept: boolean;
+      readonly cellsLive: boolean;
       readonly literal: boolean;
     }[]
   >();
@@ -176,8 +176,8 @@ export class ReceivingDomain {
   cycleMembers: Map<number, PlaceId[]> | null = null;
   /** Per place, its seeds' paths at or below each prefix (`seedsUnder`). */
   seedIndex = new Map<PlaceId, Map<string, string[]>>();
-  /** The copies a kept store makes, by place, path, source and strip. */
-  keptCopies = new Set<string>();
+  /** The copies a live store makes, by place, path, source and strip. */
+  liveCopies = new Set<string>();
   /**
    * #2065: per prefix, its whole stores and settled stores by the first steps of the decided paths they can hold
    * (`holdersOf`), for the admission's snapshot of them.

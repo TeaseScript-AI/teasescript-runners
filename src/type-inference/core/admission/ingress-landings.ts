@@ -132,7 +132,7 @@ export function landingIndex(admission: Admission): LandingIndex {
     ...[...definitions.deadArguments.values()].flat(),
   ]) {
     if ((d.kind !== "whole" && d.kind !== "add") || d.value === undefined) continue;
-    if (!lists.kept(d)) continue;
+    if (!lists.live(d)) continue;
     walk(d.value, d.node, (stop, ingress, own) => {
       if (own) {
         entry(ingress).own = true;

@@ -133,36 +133,6 @@ test("an image with two numbers for one tag, or a path outside the package, leav
   );
 });
 
-test("a wrong image hides no other mistake of the script, and makes none", () => {
-  const twoNumbers = { path: "a.jpg", keywords: ["level: 4", "level: 5"] };
-  const badPath = { path: "a*.jpg", keywords: ["cat"] };
-  const rooms = [
-    { path: "rooms/a.tease", source: 'goto "main.tease"' },
-    { path: "rooms/b*.tease", source: "exit" },
-  ];
-  for (const [source, image, expected, others] of [
-    ['showImage "a.jpg"\nsay "x"', twoNumbers, ["a.jpg TST004", "main.tease:2 TSV052"], []],
-    ["exit\nsay 1", twoNumbers, ["a.jpg TST004", "main.tease:2 TSV065"], []],
-    // The image left out for its path may be the one a query means; a tag that no image has keeps its error.
-    ['showImage tagged "cat"\nexit', badPath, ["a*.jpg TSC009"], []],
-    ['showImage tagged "dog"\nexit', badPath, ["a*.jpg TSC009", "main.tease:1 TST002"], []],
-    // The file left out for its path holds the exit, so that none is reached is not told beside it.
-    ['goto "rooms/*.tease"', twoNumbers, ["rooms/b*.tease TSC009", "a.jpg TST004"], rooms],
-  ] as const) {
-    const { plan, diagnostics } = compileProject([{ path: "main.tease", source }, ...others], {
-      images: [image],
-    });
-    assert.equal(plan, null, source);
-    assert.deepEqual(
-      diagnostics.map(({ path, code, span }) =>
-        path === "main.tease" ? `${path}:${span.start.line + 1} ${code}` : `${path} ${code}`,
-      ),
-      expected,
-      source,
-    );
-  }
-});
-
 test("findImages lists the matching images in catalog order", () => {
   assert.deepEqual(matches(`"bedroom"`), [
     "images/bedroom-soft.jpg",

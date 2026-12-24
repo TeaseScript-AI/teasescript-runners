@@ -3,12 +3,8 @@ import { each, steps } from "../charged-iteration.js";
 import type { Dominators } from "./dominators.js";
 import type { FlowGraph, FlowNode } from "./model.js";
 
-/** What the corridor reads of a program (`CoreProgram`): the edges into a node, and which of them the checker follows. */
-interface Ways {
-  readonly flow: Pick<FlowGraph, "predecessors">;
-  readonly dom: Dominators;
-  liveWay(before: FlowNode, node: FlowNode): boolean;
-}
+/** What the corridor reads of a graph: its edges into a node, and which are dead. */
+type Edges = Pick<FlowGraph, "isDeadEdge" | "predecessors">;
 
 /**
  * The code a live way from a fact's establishment at `from` passes before it reaches `to` (`liveCorridor`): the nodes
@@ -41,7 +37,8 @@ export function corridorScratch(work: WorkLedger): CorridorScratch {
  * outside it leaves the corridor unknown (`null`). Each node once, by an explicit stack; each node and edge charged.
  */
 export function liveCorridor(
-  program: Ways,
+  graph: Edges,
+  dom: Dominators,
   work: WorkLedger,
   scratch: CorridorScratch,
   from: FlowNode,
@@ -56,7 +53,6 @@ export function liveCorridor(
     return node !== from && node !== to && marks.get(node) === walk;
   };
   if (from === to) return { passes, again: false };
-  const { flow, dom } = program;
   const low = dom.dfsIn(from);
   const high = dom.dfsOut(from);
   const stack: FlowNode[] = [];
@@ -64,7 +60,7 @@ export function liveCorridor(
   let unknown = false;
   const take = (before: FlowNode, at: FlowNode): void => {
     work.charge("eventSteps");
-    if (!program.liveWay(before, at)) return;
+    if (graph.isDeadEdge(before, at) || before.dead || dom.dfsIn(before) === -1) return;
     if (before === from) return;
     if (before === to) {
       again = true;
@@ -79,10 +75,10 @@ export function liveCorridor(
     marks.set(before, walk);
     stack.push(before);
   };
-  for (const before of each(work, "eventSteps", flow.predecessors(to))) take(before, to);
+  for (const before of each(work, "eventSteps", graph.predecessors(to))) take(before, to);
   for (const _ of steps(work, "eventSteps", () => stack.length > 0 && !unknown)) {
     const at = stack.pop()!;
-    for (const before of each(work, "eventSteps", flow.predecessors(at))) take(before, at);
+    for (const before of each(work, "eventSteps", graph.predecessors(at))) take(before, at);
   }
   if (unknown) return null;
   return { passes, again };

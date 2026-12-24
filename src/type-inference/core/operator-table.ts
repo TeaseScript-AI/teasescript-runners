@@ -4,11 +4,11 @@ import {
   listValueKind,
   type StatisticName,
 } from "../../list-function-rules.js";
-import { LIST_FUNCTIONS, NUMERIC_FUNCTIONS } from "../../language-facts.js";
+import { LIST_FUNCTIONS } from "../../language-facts.js";
 import {
-  isWidestFunction,
   NUMERIC_CONTRACTS,
-  type WidestFunctionName,
+  type NumericArgument,
+  type NumericFunction,
 } from "../../numeric-functions.js";
 import { ordersWith, VALUE_KIND_NAMES, type ValueKind } from "../../values/value-kinds.js";
 import type { SourceSite } from "../graph.js";
@@ -311,21 +311,33 @@ function rowItems(
 }
 
 /** The built-ins whose result's kind their arguments' kinds decide (V30 §13, §16; #3264, #5779). */
-export type KindedCall = WidestFunctionName | "min" | "max" | StatisticName;
+export type KindedCall = "abs" | "mod" | "clamp" | "min" | "max" | StatisticName;
 
 /**
- * A function whose result is as wide as its numbers (`abs`, `mod`, `clamp`) as rows: each combination of whole and other
- * numbers, whole where all are.
+ * `abs`, `mod` and `clamp` as rows, from their contracts (`NUMERIC_CONTRACTS`): each combination of whole and other
+ * numbers, and the kind the contract gives it.
  */
-function widestRows(name: WidestFunctionName): Row[] {
+function numericRows(name: "abs" | "mod" | "clamp"): Row[] {
+  const contract: NumericFunction = NUMERIC_CONTRACTS[name];
   let combinations: ValueKind[][] = [[]];
-  for (let index = 0; index < NUMERIC_CONTRACTS[name].parameters.length; index += 1)
+  for (let index = 0; index < contract.parameters.length; index += 1)
     combinations = combinations.flatMap((done) => NUMBERS.map((kind) => [...done, kind]));
-  return combinations.map((operands) => ({
-    operands,
-    result: operands.every((kind) => kind === "integer") ? "integer" : "number",
-    byValue: false,
-  }));
+  return combinations.map((operands) => {
+    const rule = contract.result;
+    const result =
+      typeof rule === "function"
+        ? rule(
+            operands.map((kind): NumericArgument => ({
+              type: kind === "integer" ? "integer" : "number",
+              known: undefined,
+            })),
+            {},
+          )
+        : rule;
+    if (result !== "integer" && result !== "number")
+      throw new Error(`${name} gives no number for ${operands.join(", ")}.`);
+    return { operands, result, byValue: false };
+  });
 }
 
 /** The kinds `min` and `max` compare (`LIST_FUNCTION_CONTRACTS`), each with the others of its family. */
@@ -395,7 +407,9 @@ export function lineItems(
 
 const CALL_ROWS: ReadonlyMap<Exclude<KindedCall, "min" | "max"> | "pair" | "list", readonly Row[]> =
   new Map<Exclude<KindedCall, "min" | "max"> | "pair" | "list", readonly Row[]>([
-    ...NUMERIC_FUNCTIONS.filter(isWidestFunction).map((name) => [name, widestRows(name)] as const),
+    ["abs", numericRows("abs")],
+    ["mod", numericRows("mod")],
+    ["clamp", numericRows("clamp")],
     ["pair", minMaxRows(2)],
     ["list", minMaxRows(1)],
     ...LIST_FUNCTIONS.filter(isStatistic).map((name) => [name, statisticRows(name)] as const),

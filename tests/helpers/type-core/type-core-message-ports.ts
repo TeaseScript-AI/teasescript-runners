@@ -555,8 +555,7 @@ export const PORTS: readonly Port[] = [
               exact(`Write '${subject}.${member}()' with parentheses.`),
               exact(`Call the ${member} method with parentheses.`),
               exact(
-                `If every element can be shown as text, call the ${member} method with parentheses. Otherwise, ` +
-                  "select an element or a property first.",
+                `Call the ${member} method with parentheses, on elements that can be shown as text.`,
               ),
               exact(
                 `The ${member} method joins only elements that can be shown as text, so select an element or a ` +

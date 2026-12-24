@@ -161,7 +161,7 @@ export class LoopExits {
     }
   }
 
-  /** Per node, whether every kept strong whole store of `key` there fits: one storing anything else drops the proof. */
+  /** Per node, whether every live strong whole store of `key` there fits: one storing anything else drops the proof. */
   #storesOf(key: Key): ReadonlyMap<FlowNode, boolean> {
     this.pass.program.work.charge("indexSteps");
     const known = this.#stores.get(key);
@@ -169,7 +169,7 @@ export class LoopExits {
     const { definitions, lists } = this.pass;
     const stores = new Map<FlowNode, boolean>();
     for (const d of each(this.pass.program.work, "indexSteps", definitions.byKey.get(key) ?? [])) {
-      if (d.kind !== "whole" || d.weak || !lists.kept(d)) continue;
+      if (d.kind !== "whole" || d.weak || !lists.live(d)) continue;
       stores.set(d.node, (stores.get(d.node) ?? true) && this.fits(d));
     }
     this.#stores.set(key, stores);
@@ -311,7 +311,7 @@ export class LoopExits {
   #open(from: FlowNode, to: FlowNode): boolean {
     this.pass.program.work.charge("indexSteps");
     const { program } = this.pass;
-    return program.live(to) && program.liveWay(from, to);
+    return program.live(from) && program.live(to) && !program.flow.isDeadEdge(from, to);
   }
 
   #index(): Indexed {

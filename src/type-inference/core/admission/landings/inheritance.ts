@@ -210,7 +210,7 @@ export function copyForest(admission: Admission): CopyForest {
       d.value !== undefined &&
       d.how !== "argument" &&
       d.how !== "parameter default" &&
-      lists.kept(d)
+      lists.live(d)
         ? program.occurrenceOf.get(d.value)
         : undefined;
     if (
@@ -361,10 +361,10 @@ export function inheritance(admission: Admission): Inheritance {
     const id = keptParts(admission.work, copy.place, copy.path, copy.from, copy.strip);
     if (
       copy.store !== undefined &&
-      admission.pass.lists.kept(copy.store) &&
-      copy.cellsKept !== false
+      admission.pass.lists.live(copy.store) &&
+      copy.cellsLive !== false
     )
-      admission.keptCopies.add(id);
+      admission.liveCopies.add(id);
   }
   // a cycle's landed paths, sources before it: a copy from outside it brings its own path and every path landed below
   // its strip, as base; within it a copy brings its source's base paths only, kept base by a whole copy alone, so no

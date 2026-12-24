@@ -32,7 +32,6 @@ import type { SourceSite, PlaceId } from "../../graph.js";
 import { type Answers, coreResult, outsidePart } from "../answers.js";
 import { BudgetExhausted } from "../budget.js";
 import { knownDurationErrors } from "./known-durations.js";
-import { unsearchableRegexErrors } from "./known-regexes.js";
 import { messageReceived } from "./message-text.js";
 import { speakerFlowInput } from "./speaker-flow-input.js";
 import {
@@ -146,8 +145,7 @@ function positionAt(source: MessageSource, file: number, offset: number): Source
 /**
  * What the compiler consumes of the analysis of a program inside the slice. Each of its own refusals goes to `refuse`,
  * which throws or goes on (`meet` in `outcomeOf`); a literal cell's region goes to `late`, met after every other gate.
- * `heard` hears each published diagnostic, with the core's it renders and their source (#5691), those the screen made
- * in place of its refusals (`nullOperands`) among them.
+ * `heard` hears each published diagnostic, with the core's it renders and their source (#5691).
  */
 export function coreCheckResult(
   answers: Answers,
@@ -164,7 +162,6 @@ export function coreCheckResult(
   ) => void = () => {},
   lifted: LiftedAdds = new Map(),
   warn: (outside: RunChecked) => void = () => {},
-  nullOperands: readonly CoreDiagnostic[] = [],
 ): TypeCheckResult {
   const diagnostics: Diagnostic[][] = request.files.map(() => []);
   const { checks, core, places, waived } = runtimeChecks(
@@ -334,7 +331,6 @@ export function coreCheckResult(
     uses,
     knownArguments,
     ruleWarnings,
-    nullOperands,
   );
   const ways = {
     ...publishedWays(answers, index, initializerOf(answers, index), known, fallbacks),
@@ -404,7 +400,6 @@ export function coreCheckResult(
     published,
     (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
-    request.files.map((file) => file.path),
   );
   const shown = new Set(reportedDiagnostics(answers, published));
   // A literal may store several outside values at one site. For each writer, the value's own
@@ -927,8 +922,6 @@ function checkedOf(
   knownArguments: ReturnType<typeof knownArgumentErrors>,
   /** The warnings of the plan's literal-cell checks (`literalCellRule`), which `checkedResult`, without a plan, lacks. */
   cellWarnings: readonly StaticDiagnostic[],
-  /** Those the screen made in place of its refusals (`nullOperands`, slice-answers.ts). */
-  nullOperands: readonly CoreDiagnostic[] = [],
 ): CoreResult {
   const own = [
     ...storage,
@@ -940,7 +933,6 @@ function checkedOf(
     ...emptyPicks(index, options),
     ...knownOverflowErrors(answers, index),
     ...choiceButtonErrors(answers, index),
-    ...nullOperands,
   ];
   // (each in the analysis's site order, before the first diagnostic of a later site: a record's lists are in source
   // order; the duration check after the others, whose known values it leaves as they were)
@@ -955,7 +947,6 @@ function checkedOf(
   const found = [
     ...statics.filter((d) => d.class !== "compile-error" || !argued.has(at(d.site))),
     ...durations,
-    ...unsearchableRegexErrors(index),
     ...own,
     ...knownArguments.errors,
   ].sort((a, b) => siteOrder(a.site, b.site));
@@ -963,9 +954,7 @@ function checkedOf(
   // result, #5796, is one problem with one diagnostic: the analysis's own warning of the operation at that site goes)
   const decided = new Set(
     [
-      ...found.filter(
-        (d) => ("rule" in d && d.rule.rule === "calendar-offset") || d.code === "TSV050",
-      ),
+      ...found.filter((d) => d.rule.rule === "calendar-offset" || d.code === "TSV050"),
       ...durations,
     ].map((d) => at(d.site)),
   );
@@ -1078,10 +1067,9 @@ function staticDiagnostics(
   known: (expression: Expression) => KnownValue | undefined,
   fallbacks: FallbackUses,
 ): StaticDiagnostic[] {
-  // (every one, a warning or a selection's note that is never published, `readChecksItself`, included)
-  const analysisSites = new Set<string>();
+  const sited = new Set<string>();
   for (const diagnostic of answers.diagnostics)
-    analysisSites.add(`${diagnostic.site.file}:${diagnostic.site.start}:${diagnostic.site.end}`);
+    sited.add(`${diagnostic.site.file}:${diagnostic.site.start}:${diagnostic.site.end}`);
   const found: StaticDiagnostic[] = [];
   const report = (
     at: Expression | Statement,
@@ -1093,7 +1081,7 @@ function staticDiagnostics(
   for (const statement of index.statements)
     if (statement.kind === "repeatStatement") {
       const count = unwrap(statement.count);
-      if (analysisSites.has(siteKey(index.fileOf(statement), count.span))) continue;
+      if (sited.has(siteKey(index.fileOf(statement), count.span))) continue;
       const value = known(statement.count);
       if (typeof value === "number" && !isRepeatCount(value))
         report(statement.count, { rule: "repeat-count", value });
@@ -1114,7 +1102,7 @@ function staticDiagnostics(
       if (
         typeof value === "number" &&
         value < 0 &&
-        !analysisSites.has(siteKey(index.fileOf(position), unwrap(position).span))
+        !sited.has(siteKey(index.fileOf(position), unwrap(position).span))
       )
         report(position, {
           rule: "negative-index",
@@ -1124,7 +1112,7 @@ function staticDiagnostics(
     }
     // (an argument the analysis found a problem with is not read: its own diagnostic stands)
     const diagnosed = (argument: Expression): boolean =>
-      analysisSites.has(siteKey(index.fileOf(argument), unwrap(argument).span));
+      sited.has(siteKey(index.fileOf(argument), unwrap(argument).span));
     for (const found of knownTextArguments(answers, index, call, known, diagnosed))
       report(found.at, { rule: "text-argument", message: found.message });
   }

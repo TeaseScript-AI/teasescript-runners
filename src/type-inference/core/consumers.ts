@@ -396,7 +396,7 @@ export class Consumers {
     // (a program outside the candidate slice's syntax screen is skipped, with no request and no charge; the syntax walk
     // is the candidate route's own, uncharged as the route runs it before its analysis)
     if (sites.size === 0 || this.pass.outsideSliceSyntax) return;
-    const destinations = statementStores(definitions.storeDefs, (d) => lists.kept(d));
+    const destinations = statementStores(definitions.storeDefs, (d) => lists.live(d));
     // (a site owes its check at the `let` or assignment whose stored value holds it, however deep inside: the statement
     // a store definition takes effect at (`effectNode`), as the lowering finds the store of an obligation's expression
     // (`SliceIndex.storeOf`) and reads its destination at that statement's node (`Answers.at`); host data in an object

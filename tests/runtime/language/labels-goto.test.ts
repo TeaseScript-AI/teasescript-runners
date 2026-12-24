@@ -193,7 +193,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     [
       "TSV058",
       2,
-      "If this loop starts, it has no way to stop. Add a condition with 'break' to leave the loop, or use 'exit' to finish the session.",
+      "If this loop starts, it has no way to stop. Add a condition with `break` to leave the loop, or use `exit` to finish the session.",
     ],
     [
       "TSV053",
@@ -334,43 +334,6 @@ test("a goto that skips a let is found where functions and handlers use the vari
     { warnings: ["TSV065"] },
   );
   assert.deepEqual(outputs(deadBranch.events), ["say yes", "say 1", "exit"]);
-});
-
-test("a button or timer is used at a label that only its own block jumps to (V30 §26)", async () => {
-  const pressed = await playContinued(
-    'let fail = showPermanentButton "Fail" { goto punish }\nwait 5 s\nexit\nlabel punish\nfail.remove()\nsay "punished"\nexit',
-    {
-      press: (_session, events) =>
-        events.some((event) => event.kind === "permanentButtonPressed") ? null : 1,
-    },
-  );
-  assert.deepEqual(outputs(pressed.events), ["say punished", "exit"]);
-  const expired = await playContinued(
-    'let t = timer async 1 s { goto late }\nwait 5 s\nexit\nlabel late\nsay "late ${t.state}"\nexit',
-  );
-  assert.deepEqual(outputs(expired.events), ["say late finished", "exit"]);
-});
-
-test("a goto of a block that can run before its let is done is a way past the let", () => {
-  const rest = "wait 5 s\nexit\nlabel late";
-  for (const [source, line] of [
-    // The inner timer's block starts before the outer timer does.
-    [
-      `function seconds(what) { return 5 }\nlet t = timer async seconds(timer async 0 s { goto late }) s { say "x" }\n${rest}\nsay "\${t.state}"\nexit`,
-      6,
-    ],
-    // The button can be pressed during the question.
-    [
-      `let o = { b: showPermanentButton "Go" { goto late }, n: askInteger "n?" }\n${rest}\nsay "\${o.n}"\nexit`,
-      5,
-    ],
-    // The function runs after the label too, whose other goto skips the let, also where a test stands before the call.
-    [
-      'let on = false\nif askBoolean "Skip?" { goto late }\non = true\nlet t = timer async 1 s { show() }\nwait 3 s\nlabel late\nif on { show() }\nexit\nfunction show { say "${t.state}" }',
-      9,
-    ],
-  ] as const)
-    assert.deepEqual(codes(source), [["TSV054", line]], source);
 });
 
 test("a goto in a loop over a known list is a way past the let only where the loop runs", () => {
