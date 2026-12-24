@@ -28,19 +28,18 @@ function diagnosticsOf(text: string): string[] {
 const HALL = '\n-- rooms/hall.tease\nsay "hall"\nexit\n';
 const ROOT = 'Paths start at the package root, such as "rooms/hall.tease".';
 
-/** A slip, what its first error asks, the script with the name it asks about, and what that script then says and warns. */
+/** A slip, what its first error asks, the script with the name it asks about, and what that script then says. */
 const ASKED: readonly (readonly [
   name: string,
   slip: string,
   asks: string,
   meant: string,
   said: string,
-  warnings?: readonly string[],
 ])[] = [
   [
     "a label, before how to add one, also beside a variable of exactly the name",
     'let finsih = false\ngoto finsih\nlabel finish\nsay "there"\nexit',
-    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. A script reference in a variable is written in parentheses, as in 'goto (next)'. The path of a file as text is written in 'script', as in 'goto script(path)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
+    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. If it holds the path of a file, write it in 'script', as in 'goto script(path)'. If it holds a script reference, write it in parentheses, as in 'goto (next)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
     'let finsih = false\ngoto finish\nlabel finish\nsay "there"\nexit',
     "there",
   ],
@@ -115,12 +114,11 @@ const ASKED: readonly (readonly [
     "Hi",
   ],
   [
-    "a speaker's property, without a promise that it is there yet",
+    "a speaker's property",
     'global speaker vera {\n  displayName: "Vera"\n  mood: "calm"\n}\nsay vera.mod\nexit',
-    "TSV043 Speaker 'vera' has no 'mod' yet here: nothing assigns it before this line runs. Did you mean the property 'mood'? Make sure the intended property has a value before this line runs.",
+    "TSV043 Speaker 'vera' has no property 'mod'. Its only custom property is 'mood'. Did you mean 'mood'?",
     'global speaker vera {\n  displayName: "Vera"\n  mood: "calm"\n}\nsay vera.mood\nexit',
     "calm",
-    ["TSV043"],
   ],
   [
     "a global in a start value",
@@ -131,10 +129,10 @@ const ASKED: readonly (readonly [
   ],
 ];
 
-for (const [name, slip, asks, meant, said, warnings = []] of ASKED)
+for (const [name, slip, asks, meant, said] of ASKED)
   test(`asked about: ${name}`, () => {
     assert.equal(diagnosticsOf(slip)[0], asks);
-    assert.deepEqual(playValid(filesOf(meant), { warnings }).said, [said]);
+    assert.deepEqual(playValid(filesOf(meant)).said, [said]);
   });
 
 /** Scripts whose first error asks nothing, says more than the name, or asks about what a case above plays. */

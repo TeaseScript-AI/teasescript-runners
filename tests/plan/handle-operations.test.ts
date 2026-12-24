@@ -292,8 +292,9 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   // reads; a removed button's queued blocks leave it (splice); names it among the fields the projection, the busy rule
   // (`busyButtons`, `buttonBusy`) and a removal read (types)
   "background/permanent-buttons.ts": 7,
-  // reads the first queued block's timer, which a block's start takes
-  "chain/blocks.ts": 1,
+  // reads the first queued block: its timer, which a block's start takes, and its media, whose handle may still be to
+  // store
+  "chain/blocks.ts": 2,
   // the generated state's queue, its entries without a creator (a type)
   "chain/chain.ts": 1,
   // the hook adds through queueTimerHandler, a path into the writer; reads, to keep a queued block's creator; a save

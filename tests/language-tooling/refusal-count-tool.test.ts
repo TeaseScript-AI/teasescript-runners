@@ -33,14 +33,13 @@ const run = (args: readonly string[]) => {
 };
 
 // (forms the screen refuses at this writing: a change that opens one picks another; 257 nested blocks pass the
-// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk; a store through a speaker's name is read
-// with the project's speakers)
+// analysis's depth limit, and a 5,000-term sum is deep for a recursive walk)
 const DEEP = 257;
 const WIDE = 5000;
 const PACKAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   clean: { "main.tease": 'player.alias = "x"\nsay "hi"\nexit\n' },
   nested: {
-    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nplayer.foo = 1\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
+    "main.tease": `let m = playAudio async "a.mp3" {\n  m = m\n  let s = ${refusedExpression()}\n  say s\n}\nlet xs = [1]\nlet r = xs.size()\nlet t = 1${" + 1".repeat(WIDE)}\nlet f = askForm "q", fields: {}\nlet c = askText "q", prefill: 2\nexit\n`,
   },
   operand: { "main.tease": 'playAudio(volume: "loud", file: null)\nexit\n' },
   choice: { "main.tease": "let x = askChoice [{text: [1], value: 1}]\nexit\n" },
@@ -83,10 +82,9 @@ test("the refusal count gives packages per sentence and form, past a refused con
     [9, 1, 1, 1, { own: 4, forced: 4 }, 1],
   );
   // the screen goes on past a store into a play's own name (the marker; its own `s` is no unknown name), a global's
-  // values, a speaker store (its receiver no name) and a button's block, walks an image request's presentation, and
+  // values and a button's block, walks an image request's presentation, and
   // after them in the file gives each form with what it is: a callee, a row's part, an ask's name and its prefill's kind
   assert.deepEqual(last.screen, {
-    "a store into a speaker's own property | assignmentStatement": 1,
     "the name (name) | identifier": 1,
     "this call expression | callExpression (computed callee)": 1,
     "this call expression | callExpression (method)": 1,

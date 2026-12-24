@@ -82,6 +82,7 @@ import { formLayoutScenario } from "./scenarios/form-layout.mjs";
 import { rootMarksScenario, tapRestyleScenario } from "./scenarios/restyle.mjs";
 import { PHOTO_ASPECT_FILES, photoAspectScenario } from "./scenarios/photo-aspect.mjs";
 import { playroomWorkScenario } from "./scenarios/work-sources.mjs";
+import { RAIL_STOPS_FILES, railStopsScenario } from "./scenarios/rail-stops.mjs";
 import { screenEdgeScenario } from "./scenarios/screen-edge.mjs";
 import { clockDueScenario } from "./scenarios/clock-due.mjs";
 import { TIMER_RING_FILES, timerRingScenario } from "./scenarios/timer-ring.mjs";
@@ -364,6 +365,15 @@ async function main() {
           },
         ],
         ["pressBehind", () => pressBehindScenario(origin, debugPort)],
+        [
+          "railStops",
+          () =>
+            withPackageCopy(
+              "work-sources",
+              (copy) => railStopsScenario(cdp, copy),
+              RAIL_STOPS_FILES,
+            ),
+        ],
         [
           "reducedMotion",
           () =>

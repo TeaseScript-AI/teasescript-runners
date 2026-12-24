@@ -7,6 +7,7 @@ import { rejectedColorTagWarnings } from "../message-presentation.js";
 import { fault, internalFault } from "../errors.js";
 import type { MessageRemovedEvent, MessageUpdatedEvent } from "../events.js";
 import {
+  assignedTypeCode,
   assignedTypeMessage,
   HANDLE_MEMBERS,
   handleMemberMessage,
@@ -554,8 +555,8 @@ export function readHandleProperty<Kind extends HandleKind>(
 /**
  * The property `name` of a handle of `kind` that `value` may be assigned to (see `HANDLE_MEMBERS`), with the compiler's
  * code and text for the same problem: the handle's code (`HandleContract.code`) for one that cannot be assigned and for
- * a value outside its domain, and `TSV041` for a value of another type than it takes, naming the receiver by `label`'s
- * name when it gives one and "this object" when it gives `null`; only that failure calls `label`.
+ * a value outside its domain, and `assignedTypeCode` for a value of another type than it takes. Only that failure calls
+ * `label`; where its message names the receiver, it is that name, or "this object" for `null`.
  */
 function checkedHandleProperty<Kind extends HandleKind>(
   kind: Kind,
@@ -576,7 +577,11 @@ function checkedHandleProperty<Kind extends HandleKind>(
         ? typeof value !== "string"
         : typeof value !== "number"
   )
-    throw fault("TSV041", assignedTypeMessage(kind, name, describeValue(value), label()), span);
+    throw fault(
+      assignedTypeCode(kind, name),
+      assignedTypeMessage(kind, name, describeValue(value), label()),
+      span,
+    );
   if (domain !== undefined && !domain.accepts(value))
     throw fault(
       code,

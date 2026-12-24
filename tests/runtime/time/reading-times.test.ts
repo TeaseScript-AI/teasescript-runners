@@ -196,33 +196,12 @@ test("a say shows its speaker as it was before its text's call changed it, and t
   assert.equal(property(trace, "vera", "displayName"), "After");
 });
 
-for (const [speaker, text, pacing, expected, gateMs, compileWarnings] of [
-  [
-    "say as vera",
-    '"${speaker.title} ${textValue()}"',
-    "instant",
-    "Captain hello",
-    null,
-    ["TSV042", "TSV043"],
-  ],
-  [
-    "say as vera",
-    '"${speaker.title} hello"',
-    "pace()",
-    "Captain hello",
-    1_000,
-    ["TSV042", "TSV043"],
-  ],
-  ["say as vera", '"hello"', "speaker.delay + pace()", "hello", 2_000, []],
-  [
-    "say",
-    '"${speaker.title} ${textValue()}"',
-    "instant",
-    "Captain hello",
-    null,
-    ["TSV042", "TSV043"],
-  ],
-  ["say", '"hello"', "speaker.delay + pace()", "hello", 2_000, []],
+for (const [speaker, text, pacing, expected, gateMs] of [
+  ["say as vera", '"${speaker.title} ${textValue()}"', "instant", "Captain hello", null],
+  ["say as vera", '"${speaker.title} hello"', "pace()", "Captain hello", 1_000],
+  ["say as vera", '"hello"', "speaker.delay + pace()", "hello", 2_000],
+  ["say", '"${speaker.title} ${textValue()}"', "instant", "Captain hello", null],
+  ["say", '"hello"', "speaker.delay + pace()", "hello", 2_000],
 ] as const) {
   const name = `${speaker} ${text}, ${pacing}`;
   test(`speaker reads across calls: ${name}`, async () => {
@@ -236,9 +215,6 @@ for (const [speaker, text, pacing, expected, gateMs, compileWarnings] of [
         "exit",
       ].join("\n"),
       [RUN],
-      {},
-      {},
-      compileWarnings,
     );
     // EVIDENCE: invariant: a projected say event holds its text and the speaker as shown.
     const output = eventsOf(trace).find((event) => event.kind === "say") as

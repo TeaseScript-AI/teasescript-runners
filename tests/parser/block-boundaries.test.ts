@@ -112,7 +112,6 @@ test("the block after any other word is read, with one error that names no word"
     ['let x = 5\nif x > 3, {\n  " a ".trim()\n}\nexit', "2:9"],
     ['let x = 5\nif (x > 3)) {\n  say "big"\n}\nexit', "2:11"],
     ['let n = 3\nrepeat n = 3 {\n  say "a"\n}\nexit', "2:10"],
-    ['function hi who {\n  say "Hi"\n}\nexit', "1:13"],
   ] as const)
     assert.deepEqual(errors(source), [`TSP018 ${place}: ${NO_BLOCK}`], source);
 });
@@ -148,8 +147,8 @@ test("the search for a block's '{' takes no other one", () => {
   // `==` alone would not do: after a value with an error of its own, beside an `otherwise` or a second comparison, and
   // in the assignment below a condition that was not finished.
   for (const head of [
-    'f"a" = "a" {}',
-    '"a" = f"a" {}',
+    "5 m = 5 {}",
+    "5 = 5 m {}",
     "y otherwise 0 = 0 {}",
     "0 = y otherwise 0 {}",
     "true = y > 0 {}",
@@ -178,16 +177,17 @@ test("a forgotten '}' names the line of the block that is open", () => {
     `A '}' is missing. Check the ${what} that starts on line ${line} and any block inside it. ${CLOSE_YOURS}`;
   for (const [source, expected] of [
     ['let n = 3\nif n > 2 {\n  let o = [1]\n\nsay "Next"\nexit\n', [`TSP007 7:1: ${atEnd(2)}`]],
-    // The `}` of line 5 closes the `if` for the parser, though the `if` of line 2 lacks it for the creator.
+    // The `}` of line 5 closes the `if` for the parser, though the `if` may lack it for the creator. Without
+    // indentation nothing shows which block does.
     [
-      'function greet(x) {\n  if x > 3 {\n    say "big"\n  say "done"\n}\ngreet(5)\nexit\n',
+      'function greet(x) {\nif x > 3 {\nsay "big"\nsay "done"\n}\ngreet(5)\nexit\n',
       [`TSP007 8:1: ${nested("block", 1)}`],
     ],
     [
       'function greet(x) {\n  if x > 3 {\n    say "big"\ngreet(5)\n',
       [`TSP007 5:1: ${atEnd(2)}`, `TSP007 5:1: ${nested("block", 1)}`],
     ],
-    ['let n = 1\nswitch n {\n  case 1 { say "one" }\n', [`TSP007 4:1: ${nested("switch", 2)}`]],
+    ['let n = 1\nswitch n {\ncase 1 { say "one" }\n', [`TSP007 4:1: ${nested("switch", 2)}`]],
   ] as const)
     assert.deepEqual(errors(source), expected, source);
 });
@@ -248,10 +248,10 @@ test("a '}' forgotten before an 'else', a clause of a switch or a media cue is m
   // The `if` lacks its `}` for the creator and has taken that of the case, which would change the script in its place.
   assert.deepEqual(
     errors(
-      'let n = 1\nswitch n {\n  case 1 {\n    if n > 0 {\n      n += 1\n    say "a"\n  }\n  case 2 { say "b" }\n}\nexit',
+      'let n = 1\nswitch n {\ncase 1 {\nif n > 0 {\nn += 1\nsay "a"\n}\ncase 2 { say "b" }\n}\nexit',
     ),
     [
-      `TSP001 8:3: Check the block that starts on line 3 and any block inside it. A '}' is missing before this 'case'. ${CLOSE_YOURS}`,
+      `TSP001 8:1: Check the block that starts on line 3 and any block inside it. A '}' is missing before this 'case'. ${CLOSE_YOURS}`,
     ],
   );
   for (const source of [

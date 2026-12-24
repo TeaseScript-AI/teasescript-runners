@@ -147,7 +147,8 @@ through 9999; a prefill in year 0000, which they cannot show, is offered as edit
 Send moves to an interaction whose field is of the other kind, the editing focus and the keyboard's state move to the
 new field. `askPassword` masks the composer's field, which keeps its one line, with an eye button at its end, "Show
 password" or "Hide password", that shows the text while the person typing chooses to, and "Caps Lock is on" under it
-while a key event reports Caps Lock; an empty field answers nothing, and the answer adds no line to the chat; after a
+while a key event reports Caps Lock; masked, it gives nothing to copy, cut or drag, as a browser's own password field
+does; an empty field answers nothing, and the answer adds no line to the chat; after a
 block interrupted it, the field is empty again; keys typed in the instant after a password is sent are ignored. The
 password field of `password: askPassword(...)` in an encrypt or decrypt call is the same masked field. A decrypt call's
 asks once. An encrypt call's asks twice on its one line: "Password" first; Enter or Send empties it, names it "Repeat
@@ -314,8 +315,9 @@ one is given, otherwise the password, and without a password opener it waits for
 "That key does not open it." under the field, which takes focus. A wrong password keeps it open with "That password does
 not open it." under the field; a passed time lock whose relays the Playroom cannot reach shows "Its time has passed, but
 the time service could not be reached." and **Try again** instead of its moment; and a time lock whose moment comes
-while it shows opens it without the player. A password field masks its text, has an eye button, **Show password** or
-**Hide password**, says "Caps Lock is on" under it while it is, and offers no saved or suggested password. While the
+while it shows opens it without the player. A password field masks its text, which then cannot be copied, cut or
+dragged, has an eye button, **Show password** or **Hide password**, says "Caps Lock is on" under it while it is, and
+offers no saved or suggested password. While the
 Playroom locks or opens with what the player gave, or a time lock opens it by itself, the dialog stays and takes no
 input but keeps focus, with no text for that passing step (owner, 2026-12-06, #5823). As for a popup, a key held down
 since before it opened does nothing. A block that interrupts the dialog closes it, and it asks again

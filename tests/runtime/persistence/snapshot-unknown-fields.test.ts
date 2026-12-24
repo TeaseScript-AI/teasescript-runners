@@ -68,11 +68,7 @@ test("script data named like JavaScript object members stays values through save
       'say "${record.__proto__} ${table[stored]} ${hasOwnProperty(constructor)} ${vera.__proto__}"',
       "exit",
     ].join("\n"),
-    {
-      scriptStorage: [{ key: "__proto__", value: "constructor" }],
-      // A speaker's property is known only when the script runs, so the text checks it then.
-      warnings: ["TSV042", "TSV043"],
-    },
+    { scriptStorage: [{ key: "__proto__", value: "constructor" }] },
   );
   written.session.run();
   const atWait = written.session.exportSave();

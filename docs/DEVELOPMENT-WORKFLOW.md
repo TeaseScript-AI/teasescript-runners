@@ -222,7 +222,8 @@ The pull request is the implementation handoff record.
 
 Every pull request that fully completes an assigned issue must include the closing reference: `Closes #123`
 Write one keyword per issue (`Closes #123, closes #124`): the forge and the landing tool close only the issue a keyword
-names, and the landing tool reads keywords only on a line that begins with one.
+names, and the landing tool reads keywords only on a line that begins with one; its `check` names each issue that a
+keyword inside a line leaves open.
 
 Use `Refs #123` only when the pull request is related to the issue but intentionally does not complete it.
 
@@ -385,7 +386,7 @@ repair whose failing script and deciding place are known: the first reader repor
   answer was tried, where it stops being valid, and two cases that force the distinction with what each gives, so that
   no second computation grows beside one that exists; where a rule ranges over many forms, the command that lists the
   members ([Rules over an open set](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#rules-over-an-open-set)); and the
-  files other open work touches (`node tools/issues/pull-request.mjs touching PATH…` with the change's files and
+  files other open work touches (`node tools/issues/pull-request.mjs touching PATH [PATH …]` with the change's files and
   folders). The prototype maker posts the page as a comment on the issue its start names, or on the draft pull request
   where the change has no issue, and does not edit it after the prototype review.
 - **Prototype review:** a builder plays the prototype with cases of its own and checks whether its result holds for
@@ -675,9 +676,9 @@ and the landing builder runs it again at landing unless the landed tree and the 
 `tools/same-code.mjs` shows that the keys differ only because of spacing and plain comments in the code that contributes
 to the baseline key (owner, 2026-11-20, 2026-11-29). The builder reads the replay out against the changes' comparison
 ledgers and reports what no ledger holds; the coordinator judges that remainder before the landing order.
-Its packages part compares the core's research route alone: it shows that the analysis of the converted packages stands,
-not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can
-change a plan. A change to one of those gives the count over the packages (`tools/refusal-count.mjs`) beside it (#7905).
+Its packages part compiles the converted packages as a creator's compile does, so a change to the syntax screen, a gate
+of the route or the store checks of single calls shows there, by outcome, code and hash. `tools/refusal-count.mjs` gives
+the sentences that moved (#7905, #7360).
 `tools/compiler-replay.mjs`'s `landing-submit`, `landing-read` and `landing-cleanup` queue the replay, read it against
 each change's own replay, and after the landing delete its branches and the clone's branches `cleanup` leaves.
 `landing-submit` needs `main`'s stored baseline: `sx-fill wait <main commit> --capped`, as a background command, returns

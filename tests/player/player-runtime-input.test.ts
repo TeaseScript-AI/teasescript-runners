@@ -26,6 +26,7 @@ import {
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { reportsInto } from "../helpers/player/rewind-host.js";
 import { until } from "../helpers/player/worker-topology.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 import type { ClockTicket } from "../../player/runtime/clock-ticket.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import type { InputSectionHost } from "../../player/vue/src/session/runtime-input.js";
@@ -363,7 +364,7 @@ test("an input to an action no longer presented posts no op", async (context) =>
 for (const gate of ["shown", "ended"] as const)
   test(`a pacing skip ${gate === "shown" ? "posts skipPacing with the shown gate's action ID and its observation" : "whose own observation ends the gate skips nothing, and the gate ends by its time"}`, async (context) => {
     let now = 1_000;
-    context.mock.method(performance, "now", () => now);
+    holdClocks(context, () => now);
     const { host, posted } = await mount(context, { delayMs: null });
     await start(host, 'say "paced"\nshowButton "Next"\nexit');
     const presented = playerRuntimePacingGate(host.session.value!);
@@ -392,7 +393,7 @@ for (const gate of ["shown", "ended"] as const)
 
 test("a pacing skip whose own observation passes its gate on to the next message skips nothing: the next message keeps its reading time", async (context) => {
   let now = 1_000;
-  context.mock.method(performance, "now", () => now);
+  holdClocks(context, () => now);
   const { host } = await mount(context, { delayMs: null });
   await start(host, 'say "paced"\nsay "the next paced message, longer than the first"\nexit');
   const first = playerRuntimePacingGate(host.session.value!);
@@ -412,7 +413,7 @@ test("a pacing skip whose own observation passes its gate on to the next message
 
 test("an answer whose time limit ran out before the clock observed it is stale by the observation it carries: the limit's branch shows", async (context) => {
   let now = 1_000;
-  context.mock.method(performance, "now", () => now);
+  holdClocks(context, () => now);
   const { host, posted } = await mount(context, { delayMs: null });
   await start(host, 'showButton "Go", timeout: 1 s\nsay "after", instant\nshowButton "End"\nexit');
   const presented = presentedAction(host.session.value!);
@@ -689,7 +690,7 @@ test("a storage write is stored and acknowledged once, also when a publication s
   // The clock's observation, half a second later, holds the session's section when the write is stored: the
   // acknowledgement waits behind it, and the observation's publication still shows the write pending.
   const now = performance.now() + 500;
-  context.mock.method(performance, "now", () => now);
+  holdClocks(context, () => now);
   const before = host.session.value!;
   const observing = host.observe();
   stored();

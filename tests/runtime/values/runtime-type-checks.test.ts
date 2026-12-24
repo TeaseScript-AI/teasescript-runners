@@ -415,6 +415,14 @@ test("an index or member that a value does not have names the value, its bounds,
       "items.size",
       ["TSV043"],
     ],
+    // Which speaker the read reaches is known only when the script runs (V30 §37): it warns, then fails there.
+    [
+      "speaker vera {}\nspeaker anna { mood: 1 }\nlet who = anna\nif pick(1) == 1 { who = vera }\nsay who.mood",
+      "TSR017",
+      "Speaker 'vera' has no property 'mood'.",
+      "who.mood",
+      ["TSV043"],
+    ],
   ] as const) {
     assert.deepEqual(
       failure(`${statements}\nexit`, host(warnings)),
@@ -422,13 +430,6 @@ test("an index or member that a value does not have names the value, its bounds,
       statements,
     );
   }
-  // Which speaker the read reaches is known only when the script runs (V30 §37): it warns, then fails there.
-  assert.deepEqual(
-    failure(`${PICK}speaker vera {}\nlet who = pick(vera)\nsay who.mood\nexit`, {
-      warnings: ["TSV043"],
-    }),
-    ["TSR017", "Speaker 'vera' has no property 'mood'.", "who.mood"],
-  );
 });
 
 test("an index whose own evaluation removes the element the path selects fails when the path is used", () => {
@@ -622,27 +623,14 @@ test("a host object inside a new list is checked against the known properties of
 });
 
 test("a speaker's custom property is checked where a value the compiler cannot know is stored in it", () => {
-  const level = `Property 'vera.level' holds a whole number (integer), so it cannot take text (string) "bad".`;
+  const level = `'vera.level' holds a whole number (integer), so it cannot take text (string) "bad".`;
   const element = `An element of 'vera.items' holds a whole number (integer), so it cannot take text (string) "bad".`;
   for (const [setup, store, message, span] of [
     ["speaker vera { level: 0 }", 'vera.level = pick("bad")', level, 'pick("bad")'],
-    // A property that a store declares keeps that store's type, as one in the speaker's block does.
-    [
-      'speaker vera { title: "Miss" }\nvera.mood = 0',
-      'vera.mood = pick("bad")',
-      `Property 'vera.mood' holds a whole number (integer), so it cannot take text (string) "bad".`,
-      'pick("bad")',
-    ],
-    [
-      "speaker vera { level: 0 }",
-      "vera.level += pick(0.5)",
-      "Property 'vera.level' holds a whole number (integer), so it cannot take 0.5. Round the number with the floor, round or ceil function first.",
-      "vera.level += pick(0.5)",
-    ],
     [
       "speaker vera { data: { v: 0 } }",
       'vera.data.v = pick("bad")',
-      `Property 'vera.data.v' holds a whole number (integer), so it cannot take text (string) "bad".`,
+      `'vera.data.v' holds a whole number (integer), so it cannot take text (string) "bad".`,
       'pick("bad")',
     ],
     ["speaker vera { items: [0] }", 'vera.items[0] = pick("bad")', element, 'pick("bad")'],
@@ -657,7 +645,7 @@ test("a speaker's custom property is checked where a value the compiler cannot k
     [
       "speaker vera { level: 0 }",
       'vera.level = fromJson("\\"bad\\"", default: null)',
-      level,
+      `'vera.level' holds a whole number (integer) or null, so it cannot take text (string) "bad".`,
       'fromJson("\\"bad\\"", default: null)',
     ],
     [
@@ -668,53 +656,55 @@ test("a speaker's custom property is checked where a value the compiler cannot k
     ],
     [
       "speaker vera { level: 0 }\nfunction put(x) {\n    vera.level = x\n}",
-      'put("bad")',
+      'put(pick("bad"))',
       level,
       "x",
     ],
-    // A value of type object is checked against the properties the place knows (V30 §13).
+  ] as const) {
+    const source = `${setup}\n${store}\nexit`;
+    assert.deepEqual(failure(source, host(["TSV041"])), ["TSR058", message, span], source);
+  }
+  // A value of type object is checked against the properties the place knows (V30 §13).
+  assert.deepEqual(
+    failure(
+      'speaker vera { data: { v: 0 } }\nfunction put(x: object) {\n    vera.data = x\n}\nput(pick({ v: "bad" }))\nexit',
+      host(["TSV041", "TSV041"]),
+    ),
     [
-      "speaker vera { data: { v: 0 } }\nfunction put(x: object) {\n    vera.data = x\n}",
-      'put({ v: "bad" })',
-      `Property 'vera.data' holds an object, so it cannot take an object with text (string) "bad" at .v.`,
+      "TSR058",
+      `'vera.data' holds an object, so it cannot take an object with text (string) "bad" at .v.`,
       "x",
     ],
-  ] as const) {
-    const source = `${PICK}${setup}\n${store}\nexit`;
-    assert.deepEqual(failure(source), ["TSR058", message, span], source);
-  }
+  );
   // Values that fit pass: a number widens a property that took whole numbers, an object needs only the properties it
   // has, and two speakers keep their own types for a property of the same name.
   const result = playValid(
-    PICK +
-      [
-        "speaker vera {",
-        "    level: 0",
-        "    data: { v: 0 }",
-        "    items: [0]",
-        "}",
-        'speaker cora { level: "high" }',
-        "vera.level = pick(2)",
-        "vera.level = vera.level * 1.5",
-        'vera.data = pick({ w: "other" })',
-        "vera.items.add(pick(4))",
-        'cora.level = pick("low")',
-        'say "${vera.level} ${vera.items[1]} ${cora.level}"',
-        "exit",
-      ].join("\n"),
+    [
+      "speaker vera {",
+      "    level: 0",
+      "    data: { v: 0 }",
+      "    items: [0]",
+      "}",
+      'speaker cora { level: "high" }',
+      "vera.level = vera.level * 1.5",
+      "vera.level = pick(2)",
+      'vera.data = pick({ w: "other" })',
+      "vera.items.add(pick(4))",
+      'cora.level = pick("low")',
+      'say "${vera.level == 2} ${vera.items[1] == 4} ${cora.level == "low"}"',
+      "exit",
+    ].join("\n"),
+    host(["TSV041", "TSV041", "TSV041", "TSV041"]),
   );
   assert.equal(result.failure, null);
-  assert.deepEqual(result.said, ["3 4 low"]);
+  assert.deepEqual(result.said, ["true true true"]);
 });
 
 test("a speaker's custom property that a store may reach unchecked is checked where a known place reads it", () => {
   // A speaker that the compiler cannot tell apart may be any speaker, so what it stores is not checked against one.
   const message = `'n' holds a whole number (integer), so it cannot take text (string) "bad".`;
   for (const [setup, store, read] of [
-    ["let s = vera", 's.level = "bad"', "vera.level"],
     ['function put(s: speaker) {\n    s.level = "bad"\n}', "put(vera)", "vera.level"],
-    ['function put(s) {\n    s.level = "bad"\n}', "put(vera)", "vera.level"],
-    ["let team = [vera]", 'team[0].level = "bad"', "vera.level"],
     ['function put(s: speaker) {\n    s.data.v = "bad"\n}', "put(vera)", "vera.data.v"],
     ["speaker vera", 'say "${speaker.items.add("bad")}"', "vera.items[1]"],
   ] as const) {

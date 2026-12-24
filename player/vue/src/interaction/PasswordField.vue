@@ -3,7 +3,7 @@ import { ref, useId } from "vue";
 import { Eye, EyeOff } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { keepOneLine, passwordAttributes } from "./passwordText";
+import { keepOneLine, maskedListeners, passwordAttributes } from "./passwordText";
 
 // A password field (V30 §13 and §20): masked, with an eye button that shows the text while the person typing chooses
 // to, a warning while Caps Lock is on, and the field's error under it, which the field names as its description. What it
@@ -61,6 +61,7 @@ defineExpose({ focus });
         variant="line"
         :class="['min-w-0', shown ? undefined : '[-webkit-text-security:disc]']"
         v-bind="passwordAttributes"
+        v-on="shown ? {} : maskedListeners"
         :readonly="props.busy"
         :aria-invalid="props.error ? 'true' : undefined"
         :aria-describedby="props.description ? `${descriptionId} ${statusId}` : statusId"

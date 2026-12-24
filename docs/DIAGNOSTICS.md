@@ -69,6 +69,18 @@ the sentence would give no error but another result, such as `null` from a funct
 the sentence says so. Where the use it names is refused or would change the order of reads, as in a start value or for a
 tag beside other tests, the message leaves the sentence out.
 
+When a `}` is missing, the braces alone often leave open which of several blocks lacks it. The sentence then names, under
+"If the indentation is right", the block that the indentation shows and the line below which its `}` belongs, since the
+indentation does not prove what was meant (#8114). `nameBlockByIndentation` (`src/parser/blocks.ts`) names none where
+a line speaks against that block or the statement does not read with the `}` there. The sentence then says which blocks
+to check.
+
+Once the name check reports a variable's protected name (`TSV001`), it skips the unknown-variable error and the error for
+a built-in used as a value (`TSV028`) on reads that can see that refusal, including reads through properties and indexes
+(#7815). These can include earlier function and handler bodies, which are checked later. A refusal stays in its scope and
+its file, even for a global. The declarations of globals and speakers, a call of a name in parentheses, and the engine's
+own checks keep their errors. What else is wrong with such a read is told once the variable has another name.
+
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
 use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,
@@ -190,9 +202,19 @@ and none of these diagnostics is published.
 | `TSL008` | Newline inside a single-line string | error | lexer |
 | `TSL009` | Unterminated regex | error | lexer |
 
-A script that compiles is read by the rules of the language alone. One that does not, and may miss a quote, is read a
-second time (`src/lexer-open-text.ts`): each text without its closing quote then ends at its line, which usually leaves
-the lines below readable. What the script hears of its quotes:
+A script that compiles is read by the rules of the language alone. In one that does not, a word that starts a statement
+(`STATEMENT_WORDS`, `src/language-facts.ts`), and `else`, `case` and `default`, may have a capital first letter, as a
+phone gives the first word of a line. The script is then read once more with the small word, and one error says how
+TeaseScript writes its own word, which is true also where the script has the other as a name. Such a word stays a name
+where a statement reads with it as a name, as `Say("Hello")` does, and where the parser met its declaration, since the
+answer it had can mention the parentheses of a call; the parser may not reach every declaration in such a script. At the
+start of a statement it also stays one where the rest of its line does not fit the small word, as in `Wait for me`,
+unless a block of statements opens behind it, as in `If x = 3 {`, and the parser skips nothing before that block, as it
+does in `Function f(= 2) {`. The answer of the readings before stays whole where this one finds another regex, as in
+`If true { say prose /a+/ }`.
+
+A script that does not compile and may miss a quote is also read with each text without its closing quote ended at its
+line (`src/lexer-open-text.ts`), which usually leaves the lines below readable. What the script hears of its quotes:
 
 - `TSL003` at the quote that opens the text. A bracket, a comma, the `{` of a block, or a comment that the text swallowed
   at the end of its line counts for what stands around the text. A `//` right behind a word or a colon, as in an address,
@@ -337,7 +359,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV056` | Global function that uses names of its file | error | name pass |
 | `TSV057` | Invalid file target | error | name pass, plan analysis |
 | `TSV058` | Loop with no way out | warning | plan analysis |
-| `TSV059` | Invalid camera view member | error | type checker, runtime |
+| `TSV059` | Invalid camera view member | error or warning | type checker, runtime |
 | `TSV061` | Wait or timer written in days or weeks | warning | compiler |
 | `TSV062` | Fallback that is never used | warning | type checker |
 | `TSV063` | `speaker` without a speaker | error | name pass |
@@ -397,7 +419,7 @@ list index that is not a whole number. Two problems need a code each.
 
 - `TSP037`
   - lexer: a symbol of another language that is no token, as `;`, with the text of `FOREIGN_FORMS`
-  - parser: the same rule with the same text for a symbol that is a token, such as `&&`, a word that starts a statement, such as `def`, an `f` that touches text, a loop head in parentheses, and a `:` that ends the line before a block, each where the source fails without it
+  - parser: the same rule with the same text for a symbol that is a token, such as `&&`, a word that starts a statement, such as `var`, and a loop head in parentheses, each where the source fails without it
   - name pass: the same rule with the same text for a name that no declaration takes, such as `None` or `print(...)`
 - `TSV001`
   - parser: a declaration whose name is a keyword or another protected name, where it reads the name
@@ -415,11 +437,14 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV022`
   - name pass: calls of the script's functions and of the commands it knows by name (`unknownNamedArgumentMessage`)
   - type checker: the same rule with the same text for method calls, `script(...)`, and the other built-ins
-- `TSV034`, `TSV037`, `TSV059`
-  - type checker: a member that a timer handle, media handle, or camera view does not have, a property it cannot assign, and a value outside a property's domain (`handle-members.ts`)
+- `TSV034`, `TSV037`
+  - type checker: a member that a timer handle or media handle does not have, a property it cannot assign, and a value outside a property's domain (`handle-members.ts`)
   - runtime: the same rules with the same texts for a property it cannot assign and a value outside a property's domain, where the handle is not known when the script is compiled
+- `TSV059`
+  - type checker: a member that a camera view does not have, a property it cannot assign, and every value but `"window"` and `"stage"` for its placement, of another type too (`handle-members.ts`)
+  - runtime: the same rules with the same texts for a property it cannot assign and a placement, where the compiler does not know the camera view or the value
 - `TSV041`
-  - type checker: every value that does not fit its place, among them a handle property of another type (`assignedTypeMessage`)
+  - type checker: every value that does not fit its place, among them a handle property of another type (`assignedTypeMessage`), but for a camera view's placement (`TSV059`)
   - runtime: the same rule with the same text for a handle property, where the handle is not known when the script is compiled
 - `TSV042`
   - type checker: every value that text cannot show, among them in `${...}` and `join()` (`shown-text-rules.ts`)

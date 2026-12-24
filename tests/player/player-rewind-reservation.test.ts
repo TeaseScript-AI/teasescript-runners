@@ -22,6 +22,7 @@ import { preparedByPage, sourceStart } from "../helpers/prepared-plan.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { hostRestoredBuild, loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
 import { memoryStorage } from "../helpers/player/rewind-host.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import { generatedBuildOf } from "../helpers/player/generated-builds.js";
@@ -785,7 +786,7 @@ test("Back while a section of the connection's queue runs with nothing posted ye
 test("Back while a catch-up runs is refused as busy", async (context) => {
   browser(context);
   let now = 1_000;
-  context.mock.method(performance, "now", () => now);
+  holdClocks(context, () => now);
   const wire = gate();
   const seeks = standInSeeks();
   const script = SCRIPT.replace("wait 60 s", 'wait 30 ms\nsay "past wait", instant\nwait 60 s');
@@ -1322,7 +1323,7 @@ for (const [ending, end] of Object.entries(RELEASES))
       if (ending === "failed first seek" && phase === "reviewing") continue;
       test(`release: ${ending} while ${phase} · waiting for ${wait}`, async (context) => {
         let now = 1_000;
-        context.mock.method(performance, "now", () => now);
+        holdClocks(context, () => now);
         const page = await started(context);
         const { host, seeks, earlier, wire, bridge } = page;
         const { owner } = host.rewind;

@@ -11,8 +11,9 @@
 //   input    a package's input digest (`inputOf`), which the report holds against the one submitted; the set's none
 //   failed   `{ reason, bound }` where the record says the infrastructure failed the source (a stall, a kill, the
 //            safety net: `bound` where the time bound was reached), else null
-//   modes    each mode the record holds, in its order: `{ mode, facts, apart, fields, work }`, a package's research route
-//            beside its analysis as `route`: `{ facts, apart, fields }`
+//   modes    each mode the record holds, in its order: `{ mode, facts, apart, fields, work }`, a package's other runs
+//            beside its analysis in `beside`, by role: `compile`, a creator's, and `route`, the research route's, each
+//            `{ facts, apart, fields }`; a route that one tree alone ran has none, its compiles' move saying why
 // In a mode, `facts` is each tree's (`[base, head]`), as `outcome.mjs`'s header names them; `apart` the recorded part
 // the two trees' digests are apart at (`apartAt`), or null; `fields` every recorded part the trees are apart in, and the
 // charged units, the units and the questions with whether the head has fewer or more; `work` each tree's charged units
@@ -67,10 +68,15 @@ const work = (t) => ({ units: t.units, allowance: t.allowance });
 const nameOf = (r) =>
   typeof r?.name === "string" && r.name !== "" ? r.name : "a record without a name";
 
-/** `r` checked against `form`: its row from `read` where it matches, else a row naming why not. */
+/**
+ * `r` checked against `form`: its row from `read` where it matches, else a row naming why not; a package's without the
+ * value found there, which could hold its text.
+ */
 function rowOf(form, r, id, name, read) {
   const { fault } = faultOf(FORMS[form], r);
-  if (fault !== null) return { id, name, invalid: fault, input: null, failed: null, modes: [] };
+  const invalid =
+    form === "package record" ? (fault?.replace(/ is .*, not /su, " is not ") ?? null) : fault;
+  if (fault !== null) return { id, name, invalid, input: null, failed: null, modes: [] };
   return { id, name, invalid: null, ...read(r) };
 }
 
@@ -97,7 +103,8 @@ const setRow = (r) =>
     })),
   }));
 
-// A package's record (`packages.mjs`): per mode and tree, the core's analysis and the research route's compile.
+// A package's record (`packages.mjs`): per mode and tree, the core's analysis, a creator's compile and the research
+// route's.
 const analysisFacts = (a) => ({
   stopped: a.stopped,
   refusal: null,
@@ -105,7 +112,8 @@ const analysisFacts = (a) => ({
   analysed: a.analysed,
   result: a.answers !== undefined,
 });
-// (a route's refusal is its outcome, never also its throw; whether the checker saw the package is its analysis's fact)
+// (a route's refusal is its outcome, never also its throw; whether the checker saw the package is its compile's fact, as
+// the analysis has no request for some that do reach it, or its analysis's where no compile is recorded)
 const routeFacts = (route, analysed) => ({
   stopped: route.stopped,
   refusal: route.outside,
@@ -113,6 +121,16 @@ const routeFacts = (route, analysed) => ({
   analysed,
   result: route.plan !== null,
 });
+/** A package's `role`, its facts from a run by `read`, where both trees of the mode `m` ran it. */
+const besideOf = (m, role, read) =>
+  m.base[role] === undefined || m.head[role] === undefined
+    ? {}
+    : {
+        [role]: {
+          facts: [read(m.base), read(m.head)],
+          ...compared(m.base[role], m.head[role], role),
+        },
+      };
 const packageRow = (r) =>
   rowOf(
     "package record",
@@ -129,12 +147,11 @@ const packageRow = (r) =>
         mode: m.mode,
         facts: [analysisFacts(m.base.analysis), analysisFacts(m.head.analysis)],
         ...compared(m.base.analysis, m.head.analysis, "analysis"),
-        route: {
-          facts: [
-            routeFacts(m.base.route, m.base.analysis.analysed),
-            routeFacts(m.head.route, m.head.analysis.analysed),
-          ],
-          ...compared(m.base.route, m.head.route, "route"),
+        beside: {
+          ...besideOf(m, "compile", ({ compile }) => routeFacts(compile, compile.analysed)),
+          ...besideOf(m, "route", ({ route, compile, analysis }) =>
+            routeFacts(route, (compile ?? analysis).analysed),
+          ),
         },
         work: [work(m.base.analysis), work(m.head.analysis)],
       })),

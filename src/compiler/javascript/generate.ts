@@ -152,8 +152,6 @@ export interface Generation {
   readonly openers: ReadonlyMap<number, string>;
   /** Each block, by its ID, with the variables it shares (one row for all blocks of a play). */
   readonly shares: ReadonlyMap<number, SharedRow>;
-  /** Whether the plan has a timer's, media or button block, so a stop may run author code. */
-  readonly blocks: boolean;
   readonly waits: PlanWaits;
   /** Where each slot's lifetime ends (`slotLifetimes`), the plan's fact by which generated code unsets slots. */
   readonly lifetimes: SlotLifetimes;
@@ -390,7 +388,6 @@ function generated(
   const destinations = destinationPlaces(plan, waits);
   const shared = {
     shares,
-    blocks: shares.size > 0,
     waits,
     events: stops === null ? null : eventEdges(plan, waits, flow),
     holdsWritten: new Set<number>(),
