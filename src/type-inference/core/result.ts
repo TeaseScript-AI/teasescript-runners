@@ -582,12 +582,13 @@ export type StaticRule =
       readonly duration: StoredCalendarDuration;
     }
   /**
-   * V30 §6: a range written with whole-number literals that holds no number, as a `for` loop's iterable (`loop`),
-   * `toList()`'s receiver (`list`) or `randomInteger`'s range (`draw`): its bounds as written, an ordinary warning.
+   * V30 §6: a range written with number literals that holds no number: its bounds as written, an ordinary warning. `use`
+   * is what reads it in place: a `for` loop (`loop`), `toList()` (`list`), `randomInteger` (`draw`), or `null` for
+   * anything else.
    */
   | {
       readonly rule: "empty-range";
-      readonly use: "loop" | "list" | "draw";
+      readonly use: "loop" | "list" | "draw" | null;
       readonly start: string;
       readonly end: string;
       readonly inclusive: boolean;
@@ -791,6 +792,18 @@ export type CheckedDiagnostic = CoreDiagnostic | StaticDiagnostic;
  */
 export function readChecksItself(diagnostic: CheckedDiagnostic): boolean {
   return "rule" in diagnostic && diagnostic.rule.rule === "selection";
+}
+
+/**
+ * The warning of a written range that nothing reads in place (`empty-range`): its literals alone give it, so it needs no
+ * answer of the analysis, and a fix that quotes the range compiles as the range does.
+ */
+export function ofWrittenRange(diagnostic: CheckedDiagnostic): boolean {
+  return (
+    diagnostic.kind === "static" &&
+    diagnostic.rule.rule === "empty-range" &&
+    diagnostic.rule.use === null
+  );
 }
 
 export interface CoreResult {

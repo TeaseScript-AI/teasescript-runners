@@ -21,16 +21,18 @@ import { assignedTypeCode, HANDLE_MEMBERS } from "../../handle-members.js";
 import { localCalendarOffsetMessage } from "../../duration.js";
 import { repeatCountFix, repeatCountMessage } from "../../loop-rules.js";
 import { negativeListIndexMessage } from "../../operand-rules.js";
+import { rangeCode } from "../../range-checks.js";
 import { cannotConvert, describeShownValue } from "../../runtime/values/value-types.js";
 import type { WorkLedger } from "./budget.js";
 import type { ItemTag } from "./items.js";
-import type {
-  CheckedDiagnostic,
-  CoreDiagnostic,
-  CoreCode,
-  DiagnosticRule,
-  StaticRule,
-  StoreStep,
+import {
+  type CheckedDiagnostic,
+  type CoreDiagnostic,
+  type CoreCode,
+  type DiagnosticRule,
+  ofWrittenRange,
+  type StaticRule,
+  type StoreStep,
 } from "./result.js";
 import {
   type Charge,
@@ -54,7 +56,7 @@ import { type CompactAsk, compactAsks } from "./messages/asks.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
-import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
+import { errorSentence, threeDotsAt, writtenTypeMessage } from "./messages/errors.js";
 import { warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
@@ -353,7 +355,10 @@ function siteIndex(diagnostics: readonly CheckedDiagnostic[], file: number): Ind
   const sorted = diagnostics
     .flatMap((diagnostic): Covered[] => {
       const covers = diagnostic.site;
-      return covers.file !== file ? [] : [{ diagnostic, start: covers.start, end: covers.end }];
+      // (a range warned about where it is written compiles the same where a fix quotes it)
+      return covers.file !== file || ofWrittenRange(diagnostic)
+        ? []
+        : [{ diagnostic, start: covers.start, end: covers.end }];
     })
     .sort((a, b) => a.start - b.start);
   const reach = [-1];
@@ -630,7 +635,7 @@ export function staticCode(rule: StaticRule): CoreCode {
 }
 
 /** The text of a static diagnostic: its rule's sentence, the runtime check's where the runtime checks the same rule. */
-function staticMessage(rule: StaticRule, source: MessageSource): string {
+function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource): string {
   switch (rule.rule) {
     case "dict-key":
       return duplicateEntryMessage("dict", rule.key);
@@ -670,19 +675,23 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)
-      const { start, end, inclusive } = rule;
-      const operator = inclusive ? "..=" : "..";
+      const { start, end, inclusive, use } = rule;
+      const threeDots = threeDotsAt(end, { ...site, start: site.end - end.length }, source);
+      if (threeDots !== null) return `This range contains no numbers. ${threeDots}`;
       // (the single number by the bounds' values, as written, so `007..7` gets advice that holds: `007..=7`)
       const reason =
         Number(start) === Number(end)
-          ? `'${start}${operator}${end}' excludes its end. Write '${start}..=${end}' for the single number ${Number(start)}.`
-          : `a range never counts down. Write '${end}${operator}${start}' to count up.`;
-      const effect = {
-        loop: "the loop never runs",
-        list: "toList() returns []",
-        draw: "randomInteger(...) stops the script when it draws",
-      }[rule.use];
-      return `This range contains no numbers, so ${effect}: ${reason}`;
+          ? `'${rangeCode(start, end, false)}' excludes its end. Write '${rangeCode(start, end, true)}' for the single number ${Number(start)}.`
+          : `a range never counts down. Write '${rangeCode(end, start, inclusive)}' to count up.`;
+      const effect =
+        use === null
+          ? ""
+          : {
+              loop: ", so the loop never runs",
+              list: ", so toList() returns []",
+              draw: ", so randomInteger(...) stops the script when it draws",
+            }[use];
+      return `This range contains no numbers${effect}: ${reason}`;
     }
     case "unused-fallback":
       return unusedFallbackMessage(rule);
@@ -711,7 +720,7 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
       severity: "error",
       alone,
     });
-  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, source);
+  if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, diagnostic.site, source);
   const text = source.text(diagnostic.site);
   const { rule, kinds } = diagnostic;
   const diagnosed = diagnosedOf(diagnostic, text, alone);

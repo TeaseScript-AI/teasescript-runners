@@ -15,6 +15,7 @@ import {
   nameList,
   speakerStartValue,
 } from "../../../object-properties.js";
+import { threeDotsFix } from "../../../range-checks.js";
 import {
   EMPTY_INTERPOLATED_LIST_MESSAGE,
   INTERPOLATED_LIST_MESSAGE,
@@ -1026,6 +1027,25 @@ function combined(
   return `'${rule.operator}' cannot combine ${kinds.map((kind) => described([kind])).join(" and ")}.`;
 }
 
+/** The advice for `1...3` (`threeDotsFix`), where a range's end `text`, at `site`, is right after its two dots. */
+export function threeDotsAt(text: string, site: SourceSite, source: MessageSource): string | null {
+  return source.text({ ...site, start: site.start - 2 }) === `..${text}`
+    ? threeDotsFix(text)
+    : null;
+}
+
+/** The fix, from a space, for a number where `rule` counts whole numbers. */
+export function roundFix(
+  rule: Extract<DiagnosticRule, { rule: "count" }>,
+  text: string,
+  site: SourceSite,
+  source: MessageSource,
+): string {
+  const threeDots =
+    rule.use === "range" || rule.use === "randomInteger" ? threeDotsAt(text, site, source) : null;
+  return threeDots === null ? ROUND_COUNT_FIX : ` ${threeDots}`;
+}
+
 /** Today's sentence naming the store that makes the read place a `number` (ADR 0021 rule 1.2), and its other file. */
 function widenedNote(
   rule: { readonly widened?: SourceSite; readonly widenedFile?: string },
@@ -1154,7 +1174,9 @@ export function errorSentence(
       return (
         `${operandRule(rule, text)}, but '${text}' is ${wholeDescribed(kinds)}.` +
         widenedNote(rule, text, source) +
-        (kinds.includes("number") ? ROUND_COUNT_FIX : " Use a whole number here.")
+        (kinds.includes("number")
+          ? roundFix(rule, text, site, source)
+          : " Use a whole number here.")
       );
     case "boolean":
       return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.${conditionFix(rule, text, kinds, site, source, diagnosed)}`;
