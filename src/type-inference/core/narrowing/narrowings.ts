@@ -770,8 +770,12 @@ export class NarrowingIndex {
   readonly #tested = new Map<PlaceId, PathNode>();
   /** The roots a type test (`is T`) names at some path: only a read of one may be proved of a kind (#3844). */
   readonly #typeTested = new Set<PlaceId>();
+  /** The roots a type test names at some path, whether it proves a kind or removes one. */
+  readonly #kindTested = new Set<PlaceId>();
   /** #4006: the first steps' labels of the paths tests name below roots no type test names (`filterLabel`), once. */
   #filterLabels: Set<string> | null = null;
+  /** The forms of the type tests that the falsity of a `while` no `break` leaves proves (`loopRemoves`). */
+  #loopForms: NarrowingForm[] | null = null;
   /** Per refined location, its branches' narrowing definitions by their regions in the dominator walk. */
   readonly #byLocation = new Map<string, Laminar<Narrowing>>();
   /** Per refined location and file, its operand regions' narrowing definitions by their text spans. */
@@ -929,6 +933,7 @@ export class NarrowingIndex {
         };
         this.all.push(g);
         if (form.kind === "is") this.#typeTested.add(target.path.root);
+        if (form.kind === "is" || form.kind === "is-not") this.#kindTested.add(target.path.root);
         if (region === null) {
           const list = lists.get(location);
           const entry = { start: program.position(node), end: program.positionEnd(node), item: g };
@@ -1202,6 +1207,12 @@ export class NarrowingIndex {
     return this.#typeTested.has(root);
   }
 
+  /** Whether a type test names a path of `root`, whether it proves a kind or removes one (V30 §13). */
+  public kindTests(root: PlaceId): boolean {
+    this.program.work.charge("eventSteps");
+    return this.#kindTested.has(root);
+  }
+
   /** #4006: whether any type test (`is T`) names a path: one a proof carried along copies and cells may start at. */
   public anyTypeTest(): boolean {
     this.program.work.charge("eventSteps");
@@ -1259,6 +1270,39 @@ export class NarrowingIndex {
   public atEntry(node: FlowNode, location: string): readonly Narrowing[] {
     this.program.work.charge("eventSteps");
     return this.#atEntry.get(node)?.get(location) ?? [];
+  }
+
+  /**
+   * Whether past some `while` that no `break` leaves its condition's falsity removes values of kind `tag` from what a type
+   * test in it reads or from that value's elements (V30 §13), whatever is tested and wherever the loop stands.
+   */
+  public loopRemoves(tag: ItemTag): boolean {
+    this.program.work.charge("eventSteps");
+    const { program } = this;
+    const { work } = program;
+    if (this.#loopForms === null) {
+      this.#loopForms = [];
+      const proven: Fact[] = [];
+      for (const use of each(work, "eventSteps", program.flow.conditionUses)) {
+        const past = use.branches[1];
+        if (use.falseExit !== true || past === undefined || !program.reached(past)) continue;
+        // (a `break` joins the exit beyond the way past the condition, which then dominates no code)
+        const exits = program.flow.successors(past);
+        if (!some(work, "eventSteps", exits, (exit) => program.dom.dominates(past, exit))) continue;
+        facts(program.identity.sourceOf(use.condition), false, proven, work);
+      }
+      for (const fact of each(work, "eventSteps", proven)) {
+        if (fact.type === null) continue;
+        const { form, elements } = outcomeOf(fact, work);
+        this.#loopForms.push(form);
+        let below = elements;
+        for (const _ of steps(work, "eventSteps", () => below !== null)) {
+          this.#loopForms.push(below!.form);
+          below = below!.below;
+        }
+      }
+    }
+    return some(work, "eventSteps", this.#loopForms, (form) => removes(form, tag, work));
   }
 
   /**

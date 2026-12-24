@@ -645,7 +645,7 @@ export class Values {
    */
   #nullTested(g: Narrowing): boolean {
     const { guards } = this.pass;
-    const typeTested = guards.narrowing.typeTests(g.path.root);
+    const composes = guards.narrowing.kindTests(g.path.root);
     const walked: Narrowing[] = [];
     let answer = false;
     for (let at: Narrowing | null = g; at !== null;) {
@@ -656,7 +656,7 @@ export class Values {
         break;
       }
       walked.push(at);
-      if (!typeTested && at.form.kind !== "is-not") break;
+      if (!composes) break;
       const prior: Narrowing | null = guards.narrowing.nearest(at.location, at.input);
       at = prior === at ? null : prior;
     }
@@ -1262,13 +1262,8 @@ export class Values {
     read: { readonly items: readonly Item[]; readonly def: Definition | null },
   ): Work<readonly Item[]> {
     const { program, guards, solver } = this.pass;
-    // (only a type test proves a kind: where none names the path's root, the read stands as it is, but for a negative
-    // test inside a null test, which keeps that test's `null` where it still holds, #4917)
-    if (
-      !guards.narrowing.typeTests(g.path.root) &&
-      !(g.form.kind === "is-not" && this.#nullTested(g))
-    )
-      return read.items;
+    // (only a type test proves or removes a kind: where none names the path's root, the read stands as it is)
+    if (!guards.narrowing.kindTests(g.path.root)) return read.items;
     const prior = guards.narrowing.nearest(g.location, g.input);
     if (prior === null || prior === g) return read.items;
     if (read.def !== null && program.dom.dominates(prior.node, read.def.node)) return read.items;

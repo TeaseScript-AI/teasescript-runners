@@ -242,7 +242,7 @@ test("a property named as an internal step keeps its name in the answers", () =>
   );
 });
 
-test("a handle's own length is the runtime's member, its consumer's check kept (F14, F19a)", () => {
+test("a speaker's own length is the runtime's member, its consumer's check kept, and a handle has none (F14, F19a, r4-572)", () => {
   const read = (setup: string, text: string): string => {
     const { answers, node } = analysed(`${setup}\nrepeat ${text} {}\nexit`);
     const at = answers.at(node(text));
@@ -252,15 +252,16 @@ test("a handle's own length is the runtime's member, its consumer's check kept (
   };
   const opaque =
     "contract: unknown; integer-use warning-runtime-check, member-read warning-runtime-check; integer-check, null-check";
+  const missing =
+    "contract: unknown; integer-use warning-runtime-check, member-read compile-error; integer-check";
   assert.deepEqual(
     [
       read("let alias = player", "alias.length"),
       read("let alias = timer async hidden 1 s {}", "alias.length"),
-      read('let alias = say "hi"', "alias.length"),
       // the ordinary member: the same
       read("let alias = player", "alias.custom"),
     ],
-    [opaque, opaque, opaque, opaque],
+    [opaque, missing, opaque],
   );
 });
 

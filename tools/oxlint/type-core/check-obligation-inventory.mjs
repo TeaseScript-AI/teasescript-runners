@@ -132,6 +132,10 @@ export const READS = new Map([
   ["offendingAt", "the innermost offending expression of a contribution: a site, read"],
   ["ownIngress", "whether an item is the store's own ingress: a test"],
   ["ownReadItem", "whether external data is an operation's own read's alone: a test"],
+  [
+    "pathKinds",
+    "a store's receiver with the kinds its path leads to after the right side: its values, read",
+  ],
   ["reject", "records a rejected store (A6): the C1 error that rejects it is the consumer's own"],
   ["siteAt", "the site of an error for a store's contribution: a site, read"],
   ["sourceOrder", "a definition's place in source order"],
@@ -144,6 +148,7 @@ export const READS = new Map([
     "the complete type a store at a key a stop left undecided is checked against: the written type, else the start value's copy (`initialCopy`), recorded by `requiredStores`",
   ],
   ["storesAt", "the stores reaching a key: `decide`'s inputs"],
+  ["storeReceiver", "a store's receiver, by its key or its expression: its values, read"],
   ["typedByDefault", "whether an ingress is typed by its default alone (F18): a test"],
   ["valueAt", "a store's value at a path: the items C1 compares"],
   ["wholeBelow", "the whole value a stored path lies below: a read"],
