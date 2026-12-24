@@ -27,8 +27,9 @@
 //
 // `testsReaching` with `loads` follows a narrower relation, for a caller that runs what it finds (`check-changed`): only
 // a literal relative path, a query or fragment dropped, in an import, a re-export, an `import()` or a `new URL("…")`
-// (`LOADS`). It misses a tool started by a path from the top folder, and what a folder's reader reads; one of these
-// written in a comment or a string counts too, which only adds test files.
+// (`LOADS`), but no type-only statement, which compiles to nothing. It misses a tool started by a path from the top
+// folder, and what a folder's reader reads; one of these written in a comment or a string counts too, which only adds
+// test files.
 //
 // Output: `test files reaching: N`, then each test file with one chain of files by which it reaches a MODULE. Exit
 // status: 0; 2 when it cannot run (usage, DIR not a Git checkout, a MODULE DIR does not track).
@@ -43,6 +44,8 @@ const LISTS =
 /** A relative path that code loads a module by, or makes a URL of, without its query or fragment. */
 const LOADS =
   /\b(?:from\s*|import\s*\(?\s*|new URL\(\s*)(["'`])(\.{1,2}\/[^"'`\n?#]+)(?:[?#][^"'`\n]*)?\1/gu;
+/** A whole `import type` or `export type … from`, whose module the type check reads and no run loads. */
+const TYPES = /\b(?:import|export)\s+type\b[^;"']*?\bfrom\s*(["'])[^"'\n]*\1/gu;
 /** The source extensions a built or written extension names. */
 const SOURCES = new Map([
   [".js", [".ts", ".tsx", ".js", ".jsx"]],
@@ -210,7 +213,7 @@ export function testsReaching(tree, modules, tracked = trackedFiles(tree), { loa
       readers.get(candidate).add(file);
     };
     if (loads) {
-      for (const [, , named] of text.matchAll(LOADS))
+      for (const [, , named] of text.replace(TYPES, "").matchAll(LOADS))
         for (const candidate of namedBy(file, named))
           if (tracked.has(candidate) && candidate !== file) reads(candidate);
       continue;
