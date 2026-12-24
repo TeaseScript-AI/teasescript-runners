@@ -219,8 +219,15 @@ export type DiagnosticRule =
       readonly widened?: SourceSite;
       readonly widenedFile?: string;
     }
-  /** C3: a condition (`operator` null), or an operand of `and`, `or`, `not`. */
-  | { readonly rule: "boolean"; readonly operator: string | null }
+  /**
+   * C3: a condition (`operator` null), or an operand of `and`, `or`, `not`; `holds`, every kind of a value that may be
+   * null, the null and an unknown among them.
+   */
+  | {
+      readonly rule: "boolean";
+      readonly operator: string | null;
+      readonly holds?: readonly ItemTag[];
+    }
   /**
    * C4: an operand of an operator, with the kinds it takes there, or the operation where no operand alone offends; the
    * operation's operands, which a fix rewrites (a date and time through a conversion), and where the operation offends as
@@ -314,8 +321,11 @@ export type DiagnosticRule =
       readonly member?: "value" | "text";
       readonly within?: boolean;
     }
-  /** C13: the iterable of a `for`, with a key and a value variable (`entries`) or one. */
-  | { readonly rule: "iterable"; readonly entries: boolean }
+  /**
+   * C13: the iterable of a `for`, with a key and a value variable (`entries`) or one; `nullFrom`, the value that made it
+   * null, where it is.
+   */
+  | { readonly rule: "iterable"; readonly entries: boolean; readonly nullFrom?: SourceSite }
   /** C5a–c, F19a, ADR 1.5: a member of `receiver` (`.n`, `.add()`, `[...]`) at a read, a call or a store. */
   | {
       readonly rule: "member";
@@ -328,6 +338,8 @@ export type DiagnosticRule =
       readonly handle?: HandleKind;
       /** Where they are one kind with the method that does not take the call's arguments: its contract's sentence. */
       readonly arguments?: string;
+      /** A null receiver's error: the value a store made it null with, where one did. */
+      readonly nullFrom?: SourceSite;
     }
   /**
    * C5c, ADR 1.4: a property no source of `receiver` has: a read's at the read; a store's at the object that lacks it,
@@ -380,6 +392,8 @@ export type DiagnosticRule =
        * other's (`kinds`); absent where both are `path`.
        */
       readonly shown?: MixedSteps;
+      /** The options of an `askForm` field written in place (V30 §20): the field itself, or its descriptor's `options:`. */
+      readonly options?: "field" | "descriptor";
     }
   /**
    * V30 §19: an `askChoice` whose buttons return values of more than one type (the diagnostic's kinds), stored in
