@@ -5,6 +5,7 @@ import type { Consumers } from "../../consumers.js";
 import { MEMBER_KINDS, presenceSteps, REFERENCE, type PresenceStep } from "../../contract.js";
 import { labelBelow, labelRoot } from "../../contract/labels.js";
 import { keyOf, keyPath, keyPlace, type Key } from "../../definitions.js";
+import { withoutEmpty } from "../../exact-path.js";
 import type { FlowNode } from "../../flow-graph.js";
 import {
   firstWriter,
@@ -14,20 +15,16 @@ import {
   type ItemTag,
   type Writer,
 } from "../../items.js";
-import { handleStoreOf, pathKinds, storeReceiver } from "../../admission/message-text.js";
+import { handleStoreOf } from "../../admission/message-text.js";
 import { described } from "../../messages.js";
-import { handlesWithout } from "../../slice-syntax/handle-positions.js";
 import { propertyName } from "../../program.js";
 import {
   isAnyHandleMethod,
-  type HandleKind,
   isAssignableHandleProperty,
   isHandleKind,
-  kindsWithProperty,
   handleMethod,
   propertyTypeOn,
 } from "../../../../handle-members.js";
-import { VALUE_KINDS } from "../../../../values/value-kinds.js";
 import { argumentShapeProblem } from "../../../../argument-rules.js";
 import { dictMethod } from "../../../../dict-operations.js";
 import { listMethod } from "../../../../list-methods.js";
@@ -201,8 +198,8 @@ export function memberChecks(
   };
   const nulls = kinds.filter((item) => item.tag === "null");
   const others = kinds.filter((item) => item.tag !== "null");
-  // (a call on a handle is judged by its kind's methods; a handle's properties, but its own `ownMember` and those it
-  // surely lacks (`handlesWithout`) below, and a speaker's members are the runtime's, but for speakers the analysis names)
+  // (a call on a handle is judged by its kind's methods; a handle's properties, but its own `ownMember` below, and a
+  // speaker's members are the runtime's, but for speakers the analysis names)
   const unmodelled = (tag: ItemTag): boolean =>
     REFERENCE.has(tag) &&
     !(use === "call" && isHandleKind(tag)) &&
@@ -223,11 +220,6 @@ export function memberChecks(
   );
   const definite = (items: readonly Item[]): boolean =>
     items.length > 0 && items.length === kinds.length && items.every((item) => item.cert === "def");
-  const without = use === "read" ? surelyWithout(walk, kinds, member, "read") : null;
-  if (without !== null) {
-    handlesLack(walk, site, receiver(), receiverPlace, without, member, "read");
-    return;
-  }
   if (definite(nulls) || definite(lacking)) {
     error(
       walk,
@@ -274,64 +266,6 @@ export function memberChecks(
       receiverPlace,
     );
   }
-}
-
-/**
- * The handle kinds that surely lack `member` (`handlesWithout`), but none where a loop in the script removes one of them
- * (`loopRemoves`): which reads and stores past the loop its condition covers is not known here (#4479).
- */
-function surelyWithout(
-  walk: Consumers,
-  receiver: readonly Item[],
-  member: string,
-  use: "read" | "store",
-): readonly HandleKind[] | null {
-  const { guards } = walk.pass;
-  const kinds = handlesWithout(receiver, member, use);
-  if (kinds === null || guards.testless) return kinds;
-  return kinds.some((kind) => guards.narrowing.loopRemoves(kind)) ? null : kinds;
-}
-
-/**
- * The error of a member that the handles `kinds` surely lack (`handlesWithout`): a property's in its one kind's words.
- * Behind a parameter without a type it names the kinds with the property that a type test can find there (V30 §13).
- */
-function handlesLack(
-  walk: Consumers,
-  site: SourceSite,
-  receiver: string,
-  receiverPlace: PlaceId | undefined,
-  kinds: readonly HandleKind[],
-  member: string,
-  use: "read" | "store",
-): void {
-  if (!member.startsWith(".")) {
-    error(walk, "member-read", site, { rule: "member", receiver, member, use }, kinds);
-    return;
-  }
-  const { program } = walk.pass;
-  const root =
-    receiverPlace === undefined
-      ? undefined
-      : program.place(
-          program.targetRoot(program.occurrenceOf.get(receiverPlace) ?? receiverPlace).root,
-        ).kind;
-  const tests =
-    root?.kind === "parameter" && root.written === null
-      ? kindsWithProperty(
-          member.slice(1),
-          ({ assign }) => use === "read" || assign !== undefined,
-        ).filter((kind) => VALUE_KINDS[kind].written)
-      : [];
-  const rule = {
-    rule: "member",
-    receiver,
-    member,
-    use,
-    handle: kinds[0]!,
-    ...(tests.length === 0 ? {} : { tests }),
-  } as const;
-  error(walk, "member-read", site, rule, kinds);
 }
 
 /** Whether a receiver's sources have a property (`propertyPresence`). */
@@ -394,17 +328,17 @@ function propertyPresence(walk: Consumers, receiver: Key, property: string): Pre
 
 /** Every store through a member and every add: its receiver, and whether the list an `addAll` takes may be `null`. */
 export function receivers(walk: Consumers): void {
-  const { program, definitions } = walk.pass;
+  const { program, definitions, values } = walk.pass;
   walk.enter(2);
   for (const d of walk.order(
-    [...definitions.storeDefs, ...definitions.ownHandleStores].filter(
+    definitions.storeDefs.filter(
       (found) => found.recv !== null && (found.kind === "whole" || found.kind === "add"),
     ),
   )) {
     walk.reading = d.prep ?? d.node;
     const store = handleStoreOf(walk.admission, d);
     const own = store !== null && store.kind !== "messageHandle" ? store.receiver : null;
-    const receiver = own ?? storeReceiver(walk.admission, d);
+    const receiver = own ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const owner = d.into === undefined ? undefined : program.projOf.get(d.into)?.owner;
     const at = d.into !== undefined ? ownSpan(walk, d.into, d.site) : d.site;
     const recvPath = keyPath(d.recv!);
@@ -457,14 +391,6 @@ export function receivers(walk: Consumers): void {
         : property === "element"
           ? "[i]"
           : `.${property === null ? "" : propertyName(property)}`;
-    // (asked first of the kinds at the path's resolving, then of those it leads to after the right side too, V30 §5)
-    const without =
-      surelyWithout(walk, receiver, member, "store") &&
-      surelyWithout(walk, pathKinds(walk.admission, d, receiver), member, "store");
-    if (without !== null && d.kind === "whole") {
-      handlesLack(walk, at, receiverText(), owner, without, member, "store");
-      continue;
-    }
     // ADR 1.4: a store of a property into objects: every known source lacks it, an error at the literal; some
     // lacks it, its member obligation; every source has it, nothing
     const extra: Offending[] = [];

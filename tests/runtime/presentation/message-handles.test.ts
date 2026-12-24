@@ -486,26 +486,42 @@ test("a handle that a timer block shares keeps its message while the block can s
 });
 
 test("a write the compiler cannot check fails at runtime before it changes the message", () => {
-  // An object that has the property reaches the parameter too, so the compiler only warns.
-  const result = playValid(
-    lines(
-      "function setColor(target, color) {",
-      "    target.color = color",
-      "}",
-      'let line = say "Kept", instant',
-      'setColor({ color: "blue" }, "red")',
-      'setColor(line, "red")',
-      "exit",
-    ),
-    { warnings: ["TSV043"] },
-  );
-  assert.equal(result.status, "failed");
-  assert.equal(result.failure?.code, "TSV043");
-  assert.deepEqual(messageTexts(result.events), [["Kept"]]);
-  assert.deepEqual(
-    liveMessages(result.session).map((message) => message.sourceText),
-    ["Kept"],
-  );
+  // Parameters without a type leave the receiver and value to the runtime.
+  for (const [write, code] of [
+    ['setColor(line, "red")', "TSV043"],
+    ["say colorOf(line)", "TSR017"],
+    ['callOn(line, "stop")', "TSR016"],
+    ['callOn(line, "remove", 1)', "TSR028"],
+  ] as const) {
+    const result = playValid(
+      lines(
+        "function callOn(message, method, argument = null) {",
+        '    if method == "stop" {',
+        "        message.stop()",
+        "    } else {",
+        "        message.remove(argument)",
+        "    }",
+        "}",
+        "function setColor(message, color) {",
+        "    message.color = color",
+        "}",
+        "function colorOf(message) {",
+        "    return message.color",
+        "}",
+        'let line = say "Kept", instant',
+        write,
+        "exit",
+      ),
+    );
+    assert.equal(result.status, "failed", write);
+    assert.equal(result.failure?.code, code, write);
+    assert.deepEqual(messageTexts(result.events), [["Kept"]], write);
+    assert.deepEqual(
+      liveMessages(result.session).map((message) => message.sourceText),
+      ["Kept"],
+      write,
+    );
+  }
 });
 
 test("handles go with globals and callers across files, and a file's own handles end with it", async () => {

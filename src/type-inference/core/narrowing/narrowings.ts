@@ -772,8 +772,6 @@ export class NarrowingIndex {
   readonly #typeTested = new Set<PlaceId>();
   /** #4006: the first steps' labels of the paths tests name below roots no type test names (`filterLabel`), once. */
   #filterLabels: Set<string> | null = null;
-  /** The forms of the type tests that the falsity of a `while` no `break` leaves proves (`loopRemoves`). */
-  #loopForms: NarrowingForm[] | null = null;
   /** Per refined location, its branches' narrowing definitions by their regions in the dominator walk. */
   readonly #byLocation = new Map<string, Laminar<Narrowing>>();
   /** Per refined location and file, its operand regions' narrowing definitions by their text spans. */
@@ -1261,30 +1259,6 @@ export class NarrowingIndex {
   public atEntry(node: FlowNode, location: string): readonly Narrowing[] {
     this.program.work.charge("eventSteps");
     return this.#atEntry.get(node)?.get(location) ?? [];
-  }
-
-  /**
-   * Whether past some `while` that no `break` leaves its condition's falsity removes values of kind `tag` from a path or
-   * its elements (V30 §13), whatever the path and wherever the loop stands.
-   */
-  public loopRemoves(tag: ItemTag): boolean {
-    const { program } = this;
-    const { work } = program;
-    work.charge("eventSteps");
-    if (this.#loopForms === null) {
-      this.#loopForms = [];
-      for (const { branches, falseExit } of each(work, "eventSteps", program.flow.conditionUses)) {
-        const past = branches[1];
-        if (falseExit !== true || past === undefined || !program.reached(past)) continue;
-        // (a `break` joins the exit beyond the way past the condition, which then dominates no code)
-        const exits = program.flow.successors(past);
-        if (!some(work, "eventSteps", exits, (exit) => program.dom.dominates(past, exit))) continue;
-        for (const [, at] of each(work, "eventSteps", this.#atEntry.get(past) ?? []))
-          for (const { form } of each(work, "eventSteps", at))
-            if (form.kind === "is" || form.kind === "is-not") this.#loopForms.push(form);
-      }
-    }
-    return some(work, "eventSteps", this.#loopForms, (form) => removes(form, tag, work));
   }
 
   /**
