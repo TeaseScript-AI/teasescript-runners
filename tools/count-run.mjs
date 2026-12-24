@@ -30,7 +30,6 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -409,13 +408,14 @@ export function merge({
   for (const side of ["base", "head"]) {
     sides[side] = path.join(scratch, side);
     mkdirSync(sides[side], { recursive: true });
-    for (const entry of entries)
-      if (side === "head")
-        copyFileSync(
-          path.join(inputs, entry, "out", "head.jsonl"),
-          path.join(sides.head, `${entry}.jsonl`),
-        );
-      else writeFileSync(path.join(sides.base, `${entry}.jsonl`), rows.get(entry));
+    for (const entry of entries) {
+      const text =
+        side === "head"
+          ? readFileSync(path.join(inputs, entry, "out", "head.jsonl"))
+          : rows.get(entry);
+      // (a shard without a package, where the packages are fewer than the shards, is no file cut short)
+      if (text.length > 0) writeFileSync(path.join(sides[side], `${entry}.jsonl`), text);
+    }
   }
   const args = compared.map((arg) => (arg === "{packages}" ? packages : arg));
   const compare = spawnSync(process.execPath, [tool, "compare", ...args, sides.base, sides.head], {
@@ -564,12 +564,15 @@ export function run(tool, args) {
         ? `count-run: the shards count the base${options.fresh ? " (--fresh-base)" : ": no kept base of this base, packages and options"}; the run keeps it`
         : `count-run: the kept base ${kept.name} of ${new Date(kept.kept).toISOString()} is offered: each shard reuses it where its head's count loads the same files on the same Node, else counts the base`,
   );
-  const shardIds = queuedIds(
-    spawnSync("sx-job", shardArgs(tool, options, token, kept), { encoding: "utf8" }),
-    Number(options.shards),
-  );
+  const submitted = spawnSync("sx-job", shardArgs(tool, options, token, kept), {
+    encoding: "utf8",
+  });
+  const shardIds = queuedIds(submitted, Number(options.shards));
   if (shardIds === null) {
     console.error("count-run: sx-job submit did not queue the shards");
+    // (as a folder of links to a part of a set: the queue copies a folder to its workers from ~/work, without links)
+    if (tool.valued.includes("--matching") && /: --data /u.test(submitted.stderr ?? ""))
+      console.error("to count a part of a set, give the set's own folder and --matching REGEX");
     return 2;
   }
   const mergeIds = queuedIds(

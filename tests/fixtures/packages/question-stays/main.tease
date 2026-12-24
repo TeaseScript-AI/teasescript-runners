@@ -15,4 +15,9 @@ timer async hidden 2 s {
     playAudio async "sounds/three.wav"
 }
 let rules = importText(title: "Your rules")
+timer async hidden 2 s {
+    playAudio async "sounds/four.wav"
+    let inner = askChoice "Stay", "Leave"
+}
+let third = askChoice "Obey", "Refuse"
 exit

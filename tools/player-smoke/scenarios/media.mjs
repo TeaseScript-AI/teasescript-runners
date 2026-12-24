@@ -305,6 +305,63 @@ export async function photoFormatsScenario(cdp, origin) {
 }
 
 /**
+ * A sound the script waits for (`playAudio async` in the house, before its button Leave): its requests fail for a second
+ * and a half, and it is heard without a notice (#8191); then none is ever answered, and after ten seconds, here a tenth
+ * as long, the notice shows and the script goes on (#8567).
+ */
+export async function soundWithoutNetworkScenario(cdp, origin) {
+  const notes = await addInitScript(
+    cdp,
+    `(() => {
+      window.__heard = 0;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { if (!this.src.startsWith("data:")) this.addEventListener("playing", () => window.__heard++, { once: true }); return play.call(this); };
+    })()`,
+  );
+  let answer;
+  const off = cdp.on("Fetch.requestPaused", ({ requestId }) => answer(requestId));
+  await cdp.call("Fetch.enable", { patterns: [{ urlPattern: "*/chime.wav*" }] });
+  const leave = `[...document.querySelectorAll('[data-foreground-controls] button')].some((button) => button.textContent.trim() === 'Leave')`;
+  const notice = `document.querySelector('[data-sonner-toast]')?.textContent.includes('A sound could not be played.') === true`;
+  let seconds;
+  const visit = async () => {
+    await navigate(cdp, `${origin}/player/?package=house`);
+    await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+    await physicalClick(cdp, "[data-session-activation] button");
+    await waitFor(cdp, leave, 20_000, "The story did not go on after the sound");
+  };
+  try {
+    let back = null;
+    answer = (requestId) => {
+      back ??= Date.now() + 1500;
+      const call =
+        Date.now() < back
+          ? cdp.call("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" })
+          : cdp.call("Fetch.continueRequest", { requestId });
+      return call.catch(() => {});
+    };
+    await visit();
+    await waitFor(cdp, "window.__heard > 0", 5_000, "The sound the network lost was not heard");
+    assertEqual(await value(cdp, notice), false, "A sound that was heard got the notice");
+    answer = () => {};
+    seconds = await addInitScript(
+      cdp,
+      `{
+        const setTimer = window.setTimeout;
+        window.setTimeout = (handler, ms, ...rest) => setTimer(handler, ms === 1000 ? 100 : ms, ...rest);
+      }`,
+    );
+    await visit();
+    await waitFor(cdp, notice, 2_000, "No notice said that the sound could not be played");
+  } finally {
+    off();
+    await cdp.call("Fetch.disable");
+    if (seconds !== undefined) await removeInitScript(cdp, seconds);
+    await removeInitScript(cdp, notes);
+  }
+}
+
+/**
  * Photo vignette (`photo-vignette`): text under the vignette beside a wide Stage photo stays readable on the painted
  * background in both modes and contrasts: prose, inline code, colours, a link, a coloured speaker's bubble, and the
  * player's colour on the player's message, a plain answer and a form's summary. With the glyphs transparent, a

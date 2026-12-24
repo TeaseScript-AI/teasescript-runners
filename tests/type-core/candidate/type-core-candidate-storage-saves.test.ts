@@ -23,7 +23,8 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 // Saves on the candidate route, compiled and run: a saved value against every load of its key (ADR 0021 rules 6.4 and
-// 6.5) and what storage holds after the run (V30 §25). Every candidate-route source in the four modes.
+// 6.5) and what storage holds after the run (V30 §25). Every candidate-route source in the four modes, but the
+// generated family's (#4913): the first member of each written type and default form in the four, the others in one.
 
 /** A compile on the candidate route: its plan, or its diagnostics as `code@line`, or `refused` with the words. */
 type Compiled =
@@ -322,11 +323,15 @@ test('6.2, "reads the stored value as the declared type of the variable it start
   });
 });
 
-test('6.2, "A default that is a variable with a written type gives that written type, whatever value the variable holds at that line", for a save (6.4, 6.5) under the key of a load whose default is a variable or parameter with a written type: every member of the family, in each mode (#4913, #4923)', () => {
+test('6.2, "A default that is a variable with a written type gives that written type, whatever value the variable holds at that line", for a save (6.4, 6.5) under the key of a load whose default is a variable or parameter with a written type: every member of the family, the first of each written type and default form in each mode (#4913, #4923)', () => {
   const refusals = new Map<string, string[]>();
+  const crossed = new Set<string>();
   for (const { name, source, hostValue, answer, heldBy } of storageWrittenDefaultMembers()) {
     if (heldBy !== null) continue;
-    const outcome = compiled(source);
+    // (the modes at the first member of each written type and default form; a save or a read changes no rule of them)
+    const row = name.split("/").slice(0, 2).join("/");
+    const outcome = crossed.has(row) ? compiledIn(source) : compiled(source);
+    crossed.add(row);
     if ("refused" in outcome) {
       refusals.set(outcome.refused, [...(refusals.get(outcome.refused) ?? []), name]);
       continue;

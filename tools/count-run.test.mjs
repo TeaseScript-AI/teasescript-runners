@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -100,6 +101,16 @@ test("count-run: the merge compares every shard's rows, and refuses a shard that
     status: 0,
     compared: `${JSON.stringify({ args: ["--modes", "--packages", "/packages"], base: whole("base"), head: whole("head") })}\n`,
   });
+  // (a shard without a package: no empty file, which the compare would say is cut short)
+  const empty = (shard, folder, record) => {
+    if (shard !== 1) return;
+    for (const side of ["base", "head"]) writeFileSync(path.join(folder, `${side}.jsonl`), "");
+    const none = { ...record, rows: { base: 0, head: 0 } };
+    writeFileSync(path.join(folder, "shard.json"), JSON.stringify(none));
+  };
+  assert.equal(merged("empty", empty).status, 0);
+  for (const side of ["base", "head"])
+    assert.deepEqual(readdirSync(path.join(root, "empty", "scratch", side)), ["s0.jsonl"]);
   const cases = {
     // (a shard job that failed or was cut short at its timeout fails the merge job unrun; one whose result is there
     // without both counts ended, or with fewer rows than it counted, is refused here)
@@ -405,6 +416,8 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
     "3",
     "--function",
     "sexscriptLegacy*",
+    "--matching",
+    "askForm|prefill:",
   );
   assert.equal(queued.status, 3, queued.stderr);
   // (said before the wait, which a bound on the command may cut off)
@@ -413,7 +426,7 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
     /cut off, .* gives the result: node tools\/refusal-count\.mjs report --owner \S+ [0-9a-f]{14}\n[^]*still runs/u,
   );
   const [shards, merge] = readFileSync(calls, "utf8").split("\n@@\n");
-  assert.match(shards, / --modes --deadline 1800$/u);
+  assert.match(shards, / --modes --deadline 1800 --matching askForm\|prefill:$/u);
   assert.doesNotMatch(shards, /work-factor|--function/u);
   assert.match(
     merge,
@@ -425,10 +438,22 @@ test("count-run: run passes the compare's own options to the merge alone, refuse
     [["--modes", "--work-factor", "1"], /--work-factor is a number above 1/u],
     [["--function", "helper*"], /run takes --function with --modes or --gates/u],
     [["--gates", "--function", ","], /--function takes NAMES/u],
+    [["--matching", "("], /--matching takes a regular expression/u],
   ]) {
     const refused = run(...args);
     assert.equal(refused.status, 2, args.join(" "));
     assert.match(refused.stderr, message);
     assert.equal(existsSync(calls), false, args.join(" "));
   }
+  // (a folder the queue does not copy, as one of links to a part of a set: what to do instead)
+  writeFileSync(
+    path.join(bin, "sx-job"),
+    '#!/bin/sh\necho "sx-job submit: --data $HOME holds a symbolic link" >&2\nexit 2\n',
+  );
+  const linked = run();
+  assert.equal(linked.status, 2);
+  assert.match(
+    linked.stderr,
+    /holds a symbolic link\n.*did not queue the shards\nto count a part of a set, give the set's own folder and --matching REGEX\n$/u,
+  );
 });

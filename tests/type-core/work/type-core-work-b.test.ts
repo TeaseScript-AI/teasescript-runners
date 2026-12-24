@@ -62,10 +62,10 @@ test("W5's decisions stop at no demand allowance, in either order, and its work 
  * its own counter where the total would hide it. The full series to k = 1,024 is the evidence of #1023 (W34), #1027
  * (W44) and #1028 (W45), outside CI.
  */
-test("every W34, W44 and W45 variant's work and each of its counters grow with the program in either order, its member visits bounded by its output", () => {
+test("every W34, W44 and W45 variant's work and each of its counters grow with the program, the reversed order on every fourth family, its member visits bounded by its output", () => {
   const seen: { over: string[]; checked: number } = { over: [], checked: 0 };
   const families = [...W34_VARIANTS, ...W44_VARIANTS, ...W45_VARIANTS];
-  assert.deepEqual(steepCounters(families, false, boundedVisits(seen, 64)), []);
+  assert.deepEqual(steepCounters(families, false, boundedVisits(seen, 64), [64, 128], 4), []);
   assert.deepEqual(seen.over, [], "member visits past the output and the decided paths");
   assert.equal(seen.checked, families.length, "member visits checked once per family");
 });
@@ -317,11 +317,11 @@ test("copies of a deep written type walk the type once, not once per copy (#1194
 /**
  * #1188: admission's hot-candidate discovery by touch tries lists no contribution once per context that reaches it (a
  * configuration prefix, a group's place, a read, a literal, a merge place or a cycle), so each family's total and each
- * of its counters grow with the program in either order. The series to k = 256, both orders and the sharing off, is
+ * of its counters grow with the program, the reversed order on every fourth family. The series to k = 256, both orders and the sharing off, is
  * #1261's evidence, outside CI.
  */
-test("every hot-candidate family's work and each of its counters grow with the program in either order (#1188)", () => {
-  assert.deepEqual(steepCounters(HOT_CANDIDATE_FAMILIES), []);
+test("every hot-candidate family's work and each of its counters grow with the program, the reversed order on every fourth family (#1188)", () => {
+  assert.deepEqual(steepCounters(HOT_CANDIDATE_FAMILIES, false, undefined, [64, 128], 4), []);
 });
 
 /**

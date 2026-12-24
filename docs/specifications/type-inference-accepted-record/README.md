@@ -23,7 +23,9 @@ page and anchor; a comment that only restates a rule cites nothing.
   two pull requests' appended entries (`merge=union` in `.gitattributes`), so pages and index stand in landing order;
   it also keeps both sides of two edits of one line, so a change to this page's prose or labels is read again after it
   merges. After bringing `main` in, the builder reads the entries its change adds: two versions of one entry join into
-  one without a conflict. A stacked branch is rebased with `--onto`.
+  one without a conflict, and lines that the change takes out can stay or, in a rebase commit by commit, come back.
+  `check-changed --quick` refuses a part that stands twice; `pull-request.mjs push --force-with-lease` names such
+  lines, and a landing's `check` refuses them. A stacked branch is rebased with `--onto`.
 - **Changing an entry:** a changed rule is a new entry that names the one it changes; what an older entry decided is not
   rewritten. A sentence of an older entry that no longer holds is taken out, and a line there that begins `Changed by`
   links the newer entry and says in a few words what no longer holds. A sentence that was simply wrong is corrected in
