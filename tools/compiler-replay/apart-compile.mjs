@@ -27,7 +27,7 @@
 // index among these; of one lost and one gained at the same place, by it; of any other lost or gained, whole; and their
 // order, where those both trees give or reword stand in another) and `stops`.
 // On one tree alone a run is `{ mode, check, outcome, unasked, parts }`: how it ended, that tree's unanswered nodes, and
-// a hash of each part. The plan is compared without its version field.
+// a hash of each part, the plan's without its version field.
 // A source whose process fails is `{ part, place, failed }`. Exit 0 when each source has its line.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -75,13 +75,13 @@ const partOf = (text) => {
   return own === null ? null : JSON.parse(own);
 };
 
-/** A published route as its parts: the plan without its version (#8593), and its diagnostics. */
-function routeParts({ plan: whole, diagnostics = [], outside }) {
+/** A published route as its parts: the plan, and its diagnostics as a reader sees them and whole. */
+function routeParts({ plan, diagnostics = [], outside }) {
   if (outside !== undefined) return { outcome: `declined: ${outside}`, parts: {} };
-  if (whole == null) return { outcome: "errors", parts: { plan: null, diagnostics } };
-  // (taken out, not left undefined, as `placesApart` compares the order of the names)
-  const { version: _version, ...plan } = whole;
-  return { outcome: "plan", parts: { plan, diagnostics } };
+  return {
+    outcome: plan === null || plan === undefined ? "errors" : "plan",
+    parts: { plan: plan ?? null, diagnostics },
+  };
 }
 
 /** One run on a tree: how it ended and its parts, each a value. */
@@ -309,7 +309,10 @@ const lineOn = (tree, { part, place, files, globals, runs }) =>
     runs: runs.map(({ mode, check }) => {
       const { outcome, parts, unasked } = made(tree, { files, globals }, { mode, check });
       const { plan, diagnostics, ...values } = parts;
-      if (plan != null) Object.assign(values, { plan, checks: checksOf(plan) });
+      if (plan != null) {
+        const { version: _version, ...rest } = plan;
+        Object.assign(values, { plan: rest, checks: checksOf(plan) });
+      }
       if (diagnostics !== undefined) {
         values["errors and warnings"] = diagnostics.map(told).toSorted();
         values.diagnostics = diagnostics.map((each) => [told(each), untold(each)]);
