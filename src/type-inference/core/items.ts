@@ -146,11 +146,6 @@ export interface Item {
    * on every route that the compiler cannot keep, which warns, never the route rule's error (V30 §13).
    */
   readonly tested?: true;
-  /**
-   * A handle's kind that a type test of its path removes where that test holds, read where the compiler cannot keep the
-   * test: it may never arrive, so a member it lacks is no error (r4-572). It travels as the guard mark does.
-   */
-  readonly barred?: true;
   /** The unknown operand, by `fanIdentity`, whose operator rows this item is one of. */
   readonly fan?: string;
   /**
@@ -249,21 +244,19 @@ export function makeItem(
 }
 
 /**
- * The marks an item made from others takes from them, each where one of them has it: the guard mark (`guarded`), a
- * handle's kind behind a test the compiler cannot keep (`barred`), the through-a-call flag (`called`, AD-3) with its
- * untyped parameter's (`untypedParameter`) and a test's kind of external data (`fromExternal`). A new mark that travels
- * belongs here, in `computedMarks` where a computed value can carry it, and in `itemsSignature`.
+ * The marks an item made from others takes from them, each where one of them has it: the guard mark (`guarded`), the
+ * through-a-call flag (`called`, AD-3) with its untyped parameter's (`untypedParameter`) and a test's kind of external
+ * data (`fromExternal`). A new mark that travels
+ * belongs here and in `computedMarks`.
  */
 export function marksOf(from: readonly Item[]): {
   readonly guarded?: true;
-  readonly barred?: true;
   readonly called?: true;
   readonly untypedParameter?: true;
   readonly fromExternal?: true;
 } {
   return {
     ...(from.some((each) => each.guarded === true) ? { guarded: true as const } : {}),
-    ...(from.some((each) => each.barred === true) ? { barred: true as const } : {}),
     ...(from.some((each) => each.called === true) ? { called: true as const } : {}),
     ...(from.some((each) => each.untypedParameter === true)
       ? { untypedParameter: true as const }
@@ -782,7 +775,7 @@ export function itemsSignature(items: readonly Item[], scope: ItemScope): string
         item.writer === null ? "" : writerKey(item.writer),
         item.context ?? "",
         item.word ?? "",
-        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.domainOnly === true ? "D" : ""}${item.eligible === true ? "n" : ""}${item.barred === true ? "b" : ""}`,
+        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.domainOnly === true ? "D" : ""}${item.eligible === true ? "n" : ""}`,
         item.fan ?? "",
         item.declaredList ?? "",
         spellingIdentity(item.spelling),

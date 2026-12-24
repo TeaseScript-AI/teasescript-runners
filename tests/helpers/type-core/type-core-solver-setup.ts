@@ -45,13 +45,15 @@ export function componentDifferences(
   readonly differing: readonly string[];
   /** The components holding a layer's summary (`protoLayer|`, #1466). */
   readonly layered: number;
+  readonly record: ReturnType<typeof compactAnalysis>;
 } {
   const solved: {
     readonly members: readonly SolvedMember[];
     readonly replay: { readonly names: readonly string[]; readonly packet: unknown } | null;
   }[] = [];
-  withSolverSeam({ onComponent: (members, replay) => solved.push({ members, replay }) }, () =>
-    compactAnalysis(request),
+  const record = withSolverSeam(
+    { onComponent: (members, replay) => solved.push({ members, replay }) },
+    () => compactAnalysis(request),
   );
   const differing: string[] = [];
   let layered = 0;
@@ -71,7 +73,7 @@ export function componentDifferences(
         });
       }
   }
-  return { components: solved.length, differing, layered };
+  return { components: solved.length, differing, layered, record };
 }
 
 export const layerRequest = (source: string): CoreAnalysisRequest => {

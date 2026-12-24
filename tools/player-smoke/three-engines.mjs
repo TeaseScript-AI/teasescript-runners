@@ -6,14 +6,19 @@
 //     [--for review|ready]
 //
 // TREE is a pushed commit, or COMMIT+FILE for that commit with a patch (`git diff COMMIT > FILE`). Each is one queue job,
-// which builds the tree where it is patched and plays every scenario in the engines side by side. It prints, per
-// scenario, each answer once with the engines and trees that gave it, then names the folder of each job. --with sends a
-// file SCENARIOS.mjs reads or imports, which lies beside it there; --together plays N scenarios at once in each engine (1
-// unless given); --limit is how long one may take (60 s unless given). A job ends after 10 minutes: divide more over
-// several commands with --only.
+// which builds the tree where it is patched and plays every scenario in the engines side by side. Each is played by the
+// runner of the checkout this command runs in, so that answers differ by the trees alone; only a FILE that changes the
+// runner is played with its own. COMMIT is of 6 December 2026 or later, when the hosted Playroom came. It prints, per
+// scenario, each answer once with the engines and trees that gave it, a long one cut, then names the folder of each job,
+// where `plays.jsonl` has all whole.
+// --with sends a file SCENARIOS.mjs reads or imports, which lies beside it there; --together plays N scenarios at once
+// in each engine (1 unless given); --limit is how long one may take (60 s unless given). A job ends after 10 minutes:
+// divide more over several commands with --only.
 //
 // SCENARIOS.mjs exports `scenarios` as PLAYER_SMOKE_EXTRA's module does: an object of async functions by name, and
-// FOLDER holds packages as PLAYER_SMOKE_EXTRA_PACKAGES' does (`tools/player-browser-smoke.mjs`). Each is called with
+// FOLDER holds packages as PLAYER_SMOKE_EXTRA_PACKAGES' does (`tools/player-browser-smoke.mjs`). Both are read here
+// first, and nothing is queued for a job that would refuse them. Where that cannot be told here, as for a module that
+// loads what only the job has, the command says so and queues. Each scenario is called with
 //
 //   open(NAME, options)  the package NAME, FOLDER's or a test package, on a fresh page with nothing stored, past Start:
 //                        gives { page, room, button, keys }: Playwright's page, and the page or frame with the Playroom
@@ -36,7 +41,7 @@
 //   export const scenarios = {
 //     async focusAfterChoice({ open, pause }) {
 //       const { page, room } = await open("house", { hosted: true });
-//       await room.getByRole("button", { name: "Go" }).click();
+//       await room.getByRole("button", { name: "Leave", exact: true }).click();
 //       await pause(500);
 //       return { focus: await room.evaluate(() => document.activeElement.tagName) };
 //     },
@@ -48,23 +53,41 @@
 // Known of the workers: they have no sound card, on which Firefox alone fails every sound; mute it in `before`
 // (`HTMLMediaElement.prototype.play`) where that matters. While the browser's bar has the focus, Firefox there still says
 // `document.hasFocus()` and gives the window no `blur`: only which keys reach the page tells. WebKit names Shift+Tab's
-// key "Unidentified". Not here: a real phone (`phone-run.mjs`), and what only Chromium's debugging port does, such as
-// discarding a tab (PLAYER_SMOKE_EXTRA gives that port).
+// key "Unidentified". At a phone's size, Firefox leaves the real keys with the first window where the page opens another.
+// Not here: a real phone (`phone-run.mjs`), and what only Chromium's debugging port does, such as discarding a tab
+// (PLAYER_SMOKE_EXTRA gives that port).
 //
 // Exit status: 0 once every scenario answered everywhere, alike or not; 1 where one stopped or gave no answer, or the
 // queue took no job; 2 for a usage error; 3 where the jobs had not ended after 50 minutes, with the command that waits
-// on: the same --owner and --campaign with --wait ID...
+// on: the same --owner and --campaign with --wait ID... A job of `three-engines-run.mjs`, queued by hand too, itself ends
+// with 0 where every scenario answered, 10 where one stopped, and another status where it could not play them all.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const SELF = "tools/player-smoke/three-engines.mjs";
 const RUNNER = "tools/player-smoke/three-engines-run.mjs";
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+/** What plays a tree: laid over it, so that no answer comes from an older runner. */
+const RUNNER_FILES = [
+  SELF,
+  RUNNER,
+  "tools/player-smoke/real-keys.mjs",
+  "tools/player-smoke/script-refusal.mjs",
+  "tools/player-gate/lib/engines.mjs",
+  "tools/test-runner/focused-run-route.mjs",
+];
+/** What the runner needs of a tree and a commit from before 6 December 2026 lacks. */
+const HOST = "playground/parent-host.ts";
+const FIXTURES = "tests/fixtures/packages";
 const ENGINES = ["chromium", "firefox", "webkit"];
 /** The file of a job's results with a line for each engine and each scenario it played. */
 export const PLAYS = "plays.jsonl";
+/** The exit status of a job in which every engine played and a scenario stopped: none that `sx-job` ends with itself. */
+export const STOPPED = 10;
 const WAIT = "50m";
 /** `sx-job wait`'s exit statuses for jobs that had not ended: its bound ran out, or the command's budget of waits. */
 const NOT_ENDED = [3, 4];
@@ -111,9 +134,13 @@ export function readOptions(argv) {
       : "--wait takes the ids of the jobs";
   const [scenarios, ...named] = positionals;
   if (named.length === 0) return "a module of scenarios and a commit are needed";
+  if (values.only === "") return "--only names no scenario";
   const engines = values.engines.split(",");
   const unknown = engines.find((engine) => !ENGINES.includes(engine));
   if (unknown !== undefined) return `no engine ${unknown} (${ENGINES.join(", ")})`;
+  const again = engines.find((engine, index) => engines.indexOf(engine) < index);
+  if (again !== undefined)
+    return `${again} is named twice: a command plays a scenario once in an engine, so give a second play a command of its own`;
   for (const name of ["together", "limit"])
     if (!/^[1-9]\d*$/u.test(values[name])) return `--${name} takes a whole number from 1`;
   const trees = named.map((tree) => {
@@ -146,8 +173,19 @@ export function readOptions(argv) {
 /** A word as a shell reads it back whole. */
 const quoted = (word) => `'${word.replaceAll("'", `'\\''`)}'`;
 
-/** `sx-job submit`'s arguments for the play of one of `options.trees`. */
-export function submitArgs(options, { commit, patch, label }) {
+/** The scenarios of `extra` (`readExtra`) that `only` names, all without it; throws for a name the module lacks. */
+export function chosen({ module, scenarios }, only) {
+  const names = only?.split(",");
+  const unknown = names?.filter((name) => !scenarios.some(([known]) => known === name)) ?? [];
+  if (unknown.length > 0) throw new Error(`${module} has no scenario ${unknown.join(", ")}`);
+  return scenarios.filter(([name]) => names?.includes(name) ?? true);
+}
+
+/**
+ * `sx-job submit`'s arguments for the play of one of `options.trees`; `runner` is a folder with the `RUNNER_FILES` that
+ * play it, undefined where it has its own.
+ */
+export function submitArgs(options, { commit, patch, label }, runner) {
   const { owner, campaign, scenarios, engines, beside, packages, only, together, limit } = options;
   const { who } = options;
   const play = [
@@ -167,9 +205,12 @@ export function submitArgs(options, { commit, patch, label }) {
     patch === null ? [] : ["--patch", patch, "--patch-as-is", "a play compares the patch it names"],
     [scenarios, ...beside].flatMap((file) => ["--in", file]),
     packages === undefined ? [] : ["--in", `packages=${packages}`],
+    runner === undefined ? [] : ["--in", `runner=${runner}`],
     ["--", "bash", "-c"],
     [
-      `cd "$SX_CHECKOUT" && node ${RUNNER} "$SX_IN/"${quoted(basename(scenarios))} --out "$SX_OUT"`,
+      `cd "$SX_CHECKOUT" &&`,
+      ...(runner === undefined ? [] : [`cp -r "$SX_IN/runner/." . &&`]),
+      `node ${RUNNER} "$SX_IN/"${quoted(basename(scenarios))} --out "$SX_OUT"`,
       ...(packages === undefined ? [] : [`--packages "$SX_IN/packages"`]),
       ...play.map(quoted),
       // (the queue places a job by the tools its command names)
@@ -177,6 +218,10 @@ export function submitArgs(options, { commit, patch, label }) {
     ].join(" "),
   ].flat();
 }
+
+/** `text` as the table shows it: a longer one is cut, which the job's folder has whole. */
+const shown = (text) =>
+  text.length > SHOWN ? `${text.slice(0, SHOWN)}… (${text.length} characters)` : text;
 
 /**
  * The table of `jobs`, each `{ label, told }` with the lines its play told, first what it was to play: per scenario each
@@ -220,9 +265,7 @@ export function layOut(jobs) {
     lines.push(scenario);
     for (const [answer, given] of answers) {
       const by = played && answers.size === 1 && given.length > 1 ? "all" : names(given);
-      const cut =
-        answer.length > SHOWN ? `${answer.slice(0, SHOWN)}… (${answer.length} characters)` : answer;
-      lines.push(`  ${by}: ${cut}`);
+      lines.push(`  ${by}: ${shown(answer)}`);
     }
   }
   return { lines, whole };
@@ -247,26 +290,144 @@ function readJob(folder) {
 
 const sx = (args, stdio) => spawnSync("sx-job", args, { encoding: "utf8", stdio });
 
-/** Why `options` cannot be played, found here and not after the job's wait, or null. */
-function refusal({ scenarios, beside, packages, trees }) {
+/**
+ * Reads the scenarios and packages that `readExtra`'s variables name as the job does, in a process of its own: exit 1
+ * says why the job would refuse them, 3 that the module does not load here, which proves nothing where it takes
+ * something only the job has, such as Playwright or the played commit's files.
+ */
+const READ = `
+  import { pathToFileURL } from "node:url";
+  const [extra, tool, fixtures, only] = process.argv.slice(1);
+  const { readExtra } = await import(extra);
+  const { chosen } = await import(tool);
+  try {
+    chosen(await readExtra(process.env, fixtures), only || undefined);
+    process.exit(0);
+  } catch (error) {
+    // A file that is to lie beside the module and does not is missing in the job too.
+    const missing = error.cause?.url?.startsWith(pathToFileURL(process.env.SX_IN).href);
+    console.error(error.message);
+    process.exit(error.message.includes(": cannot import ") && !missing ? 3 : 1);
+  }`;
+
+const git = (...args) => spawnSync("git", args, { encoding: "utf8" });
+
+/** The files `patch` changes, by their paths before and after it. */
+const patched = (patch) =>
+  patch === null
+    ? []
+    : [...readFileSync(patch, "utf8").matchAll(/^(?:---|\+\+\+) [ab]\/(.+)$/gmu)].map(
+        ([, path]) => path,
+      );
+
+/** The names of `tree`'s own test packages, or null where this repository does not know its commit. */
+function fixtureNames({ commit, patch }) {
+  const listed = git("ls-tree", "-d", "--name-only", `${commit}:${FIXTURES}`);
+  if (listed.status !== 0) return null;
+  const added = patched(patch).flatMap((path) =>
+    path.startsWith(`${FIXTURES}/`) ? [path.slice(FIXTURES.length + 1).split("/", 1)[0]] : [],
+  );
+  return [...listed.stdout.split("\n").filter((name) => name !== ""), ...added];
+}
+
+/** Why the job of `tree` would refuse the module or its packages, which lie in `folder` as in the job, or null. */
+function moduleRefusal({ scenarios, packages, only }, tree, folder) {
+  const names = fixtureNames(tree);
+  if (names === null)
+    console.error(
+      `three-engines: ${tree.label} is not in this repository, so what it cannot play shows in its job alone`,
+    );
+  const fixtures = mkdtempSync(join(folder, "fixtures-"));
+  for (const name of names ?? []) mkdirSync(join(fixtures, name), { recursive: true });
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      READ,
+      new URL("extra.mjs", import.meta.url).href,
+      import.meta.url,
+      fixtures,
+      only ?? "",
+    ],
+    {
+      encoding: "utf8",
+      cwd: ROOT,
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        PLAYER_SMOKE_EXTRA: join(folder, "in", basename(scenarios)),
+        PLAYER_SMOKE_EXTRA_PACKAGES: packages === undefined ? "" : join(folder, "in/packages"),
+        SX_IN: join(folder, "in"),
+        SX_OUT: folder,
+        SX_CHECKOUT: ROOT,
+      },
+    },
+  );
+  if (status === 0) return null;
+  // Named by where they are, not by the copies.
+  const said = stderr
+    .trim()
+    .replaceAll(fixtures, `${tree.label}:${FIXTURES}`)
+    .replaceAll(join(folder, "in", basename(scenarios)), resolve(scenarios))
+    .replaceAll(join(folder, "in/packages"), resolve(packages ?? ""));
+  if (status === 1) return said;
+  console.error(
+    `three-engines: queued without a check of the scenarios: ${said || "no answer in 30 s"}`,
+  );
+  return null;
+}
+
+/** Why `options` cannot be played, found here and not after the job's wait, or null; `folder` is an empty one. */
+function refusal(options, folder) {
+  const { scenarios, beside, packages, trees } = options;
   for (const path of [scenarios, ...beside, packages, ...trees.map(({ patch }) => patch)])
     if (path && !existsSync(path)) return `no ${resolve(path)}`;
   const read = spawnSync(process.execPath, ["--check", scenarios], { encoding: "utf8" });
   if (read.status !== 0) return read.stderr.trim();
-  for (const { commit } of trees) {
-    const known = spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`]).status === 0;
-    if (known && spawnSync("git", ["cat-file", "-e", `${commit}:${RUNNER}`]).status !== 0)
-      return `${commit} is from before this tool: it lacks ${RUNNER}, so play a commit on a main that has it`;
+  const given = [scenarios, ...beside].map((file) => [file, basename(file)]);
+  if (packages !== undefined) given.push([packages, "packages"]);
+  for (const [path, name] of given) cpSync(path, join(folder, "in", name), { recursive: true });
+  for (const tree of trees) {
+    const known = git("cat-file", "-e", `${tree.commit}^{commit}`).status === 0;
+    if (known && git("cat-file", "-e", `${tree.commit}:${HOST}`).status !== 0)
+      return `${tree.commit} is from before the hosted Playroom (6 December 2026), which the runner needs: play a later commit`;
+    const refused = moduleRefusal(options, tree, folder);
+    if (refused !== null) return refused;
   }
   return null;
 }
 
+/** Queues a job for each of `options.trees`: their ids, or null where the queue did not take one. */
+function queue(options, folder, waitOn) {
+  const laid = join(folder, "runner");
+  for (const file of RUNNER_FILES) cpSync(join(ROOT, file), join(laid, file));
+  const ids = [];
+  for (const tree of options.trees) {
+    const own = patched(tree.patch).some((path) => RUNNER_FILES.includes(path));
+    const submitted = sx(submitArgs(options, tree, own ? undefined : laid), [
+      "ignore",
+      "pipe",
+      "pipe",
+    ]);
+    const id = submitted.stdout?.match(/^[0-9a-f]{12,}$/mu)?.[0];
+    if (submitted.status !== 0 || id === undefined) {
+      console.error(`${submitted.stderr ?? ""}three-engines: the queue did not take ${tree.label}`);
+      if (ids.length > 0) console.error(`three-engines: for what it did take: ${waitOn(ids)}`);
+      return null;
+    }
+    console.log(
+      `three-engines: ${tree.label} is job ${id}${own ? ", with its patch's runner" : ""}`,
+    );
+    ids.push(id);
+  }
+  return ids;
+}
+
 function main(argv) {
   const options = readOptions(argv);
-  const wrong = typeof options === "string" ? `${options}\n${usage()}` : null;
-  const cannot = wrong ?? (options.ids === undefined ? refusal(options) : null);
-  if (cannot !== null) {
-    console.error(`three-engines: ${cannot}`);
+  if (typeof options === "string") {
+    console.error(`three-engines: ${options}\n${usage()}`);
     return 2;
   }
   const { owner, campaign } = options;
@@ -274,20 +435,18 @@ function main(argv) {
     `node ${SELF} --owner ${owner} --campaign ${campaign} --wait ${jobs.join(" ")}`;
   let { ids } = options;
   if (ids === undefined) {
-    ids = [];
-    for (const tree of options.trees) {
-      const submitted = sx(submitArgs(options, tree), ["ignore", "pipe", "pipe"]);
-      const id = submitted.stdout?.match(/^[0-9a-f]{12,}$/mu)?.[0];
-      if (submitted.status !== 0 || id === undefined) {
-        console.error(
-          `${submitted.stderr ?? ""}three-engines: the queue did not take ${tree.label}`,
-        );
-        if (ids.length > 0) console.error(`three-engines: for what it did take: ${waitOn(ids)}`);
-        return 1;
+    const folder = mkdtempSync(join(tmpdir(), "three-engines-"));
+    try {
+      const cannot = refusal(options, folder);
+      if (cannot !== null) {
+        console.error(`three-engines: ${cannot}`);
+        return 2;
       }
-      console.log(`three-engines: ${tree.label} is job ${id}`);
-      ids.push(id);
+      ids = queue(options, folder, waitOn);
+    } finally {
+      rmSync(folder, { recursive: true });
     }
+    if (ids === null) return 1;
   }
   const waited = sx(["wait", ...ids, "--max", WAIT], "ignore");
   const jobs = ids.map((id) => readJob(join(homedir(), "jobs/results", owner, campaign, id)));
@@ -302,10 +461,10 @@ function main(argv) {
   for (const { label, told } of jobs)
     for (const { stray } of told)
       if (stray !== undefined)
-        console.log(`three-engines: ${label}: an error no scenario waited for: ${stray}`);
+        console.log(`three-engines: ${label}: an error no scenario waited for: ${shown(stray)}`);
   for (const { label, exit, folder, said } of jobs) {
     console.log(`three-engines: ${label}: ${join(folder, "out")}`);
-    if (exit !== 0)
+    if (exit !== 0 && exit !== STOPPED)
       console.log(`three-engines: ${label} ended with ${exit ?? "no exit"}:\n${said}`);
   }
   return whole && jobs.every(({ exit }) => exit === 0) ? 0 : 1;

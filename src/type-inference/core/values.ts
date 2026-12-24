@@ -1,5 +1,4 @@
 import type { TypeAnnotation } from "../../ast.js";
-import { isHandleKind } from "../../handle-members.js";
 import type { ValueKind } from "../../values/value-kinds.js";
 import type { PlaceId, TypeTerm } from "../graph.js";
 import type { CorePass } from "./answers.js";
@@ -1175,9 +1174,7 @@ export class Values {
               ...item,
               context: fails,
               // (the test removes this kind where it holds: a check of the needed form the compiler cannot keep)
-              ...(kinds !== null && !kinds.includes(item.tag)
-                ? { tested: true as const, ...(isHandleKind(item.tag) ? { barred: true } : {}) }
-                : {}),
+              ...(kinds !== null && !kinds.includes(item.tag) ? { tested: true as const } : {}),
             },
       );
       return contract.entered(

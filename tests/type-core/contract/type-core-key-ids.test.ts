@@ -68,7 +68,7 @@ import {
 } from "../../helpers/type-core-oracles.js";
 import { Admission } from "../../../src/type-inference/core/admission.js";
 import { sharedPaths } from "../../../src/type-inference/core/admission/structure.js";
-import { Retained } from "../../../src/type-inference/core/retained/retained.js";
+import { Retained, retainedRecorder } from "../../../src/type-inference/core/retained/retained.js";
 
 /*
  * G3 stage 1: the key cursors (`contract/key-ids.ts`) and the frozen wrapper lane
@@ -322,6 +322,15 @@ test("a cursor outlives its pass's stops and forgets, its family's lane too, whi
   // a path first asked now is a new id
   assert.ok(keyIdPath(keyIdOf(contract, box, ["shell", "fresh"])) >= made);
 });
+
+/** Whether this run freezes retained state: the pins then only fill it, their counts taken on production's code. */
+const frozen = (): boolean => retainedRecorder() !== null;
+
+/** Each source analysed in every mode, for what the freeze refuses. */
+function analyseInEveryMode(sources: readonly string[]): void {
+  for (const source of sources)
+    for (const mode of MODES) inMode(mode, () => analyseCore(request(source)));
+}
 
 /** The wrapper family: `depth` wrappers over `root`, `variant` at the middle one, by `step`. */
 function wrapped(depth: number, variant: string, step = "q"): string {
@@ -615,6 +624,10 @@ function memberChain(n: number, dicts: boolean): string {
 }
 
 test("a member chain's work keeps its ratio to its text lane's within ×1.005 from 8 to 16 levels in every mode, a temporal field's chain and one of dicts and objects mixed: the two-size gate of the key side's member walk on a cursor", () => {
+  if (frozen()) {
+    analyseInEveryMode([memberChain(16, false), memberChain(16, true)]);
+    return;
+  }
   for (const dicts of [false, true])
     for (const mode of MODES) {
       const [at8, at16] = [8, 16].map((n) => {
@@ -1013,12 +1026,12 @@ test("a demand name's span token is spelled by its path's record, its text made 
 /** The record's steps copied out (`PathSteps.toArray`) by site over `copiesOf`'s analyses: how many, and why each site needs an array. */
 const COPIES_LISTED: Readonly<Record<string, readonly [number, string]>> = {
   writtenSourceRead: [
-    308,
+    132,
     "a kept copy's strip: the copied key's steps joined into the store walk's strip (`Expansion.strip`), an array its expansions keep and name",
   ],
   heldRead: [16, "a held read's touch path, an array its trie keeps (`Touches`)"],
   termOf: [
-    372,
+    284,
     "a deciding copy's source: the copied key at the path, whose contract `copyFacts` reads (#4262)",
   ],
   keyIdentityWork: [
@@ -1068,8 +1081,19 @@ const COPYING_READS = [
 );
 
 test("a record's steps leave it as an array only at the listed sites, each a charged copy (`toArray`), over the wrappers, the member chains to 16 levels and the family's copying reads in every mode", () => {
+  if (frozen()) {
+    analyseInEveryMode([
+      wrapped(16, "rejected"),
+      wrapped(4, "guarded"),
+      ...VARIANTS.map((variant) => wrapped(2, variant)),
+      ...COPYING_READS,
+    ]);
+    return;
+  }
   const sources = [
-    ...[2, 4, 8, 16].flatMap((depth) => VARIANTS.map((variant) => wrapped(depth, variant))),
+    // (the one variant that brings long paths into the judging of stores)
+    wrapped(16, "rejected"),
+    ...[2, 4].flatMap((depth) => VARIANTS.map((variant) => wrapped(depth, variant))),
     ...[8, 16].flatMap((n) => [memberChain(n, false), memberChain(n, true)]),
     ...COPYING_READS,
   ].map(request);

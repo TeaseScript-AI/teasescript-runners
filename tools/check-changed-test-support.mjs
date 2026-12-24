@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isolateGit } from "./fixture-git.mjs";
 import { awaitFile, runSync } from "./runner-test-support.mjs";
 import { CORE_INVENTORY_TESTS } from "./test-runner/core-inventory-tests.mjs";
+import { costlyTestSeconds, otherTestSeconds } from "./test-runner/costly-test-files.mjs";
 import { queuedLine } from "./test-runner/focused-run-route.mjs";
 import { COMPARING_TESTS, SOURCE_READER_TESTS } from "./test-runner/source-reader-tests.mjs";
 
@@ -102,7 +103,7 @@ export function repository({
   if (toolTests) {
     // (two suite tests, one naming a `tools/` path, a helper naming one, a test of the families runner, and a stand-in
     // build and test filter that record their runs, the filter's arguments too, in the file `TOOL_TESTS_CALLS` names,
-    // and a frozen run as such; the TypeScript build alone exits BUILD_STATUS, unrecorded)
+    // and a frozen run as such, and print each file's count, but UNCOUNTED's, with the exit FILTER_STATUS; the TypeScript build alone exits BUILD_STATUS, unrecorded)
     write("tests/runs-tool.test.ts", 'const tool = new URL("../tools/x.mjs", import.meta.url);\n');
     write("tests/families-runner/run.test.ts", "\n");
     write("tests/imports-tool.test.ts", 'import { a } from "../tools/a.mjs";\n');
@@ -111,6 +112,8 @@ export function repository({
       "tools/test-output-filter.mjs",
       'import { appendFileSync } from "node:fs";\nconst frozen = process.env.RETAINED_FREEZE === "all" ? " frozen" : "";\n' +
         "appendFileSync(process.env.TOOL_TESTS_CALLS, `${JSON.stringify(process.argv.slice(2))}${frozen}\\n`);\n" +
+        "for (const file of process.argv.slice(2)) if (file !== process.env.UNCOUNTED) console.log(`ℹ ${file}: 1 passed`);\n" +
+        'process.exitCode = Number(process.env.FILTER_STATUS ?? "0");\n' +
         'if (frozen) process.exitCode = Number(process.env.FROZEN_STATUS ?? "0");\n',
     );
     write(
@@ -310,4 +313,20 @@ export function compiledCommand(directory, files, variables = "") {
   const onto = runSync("git", ["rev-parse", "main"], { cwd: directory, encoding: "utf8" });
   const queued = queuedLine(tests, onto.stdout.trim(), environment);
   return queued === tests ? `pnpm run --silent build:focused && ${tests}` : queued;
+}
+
+/** What `--quick` prints of more than 20 compiled tests, the sorted `files`: `--tests key` in parts of 600 listed s. */
+export function longTestList(directory, key, files) {
+  const base = runSync("git", ["rev-parse", "main"], { cwd: directory, encoding: "utf8" });
+  const onto = base.stdout.trim();
+  const seconds = files.reduce(
+    (sum, file) => sum + (costlyTestSeconds[file.slice("dist/tests/".length)] ?? otherTestSeconds),
+    0,
+  );
+  const parts = Math.ceil(seconds / 600);
+  const command = `node tools/check-changed.mjs --quick --tests ${key} --base ${onto}`;
+  const line = parts > 1 ? `${command} --part {i1}/{n}` : command;
+  const queued = queuedLine(line, onto, environment, undefined, { name: `quick-${key}`, parts });
+  const run = queued === line ? `pnpm run --silent build:focused && ${command}` : queued;
+  return `(${files.length} files: ${files.slice(0, 3).join(", ")} and ${files.length - 3} more): ${run}`;
 }
