@@ -7,6 +7,7 @@ import type {
 import type { ActionCompletedEvent } from "../events.js";
 import {
   type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   type OwingState,
   settlementSequence,
@@ -109,25 +110,25 @@ export function shownPermanentButton<S extends PermanentButtonState>(
 }
 
 /**
- * The buttons that are inactive: a click of each is admitted or queued, or it is `running`, the button whose block
- * runs.
+ * The buttons that are inactive: a click of each is admitted or queued, or it is among `running`, the buttons whose
+ * blocks run.
  */
-function busyButtons(snapshot: PermanentButtonState, running: number | null): Set<number> {
-  const busy = new Set<number>(snapshot.admittedPresses.map((press) => press.buttonId));
+function busyButtons(snapshot: PermanentButtonState, running: readonly number[]): Set<number> {
+  const busy = new Set<number>(running);
+  for (const press of snapshot.admittedPresses) busy.add(press.buttonId);
   for (const invocation of snapshot.pendingTimerHandlers)
     if ("buttonId" in invocation) busy.add(invocation.buttonId);
-  if (running !== null) busy.add(running);
   return busy;
 }
 
 /** Whether `buttonId` is among `busyButtons`, without building the set. */
 export function buttonBusy(
   snapshot: PermanentButtonState,
-  running: number | null,
+  running: readonly number[],
   buttonId: number,
 ): boolean {
   return (
-    running === buttonId ||
+    running.includes(buttonId) ||
     snapshot.admittedPresses.some((press) => press.buttonId === buttonId) ||
     snapshot.pendingTimerHandlers.some(
       (invocation) => "buttonId" in invocation && invocation.buttonId === buttonId,
@@ -156,8 +157,8 @@ export interface ButtonRemovedEvent {
 
 /** What removing a button reads and drops of a session beyond its state: a snapshot's or generated code's. */
 export interface ButtonHooks<S> {
-  /** The action a running block of `state` interrupted, whose completion events stay reserved; `null` if none. */
-  parkedAction(state: S): ActionKind;
+  /** The actions the running blocks of `state` interrupted, whose completion events stay reserved. */
+  parkedActions(state: S): ParkedActions;
   /** After a button went: the session drops what nothing needs any more. */
   released(state: S): void;
 }
@@ -191,7 +192,7 @@ export function removePermanentButtons<S extends ButtonRemovalState>(
     const completionEventSequence = settlementSequence(
       snapshot,
       action,
-      hooks.parkedAction(snapshot),
+      hooks.parkedActions(snapshot),
     );
     snapshot.backgroundActions.splice(snapshot.backgroundActions.indexOf(action), 1);
     const settlement: RuntimePermanentButtonSettlementSnapshot = Object.freeze({
@@ -224,10 +225,10 @@ export interface PermanentButtonProjection {
   readonly busy: boolean;
 }
 
-/** The shown buttons of `snapshot`, where `running` is the button whose block runs now, or `null`. */
+/** The shown buttons of `snapshot`, where `running` are the buttons whose blocks run now. */
 export function projectPermanentButtons(
   snapshot: PermanentButtonState,
-  running: number | null,
+  running: readonly number[],
 ): readonly PermanentButtonProjection[] {
   const busy = busyButtons(snapshot, running);
   return Object.freeze(

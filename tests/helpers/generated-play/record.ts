@@ -10,7 +10,7 @@ export interface SideRecord {
   readonly outcome: unknown;
   readonly events: readonly unknown[];
   readonly snapshot: RuntimeSnapshot;
-  /** `view()`'s `suspendedAction` and `suspendedAtMs`, which live in the call frames the projection drops. */
+  /** The innermost of `view()`'s `interruptions`, which live in the call frames the projection drops. */
   readonly interrupt: { readonly action: unknown; readonly atMs: number | null };
 }
 

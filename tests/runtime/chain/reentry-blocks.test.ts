@@ -282,7 +282,7 @@ function shown(session: GeneratedRuntimeSession, results: readonly GeneratedRunR
     events: results.flatMap((result) => result.events),
     status: view.status,
     action: view.foregroundAction,
-    parked: view.suspendedAction,
+    parked: view.interruptions[0]?.suspendedAction ?? null,
   });
 }
 

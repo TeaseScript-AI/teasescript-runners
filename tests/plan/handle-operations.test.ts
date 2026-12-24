@@ -129,7 +129,7 @@ const INSTRUCTION_ROWS = {
   },
   returnValue: {
     reaches:
-      "returnFromFunction → returnFromTimerHandler → processDueWork, only for a block's frame: the boundary after a block, the engine check's `returnVoid` exemption. processDueWork returns while execution is runnable (`runnable(current, blockRunning)` in `processDueWorkThrough`'s loop, operations/observe-time.ts), so a block that interrupted a running function starts no further catch-up before that function's instruction resumes",
+      "returnFromFunction → returnFromTimerHandler → processDueWork, only for a block's frame: the boundary after a block, the engine check's `returnVoid` exemption. processDueWork returns while execution is runnable (`runnable(current, execution)` in `processDueWorkThrough`'s loop, operations/observe-time.ts), so a block that interrupted a running function starts no further catch-up before that function's instruction resumes",
     query: "a block's return work",
   },
   returnVoid: { reaches: "as returnValue", query: "a block's return work" },
@@ -292,8 +292,7 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   // reads; a removed button's queued blocks leave it (splice); names it among the fields the projection, the busy rule
   // (`busyButtons`, `buttonBusy`) and a removal read (types)
   "background/permanent-buttons.ts": 7,
-  // reads the first queued block: its timer, which a block's start takes, and its media, whose handle may still be to
-  // store
+  // reads the queue for the block that starts next; a queued block's type
   "chain/blocks.ts": 2,
   // the generated state's queue, its entries without a creator (a type)
   "chain/chain.ts": 1,
@@ -319,11 +318,10 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   "operations/media-lifecycle.ts": 4,
   // pressButton, a writer: push; names it in an entry's type
   "operations/press-permanent-button.ts": 2,
-  // a block starts: reads the first entry, which leaves the queue (shift); names it among the fields a start reads (a
-  // type)
+  // a block starts: its entry leaves the queue (splice); names it among the fields a start reads (a type)
   "operations/timer-handlers.ts": 3,
   // reads; names it among the fields a timer's state holds (a type); dropQueuedExpiryBlocks removes (splice); the session's end empties it (`length =`)
-  "operations/timer-lifecycle.ts": 7,
+  "operations/timer-lifecycle.ts": 6,
   // a departure removes the work of the activations left (splice), of either session's state (a type)
   "operations/transfers.ts": 2,
   // a new session's empty queue
