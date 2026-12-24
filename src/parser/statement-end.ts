@@ -1,4 +1,5 @@
-import type { TimerParts } from "../ast.js";
+import type { Expression, Statement, TimerParts } from "../ast.js";
+import { isAskImageCall } from "../capture-call.js";
 import {
   CORE_RUNTIME_BUILTINS,
   DURATION_UNIT_NAMES,
@@ -19,6 +20,8 @@ interface StatementPlace {
   readonly startsStatement: boolean;
   /** The timer that ends directly before `at`. */
   readonly timer?: TimerParts | undefined;
+  /** The statement that ends directly before `at`, where one was read. */
+  readonly statement?: Statement | null;
 }
 
 /** A list in a text shows one element at random, so this speaks of a number alone. */
@@ -50,7 +53,7 @@ const SENTENCES = {
   colour: `For a colour, write a text, as in '"#00FF00"'. For a number, write decimal digits.`,
   rangeMethod: `To make a list of a range, put the whole range in parentheses, as in '(2..=4).toList()'.`,
   popupNames: `A popup takes named arguments only in parentheses, and its text is called 'message', as in 'showPopup(message: "Ready?", buttonText: "Go")'.`,
-  buttonText: `The text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
+  buttonText: `Without parentheses, the text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
   inList: `'in' stands only in a 'for'. To ask whether a list holds a value, write it as in 'bag.contains("key")'.`,
   notInList: `'in' stands only in a 'for'. To ask whether a list lacks a value, write it as in 'not bag.contains("key")'.`,
   choice: `TeaseScript has no choice with '?' and ':'. Use 'if' and 'else', as in 'if score > 3 { say "big" } else { say "small" }'.`,
@@ -64,6 +67,7 @@ const SENTENCES = {
   clock: `A length of time has no ':' in it. Write it in one unit, as in '90 s' for a minute and a half, or '90 min' for an hour and a half.`,
   chance: `'chance' takes a percentage as a plain number, without '%', as in 'chance(50)'.`,
   speakerLate: `In a 'say', 'as' and the speaker stand directly after 'say', as in 'say as vera "Good girl"'.`,
+  imageSpeakerLate: `In an 'askImage', 'as' and the speaker stand directly after 'askImage', as in 'askImage as vera ("Show me")'.`,
   speakerWithoutAs: `The name of a speaker takes 'as' before it, as in 'say as vera "Hello"'. To show a number from a variable in a text, write it as in 'say "Score: \${score}"'.`,
   filePath: `The path of a file stands between double quotes, as in 'goto "rooms/hall.tease"' or 'call "rooms/hall.tease"'.`,
   labelName: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom'. A 'goto' takes the same word, as in 'goto darkRoom'.`,
@@ -107,6 +111,7 @@ const END_ROWS: readonly Row[] = [
   timerPart,
   clock,
   speakerLate,
+  imageSpeakerLate,
   speakerWithoutAs,
   filePath,
   labelName,
@@ -169,6 +174,11 @@ function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null
     if (sentence !== null) return SENTENCES[sentence];
   }
   return null;
+}
+
+/** For the statement word `word` with a capital first letter: a fact, which holds also where the script has that name. */
+export function capitalWordMessage(word: string): string {
+  return `TeaseScript's own word '${word}' starts with a small letter, not a capital.`;
 }
 
 /** The words where no row speaks: what stands wrongly after the statement. */
@@ -368,6 +378,35 @@ function speakerLate({ tokens, at, start }: StatementPlace): Sentence | null {
     tokens[at]!.kind === TokenKind.KeywordAs
     ? "speakerLate"
     : null;
+}
+
+/**
+ * `askImage("Show me") as vera` (V30 §20), where the speaker can be meant for no other command. An `as` before a text is
+ * meant for a store's key.
+ */
+function imageSpeakerLate({ tokens, at, statement }: StatementPlace): Sentence | null {
+  const value = statement ? wholeValue(statement) : null;
+  return value !== null &&
+    isAskImageCall(value) &&
+    tokens[at]!.kind === TokenKind.KeywordAs &&
+    tokens[at + 1]!.kind === TokenKind.Identifier
+    ? "imageSpeakerLate"
+    : null;
+}
+
+/** The value a statement ends with, where the statement adds no command of its own around it. */
+function wholeValue(statement: Statement): Expression | null {
+  switch (statement.kind) {
+    case "expressionStatement":
+      return statement.expression;
+    case "letStatement":
+      return statement.initializer;
+    case "assignmentStatement":
+    case "returnStatement":
+      return statement.value;
+    default:
+      return null;
+  }
 }
 
 /** `say vera "Hello"`, and `say score "points"`, which looks the same. */

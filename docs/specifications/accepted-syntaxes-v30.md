@@ -3274,13 +3274,15 @@ let count = askInteger as mistress prose(align: "center") "How many?", prefill: 
 let ok = askBoolean bubble(background: "gold") "Ready?"
 let name = askText prose() ("What is your name?", hint: "Type your name")
 let picture = askImage prose ("Show me your setup", hint: "Attach a photo")
+let picture = askImage as mistress ("Show me your setup")
 ```
 
 The mode is read as for `say`. The word is a mode when the question follows it, or, written with parentheses, when the
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
-takes `askImage prose (...)`. A mode needs a question: `askText prose hint: "Help"` is a compile error. Today
-`askChoice` has no question, so it takes no mode; say the question before it, as in `say prose "Which one?"`.
+takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
+`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
+question before it, as in `say prose "Which one?"`.
 
 ### Text input
 
@@ -4091,8 +4093,8 @@ Rules:
 - A zero or negative timeout, a value that is not a duration, or a calendar duration, is an error. The compiler rejects
   a timeout it can see is invalid; any other is checked when the button would appear, and an invalid one is a runtime
   error.
-- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` are not built:
-  #7574.
+- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` mean the same
+  as `showButton "Continue", timeout: 5 s`. An option written before `text:` is not built: #7574.
 - `showButton` belongs to the core language/runtime API, not specifically to the browser-picker API.
 
 ## 22. Stage image, audio, and video
