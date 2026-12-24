@@ -5177,8 +5177,7 @@ Rules:
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
   reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
   or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
-  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
-  when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
+  warning (`TSV074`).
 - Reading or assigning a variable of the file whose `let` has not run in this entry into the file, as in a function
   called before the `let`, is a runtime error. It is a compile error where the compiler can prove that the `let` has
   not run when the use runs.

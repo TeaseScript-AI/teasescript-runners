@@ -28,10 +28,6 @@ writes code.
   one `sx-job wait <ids>` run as a background command. In T3 it wakes you when it ends only once registered with
   `t3_background_wait` (the `t3-agent-messaging` skill). Do not wait in short slices with `--max` in the foreground,
   and do not poll `sx-job status`, `sleep` or a log in between. While it runs, do other work or end the turn.
-  The jobs READY waits on may go first: submit them with `--for ready` (with `--checkout` also
-  `--merged-with main`, or the pull request's base), or raise queued ones with
-  `sx-job priority now --for ready <ids>`; a reviewer's own runs take `--for review`, and `--for lead` is a
-  coordinator's.
 - READY and waiting only for the final review, approval or the landing order, wait warm until the landing order
   arrives or the change lands (owner, 2026-11-30, 2026-12-02): `node tools/issues/pull-request.mjs landed '#N'` as a
   background command, registered as above; the coordinator's message with the order wakes you during it.

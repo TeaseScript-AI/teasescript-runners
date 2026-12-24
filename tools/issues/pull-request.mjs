@@ -68,7 +68,7 @@ const USAGE = `usage:
   ${RUN} edit '#N' [--title TITLE] [--body-file FILE|-]
   ${RUN} comments '#N'
   ${RUN} landed '#N' [--minutes M]
-  ${RUN} touching PATH [PATH …]
+  ${RUN} touching PATH…
 
 open      open a pull request from the pushed BRANCH into --base (main unless given) as a draft: its title begins
           "WIP: ", so CI runs no check for it; then print "limit: " and the review rounds its own files' level allows
