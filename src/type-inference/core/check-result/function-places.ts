@@ -385,6 +385,7 @@ export class FunctionPlaces {
   /** The refusal of a diagnostic the route would publish, or `null`: the two rules, in their order. */
   public refusal(diagnostic: CheckedDiagnostic): OutsideContract | null {
     if (this.#superseded.has(diagnostic) || this.#kept.has(diagnostic)) return null;
+    if (lacksMember(diagnostic, this.answers)) return null;
     // (#4455: an error an operand's own kinds prove depends on that operand alone, whose items carry no untyped
     // parameter's mark, `settles`)
     if (
@@ -881,6 +882,21 @@ const siteKey = (site: {
   readonly start: number;
   readonly end: number;
 }): string => `${site.file}:${site.start}:${site.end}`;
+
+/**
+ * Whether an error says that every receiver its member can reach lacks it (V30 §15): so does each call's, whose
+ * receivers are among them, unless a test that a read may not know keeps one out (`unseenRemoves`). A `null` receiver's
+ * error is another matter: another call may bring a value.
+ */
+function lacksMember(diagnostic: CheckedDiagnostic, answers: Answers): boolean {
+  if (diagnostic.class !== "compile-error" || diagnostic.kind !== "member-read") return false;
+  if (diagnostic.rule.rule === "absent") return !answers.unseenRemoves("object");
+  return (
+    diagnostic.rule.rule === "member" &&
+    !diagnostic.kinds.includes("null") &&
+    !diagnostic.kinds.some((kind) => answers.unseenRemoves(kind))
+  );
+}
 
 /** Whether a check is a scalar's (`SCALAR_NAMES`) or `null`'s, or a union of those; any other kind is not. */
 const scalarCheck = (type: TypePlan): boolean =>
