@@ -6,7 +6,6 @@ import {
   forgeList,
   forgeRequest,
   ForgeError,
-  openMilestone,
   redactingOutput,
   repositoryUrl,
 } from "./forge.mjs";
@@ -207,9 +206,12 @@ export async function run({ argv, env, fetch, stdout: out, stderr: errors, readB
 
     let milestone;
     if (values.milestone !== undefined) {
-      const found = await openMilestone(forge, fetch, values.milestone);
-      milestone = found.milestone;
-      if (found.refusal !== undefined) refusals.push(found.refusal);
+      const open = await forgeList(forge, fetch, "/milestones?state=open");
+      milestone = open.find((candidate) => candidate.title === values.milestone);
+      if (milestone === undefined)
+        refusals.push(
+          `no open milestone "${values.milestone}"; the open ones: ${open.map((m) => `"${m.title}"`).join(", ")}`,
+        );
     }
 
     if (refusals.length > 0) {
