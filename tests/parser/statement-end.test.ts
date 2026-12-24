@@ -89,7 +89,7 @@ test("a slip that ends a statement too early is one error that shows how such a 
       ["showPopup Well done, buttonText: Thanks", "1:16"],
     ],
     [
-      `The text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
+      `Without parentheses, the text of a button comes first and has no name, as in 'showButton "Go", timeout: 2 s'.`,
       ['showButton text: "Go"', "1:16"],
       ["showButton timeout: 5 s", "1:19"],
     ],

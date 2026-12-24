@@ -161,6 +161,8 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
   const handlers = yield* parseChild(parseMediaHandlers(parser));
   if (handlers === false) return null;
   parser.noteOptionWithEquals(MEDIA_ARGUMENTS, EQUALS_FOR_COLON[`${media}Command`]);
+  if (parser.isNameWithEquals(file) && MEDIA_ARGUMENTS.some((name) => name === file.name))
+    parser.noteAtEnd(EQUALS_FOR_COLON[`${media}Command`]);
   return {
     media,
     form: "short",
@@ -329,14 +331,15 @@ function* parseMediaHandlerBlock(parser: Parser): ParseTask<MediaHandlers | fals
         parser.peek(),
       );
     }
+    let statement: Statement | null = null;
     if (cueStart) {
       const cue = yield* parseChild(parseMediaCue(parser));
       if (cue !== null) cues.push(cue);
     } else {
-      const statement = yield* parseChild(parser.parseStatement());
+      statement = yield* parseChild(parser.parseStatement());
       if (statement !== null) statements.push(statement);
     }
-    parser.endStatement(startIndex, diagnosticCount, true);
+    parser.endStatement(statement, startIndex, diagnosticCount, true);
   }
   if (!parser.closeBlock(leftBrace)) return false;
   const span = spanFrom(leftBrace.span, parser.previous().span);
