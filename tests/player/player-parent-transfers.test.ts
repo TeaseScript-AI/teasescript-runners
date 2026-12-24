@@ -5,8 +5,8 @@ import { memoryBackend } from "../../player/persistence/player-data/backend.js";
 import { buildAuthority } from "../../player/persistence/player-data/build-authority.js";
 import {
   continuable,
+  digestOf,
   keepCandidate,
-  valueCandidate,
   keptOffer,
 } from "../../player/persistence/player-data/candidate.js";
 import { PlayerData, type Scope, STORES } from "../../player/persistence/player-data/database.js";
@@ -128,21 +128,13 @@ function withdrawnDuringCommit(data: PlayerData, request: { current: boolean }):
 
 /** Writes `value` under `n` for `tease` from the tab that plays it now. */
 async function write(data: PlayerData, tease: string, value: number) {
-  const operationId = `write-${tease}-${value}`;
-  const { entries } = await data.readValues(scope(tease), "x");
-  const expected = entries.find(([key]) => key === "n")?.[1] ?? null;
-  return data.editValue(
-    scope(tease),
-    await life(data, tease),
-    operationId,
-    valueCandidate({
-      operationId,
-      key: "n",
-      value: JSON.stringify({ v: 1, value }),
-      expected,
-      files: [],
-    }),
-  );
+  return data.writeValue(scope(tease), await life(data, tease), `write-${tease}-${value}`, {
+    key: "n",
+    value: JSON.stringify({ v: 1, value }),
+    required: [],
+    named: [],
+    digest: digestOf(["values.write", tease, value]),
+  });
 }
 
 async function rejection(work: Promise<unknown>): Promise<string> {
@@ -214,27 +206,6 @@ test("a session imported on the parent's page installs its save, events, values 
   assert.deepEqual(handed, ["view", "read again"]);
 });
 
-test("a session's file whose saved values are not those its save holds is refused as damaged; the export takes the save's, also where the stored ones differ", async () => {
-  const { transfer, text } = await exported();
-  const backend = memoryBackend(STORES);
-  const data = new PlayerData(backend);
-  const { transfers } = parentOf(data);
-  const other = { ...transfer, entries: [{ key: "photo", value: "another" }] };
-  const before = await data.exportCut(scope());
-  assert.match(
-    await rejection(reviewedSession(transfers, await sessionTransferText(other, false))),
-    /This session is damaged/u,
-  );
-  assert.deepEqual(await data.exportCut(scope()), before);
-  await transfers.commitSession(await reviewedSession(transfers, text));
-  const { player, tease, room } = scope();
-  await backend.run(["values"], "readwrite", (tx) =>
-    tx.put("values", [player, tease, room, "photo"], '{"v":1,"value":"another"}'),
-  );
-  const back = await (await transfers.exportView(null, "none")).session!.read();
-  assert.deepEqual(back.transfer.entries, transfer.entries);
-});
-
 test("an import reviewed before a Clear is refused and changes nothing; reviewed again, it imports; a refused one keeps what is kept", async () => {
   const { text } = await exported();
   const data = newData();
@@ -251,7 +222,14 @@ test("an import reviewed before a Clear is refused and changes nothing; reviewed
   const review = await reviewedSession(transfers, text);
   assert.equal(review.currentValues, 1);
   // Its session discarded, no Continue is offered.
-  await data.clear(scope(), await life(data), "clear", "d", await data.revisions(scope()), false);
+  await data.clear(
+    scope(),
+    await life(data),
+    "clear",
+    "d",
+    { ...(await data.revisions(scope())), continueOffered: false },
+    false,
+  );
   const cleared = await data.exportCut(scope());
   assert.equal(await rejection(transfers.commitSession(review)), REVIEW_CHANGED);
   assert.deepEqual(await data.exportCut(scope()), cleared, "the refused import wrote nothing");
@@ -512,7 +490,6 @@ test("a session whose save ended is refused at its import's review, also with it
       kind: "start",
       from: 0,
       base: null,
-      changed: [],
       identity: authority.identity,
       save: saveOf(runner),
       events: played.map((event) => JSON.stringify(event)),
@@ -666,18 +643,13 @@ test("an import commits under each target's tenure: the shown Tease's ends its f
   assert.deepEqual(await values("tease-b"), kept);
   assert.equal(
     await rejection(
-      data.editValue(
-        scope(),
-        { id: "life", epoch },
-        "late",
-        valueCandidate({
-          operationId: "late",
-          key: "n",
-          value: '{"v":1,"value":3}',
-          expected: '{"v":1,"value":1}',
-          files: [],
-        }),
-      ),
+      data.writeValue(scope(), { id: "life", epoch }, "late", {
+        key: "n",
+        value: JSON.stringify({ v: 1, value: 3 }),
+        required: [],
+        named: [],
+        digest: digestOf(["values.write", "late"]),
+      }),
     ),
     "Refused: superseded",
   );

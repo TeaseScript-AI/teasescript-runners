@@ -1,7 +1,10 @@
 import type { RuntimeScriptStorageEntrySnapshot } from "../../src/index.js";
 import type { PlayerEvent } from "../runtime/runtime-adapter.js";
 import { interpreterEventProblem } from "../../src/runtime/event-validation.js";
-import { validateScriptStorageEntries } from "../../src/runtime/host-data/script-storage.js";
+import {
+  admitScriptStorageEntries,
+  validateScriptStorageEntries,
+} from "../../src/runtime/host-data/script-storage.js";
 import { serializeValidatedRuntimeJson } from "../../src/canonical-json.js";
 
 import {
@@ -16,16 +19,12 @@ import {
   type HistoryMarks,
 } from "../debug/debug-history-marks.js";
 import {
-  admittedStoredText,
-  holdsValue,
-  type EditOutcome,
-  type ValueEdit,
-  storedEntries,
+  createLocalScriptStorage,
+  isGeneration,
+  localScriptStorageGenerations,
+  type ScriptStorageGenerations,
   type ScriptStorageProvider,
-  type StoredValues,
-  storedTexts,
 } from "./script-storage.js";
-import { type BrowserDatabase, browserDatabase } from "./browser-database.js";
 import { recordingLink, type RecordingLink } from "./debug-recording/recording-link.js";
 import { isReleaseName } from "../../playground/package-catalog.js";
 
@@ -38,66 +37,247 @@ export interface KeptSessionStore {
   /** The scope's session as stored, not yet validated, or `null`. */
   session(scope: string): Promise<StoredKeptSession | null>;
   /**
-   * Stores the scope's session at once: the stored events before `eventsFrom` stay, `events` replace the rest, and the
-   * values its run changed become the scope's. Rejects without a plan (`planJson` `null` keeps the stored one), with a gap
-   * in the events, where a photo `session.replaces` names is not stored, or with `DisplacedRun` where the scope's place
-   * was replaced or cleared since the run began.
+   * Stores the scope's session at once. The stored events before `eventsFrom` stay, the rest are replaced by `events`;
+   * `planJson` is `null` to keep the stored plan. Rejects without a plan, or with a gap in the events; with `base`, also
+   * unless the stored session's snapshot is `base.snapshotJson` (`null`: no session). With `session.replaces`, it
+   * replaces whatever the scope's session holds, and the photos it does not name go in the same transaction.
    */
-  publish(scope: string, session: KeptSessionUpdate): Promise<void>;
-  /**
-   * How often this page saw the scope's place replaced or cleared by something other than a run's keep, which a run
-   * beginning now is bound to. A saved value written from outside the run does not count (156274 on #8059).
-   */
-  placeSeen(scope: string): number;
-  /** Makes Debug's `edit` of one saved value of the scope, at once; rejects where the store refuses it. */
-  editValue(scope: string, edit: ValueEdit): Promise<EditOutcome>;
-  /**
-   * Clears the scope at once: its saved values, its session, Continue offered or not, and the photos kept with them; a
-   * debug room stays, empty. `endsSession`, whether that ends one the player can go on with, is for the question a
-   * hosted Playroom's parent asks first; refused there, it rejects with `ClearDeclined`.
-   */
-  clear(scope: string, endsSession: boolean): Promise<void>;
+  publish(
+    scope: string,
+    session: KeptSessionUpdate,
+    base?: { readonly snapshotJson: string | null },
+  ): Promise<void>;
   /** The photos of every kept session, with the scope as namespace. */
   readonly media: CapturedMediaRepository;
-  /** Deletes the scope's session and its photos, at once. */
+  /** Deletes the scope's session and its photos, at once; rejects with `StagedImportPending` while an import is staged. */
   discard(scope: string): Promise<void>;
 }
 
-/** A session an import makes its scope's, with the photos it uses, which the kept sessions' `media` then hold. */
-export interface ImportedSession {
+/**
+ * A session import staged beside the scope's kept session (docs/DATA-AND-API.md#script-storage-in-the-browser), which
+ * the values' head selects once it publishes `generation`. Each operation is one transaction of the store; `publish`
+ * and `discard` reject with `StagedImportPending` while a scope holds one.
+ */
+export interface KeptImportStore {
+  /** Whether the store outlives the page: only then does an import write its marker. */
+  readonly durable: boolean;
+  /** The scope's staged import as stored, external data until `stagedSession` checked it, or `null`. */
+  staged(scope: string): Promise<StoredStage | null>;
+  /**
+   * One read of the scope's record in one transaction: its header first, then `plan`, run synchronously within the
+   * header's request, where it may read other synchronous state (the values' head), says which parts to read on. Never
+   * rejects: the step that refused, and each one after it, is `"refused"`, and what was read before it stays.
+   */
+  observe(scope: string, plan: (header: RecordHeader) => ObservePlan): Promise<KeptRead>;
+  /**
+   * Stages `update` with the photos its state and events use, adding `photos` the store does not hold yet; rejects while
+   * the scope holds a staged import, and then changes nothing.
+   */
+  stage(scope: string, update: StageUpdate, photos: readonly CapturedMediaRecord[]): Promise<void>;
+  /**
+   * Stages a saved-data import's result at `generation`, that the scope keeps no session, in one record write that leaves
+   * the session, its events and photos as they are; rejects while the scope holds a staged import.
+   */
+  stageDiscard(scope: string, generation: string): Promise<void>;
+  /**
+   * Runs `apply`, which must be synchronous, within one transaction that finds the scope's staged import of
+   * `generation`, or none for `null`; else rejects without running it. Once `apply` returned, it resolves.
+   */
+  gate(scope: string, generation: string | null, apply: () => void): Promise<void>;
+  /**
+   * Makes the staged import of `generation`, which `selected` (run in the transaction) must confirm the values select,
+   * the scope's session, with its events and photos, and deletes the session kept before and the photos only it used.
+   * A staged discard deletes the scope's session, its events and photos instead. `"changed"` where no such stage stands,
+   * but for a session whose snapshot is `finished`, which a finish made: then `"finished"` and nothing is written.
+   */
+  finish(
+    scope: string,
+    generation: string,
+    selected: () => boolean,
+    finished?: string,
+  ): Promise<"finished" | "changed">;
+  /**
+   * Deletes the staged import of `generation`, its events and the photos it added, unless `selected` says the values
+   * select it (`"kept"`); another or none stays (`"changed"`).
+   */
+  drop(
+    scope: string,
+    generation: string,
+    selected: () => boolean,
+  ): Promise<"dropped" | "kept" | "changed">;
+  /**
+   * Deletes the scope's session, a staged import included, and its photos, at once; gives the removed stage's
+   * generation, if it was one the provider writes.
+   */
+  discardAll(scope: string): Promise<string | null>;
+  /**
+   * A Start's discard: only where a stage stands, of `generation` or, for `null`, the one the transaction finds, the
+   * scope's whole kept state goes, as in `discardAll`, giving the removed stage's generation if it was one the provider
+   * writes (`discarded`); with no stage, nothing (`"none"`); with another stage, nothing (`"changed"`). A refusal
+   * rejects with `DiscardRefused`, carrying the generation read before it.
+   */
+  discardTarget(
+    scope: string,
+    generation: string | null,
+  ): Promise<{ readonly discarded: string | null } | "none" | "changed">;
+}
+
+/** A record's header: its staged import's generation, as stored, and its session's snapshot, each if present. */
+export interface RecordHeader {
+  readonly staged: { readonly generation: unknown } | null;
+  readonly session: { readonly snapshotJson: unknown } | null;
+}
+
+/** Which parts an observation reads after the header. */
+export interface ObservePlan {
+  readonly stage: boolean;
+  readonly session: boolean;
+}
+
+/** One observation's reads, in order: `"unread"` where the plan read no further, `null` where nothing is stored. */
+export interface KeptRead {
+  readonly record: RecordHeader | "refused";
+  readonly stage: StoredStage | null | "refused" | "unread";
+  readonly session: StoredKeptSession | null | "refused" | "unread";
+}
+
+/** A Start's discard the store refused, with the staged generation its transaction read before, if any. */
+export class DiscardRefused extends Error {
+  override readonly name = "DiscardRefused";
+  constructor(readonly generation: string | null) {
+    super("The kept session could not be discarded.");
+  }
+}
+
+/**
+ * The generation a refused `discardTarget` read before its refusal, `null` if none; `undefined` for another error. By
+ * name, as for `importStateUnreadable`: a host's stores may come from another copy of this module.
+ */
+export function refusedGeneration(error: unknown): string | null | undefined {
+  if (!(error instanceof Error) || error.name !== "DiscardRefused" || !("generation" in error))
+    return undefined;
+  return typeof error.generation === "string" ? error.generation : null;
+}
+
+/** A successor's publish refused: the scope's session snapshot is not the one `base` named. */
+class BaseChanged extends Error {
+  override readonly name = "BaseChanged";
+  constructor() {
+    super("The kept session changed since it was read.");
+  }
+}
+
+/**
+ * A staged import as both stores read it back (`storedStage`): external data until `stagedSession` or `stagedDiscard`
+ * checked it.
+ */
+export interface StoredStage {
+  readonly generation: unknown;
+  /** `"discard"` for a saved-data import's (`stagedDiscard`); `undefined` for a session; `null` for neither form. */
+  readonly kind: unknown;
+  readonly planJson: unknown;
+  readonly snapshotJson: unknown;
+  readonly marks: unknown;
+  readonly photos: unknown;
+  readonly added: unknown;
+  readonly events: readonly unknown[];
+  /** The release the import was reviewed on (#6334), as a session's (`storedRelease`). */
+  readonly release?: unknown;
+}
+
+/** A staged import as `stagedSession` admits it. */
+export interface StagedSession extends KeptSession {
+  readonly generation: string;
+}
+
+/**
+ * What `stage` stores: an imported session's plan, state, events (as `eventsJson` text) and marks, at `generation`, and
+ * the release its review was made on (#6334), which its finish writes with the plan.
+ */
+export interface StageUpdate {
+  readonly generation: string;
   readonly planJson: string;
   readonly snapshotJson: string;
   readonly eventsJson: readonly string[];
   readonly marks: HistoryMarks;
-  /** The release its review was made on (#6334), as a keep's. */
   readonly release?: string | null;
-  readonly photos: readonly CapturedMediaRecord[];
+}
+
+/** A kept session's write refused while its scope holds a staged import that is not settled. */
+class StagedImportPending extends Error {
+  override readonly name = "StagedImportPending";
+  constructor() {
+    super("The script holds an imported session that is not settled yet.");
+  }
+}
+
+/** A kept-store write that cannot run: its database's connection closed for another page's upgrade. */
+class KeptStoreClosed extends Error {
+  override readonly name = "KeptStoreClosed";
+  constructor() {
+    super("Kept session storage was closed by another page.");
+  }
 }
 
 /**
- * Kept sessions with each scope's saved values beside them in one database, so that one transaction replaces both
- * (docs/DATA-AND-API.md#script-storage-in-the-browser).
+ * Runs `write`, whose own transaction refuses where a stage stands (`StagedImportPending`): only that refusal settles
+ * the scope's import through `imports` and runs `write` once more, so an ordinary write that finds no stage reads
+ * nothing first. By name: a host's session imports may come from another module copy.
  */
-export interface SavedDataStore extends KeptSessionStore {
-  /** The scope's saved values, as script storage. */
-  values(scope: string): ScriptStorageProvider;
-  /** The scopes that hold saved values, in name order; rejects when the store cannot be read. */
-  valueScopes(): Promise<readonly string[]>;
-  /**
-   * An import, in one transaction: `entries` replace the scope's saved values, and `session` the session it keeps with
-   * the photos only that used; `null`: the scope then keeps no session. `admit` runs inside it before anything is
-   * written, and throws to refuse it. Refused by it or by the store, everything stays as it was.
-   */
-  replaceScope(
-    scope: string,
-    entries: readonly RuntimeScriptStorageEntrySnapshot[],
-    session: ImportedSession | null,
-    admit: () => void,
-  ): Promise<void>;
+export async function settlingWrite<T>(
+  imports: SessionImports,
+  scope: string,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "StagedImportPending") throw error;
+    await imports.settle(scope);
+    return write();
+  }
 }
 
-/** What an import of saved data or of a session writes through. */
-export type SessionImports = Pick<SavedDataStore, "replaceScope">;
+/** Whether `store` keeps staged imports. */
+export function keepsImports<T extends KeptSessionStore>(
+  store: T | undefined,
+): store is T & KeptImportStore {
+  return store !== undefined && "stage" in store;
+}
+
+/** A staged result that the scope keeps no session: a saved-data import's (`KeptImportStore.stageDiscard`). */
+const DISCARD = "discard";
+
+/** The staged session when its fields have their types and its session is one `keptSession` admits, else `null`. */
+export function stagedSession(stored: StoredStage): StagedSession | null {
+  const { generation, kind, photos, added } = stored;
+  if (kind !== undefined) return null;
+  if (!isGeneration(generation) || !isReferenceList(photos) || !isReferenceList(added)) return null;
+  const session = keptSession(stored);
+  return session === null ? null : { ...session, generation };
+}
+
+/** A staged discard's generation, which both stores read back only in its exact form (`stagedForm`); else `null`. */
+export function stagedDiscard(stored: StoredStage): string | null {
+  return stored.kind === DISCARD && isGeneration(stored.generation) ? stored.generation : null;
+}
+
+/**
+ * Which form a stored stage has: a discard is exactly `{ generation, kind: "discard" }`, a session has no `kind`; any
+ * other tag is damaged data, which no reader takes for either and no settlement deletes or installs. Both stores write
+ * a stage from its own fields, so no field a caller adds reaches it. A session's own fields are `stagedSession`'s to
+ * check (#4959).
+ */
+function stagedForm(staged: Readonly<Record<string, unknown>>): "discard" | "session" | null {
+  if (!("kind" in staged)) return "session";
+  const { generation, kind, ...rest } = staged;
+  return kind === DISCARD && isGeneration(generation) && Object.keys(rest).length === 0
+    ? "discard"
+    : null;
+}
+
+const isReferenceList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /**
  * A kept session together with saved values of its own, by storage scope: the debug room of each script (DEBUGGER.md
@@ -116,7 +296,7 @@ export interface KeptRoomStore extends KeptSessionStore {
     entries: readonly RuntimeScriptStorageEntrySnapshot[],
     photos: readonly CapturedMediaRecord[],
   ): Promise<void>;
-  /** The room's saved values; a read of them, as a change without a run, rejects once the room is gone. */
+  /** The room's saved values, as script storage; every operation rejects once the room is gone. */
   values(scope: string): ScriptStorageProvider;
   /** Deletes the scope's session, at once; the room keeps its saved values and photos. */
   discardSession(scope: string): Promise<void>;
@@ -151,8 +331,6 @@ interface KeptSessionWrite {
   /** The session's release, written with its plan: where `planJson` is `null`, the stored one stays. */
   readonly release?: string | null;
   readonly snapshotJson: string;
-  /** The saved values the snapshot holds; `null` where its run could not read the scope's, as only a page's memory takes. */
-  readonly values: RunValues | null;
   readonly eventsFrom: number;
   readonly events: readonly PlayerEvent[];
   /** The engine's JSON of each of `events` (`serializeValidatedRuntimeJson`), which a store keeping text writes. */
@@ -163,32 +341,14 @@ interface KeptSessionWrite {
 }
 
 /**
- * The saved values a run's save holds, with the keys it `changed` since its last keep, or since it began, which alone
- * are written: a value it did not change stays as anything else wrote it. `at`: the place it began at (`placeSeen`).
- */
-export interface RunValues {
-  readonly rows: StoredValues;
-  readonly changed: readonly string[];
-  readonly at: number;
-}
-
-/** A run's write refused: the scope's place was replaced or cleared since the run began. */
-export class DisplacedRun extends Error {
-  override readonly name = "DisplacedRun";
-  constructor() {
-    super("The scope's place was replaced since the session began.");
-  }
-}
-
-/**
  * A session's write. With `replaces`, a first save, from event 0: in the publish's own transaction, everything else the
- * scope's session holds goes, as `discard` deletes it, but the photos `replaces` names, and the stored plan where
- * `planJson` is `null`; `photos` is `null` for a room's store, whose `media` holds its saved photos too: all stay.
+ * scope keeps goes, as `discard` deletes it, but the photos `replaces` names, and the stored plan where `planJson` is
+ * `null`. Not for a room's store, whose `media` holds its saved photos.
  */
 export type KeptSessionUpdate = KeptSessionWrite &
   (
     | { readonly replaces?: undefined }
-    | { readonly eventsFrom: 0; readonly replaces: { readonly photos: readonly string[] | null } }
+    | { readonly eventsFrom: 0; readonly replaces: { readonly photos: readonly string[] } }
   );
 
 /**
@@ -254,16 +414,6 @@ export function endsSession(event: PlayerEvent): boolean {
   return event.kind === "exit" || event.kind === "runtimeFailure";
 }
 
-/**
- * Whether `event`, the last a store holds of a session, proves that the session ended: the engine publishes an ending
- * event last (`src/runtime/operations/session-end.ts`). One that is no event proves nothing.
- */
-export function provesEnd(event: unknown): boolean {
-  const [read] = parsedEvents([event]);
-  // EVIDENCE: validation: interpreterEventProblem accepts the event before it is read as one.
-  return interpreterEventProblem(read) === null && endsSession(read as PlayerEvent);
-}
-
 // A reference as `CapturedMediaStore` hands it out (`captured-media.ts`), anywhere in JSON text.
 const REFERENCES_IN_TEXT =
   /captured-media:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,15}/gu;
@@ -293,11 +443,308 @@ export function capturedMediaReferencesInData(...data: readonly unknown[]): Set<
 }
 
 /**
- * The photos the session a store keeps for a scope uses, which stay stored while it does; without a store, none. A read
- * that is refused rejects, so a sweep defers.
+ * The photos the session a store keeps for a scope uses, a staged import's included, which stay stored while it does;
+ * without a store, none. A read that refuses rejects, so a sweep defers; so does a page-memory store while a marker
+ * names a durable stage of the scope, or the markers cannot be read (`imports`' observation).
  */
-export function keptPhotoReferences(store: KeptSessionStore | undefined): MediaInUse | undefined {
-  return store && (async (scope) => capturedMediaReferencesIn(await store.session(scope)));
+export function keptPhotoReferences(
+  store: KeptSessionStore | undefined,
+  imports?: SessionImports,
+): MediaInUse | undefined {
+  return (
+    store &&
+    (async (scope) => {
+      if (imports === undefined)
+        return capturedMediaReferencesIn(
+          await store.session(scope),
+          keepsImports(store) ? await store.staged(scope) : null,
+        );
+      const seen = await imports.observe(scope, "references");
+      if (unknownDurable(seen) || seen.stage === "refused" || seen.session === "refused")
+        throw new StagedImportPending();
+      return capturedMediaReferencesIn(seen.session, seen.stage);
+    })
+  );
+}
+
+/**
+ * One observation of a scope (docs/DATA-AND-API.md#session-transfer): the import marker names read first, then the
+ * record in one transaction, with the values' head read inside it where a decision needs it. Each part is what was read,
+ * `"refused"` where its read, or an earlier one of the transaction, refused, or `"unread"` where no decision needed it.
+ */
+export interface Observation {
+  readonly scope: string;
+  readonly durable: boolean;
+  readonly markers: readonly string[] | "refused";
+  readonly record: RecordHeader | "refused";
+  /** The generation the head publishes, `null` for the original layout. */
+  readonly head: string | null | "refused" | "unread";
+  readonly stage: StoredStage | null | "refused" | "unread";
+  readonly session: StoredKeptSession | null | "refused" | "unread";
+}
+
+/** What an observation is for: a reader's offer, a sweep's references, or a writer's settlement. */
+export type ObservationNeeds = "offer" | "references" | "settle";
+
+/** The staged generation the observation read, `null` for a stage without a usable one, `undefined` for no stage or none read. */
+export function stagedGeneration(seen: Observation): string | null | undefined {
+  if (seen.record === "refused" || seen.record.staged === null) return undefined;
+  const { generation } = seen.record.staged;
+  return isGeneration(generation) ? generation : null;
+}
+
+/** Whether the head the observation read selects its stage: `"unknown"` where the head could not be read. */
+export function selection(seen: Observation): boolean | "unknown" {
+  const generation = stagedGeneration(seen);
+  if (generation === undefined || generation === null) return false;
+  if (seen.head === "refused" || seen.head === "unread") return "unknown";
+  return seen.head === generation;
+}
+
+/** Whether a page-memory store's observation cannot rule out a durable import: a marker is there, or none can be read. */
+export function unknownDurable(seen: Observation): boolean {
+  return !seen.durable && (seen.markers === "refused" || seen.markers.length > 0);
+}
+
+/** A whole-values replacement or a predecessor's settlement refused: the scope's import state cannot be read. */
+class ImportStateUnreadable extends Error {
+  override readonly name = "ImportStateUnreadable";
+  constructor() {
+    super("The script's import state cannot be read.");
+  }
+}
+
+/** Whether `error` is an `ImportStateUnreadable`, by name: a host's session imports may come from another module copy. */
+export function importStateUnreadable(error: unknown): boolean {
+  return error instanceof Error && error.name === "ImportStateUnreadable";
+}
+
+/**
+ * Session imports of a kept-session store whose scopes' values `generations` publish (docs/DATA-AND-API.md#session-transfer):
+ * the observation every decision about an import takes, the stage, the commit that publishes its generation, and the
+ * writes that settle it, each checking its target again in its own transaction.
+ */
+export interface SessionImports {
+  /** Whether the store outlives the page. */
+  readonly durable: boolean;
+  /** A fresh generation for an import's values. */
+  reserve(): string;
+  /** One observation of the scope for `needs`; never rejects. */
+  observe(scope: string, needs: ObservationNeeds): Promise<Observation>;
+  /**
+   * Removes each marker the observation read before its record whose generation has no stage in it; a page-memory store
+   * proves nothing of durable data, so then nothing goes.
+   */
+  retire(seen: Observation): void;
+  stage(scope: string, update: StageUpdate, photos: readonly CapturedMediaRecord[]): Promise<void>;
+  /** A saved-data import's discard of the scope's session (`KeptImportStore.stageDiscard`). */
+  stageDiscard(scope: string, generation: string): Promise<void>;
+  /**
+   * The commit: within the gate of the staged import of `generation`, runs `check`, which throws to refuse it, then
+   * replaces the scope's values with `entries` at that generation, marked where the store is durable.
+   */
+  commit(
+    scope: string,
+    generation: string,
+    entries: readonly RuntimeScriptStorageEntrySnapshot[],
+    check: () => void,
+  ): Promise<void>;
+  /**
+   * The store's `finish` of a selected `generation`, `finished` its checkpoint once finished; then its marker goes, where
+   * its removal is not refused.
+   */
+  finish(scope: string, generation: string, finished?: string): Promise<"finished" | "changed">;
+  /** Drops the staged import of `generation` unless the values select it; once dropped, its marker goes, as `finish`'s. */
+  drop(scope: string, generation: string): Promise<"dropped" | "kept" | "changed">;
+  /**
+   * Finishes the import the values select, or drops one they do not, each checked in its transaction; rejects with
+   * `ImportStateUnreadable` where the observation cannot decide, or with the write's refusal.
+   */
+  settle(scope: string): Promise<void>;
+  /**
+   * A Start's discard (`KeptImportStore.discardTarget`); once its stage is gone, the marker of the stage it removed
+   * goes, and those the observation read before it. A marker whose removal is refused stays for a later observation to
+   * retire, which `finish` and `drop` leave alike.
+   */
+  discardTarget(
+    scope: string,
+    generation: string | null,
+  ): Promise<"discarded" | "none" | "changed">;
+  /** The explicit discard of the Stop and of a state that cannot be kept: the scope's session, a staged import included. */
+  discard(scope: string): Promise<void>;
+  /** A whole-values replacement: settles the scope's import, then replaces the values where none is staged. */
+  replaceValues(
+    scope: string,
+    entries: readonly RuntimeScriptStorageEntrySnapshot[],
+  ): Promise<void>;
+}
+
+export function sessionImports(
+  store: KeptSessionStore & KeptImportStore,
+  generations: ScriptStorageGenerations,
+): SessionImports {
+  const published = (scope: string): string | null | "refused" => {
+    try {
+      return generations.published(scope);
+    } catch {
+      return "refused";
+    }
+  };
+  // The original layout's head publishes `null`, which selects no stage.
+  const selects = (scope: string, generation: string) => () =>
+    generations.published(scope) === generation;
+  const markers = (scope: string): readonly string[] | "refused" => {
+    try {
+      return generations.markers(scope);
+    } catch {
+      return "refused";
+    }
+  };
+  const unmark = (scope: string, generation: string) => {
+    if (!store.durable) return;
+    try {
+      generations.unmark(scope, generation);
+    } catch {
+      // A marker that stays is removed by a later observation that finds no stage of its generation.
+    }
+  };
+  // In page memory, or where the kept store cannot be opened (`unseen`), a replacement admits no durable import it cannot
+  // see: a committed import that owes its finish has its marker (ruling 45066).
+  const admitsReplacement = (scope: string, unseen = !store.durable) => {
+    const names = markers(scope);
+    if (unseen && (names === "refused" || names.length > 0)) throw new StagedImportPending();
+  };
+  const imports: SessionImports = {
+    durable: store.durable,
+    reserve: () => generations.reserve(),
+    async observe(scope, needs) {
+      // Read before the record. `retire` removes only markers of these names: one written after the record read can
+      // name a stage that read missed.
+      const names = markers(scope);
+      const reads: { head: Observation["head"] } = { head: "unread" };
+      const read = await store.observe(scope, (header) => {
+        const staged = header.staged !== null;
+        const marked = names === "refused" || names.length > 0;
+        // With no stage and no marker, the head decides nothing.
+        if (needs !== "references" && (staged || (needs === "offer" && marked)))
+          reads.head = published(scope);
+        const { head } = reads;
+        if (needs === "settle") return { stage: false, session: false };
+        if (needs === "references") return { stage: true, session: true };
+        const generation = header.staged?.generation;
+        const selected = staged && typeof head === "string" && head === generation;
+        const unknown = staged && (head === "refused" || head === "unread");
+        return { stage: selected, session: !selected && !unknown };
+      });
+      return {
+        scope,
+        durable: store.durable,
+        markers: names,
+        record: read.record,
+        head: read.record === "refused" ? "unread" : reads.head,
+        stage: read.stage,
+        session: read.session,
+      };
+    },
+    retire(seen) {
+      if (!seen.durable || seen.record === "refused" || seen.markers === "refused") return;
+      const standing = stagedGeneration(seen);
+      for (const marked of seen.markers) if (marked !== standing) unmark(seen.scope, marked);
+    },
+    stage: (scope, update, photos) => store.stage(scope, update, photos),
+    stageDiscard: (scope, generation) => store.stageDiscard(scope, generation),
+    commit: (scope, generation, entries, check) =>
+      store.gate(scope, generation, () => {
+        check();
+        if (!store.durable) admitsReplacement(scope);
+        generations.replaceAt(scope, generation, entries, store.durable);
+      }),
+    async finish(scope, generation, finished) {
+      const result = await store.finish(scope, generation, selects(scope, generation), finished);
+      if (result === "finished") unmark(scope, generation);
+      return result;
+    },
+    async drop(scope, generation) {
+      const result = await store.drop(scope, generation, selects(scope, generation));
+      if (result === "dropped") unmark(scope, generation);
+      return result;
+    },
+    async settle(scope) {
+      const seen = await imports.observe(scope, "settle");
+      if (seen.record === "refused" || unknownDurable(seen)) throw new ImportStateUnreadable();
+      const generation = stagedGeneration(seen);
+      if (generation === undefined) return imports.retire(seen);
+      const selected = selection(seen);
+      if (generation === null || selected === "unknown") throw new ImportStateUnreadable();
+      const result = selected
+        ? await imports.finish(scope, generation)
+        : await imports.drop(scope, generation);
+      // The stage changed meanwhile: another page settles it, or a later settlement does.
+      if (result !== "finished" && result !== "dropped") throw new ImportStateUnreadable();
+      imports.retire(seen);
+    },
+    async discardTarget(scope, generation) {
+      const names = markers(scope);
+      const result = await store.discardTarget(scope, generation);
+      if (typeof result === "string") return result;
+      // The record is gone: no stage of the one it removed, nor of a marker read before it, stands.
+      if (result.discarded !== null) unmark(scope, result.discarded);
+      if (names !== "refused") for (const marked of names) unmark(scope, marked);
+      return "discarded";
+    },
+    async discard(scope) {
+      const names = markers(scope);
+      const removed = await store.discardAll(scope);
+      // The record is gone: no stage of a marker read before it, nor of the one it removed, stands.
+      if (removed !== null) unmark(scope, removed);
+      if (names !== "refused") for (const marked of names) unmark(scope, marked);
+    },
+    async replaceValues(scope, entries) {
+      const replace = () => {
+        admitsReplacement(scope);
+        generations.replaceAt(scope, generations.reserve(), entries, false);
+      };
+      try {
+        await settlingWrite(imports, scope, () => store.gate(scope, null, replace));
+      } catch (error) {
+        if (!(error instanceof KeptStoreClosed)) throw error;
+        admitsReplacement(scope, true);
+        generations.replaceAt(scope, generations.reserve(), entries, false);
+      }
+    },
+  };
+  return imports;
+}
+
+/**
+ * The browser-local values of `scope` in `storage`, whose whole-values replacements go through the session imports of
+ * `store` over the same storage, with those imports: what a Playroom of the script takes as `scriptStorage` and
+ * `sessionImports`.
+ */
+export function browserScriptStorage(
+  storage: Storage | undefined,
+  scope: string,
+  store: KeptSessionStore & KeptImportStore,
+): { readonly scriptStorage: ScriptStorageProvider; readonly sessionImports: SessionImports } {
+  const imports = sessionImports(store, localScriptStorageGenerations(storage));
+  return {
+    scriptStorage: importGuardedStorage(createLocalScriptStorage(storage, scope), imports),
+    sessionImports: imports,
+  };
+}
+
+/** `provider`, whose whole-values replacements go through `imports` (`replaceValues`); its saves stay its own. */
+function importGuardedStorage(
+  provider: ScriptStorageProvider,
+  imports: SessionImports,
+): ScriptStorageProvider {
+  return {
+    scope: provider.scope,
+    load: () => provider.load(),
+    write: (key, value) => provider.write(key, value),
+    replace: (entries) => imports.replaceValues(provider.scope, entries),
+    clear: () => imports.replaceValues(provider.scope, []),
+  };
 }
 
 /**
@@ -349,19 +796,45 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const noPlan = () => new Error("The kept session has no plan.");
 const eventGap = () => new RangeError("The kept session's events have a gap.");
 const missingRoom = () => new Error("This script has no debug room.");
-const missingPhoto = () => new Error("A photo of the session is no longer stored.");
-const unreadValues = () => new Error("The session began without the scope's saved values.");
-
-/** Each of `entries` as its key and stored text; a `TypeError` when they are not valid script storage. */
-function storedRows(entries: readonly RuntimeScriptStorageEntrySnapshot[]): StoredValues {
-  checkedEntries(entries);
-  return storedTexts(entries);
-}
 
 function checkedEntries(entries: readonly RuntimeScriptStorageEntrySnapshot[]): void {
   const failure = validateScriptStorageEntries(entries, "entries");
   if (failure !== null) throw new TypeError(failure);
 }
+
+function writtenEntries(
+  entries: readonly RuntimeScriptStorageEntrySnapshot[],
+  key: string,
+  value: RuntimeScriptStorageEntrySnapshot["value"] | null,
+): RuntimeScriptStorageEntrySnapshot[] {
+  const others = entries.filter((entry) => entry.key !== key);
+  if (value === null) return others;
+  const entry = { key, value };
+  checkedEntries([entry]);
+  return [...others, entry];
+}
+
+/** Stored values when they are valid script storage; they come from storage, so they are checked on every read. */
+function loadedEntries(values: unknown): readonly RuntimeScriptStorageEntrySnapshot[] {
+  let read = values;
+  // IndexedDB keeps them as JSON text (`storedData`); a room kept before kept them as data.
+  if (typeof values === "string")
+    try {
+      read = JSON.parse(values);
+    } catch {
+      read = undefined;
+    }
+  if (admitScriptStorageEntries(read, "values") !== null)
+    throw new Error("The debug room's saved data is unreadable.");
+  // EVIDENCE: validation: admitScriptStorageEntries accepted the stored values above.
+  return read as readonly RuntimeScriptStorageEntrySnapshot[];
+}
+
+/**
+ * Runtime data as IndexedDB keeps it: the engine's JSON text, since the browser's structured clone, like native JSON, runs
+ * out of stack on a value nested a few thousand deep.
+ */
+const storedData = (value: unknown): string => serializeValidatedRuntimeJson(value);
 
 /** Kept events as their JSON text holds them, external data still; text that is not JSON is no event. */
 function parsedEvents(records: readonly unknown[]): StoredKeptSession["events"] {
@@ -375,123 +848,21 @@ function parsedEvents(records: readonly unknown[]): StoredKeptSession["events"] 
   });
 }
 
-/**
- * A change of a scope's saved values with what becomes of the session the scope keeps. Every write of saved values is
- * one of these, which a store's one writer makes whole or not at all (155917 on #8059).
- */
-type ScopeChange =
-  /** A run's keep: its session and the values it holds, both new. */
-  | { readonly kind: "keep"; readonly update: KeptSessionUpdate }
-  /** An import or a Clear: every value replaced, and the session with it, or ended where it brings none. */
-  | {
-      readonly kind: "replace";
-      readonly rows: StoredValues;
-      readonly session: ImportedSession | null;
-    }
-  /** Debug's edit of one value without a run, made only where no unfinished session is kept. */
-  | { readonly kind: "edit"; readonly edit: ValueEdit }
-  /** A new debug room, refused where the scope has one. */
-  | {
-      readonly kind: "create";
-      readonly rows: StoredValues;
-      readonly photos: readonly CapturedMediaRecord[];
-    }
-  /** A debug room's end, with everything it holds. */
-  | { readonly kind: "discard" };
-
-/** A store's one writer of saved values: `admit` runs once every earlier write ended, and throws to refuse the change. */
-type ScopeWriter = (scope: string, change: ScopeChange, admit: () => void) => Promise<EditOutcome>;
-
-/**
- * The changes of a store that `write` makes, with how often each scope's place was replaced or cleared: a run that
- * began before one can no longer store its place and values over it.
- */
-function scopeChanges(write: ScopeWriter) {
-  const places = new Map<string, number>();
-  const placeSeen = (scope: string) => places.get(scope) ?? 0;
-  const displace = async (scope: string, change: ScopeChange, admit = () => {}) => {
-    await write(scope, change, admit);
-    places.set(scope, placeSeen(scope) + 1);
-  };
-  return {
-    placeSeen,
-    async publish(scope: string, update: KeptSessionUpdate): Promise<void> {
-      const at = update.values?.at ?? placeSeen(scope);
-      await write(scope, { kind: "keep", update }, () => {
-        if (at !== placeSeen(scope)) throw new DisplacedRun();
-      });
-    },
-    editValue: (scope: string, edit: ValueEdit) => write(scope, { kind: "edit", edit }, () => {}),
-    clear: (scope: string) => displace(scope, { kind: "replace", rows: [], session: null }),
-    replaceScope: async (
-      scope: string,
-      entries: readonly RuntimeScriptStorageEntrySnapshot[],
-      session: ImportedSession | null,
-      admit: () => void,
-    ) => displace(scope, { kind: "replace", rows: storedRows(entries), session }, admit),
-    create: async (
-      scope: string,
-      entries: readonly RuntimeScriptStorageEntrySnapshot[],
-      photos: readonly CapturedMediaRecord[],
-    ) => displace(scope, { kind: "create", rows: storedRows(entries), photos }),
-    discardRoom: (scope: string) => displace(scope, { kind: "discard" }),
-  };
+/** A store in this page's memory, for a browser without IndexedDB; a reload ends its sessions. */
+export function memoryKeptSessionStore(): KeptSessionStore & KeptImportStore {
+  return memorySessions();
 }
 
-/** The stored text an edit writes, or `null` to delete its key; a `TypeError` when it is not valid script storage. */
-const editedText = ({ key, value }: ValueEdit) =>
-  value === null ? null : admittedStoredText(key, value);
-
-/** A store in this page's memory, for tests and a session without storage; it ends with the page. */
-export function memoryKeptSessionStore(): SavedDataStore {
-  const { changes, reads } = memoryStore(false);
-  const { publish, placeSeen, editValue, clear, replaceScope } = changes;
-  return { ...reads, publish, placeSeen, editValue, clear, replaceScope };
-}
-
-/**
- * The store of a page whose browser refuses IndexedDB: sessions last as long as the page, and saved values are refused
- * as unreadable, so that no value outlives the place it belongs to.
- */
-export function pageOnlyKeptSessionStore(): SavedDataStore {
-  const refused = () => Promise.reject(new Error("Browser storage is unavailable."));
-  return {
-    ...memoryKeptSessionStore(),
-    values: (scope) => ({ scope, load: refused }),
-    editValue: refused,
-    clear: refused,
-    valueScopes: refused,
-    replaceScope: refused,
+/** The sessions of a memory store, which `discardSession` deletes without their photos. */
+function memorySessions(): KeptSessionStore &
+  KeptImportStore &
+  Pick<KeptRoomStore, "discardSession"> {
+  type MemorySession = Omit<StageUpdate, "eventsJson"> & {
+    readonly eventsJson: readonly string[];
+    readonly photos: readonly string[];
+    readonly added: readonly string[];
   };
-}
-
-/** A room store in this page's memory, for a browser without IndexedDB; a reload ends its rooms. */
-export function memoryKeptRoomStore(): KeptRoomStore {
-  const { changes, reads, inRoom, discardSession } = memoryStore(true);
-  const { publish, placeSeen, editValue, clear, create, discardRoom } = changes;
-  const { valueScopes: _valueScopes, values, ...store } = reads;
-  return {
-    ...store,
-    publish,
-    placeSeen,
-    editValue,
-    clear,
-    create,
-    discard: discardRoom,
-    discardSession,
-    read: async (scope) =>
-      inRoom(scope) ? { session: (await store.session(scope)) !== null } : null,
-    values: (scope) => ({
-      scope,
-      async load() {
-        if (!inRoom(scope)) throw missingRoom();
-        return values(scope).load();
-      },
-    }),
-  };
-}
-
-function memoryStore(rooms: boolean) {
+  type MemoryDiscard = { readonly generation: string; readonly kind: typeof DISCARD };
   interface Kept {
     session: {
       planJson: string;
@@ -500,170 +871,254 @@ function memoryStore(rooms: boolean) {
       recording?: RecordingLink;
       release?: string;
     } | null;
-    events: unknown[];
+    events: PlayerEvent[];
+    staged: MemorySession | MemoryDiscard | null;
     readonly media: Map<string, CapturedMediaRecord>;
   }
+  /** A stage as IndexedDB's record holds one: its fields, and its events as their JSON texts. */
+  const split = (staged: MemorySession | MemoryDiscard) => {
+    const {
+      eventsJson = [],
+      ...fields
+    }: Readonly<Record<string, unknown>> & { readonly eventsJson?: readonly string[] } = staged;
+    return { fields, eventsJson };
+  };
+  // A stage read whole goes through IndexedDB's own `storedStage`; its form, as in `finish`, through `stagedForm`.
+  const read = (staged: MemorySession | MemoryDiscard): StoredStage => {
+    const { fields, eventsJson } = split(staged);
+    return storedStage(fields, eventsJson);
+  };
   const kept = new Map<string, Kept>();
-  // Each scope's saved values as their stored texts, in the order of their keys, as the database's rows.
-  const saved = new Map<string, ReadonlyMap<string, string>>();
-  const made = new Set<string>();
   const scopeOf = (scope: string): Kept => {
     let found = kept.get(scope);
     if (found === undefined)
-      kept.set(scope, (found = { session: null, events: [], media: new Map() }));
+      kept.set(scope, (found = { session: null, events: [], staged: null, media: new Map() }));
     return found;
   };
-  const retain = (media: Map<string, CapturedMediaRecord>, photos: readonly string[]) => {
-    const retained = new Set(photos);
-    for (const reference of media.keys()) if (!retained.has(reference)) media.delete(reference);
-  };
-  const write: ScopeWriter = async (scope, change, admit) => {
-    const save = (rows: ReadonlyMap<string, string>) =>
-      rows.size === 0
-        ? void saved.delete(scope)
-        : void saved.set(scope, new Map([...rows].sort(([a], [b]) => (a < b ? -1 : 1))));
-    const rows = saved.get(scope) ?? new Map<string, string>();
-    admit();
-    switch (change.kind) {
-      case "keep": {
-        const { update } = change;
-        const found = scopeOf(scope);
-        const planJson = update.planJson ?? found.session?.planJson;
-        if (planJson === undefined) throw noPlan();
-        if (update.eventsFrom > found.events.length) throw eventGap();
-        if (update.replaces?.photos?.some((photo) => !found.media.has(photo))) throw missingPhoto();
-        const release = update.planJson === null ? found.session?.release : update.release;
-        found.events = [...found.events.slice(0, update.eventsFrom), ...update.events];
-        found.session = {
-          planJson,
-          snapshotJson: update.snapshotJson,
-          marks: update.marks,
-          ...(update.recording === undefined ? {} : { recording: update.recording }),
-          ...(typeof release === "string" ? { release } : {}),
-        };
-        if (update.replaces?.photos) retain(found.media, update.replaces.photos);
-        if (update.values === null) return "stored";
-        const next = new Map(rows);
-        changeRows(
-          update.values,
-          (key, text) => next.set(key, text),
-          (key) => next.delete(key),
-        );
-        save(next);
-        return "stored";
-      }
-      case "replace": {
-        const { session } = change;
-        save(new Map(change.rows));
-        if (session === null) {
-          kept.delete(scope);
-          return "stored";
-        }
-        const found = scopeOf(scope);
-        for (const photo of session.photos)
-          found.media.set(photo.reference, { ...photo, namespace: scope });
-        retain(
-          found.media,
-          session.photos.map((photo) => photo.reference),
-        );
-        found.events = [...parsedEvents(session.eventsJson)];
-        found.session = {
-          planJson: session.planJson,
-          snapshotJson: session.snapshotJson,
-          marks: session.marks,
-          ...(typeof session.release === "string" ? { release: session.release } : {}),
-        };
-        return "stored";
-      }
-      case "edit": {
-        if (rooms && !made.has(scope)) throw missingRoom();
-        const found = kept.get(scope);
-        if (found?.session && !provesEnd(found.events.at(-1))) return "unfinished";
-        const { key, expected } = change.edit;
-        const text = editedText(change.edit);
-        if (!holdsValue(rows.get(key), expected)) return "changed";
-        const next = new Map(rows);
-        if (text === null) next.delete(key);
-        else next.set(key, text);
-        save(next);
-        return "stored";
-      }
-      case "create": {
-        if (made.has(scope)) throw new Error("This script has a debug room already.");
-        kept.delete(scope);
-        for (const photo of change.photos)
-          scopeOf(scope).media.set(photo.reference, { ...photo, namespace: scope });
-        save(new Map(change.rows));
-        made.add(scope);
-        return "stored";
-      }
-      case "discard":
-        made.delete(scope);
-        kept.delete(scope);
-        save(new Map());
-        return "stored";
-    }
+  const unstaged = (scope: string) => {
+    if (kept.get(scope)?.staged) throw new StagedImportPending();
   };
   return {
-    changes: scopeChanges(write),
-    inRoom: (scope: string) => made.has(scope),
-    async discardSession(scope: string): Promise<void> {
+    durable: false,
+    session: async (scope) => {
+      const found = kept.get(scope);
+      return found?.session ? { ...found.session, events: [...found.events] } : null;
+    },
+    async staged(scope) {
+      const staged = kept.get(scope)?.staged;
+      return staged ? read(staged) : null;
+    },
+    async observe(scope, plan) {
+      const found = kept.get(scope);
+      const staged = found?.staged ?? null;
+      const session = found?.session ?? null;
+      const record: RecordHeader = {
+        staged: staged && { generation: staged.generation },
+        session: session && { snapshotJson: session.snapshotJson },
+      };
+      const wants = plan(record);
+      let stage: StoredStage | null | "unread" = null;
+      if (staged !== null) stage = wants.stage ? read(staged) : "unread";
+      return {
+        record,
+        stage,
+        session:
+          session === null
+            ? null
+            : wants.session
+              ? { ...session, events: [...found!.events] }
+              : "unread",
+      };
+    },
+    async stage(scope, update, photos) {
+      unstaged(scope);
+      const found = scopeOf(scope);
+      const references = capturedMediaReferencesIn(update.snapshotJson, update.eventsJson);
+      const added = photos.filter(
+        (photo) => references.has(photo.reference) && !found.media.has(photo.reference),
+      );
+      for (const photo of added) found.media.set(photo.reference, { ...photo, namespace: scope });
+      found.staged = {
+        generation: update.generation,
+        planJson: update.planJson,
+        snapshotJson: update.snapshotJson,
+        eventsJson: [...update.eventsJson],
+        marks: update.marks,
+        photos: [...references],
+        added: added.map((photo) => photo.reference),
+        ...(typeof update.release === "string" ? { release: update.release } : {}),
+      };
+    },
+    async stageDiscard(scope, generation) {
+      unstaged(scope);
+      scopeOf(scope).staged = { generation, kind: DISCARD };
+    },
+    async gate(scope, generation, apply) {
+      const staged = kept.get(scope)?.staged ?? null;
+      // With no generation, any stage refuses, a damaged one included.
+      if (generation === null ? staged !== null : staged?.generation !== generation)
+        throw new StagedImportPending();
+      apply();
+    },
+    async finish(scope, generation, selected, finished) {
+      const found = kept.get(scope);
+      const staged = found?.staged;
+      if (!found || !staged || staged.generation !== generation)
+        return finished !== undefined && found?.session?.snapshotJson === finished && !staged
+          ? "finished"
+          : "changed";
+      const { fields, eventsJson } = split(staged);
+      const form = stagedForm(fields);
+      const stage = storedStage(fields, eventsJson);
+      const session = form === "session" ? stagedSession(stage) : null;
+      // Neither form, or a session its checks refuse: damaged data, which no finish deletes or installs.
+      if (form === null || (form === "session" && session === null))
+        throw new StagedImportPending();
+      if (!selected()) return "changed";
+      if (session === null) {
+        kept.delete(scope);
+        return "finished";
+      }
+      found.session = {
+        planJson: session.planJson,
+        snapshotJson: session.snapshotJson,
+        marks: session.marks,
+        ...(session.release === undefined ? {} : { release: session.release }),
+      };
+      found.events = [...session.events];
+      found.staged = null;
+      const retained = new Set(isReferenceList(stage.photos) ? stage.photos : []);
+      for (const reference of found.media.keys())
+        if (!retained.has(reference)) found.media.delete(reference);
+      return "finished";
+    },
+    async drop(scope, generation, selected) {
+      const found = kept.get(scope);
+      const staged = found?.staged;
+      if (!found || !staged || staged.generation !== generation) return "changed";
+      if (selected()) return "kept";
+      found.staged = null;
+      const { added } = split(staged).fields;
+      if (isReferenceList(added)) for (const reference of added) found.media.delete(reference);
+      return "dropped";
+    },
+    async discardAll(scope) {
+      const generation = kept.get(scope)?.staged?.generation;
+      kept.delete(scope);
+      return isGeneration(generation) ? generation : null;
+    },
+    async discardTarget(scope, generation) {
+      const staged = kept.get(scope)?.staged;
+      if (!staged) return "none";
+      if (generation !== null && staged.generation !== generation) return "changed";
+      kept.delete(scope);
+      return { discarded: isGeneration(staged.generation) ? staged.generation : null };
+    },
+    async publish(scope, update, base) {
+      unstaged(scope);
+      const found = scopeOf(scope);
+      if (base !== undefined && (found.session?.snapshotJson ?? null) !== base.snapshotJson)
+        throw new BaseChanged();
+      const planJson = update.planJson ?? found.session?.planJson;
+      if (planJson === undefined) throw noPlan();
+      if (update.eventsFrom > found.events.length) throw eventGap();
+      const release = update.planJson === null ? found.session?.release : update.release;
+      found.events = [...found.events.slice(0, update.eventsFrom), ...update.events];
+      found.session = {
+        planJson,
+        snapshotJson: update.snapshotJson,
+        marks: update.marks,
+        ...(update.recording === undefined ? {} : { recording: update.recording }),
+        ...(typeof release === "string" ? { release } : {}),
+      };
+      if (update.replaces !== undefined) {
+        const retained = new Set(update.replaces.photos);
+        for (const reference of found.media.keys())
+          if (!retained.has(reference)) found.media.delete(reference);
+      }
+    },
+    media: {
+      get: async (namespace, reference) => kept.get(namespace)?.media.get(reference) ?? null,
+      async add(record) {
+        const photos = scopeOf(record.namespace).media;
+        if (photos.has(record.reference))
+          throw new DOMException("The photo is stored already.", "ConstraintError");
+        photos.set(record.reference, record);
+      },
+      delete: async (namespace, reference) => void kept.get(namespace)?.media.delete(reference),
+      listReferences: async (namespace) => [...(kept.get(namespace)?.media.keys() ?? [])],
+    },
+    async discard(scope) {
+      unstaged(scope);
+      kept.delete(scope);
+    },
+    async discardSession(scope) {
       const found = kept.get(scope);
       if (found === undefined) return;
       found.session = null;
       found.events = [];
     },
-    reads: {
-      session: async (scope: string) => {
-        const found = kept.get(scope);
-        return found?.session ? { ...found.session, events: [...found.events] } : null;
+  };
+}
+
+/** A room store in this page's memory, for a browser without IndexedDB; a reload ends its rooms. */
+export function memoryKeptRoomStore(): KeptRoomStore {
+  const sessions = memorySessions();
+  const rooms = new Map<string, readonly RuntimeScriptStorageEntrySnapshot[]>();
+  const room = (scope: string) => {
+    const values = rooms.get(scope);
+    if (values === undefined) throw missingRoom();
+    return values;
+  };
+  return {
+    ...sessions,
+    read: async (scope) =>
+      rooms.has(scope) ? { session: (await sessions.session(scope)) !== null } : null,
+    async create(scope, entries, photos) {
+      checkedEntries(entries);
+      if (rooms.has(scope)) throw new Error("This script has a debug room already.");
+      await sessions.discard(scope);
+      rooms.set(scope, [...entries]);
+      for (const photo of photos) await sessions.media.add({ ...photo, namespace: scope });
+    },
+    values: (scope) => ({
+      scope,
+      load: async () => room(scope),
+      write: async (key, value) => void rooms.set(scope, writtenEntries(room(scope), key, value)),
+      replace: async (entries) => {
+        checkedEntries(entries);
+        room(scope);
+        rooms.set(scope, [...entries]);
       },
-      media: {
-        get: async (namespace, reference) => kept.get(namespace)?.media.get(reference) ?? null,
-        async add(record) {
-          const photos = scopeOf(record.namespace).media;
-          if (photos.has(record.reference))
-            throw new DOMException("The photo is stored already.", "ConstraintError");
-          photos.set(record.reference, record);
-        },
-        delete: async (namespace, reference) => void kept.get(namespace)?.media.delete(reference),
-        listReferences: async (namespace) => [...(kept.get(namespace)?.media.keys() ?? [])],
-      } satisfies CapturedMediaRepository,
-      discard: async (scope: string) => void kept.delete(scope),
-      values: (scope: string): ScriptStorageProvider => ({
-        scope,
-        load: async () => storedEntries(saved.get(scope) ?? []),
-      }),
-      valueScopes: async () => [...saved.keys()].sort(),
+      clear: async () => {
+        room(scope);
+        rooms.set(scope, []);
+      },
+    }),
+    async discard(scope) {
+      rooms.delete(scope);
+      await sessions.discard(scope);
     },
   };
 }
 
-// 3: each scope's saved values are in `values`, beside its session.
-const DATABASE_VERSION = 3;
+// 2: keeps each session's plan in a record of its own in `plans`, so keeping a step rewrites only what changed.
+const DATABASE_VERSION = 2;
 const ROOMS = "rooms";
 const SESSIONS = "sessions";
 const PLANS = "plans";
 const EVENTS = "events";
 const MEDIA = "media";
-// A saved value's text (`storedText`) by [scope, key].
-const VALUES = "values";
-const ROOM_STORES = [ROOMS, SESSIONS, PLANS, EVENTS, MEDIA, VALUES] as const;
-type Store = (typeof ROOM_STORES)[number];
 
 /**
- * Opens the kept sessions of this browser in IndexedDB (`teasescript-kept-sessions`): sessions and their plans by
- * scope, events by scope and position, photos by scope and reference, and saved values by scope and key. Each operation
- * is one transaction. Rejects when IndexedDB is unavailable or refused.
+ * Opens the kept sessions of this browser in IndexedDB (`teasescript-kept-sessions`): sessions and their plans by scope,
+ * events by scope and position, and photos by scope and reference. Each operation is one transaction. Rejects when IndexedDB is unavailable
+ * or refused.
  */
 export async function openIndexedDbKeptSessionStore(
   name = "teasescript-kept-sessions",
-): Promise<SavedDataStore> {
-  const database = await browserDatabase(() => openDatabase(name, false));
-  const { publish, placeSeen, editValue, clear, replaceScope } = scopeChanges(
-    indexedDbWriter(database),
-  );
-  return { ...indexedDbReads(database), publish, placeSeen, editValue, clear, replaceScope };
+): Promise<KeptSessionStore & KeptImportStore> {
+  return indexedDbStore(await openDatabase(name, false));
 }
 
 /**
@@ -673,35 +1128,11 @@ export async function openIndexedDbKeptSessionStore(
 export async function openIndexedDbKeptRoomStore(
   name = "teasescript-debug-rooms",
 ): Promise<KeptRoomStore> {
-  const database = await browserDatabase(() => openDatabase(name, true));
-  const { publish, placeSeen, editValue, clear, create, discardRoom } = scopeChanges(
-    indexedDbWriter(database, true),
-  );
-  const { valueScopes: _valueScopes, ...sessions } = indexedDbReads(database);
-  return {
-    ...sessions,
-    publish,
-    placeSeen,
-    editValue,
-    clear,
-    create,
-    discard: discardRoom,
-    read: (scope) =>
-      transact(database, [ROOMS, SESSIONS], "readonly", (transaction, done) =>
-        got(transaction.objectStore(ROOMS).getKey(scope), (room) => {
-          if (room === undefined) return done(null);
-          got(transaction.objectStore(SESSIONS).getKey(scope), (session) =>
-            done({ session: session !== undefined }),
-          );
-        }),
-      ),
-    values: (scope) => valuesOf(database, scope, true),
-    discardSession: (scope) =>
-      transact<void>(database, [SESSIONS, PLANS, EVENTS], "readwrite", (transaction) =>
-        deleteSession(transaction, scope),
-      ),
-  };
+  return indexedDbRoomStore(await openDatabase(name, true));
 }
+
+/** The connections closed after they opened, as for another page's upgrade: they run no transaction any more. */
+const closedDatabases = new WeakSet<IDBDatabase>();
 
 function openDatabase(name: string, rooms: boolean): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -710,147 +1141,109 @@ function openDatabase(name: string, rooms: boolean): Promise<IDBDatabase> {
       return;
     }
     const request = indexedDB.open(name, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const database = request.result;
-      // An earlier version's data is not carried over (README-FIRST.md "Project phase").
-      // The list is live: each deletion shortens it.
-      for (const store of Array.from(database.objectStoreNames)) database.deleteObjectStore(store);
-      if (rooms) database.createObjectStore(ROOMS, { keyPath: "scope" });
-      database.createObjectStore(SESSIONS, { keyPath: "scope" });
+      if (event.oldVersion === 0) {
+        if (rooms) database.createObjectStore(ROOMS, { keyPath: "scope" });
+        database.createObjectStore(SESSIONS, { keyPath: "scope" });
+        database.createObjectStore(EVENTS);
+        database.createObjectStore(MEDIA, { keyPath: ["namespace", "reference"] });
+      } else {
+        // Sessions kept in version 1, each with its plan, are not carried over: their scripts show Start (owner
+        // decision, 2026-10-09). A debug room keeps its saved values and photos; kept sessions' photos go with them.
+        const upgrade = request.transaction!;
+        upgrade.objectStore(SESSIONS).clear();
+        upgrade.objectStore(EVENTS).clear();
+        if (!rooms) upgrade.objectStore(MEDIA).clear();
+      }
       database.createObjectStore(PLANS, { keyPath: "scope" });
-      database.createObjectStore(EVENTS);
-      database.createObjectStore(MEDIA, { keyPath: ["namespace", "reference"] });
-      database.createObjectStore(VALUES);
     };
     request.onblocked = () =>
       reject(new DOMException("Kept session storage is blocked.", "InvalidStateError"));
     request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      // Another tab upgrading the database needs this connection closed; this page's writes then know it.
+      database.onversionchange = () => {
+        database.close();
+        closedDatabases.add(database);
+      };
+      database.onclose = () => closedDatabases.add(database);
+      resolve(database);
+    };
   });
 }
 
 // Every key [scope, …] sorts between [scope] and [scope, []]: arrays sort after numbers and strings.
 const scopeRange = (scope: string) => IDBKeyRange.bound([scope], [scope, []]);
-/** The scope and key of a `VALUES` row, or `null` for a row no writer here makes. */
-const valueKey = (row: IDBValidKey): readonly [scope: string, key: string] | null =>
-  Array.isArray(row) && row.length === 2 && typeof row[0] === "string" && typeof row[1] === "string"
-    ? [row[0], row[1]]
-    : null;
-/** The key and text of a scope's `VALUES` rows, `texts[i]` stored under `keys[i]`, but those no writer here makes. */
-const valueRows = <T>(keys: readonly IDBValidKey[], texts: readonly T[]) =>
-  keys.flatMap((row, index) => {
-    const key = valueKey(row);
-    return key === null ? [] : [[key[1], texts[index]!] as const];
-  });
 const eventsFrom = (scope: string, from: number) =>
   IDBKeyRange.bound([scope, from], [scope, Infinity]);
-/** Deletes the session the scope keeps: its record, plan and events. */
-function deleteSession(transaction: IDBTransaction, scope: string): void {
+// A staged import's events, by position: [scope, "staged", n].
+const STAGED = "staged";
+const stagedEvents = (scope: string) =>
+  IDBKeyRange.bound([scope, STAGED, 0], [scope, STAGED, Infinity]);
+
+/**
+ * A record's staged member with its events, as read: external data until `stagedSession` or `stagedDiscard` checked
+ * it. A stage of neither form reads with a `kind` neither takes.
+ */
+function storedStage(staged: unknown, records: readonly unknown[]): StoredStage {
+  const fields = isRecord(staged) ? staged : {};
+  const form = stagedForm(fields);
+  return {
+    generation: fields["generation"],
+    kind: form === "discard" ? DISCARD : form === null ? null : undefined,
+    planJson: fields["planJson"],
+    snapshotJson: fields["snapshotJson"],
+    marks: fields["marks"],
+    photos: fields["photos"],
+    added: fields["added"],
+    events: parsedEvents(records),
+    ...("release" in fields ? { release: fields["release"] } : {}),
+  };
+}
+
+/** Deletes everything the scope keeps: its record, plan, events, staged ones included, and photos. */
+function deleteScope(transaction: IDBTransaction, scope: string): void {
   transaction.objectStore(SESSIONS).delete(scope);
   transaction.objectStore(PLANS).delete(scope);
   transaction.objectStore(EVENTS).delete(scopeRange(scope));
-}
-
-/** Makes `rows` the scope's saved values. */
-function replaceValues(transaction: IDBTransaction, scope: string, rows: StoredValues): void {
-  const values = transaction.objectStore(VALUES);
-  values.delete(scopeRange(scope));
-  for (const [key, text] of rows) values.put(text, [scope, key]);
-}
-
-/** Puts each value a run changed, or deletes the key it no longer holds. */
-function changeRows(
-  { rows, changed }: RunValues,
-  put: (key: string, text: string) => void,
-  remove: (key: string) => void,
-): void {
-  const held = new Map(rows);
-  for (const key of changed) {
-    const text = held.get(key);
-    if (text === undefined) remove(key);
-    else put(key, text);
-  }
-}
-
-/** Deletes the scope's photos but those `retained` names; `missing` runs where one of those is not stored. */
-function retainPhotos(
-  transaction: IDBTransaction,
-  scope: string,
-  retained: readonly string[],
-  missing: () => void,
-): void {
-  const media = transaction.objectStore(MEDIA);
-  got(media.getAllKeys(scopeRange(scope)), (keys) => {
-    const absent = new Set<unknown>(retained);
-    for (const key of keys) if (Array.isArray(key) && !absent.delete(key[1])) media.delete(key);
-    if (absent.size > 0) missing();
-  });
+  transaction.objectStore(MEDIA).delete(scopeRange(scope));
 }
 
 /**
  * Runs `work` in one transaction of `database` over `stores` and resolves with its result once the transaction committed;
- * `work` receives a `fail` that aborts the transaction with an error, so nothing it wrote stays. A transaction that may
- * write never holds the saved values: only `indexedDbWriter` takes one that does.
+ * `work` receives a `fail` that aborts the transaction with an error, so nothing it wrote stays.
  */
 function transact<T>(
-  database: BrowserDatabase,
-  stores: readonly Store[],
-  mode: "readonly",
-  work: TransactionWork<T>,
-): Promise<T>;
-function transact<T>(
-  database: BrowserDatabase,
-  stores: readonly Exclude<Store, typeof VALUES>[],
-  mode: "readwrite",
-  work: TransactionWork<T>,
-): Promise<T>;
-function transact<T>(
-  database: BrowserDatabase,
-  stores: readonly Store[],
-  mode: "readonly" | "readwrite",
-  work: TransactionWork<T>,
+  database: IDBDatabase,
+  stores: readonly string[],
+  mode: IDBTransactionMode,
+  work: (
+    transaction: IDBTransaction,
+    done: (result: T) => void,
+    fail: (error: Error) => void,
+  ) => void,
 ): Promise<T> {
-  return committed(database, stores, mode, work);
-}
-
-type TransactionWork<T> = (
-  transaction: IDBTransaction,
-  done: (result: T) => void,
-  fail: (error: Error) => void,
-) => void;
-
-/** `transact` over any store. */
-function committed<T>(
-  database: BrowserDatabase,
-  stores: readonly Store[],
-  mode: "readonly" | "readwrite",
-  work: TransactionWork<T>,
-): Promise<T> {
-  return new Promise((resolve, reject) =>
-    database.begin(
-      stores,
-      mode,
-      (transaction) => {
-        let result: T;
-        let failure: Error | null = null;
-        transaction.oncomplete = () => resolve(result);
-        // A request's error reaches the transaction before the transaction has an error of its own, so it is the cause.
-        transaction.onerror = (event) =>
-          reject(failure ?? requestError(event) ?? new DOMException("Aborted.", "AbortError"));
-        transaction.onabort = () =>
-          reject(failure ?? transaction.error ?? new DOMException("Aborted.", "AbortError"));
-        work(
-          transaction,
-          (value) => (result = value),
-          (error) => {
-            failure = error;
-            transaction.abort();
-          },
-        );
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction([...stores], mode);
+    let result: T;
+    let failure: Error | null = null;
+    transaction.oncomplete = () => resolve(result);
+    // A request's error reaches the transaction before the transaction has an error of its own, so it is the cause.
+    transaction.onerror = (event) =>
+      reject(failure ?? requestError(event) ?? new DOMException("Aborted.", "AbortError"));
+    transaction.onabort = () =>
+      reject(failure ?? transaction.error ?? new DOMException("Aborted.", "AbortError"));
+    work(
+      transaction,
+      (value) => (result = value),
+      (error) => {
+        failure = error;
+        transaction.abort();
       },
-      reject,
-    ),
-  );
+    );
+  });
 }
 
 const requestError = (event: Event) =>
@@ -860,215 +1253,37 @@ const got = <T>(request: IDBRequest<T>, then: (value: T) => void) => {
   request.onsuccess = () => then(request.result);
 };
 
-/**
- * The one writer of the browser's saved values: each change in one transaction over them and all it touches, which reads
- * the scope's session first. `rooms`: a debug rooms' database.
- */
-function indexedDbWriter(database: BrowserDatabase, rooms = false): ScopeWriter {
-  return async (scope, change, admit) => {
-    if (change.kind === "keep" && change.update.values === null) throw unreadValues();
-    // Bytes are read before the transaction starts, which commits once no request of it is pending.
-    const photos =
-      change.kind === "create"
-        ? await Promise.all(change.photos.map(storableCapturedMedia))
-        : change.kind === "replace" && change.session !== null
-          ? await Promise.all(change.session.photos.map(storableCapturedMedia))
-          : [];
-    const edited = change.kind === "edit" ? editedText(change.edit) : null;
-    return committed<EditOutcome>(
-      database,
-      writtenStores(change, rooms),
-      "readwrite",
-      (transaction, done, fail) => {
-        const values = transaction.objectStore(VALUES);
-        const sessions = transaction.objectStore(SESSIONS);
-        // In its first request's answer the transaction follows those before it.
-        got(sessions.get(scope), (kept: Record<string, unknown> | undefined) => {
-          try {
-            admit();
-          } catch (error) {
-            return fail(error instanceof Error ? error : new Error(String(error)));
-          }
-          switch (change.kind) {
-            case "keep":
-              return keepSession(transaction, scope, kept, change.update, done, fail);
-            case "replace":
-              replaceValues(transaction, scope, change.rows);
-              deleteSession(transaction, scope);
-              transaction.objectStore(MEDIA).delete(scopeRange(scope));
-              if (change.session !== null) putImported(transaction, scope, change.session, photos);
-              return done("stored");
-            case "edit": {
-              const { key, expected } = change.edit;
-              const make = () =>
-                whetherUnfinished(transaction, scope, kept, (unfinished) => {
-                  if (unfinished) return done("unfinished");
-                  got(values.get([scope, key]), (text) => {
-                    if (!holdsValue(text, expected)) return done("changed");
-                    if (edited === null) values.delete([scope, key]);
-                    else values.put(edited, [scope, key]);
-                    done("stored");
-                  });
-                });
-              if (!rooms) return make();
-              return got(transaction.objectStore(ROOMS).getKey(scope), (room) =>
-                room === undefined ? fail(missingRoom()) : make(),
-              );
-            }
-            case "create":
-              // Nothing of an earlier room may stay; `add` fails when the scope has a room.
-              deleteSession(transaction, scope);
-              transaction.objectStore(MEDIA).delete(scopeRange(scope));
-              transaction.objectStore(ROOMS).add({ scope });
-              replaceValues(transaction, scope, change.rows);
-              for (const photo of photos)
-                transaction.objectStore(MEDIA).add({ ...photo, namespace: scope });
-              return done("stored");
-            case "discard":
-              transaction.objectStore(ROOMS).delete(scope);
-              deleteSession(transaction, scope);
-              transaction.objectStore(MEDIA).delete(scopeRange(scope));
-              replaceValues(transaction, scope, []);
-              return done("stored");
-            default:
-              change satisfies never;
-          }
-        });
-      },
+function indexedDbStore(database: IDBDatabase): KeptSessionStore & KeptImportStore {
+  /** The scope's record, unless it holds a staged import: then the transaction fails with `StagedImportPending`. */
+  const unstaged = (
+    transaction: IDBTransaction,
+    scope: string,
+    fail: (error: Error) => void,
+    then: (record: Record<string, unknown> | undefined) => void,
+  ) =>
+    got(
+      transaction.objectStore(SESSIONS).get(scope),
+      (record: Record<string, unknown> | undefined) =>
+        record?.[STAGED] === undefined ? then(record) : fail(new StagedImportPending()),
     );
+  const stagedOf = (record: Record<string, unknown> | undefined) => {
+    const staged = record?.[STAGED];
+    return isRecord(staged) ? staged : null;
   };
-}
-
-function writtenStores(change: ScopeChange, rooms: boolean): readonly Store[] {
-  switch (change.kind) {
-    case "keep":
-      return [
-        SESSIONS,
-        PLANS,
-        EVENTS,
-        VALUES,
-        ...(change.update.replaces?.photos == null ? [] : ([MEDIA] as const)),
-      ];
-    case "replace":
-      return [SESSIONS, PLANS, EVENTS, MEDIA, VALUES];
-    case "edit":
-      return [SESSIONS, EVENTS, VALUES, ...(rooms ? ([ROOMS] as const) : [])];
-    case "create":
-    case "discard":
-      return ROOM_STORES;
-  }
-}
-
-/** Whether the session `kept` can still play: any that its last event does not prove ended, one that cannot be read too. */
-function whetherUnfinished(
-  transaction: IDBTransaction,
-  scope: string,
-  kept: Record<string, unknown> | undefined,
-  then: (unfinished: boolean) => void,
-): void {
-  if (kept === undefined) return then(false);
-  const count = kept["eventCount"];
-  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 1) return then(true);
-  got(transaction.objectStore(EVENTS).get([scope, count - 1]), (event) => then(!provesEnd(event)));
-}
-
-/**
- * A keep over `previous`, the scope's session. The plan never changes while the session runs, so it is written only
- * when it is given, which the session's first step does, and goes with the session: a later step reads and writes only
- * the snapshot, marks, event count, and new events, and its plan is there whenever its session is.
- */
-function keepSession(
-  transaction: IDBTransaction,
-  scope: string,
-  previous: Record<string, unknown> | undefined,
-  update: KeptSessionUpdate,
-  done: (outcome: EditOutcome) => void,
-  fail: (error: Error) => void,
-): void {
-  if (update.planJson === null && previous === undefined) return fail(noPlan());
-  const events = transaction.objectStore(EVENTS);
-  const photos = update.replaces?.photos ?? null;
-  if (update.replaces === undefined) {
-    const eventCount = previous?.["eventCount"] ?? 0;
-    if (typeof eventCount !== "number" || update.eventsFrom > eventCount) return fail(eventGap());
-    events.delete(eventsFrom(scope, update.eventsFrom));
-  } else {
-    // The session kept before goes in this transaction, whatever its record holds, with every photo of the scope the new
-    // one does not keep.
-    events.delete(scopeRange(scope));
-    if (photos !== null) retainPhotos(transaction, scope, photos, () => fail(missingPhoto()));
-  }
-  if (update.planJson !== null)
-    transaction
-      .objectStore(PLANS)
-      .put({
-        scope,
-        planJson: update.planJson,
-        ...(typeof update.release === "string" ? { release: update.release } : {}),
-      });
-  update.eventsJson.forEach((event, index) =>
-    events.put(event, [scope, update.eventsFrom + index]),
-  );
-  transaction
-    .objectStore(SESSIONS)
-    .put({
-      scope,
-      snapshotJson: update.snapshotJson,
-      marks: update.marks,
-      eventCount: update.eventsFrom + update.events.length,
-      ...(update.recording === undefined ? {} : { recording: update.recording }),
-    });
-  const values = transaction.objectStore(VALUES);
-  changeRows(
-    update.values!,
-    (key, text) => values.put(text, [scope, key]),
-    (key) => values.delete([scope, key]),
-  );
-  done("stored");
-}
-
-/** The session an import brings, with its `photos`, over a scope whose own just went. */
-function putImported(
-  transaction: IDBTransaction,
-  scope: string,
-  session: ImportedSession,
-  photos: readonly Awaited<ReturnType<typeof storableCapturedMedia>>[],
-): void {
-  for (const photo of photos) transaction.objectStore(MEDIA).put({ ...photo, namespace: scope });
-  const events = transaction.objectStore(EVENTS);
-  session.eventsJson.forEach((event, index) => events.put(event, [scope, index]));
-  transaction
-    .objectStore(PLANS)
-    .put({
-      scope,
-      planJson: session.planJson,
-      ...(typeof session.release === "string" ? { release: session.release } : {}),
-    });
-  transaction
-    .objectStore(SESSIONS)
-    .put({
-      scope,
-      snapshotJson: session.snapshotJson,
-      marks: session.marks,
-      eventCount: session.eventsJson.length,
-    });
-}
-
-/** What a browser's store reads, and the writes that leave the saved values as they are. */
-function indexedDbReads(
-  database: BrowserDatabase,
-): Omit<SavedDataStore, "publish" | "placeSeen" | "editValue" | "clear" | "replaceScope"> {
   return {
+    durable: true,
     session: (scope) =>
       transact(database, [SESSIONS, PLANS, EVENTS], "readonly", (transaction, done) =>
         got(
           transaction.objectStore(SESSIONS).get(scope),
           (session: Record<string, unknown> | undefined) => {
-            if (session === undefined) return done(null);
+            // A record holding only a staged import keeps no session yet.
+            if (session === undefined || !("snapshotJson" in session)) return done(null);
             got(
               transaction.objectStore(PLANS).get(scope),
               (plan: Record<string, unknown> | undefined) =>
                 got(transaction.objectStore(EVENTS).getAll(eventsFrom(scope, 0)), (records) =>
+                  // Each event is JSON text (`eventsJson`), or data in a session kept before.
                   done({
                     planJson: plan?.["planJson"],
                     release: plan?.["release"],
@@ -1082,6 +1297,345 @@ function indexedDbReads(
           },
         ),
       ),
+    staged: (scope) =>
+      transact(database, [SESSIONS, EVENTS], "readonly", (transaction, done) =>
+        got(
+          transaction.objectStore(SESSIONS).get(scope),
+          (record: Record<string, unknown> | undefined) => {
+            const staged = record?.[STAGED];
+            if (staged === undefined) return done(null);
+            got(transaction.objectStore(EVENTS).getAll(stagedEvents(scope)), (records) =>
+              done(storedStage(staged, records)),
+            );
+          },
+        ),
+      ),
+    async observe(scope, plan) {
+      // A part still `"pending"` when the transaction fails was refused.
+      const read: {
+        record: KeptRead["record"];
+        stage: KeptRead["stage"] | "pending";
+        session: KeptRead["session"] | "pending";
+      } = { record: "refused", stage: "pending", session: "pending" };
+      try {
+        await transact<void>(database, [SESSIONS, PLANS, EVENTS], "readonly", (transaction) =>
+          got(
+            transaction.objectStore(SESSIONS).get(scope),
+            (value: Record<string, unknown> | undefined) => {
+              const staged = value?.[STAGED];
+              const fields = isRecord(staged) ? staged : {};
+              const record: RecordHeader = {
+                staged: staged === undefined ? null : { generation: fields["generation"] },
+                session:
+                  value !== undefined && "snapshotJson" in value
+                    ? { snapshotJson: value["snapshotJson"] }
+                    : null,
+              };
+              read.record = record;
+              const wants = plan(record);
+              if (staged === undefined) read.stage = null;
+              else if (!wants.stage) read.stage = "unread";
+              else
+                got(transaction.objectStore(EVENTS).getAll(stagedEvents(scope)), (records) => {
+                  read.stage = storedStage(staged, records);
+                });
+              if (record.session === null) read.session = null;
+              else if (!wants.session) read.session = "unread";
+              else
+                got(
+                  transaction.objectStore(PLANS).get(scope),
+                  (kept: Record<string, unknown> | undefined) =>
+                    got(transaction.objectStore(EVENTS).getAll(eventsFrom(scope, 0)), (records) => {
+                      read.session = {
+                        planJson: kept?.["planJson"],
+                        release: kept?.["release"],
+                        snapshotJson: value!["snapshotJson"],
+                        marks: value!["marks"],
+                        recording: value!["recording"],
+                        events: parsedEvents(records),
+                      };
+                    }),
+                );
+            },
+          ),
+        );
+      } catch {
+        // What was read before the refusal stays; the rest is refused.
+      }
+      return {
+        record: read.record,
+        stage: read.stage === "pending" ? "refused" : read.stage,
+        session: read.session === "pending" ? "refused" : read.session,
+      };
+    },
+    async stage(scope, update, photos) {
+      const references = capturedMediaReferencesIn(update.snapshotJson, update.eventsJson);
+      // The photos' bytes are read before the transaction starts, which commits once no request of it is pending.
+      const stored = await Promise.all(
+        photos.filter((photo) => references.has(photo.reference)).map(storableCapturedMedia),
+      );
+      return transact<void>(
+        database,
+        [SESSIONS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, _done, fail) =>
+          unstaged(transaction, scope, fail, (record) =>
+            got(transaction.objectStore(MEDIA).getAllKeys(scopeRange(scope)), (keys) => {
+              // A photo the scope keeps under the same reference is shared, as a keep accepts it.
+              const held = new Set(keys.map((key) => (Array.isArray(key) ? key[1] : null)));
+              const added = stored.filter((photo) => !held.has(photo.reference));
+              for (const photo of added)
+                transaction.objectStore(MEDIA).add({ ...photo, namespace: scope });
+              const events = transaction.objectStore(EVENTS);
+              events.delete(stagedEvents(scope));
+              update.eventsJson.forEach((event, index) =>
+                events.put(event, [scope, STAGED, index]),
+              );
+              transaction
+                .objectStore(SESSIONS)
+                .put({
+                  ...(record ?? { scope }),
+                  [STAGED]: {
+                    generation: update.generation,
+                    planJson: update.planJson,
+                    snapshotJson: update.snapshotJson,
+                    marks: update.marks,
+                    eventCount: update.eventsJson.length,
+                    photos: [...references],
+                    added: added.map((photo) => photo.reference),
+                    ...(typeof update.release === "string" ? { release: update.release } : {}),
+                  },
+                });
+            }),
+          ),
+      );
+    },
+    stageDiscard: (scope, generation) =>
+      transact<void>(database, [SESSIONS], "readwrite", (transaction, _done, fail) =>
+        unstaged(transaction, scope, fail, (record) =>
+          transaction
+            .objectStore(SESSIONS)
+            .put({ ...(record ?? { scope }), [STAGED]: { generation, kind: DISCARD } }),
+        ),
+      ),
+    gate: (scope, generation, apply) => {
+      let applied = false;
+      if (closedDatabases.has(database)) return Promise.reject(new KeptStoreClosed());
+      return transact<void>(database, [SESSIONS], "readwrite", (transaction, _done, fail) =>
+        got(
+          transaction.objectStore(SESSIONS).get(scope),
+          (record: Record<string, unknown> | undefined) => {
+            // With no generation, any stored stage refuses, one that is not an object included.
+            if (
+              generation === null
+                ? record?.[STAGED] !== undefined
+                : stagedOf(record)?.["generation"] !== generation
+            )
+              return fail(new StagedImportPending());
+            try {
+              apply();
+              applied = true;
+            } catch (error) {
+              fail(error instanceof Error ? error : new Error(String(error)));
+            }
+          },
+        ),
+      ).catch((error: unknown) => {
+        // Once `apply` ran, its writes stand whatever the transaction does after it.
+        if (!applied) throw error;
+      });
+    },
+    finish: (scope, generation, selected, finished) =>
+      transact<"finished" | "changed">(
+        database,
+        [SESSIONS, PLANS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, done, fail) =>
+          got(
+            transaction.objectStore(SESSIONS).get(scope),
+            (record: Record<string, unknown> | undefined) => {
+              const staged = stagedOf(record);
+              if (staged === null || staged["generation"] !== generation)
+                return done(
+                  finished !== undefined && staged === null && record?.["snapshotJson"] === finished
+                    ? "finished"
+                    : "changed",
+                );
+              const form = stagedForm(staged);
+              if (form === null) return fail(new StagedImportPending());
+              if (form === "discard") {
+                try {
+                  if (!selected()) return done("changed");
+                } catch (error) {
+                  return fail(error instanceof Error ? error : new Error(String(error)));
+                }
+                done("finished");
+                return deleteScope(transaction, scope);
+              }
+              const photos = staged?.["photos"];
+              if (!isReferenceList(photos)) return fail(new StagedImportPending());
+              try {
+                if (!selected()) return done("changed");
+              } catch (error) {
+                return fail(error instanceof Error ? error : new Error(String(error)));
+              }
+              done("finished");
+              const events = transaction.objectStore(EVENTS);
+              got(events.getAll(stagedEvents(scope)), (records) => {
+                events.delete(eventsFrom(scope, 0));
+                events.delete(stagedEvents(scope));
+                records.forEach((event, index) => events.put(event, [scope, index]));
+                // The plan with the release the import was reviewed on, as a keep writes them.
+                const release = staged["release"];
+                transaction
+                  .objectStore(PLANS)
+                  .put({
+                    scope,
+                    planJson: staged["planJson"],
+                    ...(release === undefined ? {} : { release }),
+                  });
+                transaction
+                  .objectStore(SESSIONS)
+                  .put({
+                    scope,
+                    snapshotJson: staged["snapshotJson"],
+                    marks: staged["marks"],
+                    eventCount: records.length,
+                  });
+                const media = transaction.objectStore(MEDIA);
+                const retained = new Set<unknown>(photos);
+                got(media.getAllKeys(scopeRange(scope)), (keys) => {
+                  for (const key of keys)
+                    if (Array.isArray(key) && !retained.has(key[1])) media.delete(key);
+                });
+              });
+            },
+          ),
+      ),
+    drop: (scope, generation, selected) =>
+      transact<"dropped" | "kept" | "changed">(
+        database,
+        [SESSIONS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, done, fail) =>
+          got(
+            transaction.objectStore(SESSIONS).get(scope),
+            (record: Record<string, unknown> | undefined) => {
+              const staged = stagedOf(record);
+              if (staged === null || staged["generation"] !== generation) return done("changed");
+              try {
+                // A stage the values select stays; a head that cannot be read drops nothing.
+                if (selected()) return done("kept");
+              } catch (error) {
+                return fail(error instanceof Error ? error : new Error(String(error)));
+              }
+              done("dropped");
+              transaction.objectStore(EVENTS).delete(stagedEvents(scope));
+              const added = staged["added"];
+              if (isReferenceList(added))
+                for (const reference of added)
+                  transaction.objectStore(MEDIA).delete([scope, reference]);
+              const { [STAGED]: _staged, ...kept } = record!;
+              if ("snapshotJson" in kept) transaction.objectStore(SESSIONS).put(kept);
+              else transaction.objectStore(SESSIONS).delete(scope);
+            },
+          ),
+      ),
+    discardAll: (scope) =>
+      transact<string | null>(
+        database,
+        [SESSIONS, PLANS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, done) =>
+          got(
+            transaction.objectStore(SESSIONS).get(scope),
+            (record: Record<string, unknown> | undefined) => {
+              const generation = stagedOf(record)?.["generation"];
+              done(isGeneration(generation) ? generation : null);
+              deleteScope(transaction, scope);
+            },
+          ),
+      ),
+    async discardTarget(scope, generation) {
+      let seen: string | null = null;
+      try {
+        return await transact<{ readonly discarded: string | null } | "none" | "changed">(
+          database,
+          [SESSIONS, PLANS, EVENTS, MEDIA],
+          "readwrite",
+          (transaction, done) =>
+            got(
+              transaction.objectStore(SESSIONS).get(scope),
+              (record: Record<string, unknown> | undefined) => {
+                const staged = record?.[STAGED];
+                if (staged === undefined) return done("none");
+                const found = stagedOf(record)?.["generation"];
+                if (isGeneration(found)) seen = found;
+                if (generation !== null && found !== generation) return done("changed");
+                done({ discarded: seen });
+                deleteScope(transaction, scope);
+              },
+            ),
+        );
+      } catch {
+        throw new DiscardRefused(seen);
+      }
+    },
+    // The plan never changes while the session runs, so it is written only when it is given, which the session's first
+    // step does, and goes with the session: a later step reads and writes only the snapshot, marks, event count, and new
+    // events, and its plan is there whenever its session is.
+    publish: async (scope, update, base) => {
+      const written = update.eventsJson;
+      const { replaces } = update;
+      return transact<void>(
+        database,
+        replaces === undefined ? [SESSIONS, PLANS, EVENTS] : [SESSIONS, PLANS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, _done, fail) => {
+          const sessions = transaction.objectStore(SESSIONS);
+          if (update.planJson !== null)
+            transaction
+              .objectStore(PLANS)
+              .put({
+                scope,
+                planJson: update.planJson,
+                ...(typeof update.release === "string" ? { release: update.release } : {}),
+              });
+          unstaged(transaction, scope, fail, (previous) => {
+            if (update.planJson === null && previous === undefined) return fail(noPlan());
+            if (base !== undefined && (previous?.["snapshotJson"] ?? null) !== base.snapshotJson)
+              return fail(new BaseChanged());
+            const events = transaction.objectStore(EVENTS);
+            if (replaces === undefined) {
+              const eventCount = previous?.["eventCount"] ?? 0;
+              if (typeof eventCount !== "number" || update.eventsFrom > eventCount)
+                return fail(eventGap());
+              events.delete(eventsFrom(scope, update.eventsFrom));
+            } else {
+              // The session kept before goes in this transaction, whatever its record holds, with every photo of the
+              // scope the new one does not keep.
+              events.delete(scopeRange(scope));
+              const media = transaction.objectStore(MEDIA);
+              const retained = new Set<unknown>(replaces.photos);
+              got(media.getAllKeys(scopeRange(scope)), (keys) => {
+                for (const key of keys)
+                  if (Array.isArray(key) && !retained.has(key[1])) media.delete(key);
+              });
+            }
+            written.forEach((event, index) =>
+              events.put(event, [scope, update.eventsFrom + index]),
+            );
+            sessions.put({
+              scope,
+              snapshotJson: update.snapshotJson,
+              marks: update.marks,
+              eventCount: update.eventsFrom + update.events.length,
+              ...(update.recording === undefined ? {} : { recording: update.recording }),
+            });
+          });
+        },
+      );
+    },
     media: {
       get: (namespace, reference) =>
         transact(database, [MEDIA], "readonly", (transaction, done) =>
@@ -1118,54 +1672,115 @@ function indexedDbReads(
         ),
     },
     discard: (scope) =>
-      transact<void>(database, [SESSIONS, PLANS, EVENTS, MEDIA], "readwrite", (transaction) => {
-        deleteSession(transaction, scope);
-        transaction.objectStore(MEDIA).delete(scopeRange(scope));
-      }),
-    values: (scope) => valuesOf(database, scope, false),
-    valueScopes: () =>
-      transact(database, [VALUES], "readonly", (transaction, done) =>
-        got(transaction.objectStore(VALUES).getAllKeys(), (keys) =>
-          done([...new Set(keys.flatMap((key) => valueKey(key)?.[0] ?? []))].sort()),
-        ),
+      transact<void>(
+        database,
+        [SESSIONS, PLANS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction, _done, fail) =>
+          unstaged(transaction, scope, fail, () => {
+            transaction.objectStore(SESSIONS).delete(scope);
+            transaction.objectStore(PLANS).delete(scope);
+            transaction.objectStore(EVENTS).delete(scopeRange(scope));
+            transaction.objectStore(MEDIA).delete(scopeRange(scope));
+          }),
       ),
   };
 }
 
-/** The scope's saved values as stored, each its key and text. */
-function readValues(
-  transaction: IDBTransaction,
-  scope: string,
-  then: (rows: (readonly [string, unknown])[]) => void,
-): void {
-  const values = transaction.objectStore(VALUES);
-  got(values.getAllKeys(scopeRange(scope)), (keys) =>
-    got(values.getAll(scopeRange(scope)), (texts) => then(valueRows<unknown>(keys, texts))),
-  );
-}
-
-/** The saved values of `scope`; `inRoom`: a debug room's, whose read fails once the room is gone. */
-function valuesOf(
-  database: BrowserDatabase,
-  scope: string,
-  inRoom: boolean,
-): ScriptStorageProvider {
+function indexedDbRoomStore(database: IDBDatabase): KeptRoomStore {
+  const sessions = indexedDbStore(database);
+  /** Changes the scope's saved values within one transaction; fails without a room. */
+  const changeValues = (
+    scope: string,
+    change: (
+      values: readonly RuntimeScriptStorageEntrySnapshot[],
+    ) => readonly RuntimeScriptStorageEntrySnapshot[],
+  ) =>
+    transact<void>(database, [ROOMS], "readwrite", (transaction, _done, fail) => {
+      const rooms = transaction.objectStore(ROOMS);
+      got(rooms.get(scope), (room: { values?: unknown } | undefined) => {
+        if (room === undefined) return fail(missingRoom());
+        try {
+          rooms.put({ scope, values: storedData(change(loadedEntries(room.values))) });
+        } catch (error) {
+          fail(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    });
   return {
-    scope,
-    load: async () =>
-      storedEntries(
-        await transact<(readonly [string, unknown])[]>(
+    ...sessions,
+    read: (scope) =>
+      transact(database, [ROOMS, SESSIONS], "readonly", (transaction, done) =>
+        got(transaction.objectStore(ROOMS).getKey(scope), (room) => {
+          if (room === undefined) return done(null);
+          got(transaction.objectStore(SESSIONS).getKey(scope), (session) =>
+            done({ session: session !== undefined }),
+          );
+        }),
+      ),
+    create(scope, entries, photos) {
+      checkedEntries(entries);
+      const values = storedData(entries);
+      // The photos' bytes are read before the transaction starts, which commits once no request of it is pending.
+      return Promise.all(photos.map(storableCapturedMedia)).then((stored) =>
+        transact<void>(
           database,
-          inRoom ? [VALUES, ROOMS] : [VALUES],
-          "readonly",
-          (transaction, done, fail) => {
-            const read = () => readValues(transaction, scope, done);
-            if (!inRoom) return read();
-            got(transaction.objectStore(ROOMS).getKey(scope), (found) =>
-              found === undefined ? fail(missingRoom()) : read(),
-            );
+          [ROOMS, SESSIONS, PLANS, EVENTS, MEDIA],
+          "readwrite",
+          (transaction) => {
+            // Nothing of an earlier room may stay; `add` fails when the scope has a room.
+            transaction.objectStore(SESSIONS).delete(scope);
+            transaction.objectStore(PLANS).delete(scope);
+            transaction.objectStore(EVENTS).delete(scopeRange(scope));
+            transaction.objectStore(MEDIA).delete(scopeRange(scope));
+            transaction.objectStore(ROOMS).add({ scope, values });
+            for (const photo of stored)
+              transaction.objectStore(MEDIA).add({ ...photo, namespace: scope });
           },
         ),
+      );
+    },
+    values: (scope) => ({
+      scope,
+      load: () =>
+        transact(database, [ROOMS], "readonly", (transaction, done, fail) =>
+          got(
+            transaction.objectStore(ROOMS).get(scope),
+            (room: { values?: unknown } | undefined) => {
+              if (room === undefined) return fail(missingRoom());
+              try {
+                done(loadedEntries(room.values));
+              } catch (error) {
+                fail(error instanceof Error ? error : new Error(String(error)));
+              }
+            },
+          ),
+        ),
+      write: (key, value) => changeValues(scope, (values) => writtenEntries(values, key, value)),
+      replace: (entries) => {
+        checkedEntries(entries);
+        return changeValues(scope, () => [...entries]);
+      },
+      clear: () => changeValues(scope, () => []),
+    }),
+    discard: (scope) =>
+      transact<void>(
+        database,
+        [ROOMS, SESSIONS, PLANS, EVENTS, MEDIA],
+        "readwrite",
+        (transaction) => {
+          transaction.objectStore(ROOMS).delete(scope);
+          transaction.objectStore(SESSIONS).delete(scope);
+          transaction.objectStore(PLANS).delete(scope);
+          transaction.objectStore(EVENTS).delete(scopeRange(scope));
+          transaction.objectStore(MEDIA).delete(scopeRange(scope));
+        },
       ),
+    discardSession: (scope) =>
+      transact<void>(database, [SESSIONS, PLANS, EVENTS], "readwrite", (transaction) => {
+        transaction.objectStore(SESSIONS).delete(scope);
+        transaction.objectStore(PLANS).delete(scope);
+        transaction.objectStore(EVENTS).delete(scopeRange(scope));
+      }),
   };
 }

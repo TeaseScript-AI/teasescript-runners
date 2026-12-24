@@ -236,6 +236,7 @@ test("a row's stated stores are compared whole at its play's end, and a changed 
     },
     speakers: { guide: { firstName: "Ann" }, host: { firstName: "Hal" } },
     storage: { k: 7 },
+    persistent: false,
     messages: [],
   };
   const lines = [
@@ -267,6 +268,7 @@ test("a row's stated stores are compared whole at its play's end, and a changed 
     ["2.state.globals.1.value.planted", 1, "globals"],
     ["2.state.scriptStorage.0.value", 8, "storage"],
     ["2.state.liveMessages", [{ messageId: 1, sourceText: "q" }], "messages"],
+    ["2.state.scriptStoragePersistent", true, "persistent"],
     ["0.events.0.speaker.displayName", "Zed", "\\["],
     ["0.events.0.speaker.color", "red", "\\["],
     ["1.events.0.requestingSpeakerId", 2, "\\["],
@@ -655,6 +657,7 @@ const SHOWN = [
   "actionCompleted.settlement.result line",
   "actionCompleted.settlement.transcriptText line",
   "actionCompleted.settlement.shownOptions line",
+  "actionCompleted.settlement.key line",
   "actionCompleted.settlement.references line",
   "actionCompleted.settlement.file line",
   "actionCompleted.settlement.outcome line",
@@ -698,6 +701,40 @@ test("every text a line shows is quoted, so that none passes for a part its line
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+test("a storage write's request shows its value whole, so a save of false is no delete", async () => {
+  const plan = compileProject([
+    { path: "main.tease", source: 'save false as "k"\ndelete "k"\nexit' },
+  ]).plan!;
+  const trace = playTrace({
+    build: await loadPlay(plan, generateJavaScript(plan)),
+    fresh: { seed: 7, persistentScriptStorage: true },
+    operations: [
+      { kind: "run" },
+      (before) => {
+        // EVIDENCE: invariant: `projectRecord`'s state is a projected snapshot, whose `foregroundAction` is the one waited for.
+        const { foregroundAction } = before.at(-1)!.state as {
+          foregroundAction: { actionId: number };
+        };
+        return {
+          kind: "completeAction",
+          request: {
+            actionId: foregroundAction.actionId,
+            actionKind: "storageWrite",
+            payload: { kind: "stored" },
+          },
+        };
+      },
+      { kind: "run" },
+    ],
+  });
+  assert.deepEqual(eventLines(trace), [
+    'request storageWrite key="k" value=false',
+    'complete storageWrite {"kind":"stored"}',
+    'completed storageWrite completed key="k" outcome="stored"',
+    'request storageWrite key="k" value=null',
+  ]);
 });
 
 test("a declared row not compared, or compared twice, or a row not declared, is named", () => {

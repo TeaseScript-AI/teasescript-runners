@@ -60,6 +60,7 @@ const waitLabels: Record<PlayerDebugWaitKind, string> = {
   import: "Text import",
   pacing: "Pacing",
   media: "Media",
+  save: "Save",
   photo: "Photo",
   file: "Stored file",
   lock: "Lock",

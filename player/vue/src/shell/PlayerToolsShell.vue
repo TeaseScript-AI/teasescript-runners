@@ -17,13 +17,13 @@ import ResizeHandle from "./ResizeHandle.vue";
 import { toolPanelSizes } from "./toolPanelSizes";
 import { providePlayerConditions } from "../interaction/usePlayerConditions";
 import { Button } from "@/components/ui/button";
+import DialogActions from "@/components/DialogActions.vue";
 import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "@/components/ui/tooltip/TooltipContent.vue";
 import TooltipTrigger from "@/components/ui/tooltip/TooltipTrigger.vue";
 import SidebarMenu from "@/components/ui/sidebar/SidebarMenu.vue";
 import SidebarMenuItem from "@/components/ui/sidebar/SidebarMenuItem.vue";
 import MenuSidebarButton from "./MenuSidebarButton.vue";
-import ClearConfirm from "./ClearConfirm.vue";
 import Sheet from "@/components/ui/sheet/Sheet.vue";
 import SheetContent from "@/components/ui/sheet/SheetContent.vue";
 import SheetTitle from "@/components/ui/sheet/SheetTitle.vue";
@@ -48,7 +48,6 @@ import type {
   SessionTransferRead,
 } from "../session/persistence/useSessionTransfer";
 import type { SavedDataImportReview } from "../session/persistence/useSavedDataTransfer";
-import type { ClearOutcome } from "../session/persistence/useSavedValues";
 import type { SavedScript, StorageBundle } from "../../../persistence/storage-transfer.js";
 import type { ExportView } from "../../../persistence/transfer-reviews.js";
 import { succession } from "../../../succession.js";
@@ -100,17 +99,13 @@ const props = defineProps<{
       /** Changes whenever the engine's connection is lost. */
       readonly losses: number;
     };
-    /** Clearing all the room keeps, when the host keeps it: saved data, and the session where one is in progress. */
+    /** Clearing the shown script's saved data, when the host keeps it; possible only while no session runs. */
     readonly clear: {
       readonly available: boolean;
-      /** Whether the saved data could not be read, so that Clear is not offered and Settings says why. */
-      readonly unread: boolean;
       /** Whether the parent's page of a hosted Playroom asks, as for its normal room; else the question is asked here. */
       readonly askedByParent: boolean;
-      readonly room: "normal" | "debug";
-      /** Whether it takes a session the player can go on with, which the question asked here names. */
-      readonly endsSession: () => Promise<boolean>;
-      readonly run: () => Promise<ClearOutcome>;
+      /** Whether it cleared; `null` where the player declined on the parent's page. */
+      readonly run: () => Promise<boolean | null>;
     } | null;
     /**
      * A hosted Playroom's parent page: `open` opens its export or import dialog over the frame, resolving whether it
@@ -191,35 +186,28 @@ watch(viewport, () => {
 const sidebarVisible = ref(!narrow.value);
 const sidebarContentsPresent = ref(sidebarVisible.value);
 const playerSettingsOpen = ref(false);
-// Clearing saved script data asks first (`ClearConfirm.vue`), here or on the parent's page, and then reports its result.
-const clearSavedData = ref<"idle" | "clearing" | Exclude<ClearOutcome, "declined">>("idle");
-const clearAsked = ref(false);
-const clearEndsSession = ref(false);
+// Clearing saved script data asks for confirmation first and then reports its result.
+const clearSavedData = ref<"idle" | "confirm" | "clearing" | "cleared" | "failed">("idle");
 // Each Clear asked is a turn; one Settings closed or reopened since says nothing here when it ends.
 const clears = succession();
 watch(playerSettingsOpen, () => {
   clears.current()?.end();
   clearSavedData.value = "idle";
-  clearAsked.value = false;
 });
+const clearConfirmation = ref<HTMLElement | null>(null);
 async function askToClearSavedData() {
-  const clear = props.savedData?.clear;
-  if (!clear) return;
-  if (clear.askedByParent) return confirmClearSavedData();
-  const asked = clears.begin();
-  clearEndsSession.value = await clear.endsSession();
-  if (asked.current()) clearAsked.value = true;
-}
-function answerClear(confirmed: boolean) {
-  clearAsked.value = false;
-  if (confirmed) void confirmClearSavedData();
+  if (props.savedData?.clear?.askedByParent) return confirmClearSavedData();
+  clearSavedData.value = "confirm";
+  // The control that replaced Clear takes focus, so keyboard users keep their place.
+  await nextTick();
+  clearConfirmation.value?.querySelector<HTMLElement>("[data-clear-saved-data-confirm]")?.focus();
 }
 async function confirmClearSavedData() {
   const asked = clears.begin();
   clearSavedData.value = "clearing";
   const cleared = await props.savedData?.clear?.run();
   if (!asked.current()) return;
-  clearSavedData.value = cleared === "declined" ? "idle" : (cleared ?? "failed");
+  clearSavedData.value = cleared === null ? "idle" : cleared ? "cleared" : "failed";
 }
 // The direct Playroom's export lists its saved scripts; its session's offer comes from `savedData.session`.
 async function exportView(): Promise<ExportView> {
@@ -1031,37 +1019,62 @@ async function updateSidebarVisibility(open: boolean) {
                           />
                         </div>
                         <template v-if="savedData.clear">
-                          <Button
-                            class="min-h-11 justify-self-start"
-                            variant="outline"
-                            size="sm"
-                            :disabled="!savedData.clear.available || clearSavedData === 'clearing'"
-                            data-clear-saved-data
-                            data-dialog-final
-                            @click="askToClearSavedData"
+                          <template
+                            v-if="
+                              !savedData.clear.askedByParent &&
+                              (clearSavedData === 'confirm' || clearSavedData === 'clearing')
+                            "
                           >
-                            {{
-                              clearSavedData === "clearing" && !savedData.clear.askedByParent
-                                ? "Clearing…"
-                                : "Clear"
-                            }}
-                          </Button>
-                          <ClearConfirm
-                            v-if="!savedData.clear.askedByParent"
-                            v-model:open="clearAsked"
-                            :room="savedData.clear.room"
-                            :ends-session="clearEndsSession"
-                            @answer="answerClear"
-                          />
-                          <p v-if="savedData.clear.unread">
-                            We couldn't load your saved data, so you can't clear it right now.
-                          </p>
-                          <p v-if="clearSavedData === 'cleared'" role="status">
-                            This Tease's saved data was cleared.
-                          </p>
-                          <p v-if="clearSavedData === 'failed'" role="status">
-                            Could not clear this Tease's saved data.
-                          </p>
+                            <p>Clear all saved data for this Tease? This can't be undone.</p>
+                            <div ref="clearConfirmation">
+                              <DialogActions>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  class="min-h-11"
+                                  :disabled="clearSavedData === 'clearing'"
+                                  @click="clearSavedData = 'idle'"
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  class="min-h-11"
+                                  :disabled="clearSavedData === 'clearing'"
+                                  data-clear-saved-data-confirm
+                                  @click="confirmClearSavedData"
+                                >
+                                  {{ clearSavedData === "clearing" ? "Clearing…" : "Clear" }}
+                                </Button>
+                              </DialogActions>
+                            </div>
+                          </template>
+                          <template v-else>
+                            <Button
+                              class="min-h-11 justify-self-start"
+                              variant="outline"
+                              size="sm"
+                              :disabled="
+                                !savedData.clear.available || clearSavedData === 'clearing'
+                              "
+                              data-clear-saved-data
+                              data-dialog-final
+                              @click="askToClearSavedData"
+                            >
+                              Clear
+                            </Button>
+                            <p v-if="!savedData.clear.available">
+                              Clears only this Tease's data, before the session starts or after it
+                              ends.
+                            </p>
+                            <p v-if="clearSavedData === 'cleared'" role="status">
+                              This Tease's saved data was cleared.
+                            </p>
+                            <p v-if="clearSavedData === 'failed'" role="status">
+                              Could not clear this Tease's saved data.
+                            </p>
+                          </template>
                         </template>
                       </section>
                     </DialogContent>

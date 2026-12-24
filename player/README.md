@@ -25,7 +25,7 @@ This is a local inspection route, not the production cross-origin Playroom/host 
 ## Implementation seams
 
 - `runtime/runtime-adapter.ts` contains framework-independent runtime-to-Playroom translation and the Playroom's action
-  helpers.
+  helpers, including reporting a persisted script-storage write.
 - `engine-bridge/` is the bridge to the engine's host (the engine's move into its Worker): its protocol, host, client and ops,
   which run the adapter's sessions where the host is. The main realm holds a `PlayerSession` (`runtime/runtime-view.ts`), the
   published state with its transcript, which `persistence/session-store.ts` builds from each reply; `runtime/player-bridge.ts` sends the
@@ -162,7 +162,7 @@ session host's `debug` option (`debugOffered`) says ([`docs/DEBUGGER.md`](../doc
 which page does and how each room starts). The panel's **Debug** switch starts on and pauses its time controls (#615) and countdowns. **Skip event** advances scene time to the next wait, timer
 expiry, pacing pause, button timeout, or audio cue or end (silent rounds of a repeating timer without an expiry block
 and passes of looping audio without cues are no stops), and **+10 s** and **+1 min** advance it by that amount at any
-point of a running session, also during waits and chat pacing, after a pending photo is answered.
+point of a running session, also during waits and chat pacing, after a pending save, delete, or photo is answered.
 The **Auto-skip** switch skips event after event while no input is pending and no media is loading, so
 a player's think time and the background timers running meanwhile stay real time; a badge over the Stage shows it while
 it is on. Auto-skip starts off. Jumps are ordinary observations (see
@@ -204,10 +204,10 @@ the Log tab, and the latest announcement in `[data-debug-announcement]`. The Sto
 the saved values through the session host's `readSavedData`, which in the debug room are the debug room's own,
 refreshes on its `savedDataRevision`, renders each value as the flat, paged outline of `storageOutline`
 (`player/persistence/storage-preview.ts`, `vue/src/debug/StorageValue.vue`), and loads a thumbnail through `savedPhoto` only once it is in view,
-keyed by its reference. `vue/src/debug/StorageEditDialog.vue` edits through the host's `editSavedData`: a running session takes the
-edit (the recorded `applyPlayerRuntimeStorageEdit`) and its next keep stores it; without one the store makes it at once
-(`editValue`), refused while the Tease keeps an unfinished session. A value that changed since the editor read it is
-reported (`changed`), not overwritten. `debugEdits` holds the Edited-while-debugging mark,
+keyed by its reference. `vue/src/debug/StorageEditDialog.vue` edits through the host's `editSavedData`, which stores the edit through
+the provider first, then applies it with the recorded `applyPlayerRuntimeStorageEdit`. It refuses an edit (`busy`)
+while a script write waits for the host; a script write issued meanwhile settles first, and the session then follows
+the value the provider kept (`overtaken` when that is the script's). `debugEdits` holds the Edited-while-debugging mark,
 which `debugExportCandidate` passes to the debug export's `editedWhileDebugging` where the export runs.
 `setDebugTracing` sends `debugTracing`, and when the last tracing request asked for on, Continue sends `restartTrace`;
 the page reports a refusal of either as its error stop (`flushTracing`, Continue's activation).

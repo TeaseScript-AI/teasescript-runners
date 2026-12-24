@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { wholeDuration } from "../../../src/duration.js";
 import { compileSource } from "../../../src/compiler.js";
-import type { GeneratedRuntimeSession } from "../../../src/runtime/chain/session.js";
+import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
+import {
+  createFreshGeneratedSession,
+  type GeneratedRuntimeSession,
+} from "../../../src/runtime/chain/session.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
+import { compileValidPlan as plan } from "../../helpers/compile-valid-plan.js";
+import { loadPlay } from "../../helpers/expected-play/trace.js";
 import { freshPlay, playContinued, playValid } from "../../helpers/runtime/emitted-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
@@ -34,6 +40,12 @@ function binding(session: GeneratedRuntimeSession, name: string): SerializableRu
   return found.value;
 }
 
+function storageWrite(session: GeneratedRuntimeSession) {
+  const action = session.view().foregroundAction;
+  assert.ok(action?.kind === "storageWrite");
+  return action;
+}
+
 const stateOf = (session: GeneratedRuntimeSession) => session.inspectState().state;
 
 /**
@@ -49,12 +61,30 @@ async function started(
   return { session, restore, events: [...session.run().events] };
 }
 
-test("a session's saved values seed a new one without losing their types", () => {
+/** `source`'s fresh session at its default reading times, run to its first stop, and its events. */
+async function startedPaced(source: string, fresh: FreshRuntimeOptions = {}) {
+  const compiled = plan(source);
+  const session = createFreshGeneratedSession(
+    await loadPlay(compiled, generateJavaScript(compiled)),
+    fresh,
+  );
+  return { session, events: [...session.run().events] };
+}
+
+/** The storage write `session` waits at, answered `kind`. */
+const acknowledge = (session: GeneratedRuntimeSession, kind = "stored") =>
+  session.completeAction({
+    actionId: storageWrite(session).actionId,
+    actionKind: "storageWrite",
+    payload: { kind },
+  });
+
+test("host-acknowledged saves seed a new session without losing stored value types", async () => {
   const expected: { key: string; value: SerializableRuntimeValue }[] = [
     { key: "name", value: "Ada" },
     { key: "score", value: 2.5 },
     { key: "enabled", value: false },
-    { key: "list", value: { kind: "list", items: [1, null] } },
+    { key: "list", value: { kind: "list", items: [1, null, "two"] } },
     {
       key: "object",
       value: {
@@ -67,12 +97,14 @@ test("a session's saved values seed a new one without losing their types", () =>
     { key: "duration", value: wholeDuration(1_500) },
     { key: "angle", value: { kind: "angle", degrees: 180 } },
   ];
-  const { session: writer, status } = playValid(
+  const recorded: { key: string; value: SerializableRuntimeValue }[] = [];
+  const { session: writer } = await started(
     [
       'save "Ada" as "name"',
       'save 2.5 as "score"',
       'save false as "enabled"',
-      'save [1, null] as "list"',
+      'let savedList: (integer | string | null)[] = [1, null, "two"]',
+      'save savedList as "list"',
       'save { nested: [true, null] } as "object"',
       'save set["a", "b"] as "set"',
       'save 2..=5 as "range"',
@@ -80,11 +112,19 @@ test("a session's saved values seed a new one without losing their types", () =>
       'save pi rad as "angle"',
       "exit",
     ].join("\n"),
+    { persistentScriptStorage: true },
   );
-  assert.equal(status, "halted");
-  const saved = stateOf(writer).scriptStorage;
+  for (const entry of expected) {
+    const action = storageWrite(writer);
+    assert.deepEqual({ key: action.key, value: action.value }, entry);
+    assert.equal(acknowledge(writer).outcome.kind, "completed");
+    recorded.push({ key: action.key, value: action.value });
+    writer.run();
+  }
+  assert.equal(writer.view().status, "halted");
+  assert.deepEqual(recorded, expected);
   assert.deepEqual(
-    saved,
+    stateOf(writer).scriptStorage,
     [...expected].sort((a, b) => a.key.localeCompare(b.key)),
   );
 
@@ -93,36 +133,166 @@ test("a session's saved values seed a new one without losing their types", () =>
       ...expected.map(({ key }, index) => `let loaded${index} = load "${key}" + "", default: null`),
       "exit",
     ].join("\n"),
-    { scriptStorage: saved },
+    { scriptStorage: recorded },
   );
   assert.equal(read.status, "halted");
   for (const [index, entry] of expected.entries()) {
     assert.deepEqual(binding(read.session, `loaded${index}`), entry.value, entry.key);
   }
-  assert.deepEqual(stateOf(read.session).scriptStorage, saved);
+  assert.deepEqual(stateOf(read.session).scriptStorage, stateOf(writer).scriptStorage);
 });
 
-test("a save or delete, also of null or of an absent key, changes storage immediately, without an action, an event, or a warning", () => {
+test("persistent writes wait with the old view until stored acknowledges the evaluated operands", async () => {
+  for (const [command, value, initial] of [
+    ['save 2 + 1 as "${key}"', 3, [{ key: "k", value: 1 }]],
+    ['delete "${key}"', null, [{ key: "k", value: 1 }]],
+    ['save null as "${key}"', null, [{ key: "k", value: 1 }]],
+    ['delete "${key}"', null, []],
+  ] as const) {
+    const { session, events } = await started(
+      `let key = "k"\n${command}\nlet loaded = load "k" + "", default: null\nexit`,
+      { persistentScriptStorage: true, scriptStorage: initial },
+    );
+    assert.equal(session.view().status, "waiting", command);
+    assert.deepEqual(stateOf(session).scriptStorage, initial, command);
+    const action = storageWrite(session);
+    assert.deepEqual({ key: action.key, value: action.value }, { key: "k", value });
+    assert.deepEqual(session.view().backgroundActions, []);
+    assert.equal(events.length, 1);
+    const requested = events[0]!;
+    assert.ok(requested.kind === "actionRequested");
+    assert.deepEqual(requested.action, action);
+    assert.equal(action.requestEventSequence, requested.sequence);
+
+    const acknowledged = acknowledge(session);
+    assert.ok(acknowledged.outcome.kind === "completed");
+    assert.equal(acknowledged.events.length, 1);
+    const completed = acknowledged.events[0]!;
+    assert.ok(completed.kind === "actionCompleted");
+    const settlement = {
+      actionId: action.actionId,
+      actionKind: "storageWrite",
+      settlementKind: "completed",
+      outcome: "stored",
+      key: "k",
+      place: action.place,
+      requestEventSequence: requested.sequence,
+      completionEventSequence: completed.sequence,
+      completedAtMs: 0,
+    };
+    assert.deepEqual(completed.settlement, settlement);
+    assert.deepEqual(acknowledged.outcome.settlement, settlement);
+    assert.deepEqual(stateOf(session).lastSettlement, settlement);
+    const committed = value === null ? [] : [{ key: "k", value }];
+    assert.deepEqual(stateOf(session).scriptStorage, committed);
+    session.run();
+    assert.equal(session.view().status, "halted");
+    assert.equal(binding(session, "loaded"), value);
+    assert.deepEqual(stateOf(session).scriptStorage, committed);
+  }
+});
+
+test("failed persistent saves and deletes keep the old value or absence and allow lazy fallback", async () => {
+  for (const command of ['save 2 as "k"', 'delete "k"']) {
+    for (const previous of [7, null]) {
+      const initial = previous === null ? [] : [{ key: "k", value: previous }];
+      const { session } = await started(
+        [
+          "let calls = 0",
+          "function backup { calls += 1\nreturn 9 }",
+          command,
+          'let plain = load "k" + "", default: null',
+          'let withDefault = load "k", default: backup()',
+          'let stillMissing = load "k" + "", default: null',
+          "exit",
+        ].join("\n"),
+        { persistentScriptStorage: true, scriptStorage: initial },
+      );
+      const action = storageWrite(session);
+      const failed = acknowledge(session, "failed");
+      assert.ok(failed.outcome.kind === "completed");
+      assert.deepEqual(stateOf(session).scriptStorage, initial);
+      const completed = failed.events.find((event) => event.kind === "actionCompleted");
+      assert.ok(completed?.kind === "actionCompleted");
+      const { lastSettlement } = stateOf(session);
+      assert.deepEqual(lastSettlement, {
+        actionId: action.actionId,
+        actionKind: "storageWrite",
+        settlementKind: "completed",
+        outcome: "failed",
+        key: "k",
+        place: action.place,
+        requestEventSequence: action.requestEventSequence,
+        completionEventSequence: completed.sequence,
+        completedAtMs: 0,
+      });
+      assert.deepEqual(completed.settlement, lastSettlement);
+      assert.deepEqual(failed.outcome.settlement, lastSettlement);
+      const finished = session.run();
+      assert.equal(session.view().status, "halted");
+      assert.equal(binding(session, "plain"), previous);
+      assert.equal(binding(session, "withDefault"), previous ?? 9);
+      assert.equal(binding(session, "calls"), previous === null ? 1 : 0);
+      assert.equal(binding(session, "stillMissing"), previous);
+      assert.deepEqual(stateOf(session).scriptStorage, initial);
+      assert.deepEqual(
+        failed.events
+          .filter((event) => event.kind === "developerWarning")
+          .map(({ code, message }) => ({ code, message })),
+        [
+          {
+            code: "TSW014",
+            message: `${command.startsWith("save") ? "save" : "delete"} could not persist "k", so the previous value is kept.`,
+          },
+        ],
+      );
+      assert.deepEqual(
+        finished.events.filter((event) => event.kind === "developerWarning"),
+        [],
+      );
+    }
+  }
+});
+
+test("storage write completion rejects invalid payloads and wrong action kinds, then settles only once", async () => {
+  const { session } = await started('save 2 as "k"\nexit', { persistentScriptStorage: true });
+  const action = storageWrite(session);
+  const request = { actionId: action.actionId, actionKind: "storageWrite" };
+  const before = session.inspectState();
+  for (const payload of [null, {}, { kind: "unknown" }]) {
+    const invalid = session.completeAction({ ...request, payload });
+    assert.equal(invalid.outcome.kind, "invalidPayload");
+    assert.deepEqual(session.inspectState(), before);
+    assert.deepEqual(invalid.events, []);
+  }
+  const wrong = session.completeAction({
+    ...request,
+    actionKind: "interaction",
+    payload: { kind: "stored" },
+  });
+  assert.equal(wrong.outcome.kind, "wrongActionKind");
+  assert.deepEqual(session.inspectState(), before);
+  assert.deepEqual(wrong.events, []);
+  const completion = { ...request, payload: { kind: "stored" } };
+  assert.equal(session.completeAction(completion).outcome.kind, "completed");
+  const settled = session.inspectState();
+  const repeated = session.completeAction(completion);
+  assert.deepEqual(repeated.outcome, {
+    kind: "alreadySettled",
+    settlement: settled.state.lastSettlement,
+  });
+  assert.deepEqual(session.inspectState(), settled);
+  assert.deepEqual(repeated.events, []);
+});
+
+test("default session-local storage changes immediately without actions, events, or warnings", () => {
   const result = playValid(
-    [
-      'save 1 as "z"',
-      'save 2 as "a"',
-      'let saved = load "z" + "", default: null',
-      'save null as "z"',
-      'let afterNull = load "z" + "", default: null',
-      'save 3 as "z"',
-      'let replaced = load "z" + "", default: null',
-      'delete "z"',
-      'delete "absent"',
-      'let deleted = load "z" + "", default: null',
-      "exit",
-    ].join("\n"),
+    'save 1 as "z"\nsave 2 as "a"\nlet saved = load "z" + "", default: null\ndelete "z"\nlet deleted = load "z" + "", default: null\nexit',
   );
   assert.equal(result.status, "halted");
   const state = stateOf(result.session);
+  assert.equal(state.scriptStoragePersistent, false);
   assert.equal(binding(result.session, "saved"), 1);
-  assert.equal(binding(result.session, "afterNull"), null);
-  assert.equal(binding(result.session, "replaced"), 3);
   assert.equal(binding(result.session, "deleted"), null);
   assert.deepEqual(state.scriptStorage, [{ key: "a", value: 2 }]);
   assert.equal(state.foregroundAction, null);
@@ -131,6 +301,103 @@ test("a save or delete, also of null or of an absent key, changes storage immedi
     result.events.map(({ kind }) => kind),
     ["exit"],
   );
+});
+
+test("pending persistent writes complete identically after a save", async () => {
+  for (const kind of ["stored", "failed"]) {
+    const { session, restore, events } = await started(
+      'save [1, null] as "list"\nlet loaded = load "list" + "", default: null\nexit',
+      { persistentScriptStorage: true },
+    );
+    const restored = restore(session.exportSave());
+    assert.deepEqual(restored.inspectState(), session.inspectState());
+    const directCompletion = acknowledge(session, kind);
+    const restoredCompletion = acknowledge(restored, kind);
+    assert.equal(directCompletion.outcome.kind, "completed");
+    assert.deepEqual(restoredCompletion, directCompletion);
+    const direct = session.run();
+    const resumed = restored.run();
+    assert.equal(restored.view().status, "halted");
+    assert.deepEqual(restored.inspectState(), session.inspectState());
+    assert.deepEqual(
+      [...events, ...restoredCompletion.events, ...resumed.events],
+      [...events, ...directCompletion.events, ...direct.events],
+    );
+  }
+});
+
+test("a due timer block waits for the write and reads the acknowledged value at its due scene time", async () => {
+  const { session } = await started(
+    [
+      "let seen = null",
+      "let elapsed = null",
+      "let clock = timer async 20 s",
+      'timer async 1 s { seen = load "k" + "", default: null\nelapsed = clock.elapsed }',
+      'save 2 as "k"',
+      "wait 10 s",
+      "exit",
+    ].join("\n"),
+    { persistentScriptStorage: true, scriptStorage: [{ key: "k", value: 1 }] },
+    [],
+  );
+  const action = storageWrite(session);
+  assert.equal(session.observeTime(5_000, []).outcome.kind, "observed");
+  session.run();
+  assert.equal(session.view().status, "waiting");
+  assert.deepEqual(storageWrite(session), action);
+  assert.equal(stateOf(session).currentSessionTimeMs, 1_000);
+  assert.equal(stateOf(session).observedSessionTimeMs, 5_000);
+  assert.equal(binding(session, "seen"), null);
+  assert.deepEqual(stateOf(session).scriptStorage, [{ key: "k", value: 1 }]);
+  assert.equal(session.observeTime(6_000, []).outcome.kind, "observed");
+  assert.equal(stateOf(session).currentSessionTimeMs, 1_000);
+  assert.equal(stateOf(session).observedSessionTimeMs, 6_000);
+  assert.equal(acknowledge(session).outcome.kind, "completed");
+  const { lastSettlement } = stateOf(session);
+  assert.ok(lastSettlement?.actionKind === "storageWrite");
+  assert.equal(lastSettlement.completedAtMs, 1_000);
+  assert.equal(binding(session, "seen"), null);
+  session.run();
+  assert.equal(binding(session, "seen"), 2);
+  assert.deepEqual(binding(session, "elapsed"), { kind: "duration", milliseconds: 1_000 });
+  assert.equal(stateOf(session).currentSessionTimeMs, 6_000);
+  assert.equal(stateOf(session).observedSessionTimeMs, 6_000);
+});
+
+test("a final save runs on into exit after acknowledgement, also after a reading time", async () => {
+  for (const [source, scriptStorage] of [
+    // The jump past a present load's default lands on the write of the value it read.
+    ['save load "k", default: askInteger "Key?" as "k"\nexit', [{ key: "k", value: 2 }]],
+    ['say "Before"\nsave 2 as "k"\nexit', []],
+  ] as const) {
+    const paced = await startedPaced(source, { persistentScriptStorage: true, scriptStorage });
+    const { session } = paced;
+    let { events } = paced;
+    assert.equal(session.view().status, "waiting");
+    if (source.startsWith("say")) {
+      // The save starts only when the message's reading time ends.
+      const gate = session.view().foregroundAction;
+      assert.equal(gate?.kind, "chatPacingGate");
+      events = [...session.observeTime(gate!.deadlineMs, []).events, ...session.run().events];
+    }
+    const action = storageWrite(session);
+    assert.deepEqual({ key: action.key, value: action.value }, { key: "k", value: 2 });
+    assert.deepEqual(
+      events.flatMap((event) => (event.kind === "actionRequested" ? [event.action] : [])),
+      [action],
+    );
+    const completed = acknowledge(session);
+    assert.equal(completed.outcome.kind, "completed");
+    const finished = session.run();
+    assert.equal(session.view().status, "halted");
+    assert.deepEqual(stateOf(session).scriptStorage, [{ key: "k", value: 2 }]);
+    assert.deepEqual(
+      [...completed.events, ...finished.events]
+        .filter((event) => event.kind === "exit")
+        .map(({ kind }) => kind),
+      ["exit"],
+    );
+  }
 });
 
 test("absent loads return null or the default without storing it", () => {
@@ -278,6 +545,17 @@ test("same-session loads see saves and copy nested collections in both direction
       { kind: "object", properties: [{ name: "items", value: { kind: "list", items: [1, 3] } }] },
     ],
   });
+});
+
+test("session-local save null and delete remove keys, including an absent key", () => {
+  const { session, status } = playValid(
+    'save 1 as "k"\nsave null as "k"\nlet afterNull = load "k" + "", default: null\nsave 2 as "k"\nlet replaced = load "k" + "", default: null\ndelete "k"\ndelete "absent"\nlet missing = load "k" + "", default: null\nexit',
+  );
+  assert.equal(status, "halted");
+  assert.equal(binding(session, "afterNull"), null);
+  assert.equal(binding(session, "replaced"), 2);
+  assert.equal(binding(session, "missing"), null);
+  assert.deepEqual(stateOf(session).scriptStorage, []);
 });
 
 test("storage operands evaluate in source order, and what a present load or an and does not need is skipped", () => {
@@ -587,4 +865,71 @@ test("save keeps the value it evaluated before its key expression runs", () => {
     assert.deepEqual(binding(session, "stored"), kept, source);
     assert.deepEqual(stateOf(session).scriptStorage, [{ key: "knull", value: kept }], source);
   }
+});
+
+test("a write inside a timer block holds catch-up for the next due block", async () => {
+  const { session, restore } = await started(
+    [
+      "let clock = timer async 20 s",
+      "let seen = null",
+      'timer async 1 s { save 2 as "k" }',
+      "timer async 2 s { seen = clock.elapsed }",
+      "wait 10 s",
+      "exit",
+    ].join("\n"),
+    { persistentScriptStorage: true },
+    [],
+  );
+  session.observeTime(5_000, []);
+  session.run();
+  storageWrite(session);
+  assert.equal(stateOf(session).currentSessionTimeMs, 2_000);
+  const text = session.exportSave();
+  assert.equal(restore(text).exportSave(), text);
+  const completed = acknowledge(session);
+  assert.ok(
+    completed.outcome.kind === "completed" &&
+      completed.outcome.settlement.actionKind === "storageWrite",
+  );
+  assert.equal(completed.outcome.settlement.completedAtMs, 2_000);
+  session.run();
+  assert.deepEqual(binding(session, "seen"), { kind: "duration", milliseconds: 2_000 });
+});
+
+test("an acknowledged save stores its own copy, which later changes to the variable or a loaded value never reach", async () => {
+  const nested = (items: number[]): SerializableRuntimeValue => ({
+    kind: "list",
+    items: [{ kind: "object", properties: [{ name: "items", value: { kind: "list", items } }] }],
+  });
+  const {
+    session: fresh,
+    restore,
+    events: requested,
+  } = await started(
+    [
+      "let original = [{ items: [1] }]",
+      'save original as "k"',
+      "original[0].items.add(2)",
+      'let loaded = load "k" + "", default: null',
+      "loaded[0].items.add(3)",
+      'let reloaded = load("k" + "", default: null)',
+      "exit",
+    ].join("\n"),
+    { persistentScriptStorage: true },
+  );
+  // Also a write restored while it waits: the restored action's value is the one storage takes.
+  const restored = restore(fresh.exportSave());
+  for (const session of [fresh, restored]) {
+    acknowledge(session);
+    session.run();
+    assert.equal(session.view().status, "halted");
+    assert.deepEqual(stateOf(session).scriptStorage, [{ key: "k", value: nested([1]) }]);
+    assert.deepEqual(binding(session, "reloaded"), nested([1]));
+    assert.deepEqual(binding(session, "original"), nested([1, 2]));
+    assert.deepEqual(binding(session, "loaded"), nested([1, 3]));
+  }
+  // The request the host saw still shows the value as it was saved.
+  const request = requested.find((event) => event.kind === "actionRequested");
+  assert.ok(request?.kind === "actionRequested" && request.action.kind === "storageWrite");
+  assert.deepEqual(request.action.value, nested([1]));
 });

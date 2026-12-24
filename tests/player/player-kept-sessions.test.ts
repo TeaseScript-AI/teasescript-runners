@@ -12,10 +12,24 @@ import {
   keptSession,
   memoryKeptRoomStore,
   memoryKeptSessionStore,
-  pageOnlyKeptSessionStore,
-  DisplacedRun,
+  selection,
+  sessionImports,
+  stagedGeneration,
+  stagedSession,
   type StoredKeptSession,
 } from "../../player/persistence/kept-sessions.js";
+import {
+  createLocalScriptStorage,
+  localScriptStorageGenerations,
+} from "../../player/persistence/script-storage.js";
+import { MemoryStorage } from "../helpers/player/import-storage.js";
+import {
+  ADDED_KINDS,
+  INVALID_DISCARD,
+  invalidDiscardOutcome,
+  STAGED_AS_SESSION,
+  stageCallOutcomes,
+} from "../helpers/player/stage-call.js";
 import {
   activatePlayerRuntimeButton,
   applyPlayerRuntimeStorageEdit,
@@ -31,7 +45,6 @@ import type { ScriptStorageProvider } from "../../player/persistence/script-stor
 import { interpreterEventProblem, type InterpreterEvent } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { setValues } from "../helpers/player/import-storage.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -43,8 +56,6 @@ const urls = { create: (data: Blob) => `blob:${data.size}`, revoke: () => {} };
 const events = (...kinds: string[]): InterpreterEvent[] =>
   JSON.parse(JSON.stringify(kinds.map((kind, index) => ({ kind, sequence: index + 1 }))));
 const marks = { editedWhileDebugging: null, rewoundWhileDebugging: null };
-/** No saved values, of a scope nothing but its run changed. */
-const NONE = { rows: [], changed: [], at: 0 };
 const stored = (overrides: Partial<StoredKeptSession> = {}): StoredKeptSession => ({
   planJson: "{}",
   snapshotJson: "{}",
@@ -180,19 +191,16 @@ test("the store keeps one session per scope, extends it from a position, and dis
       eventsFrom: 0,
       events: [],
       eventsJson: [],
-      values: NONE,
       marks,
     }),
     /no plan/,
   );
-  const values = { rows: [["k", '{"v":1,"value":1}']], changed: ["k"], at: 0 } as const;
   await store.publish("script", {
     planJson: "plan",
     snapshotJson: "1",
     eventsFrom: 0,
     events: events("say", "actionRequested"),
     eventsJson: events("say", "actionRequested").map((event) => JSON.stringify(event)),
-    values,
     marks,
   });
   // A later state keeps the plan and the events before its position.
@@ -202,10 +210,8 @@ test("the store keeps one session per scope, extends it from a position, and dis
     eventsFrom: 1,
     events: events("say", "say"),
     eventsJson: events("say", "say").map((event) => JSON.stringify(event)),
-    values: { ...values, changed: [] },
     marks,
   });
-  assert.deepEqual(await store.values("script").load(), [{ key: "k", value: 1 }]);
   const kept = await store.session("script");
   assert.equal(kept?.planJson, "plan");
   assert.equal(kept?.snapshotJson, "2");
@@ -220,7 +226,6 @@ test("the store keeps one session per scope, extends it from a position, and dis
       eventsFrom: 9,
       events: [],
       eventsJson: [],
-      values: NONE,
       marks,
     }),
     /gap/,
@@ -249,14 +254,7 @@ test("a keep's cut in Debug's recording is written with its session, cleared by 
     prefix: "b".repeat(64),
     units: 900,
   };
-  const update = {
-    snapshotJson: "1",
-    eventsFrom: 0,
-    events: [],
-    eventsJson: [],
-    values: NONE,
-    marks,
-  };
+  const update = { snapshotJson: "1", eventsFrom: 0, events: [], eventsJson: [], marks };
   await store.publish("script", { ...update, planJson: "plan", recording });
   const linked = await store.session("script");
   assert.deepEqual(keptSession(linked!)?.recording, recording);
@@ -271,132 +269,134 @@ test("a keep's cut in Debug's recording is written with its session, cleared by 
   assert.equal("recording" in keptSession((await store.session("script"))!)!, false);
 });
 
-test("an import replaces the scope's values, session and photos at once, or, refused, nothing", async () => {
-  const store = memoryKeptSessionStore();
+test("a staged import is the scope's session once the values' head names its generation; finish and drop check that generation", async () => {
+  const durable = { ...memoryKeptSessionStore(), durable: true };
+  const storage = new MemoryStorage();
+  const generations = localScriptStorageGenerations(storage);
+  const imports = sessionImports(durable, generations);
+  const values = createLocalScriptStorage(storage, "script");
+  await values.replace([{ key: "a", value: 1 }]);
   const media = new CapturedMediaStore(null, urls, "script");
   const photo = (name: string) => ({
     ...media.add("image", new Blob([name], { type: "image/png" })),
     namespace: "script",
     data: new Blob([name], { type: "image/png" }),
   });
-  const [earlier, imported] = [photo("earlier"), photo("imported")];
-  await store.publish("script", {
+  const [earlierOnly, shared, importedOnly] = [
+    photo("earlier"),
+    photo("shared"),
+    photo("imported"),
+  ];
+  const said = events("say");
+  await durable.publish("script", {
     planJson: "earlier plan",
-    snapshotJson: JSON.stringify(earlier.reference),
+    snapshotJson: JSON.stringify([earlierOnly.reference, shared.reference]),
     eventsFrom: 0,
-    events: events("say", "say"),
-    eventsJson: events("say", "say").map((event) => JSON.stringify(event)),
-    values: { rows: [["a", '{"v":1,"value":1}']], changed: ["a"], at: 0 },
+    events: said,
+    eventsJson: said.map((event) => JSON.stringify(event)),
     marks,
   });
-  await store.media.add(earlier);
-  const state = async () => ({
-    values: await store.values("script").load(),
-    planJson: (await store.session("script"))?.planJson,
-    events: (await store.session("script"))?.events.length,
-    photos: await store.media.listReferences("script"),
-  });
-  const before = await state();
-  const session = {
+  for (const record of [earlierOnly, shared]) await durable.media.add(record);
+  const generation = imports.reserve();
+  const imported = {
+    generation,
     planJson: "imported plan",
-    snapshotJson: JSON.stringify(imported.reference),
-    eventsJson: events("say").map((event) => JSON.stringify(event)),
+    snapshotJson: JSON.stringify([shared.reference, importedOnly.reference]),
+    // The events of a real session: a message and a button's request.
+    eventsJson: (
+      await generatedStart('say "Hello", instant\nshowButton "Next"\nexit')
+    ).session.events.map((event) => JSON.stringify(event)),
     marks,
-    photos: [imported],
   };
-  const refuse = () => {
-    throw new Error("refused inside");
-  };
-  await assert.rejects(store.replaceScope("script", [], session, refuse), /refused inside/);
-  assert.deepEqual(await state(), before);
-  await store.replaceScope("script", [{ key: "b", value: 2 }], session, () => {});
-  assert.deepEqual(await state(), {
-    values: [{ key: "b", value: 2 }],
-    planJson: "imported plan",
-    events: 1,
-    photos: [imported.reference],
-  });
-  // Saved data alone: the scope then keeps no session.
-  await store.replaceScope("script", [], null, () => {});
-  assert.deepEqual(await state(), {
-    values: [],
-    planJson: undefined,
-    events: undefined,
-    photos: [],
-  });
+  await imports.stage("script", imported, [shared, importedOnly]);
+  // Staged, it selects nothing yet: the earlier session is the scope's, and no keep or discard replaces the stage.
+  const staged = await imports.observe("script", "offer");
+  assert.equal(stagedGeneration(staged), generation);
+  assert.equal(selection(staged), false);
+  assert.equal((await durable.session("script"))?.planJson, "earlier plan");
+  await assert.rejects(imports.stage("script", imported, []), /not settled/);
+  await assert.rejects(
+    durable.publish("script", {
+      planJson: "later plan",
+      snapshotJson: "[]",
+      eventsFrom: 0,
+      events: [],
+      eventsJson: [],
+      marks,
+    }),
+    /not settled/,
+  );
+  await assert.rejects(durable.discard("script"), /not settled/);
+  // While staged, the sweep keeps the photos of both records.
+  assert.deepEqual(
+    [...(await keptPhotoReferences(durable)!("script"))].sort(),
+    [earlierOnly, shared, importedOnly].map((photo) => photo.reference).sort(),
+  );
+  // A refused switch writes neither the values nor the marker.
+  await assert.rejects(
+    imports.commit("script", generation, [{ key: "b", value: 2 }], () => {
+      throw new Error("refused at the switch");
+    }),
+    /refused at the switch/,
+  );
+  assert.deepEqual(await values.load(), [{ key: "a", value: 1 }]);
+  assert.deepEqual(generations.markers("script"), []);
+  await imports.commit("script", generation, [{ key: "b", value: 2 }], () => {});
+  assert.equal(generations.published("script"), generation);
+  assert.deepEqual(generations.markers("script"), [generation]);
+  // A save keeps the generation, and with it the selection; a drop of a selected stage does nothing.
+  await values.write("c", 3);
+  assert.equal(await imports.drop("script", generation), "kept");
+  const state = await imports.observe("script", "offer");
+  assert.equal(selection(state), true);
+  assert.ok(state.stage !== null && typeof state.stage !== "string");
+  assert.equal(stagedSession(state.stage)?.planJson, "imported plan");
+  // A finish of another generation finds no stage of it and writes nothing.
+  assert.equal(await imports.finish("script", imports.reserve()), "changed");
+  assert.equal(stagedGeneration(await imports.observe("script", "settle")), generation);
+  assert.equal(await imports.finish("script", generation), "finished");
+  assert.equal(await durable.staged("script"), null);
+  assert.deepEqual(generations.markers("script"), []);
+  const finished = keptSession((await durable.session("script"))!);
+  assert.equal(finished?.planJson, "imported plan");
+  assert.equal(finished?.events.length, 2);
+  assert.deepEqual(
+    [...(await durable.media.listReferences("script"))].sort(),
+    [shared.reference, importedOnly.reference].sort(),
+  );
+
+  // An unselected stage is dropped with the photos it added before a whole-values replacement; a marker no stage needs
+  // goes at the next read.
+  const other = imports.reserve();
+  const unrelated = photo("unrelated");
+  await imports.stage(
+    "script",
+    { ...imported, generation: other, snapshotJson: JSON.stringify([unrelated.reference]) },
+    [unrelated],
+  );
+  storage.setItem(`player-storage-import:${JSON.stringify(["script", other])}`, "1");
+  await imports.replaceValues("script", [{ key: "d", value: 4 }]);
+  assert.equal(await durable.staged("script"), null);
+  assert.deepEqual(generations.markers("script"), []);
+  assert.ok(!(await durable.media.listReferences("script")).includes(unrelated.reference));
+  assert.deepEqual(await values.load(), [{ key: "d", value: 4 }]);
 });
 
-for (const kind of ["kept sessions", "debug rooms"] as const)
-  test(`${kind}: Debug edits a value only where no session that may still play is kept, one that cannot be read included; an edit stands through the keeps of a run that began before it, and a Clear refuses them`, async () => {
-    const rooms = memoryKeptRoomStore();
-    await rooms.create("script", [], []);
-    const store = kind === "debug rooms" ? rooms : memoryKeptSessionStore();
-    // EVIDENCE: fixture: a session's own events are interpreter events.
-    const exit = (await generatedStart("exit")).session.events.at(-1) as InterpreterEvent;
-    // EVIDENCE: fixture: what a store may hold in place of an event.
-    const unread = JSON.parse('{"kind":"exit"}') as InterpreterEvent;
-    const at = store.placeSeen("script");
-    // Each keep's run holds a score of 10 and changed `k`.
-    const keep = (event: InterpreterEvent, value: number) =>
-      store.publish("script", {
-        planJson: "plan",
-        snapshotJson: String(value),
-        eventsFrom: 0,
-        events: [event],
-        eventsJson: [JSON.stringify(event)],
-        values: {
-          rows: [
-            ["k", `{"v":1,"value":${value}}`],
-            ["score", '{"v":1,"value":10}'],
-          ],
-          changed: ["k"],
-          at,
-        },
-        marks,
-      });
-    const score = (value: number, expected: number | null) =>
-      store.editValue("script", { key: "score", value, expected });
-    const values = async () =>
-      Object.fromEntries(
-        (await store.values("script").load()).map(({ key, value }) => [key, value]),
-      );
-    assert.equal(await score(10, null), "stored");
-    for (const [value, event] of [events("say")[0]!, unread].entries()) {
-      await keep(event, value);
-      assert.equal(await score(15, 10), "unfinished", event.kind);
-    }
-    assert.deepEqual(await values(), { k: 1, score: 10 });
-    await keep(exit, 2);
-    assert.equal(await score(15, 9), "changed");
-    assert.equal(await score(15, 10), "stored");
-    await keep(exit, 3);
-    await keep(exit, 4);
-    assert.deepEqual(await values(), { k: 4, score: 15 });
-    await store.clear("script", true);
-    await assert.rejects(keep(exit, 5), DisplacedRun);
-    assert.deepEqual(await values(), {});
-    assert.equal(await store.session("script"), null);
-    if (kind === "debug rooms") assert.deepEqual(await rooms.read("script"), { session: false });
-  });
-
-test("without a database, sessions last as long as the page and every saved value is refused", async () => {
-  const store = pageOnlyKeptSessionStore();
-  await store.publish("script", {
-    planJson: "plan",
-    snapshotJson: "1",
-    eventsFrom: 0,
-    events: [],
-    eventsJson: [],
-    values: null,
-    marks,
-  });
-  assert.equal((await store.session("script"))?.snapshotJson, "1");
-  for (const refused of [
-    store.values("script").load(),
-    store.clear("script", false),
-    setValues(store, "script", []),
-  ])
-    await assert.rejects(refused, /unavailable/);
+// IndexedDB's store answers the same in Chromium (#4949's evidence); Node has no IndexedDB.
+test("a session stage whose caller adds a tag is that session, and a discard with no valid generation is damaged data", async () => {
+  const outcomes = await stageCallOutcomes(
+    { ...memoryKeptSessionStore(), durable: true },
+    new MemoryStorage(),
+  );
+  assert.deepEqual(
+    outcomes,
+    ADDED_KINDS.map(() => STAGED_AS_SESSION),
+  );
+  // A discard staged with an invalid generation is damaged data: read without a throw, never finished, dropped.
+  assert.deepEqual(
+    await invalidDiscardOutcome(memoryKeptSessionStore(), new MemoryStorage()),
+    INVALID_DISCARD,
+  );
 });
 
 test("a debug room keeps saved values of its own beside its session and photos, and goes as a whole", async () => {
@@ -405,7 +405,11 @@ test("a debug room keeps saved values of its own beside its session and photos, 
   await rooms.create("script", [{ key: "best", value: 3 }], []);
   await assert.rejects(rooms.create("script", [], []), /already/);
   const values = rooms.values("script");
-  assert.deepEqual(await values.load(), [{ key: "best", value: 3 }]);
+  await values.write("on", true);
+  assert.deepEqual(await values.load(), [
+    { key: "best", value: 3 },
+    { key: "on", value: true },
+  ]);
   assert.deepEqual(await rooms.read("script"), { session: false });
   await rooms.publish("script", {
     planJson: "plan",
@@ -413,15 +417,9 @@ test("a debug room keeps saved values of its own beside its session and photos, 
     eventsFrom: 0,
     events: [],
     eventsJson: [],
-    values: {
-      rows: [["on", '{"v":1,"value":true}']],
-      changed: ["best", "on"],
-      at: rooms.placeSeen("script"),
-    },
     marks,
   });
   assert.deepEqual(await rooms.read("script"), { session: true });
-  assert.deepEqual(await values.load(), [{ key: "on", value: true }]);
   await rooms.discard("script");
   assert.equal(await rooms.read("script"), null);
   assert.equal(await rooms.session("script"), null);
@@ -454,10 +452,26 @@ test("a kept session's photos are found in its state and events one text at a ti
     eventsFrom: 0,
     events: kept,
     eventsJson: kept.map((event) => JSON.stringify(event)),
-    values: NONE,
     marks,
   });
   assert.deepEqual(await keptPhotoReferences(store)!("script"), inJson);
+});
+
+test("kept sessions in page memory defer the sweep of a scope an import marker names, whose durable stage they cannot read", async () => {
+  const storage = new MemoryStorage();
+  const generations = localScriptStorageGenerations(storage);
+  const memory = memoryKeptSessionStore();
+  const inUse = keptPhotoReferences(memory, sessionImports(memory, generations))!;
+  assert.deepEqual([...(await inUse("script"))], []);
+  generations.replaceAt("script", generations.reserve(), [], true);
+  await assert.rejects(inUse("script"), { name: "StagedImportPending" });
+  assert.deepEqual([...(await inUse("other"))], [], "another scope's sweep");
+  // A durable store reads the stage itself.
+  const durable = { ...memory, durable: true };
+  assert.deepEqual(
+    [...(await keptPhotoReferences(durable, sessionImports(durable, generations))!("script"))],
+    [],
+  );
 });
 
 test("the sweep keeps every photo a stored kept session shows, and defers when the session cannot be written as JSON", async () => {
@@ -477,7 +491,6 @@ test("the sweep keeps every photo a stored kept session shows, and defers when t
       events: storedEvents,
       // A memory store keeps the events themselves, which here JSON cannot write.
       eventsJson: [],
-      values: NONE,
       marks,
     });
     return kept;
@@ -493,7 +506,13 @@ test("the sweep keeps every photo a stored kept session shows, and defers when t
       data: new Blob(["photo"], { type: "image/png" }),
     });
     const store = new CapturedMediaStore(repository, urls, "script");
-    const provider: ScriptStorageProvider = { scope: "script", load: async () => [] };
+    const provider: ScriptStorageProvider = {
+      scope: "script",
+      load: async () => [],
+      write: async () => {},
+      replace: async () => {},
+      clear: async () => {},
+    };
     const idle: CapturedMediaLocks = {
       holdLive: () => ({ granted: Promise.resolve("held" as const), release: () => {} }),
       whenIdle: async (_scope, work) => (await work(), true),
@@ -538,7 +557,7 @@ test("a photo a kept session holds comes back as session media, which a save sto
   assert.equal(await other.read(shown.reference), null);
 });
 
-test("a first save's replacement keeps only its own events and the photos it names, and is refused where one is gone", async () => {
+test("a first save's replacement keeps only its own events and the photos it names, and a staged import refuses it", async () => {
   const store = memoryKeptSessionStore();
   const earlier = "captured-media:00000000-0000-4000-8000-00000000000e:1";
   const shared = "captured-media:00000000-0000-4000-8000-00000000000e:2";
@@ -551,7 +570,6 @@ test("a first save's replacement keeps only its own events and the photos it nam
       eventsFrom: 0,
       events: events("say", "say"),
       eventsJson: events("say", "say").map((event) => JSON.stringify(event)),
-      values: NONE,
       marks,
     });
     for (const reference of [earlier, shared, added])
@@ -570,7 +588,6 @@ test("a first save's replacement keeps only its own events and the photos it nam
     eventsFrom: 0,
     events: events("actionRequested"),
     eventsJson: events("actionRequested").map((event) => JSON.stringify(event)),
-    values: NONE,
     marks,
     replaces: { photos: [shared, added] },
   } as const;
@@ -586,17 +603,27 @@ test("a first save's replacement keeps only its own events and the photos it nam
   );
   assert.deepEqual((await store.media.listReferences("script")).toSorted(), [added, shared]);
 
-  await keptBefore("gone");
-  await store.media.delete("gone", added);
-  await assert.rejects(store.publish("gone", replacement), /no longer stored/);
+  await keptBefore("staged");
+  await store.stage(
+    "staged",
+    {
+      generation: "a".repeat(32),
+      planJson: "plan",
+      snapshotJson: "imported",
+      eventsJson: [],
+      marks,
+    },
+    [],
+  );
+  await assert.rejects(store.publish("staged", replacement), { name: "StagedImportPending" });
   assert.equal(
-    (await store.session("gone"))?.snapshotJson,
+    (await store.session("staged"))?.snapshotJson,
     "earlier",
     "the session a refusal left",
   );
   assert.deepEqual(
-    (await store.media.listReferences("gone")).toSorted(),
-    [earlier, shared],
+    (await store.media.listReferences("staged")).toSorted(),
+    [added, earlier, shared],
     "the photos a refusal left",
   );
 });

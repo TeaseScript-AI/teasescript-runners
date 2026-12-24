@@ -538,7 +538,7 @@ test("recovery shows only what checked rows give: a witness's own receipt, repli
     const deep = await record(SCRIPT, async ({ live, started }) => {
       let value: SerializableRuntimeValue = 0;
       for (let depth = 0; depth < 135; depth += 1) value = { kind: "list", items: [value] };
-      await live.request(started, "applyStorageEdit", { key: "value", value, expected: null });
+      await live.request(started, "applyStorageEdit", { key: "value", value });
     });
     const edit = deep.rows.findLast((row) => row.kind === "request")!;
     const posted = { head: deep.snapshot.head, rows: deep.snapshot.rows.slice(0, edit.ordinal) };

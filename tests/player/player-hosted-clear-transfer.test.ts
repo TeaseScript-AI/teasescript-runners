@@ -7,7 +7,6 @@ import {
   keepCandidate,
   Refused,
   stageCandidate,
-  valueCandidate,
 } from "../../player/persistence/player-data/candidate.js";
 import {
   type ImportCandidate,
@@ -17,7 +16,12 @@ import {
 } from "../../player/persistence/player-data/database.js";
 import { connectParentPort } from "../../player/persistence/player-data/frame-port.js";
 import { hostedStores } from "../../player/persistence/player-data/frame-stores.js";
-import { admitFrame, type ParentPage } from "../../player/persistence/player-data/parent-port.js";
+import {
+  admitFrame,
+  clearConfirmed,
+  clearReview,
+  type ParentPage,
+} from "../../player/persistence/player-data/parent-port.js";
 import { textSha256 } from "../../src/text-hash.js";
 import { generatedBuildOf, heldBuildOf, saveOf } from "../helpers/player/generated-builds.js";
 
@@ -28,7 +32,7 @@ import { generatedBuildOf, heldBuildOf, saveOf } from "../helpers/player/generat
  */
 
 const SCRIPT = 'say "One."\nlet next = askChoice "Next"\nexit\n';
-// A session that ended: Clear is made after it, as nothing of it can play.
+// A session that ended: Clear is offered after it, as no Continue is.
 const ENDED = 'say "One.", instant\nexit\n';
 const PHOTO = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const NO_MARKS = { editedWhileDebugging: null, rewoundWhileDebugging: null };
@@ -40,6 +44,7 @@ const record = (bytes = "png") => ({
   data: new Blob([bytes], { type: "image/png" }),
 });
 const scope = (player = "a"): Scope => ({ player, tease: "tease-a", room: "normal" });
+const valueOf = (value: unknown) => JSON.stringify({ v: 1, value });
 /** The lifetime of the first tab that claims player "a"'s Tease, over a database where that tab claimed it. */
 const LIFE = { id: "life", epoch: 1 };
 async function claimed(backend = memoryBackend(STORES)) {
@@ -58,7 +63,7 @@ async function refusal(work: Promise<unknown>): Promise<string> {
   return "committed";
 }
 
-/** Keeps a session of `script`, started anew, whose saved value names the photo; resolves with its build's authority. */
+/** Keeps a session of `script`, started anew, that names the photo; resolves with the build authority it was kept by. */
 async function keepSession(data: PlayerData, at: Scope, script: string, operationId = "keep") {
   const build = generatedBuildOf(script);
   const held = await heldBuildOf(build);
@@ -71,7 +76,6 @@ async function keepSession(data: PlayerData, at: Scope, script: string, operatio
       kind: "start",
       from: 0,
       base: null,
-      changed: ["photo"],
       identity: authority.identity,
       save: saveOf(runner),
       events,
@@ -86,7 +90,7 @@ async function keepSession(data: PlayerData, at: Scope, script: string, operatio
   return authority;
 }
 
-/** Keeps in `data` a session of `script` whose saved value names the photo, and the photo. */
+/** A database with a session of `script` kept that names the photo, the photo stored and the value naming it. */
 async function keptWithPhoto(data: PlayerData, at: Scope, script = SCRIPT) {
   await data.stage(
     at,
@@ -94,7 +98,15 @@ async function keptWithPhoto(data: PlayerData, at: Scope, script = SCRIPT) {
     "stage",
     await stageCandidate({ operationId: "stage", record: record() }),
   );
-  return keepSession(data, at, script);
+  const authority = await keepSession(data, at, script);
+  await data.writeValue(at, LIFE, "value", {
+    key: "photo",
+    value: valueOf(PHOTO),
+    required: [PHOTO],
+    named: [],
+    digest: digestOf(["values.write", "photo", PHOTO]),
+  });
+  return { authority };
 }
 
 /** An import candidate of `data`'s cut of `from` (the look's moved session), built directly for `importCut`. */
@@ -111,7 +123,6 @@ async function importOf(
       kind: "start",
       from: 0,
       base: null,
-      changed: [],
       identity: session.identity,
       save: session.save,
       events: session.events,
@@ -125,15 +136,25 @@ async function importOf(
   const files = await Promise.all(
     cut.files.map((file) => stageCandidate({ operationId: "import-file", record: file })),
   );
-  return { keep, files, digest: digestOf(["import", cut]) };
+  return { keep, values: cut.values, files, digest: digestOf(["import", cut]) };
 }
 
-test("an import with other bytes under a stored reference changes nothing", async () => {
+test("Clear leaves the photo its values named; an import with other bytes under a stored reference changes nothing", async () => {
   const source = await claimed();
-  const authority = await keptWithPhoto(source, scope("a"));
+  const { authority } = await keptWithPhoto(source, scope("a"));
   const candidate = await importOf(source, scope("a"), authority);
   const data = await claimed();
-  await keptWithPhoto(data, scope("a"), ENDED);
+  const { authority: ended } = await keptWithPhoto(data, scope("a"), ENDED);
+  await data.clear(
+    scope("a"),
+    LIFE,
+    "clear",
+    digestOf(["saved.clear"]),
+    await clearReview(data, scope("a"), ended),
+    false,
+  );
+  assert.deepEqual((await data.readValues(scope("a"), "x")).entries, []);
+  // The cleared value named the photo; the photo stays.
   assert.equal(await (await data.readFile(scope("a"), "x", PHOTO))?.data.text(), "png");
   // Other bytes under the photo's reference refuse the whole import.
   const other = {
@@ -147,6 +168,59 @@ test("an import with other bytes under a stored reference changes nothing", asyn
     "identityConflict",
   );
   assert.deepEqual(await data.exportCut(scope("a")), before);
+});
+
+test("Clear's eligibility is judged as Continue is, again at its commit: refused while it is offered, also newly; not stopped by a newer keep of another build, ended or waiting", async () => {
+  const data = await claimed();
+  const { authority } = await keptWithPhoto(data, scope("a"));
+  const clear = (
+    id: string,
+    reviewed: Awaited<ReturnType<typeof clearReview>>,
+    build: ReturnType<typeof buildAuthority> = authority,
+  ) =>
+    refusal(
+      clearConfirmed(
+        data,
+        scope("a"),
+        LIFE,
+        build,
+        id,
+        digestOf(["saved.clear", id]),
+        reviewed,
+        true,
+        () => true,
+      ),
+    );
+  const review = (build = authority) => clearReview(data, scope("a"), build);
+  // Continue is offered: nothing changes and no deletion is owed.
+  assert.equal(await clear("c1", await review()), "unavailable");
+  assert.equal((await data.readValues(scope("a"), "x")).entries.length, 1);
+  assert.deepEqual(await data.owedDeletions(scope("a")), []);
+  // Reviewed now, then an ended session of another build is kept: the selection is judged again, and Clear commits.
+  const reviewed = await review();
+  await keepSession(data, scope("a"), ENDED, "keep-ended");
+  assert.notEqual((await data.revisions(scope("a"))).keptRevision, reviewed.keptRevision);
+  assert.equal(await clear("c2", reviewed), "committed");
+  // Reviewed with no Continue, then a session that Continue takes is kept: judged again at the commit, refused.
+  const before = await review();
+  await keepSession(data, scope("a"), SCRIPT, "keep-live");
+  assert.equal(await clear("c3", before), "unavailable");
+  // A session waiting at its choice, kept by another build: the Playroom of this one offers Start, and Clear commits,
+  // also where this build's reader would take the save.
+  const otherBuild = generatedBuildOf('say "Two."\nlet next = askChoice "Next"\nexit\n');
+  const other = buildAuthority(otherBuild.plan, otherBuild.table, async () => null);
+  const readsIt = { ...other, admitSave: (save: string) => authority.admitSave(save) };
+  assert.equal(await clear("c4", await review(readsIt), readsIt), "committed");
+  // A saved value written after the review makes it stale.
+  const later = await review(other);
+  await data.writeValue(scope("a"), LIFE, "v2", {
+    key: "n",
+    value: valueOf(1),
+    required: [],
+    named: [],
+    digest: digestOf(["values.write", "n", 1]),
+  });
+  assert.equal(await clear("c5", later, other), "stale");
 });
 
 test("Clear confirmed on the parent's page marks the deletion it owes until the frame's deletion succeeds, also after a closed page; declined or refused, it changes nothing", async (context) => {
@@ -179,21 +253,15 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
   const data = await claimed(backend);
   // One saved value and no session, so that no Continue is offered.
   const withValue = (over: PlayerData) =>
-    over.editValue(
-      scope("a"),
-      LIFE,
-      "value",
-      valueCandidate({
-        operationId: "value",
-        key: "n",
-        value: '{"v":1,"value":1}',
-        expected: null,
-        files: [],
-      }),
-    );
+    over.writeValue(scope("a"), LIFE, "value", {
+      key: "n",
+      value: valueOf(1),
+      required: [],
+      named: [],
+      digest: digestOf(["values.write", "n", 1]),
+    });
   await withValue(data);
   let answer = false;
-  const questions: unknown[] = [];
   // What the page's reservations were asked, in order.
   const pageCalls: string[] = [];
   let current = true;
@@ -202,7 +270,7 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
       pageCalls.push("reserve"),
       {
         current: () => current,
-        confirm: async (asked) => (questions.push(asked), pageCalls.push("confirm"), answer),
+        confirm: async () => (pageCalls.push("confirm"), answer),
         openTransfer: async () => false,
         release: () => void pageCalls.push("release"),
       }
@@ -260,12 +328,9 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
     });
   };
   const all = async (clearIds: readonly string[]) => new Set(clearIds);
-  const clearIn = ({ keptSessions }: Awaited<ReturnType<typeof open>>) =>
-    keptSessions.clear("tease-a", true);
   // Declined, nothing changes and its marks come down.
   const first = await open(data, all);
-  await assert.rejects(clearIn(first), { name: "ClearDeclined" });
-  assert.deepEqual(questions, [{ kind: "clear", dark: false, room: "normal", endsSession: true }]);
+  await assert.rejects(first.scriptStorage.clear(), { name: "ClearDeclined" });
   assert.equal((await data.readValues(scope("a"), "x")).entries.length, 1);
   assert.deepEqual(await data.owedDeletions(scope("a")), []);
   assert.deepEqual(withdrawn, marked);
@@ -273,14 +338,14 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
   // reservation the page withdrew while the frame prepared is declined at that request, also without it.
   pageCalls.length = 0;
   census = new Error("The census failed.");
-  await assert.rejects(clearIn(first), /The census failed/u);
+  await assert.rejects(first.scriptStorage.clear(), /The census failed/u);
   // A later request on the port answers after the drop it sent.
   await first.resumeDeletion();
   census = null;
   assert.deepEqual(pageCalls, ["reserve", "release"]);
   pageCalls.length = 0;
   current = false;
-  await assert.rejects(clearIn(first), { name: "ClearDeclined" });
+  await assert.rejects(first.scriptStorage.clear(), { name: "ClearDeclined" });
   current = true;
   assert.deepEqual(pageCalls, ["reserve", "release"]);
   assert.equal((await data.readValues(scope("a"), "x")).entries.length, 1);
@@ -291,7 +356,7 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
   const memory = await claimed();
   await withValue(memory);
   const inMemory = await open(memory, all);
-  await assert.rejects(clearIn(inMemory), { refusal: "unavailable" });
+  await assert.rejects(inMemory.scriptStorage.clear(), { refusal: "unavailable" });
   assert.equal((await memory.readValues(scope("a"), "x")).entries.length, 1);
   assert.deepEqual(withdrawn, marked);
   // Confirmed; the frame's deletion throws, as when the page closes before it ends, then answers that a
@@ -303,23 +368,8 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
     protecting.push(pending);
     throw new Error("The page closed.");
   });
-  const began = failing.keptSessions.placeSeen("tease-a");
-  await clearIn(failing);
+  await failing.scriptStorage.clear();
   assert.deepEqual((await data.readValues(scope("a"), "x")).entries, []);
-  // A keep of the run the Clear ended does not reach the parent.
-  await assert.rejects(
-    failing.keptSessions.publish("tease-a", {
-      planJson: "{}",
-      snapshotJson: "{}",
-      events: [],
-      eventsJson: [],
-      eventsFrom: 0,
-      replaces: { photos: null },
-      values: { rows: [], changed: [], at: began },
-      marks: NO_MARKS,
-    }),
-    { name: "DisplacedRun" },
-  );
   const owed = [
     { clearId: marked.at(-1)!, revision: (await data.revisions(scope("a"))).savedRevision },
   ];
@@ -350,11 +400,12 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
   await next.resumeDeletion();
   assert.deepEqual(asked, [[owed[0]!.clearId]]);
   assert.deepEqual(await reopened.owedDeletions(scope("a")), []);
-  // Two Clears owed at once each keep their mark; the report of one takes down its own alone.
+  // Two Clears owed at once each keep their mark; the report of one takes down its own alone. The session ended, so
+  // Continue is not offered.
   const clearNow = async (id: string) => {
-    const reviewed = await reopened.revisions(scope("a"));
-    await reopened.clear(scope("a"), LIFE, id, "d", reviewed, true);
-    return { clearId: id, revision: reviewed.savedRevision + 1 };
+    const at = { ...(await reopened.revisions(scope("a"))), continueOffered: false };
+    await reopened.clear(scope("a"), LIFE, id, digestOf(["saved.clear", id]), at, true);
+    return { clearId: id, revision: at.savedRevision + 1 };
   };
   const older = await clearNow("clear-3");
   const newer = await clearNow("clear-4");

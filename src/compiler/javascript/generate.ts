@@ -1685,7 +1685,8 @@ function returnCode(
 
 /**
  * A `save` or `delete`, in this order: its value (none for `delete`), held in its slot and copied when its key may
- * change a value in place, unless nothing else holds it; then its key and the write at the instruction's place. A value
+ * change a value in place, unless nothing else holds it; then its key,
+ * the write at the instruction's place, and its await, where a write to persistent storage waits for the host. A value
  * or key of the plan kind `literal` (a string, a number, a boolean or `null`) is written inline, in no slot.
  */
 function storageWriteCode(
@@ -1694,10 +1695,12 @@ function storageWriteCode(
   index: number,
   depth: number,
 ): string[] {
+  const resumed = awaitOf(generation, index);
   const { key, value } = instruction;
   const constant = {
     key: generation.table.place(index, key.span),
     value: value === null ? null : generation.table.place(index, value.span),
+    resume: startedPlace(index),
   };
   // Lines are joined by array literals, not `push`, whose spread arguments a wide operand would overflow.
   let lines: readonly string[] = [];
@@ -1718,7 +1721,10 @@ function storageWriteCode(
   const place = generation.table.place(index);
   const call = entryCode(generation.pool, "storageWrite", constant, place, stored, keyCode.value);
   lines = [...lines, ...keyCode.statements, `${call};`];
-  return lines.length === 1 ? [...lines] : ["{", ...lines.map((line) => `  ${line}`), "}"];
+  return [
+    ...(lines.length === 1 ? lines : ["{", ...lines.map((line) => `  ${line}`), "}"]),
+    ...resumed,
+  ];
 }
 
 /**

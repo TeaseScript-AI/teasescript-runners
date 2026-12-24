@@ -29,6 +29,7 @@ export type Form = "release" | "debug";
 export type Command =
   | { readonly op: "run" | "runOn" | "step" | "stepToEvent" }
   | { readonly op: "observeTime"; readonly at: number; readonly reports?: readonly unknown[] }
+  | { readonly op: "reportMediaLoad"; readonly id: number; readonly report: unknown }
   | { readonly op: "press"; readonly id: number };
 
 /** An event as a case writes it: a say's text, a request with its deadline, a completion, a warning's code. */
@@ -69,6 +70,7 @@ export interface RoundCase {
   readonly name: string;
   readonly reached: readonly Reached[];
   readonly source: string;
+  readonly fresh?: { readonly persistentScriptStorage?: true };
   /** `path:line:column` of the paused rounds' timer, and the whole seconds its range takes. */
   readonly site: string;
   readonly support: { readonly min: number; readonly max: number };
@@ -248,6 +250,45 @@ export const CASES: readonly RoundCase[] = [
       resumed: [complete("delay", 2)],
       finalTime: 1000,
       after: [run, clock(7000)],
+    }),
+  },
+  {
+    // The failed report ends the media and drops its cue, which frees the round; both events stay published.
+    name: "a media report reaches the round",
+    reached: ["reportMediaLoad"],
+    source: lines(
+      'let m = playAudio async "m.mp3" {',
+      "  at 1 s {",
+      '    say "cue", instant',
+      "  }",
+      "}",
+      T,
+      'save 77 as "inside"',
+      "wait 10 s",
+      "exit",
+    ),
+    fresh: { persistentScriptStorage: true },
+    site: "main.tease:6:26",
+    support: ONE_TO_THREE,
+    forms: both({
+      before: [
+        run,
+        { op: "reportMediaLoad", id: 1, report: { kind: "loaded", durationMs: 5000 } },
+        run,
+        clock(1000, [{ mediaId: 1, segment: 1, progressMs: 1000 }]),
+      ],
+      trigger: { op: "reportMediaLoad", id: 1, report: { kind: "failed" } },
+      pauses: [
+        {
+          at: 1,
+          outcome: three,
+          root: "dueWork",
+          events: [["developerWarning", "TSW013"], complete("media", 1)],
+          time: 1000,
+        },
+      ],
+      resumed: [],
+      finalTime: 1000,
     }),
   },
   {
@@ -480,10 +521,6 @@ export const CASES: readonly RoundCase[] = [
 
 /** Each way a round is reached that has no case in a form, with the reason. */
 export const IMPOSSIBLE: Partial<Record<`${Reached} in ${Form}`, string>> = {
-  "reportMediaLoad in release":
-    "A load report is taken only at the observed time with no block to start: no round is due.",
-  "reportMediaLoad in debug":
-    "A load report is taken only at the observed time with no block to start: no round is due.",
   "Step's turn in release": "A release build has no statement stops: `step` refuses.",
   "Step to event's turn in release": "A release build has no event holds: `stepToEvent` refuses.",
   "the drive after exit in release":

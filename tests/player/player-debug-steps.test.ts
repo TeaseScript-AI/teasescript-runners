@@ -335,23 +335,6 @@ test("the Steps of Debug turned off do nothing: an old Step or Run neither arms 
   );
 });
 
-test("a session paused at its very first draw is kept there, and kept on from there once the draw is chosen", async (context) => {
-  browser(context);
-  const drawn = formsOf('let won = chance(50)\nsave 7 as "score"\nshowButton "Go"\nexit');
-  const repositories = stores();
-  const { player, debug } = await page(context, repositories, drawn.debug, true, drawn.release);
-  await until(() => debug.random.value?.available.value === true, "the debug form", "host");
-  debug.random.value!.enabled.value = true;
-  await player.activate();
-  await until(() => player.randomDraw.value !== null, "the first draw", "host");
-  assert.equal(player.session.value!.state.status, "ready");
-  await pause(100);
-  assert.notEqual(await repositories.debugRooms.session(SCOPE), null);
-  await player.resolveRandomDraw(player.randomDraw.value!.drawId, "natural");
-  await until(() => player.session.value?.state.status === "waiting", "the button", "host");
-  assert.deepEqual(await player.readSavedData({ asNow: true }), [{ key: "score", value: 7 }]);
-});
-
 test("a Debug Storage edit at a stop is taken there, and the statement Run goes on to reads it", async (context) => {
   browser(context);
   const reads = formsOf(
@@ -366,6 +349,7 @@ test("a Debug Storage edit at a stop is taken there, and the statement Run goes 
   await until(() => place(view()) === "main.tease:2:1", "the stop before load", "host");
   assert.deepEqual(await player.editSavedData({ key: "k", value: 7, expected: undefined }), {
     kind: "saved",
+    live: true,
   });
   assert.deepEqual(
     [line(view()), place(view())],

@@ -48,7 +48,7 @@ export function storageKey(
  * every entry and the representation does not depend on the order of earlier writes.
  */
 export function findScriptStorageEntry(
-  view: { readonly scriptStorage: readonly RuntimeScriptStorageEntrySnapshot[] },
+  view: ScriptStorageView,
   key: string,
 ): RuntimeScriptStorageEntrySnapshot | undefined {
   const position = entryPosition(view.scriptStorage, key);
@@ -75,7 +75,7 @@ export function storageKeyPlace(key: string): string {
 
 /**
  * Stores a persistable value that no other value shares, as it is, or removes the key when the value is `null`: a
- * saved value copied before its key ran, or a captured and validated edit.
+ * saved value copied before its key ran, an acknowledged write's value, or a captured and validated edit.
  */
 export function writeOwnedScriptStorage(
   view: ScriptStorageView,

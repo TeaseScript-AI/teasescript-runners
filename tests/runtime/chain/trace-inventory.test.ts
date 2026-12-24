@@ -128,6 +128,9 @@ const ANSWERS: Readonly<Record<string, readonly string[]>> = {
   "src/runtime/entries/speakers.ts speakerEntries.contextualSpeaker EntryTrace.stateRead": [
     "contextualSpeaker",
   ],
+  "src/runtime/entries/storage.ts complete EntryTrace.storageAcknowledged": [
+    "session.completeAction",
+  ],
   "src/runtime/entries/storage.ts storageEntries.storageDefault EntryTrace.loadDefault": [
     "storageDefault",
   ],
@@ -143,7 +146,12 @@ const ANSWERS: Readonly<Record<string, readonly string[]>> = {
   "src/runtime/entries/storage.ts storageEntries.storageLoad EntryTrace.loadOwed": [
     "storageLoad.defaulted",
   ],
-  "src/runtime/entries/storage.ts storageEntries.storageWrite EntryTrace.storage": ["storageWrite"],
+  "src/runtime/entries/storage.ts storageEntries.storageWrite EntryTrace.awaitStorage": [
+    "storageWrite.persistent",
+  ],
+  "src/runtime/entries/storage.ts storageEntries.storageWrite EntryTrace.storage": [
+    "storageWrite.immediate",
+  ],
   "src/runtime/entries/stores.ts IndexTargetContext.read EntryTrace.handed": [
     "storeIndex",
     "validateTarget.index",

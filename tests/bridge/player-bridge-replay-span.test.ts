@@ -996,18 +996,14 @@ test("an op older than the latest publication replays from the earliest basis th
       await observe(live, started, 5_000);
       const basis = live.latest(started)!.revision;
       // A completion of no action the session holds changes nothing: earlier publications stay usable.
-      await live.request(started, "answerCapture", {
-        actionId: 999,
-        answer: { kind: "unavailable", reason: "denied" },
-        held: null,
-      });
+      await live.request(started, "completeStorageWrite", { actionId: 999, stored: true });
       await live.client.request("planMetadata", { plan });
       await live.request(started, "observeTime", { atMs: 10_500, media: [] }, { basis });
       shown();
     },
     { everySave: true },
   );
-  const anchor = saveAfter(recorded, "answerCapture");
+  const anchor = saveAfter(recorded, "completeStorageWrite");
   const payload = recorded.rows[anchor]!;
   assert.ok(payload.kind === "savePayload");
   const { lowest } = payload.context;

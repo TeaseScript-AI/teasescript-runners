@@ -45,6 +45,8 @@ export interface TraceCase {
   readonly declared?: readonly string[];
   /** The host's player profile at the start (`playerProfile`). */
   readonly playerProfile?: FreshRuntimeOptions["playerProfile"];
+  /** Whether a save waits for the host's acknowledgement (`persistentScriptStorage`). */
+  readonly persistent?: boolean;
   /** In a record run, whether the play presses each shown permanent button (`Play`'s `"shown"`). */
   readonly presses?: boolean;
   /** In a record run, the host's outcome where it has a choice (`Play`'s policy, `"first"` by default). */
@@ -579,6 +581,7 @@ function play(
     ...FRESH,
     ...(globals === undefined ? {} : { globals }),
     ...(item.playerProfile === undefined ? {} : { playerProfile: item.playerProfile }),
+    ...(item.persistent === true ? { persistentScriptStorage: true } : {}),
   };
   let actual = createFreshGeneratedSession(debug, fresh, undefined, generatedControl);
   const plain = createFreshGeneratedSession(debug, fresh, undefined, generatedControl);

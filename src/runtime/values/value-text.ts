@@ -14,7 +14,7 @@ import {
 } from "../../temporal.js";
 import { fault } from "../errors.js";
 import type { NativeLeaf, NativeListView, NativeView } from "../native/values/native-value.js";
-import { checkTextLength, textLengthLimit, textTooLong } from "./text-length.js";
+import { checkTextLength, MAX_TEXT_LENGTH, textTooLong } from "./text-length.js";
 import type {
   SerializableRuntimeScalar,
   SerializableMediaHandle,
@@ -298,13 +298,13 @@ function writeNotation(
   let length = 0;
   // The whole notation is not known before it is written, so only that it is too long is.
   const tooLong = (added: number) => {
-    if (operation !== null && length + added > textLengthLimit())
+    if (operation !== null && length + added > MAX_TEXT_LENGTH)
       throw textTooLong(operation, span, null);
   };
   // A text cut to the limit and quoted. Quoting adds two quotes and at most one escape for each character, so only a
   // text that could be too long is measured first.
   const quoted = (text: string) => {
-    if (operation !== null && text.length * 2 + 2 > textLengthLimit() - length)
+    if (operation !== null && text.length * 2 + 2 > MAX_TEXT_LENGTH - length)
       tooLong(quotedLength(text));
     return quotedText(prefix(text, limit));
   };
@@ -423,7 +423,7 @@ export function quotedTextWithin(
   // Quoting adds two quotes and at most one escape for each character, so only a text that could get too long is
   // measured.
   const around = before.length + after.length;
-  if (text.length * 2 + 2 + around > textLengthLimit())
+  if (text.length * 2 + 2 + around > MAX_TEXT_LENGTH)
     checkTextLength(quotedLength(text) + around, operation, span);
   return `${before}${quotedText(text)}${after}`;
 }

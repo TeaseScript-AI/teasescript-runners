@@ -26,7 +26,7 @@ import { built, receipts } from "./paused-draws.js";
 // the single operations with the same moves, that a refused move ends the call and a throwing host the session, and
 // the sessions it takes, stops at or refuses.
 
-const FRESH = { seed: 7 } as const;
+const FRESH = { seed: 7, persistentScriptStorage: true } as const;
 
 type Host = (point: GeneratedPlayPoint) => GeneratedHostMove | null;
 /** One call as a host makes it: until `host` gives `null` or a move is refused. */
@@ -112,9 +112,9 @@ const answer = (
 };
 
 /**
- * A host whose moves follow from the stop and from how often it was asked: it answers most asks, lets time pass at the
- * others, to the next thing due, short of it or past it, and ends the call now and then, more often while a button is
- * there to press. An ended session's time passes once.
+ * A host whose moves follow from the stop and from how often it was asked: it answers most asks and storage writes,
+ * lets time pass at the others, to the next thing due, short of it or past it, and ends the call now and then, more
+ * often while a button is there to press. An ended session's time passes once.
  */
 function mover(first: number): Host {
   let asked = first;
@@ -134,13 +134,17 @@ function mover(first: number): Host {
         report: { kind: "loaded", durationMs: 5_500.4 },
       };
     if (asked % (point.buttons.some(({ busy }) => !busy) ? 3 : 5) === 0) return null;
-    if (asked % 4 > 0 && action?.kind === "interaction")
-      return answer(
-        action,
-        action.ui.kind === "choice"
-          ? { kind: "selectedOption", optionIndex: asked % action.ui.options.length }
-          : { kind: "activate" },
-      );
+    if (asked % 4 > 0) {
+      if (action?.kind === "storageWrite")
+        return answer(action, { kind: asked % 7 === 0 ? "failed" : "stored" });
+      if (action?.kind === "interaction")
+        return answer(
+          action,
+          action.ui.kind === "choice"
+            ? { kind: "selectedOption", optionIndex: asked % action.ui.options.length }
+            : { kind: "activate" },
+        );
+    }
     const due = [
       ...point.timedWork.map(({ deadlineMs }) => deadlineMs),
       ...point.sounds.flatMap(({ endsAtMs }) => (endsAtMs === null ? [] : [endsAtMs])),
@@ -203,6 +207,24 @@ exit
     ends: "halted",
     standsAt: (session) => session.view().forcedRandomChoices > 1,
     randomControl: { decide: () => ({ kind: "choose", outcome: { kind: "number", value: 5 } }) },
+  },
+  "storage writes, inside a call and beside a timer": {
+    source: `let ticks = 0
+timer(duration: 700 ms, async: true, repeat: true, display: "hidden") { ticks += 1 }
+function keep(value) {
+    save value as "last"
+    wait 300 ms
+    save ticks as "ticks"
+    return load "last", default: 0
+}
+for i in 1..=6 {
+    let got = keep(i)
+    say "kept \${got}", instant
+}
+exit
+`,
+    ends: "halted",
+    standsAt: (session) => session.view().foregroundAction?.kind === "storageWrite",
   },
   "calls, a goto out of them, operands held over waits and an exit in a block": {
     source: `let cells = [1, 2, 3, 4]
@@ -370,19 +392,17 @@ test("the end a host is offered of a sound ends it, and the whole millisecond be
   }
 });
 
-test("a file store waits for the host's answer, whatever time passes inside the call", async () => {
-  const build = await built(
-    'let file = fileFromBase64("YWJj", default: null)\nwait 1 s\nexit',
-    "release",
-  );
+test("a storage write waits for the host's answer, whatever time passes inside the call", async () => {
+  const build = await built('save 5 as "kept"\nwait 1 s\nexit', "release");
   const session = createFreshGeneratedSession(build, FRESH);
   const stops: unknown[] = [];
   playOn(session, ({ foregroundAction }) => {
     stops.push(foregroundAction?.kind);
     if (stops.length === 1) return { kind: "observe", nowMs: 60_000 };
-    return stops.length === 2 ? answer(foregroundAction!, { kind: "failed" }) : null;
+    return stops.length === 2 ? answer(foregroundAction!, { kind: "stored" }) : null;
   });
-  assert.deepEqual(stops, ["fileStore", "fileStore", "delay"]);
+  assert.deepEqual(stops, ["storageWrite", "storageWrite", "delay"]);
+  assert.deepEqual(session.inspectState().state.scriptStorage, [{ key: "kept", value: 5 }]);
 });
 
 test("an answer that hands in a photo needs the host's admission, as completeAction's does", async () => {

@@ -50,7 +50,6 @@ test("a changed path selects each listed test that reads it or is it, and those 
       "bridge/player-bridge-delivery-census.test.js",
       "bridge/player-bridge-generated-variables.test.js",
       "player/player-random-control.test.js",
-      "player/player-saved-values-writer-source.test.js",
       "player/player-session-marks.test.js",
       ...EVERY,
     ].sort(),

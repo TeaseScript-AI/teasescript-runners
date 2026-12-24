@@ -5,9 +5,9 @@ import { effectScope, type Ref } from "vue";
 import {
   memoryKeptRoomStore,
   memoryKeptSessionStore,
+  type KeptImportStore,
   type KeptRoomStore,
   type KeptSessionStore,
-  type SavedDataStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
 import {
@@ -19,9 +19,13 @@ import {
 import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { preparedPlan, type PlanStart } from "../helpers/prepared-plan.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
-import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
+import {
+  createLocalScriptStorage,
+  type ScriptStorageProvider,
+} from "../../player/persistence/script-storage.js";
 import type { InstructionPlan } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
+import { importStorage } from "../helpers/player/import-storage.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
@@ -104,6 +108,29 @@ function stubBrowser(context: TestContext) {
   }
 }
 
+/** Browser local storage in memory. */
+class MemoryStorage implements Storage {
+  private readonly items = new Map<string, string>();
+  get length(): number {
+    return this.items.size;
+  }
+  clear(): void {
+    this.items.clear();
+  }
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+  setItem(key: string, value: string): void {
+    this.items.set(key, value);
+  }
+}
+
 /** Holds the next answer it passes once armed, until released, as storage answering a read after later writes. */
 class Hold {
   #armed = false;
@@ -145,6 +172,7 @@ type PhotoWrites = "store" | "refuse" | "commitThenFail";
  * next room discard can be refused.
  */
 function browser() {
+  const storage = new MemoryStorage();
   const repository = new FakeMediaRepository();
   const innerKept = memoryKeptSessionStore();
   const innerRooms = memoryKeptRoomStore();
@@ -153,6 +181,8 @@ function browser() {
   // The debug room's discards: refused, and done.
   const discards = { refused: 0, done: 0 };
   const roomRead = new Hold();
+  // The script's session imports over these stores, once a case gives the page them.
+  const imported: { current: ReturnType<typeof importStorage> | null } = { current: null };
   const full = () => new DOMException("The storage is full.", "QuotaExceededError");
   const add = async (
     mode: PhotoWrites,
@@ -163,7 +193,7 @@ function browser() {
     await store(record);
     if (mode === "commitThenFail") throw full();
   };
-  const kept: SavedDataStore = {
+  const kept: KeptSessionStore & KeptImportStore = {
     ...innerKept,
     media: { ...innerKept.media, add: (record) => add(writes.kept, innerKept.media.add, record) },
   };
@@ -185,6 +215,7 @@ function browser() {
     },
   };
   return {
+    storage,
     repository,
     innerKept,
     innerRooms,
@@ -194,6 +225,7 @@ function browser() {
     refuseDiscard,
     discards,
     roomRead,
+    imported,
   };
 }
 type Browser = ReturnType<typeof browser>;
@@ -203,8 +235,12 @@ function page(context: TestContext, at: Browser, room?: "debug") {
   const host = scope.run(() =>
     usePlayerSession({
       bridge: inProcessBackend(),
-      scriptStorage: at.kept.values(SCOPE),
-      sessionImports: at.kept,
+      ...(at.imported.current === null
+        ? { scriptStorage: createLocalScriptStorage(at.storage, SCOPE) }
+        : {
+            scriptStorage: at.imported.current.provider,
+            sessionImports: at.imported.current.sessionImports,
+          }),
       capturedMedia: { repository: at.repository },
       keptSessions: at.kept,
       debugRooms: at.rooms,
@@ -458,8 +494,8 @@ for (const releaseAfterReset of [false, true]) {
 function refusePublishes(at: Browser, times: number) {
   const publish = at.kept.publish;
   let left = times;
-  at.kept.publish = async (scope, update) => {
-    if (left <= 0) return publish(scope, update);
+  at.kept.publish = async (scope, update, base) => {
+    if (left <= 0) return publish(scope, update, base);
     left -= 1;
     throw new DOMException("The storage is full.", "QuotaExceededError");
   };
@@ -510,21 +546,16 @@ test("a Start's first save with a photo replaces the kept session and its photo,
   }
 });
 
-// An import of another tab, while a first save stores its photo, deletes that photo with everything the scope kept: the
-// save is refused, not kept without its photo, and the next one stores the photo again and replaces the import (#4506).
-test("a first save whose photo another tab's import deleted is refused, and the next keeps session and photo", async (context) => {
+// An import another tab commits while a first save stores its photo: the first save's publish finds it staged and
+// settles it, whose finish deletes the photo the import does not use, so the first save stores the photo again before it
+// publishes once more, a replacement that deletes the import's own photo (#4506).
+test("a first save that meets an import committed while it stored its photo stores the photo again", async (context) => {
   stubBrowser(context);
   const at = browser();
+  at.imported.current = importStorage(SCOPE, at.kept, at.storage);
+  const imports = at.imported.current.sessionImports;
   const { host, close } = await opened(context, at, KEEP);
   assert.equal(host.activation.value, "start");
-  // This page's store sees no other tab's import (`placeSeen`).
-  const { placeSeen, publish } = at.innerKept;
-  at.kept.placeSeen = () => 0;
-  at.kept.publish = (scope, update) =>
-    publish(scope, {
-      ...update,
-      values: update.values && { ...update.values, at: placeSeen(scope) },
-    });
   // The save at the image question refused, so the one at "Kept" is the first save, with the photo.
   const restore = refusePublishes(at, 1);
   const add = at.kept.media.add;
@@ -541,39 +572,36 @@ test("a first save whose photo another tab's import deleted is refused, and the 
   await host.activate();
   const reference = await answerImage(host);
   await reached.promise;
-  // The import's own photo, which the next save's replacement deletes.
+  // The import's own photo, which its finish keeps and the replacement then deletes.
   const imported = "captured-media:00000000-0000-4000-8000-000000000061:1";
-  await at.kept.replaceScope(
+  const generation = imports.reserve();
+  await imports.stage(
     SCOPE,
-    [],
     {
+      generation,
       planJson: "another tab's plan",
       snapshotJson: JSON.stringify({ photo: imported }),
       eventsJson: [],
       marks: { editedWhileDebugging: null, rewoundWhileDebugging: null },
-      photos: [
-        {
-          namespace: SCOPE,
-          reference: imported,
-          kind: "image",
-          mimeType: "image/png",
-          size: PNG.length,
-          data: new Blob([PNG], { type: "image/png" }),
-        },
-      ],
     },
-    () => {},
+    [
+      {
+        namespace: SCOPE,
+        reference: imported,
+        kind: "image",
+        mimeType: "image/png",
+        size: PNG.length,
+        data: new Blob([PNG], { type: "image/png" }),
+      },
+    ],
   );
+  await imports.commit(SCOPE, generation, [], () => {});
   gate.resolve();
   await until(() => said(host).includes("Kept"), "the next question did not show");
   await settle();
-  assert.deepEqual(await at.innerKept.media.listReferences(SCOPE), [imported], "the refused save");
-  // A hidden page is kept.
-  Object.assign(globalThis.document, { visibilityState: "hidden" });
-  globalThis.document.dispatchEvent(new Event("visibilitychange"));
-  await settle();
   close();
   restore();
+  assert.equal(await at.innerKept.staged(SCOPE), null, "the import left staged");
   assert.deepEqual(await keptPhoto(at, reference), { named: true, stored: true });
   assert.deepEqual(await at.innerKept.media.listReferences(SCOPE), [reference], "the photos kept");
 });

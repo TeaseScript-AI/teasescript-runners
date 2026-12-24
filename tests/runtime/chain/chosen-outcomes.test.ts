@@ -101,7 +101,11 @@ async function built(
 
 function perform(session: GeneratedRuntimeSession, steps: readonly Step[]): GeneratedRunResult[] {
   return steps.map((step) =>
-    step.op === "run" ? session.run() : session.observeTime(step.at, step.reports ?? []),
+    step.op === "run"
+      ? session.run()
+      : step.op === "observeTime"
+        ? session.observeTime(step.at, step.reports ?? [])
+        : session.reportMediaLoad(step.id, step.report),
   );
 }
 
@@ -181,7 +185,7 @@ function control(drawCase: DrawCase, answer: Answer, seen: RandomDrawView[]): Ra
 
 async function playCase(drawCase: DrawCase, form: "release" | "debug"): Promise<void> {
   const build = await built(drawCase, form);
-  const fresh = { seed: SEED };
+  const fresh = { seed: SEED, ...drawCase.fresh };
   const expectedView = {
     drawId: STATES[drawCase.drawsBefore],
     site: drawCase.site,

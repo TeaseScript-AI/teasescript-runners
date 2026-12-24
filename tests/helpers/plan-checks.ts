@@ -79,8 +79,8 @@ function kindChecks(of: KindedNode): [string, unknown][] {
 /**
  * Each check field of the plan and each check `kindChecks` finds, with the innermost node above it that has a span and
  * the index of the instruction that holds it (`null` outside `plan.instructions`); and the type of each storage key a
- * save must fit (`storageTypes`, `writeStorage`). An explicit stack, so a plan nested deeper than a recursive walk can
- * follow is walked too.
+ * save must fit (`storageTypes`, `requestStorageWrite`). An explicit stack, so a plan nested deeper than a recursive
+ * walk can follow is walked too.
  */
 function walkChecks(
   plan: unknown,

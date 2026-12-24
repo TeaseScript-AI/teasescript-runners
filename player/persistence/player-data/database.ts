@@ -1,8 +1,8 @@
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
+import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import type { RecordingLink } from "../debug-recording/recording-link.js";
-import { provesEnd } from "../kept-sessions.js";
-import { holdsValue } from "../script-storage.js";
-import type { KeptSelection, MediaRecord, Receipt, ReceiptKind, Result } from "./contract.js";
+import { endsSession } from "../kept-sessions.js";
+import type { KeptSelection, MediaRecord, Receipt, ReceiptKind } from "./contract.js";
 import {
   digestOf,
   type KeepCandidate,
@@ -63,10 +63,15 @@ const sameCut = (head: Head, cut: Cut) =>
 /** The channel each parent page tells of every commit to its database, which an open export of another hears. */
 export const PLAYER_DATA_CHANNEL = "teasescript-player-data";
 
-/** The revisions a review read, which its confirmed write compares: an import and the hallway's Clear both. */
+/** The revisions a review read, which its confirmed write compares: an import both, Clear the saved one. */
 export interface Reviewed {
   readonly keptRevision: number;
   readonly savedRevision: number;
+}
+
+/** Clear's review: its revisions, and whether Continue was offered for the session selected when it read them. */
+export interface ClearReviewed extends Reviewed {
+  readonly continueOffered: boolean;
 }
 
 /** A Tease's whole data read at one commit: what an export holds. */
@@ -92,16 +97,15 @@ export interface ExportCatalogue {
 }
 
 /**
- * What an import installs, checked before its transaction: the session to select with the values it holds, or, for a
- * saved-data import, which ends the kept session, the values alone; and the files with their bytes.
+ * What an import installs, checked before its transaction: the session to select (`null` for a saved-data import,
+ * which ends the kept one), the values that replace the scope's, and the files with their bytes.
  */
-export type ImportCandidate = {
+export interface ImportCandidate {
+  readonly keep: KeepCandidate | null;
+  readonly values: readonly (readonly [string, string])[];
   readonly files: readonly StageCandidate[];
   readonly digest: string;
-} & (
-  | { readonly keep: KeepCandidate }
-  | { readonly keep: null; readonly values: readonly (readonly [string, string])[] }
-);
+}
 
 interface SessionRow {
   readonly identity: string;
@@ -148,6 +152,11 @@ export interface OwedDeletion {
   readonly revision: number;
 }
 
+/** Thrown by Clear's transaction where the kept selection moved since its review: judged again, then retried. */
+export class SelectionMoved extends Error {
+  override readonly name = "SelectionMoved";
+}
+
 /**
  * Each store's rows: a scope's head, kept session, events by index, values by key, files by reference, each file's bytes
  * as an `ArrayBuffer` (as the Playroom's own store keeps them, `storableCapturedMedia`), receipts by id; a player's
@@ -163,30 +172,6 @@ export interface Rows {
   readonly receipts: ReceiptRow | OwedRow;
   readonly owners: number;
 }
-
-/**
- * A change of a scope's saved values with what becomes of the session it keeps: every write of saved values is one of
- * these, made by `writeValues` alone (155917 on #8059).
- */
-type ValuesChange =
-  /** A session with the values it holds: those of the keys its run `changed` are written; `null`: they replace all. */
-  | {
-      readonly kind: "install";
-      readonly session: SessionRow;
-      readonly values: Iterable<readonly [string, string]>;
-      readonly changed: readonly string[] | null;
-    }
-  /** Every value replaced, and the kept session ended with them. */
-  | { readonly kind: "retire"; readonly values: Iterable<readonly [string, string]> }
-  /** Debug's edit of one value, only where no unfinished session is kept. */
-  | { readonly kind: "edit"; readonly edit: EditedTexts }
-  /** A new room's first values, where nothing of it was ever written. */
-  | { readonly kind: "seed"; readonly values: Iterable<readonly [string, string]> };
-type EditedTexts = Pick<ValueCandidate, "key" | "value" | "expected">;
-
-/** A mutation's transaction, which reads every store and writes all but the saved values. */
-type MutationTx = Pick<Tx<Rows>, "get" | "entries"> &
-  Pick<Tx<Omit<Rows, "values">>, "put" | "delete" | "deleteRange">;
 
 export const STORES: readonly (keyof Rows)[] = [
   "heads",
@@ -248,7 +233,9 @@ export class PlayerData {
   }
 
   /** The scope's kept session, or `null`, with the kept revision it is of. */
-  readSession(scope: Scope): Promise<Result<"session.read">> {
+  readSession(
+    scope: Scope,
+  ): Promise<{ readonly selection: KeptSelection | null; readonly keptRevision: number }> {
     return this.#backend.run(["heads", "sessions", "events"], "readonly", async (tx) => {
       const { keptRevision } = (await tx.get("heads", prefix(scope))) ?? fresh();
       const session = await tx.get("sessions", prefix(scope));
@@ -274,7 +261,7 @@ export class PlayerData {
    * Commits `keep` for `lifetime`: a start replaces the selection from event 0; an append of the build `identity`, on
    * the selected kept revision as its base, replaces the retained events from `from`, at most their count, as a direct
    * Playroom's store does, its new events above the retained one before them and its save's next sequence above both.
-   * The files it names are selected (`selectNamed`). The values its run changed become the saved ones.
+   * The files it names are selected (`selectNamed`).
    */
   keep(
     scope: Scope,
@@ -283,56 +270,49 @@ export class PlayerData {
     identity: string,
     keep: KeepCandidate,
   ): Promise<Receipt> {
-    return this.#mutate(
-      scope,
-      lifetime,
-      "keep",
-      operationId,
-      keep.digest,
-      async (tx, head, write) => {
-        const key = prefix(scope);
-        const session = await tx.get("sessions", key);
-        let lastSequence = 0;
-        if (keep.kind === "append") {
-          if (keep.base !== head.keptRevision) throw new Refused("stale");
-          if (session === undefined || keep.from > session.eventCount) throw new Refused("stale");
-          if (session.identity !== identity) throw new Refused("wrongBuild");
-          // The retained event before `from`, which the new ones follow.
-          lastSequence =
-            keep.from === session.eventCount
-              ? session.lastSequence
-              : keep.from === 0
-                ? 0
-                : sequenceOf(await tx.get("events", [...key, keep.from - 1]));
-          if (keep.sequences !== null && keep.sequences.first <= lastSequence)
-            throw new Refused("stale");
-          if (lastSequence >= keep.next) throw new Refused("stale");
-          // A save that continues the retained events may not go back behind the selected save's cursor.
-          if (keep.from === session.eventCount && keep.next < session.next)
-            throw new Refused("stale");
-          if (keep.from < session.eventCount)
-            await tx.deleteRange("events", [...key, keep.from], [...key, LAST_INDEX]);
-        } else {
-          if (keep.base !== null && keep.base !== head.keptRevision) throw new Refused("stale");
-          await tx.deleteRange("events", [...key, 0], [...key, LAST_INDEX]);
-        }
-        await selectNamed(tx, scope, lifetime.id, keep.required, true);
-        await selectNamed(tx, scope, lifetime.id, keep.named, false);
-        for (const [index, event] of keep.events.entries())
-          await tx.put("events", [...key, keep.from + index], event);
-        const row: SessionRow = {
-          identity: keep.identity ?? session!.identity,
-          save: keep.save,
-          marks: keep.marks,
-          recording: keep.recording,
-          eventCount: keep.from + keep.events.length,
-          lastSequence: keep.sequences?.last ?? lastSequence,
-          next: keep.next,
-        };
-        const { values, changed } = keep;
-        await write({ kind: "install", session: row, values, changed });
-      },
-    );
+    return this.#mutate(scope, lifetime, "keep", operationId, keep.digest, async (tx, head) => {
+      const key = prefix(scope);
+      const session = await tx.get("sessions", key);
+      let lastSequence = 0;
+      if (keep.kind === "append") {
+        if (keep.base !== head.keptRevision) throw new Refused("stale");
+        if (session === undefined || keep.from > session.eventCount) throw new Refused("stale");
+        if (session.identity !== identity) throw new Refused("wrongBuild");
+        // The retained event before `from`, which the new ones follow.
+        lastSequence =
+          keep.from === session.eventCount
+            ? session.lastSequence
+            : keep.from === 0
+              ? 0
+              : sequenceOf(await tx.get("events", [...key, keep.from - 1]));
+        if (keep.sequences !== null && keep.sequences.first <= lastSequence)
+          throw new Refused("stale");
+        if (lastSequence >= keep.next) throw new Refused("stale");
+        // A save that continues the retained events may not go back behind the selected save's cursor.
+        if (keep.from === session.eventCount && keep.next < session.next)
+          throw new Refused("stale");
+        if (keep.from < session.eventCount)
+          await tx.deleteRange("events", [...key, keep.from], [...key, LAST_INDEX]);
+      } else {
+        if (keep.base !== null && keep.base !== head.keptRevision) throw new Refused("stale");
+        await tx.deleteRange("events", [...key, 0], [...key, LAST_INDEX]);
+      }
+      await selectNamed(tx, scope, lifetime.id, keep.required, true);
+      await selectNamed(tx, scope, lifetime.id, keep.named, false);
+      for (const [index, event] of keep.events.entries())
+        await tx.put("events", [...key, keep.from + index], event);
+      const row: SessionRow = {
+        identity: keep.identity ?? session!.identity,
+        save: keep.save,
+        marks: keep.marks,
+        recording: keep.recording,
+        eventCount: keep.from + keep.events.length,
+        lastSequence: keep.sequences?.last ?? lastSequence,
+        next: keep.next,
+      };
+      await tx.put("sessions", key, row);
+      head.keptRevision += 1;
+    });
   }
 
   /**
@@ -368,54 +348,49 @@ export class PlayerData {
             expected.destination.saved,
           ];
     const digest = digestOf(["room.copy", source.room, cuts]);
-    return this.#mutate(
-      scope,
-      lifetime,
-      "room.copy",
-      operationId,
-      digest,
-      async (tx, head, write) => {
-        const from = prefix(source);
-        const to = prefix(scope);
-        if (expected === null && (head.keptRevision !== 0 || head.savedRevision !== 0)) return;
-        if (expected !== null) {
-          if (!expected.current()) throw new Refused("aborted");
-          const at = (await tx.get("heads", from)) ?? fresh();
-          if (
-            !sameCut(at, expected.source) ||
-            !sameCut(head, expected.destination) ||
-            (await tx.get("sessions", from)) === undefined
-          )
-            throw new Refused("stale");
-        }
-        await tx.deleteRange("events", [...to, 0], [...to, LAST_INDEX]);
-        for (const [rowKey] of await tx.entries("files", [...to, ""], [...to, []])) {
-          await tx.delete("files", rowKey);
-          await tx.delete("bytes", rowKey);
-        }
-        const session = expected === null ? undefined : await tx.get("sessions", from);
-        if (session !== undefined)
-          for (const [rowKey, event] of await tx.entries(
-            "events",
-            [...from, 0],
-            [...from, LAST_INDEX],
-          ))
-            await tx.put("events", [...to, rowKey[3]!], event);
-        for (const [rowKey, row] of await tx.entries("files", [...from, ""], [...from, []])) {
-          if (!row.selected) continue;
-          const bytes = await tx.get("bytes", rowKey);
-          if (bytes === undefined) throw new Error("A stored file has no bytes.");
-          await tx.put("files", [...to, rowKey[3]!], { ...row, stagedBy: null });
-          await tx.put("bytes", [...to, rowKey[3]!], bytes);
-        }
-        const values = await valuesOf(tx, from);
-        await write(
-          session === undefined
-            ? { kind: "seed", values }
-            : { kind: "install", session, values, changed: null },
-        );
-      },
-    );
+    return this.#mutate(scope, lifetime, "room.copy", operationId, digest, async (tx, head) => {
+      const from = prefix(source);
+      const to = prefix(scope);
+      if (expected === null && (head.keptRevision !== 0 || head.savedRevision !== 0)) return;
+      if (expected !== null) {
+        if (!expected.current()) throw new Refused("aborted");
+        const at = (await tx.get("heads", from)) ?? fresh();
+        if (
+          !sameCut(at, expected.source) ||
+          !sameCut(head, expected.destination) ||
+          (await tx.get("sessions", from)) === undefined
+        )
+          throw new Refused("stale");
+      }
+      await tx.delete("sessions", to);
+      await tx.deleteRange("events", [...to, 0], [...to, LAST_INDEX]);
+      await tx.deleteRange("values", [...to, ""], [...to, []]);
+      for (const [rowKey] of await tx.entries("files", [...to, ""], [...to, []])) {
+        await tx.delete("files", rowKey);
+        await tx.delete("bytes", rowKey);
+      }
+      const session = expected === null ? undefined : await tx.get("sessions", from);
+      if (session !== undefined) {
+        await tx.put("sessions", to, session);
+        for (const [rowKey, event] of await tx.entries(
+          "events",
+          [...from, 0],
+          [...from, LAST_INDEX],
+        ))
+          await tx.put("events", [...to, rowKey[3]!], event);
+      }
+      for (const [rowKey, text] of await tx.entries("values", [...from, ""], [...from, []]))
+        await tx.put("values", [...to, rowKey[3]!], text);
+      for (const [rowKey, row] of await tx.entries("files", [...from, ""], [...from, []])) {
+        if (!row.selected) continue;
+        const bytes = await tx.get("bytes", rowKey);
+        if (bytes === undefined) throw new Error("A stored file has no bytes.");
+        await tx.put("files", [...to, rowKey[3]!], { ...row, stagedBy: null });
+        await tx.put("bytes", [...to, rowKey[3]!], bytes);
+      }
+      if (expected !== null) head.keptRevision += 1;
+      head.savedRevision += 1;
+    });
   }
 
   /**
@@ -503,10 +478,10 @@ export class PlayerData {
   }
 
   /**
-   * The scope's revisions and its selected session, whether its events prove that it ended, read at one commit: what the
-   * hallway judges Continue and its Clear's question from.
+   * The scope's revisions and its selected session, whether its events end it, read at one commit: what Clear's review
+   * judges Continue from (`clearReview`).
    */
-  selected(
+  selectedForClear(
     scope: Scope,
   ): Promise<{
     readonly reviewed: Reviewed;
@@ -535,38 +510,49 @@ export class PlayerData {
   }
 
   /**
-   * Clear, the hallway's (97671 and 97821 on #6097) and Settings': the scope's session, events, values and files,
-   * Continue offered or not, at both revisions reviewed (else `stale`), with an `owes` mark in the same commit.
+   * Clears the scope's saved values at the saved revision reviewed (else `stale`) where no Continue was offered (else
+   * `unavailable`); a kept selection moved since throws `SelectionMoved` (`clearConfirmed`). The checkpoint, events and
+   * files stay; an `owes` mark is written in the same commit. With `session` (97821 on #6097): at both revisions
+   * reviewed (else `stale`), Continue offered or not, the session, events, values and files go, and nothing is marked.
    */
   clear(
     scope: Scope,
     lifetime: Lifetime,
     operationId: string,
     digest: string,
-    reviewed: Reviewed,
+    reviewed: ClearReviewed,
     owes: boolean,
+    session = false,
   ): Promise<Receipt> {
-    return this.#mutate(
-      scope,
-      lifetime,
-      "saved.clear",
-      operationId,
-      digest,
-      async (tx, head, write) => {
-        const key = prefix(scope);
+    return this.#mutate(scope, lifetime, "saved.clear", operationId, digest, async (tx, head) => {
+      const key = prefix(scope);
+      if (session) {
         if (
           head.keptRevision !== reviewed.keptRevision ||
           head.savedRevision !== reviewed.savedRevision
         )
           throw new Refused("stale");
+        await tx.delete("sessions", key);
+        await tx.deleteRange("events", [...key, 0], [...key, LAST_INDEX]);
+        await tx.deleteRange("values", [...key, ""], [...key, []]);
         for (const [rowKey] of await tx.entries("files", [...key, ""], [...key, []])) {
           await tx.delete("files", rowKey);
           await tx.delete("bytes", rowKey);
         }
-        await write({ kind: "retire", values: [] });
-        if (owes) await owe(tx, key, operationId, head.savedRevision);
-      },
-    );
+        head.keptRevision += 1;
+        head.savedRevision += 1;
+        return;
+      }
+      if (head.savedRevision !== reviewed.savedRevision) throw new Refused("stale");
+      if (head.keptRevision !== reviewed.keptRevision) throw new SelectionMoved();
+      if (reviewed.continueOffered) throw new Refused("unavailable");
+      await tx.deleteRange("values", [...key, ""], [...key, []]);
+      head.savedRevision += 1;
+      if (owes)
+        await tx.put("receipts", [...key, OWED, operationId], {
+          owed: { clearId: operationId, revision: head.savedRevision },
+        } satisfies OwedRow);
+    });
   }
 
   /** The scope's owed deletions, each Clear's whose recordings are not yet all gone, in key order. */
@@ -628,7 +614,7 @@ export class PlayerData {
       "saved.import",
       operationId,
       candidate.digest,
-      async (tx, head, write) => {
+      async (tx, head) => {
         if (
           head.keptRevision !== reviewed.keptRevision ||
           head.savedRevision !== reviewed.savedRevision
@@ -654,25 +640,32 @@ export class PlayerData {
           await tx.put("files", fileKey, row);
           await tx.put("bytes", fileKey, file.bytes);
         }
+        await tx.deleteRange("values", [...key, ""], [...key, []]);
+        for (const [valueKey, text] of candidate.values)
+          await tx.put("values", [...key, valueKey], text);
         await tx.deleteRange("events", [...key, 0], [...key, LAST_INDEX]);
-        if (candidate.keep === null) return write({ kind: "retire", values: candidate.values });
         const { keep } = candidate;
-        for (const reference of keep.required) {
-          const row = await tx.get("files", [...key, reference]);
-          if (row === undefined || !row.selected) throw new Refused("missingFile");
+        if (keep === null) await tx.delete("sessions", key);
+        else {
+          for (const reference of keep.required) {
+            const row = await tx.get("files", [...key, reference]);
+            if (row === undefined || !row.selected) throw new Refused("missingFile");
+          }
+          for (const [index, event] of keep.events.entries())
+            await tx.put("events", [...key, index], event);
+          const row: SessionRow = {
+            identity: keep.identity!,
+            save: keep.save,
+            marks: keep.marks,
+            recording: keep.recording,
+            eventCount: keep.events.length,
+            lastSequence: keep.sequences?.last ?? 0,
+            next: keep.next,
+          };
+          await tx.put("sessions", key, row);
         }
-        for (const [index, event] of keep.events.entries())
-          await tx.put("events", [...key, index], event);
-        const session: SessionRow = {
-          identity: keep.identity!,
-          save: keep.save,
-          marks: keep.marks,
-          recording: keep.recording,
-          eventCount: keep.events.length,
-          lastSequence: keep.sequences?.last ?? 0,
-          next: keep.next,
-        };
-        await write({ kind: "install", session, values: keep.values, changed: null });
+        head.keptRevision += 1;
+        head.savedRevision += 1;
       },
     );
   }
@@ -691,10 +684,10 @@ export class PlayerData {
     return this.#backend.run(["heads", "values", "files"], "readonly", async (tx) => {
       const key = prefix(scope);
       const head = (await tx.get("heads", key)) ?? fresh();
-      const entries = await valuesOf(tx, key);
+      const rows = await tx.entries("values", [...key, ""], [...key, []]);
       const files = await tx.entries("files", [...key, ""], [...key, []]);
       return {
-        entries,
+        entries: rows.map(([rowKey, text]) => [String(rowKey[3]), text] as const),
         savedRevision: head.savedRevision,
         files: files.filter(([, row]) => owns(row, lifetime)).map(([rowKey]) => String(rowKey[3])),
       };
@@ -702,26 +695,28 @@ export class PlayerData {
   }
 
   /**
-   * Debug's edit of one saved value where the stored one is still the one expected (else `stale`) and no unfinished
-   * session is kept (else `unfinished`); the files the frame staged for it must be stored, and they and the other
-   * stored files it names are selected (`selectNamed`).
+   * Writes or deletes one saved value; the files the frame staged for it must be stored, and they and the other stored
+   * files it names are selected (`selectNamed`).
    */
-  editValue(
+  writeValue(
     scope: Scope,
     lifetime: Lifetime,
     operationId: string,
-    edit: ValueCandidate,
+    write: ValueCandidate,
   ): Promise<Receipt> {
     return this.#mutate(
       scope,
       lifetime,
-      "values.edit",
+      "values.write",
       operationId,
-      edit.digest,
-      async (tx, _head, write) => {
-        await selectNamed(tx, scope, lifetime.id, edit.required, true);
-        await selectNamed(tx, scope, lifetime.id, edit.named, false);
-        await write({ kind: "edit", edit });
+      write.digest,
+      async (tx, head) => {
+        await selectNamed(tx, scope, lifetime.id, write.required, true);
+        await selectNamed(tx, scope, lifetime.id, write.named, false);
+        const key = [...prefix(scope), write.key];
+        if (write.value === null) await tx.delete("values", key);
+        else await tx.put("values", key, write.value);
+        head.savedRevision += 1;
       },
     );
   }
@@ -790,7 +785,6 @@ export class PlayerData {
    * One mutation's transaction: an exact retry of a committed operation answers its first receipt and writes nothing;
    * the same id with other contents refuses. Else a lifetime whose epoch is no longer the Tease's is refused
    * (`superseded`), and `apply` compares, checks and writes, and the receipt is recorded with the revisions it left.
-   * It writes the saved values through `write` alone, which decides about the kept session with them.
    */
   #mutate(
     scope: Scope,
@@ -798,11 +792,7 @@ export class PlayerData {
     kind: ReceiptKind,
     operationId: string,
     digest: string,
-    apply: (
-      tx: MutationTx,
-      head: Head,
-      write: (change: ValuesChange) => Promise<void>,
-    ) => Promise<void>,
+    apply: (tx: Tx<Rows>, head: Head) => Promise<void>,
   ): Promise<Receipt> {
     return this.#backend.run(STORES, "readwrite", async (tx) => {
       const key = prefix(scope);
@@ -815,7 +805,7 @@ export class PlayerData {
       if (((await tx.get("owners", ownerOf(scope))) ?? 0) !== lifetime.epoch)
         throw new Refused("superseded");
       const head = { ...((await tx.get("heads", key)) ?? fresh()) };
-      await apply(tx, head, (change) => writeValues(tx, key, head, change));
+      await apply(tx, head);
       await tx.put("heads", key, head);
       const receipt: Receipt = {
         operationId,
@@ -830,69 +820,6 @@ export class PlayerData {
 }
 
 const fresh = (): Head => ({ keptRevision: 0, savedRevision: 0 });
-
-/** The one writer of saved values: makes `change` in the scope `key` names, and moves its head's revisions with it. */
-async function writeValues(
-  tx: Tx<Rows>,
-  key: Key,
-  head: Head,
-  change: ValuesChange,
-): Promise<void> {
-  const replace = async (values: Iterable<readonly [string, string]>) => {
-    await tx.deleteRange("values", [...key, ""], [...key, []]);
-    for (const [name, text] of values) await tx.put("values", [...key, name], text);
-    head.savedRevision += 1;
-  };
-  switch (change.kind) {
-    case "install": {
-      await tx.put("sessions", key, change.session);
-      head.keptRevision += 1;
-      if (change.changed === null) return replace(change.values);
-      const held = new Map(change.values);
-      for (const name of change.changed) {
-        const text = held.get(name);
-        if (text === undefined) await tx.delete("values", [...key, name]);
-        else await tx.put("values", [...key, name], text);
-      }
-      // The saved revision moves only with a value: an open Clear or import review is made on it.
-      if (change.changed.length > 0) head.savedRevision += 1;
-      return;
-    }
-    case "retire":
-      await tx.delete("sessions", key);
-      await tx.deleteRange("events", [...key, 0], [...key, LAST_INDEX]);
-      head.keptRevision += 1;
-      return replace(change.values);
-    case "edit": {
-      const session = await tx.get("sessions", key);
-      if (session !== undefined && !(await endedByEvents(tx, key, session)))
-        throw new Refused("unfinished");
-      const { key: name, value, expected } = change.edit;
-      if (!holdsValue(await tx.get("values", [...key, name]), expected)) throw new Refused("stale");
-      if (value === null) await tx.delete("values", [...key, name]);
-      else await tx.put("values", [...key, name], value);
-      head.savedRevision += 1;
-      return;
-    }
-    case "seed":
-      return replace(change.values);
-    default:
-      change satisfies never;
-  }
-}
-
-/** The saved values of the scope `key` names, each its key and stored text, in key order. */
-async function valuesOf(
-  tx: Pick<Tx<Rows>, "entries">,
-  key: Key,
-): Promise<readonly (readonly [string, string])[]> {
-  const rows = await tx.entries("values", [...key, ""], [...key, []]);
-  return rows.map(([rowKey, text]) => [String(rowKey[3]), text] as const);
-}
-
-/** Marks the frame's recordings that Clear `clearId`, committing at `revision`, owes the deletion of. */
-const owe = (tx: MutationTx, key: Key, clearId: string, revision: number) =>
-  tx.put("receipts", [...key, OWED, clearId], { owed: { clearId, revision } } satisfies OwedRow);
 
 /** A retained event's sequence: its text is what a keep's check admitted (`sessionEvents`). */
 function sequenceOf(event: string | undefined): number {
@@ -922,7 +849,9 @@ async function cutOf(
     session === undefined
       ? []
       : (await tx.entries("events", [...key, 0], [...key, LAST_INDEX])).map(([, event]) => event);
-  const values = await valuesOf(tx, key);
+  const values = (await tx.entries("values", [...key, ""], [...key, []])).map(
+    ([rowKey, text]) => [String(rowKey[3]), text] as const,
+  );
   const selection: KeptSelection | null =
     session === undefined
       ? null
@@ -968,16 +897,15 @@ async function stampOf(tx: Tx<Rows>, shown: Scope): Promise<CatalogueStamp> {
 }
 
 /**
- * Whether `session`'s last retained event proves that it ended (`provesEnd`); an import with an ending event anywhere in
- * its list is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
+ * Whether `session` has ended, read from its last retained event alone: the engine publishes an ending event last
+ * (`haltSession`, `failSession` in `src/runtime/operations/session-end.ts`), and an import with one anywhere in its list
+ * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
  */
-async function endedByEvents(
-  tx: Pick<Tx<Rows>, "get">,
-  key: Key,
-  session: SessionRow,
-): Promise<boolean> {
+async function endedByEvents(tx: Tx<Rows>, key: Key, session: SessionRow): Promise<boolean> {
   if (session.eventCount === 0) return false;
-  return provesEnd(await tx.get("events", [...key, session.eventCount - 1]));
+  const last = await tx.get("events", [...key, session.eventCount - 1]);
+  // EVIDENCE: validation: a retained event's text is one a keep's check admitted as an interpreter event (`sessionEvents`).
+  return last !== undefined && endsSession(JSON.parse(last) as PlayerEvent);
 }
 
 /**
@@ -985,7 +913,7 @@ async function endedByEvents(
  * where `required`; else a reference with no file stored is text, as a script may write one.
  */
 async function selectNamed(
-  tx: MutationTx,
+  tx: Tx<Rows>,
   scope: Scope,
   lifetime: string,
   named: readonly string[],

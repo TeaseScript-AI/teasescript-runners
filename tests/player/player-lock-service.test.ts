@@ -50,18 +50,6 @@ import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// A password's key takes a thousandth of its rounds here: these tests are about the service, and
-// `player-encryption.test.ts` opens a lock with the count its header names, which stays the real one.
-const deriveBits = crypto.subtle.deriveBits.bind(crypto.subtle);
-crypto.subtle.deriveBits = (algorithm, key, length) =>
-  deriveBits(
-    typeof algorithm === "object" && "iterations" in algorithm
-      ? { ...algorithm, iterations: Math.max(1, Math.floor(algorithm.iterations / 1_000)) }
-      : algorithm,
-    key,
-    length,
-  );
-
 // The in-process engine host these sessions live in. They play their script's generated build.
 let bridge: PlayerBridge;
 before(async () => {

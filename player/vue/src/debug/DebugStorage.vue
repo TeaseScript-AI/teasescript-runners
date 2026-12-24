@@ -13,8 +13,8 @@ import StorageValue from "./StorageValue.vue";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 
 // Debug's Storage tab: the values this script saved in this browser, in key order, with their saved photos, and an
-// editor that changes, adds, or deletes one. It reads them freshly when it opens, after this Playroom changed them, and
-// on Refresh.
+// editor that changes, adds, or deletes one. It reads them freshly when it opens, after this Playroom changed them, after
+// another tab saved, and on Refresh.
 const props = defineProps<{ player: PlayerSessionHost }>();
 
 type Saved =
@@ -23,11 +23,11 @@ type Saved =
   | { readonly state: "ready"; readonly entries: readonly RuntimeScriptStorageEntrySnapshot[] };
 const saved = shallowRef<Saved>({ state: "loading" });
 let request = 0;
-async function refresh(asNow = false) {
+async function refresh() {
   const issued = ++request;
   let next: Saved;
   try {
-    const entries = await props.player.readSavedData({ asNow });
+    const entries = await props.player.readSavedData();
     // UTF-16 code unit order, as keys compare in the script.
     next = {
       state: "ready",
@@ -39,8 +39,8 @@ async function refresh(asNow = false) {
   // A later read replaces an earlier one that finishes after it.
   if (issued === request) saved.value = next;
 }
-onMounted(() => refresh(true));
-watch(props.player.savedDataRevision, () => refresh());
+onMounted(refresh);
+watch(props.player.savedDataRevision, refresh);
 // Each text shaped like a photo reference once, with the keys whose values contain it; whether it names a saved photo,
 // the media store says when its thumbnail comes into view.
 const photos = computed(() => {
@@ -68,7 +68,7 @@ const refreshing = ref(false);
 async function refreshNow() {
   refreshing.value = true;
   try {
-    await refresh(true);
+    await refresh();
   } finally {
     refreshing.value = false;
   }

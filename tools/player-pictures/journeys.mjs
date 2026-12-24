@@ -257,9 +257,7 @@ export const JOURNEYS = [
       // A second Tease with saved data, for the several-Teases forms.
       const page = await open.hosted("saver-b");
       let frame = await enter(page, "start");
-      // Left by Exit, whose hallway waits for the keep that stores the value with the end.
-      await frame.locator("[data-session-end-close]").click();
-      await hallwayShown(page);
+      await frame.locator("[data-session-end-dialog]").waitFor();
       await open.hosted("kept-session", page);
       await hallwayShown(page);
       frame = await enter(page, "start");

@@ -45,8 +45,9 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
 - `interaction.ts`: an ask with a static or prepared UI, the read of its answer by the instruction after it, and the
   answer's release, for a session of generated code that waits (`../chain/`; `InteractionEntries` and its constants, its
   row `ASK` of `WAITING_KINDS`).
-- `storage.ts`: script storage's `load`, its default's check and repair, and `save` and `delete` (`StorageEntries` and
-  its constants).
+- `storage.ts`: script storage's `load`, its default's check and repair, and `save` and `delete`, for a session of
+  generated code that waits (`../chain/`), and the storage write's row of `WAITING_KINDS` (`StorageEntries` and its
+  constants, `STORAGE_WRITE`).
 - `captures.ts`: `showCamera`, `hideCamera` and a capture, for a session of generated code that waits (`../chain/`),
   and the capture's row of `WAITING_KINDS` (`CaptureEntries` and its constants, `isCameraViewValue`, `CAPTURE`).
 - `file-store.ts`: the file conversions, `fileFromBase64`, `fileToBase64`, `hashFile`, and `toJson` and `fromJson` with
@@ -146,7 +147,7 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
 - **Waiting:** `runtimeLibrary` has no `rt.await` and no `rt.YIELD`: a session of generated code that waits
   (`../chain/session.ts`) composes them (`await.ts`) and each admitted waiting family's entries, in the order of
   `WAITING_KINDS` (`../chain/waiting-kinds.ts`: `wait` and `timer` of `wait.ts`, the asks' of `interaction.ts`,
-  `playMedia` and `stopAudio` of `media.ts`, the file conversion's of `file-store.ts`, the lock's of `locks.ts`), with
-  it, and the storage entries of `storage.ts`. Which of them the generator writes is
+  `playMedia` and `stopAudio` of `media.ts`, the storage entries of `storage.ts`, the file conversion's of
+  `file-store.ts`, the lock's of `locks.ts`), with it. Which of them the generator writes is
   `../../compiler/javascript/README.md`'s; the handwritten modules use them all
   (`tests/runtime/entries/paced-say.test.ts`, `tests/helpers/generated-waiting/modules/`).

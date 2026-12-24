@@ -141,7 +141,6 @@ const UNRECORDED: Readonly<Record<string, string>> = {
   beginRecording: "begins the recording",
   recording: "reads the recording",
   exportSave: "reads",
-  savedValues: "reads",
   view: "reads",
   statementStop: "reads",
   eventStop: "reads",
@@ -814,7 +813,7 @@ test("the recorder writes no JSON of a call past the limit, its arguments or its
       }
       return count;
     };
-    const fresh = () => builds.release.fresh({ ...OPTIONS });
+    const fresh = () => builds.release.fresh({ ...OPTIONS, persistentScriptStorage: true });
     const runner = fresh();
     const twin = fresh();
     runner.beginRecording();
@@ -832,29 +831,28 @@ test("the recorder writes no JSON of a call past the limit, its arguments or its
     );
     return [recorded, bare];
   };
-  // An export's text comes from the script and settles with it, so its outcome alone is longer than the recording keeps.
-  const exported = await buildsOf(
+  // A storage write whose key, and so its outcome, is longer than the recording keeps.
+  const stored = await buildsOf(
     lines(
-      'let text = "a"',
+      'let key = "a"',
       "for i in 1..=21 {",
-      "  text = text + text",
+      "  key = key + key",
       "}",
-      "exportText(text)",
+      "save 1 as key",
       "wait 10 s",
       "exit",
     ),
   );
-  const [exportedRecorded, exportedBare] = longWrites(exported, (runner) => {
+  const [storedRecorded, storedBare] = longWrites(stored, (runner) => {
     runner.run();
     const action = runner.view().foregroundAction!;
     runner.completeAction({
       actionId: action.actionId,
-      actionKind: "interaction",
-      interactionKind: "export",
-      payload: { kind: "close" },
+      actionKind: "storageWrite",
+      payload: { kind: "stored" },
     });
   });
-  assert.equal(exportedRecorded, exportedBare, "an export");
+  assert.equal(storedRecorded, storedBare, "a storage write");
   // An answer whose arguments alone are longer than the recording keeps.
   const asked = await buildsOf(lines('let n = askText "Name?"', "wait 10 s", "exit"));
   const [askedRecorded, askedBare] = longWrites(asked, (runner) => {

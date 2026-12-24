@@ -14,16 +14,19 @@ import { copySpan } from "../../plan/source-location.js";
 
 export type PermanentButtonPressOutcome =
   | RandomDrawPendingOutcome
-  /** The click's block is queued at the scene time; it starts when dispatch allows. */
+  /**
+   * The click's block is queued at the scene time, or the click is admitted and its block queued after catch-up settles
+   * the work due through the observed time; the block starts when dispatch allows.
+   */
   | { readonly kind: "pressed"; readonly buttonId: number }
-  /** The button's click is queued or its block runs, so the button is inactive. */
+  /** The button's click is admitted or queued or its block runs, so the button is inactive. */
   | { readonly kind: "busy"; readonly buttonId: number }
   /** The button was shown but has been removed since. */
   | { readonly kind: "removedButton"; readonly buttonId: number }
   | { readonly kind: "unknownButton"; readonly buttonId: number }
   /**
-   * The script is running, scene time is behind the observed time, as at a Debug statement stop, or a due block must run
-   * first. The host runs the engine and then retries if the button is still shown.
+   * The script is running, scene time has not caught up with the observed time while nothing holds it, or a due block
+   * must run first. The host runs the engine and then retries if the button is still shown.
    */
   | { readonly kind: "executionPending"; readonly buttonId: number }
   | { readonly kind: "invalidPayload"; readonly message: string };
@@ -36,11 +39,13 @@ export interface PressState
 
 /**
  * How a session presses its buttons: the button whose block runs now (`running`, or `null`), whether a queued block
- * may start now (`mayStart`), the action a running block parked (`parked`), and a click's queue entry (`entry`).
+ * may start now (`mayStart`), whether a storage write holds catch-up (`held`), the action a running block parked
+ * (`parked`), and a click's queue entry (`entry`).
  */
 export interface ButtonPress<S extends PressState> {
   readonly running: number | null;
   mayStart(): boolean;
+  held(): boolean;
   readonly parked: ActionKind;
   entry(action: ButtonActionIn<S>, dueAtMs: number): S["pendingTimerHandlers"][number];
 }
@@ -48,8 +53,8 @@ export interface ButtonPress<S extends PressState> {
 /**
  * A press of `buttonId` on any session's state, after its random-draw check: a payload that is no button's ID or
  * a failed session `invalidPayload`; a button not shown `removedButton` below the next ID, else `unknownButton`; a busy
- * one `busy`; a session not waiting, with a block that may start or behind its observed time `executionPending`; else
- * the click is queued.
+ * one `busy`; a session not waiting or with a block that may start `executionPending`. Behind a held catch-up, or after
+ * admitted clicks, the click is admitted at the observed time; else behind it is `executionPending`, otherwise queued.
  */
 export function pressButton<S extends PressState>(
   plan: InstructionPlan,
@@ -91,16 +96,19 @@ export function pressButton<S extends PressState>(
   if (buttonBusy(current, press.running, buttonId)) {
     return { events: [], outcome: { kind: "busy", buttonId } };
   }
-  if (
-    current.status !== "waiting" ||
-    press.mayStart() ||
-    current.currentSessionTimeMs < current.observedSessionTimeMs
-  ) {
+  if (current.status !== "waiting" || press.mayStart()) {
+    return { events: [], outcome: { kind: "executionPending", buttonId } };
+  }
+  const behind = current.currentSessionTimeMs < current.observedSessionTimeMs;
+  const admit = current.admittedPresses.length > 0 || (behind && press.held());
+  if (behind && !admit) {
     return { events: [], outcome: { kind: "executionPending", buttonId } };
   }
   const sequence = takeSequenceOwing(current, owedCompletionEvents(current, press.parked));
+  if (admit)
+    current.admittedPresses.push({ buttonId, observedAtMs: current.observedSessionTimeMs });
   // Everything queued is due no later than now, so the click keeps the queue in due order at its end.
-  current.pendingTimerHandlers.push(press.entry(action, current.currentSessionTimeMs));
+  else current.pendingTimerHandlers.push(press.entry(action, current.currentSessionTimeMs));
   const event: PermanentButtonPressedEvent = Object.freeze({
     kind: "permanentButtonPressed",
     sequence,

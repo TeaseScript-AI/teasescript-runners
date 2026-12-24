@@ -100,6 +100,7 @@ export interface EntryTrace {
   storage(key: string, value: SerializableRuntimeValue): void;
   globalWritten(kind: "declaration" | "assignment", name: string, value: NativeValue): void;
   image(value: SerializableRuntimeValue): void;
+  awaitStorage(actionId: number, key: string, value: SerializableRuntimeValue): void;
   called(callInstruction: number, values: readonly NativeValue[]): void;
   returned(callInstruction: number, value: NativeValue): void;
   beginText(): TextOpening;
@@ -145,6 +146,7 @@ export interface EntryTrace {
     detail: InputDetail,
   ): number | null;
   photoCataloged(input: number | null, reference: string): void;
+  storageAcknowledged(place: ResumePlace, actionId: number, stored: boolean): void;
   storageEdited(key: string, value: SerializableRuntimeValue): void;
   /** The store as a shared draw records into it (`DrawRecorder`), and as nothing else; an entry's draw is a sampler's. */
   draws(): DrawRecorder;
@@ -1255,9 +1257,14 @@ export class GeneratedTrace implements EntryTrace {
     this.#store.writeBinding(kind, GLOBAL_SCOPE_ID, name, previewCanonical(value));
   }
 
-  /** A save or delete of `key`. */
+  /** A save or delete of `key` that changed storage at once. */
   public storage(key: string, value: SerializableRuntimeValue): void {
     this.#store.storage(key, value);
+  }
+
+  /** A persistent write of `key`, recorded with its causes when the host acknowledges it (`storageSettled`). */
+  public awaitStorage(actionId: number, key: string, value: SerializableRuntimeValue): void {
+    this.#store.awaitStorage(actionId, key, value);
   }
 
   /**
@@ -1312,6 +1319,17 @@ export class GeneratedTrace implements EntryTrace {
       null,
       true,
     );
+  }
+
+  /** The host's acknowledgement of the persistent write awaited at `place`: the write's record, once stored. */
+  public storageAcknowledged(place: ResumePlace, actionId: number, stored: boolean): void {
+    const owner = this.build.awaits.get(place);
+    if (owner === undefined)
+      return this.#store.fail(
+        `A storage write was acknowledged at place ${place}, which is no await.`,
+      );
+    this.#visit(owner.instruction);
+    this.#store.storageSettled(actionId, stored);
   }
 
   /** The host's edit of storage `key` to `value` (`null`: deleted), which no statement caused. */

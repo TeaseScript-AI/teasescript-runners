@@ -185,6 +185,8 @@ const REACHING = [
   "queueDueBlock",
   "queueTimerHandler",
   "queueMediaCue",
+  // the press's other writer: catch-up queues an admitted click's block
+  "queueClick",
   "pressCapturedPermanentButton",
   "pressButton",
   "expireTimerAction",
@@ -220,7 +222,7 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   // a session of generated code: its driver's catch-up of a waiting session and of one `exit` halted, and `observeTime`'s
   // and an accepted load report's, over its own state (an import and the calls), whose dispatch of other due work settles
   // a time limit, due media, and a timer's round through its hooks (`chain/creators.ts`), which queue a block
-  "chain/driver.ts": { catchUpThrough: 3, settleOtherWork: 1 },
+  "chain/driver.ts": { catchUpThrough: 3, settleOtherWork: 1, queueClick: 1 },
   // the same, a paused round's resume (a host operation), `playOn`'s time passing through `playInside`'s `catchUp`
   // (declared and built), and a press through pressButton, the writer both sessions call (an import and the call)
   "chain/session.ts": { catchUpThrough: 5, catchUp: 2, pressButton: 2 },
@@ -265,6 +267,7 @@ const ENGINE_SITES: Readonly<Record<string, Readonly<Partial<Record<Reaching, nu
   "operations/media-reports.ts": { stopMediaAction: 3 },
   // catch-up: its loop over a session's state and its dispatch of due work other than a delay or reading time
   "operations/observe-time.ts": {
+    queueClick: 2,
     expireTimerAction: 2,
     applyMediaEvent: 2,
     processDueWorkThrough: 2,
@@ -298,6 +301,8 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   "chain/creators.ts": 8,
   // reads, to write what a play's record keeps while its blocks are queued or run (types)
   "chain/media-saves.ts": 5,
+  // queueClick, a writer: an admitted click's block joins the queue (push)
+  "chain/driver.ts": 1,
   // reads its length, the view's queued blocks
   "chain/host-operations.ts": 1,
   // reads its length, for the timed work `playOn` hands its host
@@ -321,7 +326,7 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   // type)
   "operations/timer-handlers.ts": 3,
   // reads; names it among the fields a timer's state holds (a type); dropQueuedExpiryBlocks removes (splice); the session's end empties it (`length =`)
-  "operations/timer-lifecycle.ts": 6,
+  "operations/timer-lifecycle.ts": 7,
   // a departure removes the work of the activations left (splice), of either session's state (a type)
   "operations/transfers.ts": 2,
   // a new session's empty queue

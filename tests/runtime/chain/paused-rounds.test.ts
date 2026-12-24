@@ -54,6 +54,8 @@ function perform(session: GeneratedRuntimeSession, command: Command): GeneratedR
       return session[command.op]();
     case "observeTime":
       return session.observeTime(command.at, command.reports ?? []);
+    case "reportMediaLoad":
+      return session.reportMediaLoad(command.id, command.report);
     case "press":
       return session.pressPermanentButton(command.id);
   }
@@ -133,8 +135,11 @@ function pausing(
   };
 }
 
-const fresh = (build: GeneratedBuild<GeneratedLibrary>, options?: GeneratedRandomOptions) =>
-  createFreshGeneratedSession(build, { seed: SEED }, undefined, options);
+const fresh = (
+  build: GeneratedBuild<GeneratedLibrary>,
+  drawCase: RoundCase,
+  options?: GeneratedRandomOptions,
+) => createFreshGeneratedSession(build, { seed: SEED, ...drawCase.fresh }, undefined, options);
 
 /** Plays `drawCase` in `form` against its oracle, live, restored, forked and moved; with `meanwhile`, each operation too. */
 async function playCase(drawCase: RoundCase, form: Form, meanwhile: boolean): Promise<void> {
@@ -151,14 +156,14 @@ async function playCase(drawCase: RoundCase, form: Form, meanwhile: boolean): Pr
   const after = play.after ?? [];
 
   // The oracle: step 5's immediate choice of the same outcomes.
-  const oracle = fresh(build, { randomControl: immediate(choices) });
+  const oracle = fresh(build, drawCase, { randomControl: immediate(choices) });
   const oracleBefore = play.before.map((command) => perform(oracle, command));
   const oracleTrigger = perform(oracle, play.trigger);
   const oracleStanding = standing(oracle);
   const oracleAfter = after.map((command) => perform(oracle, command));
 
   const asked = new Map<number, number>();
-  const session = fresh(build, pausing(drawCase, pausedIds, "suspend", asked));
+  const session = fresh(build, drawCase, pausing(drawCase, pausedIds, "suspend", asked));
   assert.deepEqual(
     play.before.map((command) => perform(session, command)),
     oracleBefore,
@@ -208,7 +213,7 @@ async function playCase(drawCase: RoundCase, form: Form, meanwhile: boolean): Pr
       // Without `decide` no earlier draw is chosen, so that way is played where the command chooses none.
       const asks = meanwhile ? ASKS : [];
       for (const ask of asks.filter((way) => way !== "no decide" || !drawCase.chosenBefore)) {
-        const asked = fresh(build, pausing(drawCase, pausedIds, ask));
+        const asked = fresh(build, drawCase, pausing(drawCase, pausedIds, ask));
         play.before.forEach((command) => perform(asked, command));
         const result = perform(asked, play.trigger);
         assert.equal(asked.exportSave(), saved, ask);
@@ -282,11 +287,12 @@ async function playCase(drawCase: RoundCase, form: Form, meanwhile: boolean): Pr
   // Resumed naturally at every pause, and under a control that never pauses: no control's play.
   const plain = fresh(
     build,
+    drawCase,
     drawCase.chosenBefore === undefined ? undefined : { randomControl: immediate(choices) },
   );
   play.before.forEach((command) => perform(plain, command));
   const plainTrigger = perform(plain, play.trigger);
-  const natural = fresh(build, pausing(drawCase, pausedIds));
+  const natural = fresh(build, drawCase, pausing(drawCase, pausedIds));
   play.before.forEach((command) => perform(natural, command));
   const naturalCommands = [perform(natural, play.trigger)];
   for (let draw = natural.view().randomDraw; draw !== null; draw = natural.view().randomDraw)
@@ -298,7 +304,9 @@ async function playCase(drawCase: RoundCase, form: Form, meanwhile: boolean): Pr
     );
     assert.deepEqual(naturalCommands.flatMap(receipts), []);
     assert.deepEqual(standing(natural), standing(plain));
-    const never = fresh(build, { randomControl: { mayPause: true, decide: () => NATURAL } });
+    const never = fresh(build, drawCase, {
+      randomControl: { mayPause: true, decide: () => NATURAL },
+    });
     play.before.forEach((command) => perform(never, command));
     assert.deepEqual(perform(never, play.trigger), plainTrigger);
     assert.equal(never.exportSave(), plain.exportSave());
@@ -396,7 +404,7 @@ test("a resume takes the control it is given: null leaves later rounds natural, 
   const request = { drawId: STATES[1], outcome: chosen };
   const pausedTwice = async () => {
     const build = await built(OBSERVED.source, "release");
-    const session = fresh(build, pausing(OBSERVED, new Set([STATES[1]!, STATES[2]!])));
+    const session = fresh(build, OBSERVED, pausing(OBSERVED, new Set([STATES[1]!, STATES[2]!])));
     session.run();
     session.observeTime(2500);
     assert.equal(session.view().randomDraw?.drawId, STATES[1]);
@@ -405,7 +413,9 @@ test("a resume takes the control it is given: null leaves later rounds natural, 
   const { build, session: unpaused } = await pausedTwice();
   unpaused.resumeRandomDraw(request, { randomControl: null });
   assert.equal(unpaused.view().randomDraw, null);
-  const oracle = fresh(build, { randomControl: immediate(new Map([[STATES[1]!, chosen]])) });
+  const oracle = fresh(build, OBSERVED, {
+    randomControl: immediate(new Map([[STATES[1]!, chosen]])),
+  });
   oracle.run();
   oracle.observeTime(2500);
   assert.equal(unpaused.exportSave(), oracle.exportSave());

@@ -19,7 +19,7 @@ import type { PlayerSessionHost } from "../session/usePlayerSession";
 import type { SavedDataEditResult } from "../session/persistence/useSavedValues";
 
 // Debug's editor for one saved value (DEBUGGER.md "Playroom Debug"): change it with its type, add a key, or delete one.
-// A running session takes the change, and its next keep stores it; without one it is stored at once.
+// The change is stored first; a running session's next `load` then returns it.
 export type StorageEdit =
   | { readonly kind: "edit"; readonly key: string; readonly value: SerializableRuntimeValue }
   | { readonly kind: "add" }
@@ -162,6 +162,7 @@ function parsed(): { value: SerializableRuntimeValue } | { problem: string } {
 }
 
 const live = computed(() => props.player.savedDataEditing.value.live);
+const scriptSaving = computed(() => props.player.savedDataEditing.value.scriptSaving);
 const title = computed(() =>
   props.edit?.kind === "add"
     ? "Add a saved value"
@@ -196,6 +197,9 @@ async function submit() {
     saving.value = false;
   }
   if (result.kind === "saved") emit("saved", { key: key.value, deleted: value === null });
+  else if (result.kind === "busy") problem.value = "The script is saving… try again in a moment.";
+  else if (result.kind === "overtaken")
+    problem.value = "The script saved this value meanwhile; its value stands.";
   else if (result.kind === "changed")
     problem.value =
       edit.kind === "add"
@@ -268,6 +272,9 @@ async function submit() {
           </label>
           <p class="text-muted-foreground">The script checks the type when it loads the value.</p>
         </template>
+        <p v-if="scriptSaving" class="text-muted-foreground" role="status" data-storage-editor-busy>
+          The script is saving… try again in a moment.
+        </p>
         <Alert v-if="problem" variant="destructive" data-storage-editor-problem>
           <AlertDescription>{{ problem }}</AlertDescription>
         </Alert>
@@ -285,7 +292,7 @@ async function submit() {
             type="submit"
             :variant="edit?.kind === 'delete' ? 'destructive' : 'default'"
             class="min-h-11"
-            :disabled="saving"
+            :disabled="saving || scriptSaving"
             data-storage-editor-save
           >
             {{ edit?.kind === "delete" ? "Delete" : "Save" }}

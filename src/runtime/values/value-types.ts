@@ -32,7 +32,7 @@ import {
   isObject,
   isSet,
 } from "../../values/value-predicates.js";
-import { describeValue, VALUE_KIND_NAMES, VALUE_KINDS } from "../../values/value-kinds.js";
+import { describeValue, VALUE_KINDS } from "../../values/value-kinds.js";
 import { ROUND_COUNT_FIX } from "../../loop-rules.js";
 import type { FieldPath, FieldStep, JsonMisfit, MissingField } from "./expected-reading.js";
 import { copySpan } from "../../plan/source-location.js";
@@ -362,15 +362,16 @@ function fieldPathText(path: FieldPath | null): string {
  */
 export function storedFieldMismatch(key: string, field: MissingField): string {
   const name = fieldPathText(field.path);
-  const saved = savedInstead(key, field, name);
+  const saved = savedInstead(field, name);
   if (field.omitted === true)
-    return `${saved}. Its default has no '${name}', so this load keeps the saved one.`;
-  return `${saved}. This load takes '${name}' from its default, and the saved value is kept.`;
+    return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. Its default has no '${name}', so this load keeps the saved one.`;
+  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${saved}. This load takes '${name}' from its default, and the saved value is kept.`;
 }
 
 /** The developer warning `TSW016` for a load whose default has nothing for a part that needs it (#5087). */
 export function storedAbandonedReading(key: string, field: MissingField): string {
-  return `${savedInstead(key, field, fieldPathText(field.path))}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
+  const name = fieldPathText(field.path);
+  return `Storage key ${JSON.stringify(key)} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value ${savedInstead(field, name)}, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`;
 }
 
 /**
@@ -381,19 +382,13 @@ export function storedRepairRefused(key: string, mismatch: string): string {
   return `Storage key ${JSON.stringify(key)} holds a saved value that cannot be repaired here. ${mismatch} This load uses its default, and the saved value is kept.`;
 }
 
-/**
- * What the value saved under `key` holds at `field`, named `name`, instead of its type: nothing, or the value or the
- * part that does not fit. A field whose type nothing settles can only be missing, and no type is named for it (#8391).
- */
-function savedInstead(key: string, field: MissingField, name: string): string {
-  const storageKey = `Storage key ${JSON.stringify(key)}`;
-  if (takesEveryValue(field.type)) return `${storageKey} has no '${name}' in the saved value`;
-  const loaded = `${storageKey} is loaded with '${name}' as ${describeType(field.type)} here, but the saved value has`;
-  if (field.found === undefined) return `${loaded} no '${name}'`;
+/** What the saved value holds at `field`, named `name`, instead: nothing, or the value or the part that does not fit. */
+function savedInstead(field: MissingField, name: string): string {
+  if (field.found === undefined) return `has no '${name}'`;
   const mismatch = findMisfittingPart(canonicalParts, field.found, field.type);
   return mismatch === null || mismatch.path === ""
-    ? `${loaded} ${describeMisfit(canonicalParts, field.found)} there`
-    : `${loaded} ${describeMisfit(canonicalParts, mismatch.value)} at '${name}${mismatch.path}'`;
+    ? `has ${describeMisfit(canonicalParts, field.found)} there`
+    : `has ${describeMisfit(canonicalParts, mismatch.value)} at '${name}${mismatch.path}'`;
 }
 
 /**
@@ -426,10 +421,7 @@ export function jsonFieldMismatch(field: MissingField, misfit: JsonMisfit): stri
 
 /** The developer warning `TSW020` for JSON whose default has nothing for a part that needs it (#5087). */
 export function jsonAbandonedReading(field: MissingField, misfit: JsonMisfit): string {
-  const name = fieldPathText(field.path);
-  if (takesEveryValue(field.type))
-    return `'fromJson(...)' finds no '${name}' in this JSON, and the default has nothing to take it from, so the call gives its default.`;
-  return `'fromJson(...)' reads '${name}' of this JSON as ${describeType(field.type)}, but ${jsonInstead(misfit, field.path)} and the default has nothing to take it from, so the call gives its default.`;
+  return `'fromJson(...)' reads '${fieldPathText(field.path)}' of this JSON as ${describeType(field.type)}, but ${jsonInstead(misfit, field.path)} and the default has nothing to take it from, so the call gives its default.`;
 }
 
 interface TypeMismatch<V> {
@@ -580,28 +572,6 @@ function matchStep<V>(
       return isTypeLeaf(read) && VALUE_KINDS[type.kind].is(read);
     }
   }
-}
-
-/**
- * Whether `type` takes every value: the type of a property that nothing settles, a `null` in an object default (F18),
- * which JSON may leave out without a warning (ADR 0021 rule 2.6).
- */
-export function takesEveryValue(type: TypePlan): boolean {
-  if (type.kind !== "union") return false;
-  const open = new Set(
-    type.members.flatMap((member) =>
-      member.kind === "object"
-        ? member.properties.length === 0
-          ? ["object"]
-          : []
-        : "element" in member
-          ? member.element === null
-            ? [member.kind]
-            : []
-          : [member.kind],
-    ),
-  );
-  return VALUE_KIND_NAMES.every((kind) => open.has(kind));
 }
 
 /**

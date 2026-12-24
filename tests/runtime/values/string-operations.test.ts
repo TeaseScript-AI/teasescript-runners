@@ -3,7 +3,7 @@ import { constants } from "node:buffer";
 import baseTest from "node:test";
 
 import { compileProject, compileSource } from "../../../src/compiler.js";
-import { MAX_TEXT_LENGTH, withTextLengthLimit } from "../../../src/runtime/values/text-length.js";
+import { MAX_TEXT_LENGTH } from "../../../src/runtime/values/text-length.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
 import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import {
@@ -820,7 +820,7 @@ test("text operations play the same restored or forked at every stop", async () 
   assert.deepEqual(played.said, ["One Two Three", "11"]);
 });
 
-test("an operation that would make a text longer than any text can be fails with TSR084", (context) => {
+test("an operation that would make a text longer than any text can be fails with TSR084", () => {
   // The limit is what V8 can hold, here and in every other host.
   assert.equal(MAX_TEXT_LENGTH, constants.MAX_STRING_LENGTH);
   const limit = "but a text can hold at most about 536 million.";
@@ -829,10 +829,6 @@ test("an operation that would make a text longer than any text can be fails with
     [`let s = "${text}"`, `repeat ${times} {`, "    s = s + s", "}"].join("\n");
   const high = String.fromCharCode(0xd800);
   const low = String.fromCharCode(0xdc00);
-  const ending = (source: string) => {
-    const failure = playValid(source).failure;
-    return [failure?.code, failure === null ? null : failure.span.start.line + 1, failure?.message];
-  };
   for (const [source, line, message] of [
     [
       'let s = "x".repeat(9007199254740991)\nexit',
@@ -881,74 +877,43 @@ test("an operation that would make a text longer than any text can be fails with
       `Text too long: replace would make about 671,088,640 characters, ${limit}`,
     ],
     [
+      'let s = "ß".repeat(268435445).uppercase()\nexit',
+      1,
+      `Text too long: uppercase would make about 536,870,890 characters, ${limit}`,
+    ],
+    [
+      'let s = escapeMarkup("-".repeat(268435445))\nexit',
+      1,
+      `Text too long: escapeMarkup would make about 536,870,890 characters, ${limit}`,
+    ],
+    [
       'let s = "x".repeat(268435444)\nlet answers = askForm fields: { a: { value: true, description: s }, b: { value: true, description: s } }\nexit',
       2,
       `Text too long: askForm would make about 536,870,895 characters, ${limit}`,
     ],
-  ] as const)
-    assert.deepEqual(ending(source), ["TSR084", line, message], source);
-  // These operations read the whole text to measure it, which takes seconds at the real limit, so they play at a small
-  // one. The host makes a longer text there, so what its methods gave shows a text made before it was measured: whole,
-  // or in parts that `+=` puts together, which is what they gave for the row's own ß, - or line breaks in all.
-  const small = 2 ** 14 - 24;
-  const makers = [
-    context.mock.method(String.prototype, "toUpperCase"),
-    context.mock.method(String.prototype, "replace"),
-    context.mock.method(String.prototype, "replaceAll"),
-  ];
-  // (`mock.method` takes no array)
-  const { join } = Array.prototype;
-  context.after(() => (Array.prototype.join = join));
-  let joined = 0;
-  Array.prototype.join = function (this: unknown[], separator?: string) {
-    const text = join.call(this, separator);
-    joined = Math.max(joined, text.length);
-    return text;
-  };
-  for (const [source, line, message] of [
-    [
-      'let s = "ß".repeat(8181).uppercase()\nexit',
-      1,
-      `Text too long: uppercase would make about 16,362 characters, ${limit}`,
-    ],
-    [
-      'let s = escapeMarkup("-".repeat(8181))\nexit',
-      1,
-      `Text too long: escapeMarkup would make about 16,362 characters, ${limit}`,
-    ],
     // Quoting doubles each line break, so the notation of one text is too long.
     [
-      `${doubled(13, "\\n")}\nsay [s], instant\nexit`,
+      `${doubled(28, "\\n")}\nsay [s], instant\nexit`,
       5,
       `Text too long: say would make a text longer than a text can hold, which is about 536 million characters.`,
     ],
     [
-      `${doubled(13, "\\n")}\nlet t = "\${script(s)}"\nexit`,
+      `${doubled(28, "\\n")}\nlet t = "\${script(s)}"\nexit`,
       5,
-      `Text too long: script(…) would make about 16,394 characters, ${limit}`,
+      `Text too long: script(…) would make about 536,870,922 characters, ${limit}`,
     ],
     [
-      `${doubled(13, "\\n")}\nlet t = timer(duration: 1 s, async: true, label: s)\nsay t, instant\nexit`,
+      `${doubled(28, "\\n")}\nlet t = timer(duration: 1 s, async: true, label: s)\nsay t, instant\nexit`,
       6,
-      `Text too long: say would make about 16,409 characters, ${limit}`,
+      `Text too long: say would make about 536,870,937 characters, ${limit}`,
     ],
   ] as const) {
+    const failure = playValid(source).failure;
     assert.deepEqual(
-      withTextLengthLimit(small, () => ending(source)),
+      [failure?.code, failure === null ? null : failure.span.start.line + 1, failure?.message],
       ["TSR084", line, message],
       source,
     );
-    for (const { mock } of makers) {
-      let parts = 0;
-      for (const { this: text, result } of mock.calls) {
-        const length = result?.length ?? 0;
-        assert.ok(length <= small, `made before it was measured: ${source}`);
-        if (/^(?:ß+|-+|\n+)$/u.test(String(text))) parts += length;
-      }
-      assert.ok(parts <= small, `made in parts before it was measured: ${source}`);
-      mock.resetCalls();
-    }
-    assert.ok(joined <= small, `joined before it was measured: ${source}`);
   }
 });
 

@@ -54,9 +54,9 @@ checker and the legacy checker is removed (#5692)
   saves, and [controlled randomness](docs/runtime/DEBUGGING.md#controlled-randomness),
   with which a host chooses random outcomes or pauses at draws.
 - **Script storage:** `save`/`load`/`delete`, required lazy defaults, typed loads that ignore stored values of another
-  type, and a validated checkpointed session view, stored with the player's place in one write, under
-  [Runtime](docs/runtime/VALUES-AND-STORAGE.md#script-storage). The Playroom keeps it in the browser's database with
-  its session, with a Clear this Tease's saved data control; a hosted Playroom keeps it in its parent page's database, plays a
+  type, a validated checkpointed session view, and host-acknowledged atomic writes under
+  [Runtime](docs/runtime/VALUES-AND-STORAGE.md#script-storage). The Playroom keeps it in browser local storage
+  with a Clear this Tease's saved data control; a hosted Playroom keeps it in its parent page's database, plays a
   Tease in one tab at a time, and shows its Clear, export and import on that page
   ([`DATA-AND-API.md`](docs/DATA-AND-API.md#the-parents-port)).
 - **Pending actions, timers, and chat pacing:** blocking `wait`/`timer` and asynchronous timers with presentation metadata,

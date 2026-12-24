@@ -28,8 +28,8 @@ The engine implements `save`, `load`, and `delete` under specification
 UTF-16 code-unit order. The host supplies the initial view, in any order, through optional
 `FreshRuntimeOptions.scriptStorage`. The view is part of every checkpoint, rather than the durable backing store
 itself. Fresh-session creation validates the entry array, string keys, key uniqueness, and recursively storable values
-under §25; top-level values cannot be `null`. Invalid fresh-session storage input throws `TypeError`. Storage values and loaded values
-are independent copies.
+under §25; top-level values cannot be `null`. Invalid fresh-session storage input throws `TypeError`. Storage values, loaded values, and
+action payloads are independent copies.
 
 Each `storageLoad` carries `type`, the type its `load` reads the stored value as, or `null` for a load the compiler
 cannot type ([ADR 0021 §6](../decisions/0021-static-types.md)). A stored value that does not fit it and that its default
@@ -50,12 +50,8 @@ nothing for a wrong part inside a field, such as where the field's own default i
 takes that default whole (#8371). A value rescued so is given only where it fits the load's type, the type of its key
 (`storageTypes`), and the checks of the instruction that stores the load's result as it is; a wrong field that the
 default's object or template omits does not fit the load's type (#8392). Later uses are not checked: a rescued value,
-like any stored value that fits, can meet one that the whole default would not have failed. A field that took its
-default can also stand beside a kept field that speaks of it, such as a flag or an index: with `started: true` kept and
-`tasks: []` from the default, a script that reads `p.tasks[0]` once `started` is true stops there, where the whole
-default would have played on. Where that line comes before the script's `save`, every start stops at it until the
-player clears the saved data. Otherwise, and for any other part it has nothing for, the load gives the whole default
-with one `TSW016` alone.
+like any stored value that fits, can meet one that the whole default would not have failed. Otherwise, and for any
+other part it has nothing for, the load gives the whole default with one `TSW016` alone.
 
 When the default runs as instructions, the load leaves the stored value in the result's temporary, and the
 `storeTemporary` that selects the default carries `repair`, the type it repairs that value against.
@@ -64,9 +60,22 @@ as a string literal accepts; every non-null saved value under such a key, also t
 the `save` fails with `TSR058`, after `TSV043` for a value that cannot be stored. Host storage and debugging edits may
 hold any storable value; each load decides whether it fits.
 
-`save` and `delete` change the view at once, with no action, event or warning. The host reads the view with
-`savedValues()` where it reads the save it keeps, so that both are of one moment, and stores them in one write
-([browser storage](../DATA-AND-API.md#script-storage-in-the-browser)).
+`FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects the
+write path:
+
+- **Session-local:** `save` and `delete` change the view at once; no action or warning is produced.
+- **Persistent:** each `save` and `delete` creates a foreground `storageWrite` action
+  (`{ key, value }`, `value: null` removing the key) and emits `actionRequested`; the view does not change yet. The
+  host persists the write and completes the action through `completeAction` with `actionKind: "storageWrite"` and
+  payload `{ kind: "stored" }` or `{ kind: "failed" }`. Only `stored` changes the view; `failed` keeps the previous
+  value or absence and emits developer warning `TSW014` at the `save` or `delete` statement, among the completion's
+  events before its `actionCompleted`. The settlement records `outcome` and `key`, is retained for replay like other
+  foreground settlements, and the script continues at the next instruction. The host persists only writes requested by
+  actions it completes; retained event history and restored snapshots never repeat a write.
+
+A pending write is not interruptible. A timer expiry or media cue block that becomes due waits for it: scene-time
+catch-up holds at the block's due time, the completion is accepted at that scene time, and the block then runs at its
+due time before catch-up continues. A pending write survives checkpoint and restore like other foreground actions.
 
 Restoring an older checkpoint carries its older storage view. A later read-modify-write can overwrite newer durable
 data; reconciliation belongs to #6365 and is not implemented here. Later durable-store changes do not update a session's
@@ -78,7 +87,9 @@ A debugging tool changes the view only through `applyExternalStorageEdit(plan, s
 ([DEBUGGER.md](../DEBUGGER.md#playroom-debug)): a host input, not author syntax. The request is captured as external data
 and must be exactly `{ key, value }` with a string key, any string, and a value that `admitScriptStorageEntries`
 admits, each duration in it made whole (#4130), or `null` to remove the key; otherwise the outcome is `invalidEdit`.
-An ended or failed session refuses it (`invalidState`). An accepted edit applies at the current instruction boundary, also while scene time is behind the observed time
+An ended or failed session refuses it (`invalidState`), and so does a pending `storageWrite` (`storageWritePending`): the host acknowledges that write with
+`completeAction` first, runs nothing, and then edits, so the edit follows the write and precedes any further script
+code. An accepted edit applies at the current instruction boundary, also while scene time is behind the observed time
 or a block is due; this is a deliberate debugging exception to observed-time input ordering, so a due block that has
 not run yet reads the edited value. It writes a copy of the value into the view, emits one `scriptStorageEdited`
 event (`key`, `operation` `set` or `delete`, and the current and observed scene times; the value stays in the recorded
@@ -167,9 +178,8 @@ formatted again after restore. List text follows
 - `say` shows any other value in code-like notation, written iteratively so that deep nesting does not recurse
   natively. A timer or media handle shows the state the snapshot holds when `say` evaluates its value, so the text is
   deterministic and the same after checkpoint resume. The engine escapes the notation with `escapeMarkup`, so the
-  ordinary markup parse leaves it literal. A scalar that is no text is literal too, in a `say`, an ask's question and a
-  form field's description: its text is escaped where the parse would read markup in it, such as a date shown as
-  `14. 10. 2026` (#7859) or a regex with two `*` (#7950).
+  ordinary markup parse leaves it literal. A scalar that is no text is literal too, in a `say` and in an ask's question:
+  its text is escaped where the parse would read markup in it, such as a date shown as `14. 10. 2026` (#7859).
 - Button labels, ask questions, input hints, the `text` of a choice object and timer labels reject a list with
   `TSR021`, and speaker names and titles with `TSR058` where they are set; a list the compiler can see there is compile
   error `TSV040`, and another value they cannot show `TSV042`. Materializing an interaction draws no RNG.
@@ -321,8 +331,8 @@ decode, keep, read, or hash them, as outside a secure context, where the browser
 At Start it names the references in the saved values that its store holds, or had stored when it read them, so saved
 text that only has the shape of a reference stays text. Its media store resolves a reference only for
 its own kind and the Playroom asks only for images, so only an image is ever shown, and stored audio and video are not
-played. Where the files of a saved value cannot be stored durably, as when the browser's storage is full, the session is
-not kept and the values stored before stay; the script reads the new value, and its files stay usable for the session.
+played. A save whose files cannot be stored durably, as when the browser's storage is full, fails like any failed
+persistent write, with `TSW014` and the previous value, and the files stay usable for the session.
 
 ## Locks
 

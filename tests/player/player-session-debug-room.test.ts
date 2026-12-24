@@ -105,7 +105,22 @@ before(async () => {
 function savedData(
   entries: RuntimeScriptStorageEntrySnapshot[],
 ): ScriptStorageProvider & { entries: RuntimeScriptStorageEntrySnapshot[] } {
-  return { scope: "test", entries, load: async () => [...entries] };
+  const provider = {
+    scope: "test",
+    entries,
+    load: async () => [...provider.entries],
+    write: async (key: string, value: SerializableRuntimeValue) => {
+      provider.entries = provider.entries.filter((entry) => entry.key !== key);
+      if (value !== null) provider.entries.push({ key, value });
+    },
+    replace: async (next: readonly RuntimeScriptStorageEntrySnapshot[]) => {
+      provider.entries = [...next];
+    },
+    clear: async () => {
+      provider.entries = [];
+    },
+  };
+  return provider;
 }
 
 /** Each host's scope, which `close` stops before a reload of the same stores; teardown stops the rest. */
@@ -300,8 +315,8 @@ test("a page opened in the debug room makes it from a copy of the script's own s
   assert.equal(host.rooms.current.value, "debug");
   assert.equal(host.activation.value, "start");
   assert.deepEqual(await rooms.values("test").load(), [
-    { key: "pause", value: wholeDuration(1) },
     { key: "photo", value: reference },
+    { key: "pause", value: wholeDuration(1) },
   ]);
   assert.deepEqual(
     own.entries[1]?.value,
@@ -349,7 +364,6 @@ test("the debug room's start page also says why its session cannot continue when
     snapshotJson: JSON.stringify(save),
     eventsFrom: 0,
     eventsJson: kept.events.map((event) => JSON.stringify(event)),
-    values: { rows: [], changed: [], at: rooms.placeSeen("test") },
   });
   const reopened = await open();
   assert.equal(reopened.activation.value, "start");
@@ -388,7 +402,7 @@ test("Reload session keeps the debug room's saved data; Reset session deletes th
   assert.deepEqual(await rooms.values("test").load(), [{ key: "runs", value: 1 }]);
 });
 
-test("a debug session that cannot be kept leaves the earlier one for a reload, with the debug room's saved data and photos", async (context) => {
+test("a debug session that cannot be kept leaves no earlier one for a reload, and the debug room keeps its saved data and photos", async (context) => {
   stubBrowser(context);
   const plan = compilePlayerProject(
     'say "Short", instant\nshowButton "Count"\nlet xs = (1..=5000).toList()\nsay "Long", instant\nshowButton "Shrink"\nxs = [1]\nsay "Short again", instant\nshowButton "Done"\nexit',
@@ -434,8 +448,7 @@ test("a debug session that cannot be kept leaves the earlier one for a reload, w
   await prepare(context, host, plan);
   await host.activate();
   await settle(context);
-  const earlier = await rooms.session("test");
-  assert.notEqual(earlier, null);
+  assert.notEqual(await rooms.session("test"), null);
 
   // V8 cannot write a state as JSON longer than a text can be; a list of 5,000 stands for such a list.
   const ownKeys = Reflect.ownKeys;
@@ -459,22 +472,22 @@ test("a debug session that cannot be kept leaves the earlier one for a reload, w
   });
   await press(context, host);
   assert.equal(said(host.session.value).at(-1), "Long");
-  assert.deepEqual(await rooms.session("test"), earlier);
+  // The point kept before would go on from before the list as if it were now, so it goes, and a notice says so.
+  assert.equal(await rooms.session("test"), null);
   assert.ok(notKept());
   await unchanged();
   await press(context, host);
   assert.equal(said(host.session.value).at(-1), "Short again");
-  const again = await rooms.session("test");
-  assert.notDeepEqual(again, earlier);
+  assert.notEqual(await rooms.session("test"), null);
   assert.ok(!notKept());
   context.mock.restoreAll();
 
-  // A new session the full storage refuses leaves the one before it too.
+  // A new session that cannot be kept leaves none for a reload either, not the one Reload deleted.
   full = true;
   await host.rooms.reloadDebug();
   await settle(context);
   assert.deepEqual(said(host.session.value), ["Short"]);
-  assert.deepEqual(await rooms.session("test"), again);
+  assert.equal(await rooms.session("test"), null);
   await unchanged();
 });
 
@@ -495,8 +508,8 @@ test("Debug off in the debug room only stops the script reading Debug as on", as
   assert.equal(host.session.value?.state.debugMode, false);
   await press(context, host);
   assert.deepEqual(await rooms.values("test").load(), [
-    { key: "off", value: false },
     { key: "on", value: true },
+    { key: "off", value: false },
   ]);
   assert.deepEqual(own.entries, []);
 });

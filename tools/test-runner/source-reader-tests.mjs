@@ -150,10 +150,6 @@ export const SOURCE_READER_TESTS = {
     // come from, which its comment names)
     reads: ["player/vue/src/", "player/persistence/persistence-ownership.ts"],
   },
-  "player/player-saved-values-writer-source.test.ts": {
-    what: "each use in the modules under player/ of what opens a writable transaction or makes a saved values' writer",
-    reads: ["player/"],
-  },
   "bridge/player-bridge-delivery-census.test.ts": {
     what: "each module under player/engine-bridge/, the state it holds read in its source",
     reads: ["player/engine-bridge/"],

@@ -83,10 +83,9 @@ function tabOf(data: PlayerData, authority: Awaited<ReturnType<typeof runs>>["au
   let base: number | null = null;
   let kept = 0;
   let next = 0;
-  // The saved values are not this file's matter: its keeps change none.
-  const keep = async (payload: Omit<Payload<"keep">, "operationId" | "changed">) => {
+  const keep = async (payload: Omit<Payload<"keep">, "operationId">) => {
     const operationId = `op-${(next += 1)}-${lifetime.id}`;
-    const candidate = keepCandidate({ ...payload, operationId, changed: [] }, authority);
+    const candidate = keepCandidate({ ...payload, operationId }, authority);
     await candidate.checked;
     return () =>
       data.keep(SCOPE, lifetime, operationId, authority.identity, candidate).then((receipt) => {
@@ -196,17 +195,11 @@ test("every write of the retired epoch is fenced and changes nothing, one prepar
     [
       "value",
       async () =>
-        data.editValue(
+        data.writeValue(
           SCOPE,
           old,
           "value",
-          valueCandidate({
-            operationId: "value",
-            key: "k",
-            value: '{"v":1,"value":1}',
-            expected: null,
-            files: [],
-          }),
+          valueCandidate({ operationId: "value", key: "k", value: '{"v":1,"value":1}', files: [] }),
         ),
     ],
     [

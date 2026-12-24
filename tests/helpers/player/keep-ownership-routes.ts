@@ -182,13 +182,13 @@ async function keepOn(
   for (let photo = 0; photo < photos; photo++) references.push(await answerPhoto(host));
   await keptWith(at, references);
   if (room === "debug") {
-    // Play goes on in the debug room, whose saves fail at their first photo until the operation.
-    at.state.roomPhotosFailing = true;
+    // Play goes on in the debug room, whose saves fail at their first step until the operation.
+    at.state.roomsDiscardFailing = Number.MAX_SAFE_INTEGER;
     host.setDebugMode(true);
     await until(() => host.rooms.current.value === "debug", "the page did not open the debug room");
     hide();
     for (let turn = 0; turn < 8; turn++) await tasks();
-    at.state.roomPhotosFailing = false;
+    at.state.roomsDiscardFailing = 0;
   }
   at.state.failing = 0;
   return {
@@ -322,7 +322,20 @@ export const VARIANT_DRIVERS: Record<VariantName, Driver> = {
     await tasks();
     const transfer = await exported(context, SAVED_PHOTO_PLAN);
     return importOn(context, at, fixture, SAVED_PHOTO_PLAN, transfer, () =>
-      at.failing.add("kept.replaceScope"),
+      at.failing.add("provider.replace"),
+    );
+  },
+  async "planText captured stageFails"(context, at, fixture) {
+    // The browser keeps a session of its own, which stays when the import cannot be staged.
+    (await photoSession(context, at)).scope.stop();
+    await tasks();
+    const transfer = await exported(context, PHOTO_PLAN);
+    return importOn(context, at, fixture, PHOTO_PLAN, transfer, () => at.failing.add("kept.stage"));
+  },
+  async "planText captured finishFails"(context, at, fixture) {
+    const transfer = await exported(context, PHOTO_PLAN);
+    return importOn(context, at, fixture, PHOTO_PLAN, transfer, () =>
+      at.failing.add("kept.finish"),
     );
   },
   async "planText captured planTextFails"(context, at, fixture) {
@@ -354,6 +367,7 @@ export const CURRENT_FAILURES: Partial<
   Record<VariantName, { message: RegExp; offers: "start" | "continue" }>
 > = {
   "planText captured failedReplace": { message: /Nothing was imported/, offers: "continue" },
+  "planText captured stageFails": { message: /Nothing was imported/, offers: "continue" },
   // The host's refusal is the import's own failure; nothing was written.
   "planText captured planTextFails": { message: /The request failed/, offers: "start" },
   "savedDataImport plain photoNotStored": {
