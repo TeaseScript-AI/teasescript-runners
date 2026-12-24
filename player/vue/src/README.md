@@ -213,7 +213,7 @@ policies are not permanent product contracts.
 
 What the Playroom writes on the document root, on the canvas (`.player-viewport-canvas`) and its vignette
 (`.player-viewport-vignette`), and on the Stage's frame (`.stage-media-frame`), who writes it, and what removes it; each
-component restores or removes its own at unmount. Leaving an A/B choice for its default leaves the root and the canvas as
+writer restores or removes its own at unmount. Leaving an A/B choice for its default leaves the root and the canvas as
 at the defaults (`abChoicesLeave` in
 `tools/player-smoke/scenarios/media.mjs` checks every choice the panel offers).
 
@@ -228,7 +228,6 @@ at the defaults (`abChoicesLeave` in
 | root | `data-player-keyboard-focus` | `shell/usePlayerKeyboardFocus.ts`, `interaction/RuntimeInteraction.vue` | the input modality | the page's own back at unmount | none |
 | root | `data-player-resizing`, `data-reorder-dragging` | `shell/PlayerToolsShell.vue` | while a panel resizes or a tool is dragged | at its end | none |
 | root | `data-player-magnified` | `interaction/usePlayerConditions.ts` | while a pinch magnifies the page | when the page shows whole again, and at unmount | none |
-| root | `data-parent-magnified` | `main.ts`, in a hosted room | while the parent page says that a pinch magnifies it | when it says no longer | none |
 | root | `data-dialog-over` | `parent/dialogs.ts` | while a parent page's dialog shows over the hallway | when it closes | none |
 | canvas | `--player-field`, `data-canvas-fade` | `stage/useCanvasFade.ts` | the photo's canvas colour; `still` under Off or reduced motion | at unmount | Photo colour fade time C |
 | canvas | its `::after` layer's animation | `stage/useCanvasFade.ts` | as the canvas's colour changes | at its end; on Off or reduced motion | Photo colour fade time C |

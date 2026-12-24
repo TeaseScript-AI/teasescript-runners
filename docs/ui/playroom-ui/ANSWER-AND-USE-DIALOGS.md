@@ -325,8 +325,8 @@ default, never the address, which may be meant as a surprise; the composer takes
 button instead of the composer, and the player's click opens the tab and lets the script go on. A request that a reload,
 a restore, Debug's rewind, or its Return brought back always shows the button, also when turning Debug off reinstates
 its session: the Playroom never opens an address by itself. The tab starts blank and loses its opener before it loads the
-address, so the page there cannot reach the Playroom, and the browser sends it no referrer, as for a link in the
-conversation. Neither the address nor the button enters the transcript.
+address, so the page there cannot reach the Playroom; the browser sends it at most the Playroom's origin as referrer.
+Neither the address nor the button enters the transcript.
 
 `askForm` presents one group of controls after the latest message that stays in place while the player edits it, named
 by the form's accessible name. Its field buttons wrap in authored order, and the submit button and the cancel button of
