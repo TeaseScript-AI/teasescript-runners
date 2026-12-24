@@ -387,7 +387,7 @@ export class NarrowingEvents {
       (!prefix && reaching!.rest.length > 0) ||
       best.kind !== "whole" ||
       best.value === undefined ||
-      !lists.kept(best) ||
+      !lists.live(best) ||
       !program.live(best.node) ||
       program.inBlockCode(best.node)
     )
@@ -816,7 +816,7 @@ export class NarrowingEvents {
     work.charge("eventSteps");
     const { program } = this.pass;
     this.#scratch ??= corridorScratch(work);
-    return liveCorridor(program, work, this.#scratch, from, to);
+    return liveCorridor(program.flow, program.dom, work, this.#scratch, from, to);
   }
 
   /** The reached nodes by position, once. */
@@ -860,7 +860,7 @@ export class NarrowingEvents {
         keys.push(lower);
       for (const at of each(this.#work, "indexSteps", keys))
         for (const d of each(this.#work, "indexSteps", definitions.byKey.get(at) ?? []))
-          if (lists.kept(d) && program.live(d.node) && !program.inBlockCode(d.node)) add(d);
+          if (lists.live(d) && program.live(d.node) && !program.inBlockCode(d.node)) add(d);
     } else
       for (const d of each(this.#work, "indexSteps", lists.definitionsOf(key).list))
         if (!program.inBlockCode(d.node) && d.orig === undefined) add(d);
@@ -1103,7 +1103,7 @@ export class NarrowingEvents {
         keys.push(lower);
     for (const at of each(program.work, "eventSteps", keys))
       for (const d of each(program.work, "eventSteps", definitions.byKey.get(at) ?? [])) {
-        if (!lists.kept(d) || !program.live(d.node) || program.inBlockCode(d.node)) continue;
+        if (!lists.live(d) || !program.live(d.node) || program.inBlockCode(d.node)) continue;
         // (a call's effect follows its arguments: where its site ends)
         const list = byFile.get(d.site.file);
         if (list === undefined) byFile.set(d.site.file, [d.site.end]);
@@ -1542,7 +1542,7 @@ export class NarrowingEvents {
       if (
         d.kind !== "whole" ||
         statement?.kind !== "assignmentStatement" ||
-        !lists.kept(d) ||
+        !lists.live(d) ||
         !program.live(d.node) ||
         program.inBlockCode(d.node)
       )

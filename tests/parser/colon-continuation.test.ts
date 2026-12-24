@@ -16,7 +16,7 @@ const nextLines = {
   closeBrace: "}",
   closeParenthesis: ")",
   end: null,
-  // Outside brackets, `showButton` starts a statement here. A `timer` can supply the value.
+  // A protected statement-only command never holds a value; an expression command such as `timer` does.
   statementCommand: 'showButton "Next"',
   expressionCommand: "timer 5 seconds",
 } as const;
@@ -33,14 +33,12 @@ const sites = {
   showButton: (line: string | null) => `showButton "Continue", background:\n${line ?? ""}`,
 } as const;
 
-// Next lines that can hold the value, and those that can only inside an open delimiter, where a line starts no statement
-// (V30 §37); every other next line leaves the value missing.
+// Next lines that can hold the value; every other next line leaves the value missing.
 const valueLines: ReadonlySet<string> = new Set([
   "value",
   "speakerExpression",
   "expressionCommand",
 ]);
-const delimitedValueLines: ReadonlySet<string> = new Set(["statement", "statementCommand"]);
 
 // The diagnostic each site reports for a missing value. A site whose value sits inside an open delimiter cannot
 // return the next line to the enclosing statement list; the others must keep it as its own statement.
@@ -78,7 +76,7 @@ function assertCell(
   cell: string,
 ): void {
   const result = parse(source);
-  if (valueLines.has(kind) || (delimitedSites.has(site) && delimitedValueLines.has(kind))) {
+  if (valueLines.has(kind)) {
     // A continued value parses exactly like the same value on the colon's line.
     assert.deepEqual(result.diagnostics, [], cell);
     assert.equal(shape(result.program), shape(parse(source.replace(":\n", ": ")).program), cell);
@@ -154,38 +152,6 @@ test("a speaker property without a continued value keeps the following declarati
     vera?.properties.map((entry) => entry.name.name),
     ["title"],
   );
-});
-
-// The value fills its place where a comma or a closing bracket follows it, also one of the block around: the mistake is
-// then behind the value, whatever that is.
-test("around a command that is the value below a ':', an unfinished bracket reports what it does around a number", () => {
-  for (const [name, frame] of Object.entries({
-    block: (value: string) => `if true {\nlet o = { a: 1, b:\n${value}\n}\nexit`,
-    elseBeside: (value: string) => `if true {\nlet o = { b:\n${value}\n} else { say "Bye" }\nexit`,
-    elseBelow: (value: string) => `if true {\nlet o = { b:\n${value}\n}\nelse { say "Bye" }\nexit`,
-    nextCase: (value: string) =>
-      `switch n {\ncase 1 {\nlet d = dict{ "a":\n${value}\n}\ndefault { say "b" }\n}\nexit`,
-    formFields: (value: string) =>
-      `function f {\nlet a = askForm "Q", fields: { b:\n${value}\n}\nexit`,
-    openArgument: (value: string) => `keep(line:\n${value},\nexit\nexit`,
-    nextArgument: (value: string) => `let k = keep(line:\n${value}, count: 3\nexit`,
-    innerBracket: (value: string) => `let k = keep({ line:\n${value} }\nexit`,
-  })) {
-    const first = (value: string) => {
-      const source = frame(value);
-      const [error] = parse(source).diagnostics;
-      // Counted from the end, since the values differ in length.
-      return [error?.code, error?.message, source.length - (error?.span.start.offset ?? 0)];
-    };
-    for (const value of ['say("In")', 'showButton "In"', 'showPopup("In")'])
-      assert.deepEqual(first(value), first("4"), `${name}: ${value}`);
-  }
-});
-
-test("a say below an argument whose bracket never closes stays a statement", () => {
-  const unfinished = parse('keep(line:\nsay "Next"\nexit');
-  assert.equal(unfinished.diagnostics[0]?.code, "TSP012");
-  assert.deepEqual(kinds(unfinished).slice(-2), ["sayStatement", "exitStatement"]);
 });
 
 test("a missing value on the colon's own line keeps its single-line recovery", () => {

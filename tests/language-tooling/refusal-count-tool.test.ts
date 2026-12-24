@@ -802,10 +802,10 @@ test("--gates: each gate the analysis meets in source order, the first held gate
       'function f(x) {\n  return x + 1\n}\nsay f(load("d", default: 1))\nlet a = load("k", default: { left: 0 })\nlet b = load("k", default: { right: "x" })\nlet c = askText(askChoice [1, "a"])\nexit\n',
     // (an add's refusal names its reason, #3706, and an operand's, #5691)
     "zr-copy": 'let ys = []\nlet xs = [2]\nxs = ys\nys.add("a")\nxs.add(3)\nexit\n',
-    // (an operand held by a kind outside its domain, the function's own `null` and not its parameter's `true`, beside a
-    // proved `default:`)
+    // (operands held by a kind outside their domain, the function's own `null` and not its parameter's `true`, beside
+    // a proved `default:` too)
     "zr-null":
-      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
+      'function f(v, fallback = true) {\n  if v == 1 {\n    return null\n  }\n  if v == 0 {\n    return fallback\n  }\n  return v\n}\nsay "${round(f(2))}"\nsay "${toInteger(f(3), default: 10)}"\nexit\n',
     // (a diagnostic taken from a function's transfers that the answer over all calls cannot stand in for: held, beside
     // zg-two's, which it can)
     "zh-held":
@@ -839,7 +839,7 @@ test("--gates: each gate the analysis meets in source order, the first held gate
   const ownNull = `a kind outside its domain: null | called | return@0:${nullAt}-${nullAt + "null".length}`;
   assert.deepEqual(
     gates("zr-null").met.map((gate: { because?: string }) => gate.because),
-    [ownNull],
+    [ownNull, ownNull],
   );
   const PLACE =
     "a check or a diagnostic at a function's parameter or result without a written type";

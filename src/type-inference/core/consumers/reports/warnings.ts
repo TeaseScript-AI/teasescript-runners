@@ -1,7 +1,6 @@
 import type { PlaceId, SourceSite, TypeTerm } from "../../../graph.js";
 import { concrete, isExternal, requiredKind } from "../../admission.js";
 import { keptSteps } from "../../budget.js";
-import { steps } from "../../charged-iteration.js";
 import type { Consumers } from "../../consumers.js";
 import { REFERENCE, termAt, typeTags, undecided, writtenOf } from "../../contract.js";
 import { keptKey, keyOf, keyPlace, type Key } from "../../definitions.js";
@@ -16,10 +15,9 @@ import {
   type ItemTag,
 } from "../../items.js";
 import { codeOf, pathPhrase } from "../../messages.js";
-import { methodCategory } from "../../method-categories.js";
 import { stablePath } from "../../narrowing/narrowings.js";
 import { propertyName, propertyStep, siteKey } from "../../program.js";
-import { type StepOp, writtenName } from "../../projection-steps.js";
+import { writtenName } from "../../projection-steps.js";
 import { propertyNames, type PropertyNamesTask } from "../../property-names.js";
 import {
   contextOf,
@@ -39,10 +37,9 @@ import {
 import { admittedLevel } from "../../admission/admitted.js";
 import { siteOf } from "./diagnostics.js";
 import { SHOWN } from "../kinds.js";
-import { EMPTY_DEFAULT, proveOrigin, type StoreOrigin } from "./origins.js";
+import { proveOrigin, type StoreOrigin } from "./origins.js";
 import { kindsOf } from "../names.js";
 import { keyStepsIn, stepsArray, type CanonicalKey } from "../../contract/key-ids.js";
-import { typedDefaultPlace } from "../../contract/value-kinds.js";
 
 // The consumers' warnings and their sentences: a context word's detail, a store's root and steps.
 
@@ -62,86 +59,8 @@ export function warning(
   receiver: ContextDetail["receiver"] = null,
   read?: PlaceId,
 ): boolean {
-  return made(
-    walk,
-    required(walk, kind, site, item, obligation, rule, fits, receiver, read) ??
-      owed(walk, kind, site, item, obligation, rule, fits, receiver, read),
-  );
-}
-
-/**
- * What a possible `null` (`item`) owes at an operand the run checks itself: `warning`'s error or warning, not kept, as
- * it is asked once the analysis ended; the warning also where the error is not certain (`losesCheck`). `arriving`, the
- * read's own item the route rule asks of: external data's where only its written type holds the `null`.
- */
-export function nullAtOperand(
-  walk: Consumers,
-  site: SourceSite,
-  item: Item,
-  arriving: Item | undefined,
-  domain: readonly ItemTag[],
-  fits: readonly Item[],
-): CoreDiagnostic {
-  const target = walk.pass.program.textAt(site);
-  const owes = obligation(
-    "null-check",
-    site,
-    target,
-    domain.map((tag) => requiredKind(tag)),
-    `check that ${target} is not null`,
-  );
-  const rule = { rule: "run-checked", domain } as const;
-  const error =
-    arriving === undefined
-      ? null
-      : required(walk, "operator", site, arriving, owes, rule, fits, null, undefined);
-  return error === null || losesCheck(walk, site, error)
-    ? owed(walk, "operator", site, item, owes, rule, fits)
-    : error;
-}
-
-/** The steps that read an element of a collection. */
-const READS_ELEMENT: ReadonlySet<StepOp> = new Set(["index", "entry", "element", "selection"]);
-
-/**
- * Whether the value that brings an error's `null` to `site` may hold one a check or a store had already kept out, which
- * its items no longer tell (#8356): a selection or an element, read whole or below; an author function's result; an
- * `otherwise`; a collection's `get` or what a method removed; a choice's value; or a copied object's property that has
- * no proved `null` where it was copied. A closed list (r4-558).
- */
-function losesCheck(walk: Consumers, site: SourceSite, error: CoreDiagnostic): boolean {
-  const { program } = walk.pass;
-  const value = program.placeBySite.get(siteKey(site));
-  const writer = "requiredCheck" in error ? error.requiredCheck?.writer : undefined;
-  if (value === undefined || writer === null || writer === undefined) return false;
-  return walk.solve(
-    walk.pass.guards
-      .narrowings(walk.pass)
-      .routes.reaches(value, writer, (stored) => listed(walk, stored)),
-  );
-}
-
-/** Whether `value` is on `losesCheck`'s list. */
-function listed(walk: Consumers, value: PlaceId): boolean {
-  const { program } = walk.pass;
-  let at = value;
-  for (const _ of steps(program.work, "checks", () => true)) {
-    const c = program.opOf.get(at);
-    if (c !== undefined)
-      return (
-        c.kind === "call" ||
-        c.kind === "fallback" ||
-        c.kind === "get" ||
-        (c.kind === "operation" &&
-          (c.evidence?.kind === "choice" ||
-            (c.receiver !== null && methodCategory(c.contract.name)?.gives.kind === "removed")))
-      );
-    const read = program.projOf.get(at);
-    if (read === undefined) return false;
-    if (read.step.op !== "property") return READS_ELEMENT.has(read.step.op);
-    at = read.owner;
-  }
-  return false;
+  if (required(walk, kind, site, item, obligation, rule, fits, receiver, read)) return true;
+  return owed(walk, kind, site, item, obligation, rule, fits, receiver, read);
 }
 
 /**
@@ -157,28 +76,18 @@ export function refusedStore(
   item: Item | undefined,
   rule: DiagnosticRule,
 ): boolean {
-  return made(
+  return owed(
     walk,
-    owed(
-      walk,
-      "written-target",
-      site,
-      item ?? makeItem("unknown", null, { reasons: REASON.opaque, context: "unmodelled" }),
-      obligation("copy-type", site, label, [], `refuse the store into ${label}`),
-      rule,
-      [],
-    ),
+    "written-target",
+    site,
+    item ?? makeItem("unknown", null, { reasons: REASON.opaque, context: "unmodelled" }),
+    obligation("copy-type", site, label, [], `refuse the store into ${label}`),
+    rule,
+    [],
   );
 }
 
-/** Keeps a diagnostic the walk made, by the rule it runs; always true, as a report's callers read whether one was made. */
-function made(walk: Consumers, diagnostic: CoreDiagnostic): true {
-  walk.diagnostics.push(diagnostic);
-  walk.rules.set(diagnostic, walk.rule);
-  return true;
-}
-
-/** `warning`'s warning (see there). */
+/** `warning`'s diagnostic, made and kept (see there). */
 function owed(
   walk: Consumers,
   kind: DiagnosticKind,
@@ -189,8 +98,8 @@ function owed(
   fits: readonly Item[],
   receiver: ContextDetail["receiver"] = null,
   read?: PlaceId,
-): Extract<CoreDiagnostic, { obligation: unknown }> {
-  return {
+): boolean {
+  const diagnostic: Extract<CoreDiagnostic, { obligation: unknown }> = {
     class: "warning-runtime-check",
     kind,
     code: codeOf(rule),
@@ -205,13 +114,16 @@ function owed(
     // (the published answers give it, from the site's other diagnostics, `withBesides`)
     besides: [],
   };
+  walk.diagnostics.push(diagnostic);
+  walk.rules.set(diagnostic, walk.rule);
+  return true;
 }
 
 /**
  * The route rule's one required-check decision (#1073, V30 §13): a possible `null`, or a written union's member the use
  * does not take, brought by a route without a check (`NarrowingRoutes.required`), is a compile error naming the writer
  * or block and the missing tests (`requiredCheck`) in place of its warning and obligation; the site's other warnings and
- * checks stay, and with no route proved (`null`) the warning stays.
+ * checks stay, and with no route proved the warning stays. Whether the error was made.
  */
 function required(
   walk: Consumers,
@@ -223,7 +135,7 @@ function required(
   fits: readonly Item[],
   receiver: ContextDetail["receiver"],
   read: PlaceId | undefined,
-): CoreDiagnostic | null {
+): boolean {
   // (a test's mark keeps the forward route query away; a `null`'s ways into the use are still asked, r4-451)
   const flagged = item.guarded === true || item.tested === true;
   // (#2888: external data at a use that takes no `null`, read from a variable whose written type let it in with its
@@ -236,24 +148,24 @@ function required(
     (item.tag === "unknown" && external === null) ||
     item.tag === "empty"
   )
-    return null;
+    return false;
   const tag = external ?? item.tag;
   const { program } = walk.pass;
   const value = read ?? program.placeBySite.get(siteKey(site));
   const at = value === undefined ? null : (program.ownPlaces[value]?.site ?? null);
-  if (value === undefined || at === null) return null;
+  if (value === undefined || at === null) return false;
   // (r4-496: a literal `default: null` beside no known kind (`Item.word`) is the unknown value's own, V30 §13, §25: the
   // use's check takes it, unless a known kind beside it makes the place optional, V30 §12)
-  if (item.tag === "null" && item.word !== undefined && !knownBeside(walk, value, at)) return null;
+  if (item.tag === "null" && item.word !== undefined && !knownBeside(walk, value, at)) return false;
   const text = program.textAt(at);
   // (only a written type that holds `null` certifies external data's `null`, at the read's own variable: the route's
   // `#writtenCertificate`; any other read is not asked, which keeps the query off every other external use)
   const declared = external === null ? null : declaredKinds(walk, value);
-  if (external !== null && declared?.includes("null") !== true) return null;
+  if (external !== null && declared?.includes("null") !== true) return false;
   // (a store's check of a place below where the value lands, its elements' or properties', is no question of the
   // stored value's own `null`: only the check of the place it lands in is asked, #2888)
   if (external !== null && rule.rule === "store" && !landsAt(walk, value, rule.steps.length))
-    return null;
+    return false;
   let tests: readonly string[];
   // (a written union's other kinds the use does not take, null among them: each certifies the route, #1073)
   let others: readonly ItemTag[] = [];
@@ -263,7 +175,7 @@ function required(
       obligation.kind !== "null-check" &&
       !(kind === "written-target" && obligation.kind === "copy-type")
     )
-      return null;
+      return false;
     tests = [`if ${text} != null`, "otherwise"];
   } else {
     // (a union holding a reference: its members are the runtime's, never the route rule's)
@@ -273,28 +185,28 @@ function required(
       !members.includes(item.tag) ||
       members.some((tag) => REFERENCE.has(tag))
     )
-      return null;
+      return false;
     const taken = members.filter((tag) => fits.some((fit) => fit.tag === tag));
-    if (taken.length === 0) return null;
+    if (taken.length === 0) return false;
     tests = [`if ${text} is ${taken.join(" | ")}`];
     others = members.filter((tag) => tag !== item.tag && !taken.includes(tag));
   }
   // (external data's `null` where a `null` item's route error stands is that one problem, #2888: its warning stays)
   const sites = nullErrors.get(walk) ?? new Set<string>();
   nullErrors.set(walk, sites);
-  if (external !== null && sites.has(siteKey(site))) return null;
+  if (external !== null && sites.has(siteKey(site))) return false;
   program.work.charge("checks");
   const route = walk.solve(
     walk.pass.guards.narrowings(walk.pass).routes.required(value, tag, others, flagged),
   );
-  if (route === null) return null;
+  if (route === null) return false;
   if (tag === "null") sites.add(siteKey(site));
   // (#6001, ADR 0021 rule 7.4: a `null` its producers qualified as eligible defers the proved error to the use's
   // warning and check when the script runs where nothing decides the read's type, its snapshot and its settled type
   // alike, r4-496; the error otherwise)
-  if (tag === "null" && item.eligible === true && deferred(walk, value, at)) return null;
+  if (tag === "null" && item.eligible === true && deferred(walk, value, at)) return false;
   const { writer, block, written } = route;
-  return {
+  const diagnostic: CoreDiagnostic = {
     class: "compile-error",
     kind,
     code: codeOf(rule),
@@ -324,6 +236,9 @@ function required(
       provenance: provenanceOf(item, detail(walk, item, site, rule, receiver, read)),
     },
   };
+  walk.diagnostics.push(diagnostic);
+  walk.rules.set(diagnostic, walk.rule);
+  return true;
 }
 
 /** Each walk's sites whose route proved a `null`'s error (`required`), deferred or not, kept as long as the walk. */
@@ -386,10 +301,10 @@ function landsAt(walk: Consumers, value: PlaceId, depth: number): boolean {
 }
 
 /**
- * The uses `required` asks external data's `null` of (#2888), each where what it takes holds no `null`: a store, an
- * argument or a return into a place of a written type where the value lands (not one a store decided, nor a nullable
- * container whose elements' check is owed), and the rules whose consumers owe a `null` its null-check. Every other use
- * keeps its warning, as a fallback's value, whose `null` a later link may take.
+ * The uses `required` asks external data's `null` of (#2888): a store, an argument or a return into a place of a
+ * written type that holds no `null` where the value lands (not one a store decided, which takes the `null`, nor a
+ * nullable container whose elements' check is the one owed), and the rules whose consumers owe a `null` its
+ * null-check, each where what the use takes holds no `null`. Every other use keeps its warning: a fallback's value, whose `null` a later link may take, among them.
  */
 function takesNoNull(rule: DiagnosticRule, kind: DiagnosticKind, obligation: Obligation): boolean {
   const admitted =
@@ -406,8 +321,7 @@ function takesNoNull(rule: DiagnosticRule, kind: DiagnosticKind, obligation: Obl
         rule.rule === "argument" ||
         rule.rule === "iterable" ||
         rule.rule === "member" ||
-        rule.rule === "selection" ||
-        rule.rule === "run-checked";
+        rule.rule === "selection";
   return (
     admitted &&
     obligation.against.length > 0 &&
@@ -648,23 +562,20 @@ export function copyMemberWarning(
   rule: DiagnosticRule,
   fits: readonly Item[],
 ): void {
-  made(
+  owed(
     walk,
-    owed(
-      walk,
-      "written-target",
+    "written-target",
+    site,
+    item,
+    obligation(
+      "copy-type",
       site,
-      item,
-      obligation(
-        "copy-type",
-        site,
-        label,
-        against.map(requiredKind),
-        `validate the copied value of ${label}`,
-      ),
-      rule,
-      fits,
+      label,
+      against.map(requiredKind),
+      `validate the copied value of ${label}`,
     ),
+    rule,
+    fits,
   );
 }
 
@@ -700,46 +611,21 @@ export function storeWarning(
 }
 
 /**
- * Whether `value` is a typed load or parse, or a copy of a variable that holds only the one its declaration stores, or
- * of a part of it, whose default leaves a collection empty on the way `below`.
- */
-function emptyDefault(walk: Consumers, value: PlaceId, below: readonly string[]): boolean {
-  const { program, definitions, contract, values } = walk.pass;
-  const work = program.work;
-  let call: PlaceId | undefined = value;
-  let path = below;
-  const copied = contract.copiedKey(value);
-  if (copied !== null) {
-    const holder = keyPlace(copied);
-    const declared = definitions.declOf.get(holder);
-    const stored = definitions.byKey.get(keptKey(work, holder, [])) ?? [];
-    if (declared === undefined || stored.length !== 1 || stored[0] !== declared) return false;
-    call = declared.value;
-    path = keptSteps(work, stepsArray(keyStepsIn(contract, copied)), below);
-  }
-  const fallback = call === undefined ? undefined : typedDefaultPlace(contract, call);
-  if (fallback === undefined || fallback === null) return false;
-  const site = program.ownPlaces[fallback]?.site ?? null;
-  if (site === null) return false;
-  const node = program.exprAt(site);
-  return path.some((step, index) => {
-    if (step !== "element" && step !== "entry") return false;
-    work.charge("checks");
-    const items = walk.run(values.valueItems(fallback, node, path.slice(0, index + 1)));
-    return items.every((item) => item.tag === "empty");
-  });
-}
-
-/**
- * #1468: the load with a default that a store's warned value at `site` is, itself or as a copy of a variable stored
- * once, with no store in any spelling on the way to the property; `EMPTY_DEFAULT` by `emptyDefault`; `undefined` where
- * unproved. Each step's receiver is what the analysis answers there, never a step's name.
+ * #1468: the load with a default a store's warned value at `site` is, as the checker's own model proves it, for a fix
+ * that gives the place's property in that default. The value is stored once, into the place's variable or a property or
+ * element of it, with a property of the place below it; and it is the load itself, its variable's declaration's value;
+ * or a copy of a variable, or of a property or an element of one, whose key holds one definition, its declaration
+ * storing the load, and every key below it on the way to the property none (`definitions.byKey`, a loop's adds: no
+ * store, add or removal in any spelling the checker models). Each step's receiver on that way is what the analysis
+ * answers there: objects only below a property, lists or sets below an element, dicts below a dict's value; never by a
+ * step's name. With the way from the load and the variable holding it; `undefined` where anything is unproved. Kept
+ * beside the warning's rule (`proveOrigin`), never published.
  */
 function loadOrigin(
   walk: Consumers,
   site: SourceSite,
   rule: Extract<DiagnosticRule, { rule: "store" }>,
-): StoreOrigin | typeof EMPTY_DEFAULT | undefined {
+): StoreOrigin | undefined {
   const { program, definitions, contract, values } = walk.pass;
   const work = program.work;
   if (rule.root === null || rule.root.kind === "result") return undefined;
@@ -767,7 +653,6 @@ function loadOrigin(
     return undefined;
   const below = steps.slice(d.path.length);
   if (!below.some((step) => step !== "element" && step !== "entry")) return undefined;
-  if (emptyDefault(walk, value, below)) return EMPTY_DEFAULT;
   const loadOf = (place: PlaceId | undefined): SourceSite | undefined => {
     const constraint = place === undefined ? undefined : program.opOf.get(place);
     return constraint?.kind === "load" && constraint.fallback !== null

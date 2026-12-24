@@ -18,7 +18,7 @@ import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language
 import { mayGiveGlobalStart, mayNameEnclosingPart, ownsNamesAfter } from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { numberLiteral } from "./literals.js";
-import { copySpan, isExpressionStart, isWord, PRESENTATION_MODES, spanFrom } from "./tokens.js";
+import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 import {
   NAMED_ASK_OPTIONS,
@@ -28,6 +28,8 @@ import {
 } from "../ask-options.js";
 import { atSayModeBeforeBoundedText, parseSayPresentation, peekAfterSayMode } from "./say.js";
 
+/** The modes of a message, `bubble` and `prose`, which a `say` or an ask's question may write. */
+export const PRESENTATION_MODES: ReadonlySet<string> = new Set(["bubble", "prose"]);
 /** Tokens that may start an expression but also continue the one before them, as `(` calls and `-` subtracts. */
 const EXPRESSION_CONTINUATIONS: ReadonlySet<TokenKind> = new Set([
   TokenKind.LeftParenthesis,
@@ -117,7 +119,7 @@ export function* parseInteractionExpression(
       PRESENTATION_MODES.has(parser.peek().lexeme)
         ? peekAfterSayMode(parser)
         : null;
-    const mark = parser.mark();
+    const diagnosticCount = parser.diagnostics.length;
     const regexStartCount = parser.regexStarts.length;
     const question =
       isExpressionStart(parser.peek()) &&
@@ -128,10 +130,10 @@ export function* parseInteractionExpression(
         ? yield* parseChild(parser.parseOr())
         : null;
     // What a part with an error of its own leaves unread may look like an option, so no name after it is unknown.
-    let partFailed = parser.diagnostics.length > mark.diagnostics;
+    let partFailed = parser.diagnostics.length > diagnosticCount;
     if (
       slash?.kind === TokenKind.Slash &&
-      (parser.diagnostics.length > mark.diagnostics || parser.newDivisionEndsOpen(slash, mark)) &&
+      parser.diagnostics.length > diagnosticCount &&
       parser.regexStarts.length === regexStartCount
     )
       parser.regexStarts.push(slash.span.start.offset);

@@ -2,7 +2,7 @@
  * The finite facts of the language that the lexer, the parser, the checks, the plan validation, and the editor tooling
  * read: the keywords, the protected names (V30 §38), the words the parser reads by name, and the units.
  */
-import type { InteractionExpression, TypeName } from "./ast.js";
+import type { InteractionExpression } from "./ast.js";
 import type { ListDrawKind } from "./list-methods.js";
 import { TokenKind, type Token } from "./token.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
@@ -75,7 +75,7 @@ export const RESERVED_WORDS = Object.freeze({
   wait: { token: TokenKind.KeywordWait, statement: "start", completion: null, engine: true },
 } as const satisfies Readonly<Record<string, ReservedWordFacts>>);
 
-export type ReservedWord = keyof typeof RESERVED_WORDS;
+type ReservedWord = keyof typeof RESERVED_WORDS;
 
 // Every token kind of a word has its row above: a new keyword token needs one, or the lexer never makes it.
 type UnlistedToken = Exclude<WordTokenKind, (typeof RESERVED_WORDS)[ReservedWord]["token"]>;
@@ -110,7 +110,7 @@ export const TEASESCRIPT_GRAMMAR_KEYWORDS: readonly GrammarKeyword[] = Object.fr
 );
 
 /** The words that the lexer reads as a token of their own, by spelling; every other word is an identifier. */
-export const KEYWORD_TOKENS: ReadonlyMap<string, WordTokenKind> = new Map(
+export const KEYWORD_TOKENS: ReadonlyMap<string, TokenKind> = new Map(
   Object.entries(RESERVED_WORDS).flatMap(([word, facts]) =>
     facts.token === null ? [] : [[word, facts.token] as const],
   ),
@@ -352,24 +352,6 @@ export const RENAMED_BUILTINS: ReadonlyMap<string, string> = new Map([
   ["askAccountChange", "askProfileChange"],
 ]);
 
-/** What other languages call `null`, as a value and after `is`. */
-const NULL_WORDS = ["None", "nil", "undefined"] as const;
-
-/**
- * The names of a type in earlier versions and other languages, which are compile errors that name ours (ADR 0026, V30
- * §39). Only `timestamp` is protected: a variable may take each other one.
- */
-export const RENAMED_TYPES: ReadonlyMap<string, TypeName> = new Map([
-  ["timestamp", "absoluteDateTime"],
-  ["timeOfDay", "time"],
-  ["str", "string"],
-  ["text", "string"],
-  ["int", "integer"],
-  ["bool", "boolean"],
-  ["array", "list"],
-  ...NULL_WORDS.map((word) => [word, "null"] as const),
-]);
-
 /**
  * The earlier names of engine values, whose reads are compile errors that name the fix while no declaration takes the
  * name (owner decision, 2026-10-23).
@@ -540,7 +522,9 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
       { name: true },
     ),
   ),
-  ...NULL_WORDS.map((word) => foreignForm(word, "null", "let answer = null", { name: true })),
+  ...["None", "nil", "undefined"].map((word) =>
+    foreignForm(word, "null", "let answer = null", { name: true }),
+  ),
   foreignForm("True", "true", "let done = true", { name: true }),
   foreignForm("False", "false", "let done = false", { name: true }),
 ]);
@@ -738,14 +722,6 @@ export function isAsk(word: string): word is AskCommand {
 export function commandFacts(word: string): CommandFacts | undefined {
   return isCommand(word) ? COMMANDS[word] : undefined;
 }
-
-/** Every word that starts a statement, as `RESERVED_WORDS` or `COMMANDS` says. */
-export const STATEMENT_WORDS: ReadonlySet<string> = new Set([
-  ...Object.entries(RESERVED_WORDS).flatMap(([word, { statement }]) =>
-    statement === null ? [] : [word],
-  ),
-  ...Object.keys(COMMANDS).filter((word) => commandFacts(word)?.statement !== undefined),
-]);
 
 /** Whether `next`, the token after the word `command`, starts the word's call form (see `CommandFacts.callForm`). */
 export function startsCallForm(command: Token, next: Token | undefined): boolean {

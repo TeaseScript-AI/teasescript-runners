@@ -16,6 +16,14 @@ import {
 } from "./deterministic-math.js";
 import type { NumericFunctionName } from "./language-facts.js";
 
+/** What the compiler knows about one argument of a numeric function. */
+export interface NumericArgument {
+  /** `integer` or `number` when the argument is known to be one, `unknown` otherwise. */
+  readonly type: "integer" | "number" | "unknown";
+  /** The argument's value when the compiler can see it: a number, or an angle's size in degrees. */
+  readonly known: number | undefined;
+}
+
 /** How a function whose every argument is a number or an angle is called: a numeric function, or a random one such as `chance`. */
 export interface NumberSignature {
   /** What every argument is: a number, or an angle, which the function's domains and result read as its degrees. */
@@ -57,6 +65,12 @@ export interface NumberDomain {
   readonly code?: "TSR036";
 }
 
+/** The result type of a numeric function, from what the compiler knows about its arguments. */
+type ResultRule = (
+  inputs: readonly NumericArgument[],
+  named: Readonly<Record<string, NumericArgument>>,
+) => "integer" | "number" | "unknown";
+
 /**
  * A built-in function of numbers or angles (V30 §13): how it is called, what its arguments may be, what it gives, and
  * its help. It only reads its numbers and gives a new value.
@@ -64,11 +78,8 @@ export interface NumberDomain {
 export interface NumericFunction extends NumberSignature {
   /** What the call does, for the editor's help. */
   readonly summary: string;
-  /**
-   * The result type: one kind whatever the arguments are; `widest`, an `integer` where every argument is one, else a
-   * `number`; `decimals`, an `integer`, or a `number` where the call has `decimals:`.
-   */
-  readonly result: "integer" | "number" | "angle" | "widest" | "decimals";
+  /** The result type, or how it follows from what the compiler knows about the arguments. */
+  readonly result: "integer" | "number" | "angle" | ResultRule;
   readonly domains: readonly NumberDomain[];
   /**
    * The result of numbers within every domain, or why it has none: a result too large to represent, or an infinite
@@ -148,6 +159,12 @@ function ofAngle(compute: (degrees: number) => number, summary: string): Numeric
   };
 }
 
+/** `integer` when every input is one, `number` when every input is a number, and `unknown` otherwise. */
+function together(inputs: readonly NumericArgument[]): "integer" | "number" | "unknown" {
+  if (inputs.some((input) => input.type === "unknown")) return "unknown";
+  return inputs.every((input) => input.type === "integer") ? "integer" : "number";
+}
+
 /** Each numeric function's contract by its name, which `language-facts.ts` lists. */
 export const NUMERIC_CONTRACTS = {
   round: {
@@ -156,7 +173,7 @@ export const NUMERIC_CONTRACTS = {
     named: ["decimals"],
     tooMany:
       "The named argument 'decimals:' takes the number of decimals to keep, a whole number of at least 0, and round() then gives a number that can have decimals.",
-    result: "decimals",
+    result: (_, { decimals }) => (decimals === undefined ? "integer" : "number"),
     domains: [
       {
         reads: ["decimals"],
@@ -184,7 +201,7 @@ export const NUMERIC_CONTRACTS = {
   abs: {
     takes: "numbers",
     parameters: ["value"],
-    result: "widest",
+    result: ([value]) => value!.type,
     domains: [],
     apply: ([value]) => Math.abs(value!),
     summary: "Gives the distance of a number from 0: abs(-2.5) is 2.5.",
@@ -218,7 +235,11 @@ export const NUMERIC_CONTRACTS = {
   pow: {
     takes: "numbers",
     parameters: ["base", "exponent"],
-    result: "number",
+    // A whole number to a whole power of at least 0 is whole.
+    result: ([base, exponent]) =>
+      exponent!.known !== undefined && Number.isInteger(exponent!.known) && exponent!.known >= 0
+        ? base!.type
+        : "number",
     domains: [
       {
         reads: ["base", "exponent"],
@@ -244,7 +265,7 @@ export const NUMERIC_CONTRACTS = {
   mod: {
     takes: "numbers",
     parameters: ["value", "divisor"],
-    result: "widest",
+    result: together,
     domains: [
       {
         reads: ["divisor"],
@@ -260,7 +281,7 @@ export const NUMERIC_CONTRACTS = {
   clamp: {
     takes: "numbers",
     parameters: ["value", "min", "max"],
-    result: "widest",
+    result: together,
     domains: [
       {
         reads: ["min", "max"],
@@ -371,17 +392,6 @@ export const NUMERIC_CONTRACTS = {
 
 export function isNumericFunction(name: string): name is NumericFunctionName {
   return Object.hasOwn(NUMERIC_CONTRACTS, name);
-}
-
-/** The numeric functions whose result is as wide as their arguments (`NumericFunction.result`). */
-export type WidestFunctionName = {
-  [Name in NumericFunctionName]: (typeof NUMERIC_CONTRACTS)[Name]["result"] extends "widest"
-    ? Name
-    : never;
-}[NumericFunctionName];
-
-export function isWidestFunction(name: string): name is WidestFunctionName {
-  return isNumericFunction(name) && NUMERIC_CONTRACTS[name].result === "widest";
 }
 
 /** The argument of `parameter` among a call's positional and named ones, as `signature` orders them. */

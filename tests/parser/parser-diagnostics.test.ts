@@ -402,8 +402,6 @@ test("a string or regex without its closing delimiter reports only that", () => 
     // A `/` after a mode word stays a division where main read one: the ask's question is what misses its quote.
     ['say prose / askText "x', ["TSL003 20-22"]],
     ['let q = askNumber prose / askText "x', ["TSL003 34-36"]],
-    // A list that ends behind the open text did not lose its `as` to it.
-    ['save [\n  "a,\n  "b"\n]\nexit', ["TSL003 9-11", "TSP036 20-20"]],
   ];
   for (const [source, expected, firstMessage] of cases) {
     const compilation = compileSource(source);
@@ -419,15 +417,7 @@ test("a string or regex without its closing delimiter reports only that", () => 
       assert.equal(compilation.diagnostics[0]?.message, firstMessage, source);
   }
   // Where the lexer took a `/` for division, a string that the regex holds still makes the parse try a regex there.
-  for (const source of [
-    'say prose /"abc/\nexit',
-    'let answer = askText prose /"abc/\nexit',
-    'say skippable /"abc/\nexit',
-    'say prose(align: "center") /"abc/\nexit',
-    // A quote in a comment opens no text.
-    'let prose = 4\nsay prose / 2 // 5" and 1/2\nexit',
-    'let prose = 4\nsay prose / 2 /* 5" and 1/2 */\nexit',
-  ]) {
+  for (const source of ['say prose /"abc/\nexit', 'let answer = askText prose /"abc/\nexit']) {
     assert.deepEqual(compileSource(source).diagnostics, [], source);
   }
 });

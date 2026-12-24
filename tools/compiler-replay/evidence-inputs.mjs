@@ -8,12 +8,10 @@
 // run or of another input. A record edited by hand that stays well-formed is outside the claim.
 //
 // The invariant: the report gives 0 only when every record it compared was (1) produced by a job this manifest
-// submitted, or by one that was asked the same in its place, (2) of a recognised raw form with every required field
-// present and in its domain, and (3) loaded without an error. Whatever is not makes the evidence not whole: exit 3 with
-// the reason, the intact comparisons still listed.
-//   (1) The manifest names every job it submitted by its queue id. Only those jobs and the replacements below are read,
-//       each at its id's folder, its record naming that id, its name and campaign and a runner's ending (`ranOut`); each
-//       kind is bound further:
+// submitted, (2) of a recognised raw form with every required field present and in its domain, and (3) loaded without an
+// error. Whatever is not makes the evidence not whole: exit 3 with the reason, the intact comparisons still listed.
+//   (1) The manifest names every job it submitted by its queue id. Only those jobs are read, each at its id's folder,
+//       its record naming that id, its name and campaign and a runner's ending (`ranOut`); each kind is bound further:
 //         plan job     the manifest's trees; its plan read whole (`planRead`)
 //         set shard    the manifest's trees; the corpus at one revision across the set's jobs; its record the plan's
 //                      for its slot (`setRecordFault`), else unavailable
@@ -22,17 +20,8 @@
 //                      record's input digest (`inputOf`) the one submitted (the report holds them together)
 //         checks job   no trees in its record (a checkout's job); the checkout and the base it observed, its first
 //                      line, the manifest's head and base
-//       A job that was stopped or lost before it ran out is replaced by the one job of its name and campaign that did
-//       run out and was asked the same (`standing`, #7821), as `sx-job again` submits it: bound as above, and besides
-//         its script      the one the manifest keeps for that place; the one difference allowed is the option that reads
-//                         the base from an earlier run (`readingRecord`), and none in a run asked with `--two-trees`
-//         its inputs      other jobs' results alone: a set shard's plan, and that record where the script reads one; no
-//                         patch and no file
-//         its checkout    no other commit merged in, no worktree's or commit's changes on it
-//         its Node        the major the manifest keeps for that place
-//       The report names each replacement. A job that ran out is never replaced, whatever it found; two that ran out in
-//       one place, or any other job in the run's campaigns, make the evidence not whole, like a job not received. The
-//       report cannot tell a job that was cancelled from one still queued or whose result the queue has removed.
+//       A job of another submission, a rerun or a second attempt under the same name is never read, and its presence in
+//       the run's campaigns, like a job not received, makes the evidence not whole.
 //   (2) Every record, owed-list line, the manifest, each job's record and summary and each check line is checked
 //       against its closed description (`forms.mjs`) before it is read; an owed list's identities are parsed and checked
 //       here, and the report receives each one's name, made here from its parts, never text to parse; a package's is its
@@ -44,15 +33,13 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { isDeepStrictEqual } from "node:util";
 import { planRead } from "../../tests/families/coverage.mjs";
 import { Usage, jsonWriter, usage } from "./common.mjs";
-import { readingRecord } from "./base-records.mjs";
 import { evidenceReport, reportLines } from "./evidence-report.mjs";
 import { DOMAINS, FORMS, faultOf } from "./forms.mjs";
 import { owedList } from "./owed.mjs";
 import { jsonLinesOf, readPackages, readSet } from "./records.mjs";
-import { ranOut, resultsOf, scriptOf, slotIn } from "./results.mjs";
+import { ranOut, resultsOf, slotIn } from "./results.mjs";
 
 /** Where `evidence` keeps what `prefix` queued. */
 export const manifestPath = (prefix) =>
@@ -94,14 +81,14 @@ const summaryOf = (file) => {
 };
 
 /**
- * The manifest's job `entry` (`{ id, name, part }`): its `value` where its record shows the job this manifest submitted,
- * on its trees, run out; else why not, `stopped` in a few words where it is not received or did not run out.
+ * The manifest's job `entry` (`{ id, name, part }`): `{ out, data }` where its record shows the job this manifest
+ * submitted, on its trees, run out; else why not.
  */
 function jobOf(manifest, results, entry) {
   const campaign = `${manifest.prefix}-${entry.part}`;
   const folder = path.join(results, campaign, entry.id);
   const what = `${entry.name} (${entry.id})`;
-  if (!existsSync(folder)) return { reason: `${what}: not received`, stopped: "not received" };
+  if (!existsSync(folder)) return { reason: `${what}: not received` };
   const meta = load(
     `${what}: its record`,
     () => json(path.join(folder, "meta.json")),
@@ -114,100 +101,8 @@ function jobOf(manifest, results, entry) {
   const trees = Object.entries(r.commits).sort().join();
   if (trees !== (entry.part === "checks" ? "" : `base,${manifest.base},head,${manifest.head}`))
     return { reason: `${what}: ran on other trees than the manifest's` };
-  if (!ranOut(r, EXITS[entry.part])) {
-    const stopped = `did not run out (${r.outcome})`;
-    return { reason: `${what}: ${stopped}`, stopped, record: r };
-  }
-  const value = { name: entry.name, out: path.join(folder, "out"), data: r.data ?? {} };
-  return { value, record: r };
-}
-
-/** Whether the manifest keeps of its job what another is held to in its place: a manifest from before #7821 does not. */
-const holds = ({ script, node }) => script !== undefined && node !== undefined;
-
-/** Why the job of `record` was not asked what the manifest's job `script` was, else undefined (the header's (1)). */
-function askedApart({ twoTrees }, entry, record) {
-  if (!holds(entry)) return "the manifest was written before it kept each job's command and Node";
-  const { part, script, node } = entry;
-  const given = scriptOf(record);
-  const reads = given !== script && !twoTrees && given === readingRecord(script);
-  if (given !== script && !reads) return "its command is not the one evidence queued";
-  if (record.node !== node) return `it ran under Node ${record.node}, not ${node}`;
-  const { inputs, in_result: from } = record;
-  if (!DOMAINS.object(inputs) || !DOMAINS.object(from)) return "its record names no inputs";
-  const wanted = [...(part === "set" ? ["plan"] : []), ...(reads ? ["record"] : [])];
-  if (
-    !isDeepStrictEqual(Object.keys(from).sort(), wanted) ||
-    Object.keys(inputs).some((file) => !Object.hasOwn(from, file.split("/")[0]))
-  )
-    return "it was not given the inputs evidence gave";
-  const changes = [
-    record.patch_from_commit,
-    record.worktree_onto,
-    record.merged_with,
-    record.merged,
-  ];
-  // (the queue writes each, null or empty where there is none: one missing says nothing of the checkout)
-  return changes.every((c) => c === null || isDeepStrictEqual(c, {}))
-    ? undefined
-    : "its checkout was changed";
-}
-
-/**
- * The jobs that stand in the places of `part`'s `entries`, each entry with its standing job's id: `{ entries, replaced,
- * again, faults }`, `again` the ids of those to submit again, `faults` why each other job in the part's campaign stands
- * in no place.
- */
-function standing(manifest, results, part, entries) {
-  const campaign = `${manifest.prefix}-${part}`;
-  const folder = path.join(results, campaign);
-  const listed = load(folder, () => (existsSync(folder) ? readdirSync(folder) : []));
-  const faults = listed.reason === undefined ? [] : [listed.reason];
-  // (the queue keeps a job's earlier attempts beside its result, `<id>.attempt<n>` and `<id>.superseded<time>`: the
-  // job's own, never read)
-  const ids = (listed.value ?? []).map((id) => id.replace(/\.(?:attempt|superseded)\d+$/u, ""));
-  const own = new Map(entries.map((entry) => [entry, jobOf(manifest, results, entry)]));
-  const able = new Map(entries.map((entry) => [entry, []]));
-  // (why the job `id` stands in no place, else undefined, and `able` holds it where it ran out)
-  const refused = (id) => {
-    const meta = path.join(folder, id, "meta.json");
-    const record = load("its record", () => json(meta), "job record");
-    if (record.reason !== undefined) return record.reason;
-    const entry = entries.find(({ name }) => name === record.value.name);
-    if (entry === undefined) return "its name is no job's";
-    const first = own.get(entry);
-    if (first.value !== undefined)
-      return `${entry.name} (${entry.id}) ran out, and a job that ran out is never replaced`;
-    if (first.stopped === undefined) return first.reason;
-    const job = jobOf(manifest, results, { ...entry, id });
-    if (job.record === undefined) return job.reason;
-    const apart = askedApart(manifest, entry, job.record);
-    if (apart === undefined && job.value !== undefined) able.get(entry).push({ id, job });
-    return apart;
-  };
-  for (const id of new Set(ids)) {
-    if (entries.some((entry) => entry.id === id)) continue;
-    const why = refused(id);
-    if (why !== undefined)
-      faults.push(
-        `${campaign}: ${id} is no job this manifest submitted, nor in place of one: ${why}`,
-      );
-  }
-  const out = { entries: [], replaced: [], again: [], faults };
-  for (const entry of entries) {
-    const [found, ...more] = able.get(entry);
-    if (more.length > 0)
-      faults.push(
-        `${entry.name}: ${more.length + 1} jobs ran out in its place: ${[found, ...more].map(({ id }) => id).join(", ")}`,
-      );
-    const by = more.length === 0 ? found : undefined;
-    const { stopped } = own.get(entry);
-    out.entries.push(by === undefined ? entry : { ...entry, id: by.id });
-    if (by !== undefined)
-      out.replaced.push({ name: entry.name, id: entry.id, by: by.id, why: stopped });
-    else if (stopped !== undefined && found === undefined && holds(entry)) out.again.push(entry.id);
-  }
-  return out;
+  if (!ranOut(r, EXITS[entry.part])) return { reason: `${what}: did not run out (${r.outcome})` };
+  return { value: { name: entry.name, out: path.join(folder, "out"), data: r.data ?? {} } };
 }
 
 /**
@@ -369,21 +264,25 @@ export function loadInputs(file, results) {
     [...owes].sort().join("\n") !== Object.keys(manifest.inputs.packages).sort().join("\n")
   )
     unavailable.push("manifest: its packages' inputs are not of the packages it owes");
-  // (a run's campaigns hold its own jobs and those that stand in their places alone: any other makes it not whole)
-  const stands = new Map();
+  // (a run's campaigns hold its own jobs alone: another job there, a rerun or a second attempt under a shard's name,
+  // makes the evidence not whole)
+  const ids = new Set(manifest.jobs.map((j) => j.id));
   for (const part of asked) {
-    const found = standing(
-      manifest,
-      results,
-      part,
-      manifest.jobs.filter((j) => j.part === part),
-    );
-    stands.set(part, found);
+    const campaign = path.join(results, `${manifest.prefix}-${part}`);
+    const listed = load(campaign, () => (existsSync(campaign) ? readdirSync(campaign) : []));
     const of = part === "checks" || part === "packages" ? besideSet : [];
-    unavailable.push(...found.faults);
-    of.push(...found.faults);
+    const fault = (reason) => {
+      unavailable.push(reason);
+      of.push(reason);
+    };
+    if (listed.reason !== undefined) fault(listed.reason);
+    // (the queue keeps a job's earlier attempts beside its result, `<id>.attempt<n>` and `<id>.superseded<time>`: the
+    // job's own, never read)
+    for (const id of listed.value ?? [])
+      if (!ids.has(id.replace(/\.(?:attempt|superseded)\d+$/u, "")))
+        fault(`${manifest.prefix}-${part}: ${id} is no job this manifest submitted`);
   }
-  const jobs = (part) => stands.get(part)?.entries ?? [];
+  const jobs = (part) => manifest.jobs.filter((j) => j.part === part);
   const parts = {};
   if (manifest.set) {
     const why = [];
@@ -479,12 +378,10 @@ export function loadInputs(file, results) {
       checks = steps.reason ?? steps.value;
     }
   }
-  // (without the owed list and the inputs, which hold the packages' ids, and the jobs' scripts, which hold their roots,
-  // each root by its ordinal: `--json` writes it)
+  // (without the owed list and the inputs, which hold the packages' ids, and each root by its ordinal: `--json` writes it)
   const shown = Object.fromEntries(
     Object.entries(manifest).filter(([key]) => key !== "owed" && key !== "inputs"),
   );
-  shown.jobs = manifest.jobs.map(({ id, name, part }) => ({ id, name, part }));
   shown.packages = manifest.packages.map((_, at) => `root ${at + 1}`);
   for (const part of Object.values(parts)) {
     part.owed = show(part.owed);
@@ -497,8 +394,6 @@ export function loadInputs(file, results) {
     besideSet: besideSet.map(show),
     parts,
     checks: show(checks),
-    replaced: [...stands.values()].flatMap(({ replaced }) => replaced),
-    again: [...stands.values()].flatMap(({ again }) => again),
   };
 }
 

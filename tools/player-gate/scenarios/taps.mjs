@@ -50,9 +50,10 @@ export async function calibrate(page) {
 }
 
 /**
- * A taps sample's numbers from its records alone: `ledger` (each send's ID, point and page time), `deliveries` (each
- * decoded `touchstart`) and `window` (`fromMs`, `toMs`). A delivery off its send's grid point counts as outside; the
- * taps counted are those sent inside the window, answered by their first delivery. `null` when a record is missing.
+ * A taps sample's numbers from its records alone, as the sample and the report both read them: `ledger` (each send's
+ * ID, point and page time), `deliveries` (each decoded `touchstart`) and `window` (`fromMs`, `toMs`). A delivery off its
+ * send's grid point counts as outside; the taps counted are those sent inside the window, answered by their first
+ * delivery. `null` when a record is missing.
  */
 export function tapCounts({ ledger, deliveries, window }) {
   if (!Array.isArray(ledger) || !Array.isArray(deliveries) || !(window?.toMs >= window?.fromMs))
@@ -60,8 +61,8 @@ export function tapCounts({ ledger, deliveries, window }) {
   const answered = new Map();
   let outside = 0;
   for (const tap of deliveries) {
-    // (`undefined` for a delivery whose ID no send has)
-    const sent = ledger[tap.id - 1];
+    // A delivery whose ID no send has (read in range, so the strict reader sees no missing element).
+    const sent = tap.id >= 1 && tap.id <= ledger.length ? ledger[tap.id - 1] : undefined;
     if (
       sent === undefined ||
       Math.abs(tap.x - sent.x) > TAP_SPACING / 2 ||
