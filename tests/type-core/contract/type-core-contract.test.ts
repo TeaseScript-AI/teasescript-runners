@@ -678,7 +678,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     {
       // #6463: a1 = host owes checks of the list and its integer elements (V30 §12).
       // Each obligation has an analysis warning. One warning reaches the author.
-      record: "cc9ae41b4a89a7b2",
+      record: "c18dd02fcf3b9da8",
       upToOrder: "4303ae149da62e45",
       compact: [
         "warning-runtime-check",
@@ -739,7 +739,7 @@ const MERGED_STOPS: readonly [string, string, MergedRecord][] = [
     "a copy of a parameter no call reaches",
     'let bad = {p0: "x"}\nfunction f(x) {\n  let a = x\n  let b = a\n  a = b\n  b = bad\n  say "${a.p0}"\n}\nexit\n',
     {
-      record: "0f5bc8b9b26c0f10",
+      record: "85a19c6ecb1f9f1c",
       upToOrder: "e721593c76151fe3",
       compact: [
         "valid",

@@ -19,6 +19,7 @@ import {
   activePlayerRuntimeInteraction,
   playerShownInteraction,
   playerRuntimeForm,
+  playerRuntimeUrlRequest,
   playerRuntimeForeground,
   playerRuntimePacingGate,
   type PlayerSession,
@@ -32,6 +33,7 @@ import type {
   PlayerSpeakerPresentation,
 } from "../../../presentation/model.js";
 import { imagePickerAccept, type ImageFileFilters } from "../../../media/image-file.js";
+import { openUrlTab } from "../../../url-tab.js";
 import type { InputSectionHost } from "../session/runtime-input";
 import type { LockDraft } from "../session/lockDraft";
 import {
@@ -360,7 +362,7 @@ const submission = useAnswerSubmission({
   submitLock: (password) => props.lock?.submit({ password, timeLockMs: null }),
   // The question of an answer that was put back takes the focus that nothing has, unless Send gave the answer.
   undone: (record, late) => {
-    if (record !== sentBySend) void focusShownAgain(record);
+    if (record !== sentBySend && record.origin !== "url") void focusShownAgain(record);
     standingButton.refused(late && record.origin === "button");
   },
 });
@@ -530,6 +532,35 @@ useEventListener(
   { capture: true },
 );
 
+/**
+ * `openUrl` (V30 §33): when this session's own run requested it and the player's recent click lets the browser open a
+ * tab, the Playroom opens the address at once and settles the request, so its button never shows. It is admitted like
+ * every answer (`useAnswerSubmission`), after the answer still pending settles, and tried once, counted at its
+ * admission: one that a block interrupted after that, or that Debug's Return or turning Debug off reinstates with its
+ * session, is not tried again. A request a restore, rewind, or reload brought back is
+ * never opened by itself, and neither is one written with `alwaysButton: true` or one whose tab the browser did not
+ * open: its button opens it.
+ */
+submission.urlOpener(openRequestedUrl);
+// Also once a block that interrupted the request returns: until then it could not be tried.
+watch(
+  [actionId, answerable, () => props.reset],
+  () => {
+    const session = props.session;
+    if (!session || actionId.value === undefined || foreground.value?.kind !== "open-url") return;
+    // Typically an answer the player just gave presents it, within the activation of that answer's click. Host input
+    // happens at the observed time; the tab opens only for the request still presented there, and the request is
+    // settled only once its tab opened. The submission admits only a request the session's own run asked to open at
+    // once, and one that comes while an answer is pending waits for it to settle.
+    submission.openUrl(openRequestedUrl, true);
+  },
+  { immediate: true },
+);
+/** Opens the address of the `openUrl` request `session` presents in a new tab; whether one opened. */
+function openRequestedUrl(session: PlayerSession) {
+  const request = playerRuntimeUrlRequest(session);
+  return request !== null && openUrlTab(request.url);
+}
 function focusInput() {
   composer.value?.focusInput();
 }
@@ -547,9 +578,12 @@ async function takeReleasedFocus() {
   if (released() && foreground.value && !dialog.value && defaultFocus()) focusByDefault();
 }
 defineExpose({ takeReleasedFocus });
+// The default focus an `openUrl`'s button is owed, with its focus mark, for when the Playroom's own attempt hides it.
+let urlButtonOwed: (() => boolean) | null = null;
 watch(
   [actionId, () => props.reset, passwordResumes],
   async () => {
+    urlButtonOwed = null;
     const active = document.activeElement;
     const ownedFocus = !!active && !!root.value?.contains(active);
     // Default composer focus when nothing else owns it, where it raises no software keyboard.
@@ -585,7 +619,13 @@ watch(
       (foreground.value || pacing.value) &&
       !dialog.value
     ) {
-      if (wasEditing) focusInput();
+      // An `openUrl`'s button stands in for the composer, which takes no answer meanwhile. Where the composer has default
+      // focus, the focus is owed again where the Playroom's own attempt hides it, even just after this (`urlButtonOwed`).
+      if (foreground.value?.kind === "open-url") {
+        if (!keyboardNavigation) document.documentElement.dataset.playerKeyboardFocus = "false";
+        if (defaultFocus()) urlButtonOwed = free;
+        root.value?.querySelector<HTMLElement>("[data-open-url]")?.focus({ preventScroll: true });
+      } else if (wasEditing) focusInput();
       // A date or time control and the text field replace each other; the editing focus Send kept moves to the new one.
       else if (composerFocused && !root.value?.contains(document.activeElement)) focusInput();
       else if (nextControl) nextControl.focus({ preventScroll: true });
@@ -604,6 +644,20 @@ watch(
       active.blur();
   },
 );
+// The button shown again takes the focus owed, unless another control or a dialog took the focus meanwhile. The mark
+// does not protect a move into the composer while the button is hidden: the button then takes the focus from it.
+watch(
+  () => consumed.value !== actionId.value && foreground.value?.kind === "open-url",
+  async (shown) => {
+    const owed = urlButtonOwed;
+    if (!shown || owed === null) return;
+    urlButtonOwed = null;
+    await nextTick();
+    if (owed() && !dialog.value)
+      root.value?.querySelector<HTMLElement>("[data-open-url]")?.focus({ preventScroll: true });
+  },
+);
+
 /** The last answer given with one of the question's controls by key, and that control's place among them. */
 let pressed: { readonly record: PendingAnswer | null; readonly control: number } | null = null;
 /**
@@ -631,6 +685,11 @@ async function focusShownAgain(record: PendingAnswer) {
   const control = pressed?.record === record ? questionButtons()[pressed.control] : undefined;
   if (control) control.focus({ preventScroll: true });
   else if (defaultFocus()) focusByDefault();
+}
+/** The link's button: the player's own open, after which no focus the Playroom's attempt owed is given back. */
+function openFromButton() {
+  urlButtonOwed = null;
+  fromControls(() => submission.openUrl(openRequestedUrl, false));
 }
 watch(submission.pending, (record) => record && standingButton.answering(), { flush: "sync" });
 // The focus watch of the next action reads the flags first; a settled answer clears them after it.
@@ -1012,6 +1071,7 @@ function escape() {
                 :image="imageControls"
                 @activate="(optionId) => fromControls(() => press(optionId))"
                 @skip="fromControls(() => submission.skipImage())"
+                @open="openFromButton"
                 @image="imageControl"
               />
             </fieldset>
@@ -1092,7 +1152,8 @@ function escape() {
             (locking && !lockField) ||
             fieldForeground?.kind === 'popup' ||
             fieldForeground?.kind === 'export-text' ||
-            fieldForeground?.kind === 'import-text'
+            fieldForeground?.kind === 'import-text' ||
+            fieldForeground?.kind === 'open-url'
           "
           :pacing="!fieldForeground && !!pacing"
           :preselected="preselected !== undefined"
@@ -1109,7 +1170,8 @@ function escape() {
               : locking ||
                   fieldForeground?.kind === 'popup' ||
                   fieldForeground?.kind === 'export-text' ||
-                  fieldForeground?.kind === 'import-text'
+                  fieldForeground?.kind === 'import-text' ||
+                  fieldForeground?.kind === 'open-url'
                 ? ''
                 : fieldEditor
                   ? fieldEditor.hint

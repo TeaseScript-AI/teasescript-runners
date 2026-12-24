@@ -240,6 +240,7 @@ export function nestedStatements(statement: Statement): readonly Statement[] {
     case "showCameraStatement":
     case "hideCameraStatement":
     case "showPopupStatement":
+    case "openUrlStatement":
     case "exportTextStatement":
     case "showPermanentButtonStatement":
     case "playMediaStatement":
@@ -301,6 +302,7 @@ export function statementExpressions(statement: Statement): readonly Expression[
     case "showImageStatement":
       return [statement.image];
     case "showPopupStatement":
+    case "openUrlStatement":
     case "exportTextStatement":
       return statement.arguments.map((argument) => argument.value);
     case "saveStatement":

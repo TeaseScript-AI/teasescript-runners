@@ -19,6 +19,7 @@ import {
   nextPlayerRuntimeEventMs,
   pendingPlayerRuntimeStorageWrite,
   playerRuntimeDeadlines,
+  playerRuntimeUrlRequest,
 } from "../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { MediaProgressReport } from "../../src/index.js";
@@ -354,6 +355,27 @@ let useDevelopmentTime: (
   initial: { autoSkip: boolean },
   log: (text: string) => void,
 ) => DevelopmentTimeHost;
+/** What `useAnswerSubmission` takes from its page (`RuntimeInteraction.vue`), as far as opening a link uses it. */
+interface SubmissionHost {
+  readonly composer: { eraseSecrets(): void };
+  readonly forms: { unacknowledged(): number; commitField(): void; stepField(): void };
+  session(): PlayerRuntimeSession | null;
+  stoppedSession(): null;
+  chat(): number;
+  epoch(): number;
+  inputEpoch(): number;
+  onEpoch(work: () => void): () => void;
+  terminal(): "freezing" | "stopped" | "lost" | null;
+  inputSection(): InputSections;
+  prepareInput(): true | Promise<boolean>;
+  publish(session: PlayerRuntimeSession): void;
+  unansweredMessage(): string;
+  submitLock(): void;
+}
+// The page's answer submission, in a scope the test ends, offering each link the session asks to open at once as the
+// link shows, as `RuntimeInteraction.vue` does; the browser blocks every tab. Gives how many tabs it tried to open.
+let offerLinks: (context: TestContext, player: SessionHost) => () => number;
+
 before(async () => {
   await loadHostFacade();
   await loadDebugStepsPage();
@@ -363,12 +385,56 @@ before(async () => {
   const time: Record<string, unknown> = await loadPlayerModule(
     "player/vue/src/debug/useDevelopmentTime.ts",
   );
+  const answers: Record<string, unknown> = await loadPlayerModule(
+    "player/vue/src/interaction/useAnswerSubmission.ts",
+  );
   assert.equal(typeof session.usePlayerSession, "function");
   assert.equal(typeof time.useDevelopmentTime, "function");
+  assert.equal(typeof answers.useAnswerSubmission, "function");
   // EVIDENCE: validation: Vite loaded the real source modules and the exports are callable; this is their host API.
   usePlayerSession = session.usePlayerSession as typeof usePlayerSession;
   // EVIDENCE: validation: as above.
   useDevelopmentTime = time.useDevelopmentTime as typeof useDevelopmentTime;
+  // EVIDENCE: validation: as above; a link's opening reads no form of its host, of its composer only `eraseSecrets`.
+  const useAnswerSubmission = answers.useAnswerSubmission as (host: SubmissionHost) => {
+    openUrl(open: (session: PlayerRuntimeSession) => boolean, auto: boolean): void;
+  };
+  offerLinks = (context, player) => {
+    let tabs = 0;
+    const scope = effectScope();
+    context.after(() => scope.stop());
+    scope.run(() => {
+      const submission = useAnswerSubmission({
+        composer: { eraseSecrets: () => {} },
+        forms: { unacknowledged: () => 0, commitField: () => {}, stepField: () => {} },
+        session: () => player.session.value,
+        stoppedSession: () => null,
+        chat: () => player.chat.value,
+        epoch: () => player.epoch(),
+        inputEpoch: () => player.inputEpoch(),
+        onEpoch: (work) => player.onEpoch(work),
+        terminal: () => player.terminal.value,
+        inputSection: () => player.inputSection,
+        prepareInput: () => player.prepareInput(),
+        publish: (session) => player.update(session),
+        unansweredMessage: () => "",
+        submitLock: () => {},
+      });
+      watch(
+        () => {
+          const shown = player.session.value;
+          return shown === null ? undefined : playerRuntimeUrlRequest(shown)?.actionId;
+        },
+        () =>
+          submission.openUrl(() => {
+            tabs += 1;
+            return false;
+          }, true),
+        { immediate: true },
+      );
+    });
+    return () => tabs;
+  };
 });
 
 // The browser surface the session host uses without a camera.
@@ -832,6 +898,69 @@ test("a jump whose connection is lost while it steps ends with what it reached",
   lose();
   deliver();
   await jumped;
+});
+
+test("a jump ends at a link the Playroom opens by itself until its attempt ran, which it shows, before what follows it (#6600)", async (context) => {
+  const real = performance.now.bind(performance);
+  let lateMs = 0;
+  context.mock.method(performance, "now", () => real() + lateMs);
+  // Also where a save's answer, in a later batch, is what first shows the link, and where the jump's own opening
+  // observation is what first asks for it: 1.5 s pass, unobserved, before the press.
+  for (const [late, before] of [
+    [0, ""],
+    [0, 'save 1 as "before"\n'],
+    [1_500, ""],
+  ] as const) {
+    const { player, time, logged } = await mount(
+      context,
+      `timer async 2 s { say "two", instant }\ntimer async 5 s { say "due", instant }\nwait 1 s\n${before}openUrl("https://example.com")\nsay "tab", instant\nwait 100 s\nexit`,
+      { autoSkip: false },
+      storageOf(),
+      { delayMs: 2 },
+    );
+    // The Playroom accepts the link as it shows, and its attempt waits a frame, which the jump does not pass.
+    offerLinks(context, player);
+    lateMs += late;
+    await time.advanceBy(10_000);
+    const shown = player.session.value!;
+    assert.equal(
+      playerRuntimeUrlRequest(shown)?.atOnce,
+      true,
+      `the link's request shows: ${before}`,
+    );
+    assert.deepEqual(
+      [said(shown), shown.state.observedSessionTimeMs < 2_000, logged.length <= 1],
+      [[], true, true],
+    );
+  }
+  // A link the Playroom tried, which shows again after a block, never ends a jump; one it never tried does. It tries
+  // each link once, in the task the link shows in, so a block 10 ms on comes after its tab (#6970).
+  for (const [tried, blockMs, tabs] of [
+    [true, 1_000, 1],
+    [true, 10, 1],
+    [false, 1_000, 0],
+  ] as const) {
+    const { player, time } = await mount(
+      context,
+      `timer async 3 s { say "three", instant }\ntimer async 6 s { say "six", instant }\ntimer async ${blockMs} ms { wait 1 s }\nopenUrl("https://example.com")\nsay "tab", instant\nwait 180 s\nexit`,
+      { autoSkip: false },
+      undefined,
+      { delayMs: 15 },
+    );
+    const opened = tried ? offerLinks(context, player) : () => 0;
+    if (tried) await new Promise((resolve) => setTimeout(resolve, 400));
+    // The block holds the foreground when the jump is pressed: 1.5 s on for the block at 1 s.
+    if (blockMs === 1_000) lateMs += 1_500;
+    await player.observe();
+    const fromMs = player.session.value!.state.observedSessionTimeMs;
+    await time.advanceBy(10_000);
+    const shown = player.session.value!;
+    assert.deepEqual(
+      [said(shown), shown.state.observedSessionTimeMs >= fromMs + 10_000, opened()],
+      tried ? [["three", "six"], true, tabs] : [[], false, tabs],
+      `tried: ${tried}, the block at ${blockMs} ms`,
+    );
+  }
 });
 
 test("the creator's answer to a lock dialog that shows while a jump steps ends the jump", async (context) => {

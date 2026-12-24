@@ -24,6 +24,7 @@ import { MESSAGE_PRESENTATION_OPTIONS } from "../../src/message-presentation.js"
 import { askOptionNames, requiredAskOptionNames } from "../../src/ask-options.js";
 import {
   EXPORT_TEXT_OPTIONS,
+  OPEN_URL_OPTIONS,
   PERMANENT_BUTTON_OPTIONS,
   SHOW_BUTTON_OPTIONS,
   SHOW_POPUP_OPTIONS,
@@ -124,6 +125,10 @@ test("completion offers every command where it starts a statement, and where it 
  */
 const COMMAND_OPTIONS: Readonly<Record<string, readonly [readonly string[], string]>> = {
   showPopup: [SHOW_POPUP_OPTIONS, 'showPopup("Done", buttonText: "Continue")'],
+  openUrl: [
+    OPEN_URL_OPTIONS,
+    'openUrl("https://example.com", buttonText: "Open", alwaysButton: true)',
+  ],
   exportText: [
     EXPORT_TEXT_OPTIONS,
     'exportText("Report", title: "Report", fileName: "report.txt")',

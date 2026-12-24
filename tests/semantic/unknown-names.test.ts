@@ -214,8 +214,8 @@ const FIRST_ERRORS: readonly (readonly [name: string, script: string, says: stri
   ],
   [
     "a command that gives no value",
-    'let page = exportTxt("report")\nexit',
-    "TSV018 Unknown function 'exportTxt'. Did you mean the command 'exportText'? It gives no value, so it stands on a line of its own.",
+    'let page = openUrll("https://example.com")\nexit',
+    "TSV018 Unknown function 'openUrll'. Did you mean the command 'openUrl'? It gives no value, so it stands on a line of its own.",
   ],
   [
     "the player profile",
@@ -228,90 +228,6 @@ for (const [name, script, says] of FIRST_ERRORS)
   test(`the first error of ${name}`, () => {
     assert.equal(diagnosticsOf(script)[0], says);
   });
-
-const GONE =
-  "TSV018 TeaseScript writes a website as a link in a message instead of 'openUrl'. Write ";
-
-const VALUE =
-  " with your own address. A value goes in the address as '${name}'. In that value, percent-encode what a link " +
-  "cannot hold, for example a '(' or ')' without its pair as '%28' or '%29'.";
-
-/** An `openUrl` call, the link its one error says to write instead (ADR 0034), and the address that link opens. */
-const LINKS: readonly (readonly [call: string, link: string, target: string])[] = [
-  ['openUrl("https://a.example/b?c=d")', "https://a.example/b?c=d", "https://a.example/b?c=d"],
-  // The options of the form that is gone are no error of their own.
-  [
-    'openUrl("https://a.example/", buttonText: "Go", alwaysButton: true)',
-    "https://a.example/",
-    "https://a.example/",
-  ],
-  ['let shown = openUrl("https://a.example")', "https://a.example", "https://a.example/"],
-  // An address that the link's own `(…)` cannot hold as it is written, or that markup reads otherwise.
-  ['openUrl("https://a.example/b)")', "https://a.example/b%29", "https://a.example/b%29"],
-  ['openUrl("https://a.example/a (b)")', "https://a.example/a (b)", "https://a.example/a%20(b)"],
-  ['openUrl("https://a.example/b\\\\)")', "https://a.example/b/%29", "https://a.example/b/%29"],
-  // A block string and a join, each in one line.
-  ['openUrl("""\nhttps://a.example/c\n""")', "https://a.example/c", "https://a.example/c"],
-  [
-    'openUrl("https://a.example/a/path/longer/than/a/message/shows/of/a/value/" + "d")',
-    "https://a.example/a/path/longer/than/a/message/shows/of/a/value/d",
-    "https://a.example/a/path/longer/than/a/message/shows/of/a/value/d",
-  ],
-  // No address of a website: an example.
-  ['openUrl("a.example")', "https://example.com", "https://example.com/"],
-  ['openUrl("https://a b.example/")', "https://example.com", "https://example.com/"],
-  ["openUrl(42)", "https://example.com", "https://example.com/"],
-  ["openUrl()", "https://example.com", "https://example.com/"],
-];
-
-test("openUrl gets one error with the link to write, which the message then shows", () => {
-  const linkTo = (address: string) => `say "[Open link](${address})"`;
-  for (const [call, address] of LINKS)
-    assert.deepEqual(diagnosticsOf(`${call}\nexit`), [`${GONE}'${linkTo(address)}'.`], call);
-  // An address with a value in it: an example, and words.
-  for (const address of [
-    "name",
-    "[name][0]",
-    '"https://a.example/${name}"',
-    '"https://a.example/" + name',
-    '"https://a.example/" + (name otherwise "index")',
-  ])
-    assert.deepEqual(
-      diagnosticsOf(`let name = "x"\nopenUrl(${address})\nexit`),
-      [`${GONE}'${linkTo("https://example.com")}'${VALUE}`],
-      address,
-    );
-  for (const [address, target] of new Map(LINKS.map(([, address, target]) => [address, target]))) {
-    const { events } = playValid(filesOf(`${linkTo(address)}\nexit`));
-    const said = events.flatMap((event) => (event.kind === "say" ? [event.content] : []));
-    const span = { kind: "link", target, start: 0, end: 9, depth: 0 };
-    const line = { text: "Open link", spans: [span], ending: "" };
-    const blocks = [{ kind: "paragraph", lines: [line] }];
-    assert.deepEqual(said, [{ kind: "messageMarkup", blocks, visibleText: "Open link" }], address);
-  }
-});
-
-test("a script that declares a function openUrl calls it", () => {
-  for (const kind of ["", "global "])
-    assert.deepEqual(
-      playValid(
-        filesOf(
-          `${kind}function openUrl(url) {\n  say url\n}\nopenUrl("https://a.example/")\nexit`,
-        ),
-      ).said,
-      ["https://a.example/"],
-    );
-  assert.match(
-    diagnosticsOf(
-      'openUrl("a")\nexit\n-- room.tease\nfunction openUrl(url) {\n  say url\n}\nend',
-    )[0]!,
-    /^TSV018 Unknown function 'openUrl'\. 'room\.tease' has a function 'openUrl' of its own/u,
-  );
-  assert.match(
-    diagnosticsOf('function openURL(url) {\n  say url\n}\nopenUrl("https://a.example/")\nexit')[0]!,
-    /'say "\[Open link\]\(https:\/\/a\.example\/\)"'\. Did you mean the function 'openURL'\?$/u,
-  );
-});
 
 test("a method of a timer spelt right is no slip for a function of the host", () => {
   const source = 'let clock = timer async 1 s { say "a" }\nstop(clock)\nstpe(3)\nexit';

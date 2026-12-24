@@ -171,6 +171,13 @@ function playerInteractionForeground(action: PlayerInteraction): PlayerForegroun
         message: action.ui.message,
         buttonText: action.ui.buttonText,
       });
+    case "url":
+      return Object.freeze({
+        kind: "open-url",
+        accessibleName,
+        url: action.ui.url,
+        buttonText: action.ui.buttonText,
+      });
     case "export":
       return Object.freeze({
         kind: "export-text",
@@ -466,6 +473,32 @@ export function playerRuntimeInteractionActionIds(state: PlayerCriticalState): r
   return [state.foregroundAction, state.suspendedAction].flatMap((action) =>
     action?.kind === "interaction" ? [action.actionId] : [],
   );
+}
+
+/**
+ * The `openUrl` the Playroom can settle now, or `null`: the presented request, while nothing else can run and scene time
+ * has caught up, so that settling it cannot be refused once the tab is open. `atOnce` says whether the Playroom may open
+ * it without the click on its button: this session's own run requested it, written without `alwaysButton: true`. A
+ * request that a restore, a rewind, or a reload brought back is not live, and the Playroom never opens it by itself.
+ */
+export function playerRuntimeUrlRequest(
+  session: PlayerSessionView,
+): { readonly actionId: number; readonly url: string; readonly atOnce: boolean } | null {
+  const { state } = session;
+  const action = activeInteraction(state);
+  if (
+    action?.ui.kind !== "url" ||
+    state.status !== "waiting" ||
+    state.runnable ||
+    state.randomDraw !== null ||
+    state.currentSessionTimeMs < state.observedSessionTimeMs
+  )
+    return null;
+  return Object.freeze({
+    actionId: action.actionId,
+    url: action.ui.url,
+    atOnce: !action.ui.alwaysButton && action.requestEventSequence >= session.liveEventSequence,
+  });
 }
 
 /**
@@ -1100,6 +1133,7 @@ export type PlayerDebugWaitKind =
   | "input"
   | "image"
   | "popup"
+  | "url"
   | "export"
   | "import"
   | "pacing"
@@ -1189,6 +1223,7 @@ function debugWaitKind(
         action.interactionKind === "choice" ||
         action.interactionKind === "image" ||
         action.interactionKind === "popup" ||
+        action.interactionKind === "url" ||
         action.interactionKind === "export" ||
         action.interactionKind === "import"
         ? action.interactionKind

@@ -1,15 +1,17 @@
 /*
  * The Playroom's keyboard as the owner decided it (#3564): the conversation scrolls by key without having focus, Space
  * on it never scrolls and does what it does in the empty composer, a held key presses no new button, and Return to
- * latest gives focus back to the composer; the composer has default focus after a key, never after a touch, and after a
- * mouse only with a desktop's pointers (#6793). A link in the conversation keeps focus while messages arrive past it,
- * and Tab goes on from it (#6920); its whole address shows and can be read to its end (#8610). The composer takes the
- * focus that goes with its control, and no other (#8598).
+ * latest gives focus back to the composer; a link's button whose tab the browser blocked has the default focus; the
+ * composer has default focus after a key, never after a touch, and after a mouse only with a desktop's pointers (#6793).
+ * A link in the conversation keeps focus while messages arrive past it, and Tab goes on from it (#6920); its whole
+ * address shows and can be read to its end (#8610). The composer takes the focus that goes with its control, and no
+ * other (#8598).
  * Each compared state is read in the page, in one evaluate, once the view settled; the waits between the moves read a
  * predicate there.
  */
 import { POINTERS, withMachine } from "../machine.mjs";
 import {
+  addInitScript,
   clickLabelled,
   delay,
   evaluate,
@@ -21,6 +23,7 @@ import {
   physicalClickOn,
   pressEnter,
   pressSpace,
+  removeInitScript,
   setViewport,
   touchTapOn,
   typeInto,
@@ -236,6 +239,56 @@ async function buttonKeys(cdp, origin) {
     8_000,
     "Keyboard: Space on the conversation did not press the preselected Done",
   );
+}
+
+/**
+ * `composer-states`' automatic link after a choice clicked by mouse, its tab blocked (`window.open` gives `null`): the
+ * link's button the Playroom's own attempt hid shows again with the default focus.
+ */
+async function blockedLinkFocus(cdp, origin) {
+  const blocked = await addInitScript(
+    cdp,
+    "window.__opens = 0; window.open = () => { window.__opens += 1; return null; };",
+  );
+  try {
+    await navigate(cdp, `${origin}/player/?package=composer-states`);
+    await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
+    await physicalClick(cdp, "[data-session-activation] button");
+    await waitFor(
+      cdp,
+      `[...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes('Your word?'))`,
+      10_000,
+      "Keyboard: composer-states asked no word",
+    );
+    await delay(500);
+    await typeInto(cdp, "[data-composer-input]", "x");
+    await pressEnter(cdp);
+    await waitFor(
+      cdp,
+      `[...document.querySelectorAll('[data-foreground-controls] button')].some((button) => button.textContent.trim() === 'Link')`,
+      8_000,
+      "Keyboard: composer-states showed no Link",
+    );
+    await clickLabelled(cdp, "Link", "[data-foreground-controls] button");
+    await waitFor(
+      cdp,
+      `window.__opens === 1 && !!document.querySelector('[data-open-url]')`,
+      8_000,
+      "Keyboard: no link button after one blocked attempt",
+    );
+    await delay(300);
+    const state = await evaluate(
+      cdp,
+      "return { focused: !!document.activeElement?.matches('[data-open-url]'), visibility: document.visibilityState };",
+    );
+    expect(
+      state.focused && state.visibility === "visible",
+      "a link's button shown after its blocked tab has the default focus",
+      state,
+    );
+  } finally {
+    await removeInitScript(cdp, blocked);
+  }
 }
 
 // The first mounted link holds focus while messages arrive and the rows that follow the end move past its row: it stays
@@ -517,6 +570,7 @@ export async function keyboardScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
   await scrollKeys(cdp, origin);
   await buttonKeys(cdp, origin);
+  await blockedLinkFocus(cdp, origin);
   await focusedRowKept(cdp, origin);
   await linkAddresses(cdp, origin);
 }

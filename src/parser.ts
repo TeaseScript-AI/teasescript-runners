@@ -79,6 +79,7 @@ import { parseAskImageForm, parseInteractionExpression } from "./parser/asks.js"
 import {
   parseExportTextStatement,
   parseImportTextExpression,
+  parseOpenUrlStatement,
   parseShowButtonParts,
   parseShowButtonStatement,
   parseShowPermanentButtonParts,
@@ -766,6 +767,8 @@ export class Parser {
         return parseHideCameraStatement(this);
       case "showPopup":
         return yield* parseChild(parseShowPopupStatement(this));
+      case "openUrl":
+        return yield* parseChild(parseOpenUrlStatement(this));
       case "exportText":
         return yield* parseChild(parseExportTextStatement(this));
       case "stopAudio":

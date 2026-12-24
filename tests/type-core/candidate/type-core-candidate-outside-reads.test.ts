@@ -26,13 +26,13 @@ type Answer =
 type Run = readonly [hostText: string, failure: string | null, says: readonly string[]];
 
 const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, run?: Run]>> = {
-  "a parse at exportText": [
-    "exportText(fromJson(hostText, default: null))",
+  "a parse at openUrl": [
+    "openUrl(fromJson(hostText, default: null))",
     { warns: ["TSV078 fromJson(hostText, default: null)"] },
     ["x", "TSR050", []],
   ],
-  "a load under a computed key at exportText": [
-    "exportText(load(hostText, default: null))",
+  "a load under a computed key at openUrl": [
+    "openUrl(load(hostText, default: null))",
     { warns: ["TSV078 load(hostText, default: null)"] },
   ],
   // (the store's check as an operation over a host value gets it; its other TSV043 says the default's `null`)
@@ -46,32 +46,32 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
     { warnings: ["TSV043", "TSV043"], checks: ["typeCheck number 'x'"] },
     ["k", "TSR027", []],
   ],
-  "a parse beside a read default at exportText": [
-    "let d = hostValue\nexportText(fromJson(hostText, default: d))",
+  "a parse beside a read default at openUrl": [
+    "let d = hostValue\nopenUrl(fromJson(hostText, default: d))",
     { warns: ["TSV078 fromJson(hostText, default: d)"] },
   ],
-  "a load beside a text default at exportText": [
-    'exportText(load(hostText, default: "a"))',
-    { warns: ['TSV078 load(hostText, default: "a")'] },
+  "a load beside a text default at openUrl": [
+    'openUrl(load(hostText, default: "https://a.example"))',
+    { warns: ['TSV078 load(hostText, default: "https://a.example")'] },
     ["k", null, []],
   ],
   // (#6791's members, each standing directly where its `let` twin plans)
-  "an otherwise of two outside values at exportText": [
-    "exportText(hostValue otherwise hostText)",
+  "an otherwise of two outside values at openUrl": [
+    "openUrl(hostValue otherwise hostText)",
     { warns: ["TSV078 hostValue otherwise hostText"] },
-    ["x", null, []],
+    ["x", "TSR050", []],
   ],
   // (the member read's own warnings stand: at the read, and two at its index)
-  "a get beside a default at exportText": [
-    "exportText(hostValue.get(0, default: null))",
+  "a get beside a default at openUrl": [
+    "openUrl(hostValue.get(0, default: null))",
     { warns: ["TSV043 hostValue.get(0, default: null)", "TSV043 0", "TSV043 0"] },
   ],
-  "a call of the script's function at exportText": [
-    "function zqF {\n  return hostValue\n}\nexportText(zqF())",
+  "a call of the script's function at openUrl": [
+    "function zqF {\n  return hostValue\n}\nopenUrl(zqF())",
     { warns: ["TSV078 zqF()"] },
   ],
-  "an element of a literal at exportText": [
-    "exportText([hostValue][0])",
+  "an element of a literal at openUrl": [
+    "openUrl([hostValue][0])",
     { warns: ["TSV078 [hostValue][0]"] },
   ],
 };
@@ -136,11 +136,11 @@ test("a read of outside data itself at an operand gets the route's answer in fou
   assert.deepEqual(failing, []);
 });
 
-test("a host function's result at exportText plans in four modes (#6791)", () => {
+test("a host function's result at openUrl plans in four modes (#6791)", () => {
   for (const mode of HELD_MODES) {
     const { plan, diagnostics } = mode.run(() =>
       compileProjectWithBackend(
-        main("exportText(hostFn(hostValue))"),
+        main("openUrl(hostFn(hostValue))"),
         { globals: GLOBALS, builtins: ["hostFn"] },
         CORE_BACKEND,
       ),

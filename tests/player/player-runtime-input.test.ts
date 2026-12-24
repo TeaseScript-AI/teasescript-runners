@@ -53,9 +53,9 @@ function endCapture() {
 
 /*
  * The Playroom's input through the production intents and the input chain. A session that loses the UI while its
- * observation is in transit posts nothing; after the post it shows nothing more of the answer, but a stop shows an
- * answer already dispatched. Input ops read no basis, though the stop fence still refuses them. A storage write is
- * stored and acknowledged once, even if shown pending again; a Debug edit is stored once.
+ * observation is in transit opens no tab and posts nothing; after the post it shows nothing more of the answer, but a
+ * stop shows an answer already dispatched. Input ops read no basis, though the stop fence still refuses them. A storage
+ * write is stored and acknowledged once, even if shown pending again; a Debug edit is stored once.
  */
 
 interface InputHost {
@@ -273,6 +273,7 @@ const CONTROLS = [
   'exportText("Plain")',
   'let imported = importText(title: "Notes")',
   'let dropped = importText(title: "More")',
+  'openUrl("https://example.com")',
   'say "end", instant',
   "exit",
 ].join("\n");
@@ -305,6 +306,7 @@ test("every control answers with its op and how the player answered", async (con
     ["export", input.intents.exportClose("button")],
     ["import", input.intents.importText("notes", "button")],
     ["cancel import", input.intents.importCancel("button")],
+    ["url", input.intents.url(() => true, "button")],
   ] as const)
     assert.equal((await answer(host, intent)).kind, "answered", name);
   assert.deepEqual(
@@ -324,6 +326,7 @@ test("every control answers with its op and how the player answered", async (con
       ["closeExport", "button"],
       ["importText", "button"],
       ["cancelImport", "button"],
+      ["openUrl", "button"],
     ],
   );
   // Each answer carries its observation, one message (#6970); the draft, under a row that observes nothing, none.
@@ -505,6 +508,29 @@ for (const interference of ["a replacement", "an unmount"] as const)
     if (interference === "an unmount") assert.equal(host.session.value, atStart);
     else assert.deepEqual(said(host), ["replacement"]);
   });
+
+test("a blocked tab posts no answer, so its button stays; a tab opens before its answer is posted, which carries the observation", async (context) => {
+  const { host, posted } = await mount(context);
+  await start(host, 'openUrl("https://example.com")\nsay "after", instant\nexit');
+  const blocked = await answer(
+    host,
+    input.intents.url(() => false, "button"),
+  );
+  assert.equal(blocked.kind, "unanswered");
+  assert.equal(posted.ops().includes("openUrl"), false);
+  assert.equal(playerRuntimeForeground(host.session.value!)?.kind, "open-url");
+  const order: string[] = [];
+  const opened = await answer(
+    host,
+    input.intents.url(() => {
+      order.push(`effect after ${posted.replied.join(",")}; posted ${posted.ops().join(",")}`);
+      return true;
+    }, "button"),
+  );
+  assert.equal(opened.kind, "answered");
+  assert.deepEqual(order, ["effect after ; posted "]);
+  assert.deepEqual(posted.ops(), ["openUrl"]);
+});
 
 for (const target of ["an answer", "the pacing skip"] as const)
   test(`${target} is not refused when the session changed while its requests waited in the host`, async (context) => {
