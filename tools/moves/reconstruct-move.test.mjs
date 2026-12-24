@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { format } from "node:util";
 import { isolateGit } from "../fixture-git.mjs";
 import { main, reconstruct } from "./reconstruct-move.mjs";
 
@@ -105,6 +106,22 @@ function repository(
     writeFileSync(join(fixture, file), text);
   }
   const run = (...extra) => {
+    const [out, err] = [[], []];
+    const { error } = console;
+    console.error = (...given) => void err.push(`${format(...given)}\n`);
+    try {
+      const status = main(
+        [base, "src/big.ts", ...Object.keys(files), ...extra],
+        fixture,
+        (line) => void out.push(`${line}\n`),
+      );
+      return { status, out: out.join(""), err: err.join("") };
+    } finally {
+      console.error = error;
+    }
+  };
+  /** The same as a command of its own. */
+  const command = (...extra) => {
     const result = spawnSync(
       process.execPath,
       [TOOL, base, "src/big.ts", ...Object.keys(files), ...extra],
@@ -112,7 +129,7 @@ function repository(
     );
     return { status: result.status, out: result.stdout, err: result.stderr };
   };
-  return { base, run, fixture };
+  return { base, run, command, fixture };
 }
 
 /** `text` with its line `at` (1-based) replaced by `lines`. */
@@ -123,7 +140,7 @@ const replaced = (text, at, ...lines) => {
 };
 
 test("a split that keeps the old file is proven: every line once, `export` added and a rewrap listed", (t) => {
-  const { status, out } = repository(t).run();
+  const { status, out } = repository(t).command();
   assert.equal(status, 0, out);
   assert.match(
     out,
@@ -355,7 +372,8 @@ const TEMPLATE_SPLIT = `${wrapped("`a b`")}\n\nconst second = first.value;\n`;
 test("a range --edit declares a rewrap whose line count changes: one unit, both sides printed whole (#2547)", (t) => {
   const r = repository(t, { "src/big.ts": TEMPLATE_SPLIT }, TEMPLATE);
   assert.equal(r.run().status, 1);
-  const declared = r.run("--edit", "src/big.ts:1-5=src/big.ts:1-1");
+  // (as a command: an option and its value reach the check as given)
+  const declared = r.command("--edit", "src/big.ts:1-5=src/big.ts:1-1");
   assert.equal(declared.status, 0, declared.out);
   assert.match(
     declared.out,
@@ -565,7 +583,7 @@ test("a line OLD holds that another line took is reported with the lines that to
   const repeated = repository(t, {
     "src/big.ts": KEPT,
     "src/part.ts": `${PART}\nconst LAST = 3;\n`,
-  }).run();
+  }).command();
   assert.equal(repeated.status, 1, repeated.out);
   assert.match(
     repeated.out,

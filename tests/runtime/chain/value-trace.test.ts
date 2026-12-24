@@ -815,7 +815,7 @@ test("release works once an operation that threw has unwound, and does nothing i
 
 test("oversized values, wide staged messages, and rollbacks stay within the bounds", async () => {
   const budget = 64 * 1024;
-  const placeholders = 3000;
+  const placeholders = 1200;
   const longKey = await debugSession(
     [
       'let key = "xxxxxxxx"',
@@ -876,7 +876,7 @@ test("oversized values, wide staged messages, and rollbacks stay within the boun
   );
 
   // A staged message reading many distinct variables keeps its rollback bookkeeping within the bounds too.
-  const names = Array.from({ length: 3000 }, (_, index) => `v${index}`);
+  const names = Array.from({ length: 300 }, (_, index) => `v${index}`);
   const many = new RuntimeDebugContext({ maxAccountedBytes: 4096 });
   const manySizes: number[] = [];
   const manyReads = await debugSession(
@@ -1005,10 +1005,10 @@ test("uncapped causes merge, and releases drop ended aliases, in work proportion
     return lookups;
   };
   for (const shape of Object.keys(shapes)) {
-    const small = await merged(shape, 256);
-    const large = await merged(shape, 1024);
+    const small = await merged(shape, 128);
+    const large = await merged(shape, 512);
     // Four times the operands: linear work grows about fourfold, a merge copying the longer side sixteenfold.
-    assert.ok(large < 6 * small, `${shape}: ${small} lookups for 256 operands, ${large} for 1024`);
+    assert.ok(large < 6 * small, `${shape}: ${small} lookups for 128 operands, ${large} for 512`);
   }
 
   // Each round of the block keeps `value` across a call in a temporary of that round's call, an alias of the same

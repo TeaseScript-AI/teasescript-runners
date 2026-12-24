@@ -190,7 +190,6 @@ export function perCallStores(
           case "relayed":
           case "fact":
           case "binding":
-          case "many":
             // (a chain the relation does not follow gives no error: its store gets the check its old value chooses,
             // where it is of that form, else the base's answer stands for it, unchanged)
             followed = false;
@@ -213,7 +212,7 @@ export function perCallStores(
         // (V30 §12: a place that starts as `null` takes its first non-null value's type, a stored `null` makes it
         // optional, and an untyped place widens to a `number`; a part of a value that is no list is another rule's)
         if (place === null || fitsKind(work, stored, place)) continue;
-        for (const call of each(work, STEPS, arrived.calls())) {
+        for (const call of each(work, STEPS, arrived.calls)) {
           const key = `${call.call.site.file}:${call.call.site.start}:${store.statement.span.start.offset}`;
           if (said.has(key)) continue;
           said.add(key);

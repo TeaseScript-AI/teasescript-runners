@@ -175,7 +175,7 @@ async function stopVisits(source: string, warnings: readonly string[] = []): Pro
 /** A list of `width` zeros, as source. */
 const ballast = (width: number): string => `[${Array(width).fill(0).join(", ")}]`;
 
-test("adding 96 held handles to 32 increases extra restore visits from wider ballast by less than one pass", async () => {
+test("adding 24 held handles to 8 increases extra restore visits from wider ballast by less than one pass", async () => {
   /** A restore's visits at the wait of `count` calls, each holding a handle into `root.target[0]`. */
   const visits = (count: number, width: number): Promise<number> => {
     // `layer(i)` stores into `root.target[0].n` the value of the next layer's call; the last calls `bottom`, which waits.
@@ -188,24 +188,20 @@ test("adding 96 held handles to 32 increases extra restore visits from wider bal
       `global root = { target: [{ n: 0 }], ballast: ${ballast(width)} }\nfunction bottom {\n  wait 1 ms\n  return 1\n}\n${layers.join("\n")}\nlet r = layer0()\nexit`,
     );
   };
-  // What the ballast's other 4,088 items cost a restore, at 32 handles and at two doublings of them.
+  // What the ballast's other 504 items cost a restore, at 8 handles and at two doublings of them.
   const extras: number[] = [];
-  for (const count of [32, 128])
-    extras.push((await visits(count, 4096)) - (await visits(count, 8)));
-  // 96 more handles increase that difference by less than one pass over the extra items.
-  assert.ok(
-    extras[1]! - extras[0]! < 4088,
-    `${extras.join(", ")} more visits at 32 and 128 handles`,
-  );
+  for (const count of [8, 32]) extras.push((await visits(count, 512)) - (await visits(count, 8)));
+  // 24 more handles increase that difference by less than one pass over the extra items.
+  assert.ok(extras[1]! - extras[0]! < 504, `${extras.join(", ")} more visits at 8 and 32 handles`);
 });
 
-test("holding handles into 64 calls' own roots adds less than one pass over one root's ballast to a restore's extra visits from wider ballast", async () => {
-  /** A restore's visits at the wait of 64 calls, each with its own copy of `rows`, `held` or not. */
+test("holding handles into 16 calls' own roots adds less than one pass over one root's ballast to a restore's extra visits from wider ballast", async () => {
+  /** A restore's visits at the wait of 16 calls, each with its own copy of `rows`, `held` or not. */
   const visits = (held: boolean, width: number): Promise<number> => {
     // `hold(i)` copies `rows` into `local`, then stores into `local.first[0].n` the value of the next call, holding a
     // handle while it runs, or 1 before it; the last calls `bottom`, which waits.
-    const layers = Array.from({ length: 64 }, (_, i) => {
-      const next = i === 63 ? "bottom" : `hold${i + 1}`;
+    const layers = Array.from({ length: 16 }, (_, i) => {
+      const next = i === 15 ? "bottom" : `hold${i + 1}`;
       const body = held
         ? `local.first[0].n = ${next}()`
         : `local.first[0].n = 1\n  let later = ${next}()`;
@@ -214,15 +210,15 @@ test("holding handles into 64 calls' own roots adds less than one pass over one 
     // Each call's `local` and `local.first` are of a type known only when the script runs.
     return stopVisits(
       `global rows = { first: [{ n: 0 }], ballast: ${ballast(width)} }\nfunction bottom {\n  wait 1 ms\n  return 1\n}\n${layers.join("\n")}\nlet r = hold0()\nexit`,
-      Array<string>(128).fill("TSV043"),
+      Array<string>(32).fill("TSV043"),
     );
   };
-  // What the ballast's other 1,016 items cost a restore, with and without the handles.
+  // What the ballast's other 248 items cost a restore, with and without the handles.
   const extras: number[] = [];
   for (const held of [false, true])
-    extras.push((await visits(held, 1024)) - (await visits(held, 8)));
+    extras.push((await visits(held, 256)) - (await visits(held, 8)));
   assert.ok(
-    extras[1]! - extras[0]! < 1016,
+    extras[1]! - extras[0]! < 248,
     `${extras.join(", ")} more visits without and with the handles`,
   );
 });

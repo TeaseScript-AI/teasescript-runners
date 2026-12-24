@@ -250,7 +250,18 @@ export const FORMS = {
     bound: { timeout: "count", memory: "count" },
     tests: list("name"),
     checks: optional("false"),
-    jobs: list({ id: "job", name: "job name", part: "part" }, 1),
+    twoTrees: optional("true"),
+    // (a manifest written before #7821 keeps no job's script and Node)
+    jobs: list(
+      {
+        id: "job",
+        name: "job name",
+        part: "part",
+        script: optional("text"),
+        node: optional("name"),
+      },
+      1,
+    ),
     inputs: { corpus: "path|null", packages: map("digest16", "package id") },
   },
   "job record": open({

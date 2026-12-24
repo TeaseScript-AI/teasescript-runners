@@ -38,9 +38,6 @@ runs, and checks stores, uses and operations against those answers. It is the co
   (ADR 0021 rule 6.2). Entry: `storageKeyIndex` (`storage/key-index.ts`), made once per program by the consumers' first
   stage; the check result reads it through `Answers.storageKeys` for the storage rules' errors
   (`check-result/storage.ts`). Open `storage/`.
-- **The moments**: what each expression holds where it stands, and what each place may ever hold, from one walk of the
-  program. Entry: `momentsOf` (`moments/moments.ts`). No part above asks it yet
-  ([ADR 0033](../../../docs/decisions/0033-one-place-knows-what-a-value-may-be.md)). Open `moments/`.
 
 ### Which query answers a question
 

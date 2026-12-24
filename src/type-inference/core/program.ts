@@ -78,11 +78,6 @@ export interface CoreAnalysisRequest extends TypeAnalysisRequest {
   /** Direct analyses start with environments, as the route does. */
   readonly callMode?: CallMode;
   readonly later?: LaterAnalysis;
-  /**
-   * One object for the attempts of a route that differ only in how they answer calls: what does not depend on that is
-   * worked out once for them (`momentsOf`).
-   */
-  readonly attempts?: object;
   /** A region shares the enclosing attempt's decision and reports to the same root. */
   readonly outsideParts?: AnalysisInput["outsideParts"];
   /** The root attempt hears of a new obligation even when the analysis ends before returning answers. */
@@ -343,8 +338,6 @@ export class CoreProgram implements AnalysisInput {
   readonly nesting: number;
   /** Whether calls are answered in their callee's environment (`invocations/environments.ts`). */
   readonly environments: boolean;
-  /** `CoreAnalysisRequest.attempts`. */
-  readonly attempts: object | undefined;
   /** A region's request (`CallMode` `regional`): the compiler's own program around a function, not the creator's. */
   readonly regional: boolean;
   readonly outsideParts: AnalysisInput["outsideParts"];
@@ -413,7 +406,6 @@ export class CoreProgram implements AnalysisInput {
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";
-    this.attempts = asked.attempts;
     this.work = ledgerFor(
       this.syntaxNodes,
       asked.options.typeAnalysisWorkLimit,

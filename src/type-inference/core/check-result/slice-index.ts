@@ -4,7 +4,6 @@ import type {
   LetStatement,
   AssignmentStatement,
   Expression,
-  ForStatement,
   Statement,
   ListLiteral,
   DictLiteral,
@@ -308,8 +307,6 @@ export class SliceIndex {
   readonly #registered = new Set<Statement>();
   /** The iterables of the `for` loops. */
   readonly #iterables = new Set<Expression>();
-  /** The `for` loops by the sites the analysis gives their variables: a value beside a key stands at its own name. */
-  readonly #loops = new Map<string, ForStatement>();
   /** The sites of the dict literals' keys and of a `remove`'s argument, inside any parentheses, where the key rule reports. */
   readonly #dictKeys = new Set<string>();
   /** The presentations of a `say`, an ask or an `askImage` call, whose option names are not written property names. */
@@ -675,8 +672,6 @@ export class SliceIndex {
         break;
       case "forStatement":
         this.#iterables.add(statement.iterable);
-        for (const { span } of [statement, statement.valueVariable ?? statement])
-          this.#loops.set(siteKey(this.fileOf(statement), span), statement);
         statements(statement.body.statements);
         pending.push({ expression: statement.iterable, store: null });
         break;
@@ -844,11 +839,6 @@ export class SliceIndex {
   /** Whether `expression` is a `for` loop's iterable. */
   public iterates(expression: Expression): boolean {
     return this.#iterables.has(expression);
-  }
-
-  /** The `for` loop whose variable stands at a site. */
-  public loopAt(site: SourceSite): ForStatement | undefined {
-    return this.#loops.get(`${site.file}:${site.start}:${site.end}`);
   }
 
   /** The `otherwise` whose fallback, or the call or load whose `default:`, `expression` is or holds in parentheses. */

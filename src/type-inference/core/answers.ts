@@ -6,8 +6,6 @@ import {
   type Reservations,
 } from "./admission/literals/reserve.js";
 import type { SliceIndex } from "./check-result/slice-index.js";
-import { judgedStores } from "./check-result/store-verdicts.js";
-import type { Judged } from "./moments/verdict.js";
 import { drive } from "./inherited/inherited.js";
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
@@ -704,8 +702,6 @@ export interface Answers {
   handleStore(node: FlowNode): HandleStoreSubject | null;
   /** The handle kind the store at a node reaches, where its receiver holds handles alone (`handleStoreOf`), else `null`. */
   handleKind(node: FlowNode): HandleKind | null;
-  /** The verdict on every store (`moments/verdict.ts`); what it calls wrong the answers leave out. */
-  judged(): readonly Judged[];
   /** Where the store at a node lands its value: `storedPlace`'s place at its definition's destination (`destinationOf`). */
   storedDestination(
     node: FlowNode,
@@ -763,8 +759,6 @@ export interface Answers {
   writtenUnionAt(node: FlowNode): readonly Item[] | null;
   /** The pass's indexed program: the per-call admission (`composeDirect`) reads its calls, places and records. */
   program(): CoreProgram;
-  /** The definitions of the pass, whose stores the verdict goes through (`moments/verdict.ts`). */
-  definitions(): DefinitionIndex;
   /** Whether a function's known returns must agree, whatever a call passes (`FunctionSummaries`). */
   returnsMustAgree(fn: FunctionId): boolean;
   /**
@@ -997,10 +991,7 @@ function analysedCore(
       // (the targets the pass's admission gives, and whether it confirms the table, asked before its walk: new targets
       // start the passes again; a table it does not confirm ends them)
       const asked: { next: StoreTargets | null; base: boolean } = { next: null, base: false };
-      const ownTargets = (
-        admission: Admission,
-        decide: (root: PlaceId, path: readonly string[]) => void,
-      ): boolean => {
+      const consumers = new Consumers(pass, rejected, cycling, last, (admission, decide) => {
         if (table !== null && !confirmed(table, admission, decide, program.work)) {
           asked.base = true;
           return false;
@@ -1011,14 +1002,7 @@ function analysedCore(
         if (used.has(targetsText(next))) return true;
         asked.next = next;
         return false;
-      };
-      const consumers = new Consumers(pass, rejected, cycling, last, ownTargets, (handles) =>
-        program.regional
-          ? []
-          : judgedStores(program, pass.definitions, handles, (fn) =>
-              pass.summaries.returnsMustAgree(fn),
-            ),
-      );
+      });
       analysed = { pass, consumers };
       consumers.check();
       if (asked.base) throw new SpeculativeRefusal(program.work.whole);
@@ -1775,14 +1759,6 @@ class CoreAnswers implements Answers {
 
   public handleKind(node: FlowNode): HandleKind | null {
     return this.#consumers.handleKinds.get(node) ?? null;
-  }
-
-  public judged(): readonly Judged[] {
-    return this.#consumers.judged;
-  }
-
-  public definitions(): DefinitionIndex {
-    return this.#pass.definitions;
   }
 
   public transferPlace(

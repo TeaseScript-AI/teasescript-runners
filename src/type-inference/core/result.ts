@@ -655,8 +655,6 @@ export interface HandleStoreSubject {
   readonly kind: HandleKind;
   readonly name: string;
   readonly receiver: string;
-  /** The kind that the property takes. */
-  readonly takes?: ItemTag;
 }
 
 /** The registry codes the core's diagnostics carry (D3: a rule's one code, with both severities where it warns). */

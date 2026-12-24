@@ -185,20 +185,7 @@ export interface CoreRuntimeChecks {
   readonly addChecks?: ReadonlyMap<CallExpression, AddCheckPlan>;
   /** The stores `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768). */
   readonly chosenChecks?: ReadonlyMap<AssignmentStatement, ChosenCheck>;
-  /** The stores into a variable whose first value decides, all of them, with the check they get (`FirstCheck`). */
-  readonly firstChecks?: ReadonlyMap<AssignmentStatement, FirstCheck>;
 }
-
-/**
- * A variable whose first value of a kind of its own decides in each call what it takes: the plan keeps that value in a
- * second variable of the function (`firstName`), and holds each later store to its kind.
- */
-export interface FirstCheck extends ChosenCheck {
-  readonly declaration: LetStatement | FunctionParameter;
-}
-
-/** The variable that keeps the first value of `name`. */
-export const firstName = (name: string): string => `${name}__first`;
 
 /**
  * The check of a store `old = fresh` that the parameter's value before it chooses (V30 §11; accepted record r4-540): the

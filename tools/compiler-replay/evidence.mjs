@@ -20,7 +20,11 @@
 // that job is not queued: the report judges the set and the packages alone and says that the checks were not asked
 // (#7843); it is refused with `--tests`, and where nothing else is asked. It writes what it
 // queued to `~/work/replay-evidence/<prefix>.json`, which the report reads: the trees, the packages' owed list
-// (`packagesOwed`) and each package's input digest (`inputOf`), the corpus, and every job by the id the queue gave it.
+// (`packagesOwed`) and each package's input digest (`inputOf`), the corpus, whether `--two-trees` was asked, and every job
+// by the id the queue gave it, with the script it was given, before the option that names an earlier run's record, and
+// its Node: a job stopped or lost before it ran out is submitted again by `sx-job again <id>`, and the report holds
+// that one to them. The Node is the major a commit's `.nvmrc` names: the base's for a job on both trees, as the queue
+// takes its first commit's, and the head's for the checks, which run in the head's checkout and ask the queue for it.
 // A prefix names one submission: one that has a manifest is refused (2), so that no later run is ever read as this
 // one's; the manifest is claimed before anything is queued and dropped if the queue refuses the plan job or the batch.
 // It covers no area: an area asked is refused, and a comparison's areas are read with `collect`.
@@ -127,6 +131,9 @@ export function evidence({ positional: [base, head], options }) {
     throw usage("evidence", "--package-shards, --timeout and --memory take positive whole numbers");
   const commit = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
   const [baseSha, headSha] = [commit(base), commit(head)];
+  const [baseNode, headNode] = [baseSha, headSha].map(
+    (sha) => /\d+/u.exec(git("show", `${sha}:.nvmrc`))[0],
+  );
   const prefix = options.campaign ?? `evidence-${headSha.slice(0, 9)}`;
   // (a prefix is one submission: its manifest is never rewritten, so no later run is read as this one's)
   if (existsSync(manifestPath(prefix)))
@@ -212,6 +219,9 @@ export function evidence({ positional: [base, head], options }) {
         trees: [
           "--checkout",
           headSha,
+          // (without it the queue takes `main`'s: a job of a checkout alone names no commit)
+          "--node",
+          headNode,
           "--rebuild",
           "check-changed builds TypeScript for its tests",
         ],
@@ -245,6 +255,7 @@ export function evidence({ positional: [base, head], options }) {
     bound: { timeout, memory },
     tests,
     ...(checked ? {} : { checks: false }),
+    ...(options["two-trees"] ? { twoTrees: true } : {}),
     jobs: [],
     inputs: {
       corpus: cases,
@@ -264,6 +275,8 @@ export function evidence({ positional: [base, head], options }) {
     `packages: ${packagesText(folders, listed && { owed: listed.sources.length, listed: listed.listed })}\n`,
   );
   process.stdout.write(`jobs: ${jobs.length}${plan === null ? "" : ", after the plan job"}\n`);
+  // (each job's script before `withRecord`: a job of the same script and trees asks the same)
+  const scripts = jobs.map((args) => args.at(-1));
   const parts = options["two-trees"]
     ? []
     : [
@@ -312,12 +325,14 @@ export function evidence({ positional: [base, head], options }) {
     );
   const valueOf = (args, option) => args[args.indexOf(option) + 1];
   manifest.jobs = [
-    ...(planId === undefined ? [] : [{ id: planId, name: "plan", part: "plan" }]),
-    ...jobs.map((args, i) => ({
-      id: ids[i],
-      name: valueOf(args, "--name"),
-      part: valueOf(args, "--campaign").slice(prefix.length + 1),
-    })),
+    ...(planId === undefined
+      ? []
+      : [{ id: planId, name: "plan", part: "plan", script: plan.at(-1), node: baseNode }]),
+    ...jobs.map((args, i) => {
+      const part = valueOf(args, "--campaign").slice(prefix.length + 1);
+      const node = part === "checks" ? headNode : baseNode;
+      return { id: ids[i], name: valueOf(args, "--name"), part, script: scripts[i], node };
+    }),
   ];
   writeFileSync(file, `${JSON.stringify(manifest, null, 1)}\n`);
   for (const id of [...(planId === undefined ? [] : [planId]), ...ids])

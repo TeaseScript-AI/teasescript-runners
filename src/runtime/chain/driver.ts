@@ -51,7 +51,12 @@ import {
   type SlotValue,
 } from "./chain.js";
 import { tablePlace } from "./places.js";
-import { releaseParkedMedia, returnFromChainBlock, startChainBlock } from "./blocks.js";
+import {
+  blockStartsAt,
+  releaseParkedMedia,
+  returnFromChainBlock,
+  startChainBlock,
+} from "./blocks.js";
 import { type Creators, pruneCreators } from "./creators.js";
 import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { coreClick, shownPermanentButton } from "../background/permanent-buttons.js";
@@ -116,7 +121,7 @@ export function generatedExecution(
       if (due.kind === "interaction")
         timeOutWaiting(due, current, events, { awaits, parked: null, speakers, trace: trace() });
       else if (due.kind === "timer") settleTimer(due, current, events);
-      else settleDueMedia(build.plan, current, due, events, media, execution.blockRunning);
+      else settleDueMedia(build.plan, current, due, events, media);
     },
     queueClick: (current, buttonId, dueAtMs) =>
       current.pendingTimerHandlers.push(
@@ -148,6 +153,7 @@ export interface DrivenSession {
     | "rows"
     | "awaits"
     | "reentries"
+    | "unstoredHandles"
   >;
   readonly files: readonly Region[];
   readonly functions: Readonly<Record<number, Region>>;
@@ -200,7 +206,7 @@ export function drive(session: DrivenSession): void {
     if (session.stops?.endsTurn(chain.at(-1)!) === true) return;
     // Every turn is an instruction boundary where a queued block may start: after catch-up, at a
     // callee's entry, at a completed call, after a goto, a block's return or `rt.due`'s or a release's yield.
-    if (blockMayStart(snapshot, session.execution.blockRunning)) {
+    if (blockStartsAt(session.build, snapshot, session.execution.blockRunning, chain.at(-1)!)) {
       // The frame below keeps its handles, as a caller does.
       below += heldCount(session, chain.at(-1)!);
       startChainBlock(snapshot, chain, session.build, session.creators, session.state.trace);

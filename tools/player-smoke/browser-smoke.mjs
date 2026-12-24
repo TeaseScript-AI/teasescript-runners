@@ -13,6 +13,7 @@ import {
   CLOSING_LAYER_FILES,
 } from "./scenarios/closing-layers.mjs";
 import { pressBehindScenario } from "./scenarios/press-behind.mjs";
+import { reducedMotionScenario } from "./scenarios/reduced-motion.mjs";
 import { debugMenuOffScenario, debugRoomScenario } from "./scenarios/debug-room.mjs";
 import { debugRecordingScenario } from "./scenarios/debug-recording.mjs";
 import { debugRecoveryScenario } from "./scenarios/debug-recovery.mjs";
@@ -81,6 +82,7 @@ import { formLayoutScenario } from "./scenarios/form-layout.mjs";
 import { rootMarksScenario, tapRestyleScenario } from "./scenarios/restyle.mjs";
 import { PHOTO_ASPECT_FILES, photoAspectScenario } from "./scenarios/photo-aspect.mjs";
 import { playroomWorkScenario } from "./scenarios/work-sources.mjs";
+import { RAIL_STOPS_FILES, railStopsScenario } from "./scenarios/rail-stops.mjs";
 import { screenEdgeScenario } from "./scenarios/screen-edge.mjs";
 import { clockDueScenario } from "./scenarios/clock-due.mjs";
 import { TIMER_RING_FILES, timerRingScenario } from "./scenarios/timer-ring.mjs";
@@ -135,7 +137,11 @@ import {
 import { followAtHeightsScenario, smartFollowScenario } from "./scenarios/smart-follow.mjs";
 import { conversationWheelScenario } from "./scenarios/conversation-wheel.mjs";
 import { transcriptMovesScenario } from "./scenarios/transcript-moves.mjs";
-import { defaultFocusScenario, keyboardScenario } from "./scenarios/keyboard.mjs";
+import {
+  defaultFocusScenario,
+  keyboardScenario,
+  lostFocusScenario,
+} from "./scenarios/keyboard.mjs";
 import { dialogActionsScenario } from "./scenarios/dialog-actions.mjs";
 import { dialogsAtLargeTextScenario, LONG_WORDS } from "./scenarios/dialogs-at-large-text.mjs";
 import {
@@ -265,6 +271,7 @@ async function main() {
         ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(cdp, origin)],
         ["defaultFocus", () => defaultFocusScenario(origin)],
+        ["lostFocus", () => lostFocusScenario(origin)],
         ["hostedDefaultFocus", () => hostedDefaultFocusScenario()],
         ["dialogActions", () => dialogActionsScenario(cdp, origin)],
         [
@@ -358,6 +365,24 @@ async function main() {
           },
         ],
         ["pressBehind", () => pressBehindScenario(origin, debugPort)],
+        [
+          "railStops",
+          () =>
+            withPackageCopy(
+              "work-sources",
+              (copy) => railStopsScenario(cdp, copy),
+              RAIL_STOPS_FILES,
+            ),
+        ],
+        [
+          "reducedMotion",
+          () =>
+            withPackageCopy(
+              "rewind-stage",
+              (copy) => reducedMotionScenario(cdp, copy),
+              CLOSING_LAYER_FILES,
+            ),
+        ],
         [
           "recordingSpace",
           () =>

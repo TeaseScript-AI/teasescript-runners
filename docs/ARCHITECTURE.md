@@ -2,7 +2,8 @@
 
 ## Accepted boundaries
 
-- PHP 8 with Laravel is the only public backend; PostgreSQL is the database.
+- Laravel itself, in its official version for [Rust](https://laravel.com/rust) or for [Go](https://laravel.com/go) and
+  never in PHP, is the only public backend (owner, 2026-12-24); PostgreSQL is the database.
 - The TeaseScript parser/runtime core is TypeScript compiled to JavaScript.
 - Laravel may later invoke a local Node/TypeScript CLI; no second public Node server is accepted.
 - `main.tease` is the package entry point.

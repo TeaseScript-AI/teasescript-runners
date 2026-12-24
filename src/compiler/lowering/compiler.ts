@@ -5,7 +5,6 @@ import type {
   Expression,
   MediaParts,
   FunctionDeclaration,
-  FunctionParameter,
   GlobalStatement,
   ListLiteral,
   ObjectLiteral,
@@ -41,8 +40,6 @@ import { lazyDefaultArgument } from "../../lazy-defaults.js";
 import { listDraw } from "../../list-methods.js";
 import {
   NO_CORE_CHECKS,
-  firstName,
-  type ChosenCheck,
   type CoreRuntimeChecks,
   type RuntimeCheckSite,
 } from "../../type-inference/backend.js";
@@ -343,78 +340,7 @@ export class InstructionCompiler {
     const start = this.instructions.length;
     if (statement.kind === "assignmentStatement") this.#chooseCheck(statement);
     yield* compileChild(this.#compileStatementKind(statement));
-    this.#keepFirst(statement);
     this.trace?.statements.set(statement, { start, end: this.instructions.length });
-  }
-
-  /** The variables a plan keeps a first value for (`CoreRuntimeChecks.firstChecks`), by their `let`. */
-  readonly #firsts = new Set<Statement | FunctionParameter>();
-  #firstsRead = false;
-
-  /**
-   * A variable whose first value decides what it takes (`FirstCheck`): its `let` declares a second variable with the
-   * value it starts with, and each store of a value that is not `null` is compared with the kind of the first, or is
-   * the first. A check after the store stops the run before anything reads the variable.
-   */
-  #keepFirst(statement: Statement | FunctionParameter): void {
-    const { firstChecks } = this.coreChecks;
-    if (firstChecks === undefined || firstChecks.size === 0) return;
-    if (!this.#firstsRead) {
-      this.#firstsRead = true;
-      for (const { declaration } of firstChecks.values()) this.#firsts.add(declaration);
-    }
-    const span = planSpan(statement.span);
-    const read = (name: string, cellCheck?: TypeCheckPlan): ExpressionPlan => ({
-      kind: "identifier",
-      name,
-      span,
-      ...(cellCheck === undefined ? {} : { cellCheck }),
-    });
-    if (statement.kind === "letStatement" || statement.kind === "functionParameter") {
-      if (!this.#firsts.has(statement)) return;
-      const { name } = statement.name;
-      this.instructions.push({
-        kind: "declareBinding",
-        name: firstName(name),
-        value: read(name),
-        span,
-      });
-      return;
-    }
-    if (statement.kind !== "assignmentStatement") return;
-    const check = firstChecks.get(statement);
-    if (check === undefined || statement.target.kind !== "identifier") return;
-    const { name } = statement.target;
-    const first = firstName(name);
-    const is = (value: string, kind: "null" | ChosenCheck["kinds"][number]): ExpressionPlan => ({
-      kind: "typeTest",
-      value: read(value),
-      type: { kind },
-      negated: false,
-      span,
-    });
-    const start = this.instructions.length;
-    const end = start + 6 + 3 * check.kinds.length;
-    this.instructions.push(
-      { kind: "jumpIfFalse", condition: is(name, "null"), target: start + 2, span },
-      { kind: "jump", target: end, span },
-      { kind: "jumpIfFalse", condition: is(first, "null"), target: start + 5, span },
-      { kind: "assign", target: { kind: "identifier", name: first, span }, value: read(name), span },
-      { kind: "jump", target: end, span },
-    );
-    for (const kind of check.kinds) {
-      const next = this.instructions.length + 3;
-      this.instructions.push(
-        { kind: "jumpIfFalse", condition: is(first, kind), target: next, span },
-        { kind: "evaluate", expression: read(name, { type: { kind }, place: check.place }), span },
-        { kind: "jump", target: end, span },
-      );
-    }
-    this.instructions.push({
-      kind: "evaluate",
-      expression: read(name, { type: { kind: "never" }, place: check.place }),
-      span,
-    });
   }
 
   /**
@@ -889,7 +815,6 @@ export class InstructionCompiler {
       span: planSpan(declaration.body.span),
     });
     const bodyEntryInstruction = this.instructions.length;
-      for (const parameter of declaration.parameters) this.#keepFirst(parameter);
     this.compileStatements(declaration.body.statements);
     const implicitReturnInstruction = this.instructions.length;
     this.instructions.push({ kind: "returnVoid", span: planSpan(declaration.body.span) });

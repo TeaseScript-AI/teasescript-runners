@@ -24,7 +24,11 @@ import { joinSteps, keptSteps } from "./budget.js";
 import { changedCopies } from "./check-result/changed-copies.js";
 import { diagnosticSites } from "./check-result/diagnostic-sites.js";
 import { formDecisions } from "./check-result/form-starts.js";
-import { temporaryAddRefusals } from "./check-result/insertions.js";
+import {
+  insertionRefusals,
+  type LiftedAdds,
+  temporaryAddRefusals,
+} from "./check-result/insertions.js";
 import {
   elementReadProofs,
   expressionTypes,
@@ -243,6 +247,7 @@ export function* outsideAnswers(
   answers: Answers,
   index: SliceIndex,
   speakers: ReadonlySet<string>,
+  lifted: LiftedAdds,
   nulls: NullOperands,
 ): Refused {
   const at = (site: { readonly file: number; readonly start: number; readonly end: number }) =>
@@ -712,6 +717,8 @@ export function* outsideAnswers(
   for (const refused of copies.refused)
     yield { file: refused.site.file, span: at(refused.site), what: refused.what };
   yield* temporaryAddRefusals(answers, index, copies.errors);
+  // (#3706: an add whose list or argument the route does not follow)
+  yield* insertionRefusals(answers, index, lifted, copies.errors);
 }
 
 function switchSubjects(index: SliceIndex): ReadonlySet<Expression> {

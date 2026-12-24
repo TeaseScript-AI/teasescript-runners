@@ -18,6 +18,7 @@ import {
   type Topology,
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 
 /*
  * The media ops in the Playroom: their media load reports over the bridge, through the real composable on a host that
@@ -430,7 +431,7 @@ RERUN.rows(
   async (context, topology, end) => {
     context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     let now = 0;
-    context.mock.method(performance, "now", () => now);
+    holdClocks(context, () => now);
     // The clock observes a playing medium when its next cue comes due (#6744): five cues, five media observations.
     const cues = [250, 500, 750, 1000, 1250].map(
       (ms) => `  at ${ms} ms {\n    say "Cue", instant\n  }`,

@@ -10,6 +10,30 @@ import { dryJobs, ROOT, standInQueue, tool } from "./test-fixtures.mjs";
 
 const MODE_NAMES = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
 
+/** A commit that holds a `.nvmrc` naming `node` alone, in this checkout's object store. */
+function nodeCommit(node) {
+  const git = (args, input) => {
+    const author = { name: "test", email: "test@invalid" };
+    const env = Object.fromEntries(
+      ["AUTHOR", "COMMITTER"].flatMap((of) => [
+        [`GIT_${of}_NAME`, author.name],
+        [`GIT_${of}_EMAIL`, author.email],
+      ]),
+    );
+    const ran = spawnSync("git", args, {
+      cwd: ROOT,
+      encoding: "utf8",
+      input,
+      env: { ...process.env, ...env },
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout.trim();
+  };
+  const blob = git(["hash-object", "-w", "--stdin"], `${node}\n`);
+  const tree = git(["mktree"], `100644 blob ${blob}\t.nvmrc\n`);
+  return git(["commit-tree", tree, "-m", `Node ${node}`]);
+}
+
 test("evidence queues the plan job, then the set under that plan with its owed job, each package folder as data, and the checks against the base, alone where neither the set nor a package is asked; it refuses an area and a test file not compiled, and records the packages' owed list", () => {
   const bin = mkdtempSync(join(tmpdir(), "compiler-replay-bin-"));
   const home = mkdtempSync(join(tmpdir(), "compiler-replay-home-"));
@@ -317,6 +341,46 @@ test("evidence queues the plan job, then the set under that plan with its owed j
       JSON.parse(readFileSync(join(home, "work", "replay-evidence", "p.json"), "utf8")),
       recorded,
     );
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("evidence records the Node each job runs under where the two trees name another: the base's for a job on both, as the queue takes it, and the head's for the checks, which ask the queue for it (#7821)", () => {
+  const bin = mkdtempSync(join(tmpdir(), "compiler-replay-bin-"));
+  const home = mkdtempSync(join(tmpdir(), "compiler-replay-home-"));
+  const calls = standInQueue(bin, "11111111111111", { distinct: true });
+  const folder = join(home, "packages");
+  mkdirSync(join(folder, "one"), { recursive: true });
+  writeFileSync(join(folder, "one", "main.tease"), "say one\n");
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home };
+  try {
+    const [older, newer] = ["24.18.0", "26.13.0"].map(nodeCommit);
+    for (const [campaign, trees, both, checks] of [
+      ["up", [older, newer], "24", "26"],
+      ["down", [newer, older], "26", "24"],
+    ]) {
+      const asked = ["--areas", "", "--packages", folder, "--package-shards", "1", "--two-trees"];
+      const args = ["evidence", ...trees, "--owner", "o", "--campaign", campaign, ...asked];
+      const ran = spawnSync(process.execPath, [tool, ...args], { encoding: "utf8", env });
+      assert.equal(ran.status, 0, ran.stderr);
+      const { jobs } = JSON.parse(
+        readFileSync(join(home, "work", "replay-evidence", `${campaign}.json`), "utf8"),
+      );
+      assert.deepEqual(
+        jobs.map(({ part, node }) => [part, node]),
+        [
+          ["packages", both],
+          ["checks", checks],
+        ],
+      );
+      const [onTrees, onHead] = calls().at(-1).lines;
+      // (the queue takes the Node of a job's first commit, the base, where it is asked none)
+      assert.ok(!onTrees.includes("'--node'"), onTrees);
+      assert.match(onTrees, new RegExp(`^(?:(?!'--commit').)*'--commit' 'base=${trees[0]}'`, "u"));
+      assert.ok(onHead.includes(`'--node' '${checks}'`), onHead);
+    }
   } finally {
     rmSync(bin, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });

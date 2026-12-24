@@ -75,14 +75,16 @@ import {
   statementPlace,
   unwrap,
 } from "./slice-index.js";
+import type { RunChecked } from "../slice-syntax.js";
+import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
 import { ownHandlesRefused } from "./own-handles.js";
 import { runtimeChecks, settledOwed } from "./runtime-plan.js";
-import type { LiteralCells } from "./literal-cell-checks.js";
-import { type literalCellRule, wholeRead } from "./literal-cell-rule.js";
-import { storeVerdicts } from "./store-verdicts.js";
+import { literalCellChecks } from "./literal-cell-checks.js";
+import { literalCellRule, wholeRead } from "./literal-cell-rule.js";
+import { provesAtLeastAsStrict } from "./kept-checks.js";
 import { analysisRefusal } from "../stop-diagnostics.js";
 import { changedCopies } from "./changed-copies.js";
 import { constantWrites } from "./constant-writes.js";
@@ -160,27 +162,43 @@ export function coreCheckResult(
     diagnostic: CheckedDiagnostic,
     source: MessageSource,
   ) => void = () => {},
+  lifted: LiftedAdds = new Map(),
+  warn: (outside: RunChecked) => void = () => {},
   nullOperands: readonly CoreDiagnostic[] = [],
 ): TypeCheckResult {
   const diagnostics: Diagnostic[][] = request.files.map(() => []);
-  const { checks, core, places } = runtimeChecks(
+  const { checks, core, places, waived } = runtimeChecks(
     answers,
     index,
     request,
     (diagnostics) => reportedDiagnostics(answers, diagnostics),
     refuse,
+    lifted,
+    warn,
   );
   const expected = lookup(core.expected);
   const known = knownValues(answers, index, expected);
   const reserved = reservedCells(answers, index);
-  const cells: LiteralCells = { checks: new Map(), refused: [] };
-  const rule: ReturnType<typeof literalCellRule> = { checks: new Map(), warnings: [] };
-  if (!answers.program().regional) {
-    const { cellChecks } = storeVerdicts(answers, index);
-    for (const cell of reserved.keys())
-      if (!cellChecks.has(unwrap(cell)))
-        refuse(new OutsideContract(cell, "a read that rests on a check of a cell that no store owes"));
-  }
+  const cells = literalCellChecks(
+    answers,
+    index,
+    checks,
+    core.fallbackChecks,
+    known,
+    core.addChecks ?? new Map(),
+    reserved,
+  );
+  const rule = literalCellRule(
+    answers,
+    index,
+    request.options.written,
+    cells.checks,
+    (store, type) => {
+      const check = checks.get(store);
+      return check !== undefined && provesAtLeastAsStrict(check.type, type);
+    },
+    reserved,
+  );
   // (on known values of its own, so the known-value work its walk spends is not the checks')
   const own = knownValuesOf(answers, index, expected);
   for (const refused of knownAmountsRefused(index, own, request))
@@ -323,8 +341,9 @@ export function coreCheckResult(
     cannotRun: cannotRunWays(answers, index),
   };
   const unreachableExit = unreachableNoValue(answers, index, ways);
-  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for)
-  const left = new Set<CheckedDiagnostic>();
+  // (a selection's empty-check is the read's own check when it runs, which the route publishes no warning for; a
+  // waived warning goes with its path's check, #4024)
+  const left = new Set<CheckedDiagnostic>(waived);
   const elsewhere = new Set<string>();
   // (only a reported store's warning stands for a value's: one in code that never runs is not shown, #4551)
   const storeWarnings = result.diagnostics.filter(

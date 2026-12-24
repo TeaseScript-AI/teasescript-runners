@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN } from "./check-changed.mjs";
+import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN, quickRunsKept } from "./check-changed.mjs";
 import { environment, repository, tool } from "./check-changed-test-support.mjs";
 import { runSync, spawnTool, waitFor } from "./runner-test-support.mjs";
 import {
@@ -466,7 +466,7 @@ test("check-changed also runs the frozen subset and the instrument's test for a 
   }
 });
 
-test("--quick runs type-core-kept on its compiled file for a change that selects it where that file is newer than its source, which imports no module of its own, and names it with the other compiled tests otherwise (#5320)", () => {
+test("--quick runs type-core-kept on its compiled file for a change that selects it where that file is newer than its source, which imports no module of its own, and names it with the other compiled tests otherwise (#5320)", async () => {
   const kept = "dist/tests/type-core/type-core-kept.test.js";
   const source = "tests/type-core/type-core-kept.test.ts";
   for (const changed of ["src/type-inference/core/changed.ts", "src/changed.ts"]) {
@@ -487,21 +487,7 @@ test("--quick runs type-core-kept on its compiled file for a change that selects
             ["current", true],
             ["stale", false],
             ['import { a } from "./a.js";\n', false],
-            ['import "../helpers/helper.js";\n', false],
-            ['await import("./x.js");\n', false],
-            // (round 2's forms: a comment in a dynamic or a side-effect import, a re-export, a computed name)
-            ['await import /* load */ ("./x.js");\n', false],
-            ['import /* shared "node:assert" */ "./x.js";\n', false],
-            ['export { value } from "./x.js";\n', false],
-            ["await import(name);\n", false],
-            // (round 3's: a namespace re-export, and a quote in a regular expression before an import)
-            ['export * as values from "./x.js";\n', false],
-            ['const pattern = /"/; void pattern; await import("./x.js");\n', false],
-            ['const pattern = /"/; void pattern; import "./x.js";\n', false],
-            [
-              'import { a } from "node:fs"; const pattern = /"/; await import("node:path");\n',
-              true,
-            ],
+            ['import { a } from "node:fs";\n', true],
           ]
         : [["current", false]];
       for (const [state, runs] of cases) {
@@ -542,6 +528,35 @@ test("--quick runs type-core-kept on its compiled file for a change that selects
           state,
         );
         assert.equal(named.includes(kept), selects, state);
+      }
+      if (!changed.startsWith("src/type-inference/core/")) continue;
+      // (each form of a source, by the decision itself, in the fixture's folder, where it reads both files)
+      const before = process.cwd();
+      process.chdir(directory);
+      try {
+        for (const [text, alone] of [
+          ['import { a } from "./a.js";\n', false],
+          ['import "../helpers/helper.js";\n', false],
+          ['await import("./x.js");\n', false],
+          // (round 2's forms: a comment in a dynamic or a side-effect import, a re-export, a computed name)
+          ['await import /* load */ ("./x.js");\n', false],
+          ['import /* shared "node:assert" */ "./x.js";\n', false],
+          ['export { value } from "./x.js";\n', false],
+          ["await import(name);\n", false],
+          // (round 3's: a namespace re-export, and a quote in a regular expression before an import)
+          ['export * as values from "./x.js";\n', false],
+          ['const pattern = /"/; void pattern; await import("./x.js");\n', false],
+          ['const pattern = /"/; void pattern; import "./x.js";\n', false],
+          ['import { a } from "node:fs"; const pattern = /"/; await import("node:path");\n', true],
+        ]) {
+          writeFileSync(source, text);
+          const now = Date.now() / 1000;
+          utimesSync(source, now - 60, now - 60);
+          utimesSync(kept, now, now);
+          assert.equal(await quickRunsKept([kept]), alone, text);
+        }
+      } finally {
+        process.chdir(before);
       }
     } finally {
       rmSync(directory, { recursive: true, force: true });
