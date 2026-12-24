@@ -574,6 +574,77 @@ test("--quick runs type-core-kept from its source, also where its compiled file 
   }
 });
 
+test("--quick names the tests that mention a diagnostic the change alters, by its code or by words it no longer writes, and none for a comment or a text that only moves (Q-738)", () => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
+  const calls = join(directory, "..", `${basename(directory)}-calls`);
+  const git = (...args) => {
+    const { status, stderr } = runSync("git", args, { cwd: directory, encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+  };
+  const write = (path, text) => {
+    mkdirSync(dirname(join(directory, path)), { recursive: true });
+    writeFileSync(join(directory, path), text);
+  };
+  const quick = (...files) => {
+    const { status, stdout, stderr } = runSync(
+      process.execPath,
+      [tool, "--quick", "--base", "main", ...files],
+      { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
+    );
+    assert.equal(status, 0, stdout + stderr);
+    return stdout;
+  };
+  try {
+    git("switch", "-q", "main");
+    write(
+      "src/messages.ts",
+      '// TSV003 is no part of this\nexport const [a, b] = ["TSV001", `${1} may be missing here. ${2}`, "Moves without a change."];\n',
+    );
+    write("tests/semantic/words.test.ts", '// "0 may be missing here. "\n');
+    write("tests/runtime/code.test.ts", "// TSV001\n");
+    write("tests/type-core/code.test.ts", "// TSV001\n");
+    write("tests/runtime/others.test.ts", "// TSV002 TSV003 Moves without a change.\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "messages");
+    git("switch", "-q", "feature");
+    git("rebase", "-q", "main");
+    write(
+      "src/messages.ts",
+      '// TSV003 is no part of that\nexport const [a, b] = ["TSV001", `${1} may be absent here. ${2}`];\n',
+    );
+    // (in a new file that Git does not have yet)
+    write("src/moved.ts", 'export const c = "Moves without a change.";\n');
+    const files = ["runtime/code", "semantic/words", "type-core/code"];
+    assert.ok(
+      quick().includes(
+        "\nnot run tests that mention a changed diagnostic (3 files: TSV001 and words it no longer writes): " +
+          `${compiledCommand(
+            directory,
+            files.map((file) => `dist/tests/${file}.test.js`),
+          )}\n`,
+      ),
+      quick(),
+    );
+    // (the type core's own are in its suite's line)
+    write("src/type-inference/core/changed.ts", "export const d = 1;\n");
+    const stdout = quick();
+    assert.match(stdout, /^not run tests that mention a changed diagnostic \(2 files: /mu);
+    assert.match(stdout, /; STILL NEEDED for this change, .*tests that mention a changed/u);
+    // (one that the change holds itself is named by the frozen run's line alone)
+    rmSync(join(directory, "src/type-inference/core/changed.ts"));
+    write("tests/type-core/code.test.ts", "// TSV001, changed\n");
+    assert.match(quick(), /^not run tests that mention a changed diagnostic \(2 files: /mu);
+    // (of the files named alone)
+    write("docs/named.md", "Named.\n");
+    assert.doesNotMatch(quick("docs/named.md"), /changed diagnostic/u);
+    git("checkout", "-q", "main", "--", "src/messages.ts");
+    assert.doesNotMatch(quick(), /changed diagnostic/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(calls, { force: true });
+  }
+});
+
 test("--quick runs the type-core test files a change touches once under the frozen instrument, the quickest within a minute of CI's, and names the others with the command (#6084)", () => {
   const quick = (directory, variables = {}) => {
     const calls = join(directory, "..", `${basename(directory)}-calls`);

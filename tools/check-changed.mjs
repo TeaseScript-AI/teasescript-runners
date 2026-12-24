@@ -26,6 +26,7 @@ try {
     import("./player-texts/inputs.mjs"),
     import("./check/steps-at-once.mjs"),
     import("./moves/test-reach.mjs"),
+    import("./check/diagnostic-tests.mjs"),
   ]);
 } catch (error) {
   if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
@@ -51,6 +52,7 @@ const [
 ] = siblings;
 const { jobGate, stepEnv } = siblings[6];
 const { testsReaching } = siblings[7];
+const { changedDiagnostics, testsMentioning } = siblings[8];
 
 // Runs before a push the checks CI fails on for what changed since a base (`check` lists them, last the compiled tests
 // `test-runner/` selects); exit 0 passed, 1 failed, 2 cannot run. Run `--quick` before the first queue job: each check
@@ -1174,6 +1176,24 @@ async function quickPlan({ mergeBase, touched, changed, texts }, say) {
         detail: `${files.length} files`,
         command: compiledCommand(files, mergeBase),
       });
+  // (no import leads to them; where the core changed, its suite's line names those of the type core)
+  const diagnostics = changedDiagnostics(mergeBase, touched);
+  const core = touches((path) => path.startsWith(CORE));
+  const mentioning = testsMentioning(diagnostics)
+    .map((test) => `dist/${test.replace(/ts$/u, "js")}`)
+    .filter(
+      (file) =>
+        !compiled.files.includes(file) &&
+        !frozen.runs.includes(file) &&
+        !frozen.left.includes(file) &&
+        !(core && file.startsWith("dist/tests/type-core")),
+    );
+  if (mentioning.length > 0)
+    notRun.push({
+      name: "tests that mention a changed diagnostic",
+      detail: `${mentioning.length} files: ${series([...diagnostics.codes, ...(diagnostics.words.length > 0 ? ["words it no longer writes"] : [])])}`,
+      command: compiledCommand(mentioning, mergeBase),
+    });
   if (!lintAll)
     notRun.push({
       ...COMMENT_FORECASTS,
