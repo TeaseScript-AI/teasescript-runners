@@ -16,12 +16,12 @@ import {
   type ContractRequest,
 } from "./contract-descriptors.js";
 import { withFacts } from "./consumers/reports/diagnostics.js";
-import { mixedChoices } from "./consumers/stores/mixed.js";
+import { requiredStores } from "./consumers/stores/enclosing.js";
+import { markHolder, markValue } from "./consumers/stores/fresh.js";
+import { mixed, mixedChoices, mixedJoin } from "./consumers/stores/mixed.js";
 import { operations } from "./consumers/operations/operations.js";
 import { receivers } from "./consumers/operations/receivers.js";
-import { findHandleStores } from "./consumers/stores/message-text.js";
-import { decide } from "./consumers/stores/stores.js";
-import type { DecidedAt } from "./admission/model.js";
+import { admittedStores, decide } from "./consumers/stores/stores.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
 import { speakers, uses } from "./consumers/operations/uses.js";
 import { keptKey, keyOf, statementStores, type Definition, type Key } from "./definitions.js";
@@ -29,7 +29,6 @@ import { withoutEmpty } from "./exact-path.js";
 import type { FlowNode } from "./flow-graph.js";
 import { REASON, type Item } from "./items.js";
 import { methodCategory } from "./method-categories.js";
-import type { Judged } from "./moments/verdict.js";
 import { siteKey } from "./program.js";
 import { propertyNames } from "./property-names.js";
 import type { CoreDiagnostic, HandleStoreSubject, Obligation } from "./result.js";
@@ -41,9 +40,6 @@ import type { Work } from "./solver.js";
  * and none fits is an error; some item does not fit, or an `unknown` is present, a warning with one obligation per
  * offending kind; all fit, quiet.
  */
-
-/** The stores into a handle's own property that a pass found, which the verdict on the stores asks. */
-export type HandleStores = Pick<Consumers, "handleStores" | "handleKinds">;
 
 /** Whether two passes reject the same stores. */
 export function sameStores(
@@ -134,8 +130,6 @@ export class Consumers {
   readonly handleStores = new Map<FlowNode, HandleStoreSubject>();
   /** The handle kind each store into a handle's own property reaches, judged or not, by node (`handleStoreOf`). */
   readonly handleKinds = new Map<FlowNode, HandleKind>();
-  /** The verdict on the program's stores (`moments/verdict.ts`), which the passes and the messages both read. */
-  public judged: readonly Judged[] = [];
 
   public constructor(
     readonly pass: CorePass,
@@ -146,7 +140,6 @@ export class Consumers {
       admission: Admission,
       decide: (root: PlaceId, path: readonly string[]) => void,
     ) => boolean = () => true,
-    private readonly judge: (handles: HandleStores) => readonly Judged[] = () => [],
   ) {
     this.#rejected = rejected;
     this.#last = last;
@@ -291,6 +284,7 @@ export class Consumers {
         const stored = d.kind === "add" ? joinSteps(d.path, ["element"]) : d.path;
         if (keyOf(d.place, stored) === at) stores.push(d);
       }
+    requiredStores(this, root, path, stores);
   }
 
   readonly #stoppedKeys = new Set<Key>();
@@ -333,18 +327,23 @@ export class Consumers {
       this.rule = 1;
       // (the pass's decisions, before the first: what a stopped key forgets by is kept while they run)
       this.pass.contract.openDecisions(this.admission.groups());
-      // (what a place takes, for the reads: whether a store fits is `moments/verdict.ts`'s to say)
-      for (const group of this.order<DecidedAt>(this.admission.groups())) {
-        if (this.pass.program.place(group.root).kind.kind === "speakerProperty") continue;
-        decide(this, group);
-        this.pass.contract.decided(group.root);
-      }
-      findHandleStores(this);
-      // (the compiler ignores a value that a place refuses, V30 §12: a next pass reads without it)
-      this.judged = this.judge(this);
-      for (const one of this.judged)
-        if (one.word === "wrong" && one.runs) this.admission.leaveOut(one);
+      admittedStores(this);
+      this.rule = 2;
+      this.admission.ingressStores();
       this.rule = 3;
+      // (a literal or join a stop left undecided is not compared: its holders' stores are marked)
+      this.admission.literalElements(
+        this.order,
+        (site, found) => mixed(this, site, found),
+        undefined,
+        (cell) => markHolder(this, cell),
+      );
+      this.admission.joinElements(
+        this.order,
+        (found) => mixedJoin(this, found),
+        undefined,
+        (value) => markValue(this, value),
+      );
       // (a pass whose admission gives the stores below a selection other targets starts the passes again)
       const own = this.#ownTargets(this.admission, (root, path) => {
         decide(this, { root, path }, true);

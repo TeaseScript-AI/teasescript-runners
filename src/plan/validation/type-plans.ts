@@ -4,7 +4,6 @@ import {
   type PlanValidationError,
   isRecord,
   isOneOf,
-  nonNegativeSafeInteger,
   planError,
   rejectUnknownFields,
   requireString,
@@ -35,30 +34,6 @@ export function validateOptionalTypeCheck(
   const checkPath = `${path}.${field}`;
   if (!isRecord(check)) {
     errors.push(planError("TSC002", "A type check must be an object.", checkPath));
-    return;
-  }
-  if (field === "cellCheck" && "byCall" in check) {
-    rejectUnknownFields(check, ["byCall"], checkPath, errors);
-    const seen = new Set<number>();
-    const groups = check.byCall;
-    if (!Array.isArray(groups) || groups.length === 0) {
-      errors.push(planError("TSC002", "Missing call checks.", checkPath));
-      return;
-    }
-    for (const [at, group] of groups.entries()) {
-      const here = `${checkPath}.byCall[${at}]`;
-      if (!isRecord(group) || !Array.isArray(group.numbers) || group.numbers.length === 0) {
-        errors.push(planError("TSC002", "Missing call numbers.", here));
-        continue;
-      }
-      rejectUnknownFields(group, ["numbers", "check"], here, errors);
-      for (const n of group.numbers) {
-        if (!nonNegativeSafeInteger(n) || seen.has(n))
-          errors.push(planError("TSC002", "Invalid or repeated call number.", here));
-        else seen.add(n);
-      }
-      if (group.check !== null) validateOptionalTypeCheck({ typeCheck: group.check }, here, errors);
-    }
     return;
   }
   rejectUnknownFields(check, ["type", "place"], checkPath, errors);

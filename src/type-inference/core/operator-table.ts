@@ -401,32 +401,6 @@ const CALL_ROWS: ReadonlyMap<Exclude<KindedCall, "min" | "max"> | "pair" | "list
     ...LIST_FUNCTIONS.filter(isStatistic).map((name) => [name, statisticRows(name)] as const),
   ]);
 
-/** The kinds a kinded call may give, by its rows over what each argument may be; `null` for any kind. */
-export function callResults(
-  name: KindedCall,
-  sides: readonly (readonly ValueKind[] | null)[],
-  charge: () => void,
-): readonly ItemTag[] {
-  const over = (rows: readonly Row[], operands: readonly (readonly ItemTag[] | null)[]): ItemTag[] => [
-    ...new Set(
-      rows
-        .filter((row) => {
-          charge();
-          return (
-            row.operands.length === operands.length &&
-            row.operands.every((kind, at) => operands[at]?.includes(kind) !== false)
-          );
-        })
-        .map((row) => row.result),
-    ),
-  ];
-  if (name !== "min" && name !== "max") return over(CALL_ROWS.get(name)!, sides);
-  if (sides.length === 1) return over(CALL_ROWS.get("list")!, sides);
-  return sides
-    .slice(1)
-    .reduce<readonly ItemTag[] | null>((done, side) => over(CALL_ROWS.get("pair")!, [done, side]), sides[0]!) ?? [];
-}
-
 /**
  * The items of a kinded call's result from its arguments' items, as an operator's (`operationItems`): `min` and `max` of
  * values two at a time, as each pair's result is compared with the next value, or of one list's elements; a statistic of

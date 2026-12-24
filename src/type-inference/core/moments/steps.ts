@@ -1,25 +1,15 @@
 import type { ValueKind } from "../../../values/value-kinds.js";
 import { declaredProperty, kindElement } from "../method-categories.js";
-import { FRACTION, kindBits, NULL, WHOLE } from "../narrowing/kind-bits.js";
+import { kindBits, NULL } from "../narrowing/kind-bits.js";
 import type { StepOp } from "../projection-steps.js";
-import {
-  DICT,
-  EACH,
-  kindsIn,
-  LIST,
-  OBJECT,
-  OUTSIDE,
-  SET,
-  type Value,
-  type Values,
-} from "./values.js";
+import { DICT, kindsIn, LIST, OBJECT, OUTSIDE, SET, type Value, type Values } from "./values.js";
 
 /** A step from a value to a part of it. */
 export interface Step {
   readonly op: StepOp;
   /** The property's or the built-in member's name, as a store's own step has it (`ResolvedStep.stored`). */
   readonly name: string;
-  /** A list position or a dict key (`Values.entryPosition`), else -1. */
+  /** The position an index names by a literal, else -1. */
   readonly position: number;
   /** Whether code ran since the step chose its element (`chosenBefore`). */
   readonly before?: true;
@@ -47,20 +37,14 @@ function stepOn(owner: Value, { op }: Step): "part" | "element" | "member" | "ei
 /** What a step from `owner` gives. */
 export function below(values: Values, owner: Value, step: Step): Value {
   if (owner === values.unknown || owner === values.nothing) return owner;
-  const part = values.madeOf(owner, partOf(values, owner, step));
-  if (owner.from < 0 || part === values.unknown || part === values.nothing || part.from >= 0)
-    return part;
-  const how = stepOn(owner, step);
-  const name =
-    how === "part" ? step.name : how === "element" ? "element" : step.op === "iteration" ? EACH : null;
-  return name === null ? part : values.with(part, { from: values.partFrom(owner.from, name) });
+  return values.madeOf(owner, partOf(values, owner, step));
 }
 
 function partOf(values: Values, owner: Value, step: Step): Value {
   const kinds = owner.kinds & ~NULL;
   switch (stepOn(owner, step)) {
     case "part":
-      return values.part(objectIn(values, owner), values.name(step.name));
+      return values.part(owner, values.name(step.name));
     case "element":
       return (kinds & ~(LIST | SET | DICT)) === 0
         ? values.cell(owner, positionIn(owner, step))
@@ -69,7 +53,7 @@ function partOf(values: Values, owner: Value, step: Step): Value {
       return values.unknown;
     case "member":
       return (owner.marks & OUTSIDE) !== 0 && step.op !== "iteration"
-        ? values.outsideOf(owner, step.name)
+        ? values.outside
         : member(values, owner, step);
   }
 }
@@ -77,13 +61,10 @@ function partOf(values: Values, owner: Value, step: Step): Value {
 /** What a built-in member gives, or a loop over the value. */
 function member(values: Values, owner: Value, { op, name }: Step): Value {
   const kinds = owner.kinds & ~NULL;
-  // (a list that is empty on every way there gives a loop nothing, whatever its elements were: V30 §23)
-  if (op === "iteration" && kinds === LIST && owner.length === 0 && (owner.marks & OUTSIDE) === 0)
-    return values.nothing;
   if (op === "length") return values.of(kindBits("integer"));
   if (op === "values" || op === "keys") {
     if (kinds !== DICT) return values.unknown;
-    const element = op === "keys" ? values.of(kindBits("string")) : values.opened(owner).element;
+    const element = op === "keys" ? values.of(kindBits("string")) : owner.element;
     return values.of(LIST, { element });
   }
   let given = (kinds & (LIST | SET)) !== 0 || kinds === 0 ? values.element(owner) : values.nothing;
@@ -95,7 +76,7 @@ function member(values: Values, owner: Value, { op, name }: Step): Value {
   }
   // (outside data beside a range or a text may be a list)
   return op === "iteration" && (owner.marks & OUTSIDE) !== 0
-    ? values.join(given, values.outsideOf(owner, EACH))
+    ? values.join(given, values.outside)
     : given;
 }
 
@@ -104,14 +85,11 @@ function visited(kind: ValueKind): ValueKind | undefined {
   return kind === "dict" ? "string" : kindElement(kind);
 }
 
-/** Whether each element `steps` pass is one of a list whose positions are known. */
-export function placed(values: Values, value: Value, steps: readonly Step[]): boolean {
+/** What `steps` lead to from `value`. */
+export function read(values: Values, value: Value, steps: readonly Step[]): Value {
   let at = value;
-  for (const step of steps) {
-    if (stepOn(at, step) === "element" && !values.placed(at, positionIn(at, step))) return false;
-    at = below(values, at, step);
-  }
-  return true;
+  for (const step of steps) at = below(values, at, step);
+  return at;
 }
 
 /**
@@ -154,17 +132,3 @@ export function changed(
   }
   return made;
 }
-/** An object without the other kinds a value may be of that have no property of a script's own name: a read of one stops. */
-function objectIn(values: Values, owner: Value): Value {
-  const kinds = owner.kinds & ~NULL;
-  return kinds === OBJECT || (kinds & OBJECT) === 0 || (kinds & ~(OBJECT | PLAIN)) !== 0
-    ? owner
-    : values.with(owner, {
-        kinds: owner.kinds & (OBJECT | NULL),
-        element: null,
-        cells: null,
-        length: -1,
-      });
-}
-const PLAIN = LIST | SET | WHOLE | FRACTION | kindBits("string") | kindBits("boolean");
-

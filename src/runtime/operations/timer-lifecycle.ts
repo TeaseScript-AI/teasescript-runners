@@ -42,7 +42,7 @@ import type { CatchUpState } from "./catch-up-state.js";
 /**
  * Whether a queued block may start now in a session's catch-up state; `blockRunning` says whether a block runs now in
  * the state it is given. It takes the state so that a caller on the per-instruction path passes a function and builds
- * none.
+ * none. Where in the script the block starts is `blockStartsAt`'s (`../chain/blocks.ts`).
  */
 export function blockMayStart<Owner extends object, S extends CatchUpState<Owner>>(
   state: S,

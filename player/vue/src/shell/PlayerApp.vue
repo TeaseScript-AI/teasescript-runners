@@ -372,6 +372,7 @@ const onStartPage = computed(
 // (`inputEpoch`), and nothing of it that could keep the player from the page stays presented: the interaction gets no
 // session, so its dialogs close, and the random draw picker goes with its guard.
 const inputRetired = computed(() => props.player.stopped.value || onStartPage.value);
+const interaction = ref<InstanceType<typeof RuntimeInteraction> | null>(null);
 const startPage = ref<InstanceType<typeof SessionActivation> | null>(null);
 // For a script with storage, turning Debug on in the normal room (DEBUGGER.md "Debug room") goes on in the debug room,
 // with a copy of the normal session that runs. Overwriting a debug session with it is confirmed first, the only
@@ -997,14 +998,15 @@ async function toggleFullscreen() {
           <!-- In the body, as the toasts: a modal dialog hides from a screen reader what is beside it but a region with
           `aria-live`. Inside the page such a region would also keep open the controls that come later beside it. -->
           <Teleport to="body">
-            <!-- A message changed in place may be offscreen or already read, so its new text is spoken. -->
-            <span
-              role="status"
-              aria-live="polite"
-              class="sr-only"
-              data-message-update-announcement
-              >{{ messageUpdateAnnouncement }}</span
-            >
+            <UpdateBoundary>
+              <span
+                role="status"
+                aria-live="polite"
+                class="sr-only select-none"
+                data-message-update-announcement
+                >{{ messageUpdateAnnouncement }}</span
+              >
+            </UpdateBoundary>
             <!-- After Debug's rewind held the live session, that it shows again; also once Debug is off. -->
             <span role="status" aria-live="polite" class="sr-only" data-rewind-announcement>
               <template v-if="rewindReturned">Back to live.</template>
@@ -1028,9 +1030,11 @@ async function toggleFullscreen() {
             <template v-if="player.permanentButtons.value.length" #controls>
               <!-- While Debug's rewind holds the session they show unavailable, as the Tease's other controls. -->
               <fieldset :disabled="player.rewind.inspecting.value" class="contents">
+                <!-- The last button takes the group with it, and the focus where it has it. -->
                 <PermanentButtons
                   :buttons="player.permanentButtons.value"
                   @press="player.pressPermanentButton"
+                  @vue:before-unmount="interaction?.takeReleasedFocus()"
                 />
               </fieldset>
             </template>
@@ -1039,6 +1043,7 @@ async function toggleFullscreen() {
 
         <!-- A session a Playroom error stopped takes no input; its transcript stays. -->
         <RuntimeInteraction
+          ref="interaction"
           :session="inputRetired ? null : session"
           :reset="player.interactionReset.value"
           :chat="player.chat.value"

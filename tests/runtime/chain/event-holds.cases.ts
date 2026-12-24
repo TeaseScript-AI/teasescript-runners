@@ -106,6 +106,17 @@ const failedAt20 = (session: GeneratedRuntimeSession): readonly GeneratedEvent[]
   return [...progress.events, ...failed.events];
 };
 
+/** At each wait: a block runs from 1 ms, the media, 10 ms long, loads at 2 ms and ends under it, and the block ends. */
+const loadedUnderABlock = (session: GeneratedRuntimeSession): readonly GeneratedEvent[] => {
+  const { status, observedSessionTimeMs: now } = session.inspectState().state;
+  if (status !== "waiting") return [];
+  if (now < 2) return session.observeTime(2).events;
+  if (!session.mediaPlaybackProjection().every(({ loaded }) => loaded))
+    return session.reportMediaLoad(1, { kind: "loaded", durationMs: 10 }).events;
+  return session.observeTime(now + 18, now < 20 ? [{ mediaId: 1, segment: 1, progressMs: 18 }] : [])
+    .events;
+};
+
 /**
  * The schedule of `loadedAt20`, then the media's progress to 20 ms and, where `failed`, `failedAt20`'s report and
  * observation, played on the release form without stopping, then run on to its end.
@@ -134,6 +145,31 @@ const scheduled =
 
 /** The family's sources, at least one per combination the reasons below do not name. */
 export const CASES: Readonly<Record<string, HoldCase>> = {
+  // The video's own place after its play, before its store: its queued block starts only past the store (#8388).
+  boundaryBeforeItsStore: {
+    role: "boundary",
+    state: "plain",
+    files: main(
+      lines(
+        "timer async 1 ms {",
+        "  wait 30 ms",
+        '  say "busy", instant',
+        "}",
+        'let m = playVideo async "m.mp4" {',
+        "  finish {",
+        '    say "finish ${m.state}", instant',
+        "  }",
+        "}",
+        'say "after", instant',
+        "exit",
+      ),
+    ),
+    prelude: () => {},
+    between: loadedUnderABlock,
+    atHold: () => [],
+    blockDue: false,
+    reference: (session) => drain(session, (s) => [...loadedUnderABlock(s), ...s.runOn().events]),
+  },
   boundaryPlain: {
     role: "boundary",
     state: "plain",

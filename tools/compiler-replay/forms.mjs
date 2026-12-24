@@ -177,7 +177,8 @@ const SET_SOURCE = { set: "corpus", name: "name", key: "sha256" };
 // (a source the runner gave up on: the run it was in, and the work and allowance where the units ran out)
 const SET_STOP = { run: "object|null", work: optional("count"), allowance: optional("count") };
 
-// A package's record (`tests/families/packages.mjs`): per mode and tree, the core's analysis and the research route.
+// A package's record (`tests/families/packages.mjs`): per mode and tree, the core's analysis, a creator's compile and,
+// where that gives no plan, the research route; a head from before #7360 runs the first and the last.
 const RUN = {
   trace: "trace",
   questions: "questions",
@@ -210,7 +211,39 @@ const ROUTE = {
   outside: "refusal|null",
   ...RUN,
 };
-const PACKAGE_TREE = { analysis: ANALYSIS, route: ROUTE };
+// (what a compile gave back: a returned one its diagnostics and, where the checker was reached, its hashes; a thrown one
+// its error, and whatever it had made; one stopped at a limit of the compiler, which returns TSC012, no facts, and no
+// checked result where the checker gave none; one with errors told in place of a refusal what that says, `refused`)
+const RETURNED = {
+  ...ROUTE,
+  diagnostics: "digest16",
+  error: "null",
+  text: "null",
+  refused: "null",
+  outside: "null",
+};
+const CHECKED = { ...RETURNED, analysed: "true", checked: "digest16", facts: "digest16" };
+const UNPLANNED = { ...CHECKED, plan: "null", refused: "digest16|null" };
+const THREW = {
+  ...ROUTE,
+  plan: "null",
+  diagnostics: "null",
+  error: "name",
+  text: "digest16",
+  refused: "null",
+};
+const NO_CHECKER = { analysed: "false", plan: "null", checked: "null", facts: "null" };
+const PACKAGE_TREES = [
+  oneOf(
+    { analysis: ANALYSIS, compile: { ...CHECKED, plan: "digest16" } },
+    { analysis: ANALYSIS, compile: { ...UNPLANNED, facts: "digest16|null" }, route: ROUTE },
+    { analysis: ANALYSIS, compile: { ...UNPLANNED, checked: "null", facts: "null" }, route: ROUTE },
+    { analysis: ANALYSIS, compile: { ...THREW, analysed: "true" }, route: ROUTE },
+    { analysis: ANALYSIS, compile: { ...RETURNED, ...NO_CHECKER } },
+    { analysis: ANALYSIS, compile: { ...THREW, ...NO_CHECKER, outside: "null" } },
+  ),
+  { analysis: ANALYSIS, route: ROUTE },
+];
 const PACKAGE_SOURCE = { name: "name", root: "count", input: "digest16|null" };
 
 /** Every raw form the report reads, by name. */
@@ -226,12 +259,12 @@ export const FORMS = {
     { ...SET_SOURCE, uncharged: "safety net", run: "object|null" },
   ),
   "package record": oneOf(
-    {
+    ...PACKAGE_TREES.map((tree) => ({
       ...PACKAGE_SOURCE,
       files: "count",
       differing: "count",
-      modes: list({ mode: "name", same: "bool", base: PACKAGE_TREE, head: PACKAGE_TREE }, 1),
-    },
+      modes: list({ mode: "name", same: "bool", base: tree, head: tree }, 1),
+    })),
     { ...PACKAGE_SOURCE, incomplete: "name" },
   ),
   "owed head": {
@@ -250,7 +283,18 @@ export const FORMS = {
     bound: { timeout: "count", memory: "count" },
     tests: list("name"),
     checks: optional("false"),
-    jobs: list({ id: "job", name: "job name", part: "part" }, 1),
+    twoTrees: optional("true"),
+    // (a manifest written before #7821 keeps no job's script and Node)
+    jobs: list(
+      {
+        id: "job",
+        name: "job name",
+        part: "part",
+        script: optional("text"),
+        node: optional("name"),
+      },
+      1,
+    ),
     inputs: { corpus: "path|null", packages: map("digest16", "package id") },
   },
   "job record": open({

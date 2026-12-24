@@ -115,6 +115,20 @@ const ROWS: readonly Row[] = [
     errors: ["TSV053"],
     reports: true,
   },
+  {
+    name: "only a goto that cannot run starts the file with the exit",
+    source: 'wait 1 s\nDEAD {\ngoto "side.tease"\n}\ngoto "main.tease"',
+    side: "exit",
+    errors: ["TSV053"],
+    reports: true,
+  },
+  // TSV072, a call of the file it stands in.
+  {
+    name: "only a line that cannot run calls the function that calls its own file",
+    source: 'function visit { call "main.tease" }\nDEAD {\nvisit()\n}\nexit',
+    errors: ["TSV072"],
+    reports: true,
+  },
   // TSV054, a goto that may leave a variable without its value.
   {
     name: "the goto past the let cannot run",
@@ -221,6 +235,7 @@ const ROWS: readonly Row[] = [
     source: `LIVE {\nplayer.firstName = "Sam"\n}\n${NAME}\nexit`,
     errors: [],
     reports: false,
+    waits: true,
   },
   {
     name: "the read of the property cannot run",

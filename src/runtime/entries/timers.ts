@@ -2,7 +2,7 @@ import type { DelayDisplay, DurationUnitPlan, PlanSourceLocation } from "../../p
 import type { Variable } from "../../plan/names.js";
 import { copySpan } from "../../plan/source-location.js";
 import { cloneTimerCore, timerProperty } from "../background/timers.js";
-import { creatorOf, type Creator, type Creators, type SharedCapture } from "../chain/creators.js";
+import type { Creators, SharedCapture } from "../chain/creators.js";
 import type { ChainFrame, GeneratedState, RecordSlot, RegionSlotFacts } from "../chain/chain.js";
 import { scopeRecordBreak } from "../chain/records.js";
 import { type GeneratedBuild, regionFacts } from "../chain/build.js";
@@ -112,7 +112,11 @@ export function timerEntries(
           {
             creator: () => ({}),
             copy: cloneTimerCore,
-            created: ({ timer }) => creators.timers.set(timer.timerId, shared),
+            created: ({ timer }) =>
+              creators.timers.set(timer.timerId, {
+                activation: frame.activation,
+                captures: shared,
+              }),
           },
           durationDraws(state, place),
           {
@@ -149,13 +153,12 @@ export function sharedCaptures(
   captures: readonly ScopeRecord[],
   place: PlaceId,
   source: "timer" | "button" | "media",
-): Creator {
+): readonly SharedCapture[] {
   if (!Array.isArray(captures) || captures.length !== variables.length)
     throw new Error(
       `The ${source} at place ${place} gives no list of ${variables.length} records, one per variable its block shares.`,
     );
-  const facts = regionFacts(build, frame);
-  if (variables.length === 0) return creatorOf(frame, facts, []);
+  if (variables.length === 0) return [];
   const shared = variables.map((variable, index): SharedCapture => {
     const record: unknown = captures[index];
     if (!isScopeRecord(record) || !record.bindings.has(variable.name))
@@ -169,7 +172,7 @@ export function sharedCaptures(
     throw new Error(
       `The ${source} at place ${place} gives at ${broken} for '${variables[broken]!.name}' another record than for its scope's other variables, or one another scope's has.`,
     );
-  const owners = recordOwners(facts);
+  const owners = recordOwners(regionFacts(build, frame));
   const inherited =
     frame.kind === "block" ? captureIndexes(build.captured.get(frame.functionId) ?? []) : null;
   for (const [index, { variable, record }] of shared.entries()) {
@@ -188,7 +191,7 @@ export function sharedCaptures(
         `The ${source} at place ${place} gives at ${index} a record of '${variable.name}' its frame does not hold.`,
       );
   }
-  return creatorOf(frame, facts, shared);
+  return shared;
 }
 
 /** By variable ID, the record slot of a region's that holds it, made once per region. */

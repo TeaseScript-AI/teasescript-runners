@@ -329,9 +329,9 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let flagHost = askBoolean "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
     [
-      "W TSV043 'x.n': 'x' may not have property 'n' here. If it is an object without 'n', the Tease stops with an " +
-        "error at this line. A speaker takes the property. 'x' may be a speaker, whose properties are known only " +
-        "when the script runs.",
+      "W TSV043 'x.n': 'x' may not have property 'n' here. If it does not, the Tease stops with an error at this " +
+        "line. Only 'player' takes a new property. 'x' may be a speaker, whose properties are known only when the " +
+        "script runs.",
       `W TSV043 'x.n': 'x' may hold an object without property 'n' here. If it does, the Tease stops with an error ` +
         "at this line.",
     ],
@@ -803,7 +803,8 @@ test("a word that came with its value from another line names that value's origi
       .filter((found) => found.site !== "hostValue")
       .map((found) => found.message),
     [
-      `${member} Assign 'x.n' before this line. 'x' may be a speaker, whose properties are known only when the ` +
+      `${member} Every speaker it may be needs 'n' in its block. Only 'player' takes it from an assignment. ` +
+        "'x' may be a speaker, whose properties are known only when the " +
         "script runs.",
       `${member} 'x' may be a timer handle, whose properties are known only when the script runs.`,
       `${member} ${OUTSIDE("x")}`,

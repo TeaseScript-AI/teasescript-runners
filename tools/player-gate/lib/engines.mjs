@@ -39,7 +39,7 @@ export function adb(serial, ...args) {
   return execFileSync("adb", ["-s", serial, ...args], { encoding: "utf8" });
 }
 
-/** The phone's battery level, temperature and power source, as the report states them beside phone numbers. */
+/** The phone's battery level, temperature and power source, which each of its samples records. */
 export function phoneBattery(serial) {
   const text = adb(serial, "shell", "dumpsys", "battery");
   const field = (name) => new RegExp(`^\\s*${name}: (.+)$`, "mu").exec(text)?.[1]?.trim() ?? null;
@@ -53,14 +53,19 @@ export function phoneBattery(serial) {
 
 /** The desktop viewport every desktop sample uses, the browser smoke's; the Pixel uses the phone's own. */
 const DESKTOP = { width: 1440, height: 900 };
+/** A phone's page on the desktop: its size, touch, and where the engine has it (not Firefox) its mobile viewport. */
+const phonePage = (engine) => ({
+  viewport: { width: 412, height: 780 },
+  hasTouch: true,
+  ...(engine === "firefox" ? {} : { isMobile: true }),
+});
 
 /**
- * Opens `engine`. Its `page()` gives a fresh page: on the desktop in a fresh context (no cache, no storage), on the
- * Pixel in Chrome's own profile, whose site data `clearOrigin` removes. `close()` closes what this run opened; the
- * Pixel's Chrome stays running. The Pixel refuses `origins` the camera from before any page until `close()` or
- * the connection's end: a Start that asks for one would otherwise wait on Chrome's permission sheet.
+ * Opens `engine`; `page()` gives a fresh page: on the desktop in a fresh context (headless, or on `env`'s X display), on
+ * the Pixel in Chrome's own profile, whose site data `clearOrigins` removes and which stays running after `close()`. The
+ * Pixel refuses `origins` the camera, whose permission sheet would hold a Start, until then or the connection's end.
  */
-export async function openEngine(engine, { origins = [] } = {}) {
+export async function openEngine(engine, { origins = [], env } = {}) {
   if (!ENGINES.includes(engine)) cannotRun(`unknown engine '${engine}' (${ENGINES.join(", ")})`);
   const { chromium, firefox, webkit } = playwright();
   if (engine === "pixel") {
@@ -114,14 +119,19 @@ export async function openEngine(engine, { origins = [] } = {}) {
       },
     };
   }
-  const browser = await { chromium, firefox, webkit }[engine].launch({ headless: true });
+  const browser = await { chromium, firefox, webkit }[engine].launch(
+    env === undefined ? { headless: true } : { headless: false, env },
+  );
   return {
     engine,
     serial: null,
     version: browser.version(),
     cdp: engine === "chromium",
-    async page({ touch = false } = {}) {
-      const context = await browser.newContext({ viewport: DESKTOP, hasTouch: touch });
+    connected: () => browser.isConnected(),
+    async page({ touch = false, phone = false } = {}) {
+      const context = await browser.newContext(
+        phone ? phonePage(engine) : { viewport: DESKTOP, hasTouch: touch },
+      );
       const page = await context.newPage();
       return { page, context, close: () => context.close().catch(() => {}) };
     },

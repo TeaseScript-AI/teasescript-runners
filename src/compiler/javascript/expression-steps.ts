@@ -15,7 +15,6 @@ import type {
   BinaryExpressionPlan,
   CallExpressionPlan,
   ExpressionPlan,
-  LiteralExpressionPlan,
   StorageLoadExpressionPlan,
   TagQueryExpressionPlan,
   TemplatePartPlan,
@@ -333,7 +332,7 @@ function collection(
         : entryCode(walk.pool, "set", null, walk.P(), items);
   if (stage === 0) {
     const literals = elements.flatMap((element) =>
-      isPlain(element) ? [literalCode(element.value)] : [],
+      element.kind === "literal" ? [literalCode(element.value)] : [],
     );
     if (literals.length === elements.length) {
       walk.statements.push(`${target} = ${call(`[${literals.join(", ")}]`)};`);
@@ -714,10 +713,6 @@ function textOf(part: TemplatePartPlan): string {
   return part.kind === "text" ? part.value : "";
 }
 
-/** Whether an expression is a literal with no check of its own: one kind of call may refuse what another takes. */
-const isPlain = (expression: ExpressionPlan): expression is LiteralExpressionPlan =>
-  expression.kind === "literal" && expression.cellCheck === undefined;
-
 /**
  * A literal as JavaScript source: its JSON text, as the plan's JSON text has it, so the module depends on that text
  * alone. No compilation writes a literal `-0` (source writes it as `-` applied to `0`); one would be `0` there.
@@ -846,8 +841,10 @@ function callStep(
     if (method !== null && frame.late !== true) frame.operand = walk.hold();
     frame.held += 1;
     const args = walk.slot(frame.at + frame.held - 1);
-    if (values.every(isPlain)) {
-      const literals = values.map(({ value }) => literalCode(value));
+    if (values.every((value) => value.kind === "literal")) {
+      const literals = values.map((value) =>
+        value.kind === "literal" ? literalCode(value.value) : "",
+      );
       walk.statements.push(`${args} = [${literals.join(", ")}];`);
       frame.next = values.length;
     } else walk.statements.push(`${args} = [];`);
@@ -1065,8 +1062,10 @@ function tagQuery(
   const { target } = walk;
   const { operands } = expression;
   if (stage === 0) {
-    if (operands.every(isPlain)) {
-      const literals = operands.map(({ value }) => literalCode(value));
+    if (operands.every((operand) => operand.kind === "literal")) {
+      const literals = operands.map((operand) =>
+        operand.kind === "literal" ? literalCode(operand.value) : "",
+      );
       walk.statements.push(`${target} = [${literals.join(", ")}];`);
       frame.next = operands.length;
     } else {

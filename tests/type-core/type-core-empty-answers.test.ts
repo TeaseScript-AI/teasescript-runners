@@ -69,6 +69,11 @@ const WITNESSES: readonly (readonly [string, string, Holds])[] = [
     'function less(x) {\n  return x - 1\n}\nsay "${less("a")}"\nexit\n',
     "told",
   ],
+  [
+    "a wrong value in a function's timer",
+    'let purse = 5\nfunction spend(p) {\n  timer async 1 s {\n    say "${purse - p}"\n  }\n}\nspend("x")\nwait 2 s\nexit\n',
+    "told",
+  ],
   ["a member a value does not have", 'let n = 5\nsay "${n.length}"\nexit\n', "told"],
   ["a loop over a whole number", 'for x in 5 {\n  say "${x}"\n}\nexit\n', "nothing to go through"],
   // Values that must have an answer, each in a form the checker reads by a way of its own.
@@ -148,11 +153,6 @@ const WITNESSES: readonly (readonly [string, string, Holds])[] = [
     "an argument of a call after one that never returns",
     'function stop {\n  exit\n}\nfunction g(x) {\n  let k: integer = x\n}\nstop()\ng("a")\nexit\n',
     lost(8088, "5: contract of g.x"),
-  ],
-  [
-    "a wrong value in a function's timer",
-    'let purse = 5\nfunction spend(p) {\n  timer async 1 s {\n    say "${purse - p}"\n  }\n}\nspend("x")\nwait 2 s\nexit\n',
-    lost(7958, "4: result of -"),
   ],
   ["a sum of texts", 'let s = ["a"]\nsay "${sum(s)}"\nexit\n', lost(6431, "2: result of sum")],
 ];

@@ -904,7 +904,7 @@ export function placeText(walk: Consumers, root: PlaceId, path: readonly string[
 
 /**
  * A store's root as a fix declares it (ADR 0021 rule 1.1): a variable by its `let` or `global`, a parameter, a
- * function's result; `null` for any other place.
+ * function's result, a field's speaker (`storeSteps`); `null` for any other place.
  */
 export function storeRoot(walk: Consumers, root: PlaceId): StoreRoot | null {
   const { program } = walk.pass;
@@ -915,6 +915,7 @@ export function storeRoot(walk: Consumers, root: PlaceId): StoreRoot | null {
       : null;
   if (kind.kind === "result")
     return { kind: "result", name: program.functionOf(kind.fn).name, site: null };
+  if (kind.kind === "speakerProperty") return { kind: "speaker", name: kind.speaker, site: null };
   return kind.kind === "parameter" ? { kind: "parameter", name: kind.name, site } : null;
 }
 
@@ -1019,7 +1020,7 @@ export function storeSteps(
 ): StoreStep[] {
   // (the written type at each prefix one step below the one before, never walked again from its root, #1194)
   let below = written;
-  return path.map((step, index): StoreStep => {
+  const steps = path.map((step, index): StoreStep => {
     const term = below;
     if (below !== null) below = termAt(below, [step]);
     if (step === "entry") return { collection: "dict" };
@@ -1032,4 +1033,7 @@ export function storeSteps(
           ).map((item) => item.tag);
     return { collection: above.includes("dict") ? "dict" : above.includes("set") ? "set" : "list" };
   });
+  const { kind } = walk.pass.program.place(root);
+  if (kind.kind !== "speakerProperty") return steps;
+  return keptSteps<StoreStep>(walk.pass.program.work, [{ property: kind.name }], steps);
 }

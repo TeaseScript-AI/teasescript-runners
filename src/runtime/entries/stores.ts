@@ -3,6 +3,7 @@ import type { EntryTrace } from "../chain/trace-hooks.js";
 import { DICT_ACCESS } from "../../dict-operations.js";
 import type { ConstantWrite } from "../../constant-rules.js";
 import { hasAssignableProperties, handleKindOf } from "../../handle-members.js";
+import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import { checkIndexTarget, type IndexStoreContext } from "../native/operations/access.js";
 import { refuseConstantWrite } from "../native/operations/constant-writes.js";
@@ -518,6 +519,17 @@ export function storeEntries<S extends EntryState<S>>(
           );
         // A speaker keeps its properties as the session's state, which every name for it reads.
         if (isSpeakerReference(object)) {
+          // V30 §37: only `player` takes a property its declaration does not give
+          if (requireExisting && !SPEAKER_FIELD_DOMAINS.has(property)) {
+            const speaker = referencedSpeaker(references, object, state.span(place));
+            if (speaker.identifier !== PLAYER && !speaker.properties.has(property))
+              throw missingObjectProperty(
+                referenceLabel(target),
+                property,
+                [...speaker.properties.keys()],
+                state.span(place),
+              );
+          }
           storeSpeakerProperty(object, property, value, state.span(place));
           state.trace?.stateWritten(object, property, value, state.span(place), { property });
           return;

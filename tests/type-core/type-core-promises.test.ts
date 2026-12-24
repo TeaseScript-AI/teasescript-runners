@@ -4,15 +4,9 @@ import test from "node:test";
 
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { compileProjectWithBackend } from "../../src/compiler.js";
-import { createDiagnostic } from "../../src/diagnostics.js";
-import type { CallCheckPlan, PartCheckPlan, TypePlan } from "../../src/plan/model.js";
+import type { PartCheckPlan, TypePlan } from "../../src/plan/model.js";
 import type { SourceSpan } from "../../src/source.js";
-import {
-  type CallChecks,
-  type CoreRuntimeChecks,
-  NO_CORE_CHECKS,
-  type TypeAnalysisBackend,
-} from "../../src/type-inference/backend.js";
+import type { CoreRuntimeChecks, TypeAnalysisBackend } from "../../src/type-inference/backend.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import { coreRequest } from "../helpers/type-core-analysis.js";
 
@@ -115,14 +109,11 @@ type Crossing = readonly [finds: string, script: Script, fault: Partial<Compiler
 type Change = "lost" | "narrowed" | "widened" | "moved" | "unwarned" | "game";
 
 const lineOf = ({ span }: { readonly span: SourceSpan }): number => span.start.line + 1;
-const analysed = (
-  edit: (checked: Checked) => Checked,
-  backend = CORE_BACKEND,
-): Partial<Compiler> => ({
+const analysed = (edit: (checked: Checked) => Checked): Partial<Compiler> => ({
   CORE_BACKEND: {
     name: CORE_BACKEND.name,
     analyze: (request) => {
-      const outcome = backend.analyze(request);
+      const outcome = CORE_BACKEND.analyze(request);
       return { ...outcome, facts: () => outcome.facts(), checked: edit(outcome.checked) };
     },
   },
@@ -214,10 +205,7 @@ const ADDS = script(
   'function put(v) {\n  let xs = []\n  xs.addAll([{key: h}, {key: null}])\n  xs.add({key: 1.5})\n  xs.add({other: v})\n  let ys = []\n  ys.addAll([{key: k}, {key: null}])\n  ys.add({key: "a"})\n  ys.add({other: v})\n}\nput(4)\nput("four")',
 );
 const CHOSEN = script(
-  'function f(x, y) {\n  wait 2 ms\n  x = y\n  say x\n  let z: integer = 1\n  z = k\n}\nf(1, h)\nf("none", h)',
-);
-const FIRST = script(
-  'function f(x, y) {\n  x = y\n  say x\n}\nfunction g(x, y) {\n  x = y\n  say x\n}\nf(1, h)\nf("none", h)\ng(1.5, k)\ng(false, k)',
+  'function f(x, y) {\n  wait 2 ms\n  x = y\n  say x\n}\nf(1, h)\nf("none", h)\nlet z: integer = 1\nz = k',
 );
 const FALLBACKS = script(
   "let n: number? = null\nsay n otherwise h\nlet t: string? = null\nsay t otherwise k",
@@ -248,87 +236,10 @@ const one = (change: (part: PartCheckPlan) => PartCheckPlan | null, line = 6): P
       }),
     ),
   }));
-const callsAt = (
-  edit: (checks: CallChecks["checks"]) => CallChecks["checks"],
-  backend = CORE_BACKEND,
-) =>
-  analysed((checked) => {
-    const core = checked.coreChecks;
-    assert.ok(core?.calls);
-    const calls = { ...core.calls, checks: edit(core.calls.checks) };
-    return { ...checked, coreChecks: { ...core, calls } };
-  }, backend);
-const changeKind = (
-  line: number,
-  from: "integer" | "number" | "string",
-  kind: "integer" | "number",
-  backend = CORE_BACKEND,
-) =>
-  callsAt(
-    (checks) =>
-      on(checks, line, ({ byCall }) => ({
-        byCall: byCall.map(({ numbers, check }) => ({
-          numbers,
-          check: check?.type.kind === from ? { ...check, type: { kind } } : check,
-        })),
-      })),
-    backend,
-  );
-
-/** Trial input until the walk publishes the two helpers' decisions. The warnings and the checks are independent. */
-const twoHelpers: TypeAnalysisBackend = {
-  name: "core",
-  analyze({ files }) {
-    const [f, g, a, b, c, d] = files[0]!.program.statements;
-    assert.ok(f?.kind === "functionDeclaration" && g?.kind === "functionDeclaration");
-    const [first, second] = [f.body.statements[0], g.body.statements[0]];
-    assert.ok(first?.kind === "assignmentStatement" && second?.kind === "assignmentStatement");
-    const choices = (one: TypePlan, two: TypePlan): CallCheckPlan => ({
-      byCall: [one, two].map((type, at) => ({ numbers: [at], check: { type, place: "'x'" } })),
-    });
-    const calls: CallChecks = {
-      kinds: new Map([
-        [f, 2],
-        [g, 2],
-      ]),
-      numbers: new Map(
-        [a, b, c, d].map((node, at) => {
-          assert.ok(
-            node?.kind === "expressionStatement" && node.expression.kind === "callExpression",
-          );
-          return [node.expression, at % 2] as const;
-        }),
-      ),
-      checks: new Map([
-        [first.value, choices(INTEGER, { kind: "string" })],
-        [second.value, choices({ kind: "number" }, { kind: "boolean" })],
-      ]),
-    };
-    const warning = (span: SourceSpan) =>
-      createDiagnostic(
-        "warning",
-        "TSV041",
-        "This may bring a value of another type, but 'x' takes another type. It is checked when the script runs.",
-        span,
-      );
-    return {
-      checked: {
-        diagnostics: [[warning(first.value.span), warning(second.value.span)]],
-        runtimeChecks: new Map(),
-        coreChecks: { ...NO_CORE_CHECKS, calls },
-        formShapes: new Map(),
-        ways: { paths: new Map(), operands: new Map(), cannotRun: new Set() },
-        unreachable: new Set(),
-        speakerFlow: { reads: new Map(), stores: new Map() },
-        storageTypes: [],
-        known: () => undefined,
-      },
-      facts() {
-        throw new Error("The direct literal calls need no inferred types.");
-      },
-    };
-  },
-};
+const kinds = (...now: readonly ("integer" | "number" | "string")[]): Partial<Compiler> =>
+  core(({ chosenChecks }) => ({
+    chosenChecks: on(chosenChecks, 3, (check) => ({ ...check, kinds: now })),
+  }));
 
 /** Each table of checks a compile publishes, by each change that can break its pair. */
 const TABLE: Readonly<Record<Table, Readonly<Record<Change, Crossing>>>> = {
@@ -424,21 +335,20 @@ const TABLE: Readonly<Record<Table, Readonly<Record<Change, Crossing>>>> = {
     unwarned: ["4 C UNTOLD", ADDS, silent(4, "The compiler cannot check here yet")],
     game: ["3 OTHER IN THE GAME", ADDS, narrowGame],
   },
-  calls: {
-    lost: ["3 P LOST", CHOSEN, callsAt((map) => on(map, 3, gone))],
-    narrowed: ["3 C UNTOLD, 3 P STRICTER", CHOSEN, changeKind(3, "string", "integer")],
-    widened: ["3 C UNTOLD, 3 P WIDER", CHOSEN, changeKind(3, "integer", "number")],
+  chosenChecks: {
+    lost: ["3 P LOST", CHOSEN, core((all) => ({ chosenChecks: on(all.chosenChecks, 3, gone) }))],
+    narrowed: ["3 C UNTOLD, 3 P STRICTER", CHOSEN, kinds("integer")],
+    widened: ["3 C UNTOLD, 3 P WIDER", CHOSEN, kinds("number", "string")],
     // (a compile has one such check at most here, so it goes to a store of another name)
     moved: [
-      "3 P LOST, 6 C UNTOLD",
+      "3 P LOST, 9 C UNTOLD",
       CHOSEN,
       analysed((checked) => {
-        const calls = checked.coreChecks?.calls;
-        const [check] = calls?.checks.values() ?? [];
-        const store = [...checked.runtimeChecks.keys()].find((node) => lineOf(node) === 6);
-        assert.ok(checked.coreChecks && calls && check && store?.kind === "assignmentStatement");
-        const checks = new Map([[store.value, check]]);
-        return { ...checked, coreChecks: { ...checked.coreChecks, calls: { ...calls, checks } } };
+        const [check] = checked.coreChecks?.chosenChecks?.values() ?? [];
+        const store = [...checked.runtimeChecks.keys()].find((node) => lineOf(node) === 9);
+        assert.ok(checked.coreChecks && check && store?.kind === "assignmentStatement");
+        const chosenChecks = new Map([[store, check]]);
+        return { ...checked, coreChecks: { ...checked.coreChecks, chosenChecks } };
       }),
     ],
     unwarned: ["3 C UNTOLD", CHOSEN, silent(3, "'x' has the type")],
@@ -447,8 +357,9 @@ const TABLE: Readonly<Record<Table, Readonly<Record<Change, Crossing>>>> = {
       "3 OTHER IN THE GAME",
       CHOSEN,
       game((module) =>
-        module.replaceAll(/(integer|string)(\\"\},\\"place\\":)/gu, (_, kind, rest) =>
-          kind === "integer" ? `string${rest}` : `integer${rest}`,
+        module.replaceAll(
+          /(integer|string)(\\"\},\\"place\\":\\"chosenChecks)/gu,
+          (_, kind, rest) => (kind === "integer" ? `string${rest}` : `integer${rest}`),
         ),
       ),
     ],
@@ -546,66 +457,61 @@ const TABLE: Readonly<Record<Table, Readonly<Record<Change, Crossing>>>> = {
 };
 
 /** The breaks of a script with a fault planted, each `LINE VERDICT` once. */
-function breaksOf(given: Script, fault: Partial<Compiler>, backend = CORE_BACKEND): string {
-  const finds = pairReader({ ...COMPILER, CORE_BACKEND: backend, ...fault })(given);
+function breaksOf(given: Script, fault: Partial<Compiler>): string {
+  const finds = pairReader({ ...COMPILER, ...fault })(given);
   assert.ok(finds !== null, given.source);
   const breaks = finds.filter(broken).map(({ line, verdict }) => `${line} ${verdict}`);
   return [...new Set(breaks)].sort().join(", ");
 }
 
-test("a check chosen by call distinguishes a missing, different, exchanged, silent or unused check", () => {
-  const check = (wanted: string, fault: Partial<Compiler>) =>
-    assert.equal(breaksOf(FIRST, fault, twoHelpers), wanted);
-  check("", {});
-  check(
-    "2 P LOST",
-    callsAt((map) => on(map, 2, gone), twoHelpers),
-  );
-  check("6 C UNTOLD, 6 P STRICTER", changeKind(6, "number", "integer", twoHelpers));
-  check("2 C UNTOLD, 2 P WIDER", changeKind(2, "integer", "number", twoHelpers));
-  check(
-    "2 P WRONG CALL",
-    callsAt(
-      (map) =>
-        on(map, 2, ({ byCall }) => ({
-          byCall: byCall.map((group, at) => ({ ...group, numbers: byCall[1 - at]!.numbers })),
-        })),
-      twoHelpers,
-    ),
-  );
-  check(
-    "2 C UNTOLD, 2 P WIDER, 6 C UNTOLD, 6 P WIDER",
-    callsAt((map) => exchanged(map, 2, 6), twoHelpers),
-  );
-  check("2 C UNTOLD", silent(2, "This may bring"));
-  check(
-    "2 UNREAD IN THE GAME",
-    game((module) => module.replace(/rt\.checkByCall\([^;]+;/u, "")),
-  );
-  check(
-    "2 OTHER IN THE GAME",
-    game((module) => module.replace('\\"integer\\"},\\"place\\":', '\\"number\\"},\\"place\\":')),
-  );
-});
-
-test("each table of checks shows each change that breaks its pair", async (t) => {
+test("each table of checks shows each change that breaks its pair", () => {
   const request = coreRequest([{ path: "main.tease", source: CHOSEN.source }], CHOSEN.globals);
   assert.ok(request !== null);
   const published = Object.keys(CORE_BACKEND.analyze(request).checked.coreChecks ?? {});
   assert.deepEqual([...published, "runtimeChecks"].sort(), Object.keys(TABLE).sort());
-  // A missing plan in one table must not hide the other tables' results.
+  const got: string[] = [];
+  const wanted: string[] = [];
   for (const [table, changes] of Object.entries(TABLE))
-    await t.test(table, () => {
-      const got: string[] = [];
-      const wanted: string[] = [];
-      for (const [change, crossing] of Object.entries(changes)) {
-        if (typeof crossing === "string") continue;
-        const [finds, given, fault] = crossing;
-        got.push(`${table} ${change}: ${breaksOf(given, {})} > ${breaksOf(given, fault)}`);
-        wanted.push(`${table} ${change}:  > ${finds}`);
-      }
-      assert.deepEqual(got, wanted);
-    });
+    for (const [change, crossing] of Object.entries(changes)) {
+      if (typeof crossing === "string") continue;
+      const [finds, given, fault] = crossing;
+      got.push(`${table} ${change}: ${breaksOf(given, {})} > ${breaksOf(given, fault)}`);
+      wanted.push(`${table} ${change}:  > ${finds}`);
+    }
+  assert.deepEqual(got, wanted);
+});
+
+/** A store that a function's calls share, one with a whole number and one with an outside value. */
+const shared = (start: string, place: string, value: string): Script =>
+  script(`global s = ${start}\nfunction put(v) {\n  ${place} = ${value}\n}\nput(1)\nput(h)`, "h");
+
+test("a warning that names a list's elements or a variable's parts is held to the check there (#8637)", () => {
+  const many = (kind: "list" | "set", element: TypePlan): TypePlan => ({ kind, element });
+  // (each a check of another kind, or of the right kind at another level)
+  const ofLists: readonly TypePlan[] = [
+    many("list", { kind: "string" }),
+    many("set", INTEGER),
+    many("list", many("list", INTEGER)),
+    INTEGER,
+  ];
+  const ofValues: readonly TypePlan[] = [
+    { kind: "string" },
+    { kind: "union", members: [{ kind: "string" }, many("list", either("integer", "null"))] },
+  ];
+  const stores: readonly (readonly [Script, readonly TypePlan[]])[] = [
+    [shared("null", "s", "[v]"), ofLists],
+    [shared("{n: null}", "s.n", "[v]"), ofLists],
+    [shared("{n: null}", "s.n", "v"), ofValues],
+  ];
+  for (const [given, others] of stores) {
+    const without = whole((map) => on(map, 3, gone));
+    const wrong = others.map((other) => whole((map) => on(map, 3, typed(other))));
+    assert.deepEqual(
+      [{}, without, ...wrong].map((fault) => breaksOf(given, fault)),
+      ["", "3 P LOST", ...others.map(() => "3 C UNTOLD, 3 P WIDER")],
+      given.source,
+    );
+  }
 });
 
 test("a check that the lowering or the game's text does not show is a break", () => {

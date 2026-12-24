@@ -95,7 +95,11 @@ export function buttonEntries(
           snapshot,
           {
             creator: () => ({}),
-            created: ({ button }) => creators.buttons.set(button.buttonId, shared),
+            created: ({ button }) =>
+              creators.buttons.set(button.buttonId, {
+                activation: frame.activation,
+                captures: shared,
+              }),
           },
           { text: shown, persist: constant.persist, handlerFunctionId: constant.block },
           at.instruction,

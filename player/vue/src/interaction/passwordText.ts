@@ -9,6 +9,15 @@ export const passwordAttributes = {
   spellcheck: "false",
 } as const;
 
+const refuse = (event: Event): void => event.preventDefault();
+
+/**
+ * The listeners of a password field while its text is masked: it gives nothing to copy, cut or drag, as a browser's own
+ * password field does. Else Chromium and WebKit give its dots, which pasted become the password, and Firefox its text
+ * (#8634).
+ */
+export const maskedListeners = { copy: refuse, cut: refuse, dragstart: refuse } as const;
+
 /**
  * A password has one line: a line break pasted or dropped into its field goes before the field's text is read, as a
  * text input strips it, with the caret where it was. Listen in the capture phase, before the field's own listeners.

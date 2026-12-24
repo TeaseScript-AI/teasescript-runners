@@ -80,8 +80,8 @@ export type WorkCounter =
   | "checksSkipped"
   | "rejectPasses"
   | "stopPasses"
-  // #3979's rule: a request's units under the ownership policy before a work refusal or an unconfirmed table sent it
-  // to the base dispatch, counted apart in the base's analysis, which has its own allowance (decision 66961, clause 3)
+  // #3979's rule: a request's units under the ownership policy before an unconfirmed table sent it to the base
+  // dispatch, counted apart in the base's analysis, which has its own allowance (decision 66961, clause 3)
   | "ownershipAttempt"
   // admission's copies: alias keys, signatures and groups; the eligibility index; the quiet proofs of a
   // class; the member visits a proof that is not quiet makes; the structure levels
@@ -330,7 +330,7 @@ export class WorkLedger {
   public charge(counter: WorkCounter, units = 1): void {
     if (this.#sealed)
       throw new Error(
-        `Work charged (${counter}) after the dispatch decision under an ownership table (#3979).`,
+        `Work charged (${counter}) after the route settled its answer (#3979, #7643).`,
       );
     if (this.#stopped !== null || this.#apart) {
       this.#finishing += units;
@@ -366,7 +366,7 @@ export class WorkLedger {
    */
   public carry(units: number): void {
     if (this.#sealed)
-      throw new Error("Work carried after the dispatch decision under an ownership table (#3979).");
+      throw new Error("Work carried after the route settled its answer (#3979, #7643).");
     this.#carried += units;
     this.#debit?.(units, true);
   }
@@ -388,11 +388,11 @@ export class WorkLedger {
     return this.#total + this.#finishing + this.#carried;
   }
 
-  /** Whether the route sealed the ledger (`seal`): its decision made, nothing may be charged. */
+  /** Whether the route sealed the ledger (`seal`): its answer settled, nothing may be charged. */
   #sealed = false;
 
   /**
-   * Seals the ledger once the route's decision under an ownership table is made (r4-483, clause 3): the published
+   * Seals the ledger once the route has settled the answer it publishes (r4-483, clause 3; #7643): the published
    * result's known values then read stored data alone (`ReadKinds`), so any later charge is a defect, never a refusal.
    */
   public seal(): void {

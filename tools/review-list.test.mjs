@@ -154,8 +154,8 @@ test("a changed test a held list names by its file, whole or by title, is marked
   const some = "may be SKIPPED, then no evidence: a title that fits it waits for";
   const check = (held) =>
     `${held} tests or whole test files ("*") are skipped while they fail. Before you name a test as what guards ` +
-    "something, see that it is none of them, by its file, or the helper's that registers it: " +
-    "rg -F tests/ITS/FILE.test.ts tests/helpers/*-refusals.ts";
+    "something, also one of a file you did not change, see that it is none of them: " +
+    "node tools/review-list.mjs --held tests/ITS/FILE.test.ts";
   assert.equal(
     changedTests(t, tests("check(1);"), tests("check(2);"), {
       "tests/helpers/core-refusals.ts": `${list}\n`,
@@ -179,6 +179,54 @@ test("a changed test a held list names by its file, whole or by title, is marked
     }),
     `## Changed tests: 1\n1. changed tests/b.test.ts:1 "a" (${waits} #5, player-refusals.ts)\n${check(1)}`,
   );
+});
+
+test("--held names by title the held tests of a file, also those a helper it imports registers, and says what it cannot see (Q-746)", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "review-list-held-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  write(root, {
+    "tests/runtime/a.test.ts":
+      'import { expectedTest } from "../helpers/play/play.js";\nconst expected = expectedTest(1);\n' +
+      'expected("helped", () => {});\ntest("runs", () => {});\ntest(`one of ${1}`, () => {});\n' +
+      "for (const { name } of ROWS) test(name, () => {});\n",
+    "tests/runtime/d.test.ts": 'test("runs", () => {});\n',
+    "tests/runtime/b.test.ts": 'test("helped", () => {});\n',
+    "tests/runtime/c.test.ts": 'test("a", () => {});\n',
+    "tests/helpers/core-refusals.ts": [
+      "const LISTED = [",
+      '  { file: "tests/helpers/play/play.ts", test: "helped", issue: 34 },',
+      '  { file: "tests/runtime/a.test.ts", test: "one of 1", issue: 56 },',
+      '  { file: "tests/runtime/a.test.ts", test: "a row", issue: 78 },',
+      '  { file: "tests/runtime/c.test.ts", test: "*", issue: 90 },',
+      "];\n",
+    ].join("\n"),
+  });
+  git(root, "init", "-q", "-b", "main");
+  const script = fileURLToPath(new URL("review-list.mjs", import.meta.url));
+  // (from a folder that is not the checkout's root, as a shell often stands in)
+  const held = (...files) =>
+    spawnSync(process.execPath, [script, "--held", ...files], {
+      cwd: join(root, "tests/runtime"),
+      encoding: "utf8",
+    });
+  const files = ["a.test.ts", join(root, "dist/tests/runtime/b.test.js"), "c.test.ts", "d.test.ts"];
+  const { status, stdout } = held(...files);
+  assert.equal(status, 0);
+  assert.deepEqual(stdout.trimEnd().split("\n"), [
+    "tests/runtime/a.test.ts: held tests",
+    '  held, so skipped: #56 "one of 1"',
+    '  held, so skipped: #78 "a row"',
+    '  held, so skipped: #34 "helped"',
+    "  1 calls have no written title, and a helper's test may be held: run the file, which prints each skipped test",
+    // (a file that does not import that helper can have a test of the same title)
+    "tests/runtime/b.test.ts: held tests",
+    '  may be held (or another file\'s test of this title is): #34 "helped"',
+    "tests/runtime/c.test.ts: held whole, so every test skipped: #90",
+    "tests/runtime/d.test.ts: no test held",
+  ]);
+  const none = held("gone.test.ts");
+  assert.deepEqual([none.status, none.stdout], [2, ""]);
+  assert.match(none.stderr, /gone\.test\.ts: no such test file/u);
 });
 
 test("an edited helper and a row removed from a table are listed outside the tests that use them, in one line per file", (t) => {

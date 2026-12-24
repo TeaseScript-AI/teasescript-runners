@@ -84,11 +84,9 @@ import {
   type Steps,
 } from "./contract/key-ids.js";
 import { labelBelow, labelPlainText, labelRoot, type Label } from "./contract/labels.js";
-import type { Judged } from "./moments/verdict.js";
 import { propertyName } from "./projection-steps.js";
 import {
   destinationOf,
-  joinedOperand,
   KeyTrie,
   keptKey,
   keyOf,
@@ -514,13 +512,6 @@ export class Admission {
     let keys = this.newlyRejected.get(d.uid);
     if (keys === undefined) this.newlyRejected.set(d.uid, (keys = new Set()));
     keys.add(keptKey(this.work, root, path));
-  }
-
-  /** Leaves out of the next pass what the verdict on the stores calls wrong: a store, a literal's cell, a join's side. */
-  public leaveOut({ brings, path }: Pick<Judged, "brings" | "path">): void {
-    if (brings === null) return;
-    if (typeof brings === "number") this.newlyRejected.set(joinedOperand(brings), new Set());
-    else this.reject(brings, brings.place, path);
   }
 
   /**

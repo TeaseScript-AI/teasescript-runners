@@ -84,7 +84,10 @@ taps the input to start typing. The last input the Playroom's own document saw d
 default focus, and a key that switches to keyboard navigation gives it; editing keys in a field change nothing. After a
 mouse or a pen, which raise the keyboard on a phone too, and before the document's first input (a hosted room's Start is
 pressed in its parent page), the pointers decide: a hovering pointer, and a primary pointer that is not touch.
-Clicks on non-interactive parts of the Playroom should not
+When the control that has the focus goes, such as a button whose time runs out, a form or the last permanent button, and
+a question stands, the composer takes the focus where it has default focus, unless a keyboard player goes on to the next
+question's buttons. While the same question stays, a button that goes leaves a focus on nothing or on selected text
+alone. Clicks on non-interactive parts of the Playroom should not
 arbitrarily steal typing focus. A click on a permanent button, the theme or fullscreen control, or a camera view button
 gives typing focus back to the composer where it has default focus, unless text is selected; while the composer has
 nothing to answer, such as while a permanent button's block runs, it takes focus once it can. An explicitly focused
@@ -115,19 +118,34 @@ Standard keyboard behavior is:
   a message or a link in it, act only on a fresh press, one that began after the interaction or the message appeared
   and is not a held key's repeat, so the Space that skips a message never also answers the button that appears after
   it, and a held Enter never submits the next field. A Space held in the empty composer skips one message after
-  another. A button ignores Enter and Space held down since before focus reached it. A tap or click, likewise,
-  presses a control of the interaction, such as a choice, a `showButton` or a form's button, only when it began once the
-  control showed, so no press answers a question the player could not see yet (#7702). From then on it counts at any
-  moment, also while the controls still come in (owner, 2026-12-23, #8027);
+  another. A button ignores Enter and Space held down since before focus reached it;
+- a button that stands there takes a tap or a click at any moment, also while it comes in (owner, 2026-12-23, #8027).
+  The press is for the button it began on and for no other, wherever the buttons have moved when it ends. One that began
+  beside them answers nothing, unless the browser gives the tap to a button nearby, as Safari does, and that button has
+  not moved meanwhile. Neither does one that began before the interaction's controls showed, since nobody means a button
+  they cannot see yet (#7702).
+  A `showButton` whose own time ran out and that the script shows again at once, as at each beat of a metronome, is for
+  the player one button that stays: it does not come in again, and a press on it counts also where its time runs out
+  meanwhile. That holds while it reads the same, or while nothing was said in between, when only a number in its text
+  changes; one without a letter, such as a bare number, is another button at each change. So where a loop shows "Done"
+  for one task after another, a press at the last moment of one counts for the next.
+  Between two beats it also stands while the script waits for something the player does not see
+  ([Composer and foreground interactions](#composer-and-foreground-interactions)); a video that starts ends it. Every
+  other question waits for its own press, also the button of the script's next line and one that a jump (`goto`) leads
+  to, and so does the button itself once another question interrupted it. A press between two beats that such a question
+  follows answers nothing. A press that the engine takes before that counts for the button it began on;
 - Page Up and Page Down scroll the conversation wherever focus is in the session, also in a composer with text, but not
   in the composer's date and time fields, which use them. Home, End, Arrow Up and Arrow Down scroll it where there is
   nothing to edit: with focus on nothing, a button, a link, the conversation or a message, or in the composer's empty
   text field; in a text field with text and in a date or time field they stay the field's. Dialogs, menus, tool panels
   and other controls that use a key themselves, such as the splitter, keep their keys, and while a modal dialog is open
-  no key scrolls the conversation. Home and End go to the first and the latest message, also with Shift or Ctrl. With
+  no key scrolls the conversation. On a link whose shown address is too long for the window, Arrow Up and Arrow Down
+  first scroll [that address](READ-AND-SCROLL-THE-CONVERSATION.md#message-presentation-and-provenance). Home and End go
+  to the first and the latest message, also with Shift or Ctrl. With
   Alt or Meta, as with every other of these keys and a modifier, the conversation leaves the key to its target or the
   browser, Shift+Space on the conversation excepted. The other keys scroll by the browser's smooth scrolling, which finishes at once when the conversation or
-  the layout changes during it. Taps and touch scrolling behave as before;
+  the layout changes during it; with a reduced-motion preference they move the conversation at once. Taps and touch
+  scrolling behave as before;
 - a future user preference may invert or otherwise refine that choice;
 - whitespace-only ordinary submissions are rejected;
 - the maintained default hint is `Type your response…` when an interaction does not provide its own hint. An explicit
@@ -143,7 +161,8 @@ through 9999; a prefill in year 0000, which they cannot show, is offered as edit
 Send moves to an interaction whose field is of the other kind, the editing focus and the keyboard's state move to the
 new field. `askPassword` masks the composer's field, which keeps its one line, with an eye button at its end, "Show
 password" or "Hide password", that shows the text while the person typing chooses to, and "Caps Lock is on" under it
-while a key event reports Caps Lock; an empty field answers nothing, and the answer adds no line to the chat; after a
+while a key event reports Caps Lock; masked, it gives nothing to copy, cut or drag, as a browser's own password field
+does; an empty field answers nothing, and the answer adds no line to the chat; after a
 block interrupted it, the field is empty again; keys typed in the instant after a password is sent are ignored. The
 password field of `password: askPassword(...)` in an encrypt or decrypt call is the same masked field. A decrypt call's
 asks once. An encrypt call's asks twice on its one line: "Password" first; Enter or Send empties it, names it "Repeat
@@ -172,6 +191,16 @@ typed text is back before what was typed since, and its controls show again once
 its question was gone shows no notice (the owner's decision of 2026-11-14).
 A popup, an `exportText` or an `importText` dialog closes at once in the same way; when its answer is refused, it shows
 again once it is the question, an `importText` field with its text.
+
+A question stays in view, as it is, while a block that interrupted it only waits for something the player does not see: a
+sound or video that loads for `async`, a photo, a file that is stored or read, a save, or a lock at work without its
+dialog (#8513). Its controls or dialog, its text, notice and focus stay. An answer given meanwhile shows at once and
+reaches the script when the block is done. It ends, and the question is unanswered again, once a message comes, changes
+or goes or the Stage shows another picture first, since the player had not seen that, or once the question leaves the
+view, as at a message's reading time or a jump. A `showButton`'s press goes on past something new, as it offers no other
+answer. Where an answer ends, focus that went with it returns: to the button it was given with by key while the question
+stays in view, and otherwise to the composer where it has default focus. A form's buttons, a link's button and **Use
+image** answer nothing meanwhile. A password and a lock's dialog leave at every block and ask again empty.
 
 `askImage(...)` that allows files shows a paperclip before the composer's input, named "Attach an image", with the
 request's `hint:` as the input's hint, or "Add an image…" without one. The paperclip opens the browser's native file
@@ -228,8 +257,9 @@ answer without an image." A request without `allowSkip: true` shows no Skip.
   the same action, and so does a fresh Space in the empty composer or on the conversation, since its button is always
   preselected; other text does not;
 - a primary click on unrelated/blank Playroom space does **not** activate `showButton`;
-- a `showButton` timeout removes the button without a transcript message; the Playroom observes time at the timeout
-  so the button disappears on schedule;
+- a `showButton` timeout adds no transcript message; the Playroom observes time at the timeout, so the button leaves on
+  schedule, unless it stays as
+  [Input growth, focus, and keyboard behavior](#input-growth-focus-and-keyboard-behavior) says;
 - while any mandatory foreground interaction is active, other composer text does not advance ordinary canonical script
   execution. In the deterministic first POC it is an invalid attempt and the same interaction remains active with the
   accepted validation/retry behavior. A future LLM clarification/interpretation layer may consume non-matching text
@@ -239,10 +269,11 @@ answer without an image." A request without `allowSkip: true` shows no Skip.
 the popup's message, which names the dialog, and one button with its `buttonText`, `OK` by default, which takes focus.
 The button, by click, Enter, or Space, and Escape close it, not a click beside it; closing it continues the script and
 adds nothing to the transcript. Meanwhile the composer takes no answer. A block that interrupts the popup closes it
-until the block returns, and a restored session opens it again. While Debug runs, the dialog is not modal, so the Debug
-panel and its rewind stay usable beside it: it stands in the middle of the session's area instead of the window, below
-the tools drawer of a narrow layout, and Escape closes it only while focus is inside it. While a popup, an
-`exportText` or `importText` dialog, an `openUrl` button, or a lock waits, the composer shows no hint.
+until the block returns, but one that only waits unseen leaves it open, and a restored session opens it again. While
+Debug runs, the dialog is not modal, so the Debug panel and its rewind stay usable beside it: it stands in the middle of
+the session's area instead of the window, below the tools drawer of a narrow layout, and Escape closes it only while
+focus is inside it. While a popup, an `exportText` or `importText` dialog, an `openUrl` button, or a lock waits, the
+composer shows no hint.
 While a popup, an `exportText` or `importText` dialog, or a lock's dialog is modal, it leaves the top bar's band free
 (the top safe-area inset or fullscreen clearance included). Its overlay covers the session but the top bar, and the
 bar's theme and fullscreen buttons stay usable by pointer
@@ -310,8 +341,9 @@ one is given, otherwise the password, and without a password opener it waits for
 "That key does not open it." under the field, which takes focus. A wrong password keeps it open with "That password does
 not open it." under the field; a passed time lock whose relays the Playroom cannot reach shows "Its time has passed, but
 the time service could not be reached." and **Try again** instead of its moment; and a time lock whose moment comes
-while it shows opens it without the player. A password field masks its text, has an eye button, **Show password** or
-**Hide password**, says "Caps Lock is on" under it while it is, and offers no saved or suggested password. While the
+while it shows opens it without the player. A password field masks its text, which then cannot be copied, cut or
+dragged, has an eye button, **Show password** or **Hide password**, says "Caps Lock is on" under it while it is, and
+offers no saved or suggested password. While the
 Playroom locks or opens with what the player gave, or a time lock opens it by itself, the dialog stays and takes no
 input but keeps focus, with no text for that passing step (owner, 2026-12-06, #5823). As for a popup, a key held down
 since before it opened does nothing. A block that interrupts the dialog closes it, and it asks again

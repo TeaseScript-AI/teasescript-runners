@@ -1,7 +1,5 @@
 import { PlanControlFlow } from "../control-flow.js";
-import { expressionPlanChildren } from "../expression-children.js";
-import { instructionExpressions } from "../instruction-expressions.js";
-import type { Instruction, InstructionPlan } from "../model.js";
+import type { InstructionPlan } from "../model.js";
 import { type DeclarationSite, planNameProblems } from "../names.js";
 import { occupiedCallDestinations } from "../occupied-destinations.js";
 import { type Construct, regionStructure } from "../structure.js";
@@ -24,29 +22,14 @@ export function validateWholePlanRules(
   errors: PlanValidationError[],
 ): void {
   const regions = [
-    ...plan.files.map((file) => ({
-      start: file.startInstruction,
-      end: file.rootEndInstruction,
-      callKinds: 0,
-    })),
+    ...plan.files.map((file) => ({ start: file.startInstruction, end: file.rootEndInstruction })),
     ...plan.functions.map((definition) => ({
       start: definition.entryInstruction,
       end: definition.endInstruction,
-      callKinds: definition.callKinds ?? 0,
     })),
   ];
   const structures: (readonly Construct[])[] = [];
   for (const region of regions) {
-    for (let at = region.start; at < region.end; at += 1) {
-      if (!callGroupsFit(plan.instructions[at]!, region.callKinds))
-        errors.push(
-          planError(
-            "TSC002",
-            "A check group names a call outside its function's range.",
-            `$.instructions[${at}]`,
-          ),
-        );
-    }
     const read = regionStructure(plan.instructions, region);
     if ("message" in read)
       errors.push(
@@ -94,23 +77,6 @@ export function validateWholePlanRules(
         `$.instructions[${instruction}].destinationTemporary`,
       ),
     );
-}
-
-/** Group members are already distinct non-negative integers. Even an unevaluated operand must fit. */
-function callGroupsFit(instruction: Instruction, count: number): boolean {
-  const pending = [...instructionExpressions(instruction)];
-  if (instruction.kind === "say" && instruction.textTemporary !== undefined)
-    pending.push(instruction.value);
-  if (instruction.kind === "assign" || instruction.kind === "validateAssignmentTarget")
-    pending.push(instruction.target);
-  while (pending.length > 0) {
-    const expression = pending.pop()!;
-    const check = expression.cellCheck;
-    if (check && "byCall" in check && check.byCall.some((g) => g.numbers.some((n) => n >= count)))
-      return false;
-    for (const child of expressionPlanChildren(expression)) pending.push(child);
-  }
-  return true;
 }
 
 /**

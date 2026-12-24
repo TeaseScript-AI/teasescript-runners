@@ -152,8 +152,6 @@ export interface Generation {
   readonly openers: ReadonlyMap<number, string>;
   /** Each block, by its ID, with the variables it shares (one row for all blocks of a play). */
   readonly shares: ReadonlyMap<number, SharedRow>;
-  /** Whether the plan has a timer's, media or button block, so a stop may run author code. */
-  readonly blocks: boolean;
   readonly waits: PlanWaits;
   /** Where each slot's lifetime ends (`slotLifetimes`), the plan's fact by which generated code unsets slots. */
   readonly lifetimes: SlotLifetimes;
@@ -390,7 +388,6 @@ function generated(
   const destinations = destinationPlaces(plan, waits);
   const shared = {
     shares,
-    blocks: shares.size > 0,
     waits,
     events: stops === null ? null : eventEdges(plan, waits, flow),
     holdsWritten: new Set<number>(),
@@ -510,26 +507,7 @@ function generated(
       for (const place of code.written) placed.push(place);
       return { place: positions.of(beforePlace(range.start)), code: code.lines };
     });
-    const number = slots.find((slot) => slot.kind === "callNumber");
-    const checkNumber =
-      number === undefined
-        ? undefined
-        : entryCode(
-            generation.pool,
-            "checkCallNumber",
-            number.count,
-            generation.table.place(ranges[0]!.range.start),
-            frameSlots.get("callNumber")!,
-          );
-    return {
-      region,
-      generation,
-      slots,
-      checkNumber,
-      cases,
-      placed,
-      dispatches: generation.dispatches,
-    };
+    return { region, generation, slots, cases, placed, dispatches: generation.dispatches };
   };
   // A session enters `main.tease` at its start place and, after the startup, at its entry; any other file only at its
   // entry, its start.
@@ -617,23 +595,6 @@ function generated(
             trace: true as const,
           },
         };
-  const functionCode = (body: (typeof functions)[number]): [number, string] => {
-    const { definition, checkNumber, slots, generation, cases, dispatches } = body;
-    return [
-      definition.id,
-      regionCode({
-        name: `${definition.handler === null ? "f" : "b"}${definition.id}`,
-        description: `${definition.name}'s region`,
-        checkNumber,
-        slots: slots.length,
-        expressionSlots: generation.expressionSlots,
-        cases,
-        dispatches,
-        positions,
-        traced: stops !== null,
-      }).join("\n"),
-    ];
-  };
   const program: GeneratedProgram = {
     module: programModule(table, constants, {
       counted,
@@ -649,8 +610,38 @@ function generated(
           traced: stops !== null,
         }).join("\n"),
       ),
-      functions: new Map(functions.map(functionCode)),
-      blocks: new Map(blocks.map(functionCode).sort(([left], [right]) => left - right)),
+      functions: new Map(
+        functions.map(({ definition, generation: region, slots, cases, dispatches }) => [
+          definition.id,
+          regionCode({
+            name: `f${definition.id}`,
+            description: `${definition.name}'s region`,
+            slots: slots.length,
+            expressionSlots: region.expressionSlots,
+            cases,
+            dispatches,
+            positions,
+            traced: stops !== null,
+          }).join("\n"),
+        ]),
+      ),
+      blocks: new Map(
+        blocks
+          .map(({ definition, generation: region, slots, cases, dispatches }): [number, string] => [
+            definition.id,
+            regionCode({
+              name: `b${definition.id}`,
+              description: `${definition.name}'s region`,
+              slots: slots.length,
+              expressionSlots: region.expressionSlots,
+              cases,
+              dispatches,
+              positions,
+              traced: stops !== null,
+            }).join("\n"),
+          ])
+          .sort(([left], [right]) => left - right),
+      ),
     }),
     table,
   };
@@ -672,15 +663,13 @@ function frameSlotNames(
 ): ReadonlyMap<string, string> {
   return new Map(
     slots.flatMap((slot, index): [string, string][] =>
-      slot.kind === "callNumber"
-        ? [["callNumber", frameSlot(index)]]
-        : slot.kind === "variable"
-          ? [[`variable:${slot.variable.id}`, frameSlot(index)]]
-          : slot.kind === "temporary" && !handedOff.has(slot.id)
-            ? [[`temporary:${slot.id}`, frameSlot(index)]]
-            : slot.kind === "loop"
-              ? [[`loop:${slot.loopId}:${slot.part}`, frameSlot(index)]]
-              : [],
+      slot.kind === "variable"
+        ? [[`variable:${slot.variable.id}`, frameSlot(index)]]
+        : slot.kind === "temporary" && !handedOff.has(slot.id)
+          ? [[`temporary:${slot.id}`, frameSlot(index)]]
+          : slot.kind === "loop"
+            ? [[`loop:${slot.loopId}:${slot.part}`, frameSlot(index)]]
+            : [],
     ),
   );
 }

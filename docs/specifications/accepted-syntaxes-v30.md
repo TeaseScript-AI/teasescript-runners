@@ -2421,10 +2421,8 @@ say box.owner otherwise "nobody"
 Objects with different property names may share a place, such as the elements of one list, or a variable that gets
 another object: `[{ value: "spank", text: "Spanking" }, { text: "Corner" }]` for `askChoice` ([§19](#19-choices)), or
 `room = { name: "hall" }` after `let room = { name: "shed", locked: false }`. The properties they share must have the
-same type. Storing a property never adds it to an object whose literal lacks it. Speakers keep their own rule: a custom
-property is declared in the speaker block or by its first unconditional assignment
-([§37](#extensible-character-state)).
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces this rule for speakers when #6611 builds it.
+same type. Storing a property never adds it to an object whose literal lacks it, nor to a speaker whose block lacks it.
+Only `player`, which has no block, takes a custom property from an assignment ([§37](#extensible-character-state)).
 
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
@@ -2664,6 +2662,8 @@ playVideo videos
 ```
 
 Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes the `openUrl(urls)` example when #8610 builds
+it.
 
 Runtime behavior:
 
@@ -3272,13 +3272,15 @@ let count = askInteger as mistress prose(align: "center") "How many?", prefill: 
 let ok = askBoolean bubble(background: "gold") "Ready?"
 let name = askText prose() ("What is your name?", hint: "Type your name")
 let picture = askImage prose ("Show me your setup", hint: "Attach a photo")
+let picture = askImage as mistress ("Show me your setup")
 ```
 
 The mode is read as for `say`. The word is a mode when the question follows it, or, written with parentheses, when the
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
-takes `askImage prose (...)`. A mode needs a question: `askText prose hint: "Help"` is a compile error. Today
-`askChoice` has no question, so it takes no mode; say the question before it, as in `say prose "Which one?"`.
+takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
+`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
+question before it, as in `say prose "Which one?"`.
 
 ### Text input
 
@@ -4089,8 +4091,8 @@ Rules:
 - A zero or negative timeout, a value that is not a duration, or a calendar duration, is an error. The compiler rejects
   a timeout it can see is invalid; any other is checked when the button would appear, and an invalid one is a runtime
   error.
-- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` are not built:
-  #7574.
+- The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` mean the same
+  as `showButton "Continue", timeout: 5 s`. An option written before `text:` is not built: #7574.
 - `showButton` belongs to the core language/runtime API, not specifically to the browser-picker API.
 
 ## 22. Stage image, audio, and video
@@ -5175,7 +5177,8 @@ Rules:
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
   reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
   or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
-  warning (`TSV074`).
+  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
+  when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
 - Reading or assigning a variable of the file whose `let` has not run in this entry into the file, as in a function
   called before the `let`, is a runtime error. It is a compile error where the compiler can prove that the `let` has
   not run when the use runs.
@@ -5446,6 +5449,9 @@ openUrl("https://example.com")
 
 `openUrl(...)` performs navigation and returns no value.
 
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl(...)` and its options when #8610
+builds it: a website is a link in a message, `say "[Watch this](https://example.com/video)"`.
+
 Button text and a button that always shows:
 
 ```text
@@ -5458,6 +5464,8 @@ immediate, and when the browser needs a click from the player first, the Playroo
 `showButton` shows its button, without the URL. After a reload, a restore, or a replay the Playroom never opens the URL
 by itself: a restored waiting `openUrl(...)` shows the button. Only `http` and `https` URLs open: another URL is a
 compile error where the compiler can see it, as for a written one, and fails at runtime otherwise.
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) replaces this paragraph when #8610 builds it: the
+script does not wait for a link. The limit to `http` and `https` stays for a link.
 
 Rules:
 
@@ -5468,6 +5476,9 @@ Rules:
   once after a recent click and shows the button only when the browser needs that click.
 - Either way the script goes on once the tab is open.
 - A wrong type or an unknown named argument is a compile error, as for other named arguments.
+
+[ADR 0034](../decisions/0034-a-website-is-a-link-in-a-message.md) removes these rules, and "opens the URL" in the next
+sentence, when #8610 builds it.
 
 How the browser internally stores or resolves references, handles permissions, or opens the URL is an engine implementation detail, not part of the language syntax.
 
@@ -5834,10 +5845,10 @@ cashier
 ```
 
 - `player` is the built-in speaker for the person playing the tease. It exists without a declaration, and its name is
-  reserved: `global speaker player { ... }` is a compile error, so a script assigns its fields instead. Use `player`, not
-  `user`.
-  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends declaring a custom field by assignment when #6611
-  builds it; the player's own are declared with `global speaker player { … }`.
+  reserved: `global speaker player { ... }` is a compile error, so a script assigns its fields instead. An assignment
+  also declares its custom properties. Use `player`, not `user`.
+  [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 has the player's own declared with
+  `global speaker player { … }` when #6611 builds it.
 - `speaker` is the context-sensitive reference for the effective speaker.
 - A declared speaker is referenced through its identifier, such as `mistressVera` or `cashier`.
 - Other speakers remain directly addressable while one speaker is talking.
@@ -6302,29 +6313,33 @@ The generic words `masturbate`, `masturbating`, and `masturbated` need no dynami
 
 ### Extensible character state
 
-Speakers are open to script-defined properties. A script may attach counters, scores, flags, collections, or other state to the player or any declared speaker:
+Speakers are open to script-defined properties. A script may attach counters, scores, flags, collections, or other state
+to the player or any declared speaker. A declared speaker's block declares each with a start value, and an assignment
+declares the player's:
 
 ```text
+global speaker mistressVera {
+    edgeInstructions: 0
+}
+
+mistressVera.edgeInstructions = mistressVera.edgeInstructions + 1
+
 player.punishmentPoints = 0
 player.monopolyScore = 1500
-
-mistressVera.edgeInstructions = 0
-mistressVera.edgeInstructions = mistressVera.edgeInstructions + 1
 ```
 
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces declaring a property this way when #6611 builds
-it: the speaker's block declares it, the player's own in `global speaker player { … }`.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 has the player's own declared in
+`global speaker player { … }` when #6611 builds it.
 
 This allows state to remain attached to the character it describes instead of requiring unrelated global variables.
 
 Built-in dynamic terms, name lists, presentation fields, and custom properties may all be changed by the running script,
 also through a constant that holds the speaker ([§12](#constants)). A term holds text and a name list is a `string[]`,
 also before a copy of the player profile gives them: `player.heShe = 3` and `player.petNames = [1]` are compile errors.
-They do not take a type from their first assignment, as a custom property does (owner decision on #2819, 2026-11-15).
+They do not take a type from their first assignment, as a custom property of `player` does (owner decision on #2819,
+2026-11-15).
 `gender` holds text in the same way, since every value it gives a meaning to is text, so `player.gender = 3` is a
 compile error: V30's rule for a value certainly wrong for its place, not a decision of its own (#7690).
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 ends a custom property's first assignment as its
-declaration when #6611 builds it.
 
 A speaker has a built-in field, term, or name list only once a declaration, an assignment, or for `player` a copy of
 the player profile gives it one. Reading one where no way to the read has given it one is a compile error, except
@@ -6337,17 +6352,17 @@ fields are empty, when #7203 builds it.
 
 Custom-property rules:
 
-[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 6 replaces the first four, and the fifth for custom
-properties, when #6611 builds it: only the speaker's block declares one.
-
-- The first unconditional assignment declares the property and infers its type.
-- A custom property may also be declared directly in a `speaker` property block.
-- Reading a property before it has definitely been declared is a compile error.
-- A conditionally assigned property is not considered definitely available after the condition unless every path assigns it.
-- A read through the speaker's name, or through `speaker` under `as`, follows these rules at compile time. Where the
-  compiler cannot tell which speaker a read reaches, or what the code before the read assigns, the read is checked when
-  the script runs. A call, a timer, media, or button block, or a called file counts as assigning whatever it may
-  assign, and as assigning every property where the compiler cannot tell what that is.
+- A custom property of a declared speaker is an object's property ([§15](#15-objects)): only the speaker's block
+  declares it, once, with a start value. A read or a store through a variable, a parameter or any other place that holds
+  the speaker reaches the speaker's own property and never adds one.
+- The first unconditional assignment declares a custom property of `player` and infers its type. Reading it before it
+  has definitely been declared is a compile error. A conditionally assigned one is not considered definitely available
+  after the condition unless every path assigns it.
+- A read of a built-in field, or of a custom property of `player`, is judged at compile time where it goes through the
+  speaker's name or through `speaker` under `as`. Where the compiler cannot tell which speaker a read reaches, or what
+  the code before the read assigns, the read is checked when the script runs. A call, a timer, media, or button block,
+  or a called file counts as assigning whatever it may assign, and as assigning every property where the compiler cannot
+  tell what that is.
 - The inferred or declared property type remains fixed.
 - Speaker references compare by identity with `==` and `!=` and may be used as `switch` values.
 

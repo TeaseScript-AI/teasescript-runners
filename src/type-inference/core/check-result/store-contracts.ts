@@ -17,6 +17,7 @@ import { typePlan } from "../../../type-plans.js";
 import { isHandleKind, kindsWithProperty } from "../../../handle-members.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
 import { familyOf, type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
+import { writtenConstant } from "../../../written-constant.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import { type Answers, type ValueAnswer, type AdmittedType, type PlaceAnswer } from "../answers.js";
 import { joinSteps } from "../budget.js";
@@ -29,9 +30,9 @@ import {
   checkedType,
   pastValueDepth,
   VALUE_DEPTH,
+  type WrittenAs,
 } from "../contract-descriptors.js";
 import { typedDefault as defaultKinds } from "../contract.js";
-import { writtenReader } from "../contract/value-kinds.js";
 import { transferTarget } from "./transfers.js";
 import { provedTextReceiver } from "./message-text.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
@@ -39,10 +40,6 @@ import { bindingGate, bodyGate } from "../invocations/gate.js";
 import { type FlowNode } from "../flow-graph.js";
 import { type ItemTag, REASON, type Item } from "../items.js";
 import { propertyStep } from "../program.js";
-import { propertyName } from "../projection-steps.js";
-import { momentsOf } from "../moments/moments.js";
-import { kindsIn, OUTSIDE, SUMMED, UNKNOWN, type Value } from "../moments/values.js";
-import { NULL } from "../narrowing/kind-bits.js";
 import { pathPhrase } from "../messages.js";
 import { termAt, writtenOf } from "../contract/terms.js";
 import { type HandleStoreSubject, type RequiredKind, wordedPath } from "../result.js";
@@ -93,14 +90,54 @@ interface Landing {
   readonly path: readonly string[];
 }
 
-/** A read has one type for the store checks, the key checks and the emitted plan, per finished analysis. */
-const READS = new WeakMap<Answers, Map<Expression, TypePlan | null>>();
+/** A level's values in the stored one's literals, and whether they are all the values that can stand there. */
+interface StoredValues {
+  readonly values: readonly Expression[];
+  readonly all: boolean;
+}
 
-/** What a default requires at this level. An open value or a lone null decides nothing. */
-function known(value: Value | null): Value | null {
-  return value === null || (value.marks & (OUTSIDE | SUMMED | UNKNOWN)) !== 0 || (value.kinds & ~NULL) === 0
-    ? null
-    : value;
+/** No literal says what stands at a level: its contract goes down whole. */
+const UNSAID: StoredValues = { values: [], all: false };
+
+/** The literals whose parts are their elements or entries. */
+const COLLECTION_LITERALS: ReadonlySet<string> = new Set([
+  "dictLiteral",
+  "listLiteral",
+  "setLiteral",
+]);
+
+/** What literals say stands at a level (`RecordsBelow.written`), `fields` being theirs. */
+function writtenAs(
+  { values, all }: StoredValues,
+  fields: ReadonlyMap<string, readonly Expression[]>,
+): WrittenAs | null {
+  if (!all) return null;
+  if (values.length === 0) return "nothing";
+  if (values.every((value) => COLLECTION_LITERALS.has(unwrap(value).kind))) return "collection";
+  if (values.some((value) => unwrap(value).kind !== "objectLiteral")) return null;
+  const parted = [...fields].filter(([, stored]) =>
+    stored.some((value) => writtenConstant(value) === null),
+  );
+  return { parted: new Set(parted.map(([name]) => name)) };
+}
+
+/**
+ * Whether a store's check reads its stored value and nothing else, so that a literal there says every part the check can
+ * meet (#7071): a closed list, any other store's check going down whole. A `+=` checks the joined value, an `addAll`
+ * each element of its list; a function's transfers would free no script known.
+ */
+function checksValueAlone(store: Store): boolean {
+  switch (store.kind) {
+    case "letStatement":
+    case "globalStatement":
+      return true;
+    case "assignmentStatement":
+      return store.operator === "=";
+    case "callExpression":
+      return store.callee.property.name === "add";
+    default:
+      return false;
+  }
 }
 
 /** The contracts the plan content of one program carries. */
@@ -108,7 +145,7 @@ export class Contracts {
   readonly #landings = new Map<Expression, Landing | null>();
   readonly #literals = new Map<Expression, Expression | null>();
   /** The stores' contracts (`ContractDescriptors`), read through the answers' places. */
-  readonly #descriptors: ContractDescriptors<readonly Expression[]>;
+  readonly #descriptors: ContractDescriptors<StoredValues>;
   /** Each add place's written element (`writtenElement`), one object a binding and path. */
   readonly #written = new Map<string, TypePlan | null>();
   readonly #results = new Map<Store, ContractResult>();
@@ -140,12 +177,24 @@ export class Contracts {
         },
         properties: (id, path) => answers.placeProperties(id, path),
       },
-      (records) => {
-        const below = recordsBelow(records, this.#literalOf);
+      (stored) => {
+        const below = recordsBelow(stored.values, this.#literalOf);
+        const written = writtenAs(stored, below.fields);
+        const entries = stored.values.flatMap((value) => {
+          const node = unwrap(value);
+          return node.kind === "dictLiteral" ? node.entries.map((entry) => entry.value) : [];
+        });
         return {
-          elements: below.elements,
-          field: (name) => below.fields.get(name) ?? [],
+          elements: {
+            values: [...below.elements, ...entries],
+            all: written === "nothing" || written === "collection",
+          },
+          field: (name) => ({
+            values: below.fields.get(name) ?? [],
+            all: written !== null && written !== "collection",
+          }),
           order: (names) => fieldOrder(names, below, index),
+          written,
         };
       },
       answers.epoch,
@@ -202,8 +251,11 @@ export class Contracts {
     const settled =
       place === null || (whole && declaration.typeAnnotation !== null) || required !== null
         ? null
-        : this.#descriptors.result(place.id, place.path, addsList(store) ? [] : [value], () =>
-            outsideStructure(value),
+        : this.#descriptors.result(
+            place.id,
+            place.path,
+            addsList(store) ? UNSAID : { values: [value], all: checksValueAlone(store) },
+            () => outsideStructure(value),
           );
     const result =
       whole && declaration.typeAnnotation !== null
@@ -323,14 +375,14 @@ export class Contracts {
       return false;
     const place = storePlace(this.answers, this.index, store);
     return bodyGate(
-      place === null ? undefined : declaredAt(this.index, this.lets, store, place.id),
+      place === null ? undefined : declaredAt(this.answers, this.index, this.lets, store, place.id),
     );
   }
 
   /**
    * Whether a property store's receiver may, as it is read, hold a handle but a message: that leaves the value's check to
-   * the runtime, which has the kind's table (TSV041), so the store owes none of its own, as before r4-529 typed the read.
-   * Only `handleStoreOf` proves that a store reaches handles alone.
+   * the runtime, which has the kind's table (`assignedTypeCode`), so the store owes none of its own, as before r4-529
+   * typed the read. Only `handleStoreOf` proves that a store reaches handles alone.
    */
   public handlePropertyStore(store: Store): boolean {
     return (
@@ -359,7 +411,7 @@ export class Contracts {
     // (an assignment into no declared place, as into the host's, has none)
     const place = storePlace(this.answers, this.index, store);
     const declaration =
-      place === null ? undefined : declaredAt(this.index, this.lets, store, place.id);
+      place === null ? undefined : declaredAt(this.answers, this.index, this.lets, store, place.id);
     return declaration !== undefined && declaration.typeAnnotation !== null;
   }
 
@@ -392,7 +444,7 @@ export class Contracts {
         ? store
         : place === null
           ? undefined
-          : declaredAt(this.index, this.lets, store, place.id);
+          : declaredAt(this.answers, this.index, this.lets, store, place.id);
     return place === null || declaration === undefined
       ? undefined
       : [declaration.name.name, ...place.path].join(".");
@@ -404,42 +456,28 @@ export class Contracts {
    */
   public literal(literal: Expression, deep: () => never): ContractResult | null {
     const id = this.answers.placeAt(nodeOf(this.answers, this.index, literal));
-    return id === null ? null : this.#descriptors.result(id, [], [literal], deep);
+    return id === null
+      ? null
+      : this.#descriptors.result(id, [], { values: [literal], all: false }, deep);
   }
 
-  /** What a load or parse reads by, including the requirements its stores rely on (ADR 0021 rules 2.6 and 6.2). */
+  /**
+   * The type a typed load or `fromJson` reads its value as: the core's own answer at the call, level by level
+   * (`#answerTask`).
+   */
   public expected(call: CallExpression | LoadExpression): TypePlan | null {
-    let reads = READS.get(this.answers);
-    if (reads === undefined) READS.set(this.answers, (reads = new Map()));
-    let type = reads.get(call);
-    if (type === undefined) {
-      type = this.#reader(call);
-      reads.set(call, type);
-    }
-    return type;
-  }
-
-  #reader(call: CallExpression | LoadExpression): TypePlan | null {
     if (call.kind === "loadExpression") {
       const key = unwrap(call.key);
       if (key.kind !== "stringLiteral" || key.parts.some((part) => part.kind !== "stringText"))
         return null;
     }
     const landing = this.landing(call);
-    const node = nodeOf(this.answers, this.index, call);
-    const program = this.answers.program();
-    const place = program.regional ? null : this.answers.placeAt(node);
-    let required: Value | null = null;
-    const operation = place === null ? undefined : program.opOf.get(place);
-    const definitions = this.answers.definitions();
-    if (place !== null && (operation === undefined || writtenReader(definitions, operation) === null)) {
-      const walk = momentsOf(program, definitions);
-      // A load reads by the default. Its result can also contain unchecked fields the default omits.
-      const seen = walk.calls.seen(operation?.kind === "load" ? operation.fallback ?? place : place);
-      if (seen !== undefined) required = known(walk.views.shared.resolved(seen));
-    }
     const expected = runCompileTask(
-      this.#answerTask({ node, call, landing, keeps: false }, [], [call], required),
+      this.#answerTask(
+        { node: nodeOf(this.answers, this.index, call), call, landing, keeps: false },
+        [],
+        [call],
+      ),
     );
     // a copy of a written type inherits its source's written type as the typed call's receiving type, but without a
     // written reader the core answers the call by its default while its later facts follow that answer, which the
@@ -698,7 +736,7 @@ export class Contracts {
 
   /** A place's contract at a path as the plan's check carries it (`ContractDescriptors`), for a value read from it. */
   #contract(id: PlaceId, path: readonly string[], at: Expression): TypePlan | null {
-    return checkedType(this.#descriptors.result(id, path, [], () => outsideStructure(at)));
+    return checkedType(this.#descriptors.result(id, path, UNSAID, () => outsideStructure(at)));
   }
 
   /**
@@ -711,7 +749,6 @@ export class Contracts {
     at: AnsweredCall,
     path: readonly string[],
     records: readonly Expression[],
-    required: Value | null,
     // (a dict place at or above the level: a property's presence there is `unproved`, #5087 ruling 88022)
     underDict = false,
   ): CompileTask<TypePlan | null> {
@@ -741,17 +778,6 @@ export class Contracts {
     // the program leaves the slice rather than publish a check less, #1526 condition 1, #1767)
     if (answer.items.some(stoppedItem)) throw new OutsideContract(at.call, OPEN_BY_STOP);
     if (held.has("number")) held.delete("integer");
-    // Without a written reader the expression's own numeric width decides, even for an integral value.
-    if (required !== null) {
-      const kinds = kindsIn(required.kinds);
-      if (
-        held.size === 0 ||
-        [...held].some((kind) => !kinds.some((k) => k === kind))
-      ) {
-        held.clear();
-        for (const kind of kinds) held.add(kind);
-      }
-    }
     // an unknown, or an empty collection's elements, is open; a known `null` is the `null` type
     if (held.has("unknown") || held.size === 0) {
       // (such a call has no type, so what it gives is checked where it is used. Where a default's open field gave the
@@ -785,7 +811,6 @@ export class Contracts {
             at,
             [...path, "element"],
             below?.elements ?? [],
-            known(required?.element ?? null),
             underDict || tag === "dict",
           ),
         );
@@ -807,16 +832,10 @@ export class Contracts {
         if (own !== null && own.items.some(stoppedItem))
           throw new OutsideContract(at.call, OPEN_BY_STOP);
         const names = !opens ? answer.properties : own === null ? [] : own.properties;
-        const fields = new Map<string, Value>();
-        if (required?.parts != null) {
-          const { values } = momentsOf(this.answers.program(), this.answers.definitions()).found;
-          for (const [key, part] of values.trees.entries(required.parts))
-            if (known(part) !== null) fields.set(propertyName(values.nameOf(key)), part);
-        }
         const properties: TypePropertyPlan[] = [];
         const fallback = typedDefault(at.call) ?? null;
         const source = fallback === null ? null : nodeOf(this.answers, this.index, fallback);
-        for (const name of fieldOrder([...names, ...fields.keys()], below ?? NO_RECORDS, this.index)) {
+        for (const name of fieldOrder(names, below ?? NO_RECORDS, this.index)) {
           const step = [...path, propertyStep(name)];
           // (ADR 0021 rule 1.4: `maybeAbsent` where a record the read's own source proves to reach the default lacks
           // it, `unproved` where the core cannot prove which records reach it or a dict place stands above, #6033)
@@ -828,13 +847,7 @@ export class Contracts {
             found === "absent" ? "maybeAbsent" : found === "unresolved" ? "unproved" : undefined;
           // EVIDENCE: invariant: below the call a level always has a plan (`ANY_VALUE` at the least).
           const type = (yield* compileChild(
-            this.#answerTask(
-              inner,
-              step,
-              below?.fields.get(name) ?? [],
-              fields.get(name) ?? null,
-              underDict,
-            ),
+            this.#answerTask(inner, step, below?.fields.get(name) ?? [], underDict),
           ))!;
           properties.push(presence === undefined ? { name, type } : { name, type, presence });
         }

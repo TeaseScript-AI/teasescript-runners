@@ -37,6 +37,8 @@
 // build and continuation (`probe-route.mjs`' header); without it a run costs and reads as before.
 // --work-limit gives each --route compile the type analysis's work limit, a whole number from 1, unless its case gives
 // its own (`workLimit`, `probe-route.mjs`' header), so that a short allowance's stop reads as any other answer.
+// --limits prints, in place of the answers of --route, what each case, which gives no `workLimit`, gives over its work
+// limits in each mode, as intervals of limits with equal answers (`probe/limits.mjs`' header).
 // --json changes nothing there. It judges nothing.
 // --summary prints each case's line as `probe/summary.mjs`' header says, one per group of agreeing answers, in place of
 // the JSON. Without --route it prints those lines of record files (--route's, or `tests/families/differential.mjs`'),
@@ -60,9 +62,9 @@
 // --compare-route --judge judges two --route outputs of one case file, base and head, against one such file and prints
 // per case and mode each side's verdict, the misses the head inherits apart from those it makes
 // (`probe/judge-join.mjs`' header), with --by-case one line per case; it needs no build.
-// --syntax reads each case of a --route case file (--cases) through the parser alone, loaded from the source with no
-// build, so it runs on the LXC before a queue job, and names each case's syntax diagnostics (`probe/syntax.mjs`'
-// header); it checks no names and no types.
+// --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
+// source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors and TSV001, a
+// name protected or already in use, as a parameter named like a global (`probe/syntax.mjs`' header); it checks no types.
 // --matrix lays a --route output out by its case file's (--cases) named axes, a row per value of the ROWS axes and a
 // column per value of the COLUMNS axes, a short code per case and mode in each cell, and names with its code each case
 // it leaves out for lacking an axis (`probe/matrix.mjs`' header); it needs no build.
@@ -86,6 +88,7 @@
 //   pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run
 //   [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]]
 //   [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>
+//   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>
 //   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
 //   pnpm run probe --play --check <cases.txt...>
 //   pnpm run probe --summary <file.jsonl... | ->
@@ -116,8 +119,8 @@
 // usage, or a file unreadable or of another form.
 // With --compare-route --judge: 0 when no case and mode is newly missed or newly wrong and each is judged at both, 1
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
-// With --syntax: 0 when no case has a syntax error, 1 when one has, 2 usage, or a case file unreadable or of another
-// form.
+// With --syntax: 0 when no case has a syntax error or TSV001, 1 when one has, 2 usage, or a case file unreadable or of
+// another form.
 // With --promises (whether each check and its warning have each other: `probe/promises/command.mjs`' header): 0 once
 // printed, whatever breaks; 2 usage, or a sources file unreadable or of another form.
 // With --matrix: 0 once printed, whatever the output holds; 2 usage, a file unreadable or of another form, or two
@@ -132,6 +135,7 @@ import { createContext, Script } from "node:vm";
 const usage =
   "Usage: pnpm run probe [--run [--media-loaded] [--clock <UTC date-time>] [--zone <IANA time zone>] [--player-profile <file.json>]] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
   "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> | file.tease | - | folder | file.tease...>\n" +
+  "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> | file.tease...>\n" +
   "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
   "  pnpm run probe --play --check <cases.txt...>\n" +
   "  pnpm run probe --summary <file.jsonl... | ->\n" +
@@ -166,6 +170,7 @@ const options = {
   zone: undefined,
   playerProfile: undefined,
   route: false,
+  limits: false,
   cases: undefined,
   domain: undefined,
   globals: [],
@@ -214,6 +219,7 @@ while (args.length > 0) {
   else if (arg === "--player-profile")
     options.playerProfile = args.shift() ?? fail("--player-profile needs a value.");
   else if (arg === "--route") options.route = true;
+  else if (arg === "--limits") options.limits = true;
   else if (arg === "--cases") options.cases = args.shift() ?? fail("--cases needs a value.");
   else if (arg === "--domain") options.domain = args.shift() ?? fail("--domain needs a value.");
   else if (arg === "--globals")
@@ -253,6 +259,13 @@ if (options.everyPath && !(options.route && options.run))
   fail("--every-path applies to --route --run only.");
 if (!options.route && (options.globals.length > 0 || options.at !== undefined))
   fail("--globals and --at apply to --route only.");
+if (options.limits) {
+  const others = [...given].filter(
+    (option) => !["--limits", "--route", "--cases", "--globals", "--tree"].includes(option),
+  );
+  if (!options.route || others.length > 0)
+    fail("--limits applies to --route, with --cases, --globals and --tree only.");
+}
 if (options.workLimit !== undefined && !options.route)
   fail("--work-limit applies to --route only.");
 if (
@@ -474,7 +487,25 @@ const file = files[0] ?? "-";
 const project = files.length > 1 || (file !== "-" && isFolder(file));
 const name = file === "-" ? "<stdin>" : file;
 
-if (options.route) {
+if (options.limits) {
+  const { caseList } = await import("./probe/cases.mjs");
+  const { probeLimits } = await import("./probe/limits.mjs");
+  const cases =
+    options.cases === undefined
+      ? [{ name, files: project ? projectSources() : [{ path: "main.tease", source: read(file) }] }]
+      : caseList(read(options.cases), fail);
+  const limited = cases.find((each) => each.workLimit !== undefined);
+  if (limited !== undefined)
+    fail(
+      `--limits gives each work limit itself: take 'workLimit' from the case '${limited.name}'.`,
+    );
+  await probeLimits({
+    dist,
+    cases,
+    globals: options.globals.filter((each) => each !== ""),
+    print: (lines) => console.log(lines),
+  });
+} else if (options.route) {
   const { hostBuiltins, PATHS, probeRoute } = await import("./probe-route.mjs");
   await probeRoute({
     dist,

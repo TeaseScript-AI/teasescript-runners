@@ -6,7 +6,6 @@ import {
   DICT,
   kindsIn,
   LIST,
-  OPEN_ELEMENT,
   SET,
   SEVERAL,
   UNION,
@@ -15,9 +14,8 @@ import {
 } from "./values.js";
 
 /**
- * What a value of the type `term` may be; `cell` gives what a literal's own cell holds. The part that stands at level
- * `DEEPEST` is not known where it has parts of its own, and all above it is. At most `DEEPEST` calls deep: `single` asks
- * it again for the types one level down, and a union's members are read at their own level.
+ * What a value of the type `term` may be; `cell` gives what a literal's own cell holds. At most `DEEPEST` calls deep:
+ * `single` asks it again for the types one level down, and a union's members are read at their own level.
  */
 export function typeValue(
   values: Values,
@@ -25,6 +23,7 @@ export function typeValue(
   cell: (place: number) => Value = () => values.unknown,
   level = 1,
 ): Value {
+  if (level > DEEPEST) return values.unknown;
   let joined = values.nothing;
   const members = [term];
   let collections = 0;
@@ -32,7 +31,6 @@ export function typeValue(
     if (member.kind === "union") for (const each of member.members) members.push(each);
     else {
       const one = single(values, member, cell, level);
-      if (level === DEEPEST && one.depth > 1) return values.unknown;
       if ((one.kinds & (LIST | SET | DICT)) !== 0) collections += 1;
       joined = values.join(joined, one);
     }
@@ -48,7 +46,6 @@ function single(
   cell: (place: number) => Value,
   level: number,
 ): Value {
-  if (level > DEEPEST) return values.unknown;
   switch (term.kind) {
     case "atom":
     case "restricted":
@@ -56,8 +53,7 @@ function single(
     case "never":
       return values.nothing;
     case "dynamic":
-      // (what a written `list` holds may be anything, as data from outside: V30 §12)
-      return term.why === "unknown member"
+      return term.why === "unwritten parts" || term.why === "unknown member"
         ? values.unknown
         : values.outside;
     case "list":
@@ -65,7 +61,6 @@ function single(
     case "dict": {
       const element = typeValue(values, term.element, cell, level + 1);
       return values.of(kindBits(term.kind), {
-        marks: term.element.kind === "dynamic" && element === values.outside ? OPEN_ELEMENT : 0,
         element: element === values.nothing ? null : element,
       });
     }

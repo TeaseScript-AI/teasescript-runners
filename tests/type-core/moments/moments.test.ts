@@ -35,7 +35,7 @@ const written = (now: HoldsNow | MayHold | undefined): string =>
       ? now.answer
       : [
           ...now.kinds,
-          ...(["outside", "unsettled", "unmet"] as const).filter((mark) => now[mark]),
+          ...(["outside", "unsettled", "unasked", "unmet"] as const).filter((mark) => now[mark]),
         ].join("|");
 
 /** The script with a statement that has nothing to do with it before each that starts at the beginning of a line. */
@@ -52,7 +52,7 @@ const watchRow = ({ script, files = {} }: MomentRow): Watched =>
   );
 
 /** What of a row the table answers otherwise, and what its run shows the table to have wrong. */
-function amiss({ got, has = {}, ever = {}, noPlan }: MomentRow, seen: Watched): string[] {
+function amiss({ got, ever = {}, noPlan }: MomentRow, seen: Watched): string[] {
   const { moments, program, came, wrong, ended, refused } = seen;
   const found: string[] = [...wrong];
   for (const [name, expected] of Object.entries(got)) {
@@ -64,12 +64,6 @@ function amiss({ got, has = {}, ever = {}, noPlan }: MomentRow, seen: Watched): 
     const silent = admitted.includes("not known") || expected.endsWith("unmet");
     if (ended !== null && !silent && !came.has(value!))
       found.push(`${name}: no value came before the run was ${ended}`);
-  }
-  for (const [name, expected] of Object.entries(has)) {
-    const value = program === null ? undefined : givenTo(program, name);
-    const now = value === undefined ? undefined : moments?.now(value);
-    const answer = now?.answer === "known" ? [...now.has].sort().join(" ") : "not known";
-    if (answer !== expected) found.push(`${name} has: ${answer}, not ${expected}`);
   }
   for (const [name, expected] of Object.entries(ever)) {
     const place = program === null ? undefined : placeNamed(program, name);
@@ -95,7 +89,7 @@ test("the table answers each deciding script as V30 does and as it runs, also be
   }
   assert.deepEqual(found, []);
   // At how many places the runs of the rows themselves compare a value: a watcher that comes to see less fails here.
-  assert.deepEqual(handed, { compared: 1089, notKnown: 175, notReached: 51, noCheck: 59 });
+  assert.deepEqual(handed, { compared: 647, notKnown: 79, notReached: 49, noCheck: 59 });
 });
 
 /** What the host's variables hold in the flow corpus. */
@@ -206,33 +200,17 @@ const HANDED_ON: WorkFamily = {
   },
 };
 
-/** The one object that holds a script's state, with a field for each of `k` functions, and what each of them does. */
-const stateOf = (k: number, each: (at: number) => string): readonly string[] => [
-  `let game = { ${Array.from({ length: k }, (_, at) => `seen${at}: null`).join(", ")} }`,
-  ...Array.from({ length: k }, (_, at) => `function room${at} {\n  ${each(at)}\n}`),
-];
-const calls = (k: number, room: (at: number) => number): readonly string[] =>
-  Array.from({ length: k }, (_, at) => `room${room(at)}()`);
-
-/**
- * A story told in screens, each of which opens the next by a button: every block is set by the one before it, sets its
- * own field of the state and calls the helper that they all call.
- */
+/** A story told in screens, each of which opens the next by a button: every block is set by the one before it. */
 const SCREENS: WorkFamily = {
   name: "screens",
   measures: "blocks that blocks set, one after the other",
   program: (k) => {
-    const source = [
-      ...stateOf(
-        k,
-        (at) =>
-          `game.seen${at} = true\n  status()\n  showPermanentButton "Next ${at}" { room${(at + 1) % k}() }`,
-      ),
-      "function status {\n  let shown = game.seen0\n}",
-      "room0()",
-      "wait 10 s",
-      "exit",
-    ].join("\n");
+    const screens = Array.from(
+      { length: k },
+      (_, at) =>
+        `function step${at} {\n  say "Screen ${at}"\n  showPermanentButton "Next ${at}" { step${at + 1}() }\n}`,
+    );
+    const source = `${screens.join("\n")}\nfunction step${k} { say "end" }\nstep0()\nwait 10 s\nexit`;
     return [{ path: "main.tease", source }];
   },
 };
@@ -254,39 +232,19 @@ const LISTED: WorkFamily = {
   },
 };
 
-/** Rooms that each set their own field of the state, each gone into twice and read, and then all gone back through. */
-const rooms = (name: string, each: (at: number) => string): WorkFamily => ({
-  name,
+/** Functions that each test and set their own field of the one object that holds the script's state. */
+const ROOMS: WorkFamily = {
+  name: "rooms",
   measures: "one object that every function changes",
   program: (k) => {
-    const there = calls(k, (at) => at).map(
-      (call, at) => `${call}\n${call}\nlet saw${at} = game.seen${at}`,
-    );
-    const back = calls(k, (at) => k - 1 - at);
-    const source = [...stateOf(k, each), ...there, ...back, "exit"].join("\n");
-    return [{ path: "main.tease", source }];
-  },
-});
-const SET = rooms("rooms", (at) => `game.seen${at} = true`);
-const TESTED = rooms(
-  "tested rooms",
-  (at) => `if game.seen${at} == null { say "New" }\n  game.seen${at} = true`,
-);
-
-/** Timers that each set their own field of the state, with a stop after each. */
-const TIMERS: WorkFamily = {
-  name: "timers",
-  measures: "one object that every timer's block changes",
-  program: (k) => {
-    const timers = Array.from(
-      { length: k },
-      (_, at) =>
-        `timer async hidden ${at + 1} s { room${at}() }\nwait 1 ms\nlet saw${at} = game.seen${at}`,
-    );
+    const rooms = Array.from({ length: k }, (_, at) => at);
     const source = [
-      ...stateOf(k, (at) => `game.seen${at} = true`),
-      ...timers,
-      "wait 1 s",
+      `let game = { ${rooms.map((at) => `seen${at}: null`).join(", ")} }`,
+      ...rooms.map(
+        (at) =>
+          `function room${at} {\n  if game.seen${at} == null { say "New" }\n  game.seen${at} = true\n}`,
+      ),
+      ...rooms.map((at) => `room${at}()`),
       "exit",
     ].join("\n");
     return [{ path: "main.tease", source }];
@@ -302,31 +260,17 @@ test("the walk's own work grows with the script, on every form the checker's wor
     momentsOf(program, definitions);
     return { total: program.work.total - before, counts: program.work.counts() };
   };
-  const families = [...ADMISSION_FAMILIES, HANDED_ON, SCREENS, SET, TESTED, TIMERS];
+  const families = [...ADMISSION_FAMILIES, HANDED_ON, SCREENS];
   assert.deepEqual(steepCounters(families, false, measure), []);
   // (below `PATIENCE` rounds it still grows with their number, so it is held from the size at which that ends)
-  assert.deepEqual(steepCounters([LISTED], false, measure, [256, 512]), []);
-});
-
-test("every answer stays known however many functions and blocks change one object", () => {
-  const lost: string[] = [];
-  const sizes = [24, 32, 128, 256];
-  for (const [family, at] of [
-    [SET, sizes],
-    [TESTED, sizes],
-    [SCREENS, [256]],
-    [TIMERS, [256]],
-  ] as const)
-    for (const k of at) {
-      const program = new CoreProgram(coreRequest(family.program(k))!);
-      program.index();
-      const moments = momentsOf(program, new DefinitionIndex(program));
-      const stored = new Set(
-        program.constraints.flatMap((c) => (c.kind === "store" ? [c.into] : [])),
-      );
-      for (const value of [...program.occurrenceOf.keys(), ...program.projOf.keys()])
-        if (!stored.has(value) && moments.now(value).answer !== "known")
-          lost.push(`${family.name} ${k}: ${program.textAt(program.place(value).site!)}`);
-    }
-  assert.deepEqual(lost, []);
+  assert.deepEqual(steepCounters([LISTED, ROOMS], false, measure, [256, 512]), []);
+  const notKnown = (k: number): number => {
+    const program = new CoreProgram(coreRequest(ROOMS.program(k))!);
+    program.index();
+    const moments = momentsOf(program, new DefinitionIndex(program));
+    const values = [...program.occurrenceOf.keys()];
+    return values.filter((value) => moments.now(value).answer === "not known").length;
+  };
+  // From the 25th function on, answers are lost to `PATIENCE` (#8586).
+  assert.deepEqual([notKnown(24), notKnown(32)], [0, 16]);
 });

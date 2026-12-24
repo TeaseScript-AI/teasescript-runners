@@ -45,7 +45,9 @@ one wheel notch does move the same wherever the pointer is
 
 Smart follow is active while the user is following the newest content. New transcript entries and composer growth keep
 the newest content readable in that state. When the user intentionally scrolls upward, smart follow suspends and new
-content/composer growth must not drag the reading position back to the bottom.
+content/composer growth must not drag the reading position back to the bottom. Within 24 px of the end the user is still
+at the end: only a scroll back beyond that suspends it, and one within it stays where it is until it has ended and
+something new comes in (owner, 2026-12-24, #8120).
 
 While the user follows, the transcript keeps its end after every update, whatever its height or number of entries, also
 for what development time jumps add; only the user's own scroll suspends smart follow, and a user who wants to read back
@@ -58,8 +60,10 @@ nothing, such as a trackpad brushed sideways, leaves the user following. Since a
 to what keyboard focus reaches, shows a frame or more after it, the transcript's own move waits up to two frames for it,
 up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
-meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
-messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view.
+meanwhile shows then. A finger on an answer button holds nothing while the user follows, so that the button keeps its
+place, until that finger scrolls. While the thumb is held still, automatic scrolling waits until release; dragging can
+reveal new messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view
+for a user who navigates by keys; focus a form's field gives back to one who taps or clicks scrolls nothing (#8617).
 Start, Continue, and the states Debug's rewind shows open at the end of their history, as does a session's first content
 when the script shows it only once the host answered, such as after a media request.
 
@@ -85,11 +89,13 @@ rises from below, as in an ordinary chat, may prove best (owner, 2026-12-20, #74
 
 During live play, what newly appears in the transcript enters from below: a script message, a player-authored message,
 and the choice, button, or form controls of a new interaction fade in while rising slightly. While smart follow is
-active, the transcript glides up to make room for them instead of jumping. Only the drawing moves: the scroll position
+active, the transcript glides up to make room for them instead of jumping; controls that stand there already stay in
+their place meanwhile, so that no button slides away from a press. Only the drawing moves: the scroll position
 reaches its new place at once, so smart follow, the anchoring of the reading position, and its measurements behave as
 they would without the motion. Updates in quick succession continue one movement instead of queueing animations. A
-message changed in place does not enter again; while smart follow is active, the transcript glides when its height
-changes.
+message changed in place does not enter again, nor does a timed button that stays
+([Input growth, focus, and keyboard behavior](ANSWER-AND-USE-DIALOGS.md#input-growth-focus-and-keyboard-behavior));
+while smart follow is active, the transcript glides when its height changes.
 
 Content shows directly, without entering: the transcript at Start and Continue and the states Debug's rewind shows,
 also when input adopts one; a session's first content, also when it follows Start in a later update; what development
@@ -139,6 +145,17 @@ blocks, spans, values, and validated HTTP(S) links; it does not interpret author
 path. Links open a new browsing context with opener isolation. Spoiler markup and reveal controls are removed. Answers
 remain plain text and do not enter the markup parser; a message of `player` is an authored message.
 
+**A link's whole address** shows in the shared tooltip before the player follows it (owner, 2026-12-24, #8610), while
+the conversation shows the link. One address shows at a time. Hovering a link shows its address after the usual delay.
+Moving keyboard focus to a link shows its address immediately and cancels any earlier hover, even one still waiting.
+Scrolling without changing the link under the pointer preserves that choice. When hover ends, the focused link's address
+returns if that link is still in view. Escape hides the address until a new hover or focus.
+
+An address is never cut short: it wraps, and where the window is too low for it, it scrolls, by the wheel over it and by
+Arrow Up and Arrow Down on its focused link, which scroll the conversation again from its start and end. A link whose
+text is its own address shows none, since the text is there whole and a screen reader would read it twice. A touch shows
+none; what a phone shows is not decided.
+
 A script message can change in place through its handle
 ([`runtime/INTERACTIONS.md`](../../runtime/INTERACTIONS.md#message-handles)). Its entry keeps its identity, place,
 grouping, speaker, and presentation and shows the new text; history shows the current text, with no edit marker, new
@@ -146,13 +163,35 @@ entry, or unread indication. A change does not scroll to the message or resume s
 content stays readable when an earlier entry changes height, and while reading history the text in view stays in place,
 also when an entry that changed out of view is measured again as it scrolls back. When a change removes the element
 inside the message that had focus, such as a link, focus moves to the message itself without scrolling, which is a tab
-stop only until focus leaves it. Because a changed message may be out of view or already read, the Playroom speaks
-changes that live play produces from a polite status region outside the transcript list, as `speaker: text`, or `message
-cleared` for empty text: coalesced per message to its latest text, one at a time, at most one each second and the same
-message at most once every five seconds, and not when the visible text is what was last shown or spoken. A popup or
-another dialog of the same page does not hide the region from a screen reader. Start, Continue, and states that Debug's
-rewind shows speak nothing of their history. The intervals are accessibility tuning of the Playroom, not limits a script
-can observe.
+stop only until focus leaves it.
+
+For a screen reader, the Playroom speaks what live play brings from a polite status region outside the transcript list,
+at most one announcement each second (#7896). Messages queue in the order they first came or changed; the first that may
+be spoken goes first, and a new one takes every other new one with it. The transcript itself is no live region: it draws
+only the rows near the view, so scrolling back would be spoken as news.
+
+- **New messages** that wait are spoken together, as `speaker: text`, a message of `player` as `You: text`. The name
+  comes where a group of the transcript begins, and again where the group goes on after a changed message was spoken. A
+  message or line without a closing mark gets a full stop where another follows, since a voice would run on. The
+  player's own answer is not repeated. A message that changes before its turn is spoken once, as it is then, and one
+  removed before its turn not at all.
+- **A changed message**, which may be out of view or already read, is spoken as `speaker: text`, or `message cleared` for
+  empty text: coalesced to its latest text, one at a time, the same message at most once every five seconds, and not
+  when the visible text is what was last shown or spoken.
+- **While the player presses keys or edits a field**, nothing is spoken until 1.5 seconds after the last one: each key
+  silences a screen reader, which drops what waits. Enter and Space end that wait, unless they write in a field, so that
+  a reply comes at once.
+- **While the page is hidden**, as behind another tab, nothing is spoken: a screen reader passes over a hidden page. What
+  waits or comes meanwhile is spoken 1.5 seconds after the return, as it is then: at the return the reader first says
+  where the player is.
+- **Every message is handed over** also where they come faster than a voice reads them; the voice then falls behind. A
+  screen reader can still cut short what it was given, as at the player's next key.
+
+A popup or another dialog of the same page does not hide the region from a screen reader. Start speaks its first
+messages; Continue and states that Debug's rewind shows speak nothing of their history, and the live session shown again
+only what came meanwhile. What still waits when a normal session goes on in the debug room is not spoken there. The
+region's text is left out of a selection, so that Select All copies each message once. The intervals are accessibility
+tuning of the Playroom, not limits a script can observe.
 
 A script message can also leave the conversation through its handle's `remove()` (#836). From then on the transcript
 leaves it out, also in history, after Continue, and in the states Debug's rewind shows: it takes no row and no list

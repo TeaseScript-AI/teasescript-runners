@@ -357,13 +357,7 @@ export class ExpressionWalk {
 
   #captureWritten(): void {
     const check = this.#frame.expression.cellCheck;
-    if (check !== undefined && "byCall" in check) {
-      const number = this.frameSlots.get("callNumber");
-      if (number === undefined) throw new Error("A call check has no call number.");
-      this.statements.push(
-        `${entryCode(this.pool, "checkByCall", check, this.P(), number, this.written)};`,
-      );
-    } else if (check !== undefined)
+    if (check !== undefined)
       this.statements.push(`${entryCode(this.pool, "typeCheck", check, this.P(), this.written)};`);
     // A plan may hold one expression object at more than one place: the mark is the occurrence written next only.
     if (!this.#captured.delete(this.#frame.expression) || !this.inSlot) return;

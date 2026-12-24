@@ -358,30 +358,30 @@ test("min or max of one value that is not a list fails at run time with the comp
 });
 
 test("a speaker property that a read may miss has one text", () => {
-  // No declaration or assignment gives it, on a way that may run: the type checker.
+  // Its block does not declare it, on a way that may run: the type checker.
   assert.deepEqual(diagnostics('speaker anna { }\nif askBoolean("Talk?") { say anna.mood }'), [
     [
       "TSV043",
-      "'anna' may not have property 'mood' here. If it does not, the Tease stops with an error at this line. Assign 'anna.mood' before this line. 'anna' is a speaker, whose properties are known only when the script runs.",
+      "Speaker 'anna' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker anna' block.",
     ],
   ]);
   const copy =
-    "'player' may not have property 'firstName' here. If it does not, the Tease stops with an error at this line. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first. 'player' is a speaker, whose properties are known only when the script runs.";
+    "'player' may not have property 'firstName' here. If it does not, the Tease stops with an error at this line. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.";
   const asked = 'if askBoolean("Talk?") { say player.firstName }';
   assert.deepEqual(diagnostics(asked), [["TSV043", copy]]);
   assert.deepEqual(diagnostics(`${asked}\nplayer.firstName = "Sam"`), [["TSV043", copy]]);
-});
-
-test("a speaker property that only a later assignment gives has the speaker flow's text", () => {
-  const fix =
-    "Give 'mood' a start value in the 'global speaker anna' block, or assign it before this line.";
-  // Only a later assignment gives it: the speaker flow.
-  assert.deepEqual(diagnostics("speaker anna { }\nsay anna.mood\nanna.mood = 1"), [
+  // Given through a value that may be one of two, which no assignment before the line makes certain for each (#6576).
+  assert.deepEqual(
+    diagnostics(
+      'speaker vera {}\nfor who in [vera, player] {\n    who.title = "Boss"\n    say "Hail ${who.title}!"\n}',
+    ),
     [
-      "TSV043",
-      `Speaker 'anna' has no 'mood' yet here: nothing assigns it before this line runs. Line 3 assigns it, but only later. ${fix}`,
+      [
+        "TSV043",
+        "'who' may not have property 'title' here. If it does not, the Tease stops with an error at this line. Give 'title' a start value in the block of each speaker it may be; for player, which has no block, assign 'player.title' before this line.",
+      ],
     ],
-  ]);
+  );
 });
 
 test("a start value problem has one text in both passes", () => {
@@ -392,10 +392,12 @@ test("a start value problem has one text in both passes", () => {
   const setUp = "a speaker is set up at the start of the session, before the story runs.";
   const plain =
     "Use literals, globals declared before it, operators, and 'load' with a 'default:'.";
+  const assigned =
+    "Give 'g' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   const pick = "Pick the element in the story instead.";
   for (const [source, message] of [
     // A call, by the name pass; a random selection, which needs the value's type, by the type checker.
-    [`${H}global g = h()`, `${global} call a function: ${set} ${plain}`],
+    [`${H}global g = h()`, `${global} call a function: ${set} ${assigned}`],
     [
       "global g = [1, 2].random",
       `${global} select a random element with '.random': ${set} ${pick}`,

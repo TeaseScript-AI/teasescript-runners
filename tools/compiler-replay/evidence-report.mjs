@@ -37,18 +37,21 @@
 //                        units that follow from them are not judged apart. Still 1: the questions are compared
 //   equal but for work   the same, the questions equal too, the charge trace or the ledger's counters not
 //   equal                nothing compared differs
-// each with what the run did not cover: the checks where `--no-checks` left them out, and `PACKAGES_LACK` where it asked
-// for packages. Discovered differences are listed whatever the status, those in the questions alone as `questions alone: …` and
-// those in work alone as `work differs: …`.
+// each with what the run did not cover: the checks where `--no-checks` left them out, and `PACKAGES_LACK` where the head's
+// runner made no creator's compile. Discovered differences are listed whatever the status, those in the questions alone
+// as `questions alone: …` and those in work alone as `work differs: …`.
 //
-// What the packages prove (#7905): `packages.mjs` compiles each through the core's research route,
-// `coreOutcome(request, "past")` (`src/type-inference/core/backend.ts`), so they show that the analysis stands, and the
-// plan and diagnostics that route makes of it. It passes the syntax screen; in `outcomeOf`, the gates of a key's
-// declarations, reads of a written union, answers outside the slice, tests that never match, unproved stores of outside
-// data, copy cycles and literal cells, each a refusal or a warning; and `perCallOutcome`, the store checks and errors of
-// single calls, so it can plan where a creator's compile gives an error. The check at publication (`coreCheckResult`)
-// does run and can refuse. The set compiles as a creator's compile does and shows all of these, over its own sources;
-// `tools/refusal-count.mjs` gives each package's real outcome.
+// What the packages prove (#7905, #7360): `packages.mjs` compiles each as a creator's compile does, so a change to the
+// syntax screen, to a gate of the route (`outcomeOf` in `src/type-inference/core/backend.ts`) or to the store checks and
+// errors of single calls (`perCallStores`) shows there as in the set: a move, where a gate refuses on one tree alone; a
+// difference in `text`, another refusal or error, in `refused`, another refusal that errors are told in place of, or in
+// the plan, the diagnostics or their codes; or one in the work. The report counts those compiles by outcome on each tree
+// and lists each package without a plan by its label (`--json` has every package's outcome per mode), a gate by none:
+// `tools/refusal-count.mjs compare` gives the sentences. A compile without a plan does not tell what lies past a
+// refusal, so such a package compiles once more through the core's research route, `coreOutcome(request, "past")`, which
+// passes the screen, those gates and `perCallStores`: its cells are the route's. The packages' runner is the head's:
+// one from before #7360 runs that route alone, and the verdict then says so (`PACKAGES_LACK`); records of both kinds in
+// one run are not whole.
 import {
   CLASS,
   CLASSES,
@@ -67,7 +70,7 @@ export const FIXED_LIMIT = 30_000_000;
 /** How many gaps of one kind in one shard the report names before it counts the rest. */
 const GAPS = 5;
 const TREES = ["base", "head"];
-/** What no comparison of the packages covers (the header's last paragraph): each verdict over packages includes it. */
+/** What the packages do not cover where the head's runner compiles none as a creator does (the header's last paragraph). */
 export const PACKAGES_LACK =
   "the packages compare the research route alone, not the syntax screen, some gates' refusals and warnings, or the store checks and errors of single calls, which can change a plan";
 /** Each part's role in the pair table. */
@@ -105,7 +108,14 @@ const structuralSource = (name, role, modes, kind, failed = null, why = undefine
   ),
 });
 
-/** A source from its row: every mode observed by its facts, a route beside it, through `compareSource`. */
+/** One run's two trees observed, with what they are apart in. */
+const observedAs = ({ facts, apart, fields }) => ({
+  base: observe(facts[0]),
+  head: observe(facts[1]),
+  apart,
+  fields,
+});
+/** A source from its row: every mode observed by its facts, the runs beside it too, through `compareSource`. */
 const sourceOf = (row, role) => ({
   name: row.name,
   failed: null,
@@ -113,20 +123,10 @@ const sourceOf = (row, role) => ({
     role,
     row.modes.map((m) => ({
       mode: m.mode,
-      base: observe(m.facts[0]),
-      head: observe(m.facts[1]),
-      apart: m.apart,
-      fields: m.fields,
-      ...(m.route === undefined
-        ? {}
-        : {
-            route: {
-              base: observe(m.route.facts[0]),
-              head: observe(m.route.facts[1]),
-              apart: m.route.apart,
-              fields: m.route.fields,
-            },
-          }),
+      ...observedAs(m),
+      beside: Object.fromEntries(
+        Object.entries(m.beside ?? {}).map(([as, run]) => [as, observedAs(run)]),
+      ),
     })),
   ),
   share: [0, 1].map((at) =>
@@ -219,8 +219,9 @@ export function assembled(owed, shards, role, inputs = undefined, names = {}, sh
   return { sources, gaps };
 }
 
-/** A cell's mode and role, as a listed event names them. */
-const at = (c) => `${c.mode}${c.role === "route" ? " route" : ""}`;
+/** How a listed event names a role that is not its part's own. */
+const ofRole = (role) => (role === "route" || role === "compile" ? ` ${role}` : "");
+const at = (c) => `${c.mode}${ofRole(c.role)}`;
 const pair = (c) => `${observationText(c.observed[0])} → ${observationText(c.observed[1])}`;
 const STRUCTURAL = new Set(["I", "G", "H", "F"]);
 /** What a cell apart at `part` differs in: the ledger's work, the questions asked and no other result, or a result. */
@@ -232,7 +233,8 @@ const CLASS_OF = { result: "differences", questions: "asked", work: "work" };
 /**
  * A part's summary from its sources' cells, each listed by its `partClass`. A source's moves (`movedSources`) and result
  * differences (`differing`) count independently; the questions alone (`askedOnly`) and the work alone (`workOnly`)
- * exclude both. `fields`: by role, the differing cells and how many differ in each field.
+ * exclude both. `fields`: by role, the differing cells and how many differ in each field. `compiles`: each package's
+ * creator's compile by mode, its kind on each tree, and `uncompiled` how many packages were run without them.
  */
 export function partSummary(sources) {
   const counts = { base: {}, head: {} };
@@ -248,6 +250,8 @@ export function partSummary(sources) {
     asked: [],
     work: [],
     fields: {},
+    compiles: {},
+    uncompiled: 0,
     threwAlike: [],
     excluded: Object.fromEntries(Object.keys(EXCLUSIONS).map((e) => [e, 0])),
     exclusions: [],
@@ -275,6 +279,15 @@ export function partSummary(sources) {
     if (both === "slice") summary.sliceBoth += 1;
     const places = new Set();
     const excluded = new Set();
+    const compiles = s.cells.filter((c) => c.role === "compile");
+    if (compiles.length > 0)
+      summary.compiles[s.name] = Object.fromEntries(
+        compiles.map((c) => [c.mode, [c.base, c.head]]),
+      );
+    else if (
+      s.cells.some((c) => c.role === "analysis" && c.base !== "X" && !STRUCTURAL.has(c.base))
+    )
+      summary.uncompiled += 1;
     for (const c of s.cells) {
       if (c.verdict === "moved") summary.moved.push(`${s.name}: ${at(c)}: ${pair(c)}`);
       if (c.verdict === "malformed")
@@ -341,6 +354,8 @@ export function evidenceReport({
   besideSet = [],
   parts: given,
   checks,
+  replaced = [],
+  again = [],
 }) {
   const notRun = [...unavailable];
   const setNotRun = unavailable.filter((reason) => !besideSet.includes(reason));
@@ -395,6 +410,9 @@ export function evidenceReport({
     for (const f of p.failed) missing(name, `${name}: ${CLASS.incomplete.name}: ${f}`);
     for (const u of p.unavailable) missing(name, `${name}: ${KIND.U.name}: ${u}`);
     for (const m of p.malformed) missing(name, `${name}: ${KIND.X.name}: ${m}`);
+    // (one run's packages have one runner, the head's)
+    if (p.uncompiled > 0 && Object.keys(p.compiles).length > 0)
+      missing(name, `${name}: ${p.uncompiled} without a creator's compile, which the others have`);
     // (a part asked that completed nothing on both trees is never equal)
     if (p.completed === 0) reasons.push(`${name}: nothing ${CLASS.completed.name} on both trees`);
     for (const m of p.moved) reasons.push(`${name}: moved: ${m}`);
@@ -439,7 +457,7 @@ export function evidenceReport({
               : `equal${but}`;
   const verdict = [
     compared,
-    ...(manifest?.packages.length > 0 ? [PACKAGES_LACK] : []),
+    ...(manifest?.packages.length > 0 && parts.packages?.uncompiled !== 0 ? [PACKAGES_LACK] : []),
     ...(unchecked ? ["the checks not asked"] : []),
   ].join("; ");
   return {
@@ -453,6 +471,8 @@ export function evidenceReport({
     work,
     status,
     verdict,
+    replaced,
+    again,
   };
 }
 
@@ -460,6 +480,38 @@ const percent = (x) => `${(100 * x).toFixed(1)} %`;
 const shareText = (s) =>
   `${s.name}: ${s.units.toLocaleString("en")} units, ${percent(s.today)} of its ${s.allowance.toLocaleString("en")}, ${percent(s.fixed)} of the fixed ${FIXED_LIMIT.toLocaleString("en")}`;
 
+/**
+ * The lines of a part's creator's compiles (`partSummary`'s `compiles`): each tree's by kind, one a mode, then the
+ * packages without a plan alike on both trees, by kind, with the modes where not in all. A move is listed as one.
+ */
+function compileLines(compiles) {
+  const packages = Object.entries(compiles);
+  if (packages.length === 0) return [];
+  const kinds = Object.keys(KIND);
+  const pairs = packages.flatMap(([, modes]) => Object.values(modes));
+  const counted = [0, 1].map((tree) =>
+    kinds
+      .map((kind) => [pairs.filter((of) => of[tree] === kind).length, KIND[kind].name])
+      .filter(([n]) => n > 0)
+      .map(([n, words]) => `${n} ${words}`)
+      .join(", "),
+  );
+  const out = [
+    `, each mode compiled as a creator compiles: base ${counted[0]}; head ${counted[1]}`,
+  ];
+  for (const kind of kinds.filter((k) => k !== "P")) {
+    const alike = packages.flatMap(([label, modes]) => {
+      const names = Object.keys(modes);
+      const at = names.filter((mode) => modes[mode].every((k) => k === kind));
+      return at.length === 0
+        ? []
+        : [`${label}${at.length === names.length ? "" : ` (${at.join("; ")})`}`];
+    });
+    if (alike.length > 0)
+      out.push(` compile ${KIND[kind].name} on both trees (${alike.length}): ${alike.join(", ")}`);
+  }
+  return out;
+}
 /** The report's lines, from the report (`evidenceReport`) alone. */
 export function reportLines(r) {
   const { manifest } = r;
@@ -478,7 +530,13 @@ export function reportLines(r) {
     out.push(
       `bound: ${manifest.bound.timeout} s and ${manifest.bound.memory} MB a package; ${r.parts.packages?.reached ?? 0} reached the time bound`,
     );
+  for (const { name, id, by, why } of r.replaced)
+    out.push(`replaced: ${name}: ${by}, the same job submitted again, for ${id}, ${why}`);
   for (const entry of r.notRun) out.push(`not run: ${entry}`);
+  if (r.again.length > 0)
+    out.push(
+      `to run those that were stopped or lost, not those still in the queue, as they were: sx-job again ${r.again.join(" ")}; then this report once more`,
+    );
   for (const [name, p] of Object.entries(r.parts)) {
     const row = (tree) => CLASSES.map((c) => `${p.counts[tree][c]} ${CLASS[c].name}`).join(", ");
     out.push(`${name}: ${p.sources} sources; base ${row("base")}; head ${row("head")}`);
@@ -487,11 +545,12 @@ export function reportLines(r) {
     );
     for (const [role, { cells, by }] of Object.entries(p.fields))
       out.push(
-        `${name}${role === "route" ? " route" : ""}: ${cells} runs apart, in ${Object.entries(by)
+        `${name}${ofRole(role)}: ${cells} runs apart, in ${Object.entries(by)
           .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
           .map(([field, n]) => `${field} ${n}`)
           .join(", ")}`,
       );
+    for (const line of compileLines(p.compiles)) out.push(`${name}${line}`);
     for (const t of p.threwAlike) out.push(`${name} ${CLASS.threw.name} alike on both trees: ${t}`);
     if (p.exclusions.length > 0)
       out.push(

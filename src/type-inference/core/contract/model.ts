@@ -3,6 +3,7 @@ import type { Definition, Key } from "../definitions.js";
 import type { Callable, FlowNode } from "../flow-graph.js";
 import type { IngressNode, Item, ItemTag, Writer } from "../items.js";
 import type { Proof, ProofDemand, Work } from "../solver.js";
+import type { SpeakerSet } from "../speaker-fields/speaker-set.js";
 import type { IndexObject } from "./literal-index.js";
 import { type CanonicalKey, type KeyId, type Steps } from "./key-ids.js";
 
@@ -517,6 +518,8 @@ export type Selected = { readonly name: string; readonly type: TypeTerm } | null
 export interface IndexNode {
   /** The kinds its own terms give here, with the first literal's token. */
   readonly terms: Map<ItemTag, Writer>;
+  /** The speakers its own `speaker` terms name; `null` where it has none, or one that names no speaker. */
+  speakers: SpeakerSet | null;
   readonly reads: ReadEntry[];
   /** The reads for the value side: once per exact identity (the copied key, guarded or not). */
   readonly exact: ValueEntry[];

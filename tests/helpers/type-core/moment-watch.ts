@@ -288,11 +288,7 @@ function unlike(
   if (!allowed) return [1, [[path, kind, kinds.join("|") || "nothing"]]];
   let count = 1;
   const refused: (readonly [readonly string[], string, string])[] = [];
-  const own = partsOf(value);
-  if (answer.answer === "known" && kind === "object")
-    for (const step of answer.has)
-      if (!own.some(([name]) => name === step)) refused.push([[...path, step], "missing", "there"]);
-  for (const [step, part] of own) {
+  for (const [step, part] of partsOf(value)) {
     const [parts, wrong] = unlike(part, ask, [...path, step]);
     count += parts;
     refused.push(...wrong);

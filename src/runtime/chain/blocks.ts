@@ -1,5 +1,5 @@
 import type { EntryTrace } from "./trace-hooks.js";
-import { beforePlace } from "../../plan/instruction-places.js";
+import { beforePlace, heldAt } from "../../plan/instruction-places.js";
 import { instructionSourcePath } from "../../plan/model.js";
 import { interruptibleAction, resumedAction } from "../actions/interrupts.js";
 import type { SessionState } from "../entries/library.js";
@@ -9,7 +9,7 @@ import { failSession } from "../operations/session-end.js";
 import { checkResumed, resumeParkedAction, startBlock } from "../operations/timer-handlers.js";
 import { createScopeRecord, type ScopeRecord } from "../snapshot/save-records.js";
 import type { NativeValue } from "../native/values/native-value.js";
-import { reportBlockOverrun } from "../operations/timer-lifecycle.js";
+import { blockMayStart, reportBlockOverrun } from "../operations/timer-lifecycle.js";
 import { type GeneratedBuild, regionRecordSlot } from "./build.js";
 import {
   type BlockFrame,
@@ -26,9 +26,35 @@ import { PARKED_KINDS } from "./waiting-kinds.js";
 // share the queue's and the interruption's part; the frame's part is here.
 
 /**
+ * Whether the first queued block starts at the resume place `place` of the top frame `frame`: a block may start in the
+ * state (`blockMayStart`), and it is none of a play whose handle that frame has still to store. Such a one, due while
+ * another block ran over the play's wait, starts at the boundary after the store (V30, Cues; #8388).
+ */
+export function blockStartsAt(
+  build: Pick<GeneratedBuild<unknown>, "unstoredHandles">,
+  state: GeneratedState,
+  blockRunning: (state: GeneratedState) => boolean,
+  frame: ChainFrame,
+  place: number = frame.place,
+): boolean {
+  if (!blockMayStart(state, blockRunning)) return false;
+  const slot = heldAt(build.unstoredHandles, place);
+  const queued = state.pendingTimerHandlers[0]!;
+  if (slot === undefined || !("mediaId" in queued)) return true;
+  const handle = frame.slots[slot];
+  return !(
+    typeof handle === "object" &&
+    handle !== null &&
+    "mediaId" in handle &&
+    handle.mediaId === queued.mediaId
+  );
+}
+
+/**
  * Starts the first queued block: its expiry, cue or click is taken, the foreground action parked and the session
- * runs. Its frame starts with its creator's call number if any, the region record and a media block's own
- * handle (`BlockRegion.self`), in its creator's activation, with the records that creator shares.
+ * runs. Its frame stands on `chain` at its region's entry, every slot unset but its region
+ * record, opened now, and a media block's own handle (`BlockRegion.self`), in its creator's activation, with the
+ * records that creator shares.
  */
 export function startChainBlock(
   state: GeneratedState,
@@ -54,7 +80,6 @@ export function startChainBlock(
     PARKED_KINDS.includes(action.kind) ? interruptibleAction(action) : null,
   );
   const slots = new Array<SlotValue>(region.slots.size).fill(undefined);
-  if (region.slots.callNumber !== undefined) slots[region.slots.callNumber] = creator!.callNumber;
   const record = regionRecordSlot(region.slots);
   if (record !== null) slots[record] = createScopeRecord();
   const { self } = region;

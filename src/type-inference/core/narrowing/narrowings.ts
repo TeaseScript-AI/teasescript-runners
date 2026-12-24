@@ -27,7 +27,7 @@ import {
   type Spelling,
 } from "../items.js";
 import { memberName, selectsElement } from "../method-categories.js";
-import { placeAt, propertyName, propertyStep } from "../program.js";
+import { placeAt, propertyName, propertyStep, siteKey } from "../program.js";
 import type { AnalysisInput } from "../region/input.js";
 import {
   copied,
@@ -189,10 +189,10 @@ export function selectionStoreKeys(path: StablePath, work: WorkLedger): readonly
 }
 
 /**
- * An expression's stable path: a binding then properties, fixed indexes or keys, and indexes or
- * keys in plain variables; with `trailing`, element reads (a computed index, `.random`) where each
- * later step reads an element (`rows[i + 1][0]`), for an element scope (#1245). Else `null` (a
- * call, a literal, a speaker, a computed index's path). An assignment target's `root` is unread.
+ * An expression's stable path: a binding, or an own field of the one speaker its receiver may be, then properties, fixed
+ * indexes or keys, and ones in plain variables; with `trailing`, element reads (a computed index, `.random`) where each
+ * later step reads an element (`rows[i + 1][0]`), for an element scope (#1245). Else `null` (a call, a literal, a
+ * speaker, a computed index's path). An assignment target's `root` is unread.
  */
 export function stablePath(
   program: AnalysisInput,
@@ -206,8 +206,21 @@ export function stablePath(
   let trailingOnly = true;
   const work = program.work;
   let current = peel(expression, work);
+  let field: PlaceId | null = null;
   for (const _ of steps(work, "eventSteps", () => current.kind !== "identifier")) {
     if (current.kind === "propertyAccessExpression") {
+      // (the own fields of speakers the access reaches)
+      const fields =
+        program.reachedFields.size === 0
+          ? undefined
+          : program.reachedFields.get(
+              siteKey({ file, start: current.span.start.offset, end: current.span.end.offset }),
+            );
+      if (fields !== undefined) {
+        if (root === null && fields.length !== 1) return null;
+        field = root ?? fields[0]!;
+        break;
+      }
       const step = program.accessStep(current);
       if (step.draws) {
         if (!trailing || !trailingOnly) return null;
@@ -231,7 +244,7 @@ export function stablePath(
     else return null;
     current = peel(current.object, work);
   }
-  const binding = root ?? bindingOf(program, file, current);
+  const binding = field ?? root ?? bindingOf(program, file, current);
   if (binding === null) return null;
   let index = outermost.length;
   const ordered: PathStep[] = [];
@@ -770,6 +783,8 @@ export class NarrowingIndex {
   readonly #invalidated = new Map<PlaceId, KeyNode>();
   /** Every narrowing definition, in the order they are made. */
   readonly all: Narrowing[] = [];
+  /** The fields of several speakers (`AnalysisInput.reachedFields`) that a test reads, which no path here names. */
+  readonly unfollowed = new Set<readonly PlaceId[]>();
   /**
    * #4440: per refined location, the joins whose branches hold one of its definitions' entries, by their dominator
    * intervals (`joinAt`); made on the first ask.
@@ -805,6 +820,7 @@ export class NarrowingIndex {
         end: operand.span.end.offset,
       });
       if (path === null || input === null) {
+        this.#leave(file, operand);
         targets.set(operand, null);
         return null;
       }
@@ -1050,6 +1066,24 @@ export class NarrowingIndex {
         for (const child of each(work, "indexSteps", childrenOf(peel(expression, work), work)))
           pending.push({ expression: child, and: null, or: null });
       }
+    }
+  }
+
+  /** Keeps the fields of several speakers that the tested `operand`, no path, reads (`unfollowed`). */
+  #leave(file: number, operand: Expression): void {
+    this.program.work.charge("indexSteps");
+    const { work, reachedFields } = this.program;
+    if (reachedFields.size === 0) return;
+    let at: Expression | null = operand;
+    for (const _ of steps(work, "indexSteps", () => at !== null)) {
+      const read: Expression = peel(at!, work);
+      const { start, end } = read.span;
+      const fields = reachedFields.get(siteKey({ file, start: start.offset, end: end.offset }));
+      if (fields !== undefined && fields.length > 1) this.unfollowed.add(fields);
+      at =
+        read.kind === "propertyAccessExpression" || read.kind === "indexExpression"
+          ? read.object
+          : null;
     }
   }
 
