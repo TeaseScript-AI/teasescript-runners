@@ -5,13 +5,14 @@ import { compileProject } from "../../src/compiler.js";
 import { expressionCode, FRAME_LOCALS } from "../../src/compiler/javascript/expressions.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { writeJson } from "../../src/compiler/javascript/json.js";
-import type { ExpressionPlan, InstructionPlan } from "../../src/plan/model.js";
+import type { ExpressionPlan, Instruction, InstructionPlan } from "../../src/plan/model.js";
 import { planNames } from "../../src/plan/names.js";
 import { regionSlots } from "../../src/plan/slot-order.js";
 import { closing, Compared, says } from "./played.js";
 import { recordProgram } from "./recording-runtime.js";
+import { childTest } from "../helpers/child-bound.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { type GeneratedModule, wrongPlay, compiledPlan } from "./growth-helpers.js";
+import { type GeneratedModule, wrongPlay, compiledPlan, inSmallStack } from "./growth-helpers.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -174,17 +175,63 @@ test("a loop's long body and a wide source literal grow its module linearly, and
   assert.equal(compared.wrong(), null);
 });
 
-test("sibling loops of more slots than one native frame holds run to their exit", async () => {
-  // 36,000 pair loops are 144,000 frame slots: as native locals, generated code overflowed Node 26's stack on entering
-  // the region's function.
-  const plan = wide("for k, v in dict{} {\n}\n", 36_000);
-  assert.ok(regionSlots(plan, planNames(plan), { kind: "root", file: 0 }).length > 140_000);
-  // An empty dict gives no round (V30 §23).
-  assert.equal(
-    await wrongPlay(plan, `${"for k, v in dict{} {\n}\n".repeat(36_000)}exit`, [closing()]),
-    null,
-  );
-});
+/** An empty pair loop's `instruction` moved to the loop `loops` further on, `offset` instructions later. */
+function moved(instruction: Instruction, loops: number, offset: number): Instruction {
+  switch (instruction.kind) {
+    case "loopStart":
+      return {
+        ...instruction,
+        loopId: instruction.loopId + loops,
+        target: instruction.target + offset,
+        continueTarget: instruction.continueTarget + offset,
+      };
+    case "loopControl":
+      return {
+        ...instruction,
+        loopId: instruction.loopId + loops,
+        target: instruction.target + offset,
+      };
+    case "jump":
+      return { ...instruction, target: instruction.target + offset };
+    default:
+      return instruction;
+  }
+}
+
+/** The plan of `width` empty pair loops, put together from the instructions one of them compiles to. */
+function pairLoops(width: number): InstructionPlan {
+  const loop = "for k, v in dict{} {\n}\n";
+  const one = wide(loop, 1);
+  const unit = wide(loop, 2).instructions.length - one.instructions.length;
+  const instructions = Array.from({ length: width }, (_, at) =>
+    one.instructions.slice(0, unit).map((instruction) => moved(instruction, at, at * unit)),
+  ).flat();
+  const file = one.files[0]!;
+  return {
+    ...one,
+    instructions: [...instructions, ...one.instructions.slice(unit)],
+    files: [{ ...file, rootEndInstruction: file.rootEndInstruction + (width - 1) * unit }],
+  };
+}
+
+childTest(
+  "sibling loops run to their exit in a small stack, and 33,000 of them hold four slots each",
+  async () => {
+    // Each pair loop has four frame slots: no walk or list of them, nor the module's play, takes them all on the stack.
+    // An empty dict gives no round (V30 §23).
+    assert.equal(
+      await inSmallStack(`
+      const source = "for k, v in dict{} {\\n}\\n".repeat(8_000) + "exit";
+      const plan = compiledPlan(source);
+      const slots = regionSlots(plan, planNames(plan), { kind: "root", file: 0 }).length;
+      answer([slots, await wrongPlay(plan, source, [closing()])]);`),
+      JSON.stringify([4 * 8_000, null]),
+    );
+    // (more loop variables than 16 bits number)
+    const many = pairLoops(33_000);
+    assert.equal(regionSlots(many, planNames(many), { kind: "root", file: 0 }).length, 4 * 33_000);
+  },
+);
 
 test("the slot-write check works linearly where sums hold slots across short circuits left early", async () => {
   // `(n otherwise 0) + (…)` nested: each `otherwise` is a block left early while the sums above it hold their slots.
