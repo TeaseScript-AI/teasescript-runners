@@ -52,8 +52,8 @@ export function* chooses(
   return level.operand !== c.fallback || (surely ? only : reached);
 }
 
-/** Whether a value's own expression runs: its flow node is live (an operand an operation never selects is not). */
-export function live(admission: Admission, value: PlaceId): boolean {
+/** Whether a value's own expression is live: its flow node is (an operand no operation selects is not), or it has none. */
+export function liveValue(admission: Admission, value: PlaceId): boolean {
   const { program } = admission.pass;
   const site = program.ownPlaces[value]?.site ?? null;
   const node = site === null ? null : program.exprAt(site);

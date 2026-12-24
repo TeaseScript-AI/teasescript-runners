@@ -130,7 +130,7 @@ export class RouteCandidates extends RouteTests {
       // (a block's own stores are candidates of its body alone, which only a read there looks up: r4-451; a callable
       // a block may run has none)
       if (
-        !lists.live(d) ||
+        !lists.kept(d) ||
         !program.live(d.node) ||
         (program.inBlockCode(d.node) && program.flow.regions[d.node.region]?.kind !== "handler")
       )

@@ -390,9 +390,10 @@ export class Touches {
   readonly #owes = new Map<string, Found>();
   readonly #metOwes = new Map<number, Found>();
   /**
+   * long-comment -- invariant: which nodes are ring nodes, and when each flag is set
    * The ring mark (#1270), defined here once. A whole-copy ring's members share one trie, each deciding by its own
    * first store, so two elements copying different members may offend each other where their nodes are one node. A
-   * node is a *ring node* where a ring's trie stands at its own level: the trie itself (`ring`, a live group of two or
+   * node is a *ring node* where a ring's trie stands at its own level: the trie itself (`ring`, a kept group of two or
    * more members), a node one of whose parts is a ring node (a copy's landed top, a merge), or a projection whose walk
    * steps through a ring node (`sub`). A projection that steps only through nodes holding a ring at another path (a
    * ring-free sibling of a ring) is no ring node. A node *holds* a ring where a ring node stands in it at any depth
@@ -527,7 +528,7 @@ export class Touches {
   }
 
   /**
-   * Marks a whole-copy ring's trie (a live group of two or more members): its members share it, each deciding by its own
+   * Marks a whole-copy ring's trie (a kept group of two or more members): its members share it, each deciding by its own
    * first store, so two elements copying different members may offend each other where their nodes are one node.
    */
   public ring(node: Touch | null): void {

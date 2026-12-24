@@ -22,18 +22,12 @@ test("a random draw's integer counts a repeat: no warning that it comes from out
 
 test("every built-in whose contract gives one kind for any arguments publishes it and stores it unchecked", () => {
   // (the kind the tables declare: a constant result, `round`'s by whether `decimals:` is given, a draw's; none where
-  // the result depends on the arguments; `pow`'s V30's, where the shared table gives an `integer` base with a known
-  // whole exponent of at least 0 an `integer`, #2724)
+  // the result depends on the arguments)
   const calls: (readonly [string, number, readonly string[], string | undefined])[] = [
     ...Object.entries(NUMERIC_CONTRACTS).flatMap(
       ([name, contract]): (readonly [string, number, readonly string[], string | undefined])[] => {
         const named: readonly string[] = "named" in contract ? contract.named : [];
-        const constant =
-          name === "pow"
-            ? "number"
-            : typeof contract.result === "function"
-              ? undefined
-              : contract.result;
+        const constant = contract.result === "widest" ? undefined : contract.result;
         const arity = contract.parameters.length;
         return name === "round"
           ? [

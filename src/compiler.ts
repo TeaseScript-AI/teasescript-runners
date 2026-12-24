@@ -60,7 +60,7 @@ import {
   type TypeAnalysisBackend,
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
-import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
+import { CandidateOutsideSlice, StoreOutsideSlice } from "./type-inference/core/backend.js";
 import { createSourcePosition, createSourceSpan } from "./source.js";
 import { DeadWays } from "./way-facts.js";
 import {
@@ -536,7 +536,9 @@ function checkProject(
         createDiagnostic(
           DiagnosticSeverity.Error,
           "TSC014",
-          `The type checker does not cover ${error.what} yet, so this script cannot play.`,
+          error instanceof StoreOutsideSlice
+            ? error.diagnosticMessage
+            : `The type checker does not cover ${error.what} yet, so this script cannot play.`,
           sourceSpanAt(file.source, error.site.start, error.site.end),
         ),
       );

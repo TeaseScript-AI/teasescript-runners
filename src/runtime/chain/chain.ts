@@ -120,6 +120,7 @@ export interface LoopSourceSlot {
  */
 export interface RegionSlotFacts {
   readonly size: number;
+  readonly callNumber?: number;
   readonly sources: ReadonlyMap<number, LoopSourceSlot>;
   readonly references: ReadonlyMap<number, boolean>;
   readonly records: ReadonlyMap<number, RecordSlot>;

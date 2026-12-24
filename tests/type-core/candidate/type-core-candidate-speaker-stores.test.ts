@@ -404,7 +404,7 @@ const NOT_YET: Readonly<Record<string, string>> = {
   firstName:
     "Speaker 'player' has no 'firstName' yet here: nothing copies the player profile or assigns 'firstName' before this line runs. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.",
   defaultSaySkippable:
-    "Speaker 'player' has no 'defaultSaySkippable' yet here: nothing assigns 'defaultSaySkippable' before this line runs. Assign it before this line, as in 'player.defaultSaySkippable = ...'.",
+    "Speaker 'player' has no 'defaultSaySkippable' yet here: nothing assigns 'defaultSaySkippable' before this line runs. Assign 'player.defaultSaySkippable' before this line.",
 };
 const PLUS_HOST = `'+' needs a number, text (string), a duration, a calendar duration, an angle, or a list, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. ${OUTSIDE}`;
 const MINUS_HOST = `'-' needs a number, a duration, a calendar duration, an angle, a date, or an absolute date and time, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a number, a duration, a calendar duration, an angle, a date, or an absolute date and time first. ${OUTSIDE}`;

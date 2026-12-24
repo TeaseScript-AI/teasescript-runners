@@ -15,7 +15,7 @@ import { HANDLE_MEMBERS, type HandleContract } from "../../../handle-members.js"
 import type { FlowGraph, FlowNode } from "./model.js";
 
 /**
- * What stops the script at a node, so that a block may run there and the host may change what is its own (V30 §13):
+ * What stops the script at a node, so that a block may run there (V30 §13):
  * `wait`, the session may be left waiting (`PlanWaits.waitsAt`); `due`, it goes on, but a block that is due by then may
  * run first (`blockStartAfter`, `src/plan/resume-rows.ts`); `null`, neither. What a call runs is asked at the nodes of its
  * callee.

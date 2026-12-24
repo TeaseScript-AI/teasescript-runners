@@ -16,9 +16,9 @@ import { typeFromAnnotation } from "../../../static-types/annotations.js";
 import { typePlan } from "../../../type-plans.js";
 import { isHandleKind, kindsWithProperty } from "../../../handle-members.js";
 import { lazyDefaultArgument } from "../../../lazy-defaults.js";
-import { type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
+import { familyOf, type ValueKind, VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
-import { type Answers, type ValueAnswer, type AdmittedType } from "../answers.js";
+import { type Answers, type ValueAnswer, type AdmittedType, type PlaceAnswer } from "../answers.js";
 import { joinSteps } from "../budget.js";
 import { onStack } from "../explicit-stack.js";
 import {
@@ -31,6 +31,7 @@ import {
   VALUE_DEPTH,
 } from "../contract-descriptors.js";
 import { typedDefault as defaultKinds } from "../contract.js";
+import { writtenReader } from "../contract/value-kinds.js";
 import { transferTarget } from "./transfers.js";
 import { provedTextReceiver } from "./message-text.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
@@ -38,6 +39,10 @@ import { bindingGate, bodyGate } from "../invocations/gate.js";
 import { type FlowNode } from "../flow-graph.js";
 import { type ItemTag, REASON, type Item } from "../items.js";
 import { propertyStep } from "../program.js";
+import { propertyName } from "../projection-steps.js";
+import { momentsOf } from "../moments/moments.js";
+import { kindsIn, OUTSIDE, SUMMED, UNKNOWN, type Value } from "../moments/values.js";
+import { NULL } from "../narrowing/kind-bits.js";
 import { pathPhrase } from "../messages.js";
 import { termAt, writtenOf } from "../contract/terms.js";
 import { type HandleStoreSubject, type RequiredKind, wordedPath } from "../result.js";
@@ -86,6 +91,16 @@ const ANY_VALUE: TypePlan = { kind: "union", members: VALUE_KIND_NAMES.map(kindP
 interface Landing {
   readonly id: PlaceId;
   readonly path: readonly string[];
+}
+
+/** A read has one type for the store checks, the key checks and the emitted plan, per finished analysis. */
+const READS = new WeakMap<Answers, Map<Expression, TypePlan | null>>();
+
+/** What a default requires at this level. An open value or a lone null decides nothing. */
+function known(value: Value | null): Value | null {
+  return value === null || (value.marks & (OUTSIDE | SUMMED | UNKNOWN)) !== 0 || (value.kinds & ~NULL) === 0
+    ? null
+    : value;
 }
 
 /** The contracts the plan content of one program carries. */
@@ -392,23 +407,39 @@ export class Contracts {
     return id === null ? null : this.#descriptors.result(id, [], [literal], deep);
   }
 
-  /**
-   * The type a typed load or `fromJson` reads its value as: the core's own answer at the call, level by level
-   * (`#answerTask`).
-   */
+  /** What a load or parse reads by, including the requirements its stores rely on (ADR 0021 rules 2.6 and 6.2). */
   public expected(call: CallExpression | LoadExpression): TypePlan | null {
+    let reads = READS.get(this.answers);
+    if (reads === undefined) READS.set(this.answers, (reads = new Map()));
+    let type = reads.get(call);
+    if (type === undefined) {
+      type = this.#reader(call);
+      reads.set(call, type);
+    }
+    return type;
+  }
+
+  #reader(call: CallExpression | LoadExpression): TypePlan | null {
     if (call.kind === "loadExpression") {
       const key = unwrap(call.key);
       if (key.kind !== "stringLiteral" || key.parts.some((part) => part.kind !== "stringText"))
         return null;
     }
     const landing = this.landing(call);
+    const node = nodeOf(this.answers, this.index, call);
+    const program = this.answers.program();
+    const place = program.regional ? null : this.answers.placeAt(node);
+    let required: Value | null = null;
+    const operation = place === null ? undefined : program.opOf.get(place);
+    const definitions = this.answers.definitions();
+    if (place !== null && (operation === undefined || writtenReader(definitions, operation) === null)) {
+      const walk = momentsOf(program, definitions);
+      // A load reads by the default. Its result can also contain unchecked fields the default omits.
+      const seen = walk.calls.seen(operation?.kind === "load" ? operation.fallback ?? place : place);
+      if (seen !== undefined) required = known(walk.views.shared.resolved(seen));
+    }
     const expected = runCompileTask(
-      this.#answerTask(
-        { node: nodeOf(this.answers, this.index, call), call, landing, keeps: false },
-        [],
-        [call],
-      ),
+      this.#answerTask({ node, call, landing, keeps: false }, [], [call], required),
     );
     // a copy of a written type inherits its source's written type as the typed call's receiving type, but without a
     // written reader the core answers the call by its default while its later facts follow that answer, which the
@@ -680,13 +711,21 @@ export class Contracts {
     at: AnsweredCall,
     path: readonly string[],
     records: readonly Expression[],
+    required: Value | null,
     // (a dict place at or above the level: a property's presence there is `unproved`, #5087 ruling 88022)
     underDict = false,
   ): CompileTask<TypePlan | null> {
     const found = this.answers.valueAt(at.node, path);
     // below a written `object` the default's own answer: a `null` field stays open there too
     const decision = at.keeps
-      ? defaultKinds(path, false, false, true, at.call.kind !== "loadExpression")
+      ? defaultKinds(
+          this.answers.program(),
+          path,
+          false,
+          false,
+          true,
+          at.call.kind !== "loadExpression",
+        )
       : null;
     const answer =
       decision === null
@@ -702,19 +741,37 @@ export class Contracts {
     // the program leaves the slice rather than publish a check less, #1526 condition 1, #1767)
     if (answer.items.some(stoppedItem)) throw new OutsideContract(at.call, OPEN_BY_STOP);
     if (held.has("number")) held.delete("integer");
+    // Without a written reader the expression's own numeric width decides, even for an integral value.
+    if (required !== null) {
+      const kinds = kindsIn(required.kinds);
+      if (
+        held.size === 0 ||
+        [...held].some((kind) => !kinds.some((k) => k === kind))
+      ) {
+        held.clear();
+        for (const kind of kinds) held.add(kind);
+      }
+    }
     // an unknown, or an empty collection's elements, is open; a known `null` is the `null` type
     if (held.has("unknown") || held.size === 0) {
-      if (path.length === 0) return null;
-      if (at.landing !== null) {
-        // (a level the place admits every kind at, an unrestricted part, V30 §13, types nothing)
-        const { admitted } = this.answers.place(at.landing.id, [...at.landing.path, ...path]);
-        if (admitted.by !== "undecided" && !admitted.kinds.includes("unknown"))
-          throw new OutsideContract(
-            at.call,
-            "an open part of a typed parse's or load's default that its destination types",
-          );
-      }
-      return ANY_VALUE;
+      // (such a call has no type, so what it gives is checked where it is used. Where a default's open field gave the
+      // value, that would stop a script the base plays, and the route takes the base's answer, #8305)
+      const open = this.answers.program().nullParts.wasMet() && answer.items.some(asOpenField);
+      if (path.length === 0 && !open) return null;
+      const part =
+        at.landing === null ? null : { id: at.landing.id, path: [...at.landing.path, ...path] };
+      const place = part === null ? null : this.answers.place(part.id, part.path);
+      if (
+        part === null || place === null
+          ? path.length === 0
+          : typesLevel(place.admitted) &&
+            !(this.#emptyPart(at.call, path) && this.#oneKindBelow(part, place, at.call))
+      )
+        throw new OutsideContract(
+          at.call,
+          "an open part of a typed parse's or load's default that its destination types",
+        );
+      return path.length === 0 ? null : ANY_VALUE;
     }
     if (pastValueDepth(path.length)) throw new OutsideContract(at.call, VALUE_DEPTH);
     const members: TypePlan[] = [];
@@ -728,6 +785,7 @@ export class Contracts {
             at,
             [...path, "element"],
             below?.elements ?? [],
+            known(required?.element ?? null),
             underDict || tag === "dict",
           ),
         );
@@ -749,10 +807,16 @@ export class Contracts {
         if (own !== null && own.items.some(stoppedItem))
           throw new OutsideContract(at.call, OPEN_BY_STOP);
         const names = !opens ? answer.properties : own === null ? [] : own.properties;
+        const fields = new Map<string, Value>();
+        if (required?.parts != null) {
+          const { values } = momentsOf(this.answers.program(), this.answers.definitions()).found;
+          for (const [key, part] of values.trees.entries(required.parts))
+            if (known(part) !== null) fields.set(propertyName(values.nameOf(key)), part);
+        }
         const properties: TypePropertyPlan[] = [];
         const fallback = typedDefault(at.call) ?? null;
         const source = fallback === null ? null : nodeOf(this.answers, this.index, fallback);
-        for (const name of fieldOrder(names, below ?? NO_RECORDS, this.index)) {
+        for (const name of fieldOrder([...names, ...fields.keys()], below ?? NO_RECORDS, this.index)) {
           const step = [...path, propertyStep(name)];
           // (ADR 0021 rule 1.4: `maybeAbsent` where a record the read's own source proves to reach the default lacks
           // it, `unproved` where the core cannot prove which records reach it or a dict place stands above, #6033)
@@ -764,7 +828,13 @@ export class Contracts {
             found === "absent" ? "maybeAbsent" : found === "unresolved" ? "unproved" : undefined;
           // EVIDENCE: invariant: below the call a level always has a plan (`ANY_VALUE` at the least).
           const type = (yield* compileChild(
-            this.#answerTask(inner, step, below?.fields.get(name) ?? [], underDict),
+            this.#answerTask(
+              inner,
+              step,
+              below?.fields.get(name) ?? [],
+              fields.get(name) ?? null,
+              underDict,
+            ),
           ))!;
           properties.push(presence === undefined ? { name, type } : { name, type, presence });
         }
@@ -775,6 +845,39 @@ export class Contracts {
         );
       } else members.push(kindPlan(tag));
     return unionOf(members);
+  }
+
+  /**
+   * Whether a typed call's default gives no value at `path`, as at an element of `[]`: it types nothing there (V30
+   * §13), so the call reads any value and the store it lands in checks it (V30 §12).
+   */
+  #emptyPart(call: Expression, path: readonly string[]): boolean {
+    const fallback = typedDefault(call) ?? null;
+    if (fallback === null) return false;
+    const { items } = this.answers.valueAt(nodeOf(this.answers, this.index, fallback), path);
+    return items.every((item) => item.tag === "empty");
+  }
+
+  /**
+   * Whether a place's type at a part (`own`, its answer there), and at each level below it, is written, or of one kind
+   * without the transfer mark (r4-458). Any other is joined from several stores or calls, wider than V30 §11 and §12
+   * give one of them, so a check against it would pass a wrong value (r4-561).
+   */
+  #oneKindBelow(part: Landing, own: PlaceAnswer, at: Expression): boolean {
+    const plan = this.#contract(part.id, part.path, at);
+    return (
+      plan !== null &&
+      levelsOf(plan).every((level) => {
+        const { admitted, contract } =
+          level.length === 0 ? own : this.answers.place(part.id, joinSteps(part.path, level));
+        if (!typesLevel(admitted) || admitted.by === "written") return true;
+        const families = new Set<ValueKind>();
+        for (const kind of admitted.kinds)
+          if (kind !== "null" && kind !== "unknown" && kind !== "empty")
+            families.add(familyOf(kind));
+        return families.size <= 1 && !contract.kinds.some((item) => item.untypedParameter === true);
+      })
+    );
   }
 
   /** Whether the place a call lands in admits any object at `path` below it by its written type (`object`). */
@@ -869,6 +972,12 @@ export function stoppedItem(item: Item): boolean {
   return item.tag === "unknown" && (item.reasons & REASON.budget) !== 0;
 }
 
+/** Whether an item may come from outside the script and may be missing, as a default's open field (`nullOrAbsent`). */
+function asOpenField(item: Item): boolean {
+  const both = REASON.missing | REASON.external;
+  return item.tag === "unknown" && (item.reasons & both) === both;
+}
+
 /**
  * Whether `node`, inside a store's value, lands in what the store stores: always for a statement or a transfer; for an
  * add, where `node` is its argument or climbs to it through `landingStep`'s steps, so its check checks it (#3706). An
@@ -919,6 +1028,13 @@ function landingStep(
     default:
       return null;
   }
+}
+
+/** Whether a place types a level: not where it admits every kind, an unrestricted part (V30 §13), or has no kind. */
+function typesLevel(
+  admitted: AdmittedType,
+): admitted is Exclude<AdmittedType, { by: "undecided" }> {
+  return admitted.by !== "undecided" && !admitted.kinds.includes("unknown");
 }
 
 /**

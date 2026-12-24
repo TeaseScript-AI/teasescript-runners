@@ -63,6 +63,8 @@ const ENTRIES = [
   "assignGlobal",
   "declare",
   "typeCheck",
+  "checkCallNumber",
+  "checkByCall",
   "fallbackCheck",
   "partChecks",
   "notBoolean",

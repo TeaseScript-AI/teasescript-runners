@@ -204,7 +204,8 @@ export function* lowerMediaTask(
 /** The variables that blocks of one resource share with the code that creates it, in the order of first use. */
 function capturesOf(compiler: InstructionCompiler, blocks: readonly Block[]): string[] {
   const names = new Set<string>();
-  for (const block of blocks)
+  for (const block of blocks) {
     for (const name of compiler.captures.get(block) ?? []) names.add(name);
+  }
   return [...names];
 }

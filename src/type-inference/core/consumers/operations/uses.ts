@@ -1,17 +1,13 @@
-import { SPEAKER_FIELD_DOMAINS, speakerFieldVerdict } from "../../../../speaker-terms.js";
-import type { Constraint, SourceSite } from "../../../graph.js";
+import type { SourceSite } from "../../../graph.js";
 import { copiesPlayerProfile } from "../../../../project-globals.js";
-import { requiredKind } from "../../admission.js";
 import type { Consumers } from "../../consumers.js";
-import { withoutEmpty } from "../../exact-path.js";
-import { makeItem, REASON, type Item, type ItemTag } from "../../items.js";
+import { makeItem, REASON } from "../../items.js";
 import { siteKey } from "../../program.js";
-import type { CountUse, DiagnosticRule } from "../../result.js";
-import { BOOLEAN, SHOWN, TEXT } from "../kinds.js";
+import type { CountUse } from "../../result.js";
+import { BOOLEAN, TEXT } from "../kinds.js";
 import { indexProjection } from "../names.js";
-import { error } from "../reports/diagnostics.js";
 import { consume, indexUse, integerOnly, wholeNumberCheck } from "./operands.js";
-import { nullWarning, obligation, refusedStore, warning } from "../reports/warnings.js";
+import { nullWarning, obligation, warning } from "../reports/warnings.js";
 
 // The graph's uses (counts, indexes, range bounds, conditions, dict keys), and every access to a speaker's field.
 
@@ -92,10 +88,9 @@ export function uses(walk: Consumers): void {
 }
 
 /**
- * The accesses to a speaker's fields by its name: a store into a built-in field with a place of its own is judged by
- * the field's domain (`speakerField`); a store of `player.copyFrom(playerProfile)` owes nothing; every other access, a
- * read and a store into a custom field or through a speaker used as a value, is opaque and owes its member check. A
- * declaration's start values are not accesses.
+ * The store verdict checks built-in speaker fields. A store of `player.copyFrom(playerProfile)` owes nothing.
+ * Reads, stores into custom fields and stores through a speaker used as a value need a member check.
+ * A declaration's start values are not accesses.
  */
 export function speakers(walk: Consumers): void {
   const { program } = walk.pass;
@@ -111,7 +106,6 @@ export function speakers(walk: Consumers): void {
     if (c.kind !== "speakerRead" && c.kind !== "speakerStore") continue;
     program.work.charge("checks");
     if (c.kind === "speakerStore" && program.fieldStores.has(siteKey(c.site))) {
-      speakerField(walk, c);
       continue;
     }
     const target = c.kind === "speakerStore" ? program.effectNode(c.site)?.statement : undefined;
@@ -161,90 +155,4 @@ export function speakers(walk: Consumers): void {
       { text: speaker, kinds: ["speaker"], member: c.property },
     );
   }
-}
-
-/**
- * A store through a speaker's name into a built-in field (V30 §37, #2819): no member check, since a speaker takes every
- * property; its value judged by the field's domain (`speakerFieldVerdict`), an unknown one warned and checked by the
- * runtime where the field is set. A store no route publishes owes a check at the store, which the slice refuses there
- * (`Contracts.stored`).
- */
-function speakerField(walk: Consumers, c: Extract<Constraint, { kind: "speakerStore" }>): void {
-  const { program } = walk.pass;
-  const domain = SPEAKER_FIELD_DOMAINS.get(c.property)!;
-  const label = `${c.speaker ?? "speaker"}.${c.property}`;
-  // (the stored value where the store takes effect, as result conversion reads it at the statement: `Answers.at`)
-  const node = program.effectNode(c.site);
-  // (a store with no node of its own is judged by nothing here: refused, whatever it holds)
-  if (node === null) {
-    refusedStore(walk, c.site, label, undefined, {
-      rule: "speakerField",
-      field: c.property,
-      takes: [],
-      list: false,
-      known: false,
-      refused: "a store into a speaker's field the analysis has no node for",
-    });
-    return;
-  }
-  walk.reading = node;
-  const items = withoutEmpty(walk.valueItems(c.value, node, []));
-  const kinds = [...new Set(items.map((item) => item.tag))];
-  // (a name list's elements, where every kind of the value is a list)
-  const list = domain.kind === "fixed" && domain.list;
-  const elements =
-    list && kinds.length > 0 && kinds.every((kind) => kind === "list")
-      ? withoutEmpty(walk.valueItems(c.value, node, ["element"]))
-      : [];
-  const elementKinds = [...new Set(elements.map((item) => item.tag))];
-  const verdict = speakerFieldVerdict(domain, kinds, elementKinds);
-  if (verdict === "fits") return;
-  const text = domain.kind === "text field";
-  const against: readonly ItemTag[] = text
-    ? SHOWN
-    : domain.kind === "takes"
-      ? domain.kinds
-      : domain.kind === "fixed"
-        ? [domain.list ? "list" : "string"]
-        : [];
-  const fits = (item: Item): boolean => against.includes(item.tag);
-  const rule = (list: boolean, known = false, refused: string | null = null): DiagnosticRule => ({
-    rule: "speakerField",
-    field: c.property,
-    takes: text ? "text" : domain.kind === "fixed" && domain.list ? "text list" : against,
-    list,
-    known,
-    refused,
-  });
-  // (ADR 0021 rule 1.7, as a store against its place's type, `admittedStores`: a value none of whose kinds the field
-  // takes errs, whether each kind is definite or possible; never under a guard, where the runtime's check stands)
-  const guarded = [...items, ...elements].some((item) => item.guarded === true);
-  if (verdict === "outside" && !guarded) {
-    if (elements.length > 0) error(walk, "operator", c.site, rule(true, true), elementKinds);
-    else error(walk, "operator", c.site, rule(!list && kinds[0] === "list", true), kinds);
-    return;
-  }
-  const offending = items.find((item) => !fits(item)) ?? items[0];
-  const fitting = items.filter(fits);
-  // (the runtime's own check, which the setter makes where it sets the field; a `null` the script itself can store
-  // is ADR 0021 rule 1.9's compile error where its route is proved, read through any parentheses, as an operand's is)
-  const nullItem = offending!.tag === "null";
-  warning(
-    walk,
-    "operator",
-    c.site,
-    offending!,
-    obligation(
-      nullItem ? "null-check" : "operand",
-      c.site,
-      program.textAt(c.site),
-      against.map((kind) => requiredKind(kind)),
-      `check the speaker's ${c.property} where it is set`,
-    ),
-    // (a name list whose value is a list is judged by its elements, which its warning names)
-    rule(elements.length > 0),
-    fitting,
-    null,
-    nullItem ? c.value : undefined,
-  );
 }

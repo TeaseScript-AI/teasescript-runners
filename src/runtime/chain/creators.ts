@@ -24,6 +24,7 @@ import {
   copyActivation,
   copyScope,
   type GeneratedState,
+  type RegionSlotFacts,
   runningBlock,
 } from "./chain.js";
 
@@ -41,6 +42,28 @@ import {
 export interface Creator {
   activation: ActivationRecord | null;
   readonly captures: readonly SharedCapture[];
+  readonly callNumber?: number;
+}
+
+/** A running block can restore its creator even after the action has left the queue. */
+export function creatorOf(
+  frame: ChainFrame,
+  facts: RegionSlotFacts,
+  captures: readonly SharedCapture[],
+): Creator {
+  const number = facts.callNumber === undefined ? undefined : frame.slots[facts.callNumber];
+  return {
+    activation: frame.activation,
+    captures,
+    ...(typeof number === "number" ? { callNumber: number } : {}),
+  };
+}
+
+function savedCaptures(creator: Creator, records: SaveRecordNumbering) {
+  return {
+    captures: creator.captures.map(({ record }) => records.scope(record)),
+    ...(creator.callNumber === undefined ? {} : { callNumber: creator.callNumber }),
+  };
 }
 
 /** A variable a block shares and the record of the scope that holds it. */
@@ -235,9 +258,10 @@ export function leaveActivations(
 export function copyCreators(creators: Creators, records: Map<object, object>): Creators {
   const copy = (from: Map<number, Creator>): Map<number, Creator> =>
     new Map(
-      [...from].map(([id, { activation, captures }]) => [
+      [...from].map(([id, { activation, captures, callNumber }]) => [
         id,
         {
+          ...(callNumber === undefined ? {} : { callNumber }),
           activation: activation === null ? null : copyActivation(activation, records),
           captures: captures.map(({ variable, record }) => ({
             variable,
@@ -277,7 +301,7 @@ export function savedTimerAction(
       persist: timer.persist,
       handlerFunctionId: timer.handlerFunctionId,
       activation: creator.activation === null ? null : records.activation(creator.activation),
-      captures: creator.captures.map(({ record }) => records.scope(record)),
+      ...savedCaptures(creator, records),
       range: timer.range,
       repeatDurationMs: timer.repeatDurationMs,
       roundDurationMs: timer.roundDurationMs,
@@ -312,7 +336,7 @@ export function savedQueue(
       timerId,
       handlerFunctionId,
       activation: records.activation(creator.activation),
-      captures: creator.captures.map(({ record }) => records.scope(record)),
+      ...savedCaptures(creator, records),
       dueAtMs,
       count,
     };
@@ -339,9 +363,10 @@ export function readCreators(
     // EVIDENCE: the checksum: an action's record under its kind's key, absent for a media action without blocks.
     const record = action[key] as Record<string, unknown> | undefined;
     if (record === undefined || !Object.hasOwn(record, "activation")) return action;
-    const { activation, captures, cuesOwed: _owed, ...core } = record;
+    const { activation, captures, callNumber, cuesOwed: _owed, ...core } = record;
     const handler = key === "media" ? mediaHandler(record) : record.handlerFunctionId;
     const creator = {
+      ...(typeof callNumber === "number" ? { callNumber } : {}),
       activation: activation === null ? null : records.activation(activation),
       captures: readCaptures(captures, handlerVariables(captured, handler), records),
     };
@@ -356,7 +381,7 @@ export function readCreators(
   // EVIDENCE: the checksum: as above.
   const queue = state.pendingTimerHandlers as readonly Record<string, unknown>[];
   state.pendingTimerHandlers = queue.map((invocation) => {
-    const { activation, captures, ...core } = invocation;
+    const { activation, captures, callNumber, ...core } = invocation;
     const key = Object.hasOwn(invocation, "buttonId")
       ? "button"
       : Object.hasOwn(invocation, "mediaId")
@@ -364,6 +389,7 @@ export function readCreators(
         : "timer";
     // EVIDENCE: the checksum: a queued block names its timer's, button's or media's ID.
     tableOf(creators, key).set(invocation[`${key}Id`] as number, {
+      ...(typeof callNumber === "number" ? { callNumber } : {}),
       activation: records.activation(activation),
       captures: readCaptures(
         captures,
@@ -439,7 +465,7 @@ export function savedButtonAction(
       persist: button.persist,
       handlerFunctionId: button.handlerFunctionId,
       activation: records.activation(creator.activation),
-      captures: creator.captures.map(({ record }) => records.scope(record)),
+      ...savedCaptures(creator, records),
     },
   };
 }
@@ -453,7 +479,7 @@ function savedClick(click: Click, creators: Creators, records: SaveRecordNumberi
     buttonId: click.buttonId,
     handlerFunctionId: click.handlerFunctionId,
     activation: records.activation(creator.activation),
-    captures: creator.captures.map(({ record }) => records.scope(record)),
+    ...savedCaptures(creator, records),
     dueAtMs: click.dueAtMs,
     count: click.count,
   };
@@ -516,7 +542,7 @@ export function savedMediaAction(
     media: {
       mediaId,
       activation: records.activation(creator.activation),
-      captures: creator.captures.map(({ record }) => records.scope(record)),
+      ...savedCaptures(creator, records),
       ...(owed === null ? {} : { cuesOwed: owed }),
       ...rest,
     },
@@ -540,7 +566,7 @@ function savedMediaBlock(block: MediaBlock, creators: Creators, records: SaveRec
     mediaId: block.mediaId,
     handlerFunctionId: block.handlerFunctionId,
     activation: records.activation(creator.activation),
-    captures: creator.captures.map(({ record }) => records.scope(record)),
+    ...savedCaptures(creator, records),
     dueAtMs: block.dueAtMs,
     count: block.count,
   };

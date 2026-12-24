@@ -276,7 +276,7 @@ const ROWS: readonly (readonly [name: string, files: Files, expected: Expected])
     main('speaker a {\n  displayName: "A"\n  lead: speaker\n}\nsay a'),
     { refused: "this speaker property", at: "lead: «speaker»" },
   ],
-  // (a speaker's properties, most built-in fields among them, get no check at the session's start, #4557, #4597, so
+  // (a speaker's start values are not all checked at the session's start, as `n: hostValue otherwise 3` is not, #4557, so
   // `toJson` of a value that may hold a speaker is refused, #4553, even where its fields are literals; one that holds
   // none, outside data alone included, is not)
   [

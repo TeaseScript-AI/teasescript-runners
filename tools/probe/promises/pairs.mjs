@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { judge } from "./judge.mjs";
 
 /** The maps of checks whose entries name their place (`TypeCheckPlan.place`). */
-const PLACED = new Set(["cellChecks", "fallbackChecks", "partChecks", "addChecks", "chosenChecks"]);
+const PLACED = new Set(["cellChecks", "fallbackChecks", "partChecks", "addChecks"]);
 /** The other tables that stop a game or give a parse its type: the keys that hold an entry in the game, and its value. */
 const PLACELESS = {
   requireExisting: { keys: ["requireExisting"], value: () => true },
@@ -57,6 +57,24 @@ export function pairReader({
     };
     const handedOver = (label, entries) => {
       if (entries === undefined) return undefined;
+      if (label === "calls") {
+        const { kinds, numbers, checks } = entries;
+        const made = new Map();
+        for (const [key, { byCall }] of checks) {
+          const place = `calls#${(places += 1)}#`;
+          const groups = byCall.map(({ numbers, check }) => ({
+            numbers,
+            check: check === null ? null : { ...check, place },
+          }));
+          if (groups.some(({ check }) => check !== null)) marks.push({ label, key, place, groups });
+          made.set(key, { byCall: groups });
+        }
+        return {
+          kinds: watch("function kinds", new Map(kinds), [...kinds.keys()]),
+          numbers: watch("call numbers", new Map(numbers), [...numbers.keys()]),
+          checks: watch(label, made, [...checks.keys()]),
+        };
+      }
       if (PLACED.has(label)) return placed(label, entries);
       const copy = entries instanceof Map ? new Map(entries) : new Set(entries);
       if (label in PLACELESS)
@@ -151,11 +169,14 @@ export function pairReader({
       const there = held.at(mark.place);
       if (!game.includes(mark.place)) found("NOT IN THE GAME", mark);
       else if (there.length === 0) found("UNREAD IN THE GAME", mark);
-      else if (
-        mark.label === "chosenChecks"
-          ? !sameBranches(mark.checks[0].kinds, held.branches(mark.place))
-          : !mark.checks.every((plan) => there.some((run) => sameCheck(plan, run))) ||
-            !there.every((run) => mark.checks.some((plan) => sameCheck(plan, run)))
+      else if (mark.groups !== undefined) {
+        const uses = held.byCall(mark.place);
+        if (uses.length === 0) found("UNREAD IN THE GAME", mark);
+        else if (!uses.every((groups) => isDeepStrictEqual(groups, mark.groups)))
+          found("OTHER IN THE GAME", mark);
+      } else if (
+        !mark.checks.every((plan) => there.some((run) => sameCheck(plan, run))) ||
+        !there.every((run) => mark.checks.some((plan) => sameCheck(plan, run)))
       )
         found("OTHER IN THE GAME", mark);
     }
@@ -193,29 +214,15 @@ function heldIn(game) {
       if (there !== undefined) there.left -= 1;
       return there !== undefined;
     },
-    /** The type checks of a place in the code's order, each `TESTED>CHECKED` by the type test before it. */
-    branches: (place) => {
-      const found = [];
-      let tested = "";
-      for (const [, call, at] of uses) {
-        const { type, negated, place: of } = pool[at];
-        if (call === "typeTest") tested = `${negated ? "not " : ""}${type.kind}`;
-        if (call !== "typeCheck") continue;
-        if (of === place) found.push(`${tested}>${type.kind}`);
-        tested = "";
-      }
-      return found;
-    },
+    /** A pool entry alone does not run. Compare every emitted use including the groups that skip the check. */
+    byCall: (place) =>
+      uses.flatMap(([, call, at]) => {
+        const groups = pool[at]?.byCall;
+        return call === "checkByCall" && groups?.some(({ check }) => check?.place === place)
+          ? [groups]
+          : [];
+      }),
   };
-}
-
-/**
- * Whether the game has a chosen check's branches: per kind a test of the value before and the check it selects, then a
- * stop for a value of any other kind; the same again for each copy of its code.
- */
-function sameBranches(kinds, found) {
-  const plan = [...kinds.map((kind) => `${kind}>${kind}`), ">never"];
-  return found.length > 0 && found.every((branch, at) => branch === plan[at % plan.length]);
 }
 
 /** Whether the game's check looks where the plan's does, and for its type. */

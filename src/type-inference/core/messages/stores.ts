@@ -27,12 +27,31 @@ import { codeAt, type Diagnosed } from "./code-forms.js";
 
 export type StoreRule = Extract<DiagnosticRule, { rule: "store" }>;
 
+/** What a verdict on a store tells beside its rule, as `bindings.ts` does; a rule without it reads its value's landing. */
+interface ToldStore {
+  /** The steps from the value at the rule's site down to the part the verdict is on. */
+  readonly below: readonly StoreStep[];
+  /** Whether the root also holds a `null`, which a type that a fix declares must keep. */
+  readonly optional: boolean;
+}
+
+const TOLD = new WeakMap<StoreRule, ToldStore>();
+
+export function tellStore(rule: StoreRule, told: ToldStore): void {
+  TOLD.set(rule, told);
+}
+
+/** The steps below the value that a verdict told; none for a rule without one. */
+export const toldBelow = (rule: StoreRule): readonly StoreStep[] => TOLD.get(rule)?.below ?? [];
+
 /**
  * The steps from a store's value at its site down to the rule's place: those of the place below the value's landing
  * (`MessageSource.landing`, or `callableLanding`, a function's result its returned value's), where the landing is on the
- * place's path; else `null`. An index is a list's or a dict's step (#1763).
+ * place's path; else `null`. An index is a list's or a dict's step (#1763). Those a verdict told stand (`tellStore`).
  */
 export function stepsBelow(rule: StoreRule, landing: Landing | null): readonly StoreStep[] | null {
+  const told = TOLD.get(rule);
+  if (told !== undefined) return told.below;
   const above = landing?.steps ?? [];
   const same = (a: LandingStep, b: StoreStep): boolean =>
     "property" in a
@@ -63,28 +82,50 @@ function standsAt(rule: StoreRule, source: MessageSource, at: SourceSite): boole
 }
 
 /**
- * A store's place as its sentence names it: declared with a type; a copy of a declared variable, where the source
- * proves it (`copyOf`, #2289); or holding the type a store decided, since that store's line, a copy's too where no
- * declared variable is proved; a collection's element or dict value as the collection itself (#1195), which contains
- * it. `later`: the deciding store comes after the warned line, so the place holds its type because of that line.
+ * A store's place as its sentence names it: declared with a type; a copy of a declared variable (`copyOf`, #2289); or
+ * holding the type a store's line decided, with its declaration's line (`declaredOn`); an element or a dict value as the
+ * collection that contains it (#1195). `at`: the diagnostic's site, from whose file the lines are named. `later`: the
+ * deciding store comes after the warned line, so the place holds its type because of that line.
  */
-export function storeSubject(rule: StoreRule, source: MessageSource, later = false): string {
-  const line = rule.decider === null ? null : source.line(rule.decider);
-  const since = line === null ? "" : later ? ` because of line ${line}` : ` since line ${line}`;
+export function storeSubject(
+  rule: StoreRule,
+  source: MessageSource,
+  at: SourceSite,
+  later = false,
+): string {
+  const line = rule.decider === null ? null : source.lineFrom(rule.decider, at.file);
+  const since = line === null ? "" : later ? ` because of ${line}` : ` since ${line}`;
   // (a copy decides the place: a written type with the store that decided it)
   const copy =
-    (rule.written || rule.copied === true) && rule.decider !== null ? copyOf(rule, source) : null;
+    (rule.written || rule.copied === true) && rule.decider !== null
+      ? copyOf(rule, source, at.file)
+      : null;
   const why =
     copy === null
       ? since
       : ` because ${copy.form === "value" ? "it is a copy" : `its ${copy.form} are copies`} of ${copy.of}`;
   const collection = elementOf(rule);
   const type = collection === null ? null : typeText(rule.type);
+  const declared = declaredOn(rule, source, at);
   if (collection !== null && type !== null)
-    return `'${collection.name}' holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
+    return `'${collection.name}'${declared} holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
   if (rule.written && rule.decider === null && rule.handleStore === undefined)
     return `${capitalized(rule.into)} is declared as ${described(rule.type)}`;
-  return `${capitalized(rule.into)} holds ${described(rule.type)}${why}`;
+  return `${capitalized(rule.into)}${declared} holds ${described(rule.type)}${why}`;
+}
+
+/**
+ * The line that declares a store's place, for a variable or parameter that started without a type (V30 §12): one whose
+ * type another line decided. Empty for a property, whose declaration is not its own, and on the declaration's own line.
+ */
+function declaredOn(rule: StoreRule, source: MessageSource, at: SourceSite): string {
+  const { root, decider } = rule;
+  if (decider === null || root === null || root.site === null) return "";
+  if (rule.steps.length > 0 && elementOf(rule)?.root !== true) return "";
+  const line = source.lineFrom(root.site, at.file);
+  return [decider, at].some((site) => source.lineFrom(site, at.file) === line)
+    ? ""
+    : `, declared on ${line},`;
 }
 
 /**
@@ -96,6 +137,7 @@ export function storeSubject(rule: StoreRule, source: MessageSource, later = fal
 function copyOf(
   rule: StoreRule,
   source: MessageSource,
+  from: number,
 ): { readonly form: "value" | "elements" | "values"; readonly of: string } | null {
   const { root, decider } = rule;
   if (
@@ -174,7 +216,7 @@ function copyOf(
     ? null
     : {
         form,
-        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on line ${source.line(binding.site)}`,
+        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on ${source.lineFrom(binding.site, from)}`,
       };
 }
 
@@ -346,7 +388,11 @@ export function storeFix(
     return ` Use a separate ${"collection" in last ? last.collection : "list"} for values of another type.`;
   }
   const written =
-    both === null ? null : collection === null ? both : collectionText(collection.kind, both);
+    both === null
+      ? null
+      : collection === null
+        ? both
+        : `${collectionText(collection.kind, both)}${TOLD.get(rule)?.optional === true ? "?" : ""}`;
   const declared = written === null ? null : declaration(rule.root, written, source, diagnosed);
   // (null into an element widens the element's type, which the current checker calls both)
   if (declared !== null)

@@ -60,7 +60,7 @@ type Merged = (typeof MERGED)[number];
 /** The fields of `CoreRuntimeChecks` the publisher neither compares nor merges: the base's stand. */
 type Kept = Extract<
   keyof CoreRuntimeChecks,
-  "cellChecks" | "addChecks" | "chosenChecks" | "constantWrites"
+  "cellChecks" | "addChecks" | "calls" | "constantWrites"
 >;
 
 // Every field of `CoreRuntimeChecks` is merged or kept by name: a new field needs its place in one of the two. A merged

@@ -27,6 +27,7 @@ import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
 import type { CheckedDiagnostic, StoreStep } from "../result.js";
 import { Retained, retainedModule } from "../retained/retained.js";
+import type { CompactAsk } from "./asks.js";
 
 // How a message names the source, and the syntax around a site it reads: checks that hold, parts, acts, landings.
 
@@ -38,6 +39,8 @@ import { Retained, retainedModule } from "../retained/retained.js";
 export interface MessageSource {
   readonly text: (site: SourceSite) => string;
   readonly line: (site: SourceSite) => number;
+  /** A site's line as a message in file `from` names it: `line 3`, or `line 3 of b.tease` in another file (V30 §12). */
+  readonly lineFrom: (site: SourceSite, from: number) => string;
   readonly column: (site: SourceSite) => number;
   /**
    * The statement a check may hold, as in `if n != null { say n + 1 }`, for the use at `use` of the value at `read`
@@ -70,6 +73,8 @@ export interface MessageSource {
   readonly declared: (site: SourceSite) => TypeAnnotation | null;
   /** The narrowest expression that owns the property `steps` lead to below the value at `site` (`ownerOf`, #1495). */
   readonly owner: (site: SourceSite, steps: readonly StoreStep[]) => SourceSite;
+  /** The ask without parentheses that stands at `site`, or whose `and` or `or` begins there (`compactAsks`). */
+  readonly ask: (site: SourceSite) => CompactAsk | null;
   /**
    * Whether no diagnostic of the analysis but `self` lies in the author's text at `held`: none at a
    * site in it, nor a "not checked (budget)" mark whose region reaches into it, where the checks the stop moved to the

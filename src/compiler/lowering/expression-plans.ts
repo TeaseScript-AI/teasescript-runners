@@ -77,6 +77,14 @@ export function normalizeUnaryExpression(
   return { operand: current, operators: [negate ? "-" : "+"] };
 }
 
+export function expressionCheck(core: CoreRuntimeChecks, value: Expression) {
+  const choice = core.calls?.checks.get(value);
+  const fixed = core.cellChecks?.get(value);
+  if (choice !== undefined && fixed !== undefined)
+    throw new TypeError("One expression has both a fixed and a per-call check.");
+  return choice ?? fixed;
+}
+
 export function compileExpression(
   expression: Expression,
   typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
@@ -89,7 +97,7 @@ export function compileExpression(
     const current = unwrap(frame.expression);
     if (frame.expanded) {
       const plan = assembleExpression(current, child, typeChecks, core);
-      const cellCheck = core.cellChecks?.get(current);
+      const cellCheck = expressionCheck(core, current);
       plans.set(current, cellCheck === undefined ? plan : { ...plan, cellCheck });
       continue;
     }

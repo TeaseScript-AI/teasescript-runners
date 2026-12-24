@@ -31,7 +31,7 @@ import { holdsNothing, type PrefixHolders } from "./holders.js";
 import { selectedRead } from "./literals/stores.js";
 import { dictStepsRead, spellsValues } from "./structure.js";
 import { concrete, deciding, family, fits, isExternal, SCALAR } from "./kinds.js";
-import { chooses, live, snapshotOf } from "./links.js";
+import { chooses, liveValue, snapshotOf } from "./links.js";
 import type {
   Candidate,
   UnsettledCopy,
@@ -1146,7 +1146,7 @@ function linksOn(
 
 /** Whether a literal task's operations select it (`selectsRead`), or `surely` do. */
 function* taskSelected(admission: Admission, task: Link, surely = false): Reads<boolean> {
-  return live(admission, task.value) && (yield* chosen(admission, task.via, surely));
+  return liveValue(admission, task.value) && (yield* chosen(admission, task.via, surely));
 }
 
 /** The deepest path a walk's stops stand at, per kind of stop, once per walk (`earliestDecider`'s loops). */
@@ -1395,7 +1395,7 @@ export function selects(admission: Admission, stop: Stop): boolean {
 
 /** `selects` as reads (#1072). */
 function* selectsRead(admission: Admission, stop: Stop, surely = false): Reads<boolean> {
-  return live(admission, stop.value) && (yield* chosen(admission, stop.via, surely));
+  return liveValue(admission, stop.value) && (yield* chosen(admission, stop.via, surely));
 }
 
 /**

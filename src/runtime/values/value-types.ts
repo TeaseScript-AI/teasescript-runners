@@ -163,6 +163,18 @@ function valueTypeMismatch<V>(
       ? describeShownParts(parts(value))
       : `${describeParts(parts(value))} with ${describeMisfit(parts, mismatch.value)} at ${mismatch.path}`;
   const fix = expression && mismatch.path === "" ? typeFix(mismatch) : "";
+  const loop = /^what ('[^']+') goes through$/.exec(check.place);
+  if (loop !== null) {
+    const source = unionMembers(check.type).find((type) => "element" in type);
+    if (source !== undefined && "element" in source && source.element !== null) {
+      const holds = unionMembers(source.element).map((type) => {
+        if (type.kind === "never") return "no values";
+        const { plural, written } = VALUE_KINDS[type.kind];
+        return written ? `${plural} (${typeName(type)})` : plural;
+      });
+      return `${loop[1]} holds ${[...new Set(holds)].join(" or ")}, so this loop cannot go through ${taken}.`;
+    }
+  }
   return `${capitalize(check.place)} holds ${describeType(check.type)}, so it cannot take ${taken}.${fix}`;
 }
 

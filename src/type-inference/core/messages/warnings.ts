@@ -12,7 +12,7 @@ import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import { PERSON_FIELDS, PLAYER } from "../../../speaker-terms.js";
 import { hasIdentity, VALUE_KINDS } from "../../../values/value-kinds.js";
-import { originOf } from "../consumers/reports/origins.js";
+import { EMPTY_DEFAULT, originOf } from "../consumers/reports/origins.js";
 import { REFERENCE } from "../contract.js";
 import type { ContextWord, ItemTag } from "../items.js";
 import type { ContextDetail, DiagnosticRule, SiteExpectation, StoreStep } from "../result.js";
@@ -24,6 +24,7 @@ import {
   isLiteral,
   known,
   memberNoun,
+  missingMember,
   mixedTypes,
   operandRule,
   operandText,
@@ -43,6 +44,7 @@ import {
   storeFix,
   type StoreRule,
   storeSubject,
+  toldBelow,
   typeAt,
 } from "./stores.js";
 import {
@@ -105,20 +107,24 @@ export interface CallLine {
 }
 
 /** The distinct `calls`, in their order, each named by its line and another file's path, and a default where `defaulted`. */
-function callsFrom(calls: readonly CallLine[], defaulted: boolean): string {
-  const named = calls.map(({ line, path }) =>
-    path === null ? `line ${line}` : `line ${line} of ${path}`,
-  );
-  const listed =
-    calls.length === 1
-      ? named[0]!
-      : calls.every(({ path }) => path === null)
-        ? `the calls on lines ${calls
-            .slice(0, -1)
-            .map(({ line }) => line)
-            .join(", ")} and ${calls.at(-1)!.line}`
-        : `the calls on ${named.slice(0, -1).join(", ")} and ${named.at(-1)!}`;
+export function callsFrom(calls: readonly CallLine[], defaulted: boolean): string {
+  const listed = callList(calls, ({ path }) => path === null, ({ line, path }) =>
+    path === null ? `line ${line}` : `line ${line} of ${path}`);
   return defaulted ? `${listed} and from a default` : listed;
+}
+
+/** Give the first five calls in source order and count the rest. */
+export function callList<T>(
+  calls: readonly T[],
+  local: (call: T) => boolean,
+  name: (call: T) => string,
+): string {
+  if (calls.length === 1) return name(calls[0]!);
+  const first = calls.slice(0, 5);
+  const plain = first.every(local);
+  const lines = first.map((call) => plain ? name(call).replace(/^line /, "") : name(call));
+  if (calls.length > first.length) lines.push(`${calls.length - first.length} more`);
+  return `the calls on ${plain ? "lines " : ""}${lines.slice(0, -1).join(", ")} and ${lines.at(-1)!}`;
 }
 
 export function warningSentence(
@@ -126,13 +132,14 @@ export function warningSentence(
   text: string,
   kinds: readonly ItemTag[],
   source: MessageSource,
+  site: SourceSite,
   context: ContextWord,
   detail: ContextDetail,
 ): string {
   const may = `may be ${described(kinds)} here. If it is, ${STOPS}`;
   switch (rule.rule) {
     case "store":
-      return `${storeSubject(rule, source, context === "later")}, but '${text}' ${may}`;
+      return `${storeSubject(rule, source, site, context === "later")}, but '${text}' ${may}`;
     case "fallback":
       return (
         `The ${rule.fallback ? "fallback" : "default"} '${text}' stands in for ${described(rule.type)}, but ` +
@@ -150,7 +157,7 @@ export function warningSentence(
           handleMemberMessage(rule.handle, rule.member.replace(/^\.|\(\)$/g, ""), "call")
         );
       if (kinds.length > 0 && kinds.every((kind) => kind !== "unknown" && !REFERENCE.has(kind)))
-        return `'${rule.receiver}' may be ${described(kinds)} here, which has no ${noun}. If it is, ${STOPS}`;
+        return `'${rule.receiver}' may be ${described(kinds)} here, which has no ${missingMember(rule, kinds)}. If it is, ${STOPS}`;
       if (context === "missing")
         return `'${rule.receiver}' may hold an object without ${noun} here. If it does, ${STOPS}`;
       // (only a property is set by a store: a method is called, an element stored at its index)
@@ -166,6 +173,8 @@ export function warningSentence(
     }
     case "selection":
       return `'${rule.collection}' may be empty here. If it is, ${STOPS}`;
+    case "run-checked":
+      return `'${text}' ${may}`;
     case "operator":
       return rule.operand
         ? `${operandRule(rule, text)}, but '${text}' ${may}`
@@ -197,8 +206,11 @@ export function warningSentence(
   }
 }
 
-/** The fallback a null check names beside it: code to write, a fallback of the value's type in words, or none. */
-type Fallback = { readonly code: string } | "words" | null;
+/**
+ * The fallback a null check names beside it: code to write, a fallback of the value's type in words, one that leaves a
+ * range a number to draw (`drawn`), in words, or none. `bound`: in words at a range's bound, with its parentheses.
+ */
+type Fallback = { readonly code: string } | "words" | "bound" | "drawn" | null;
 
 /**
  * The fallback a null check names beside it (ADR 0021 rule 1.9, owner decisions on #850 and #1268), of the value's
@@ -367,11 +379,10 @@ function screenTakes(code: string): boolean {
 }
 
 /**
- * The check that makes a use safe (ADR 0021 rules 1.9 and 3.5): of a variable directly, of any other value kept in a
- * variable first, since only a variable narrows (rule 5), around the use's statement where `codeAt` proves it there
- * (`guardForms`), the kept value's `let` too, which moves its read; else in words, as where no test is written (`use`,
- * `null`). For null with a fallback where it has one, written where `codeAt` proves it in the subject's place, else in
- * words: of the same type where no value of one type makes the use valid (`words`, V30 §18).
+ * The check that makes a use safe (ADR 0021 rules 1.9 and 3.5): of a variable directly, of any other value kept in one
+ * first, since only a variable narrows (rule 5); and for null a fallback, where it has one (V30 §18). Each is code where
+ * `codeAt` proves it, around the use's statement (`guardForms`) or in the subject's place, else words; `use` is `null`
+ * where no test is written.
  */
 function checkFix(
   text: string,
@@ -401,6 +412,10 @@ function checkFix(
   if (fallback === null || !ownText(text)) return `${check}.`;
   const { value, site, at, diagnosed } = fallback;
   if (value === "words") return `${check}, or give a fallback of the same type with 'otherwise'.`;
+  if (value === "bound")
+    return `${check}, or give a fallback of the same type with 'otherwise', in parentheses.`;
+  if (value === "drawn")
+    return `${check}, or give a fallback with which the range still holds a number, as in 'randomInteger(1..=(sides otherwise 6))'.`;
   // (a value the fix writes in the subject's place, in parentheses where an operand or a receiver binds tighter, and
   // only where it does not divide: `codeAt`)
   const fix = codeAt(
@@ -444,7 +459,7 @@ function wholeCheck(
   | { readonly unproved: true }
   | undefined {
   // (its landing asked, and charged, only for a place below a collection)
-  if (!rule.steps.some((step) => "collection" in step)) return undefined;
+  if (![...rule.steps, ...toldBelow(rule)].some((step) => "collection" in step)) return undefined;
   const landing = source.landing(site);
   const below = stepsBelow(rule, landing);
   // (a storing method's argument off the place's path, or with no name to its receiver: no level proved, #1817:
@@ -456,7 +471,7 @@ function wholeCheck(
     return { unproved: true };
   if (below === null || below.length === 0 || !below.every((step) => "collection" in step))
     return undefined;
-  const type = receivingType(rule, landing!, below, source);
+  const type = landing === null ? null : receivingType(rule, landing, below, source);
   // (unproved, a layer between keeps its own check, no test of the elements: the leaf's words name them)
   if (
     type === null &&
@@ -577,16 +592,9 @@ function annotationText(type: TypeAnnotation): string {
 }
 
 /**
- * #1468: the fix of a store's place below the warned value, a property of what the value holds (ADR 0021 rule 1.4), in
- * words by construction, with no form and no value of its own. Where the checker's
- * definitions prove the value a load with a default (`originOf`, `loadOrigin`), that load's default given the
- * property by its way from the load, of the place's type, which its reader then takes where the stored property misfits
- * or is missing; anything else
- * gives no check that discharges the warning (a property's check does not reach a copy of the whole object,
- * #1496), so the words say where the type must come from: the narrowest expression that owns the property below
- * the value (`MessageSource.owner`, #1495), never the whole literal where a part of it owns it. `null` where the place
- * is the value itself or its element, whose own check is the fix; `strict`, also where the value's landing is unknown
- * or off the place's path, whose own check may be the fix (#1730: `boxes[0].x = hostValue otherwise 1`).
+ * #1468: the fix of a store's place that is a property below the warned value, in words alone (`docs/DIAGNOSTICS.md`).
+ * `""`, no fix, by `EMPTY_DEFAULT`; `null` where the value's own check is the fix: the place is the value or its
+ * element, or, for `strict`, its landing is unknown or off the place's path (#1730).
  */
 function propertyFix(
   rule: StoreRule,
@@ -603,6 +611,7 @@ function propertyFix(
   if (below === null) return strict ? null : where([]);
   if (!below.some((step) => "property" in step)) return null;
   const found = originOf(rule);
+  if (found === EMPTY_DEFAULT) return "";
   // (a type with null takes no default that discharges yet: a value of its other type narrows what the place takes,
   // and a default's `null` does not yet prove the property, #1470)
   if (found === undefined || rule.type.includes("null")) return where(below);
@@ -635,6 +644,7 @@ function ruleKinds(rule: DiagnosticRule): readonly ItemTag[] {
       return rule.type.filter((kind) => kind !== "null");
     case "operator":
     case "argument":
+    case "run-checked":
       return rule.domain;
     default:
       return [];
@@ -706,21 +716,30 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
           besides,
           diagnosed.alone(site, null),
         );
-    // (a play's count is at least 1, V30 §22, where a `repeat`'s may be 0: its whole-number fallback is 1, #3742)
+    // (a play's count is at least 1, V30 §22, where a `repeat`'s may be 0: its whole-number fallback is 1, #3742; and
+    // a draw stops at a range without numbers, V30 §6, which the other bound decides)
+    // (a run-checked operand's in words: a value of its kind may lie outside its domain, as `ln(0)` or a blank key)
+    const zero = rule.rule === "count" && typeof found === "object" && found?.code === "0";
+    const bound = rule.rule === "count" && (rule.use === "range" || rule.use === "randomInteger");
     const fallback =
-      rule.rule === "count" &&
-      rule.use === "play" &&
-      typeof found === "object" &&
-      found?.code === "0"
-        ? { code: "1" }
-        : found;
+      rule.rule === "run-checked" && found !== null
+        ? "words"
+        : zero && rule.use === "play"
+          ? { code: "1" }
+          : zero && rule.use === "randomInteger"
+            ? "drawn"
+            : bound && found === "words"
+              ? "bound"
+              : found;
     // (a fallback of the value's own kinds that the rule takes, rule 1.9, fits where the value does: its site adds how
-    // it binds there and whether the value divides)
+    // it binds there, as a range's bound does, and whether the value divides)
     const binds =
-      rule.rule === "operator" || (rule.rule === "boolean" && rule.operator !== null)
-        ? "operand"
-        : rule.rule === "member"
-          ? "receiver"
+      rule.rule === "member"
+        ? "receiver"
+        : rule.rule === "operator" ||
+            (rule.rule === "boolean" && rule.operator !== null) ||
+            (rule.rule === "count" && rule.use === "range")
+          ? "operand"
           : "whole";
     // (beside another type the use does not take, a null check alone leaves the use invalid: the type test of the
     // value's types the use takes rules out both, else the check in words, #1268)
@@ -840,7 +859,7 @@ function errorFix(
     case "store":
       return storeFix(rule, kinds, text, site, source, diagnosed);
     case "boolean":
-      return conditionFix(rule, text, kinds, site, diagnosed);
+      return conditionFix(rule, text, kinds, site, source, diagnosed);
     case "key":
       return keyFix(text, kinds, site, diagnosed);
     case "argument":

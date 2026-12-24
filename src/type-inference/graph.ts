@@ -166,9 +166,8 @@ export type ProjectionStep =
   "element" | "entry" | "index" | "iteration" | { readonly property: string };
 
 export type ContractFamily =
-  /** A method or property of the receiver's kind. */
+  /** A method of the receiver's kind. */
   | "method"
-  | "member"
   | "operator"
   | "unary"
   | "comparison"
