@@ -151,9 +151,10 @@ Examples:
 ## Links
 
 A link target is an absolute URL whose scheme is `http` or `https`, compared case-insensitively, and whose parsed URL
-has a non-empty host. Before URL parsing, the candidate must contain no whitespace, C0 control character, DEL,
-backslash, or escaped character. The shared implementation uses the platform URL parser and retains its canonical URL
-serialization as the activation target. Any other scheme or invalid URL remains non-link literal text.
+has a non-empty host. Before URL parsing, the candidate must contain no whitespace other than spaces, C0 control
+character, DEL, backslash, or escaped character. The shared implementation uses the platform URL parser and retains its
+canonical URL serialization as the activation target, so a space inside the address becomes `%20` there. Any other
+scheme or invalid URL remains non-link literal text.
 
 A labeled link has the exact form `[label](target)`. The label must contain at least one non-whitespace visible
 character. A candidate begins at an unescaped `[` that is not part of a complete valid bracket-tag token. On the line,
@@ -162,11 +163,12 @@ tokens are atoms whose brackets do not participate. A candidate becomes a link o
 opener is immediately followed by an unescaped `(`. A paired `]` without `(` ends that opener's candidacy, so an earlier
 literal bracket group or extension cannot consume a later independent link. Balanced literal bracket pairs and escaped
 brackets may appear in a label. Link-shaped text inside a label remains literal because link recognition is disabled
-there. The target ends at the `)` paired with its opening `(` using the same inside-out rule. The target cannot contain
-whitespace, `(`, or `)`, so a balanced inner parenthesis makes the complete candidate invalid, while an unmatched target
-opener cannot claim a closer paired with a later independent construct. If text has complete link-shaped delimiters but
-its label or target is invalid, that complete candidate is one literal atom: its target is not reconsidered as a bare
-link.
+there. The target ends at the `)` paired with its opening `(` using the same inside-out rule, so it may hold balanced
+parentheses, as in `[label](https://example.com/a_(b))`. All between the two is the address: there is no title part, and
+a target that, ignoring trailing spaces, ends in a space and a part in double or single quotes, as in Markdown's
+`[label](https://example.com "Title")`, is invalid. An unmatched target opener cannot claim a closer paired with a later
+independent construct. If text has complete link-shaped delimiters but its label or target is invalid, that complete
+candidate is one literal atom: its target is not reconsidered as a bare link.
 
 A bare URL candidate begins with `http://` or `https://` at the start of inline content or after a character that is not
 a Unicode letter, mark, number, or underscore. It continues until whitespace, a control character, or one of

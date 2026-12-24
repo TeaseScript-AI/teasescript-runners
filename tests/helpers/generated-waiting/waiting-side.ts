@@ -166,14 +166,13 @@ export function waitingCorePlan(name: string): InstructionPlan {
  * A listed fixture's warnings: a project's codes, each allowed any number of times; a `.tease`'s, exactly, in compiler
  * order. A computed `goto` or `call` may name a file that runs nothing or the running file (TSV074, TSV073); V30 §13
  * checks a value when the script runs at a handle's or speaker's property (opaque, accepted record F19a, but for the
- * reads r4-529 types and the stores r4-549 judges), at outside data and at an untyped function's value.
+ * reads r4-529 and r4-554 type and the stores r4-549 judges), at outside data and at an untyped function's value.
  */
 const FIXTURE_WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "goto-computed": ["TSV074"],
   "call-computed": ["TSV073"],
   "reference-call-file": ["TSV073"],
   "block-call-file": ["TSV073"],
-  "speaker-calls": ["TSV042", "TSV043"],
   "reference-fault-root": ["TSV043"],
   "reference-fault-callee": ["TSV043"],
   "storage-function": ["TSV078"],

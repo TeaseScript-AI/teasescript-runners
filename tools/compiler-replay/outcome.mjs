@@ -19,23 +19,24 @@
 //   G not received                 H received twice               F foreign to its shard          X malformed
 //
 // `operationOf` names one operation for every pair (base kind, head kind); no pair is without one, and none defaults to
-// equal. Each operation (`OPERATIONS`) is applied alike to a set compile, a package's analysis and a package's research
-// route, its role choosing only what a matched outcome leaves to compare:
+// equal. Each operation (`OPERATIONS`) is applied alike to a set compile, a package's analysis, a package's compile as a
+// creator gets it and a package's research route, its role choosing only what a matched outcome leaves to compare, the
+// first three alike but for a throw:
 //   V   the results' recorded parts (`apart`, `apartAt`): equal, or differs at that part, a work part (`WORK`) only
 //       where every other part is equal
 //   IS  the limit a ledger stopped at first, else moved; then a set compile or analysis as V, a route excluded
 //   IR  as IS, for a refusal at the limit                     IB  as IS, for a stop without refusal; a route as V too
 //   IT  the throw's place, else moved; then a set compile or analysis equal (its partial output never compared, #2801,
-//       and listed), a route excluded
+//       and listed), a creator's compile as V (what the error says is an answer), a route excluded
 //   M   moved, by the ordered pair of kinds                   Q   uncompared: no comparison is justified
 //   X   malformed
 // A route excluded is one of three, each listed: a matched slice refusal, a matched limit refusal, a matched throw
 // (the accepted research-route exclusions); nothing else leaves a result uncompared but as unavailable.
 //
-// A source from its cells (`compareSource`): each mode's cell, and a package's route cell beside it, evaluated alike and
-// apart; every cell's event kept (no class, sibling throw, move or difference cancels another). Each tree's class is
-// the first, in the order incomplete, uncompared, threw, limit, slice, no analysis, completed, of its modes' kinds'
-// classes, a route's unavailable or malformed facts among them; no mode at all is uncompared.
+// A source from its cells (`compareSource`): each mode's cell, and those of a package's other runs beside it, evaluated
+// alike and apart; every cell's event kept (no class, sibling throw, move or difference cancels another). Each tree's
+// class is the first, in the order incomplete, uncompared, threw, limit, slice, no analysis, completed, of its modes'
+// kinds' classes, another run's unavailable or malformed facts among them; no mode at all is uncompared.
 
 /** The classes a source falls in on one tree, in the order the report prints them, each with its words. */
 export const CLASSES = [
@@ -101,6 +102,21 @@ export const ROLES = {
     "trace",
     "questions",
   ],
+  // (`text`, the hash of an error's or a refusal's: another sentence at one gate is another answer; `refused`, of the
+  // refusal that errors are told in place of; `analysed`, whether the checker was reached)
+  compile: [
+    "error",
+    "text",
+    "refused",
+    "analysed",
+    "plan",
+    "diagnostics",
+    "checked",
+    "facts",
+    "codes",
+    "trace",
+    "questions",
+  ],
   route: [
     "error",
     "outside",
@@ -129,13 +145,18 @@ export const apartAt = (role, differs) =>
 
 /** The operation of a compared kind matched with itself; a compared kind matched with another one moved (M). */
 const SAME = { P: "V", D: "V", N: "V", S: "IS", R: "IR", B: "IB", T: "IT" };
-/** Each operation: the move a differing identity is, and what a match leaves for a set compile or analysis and a route. */
+/** Each operation: the move a differing identity is, and what a match leaves: by role, `primary` for each not named. */
 const OPERATIONS = {
   V: { primary: "payload", route: "payload" },
   IS: { move: "slice-stop", primary: "payload", route: "matched-route-slice-refusal" },
   IR: { move: "refusal-limit", primary: "payload", route: "matched-route-limit-refusal" },
   IB: { move: "stop-limit", primary: "payload", route: "payload" },
-  IT: { move: "throw-place", primary: "matched-primary-throw", route: "matched-route-throw" },
+  IT: {
+    move: "throw-place",
+    primary: "matched-primary-throw",
+    compile: "payload",
+    route: "matched-route-throw",
+  },
   M: { action: "moved" },
   Q: { action: "uncompared" },
   X: { action: "malformed" },
@@ -219,7 +240,7 @@ export function compareCell(role, base, head, apart) {
   const field = KIND[base.kind].identity;
   if (field !== undefined && base[field] !== head[field])
     return { ...cell, verdict: "moved", move: operation.move };
-  const left = role === "route" ? operation.route : operation.primary;
+  const left = operation[role] ?? operation.primary;
   if (left === "matched-primary-throw") return { ...cell, verdict: "equal", note: left };
   if (EXCLUSIONS[left] !== undefined) return { ...cell, verdict: "uncompared", exclusion: left };
   if (apart === null) return { ...cell, verdict: "equal" };
@@ -241,39 +262,29 @@ export function observationText(o) {
 }
 
 /**
- * A source from its modes (`[{ mode, base, head, apart, fields?, route? }]`, each `route` `{ base, head, apart,
- * fields? }`, each `base` and `head` an observation), its modes' cells in `role` (`set` or `analysis`) and each route's
- * as a route cell: `{ base, head, cells }`, each tree's class by the header's order, and every cell `{ mode, role,
- * observed, fields, ... }`, `fields` every field apart (`records.mjs`), which no verdict reads.
+ * A source from its modes (`[{ mode, base, head, apart, fields?, beside? }]`, each of `beside` by its role `{ base, head,
+ * apart, fields? }`, each `base` and `head` an observation), its modes' cells in `role` (`set` or `analysis`) and those
+ * beside them in theirs: `{ base, head, cells }`, each tree's class by the header's order, and every cell `{ mode,
+ * role, observed, fields, ... }`, `fields` every field apart (`records.mjs`), which no verdict reads.
  */
 export function compareSource(role, modes) {
+  const cellOf = (mode, as, { base, head, apart, fields }) => ({
+    mode,
+    role: as,
+    observed: [base, head],
+    ...(fields === undefined ? {} : { fields }),
+    ...compareCell(as, base, head, apart),
+  });
   const cells = modes.flatMap((m) => [
-    {
-      mode: m.mode,
-      role,
-      observed: [m.base, m.head],
-      ...(m.fields === undefined ? {} : { fields: m.fields }),
-      ...compareCell(role, m.base, m.head, m.apart),
-    },
-    ...(m.route === undefined
-      ? []
-      : [
-          {
-            mode: m.mode,
-            role: "route",
-            observed: [m.route.base, m.route.head],
-            ...(m.route.fields === undefined ? {} : { fields: m.route.fields }),
-            ...compareCell("route", m.route.base, m.route.head, m.route.apart),
-          },
-        ]),
+    cellOf(m.mode, role, m),
+    ...Object.entries(m.beside ?? {}).map(([as, run]) => cellOf(m.mode, as, run)),
   ]);
   const classOf = (at) => {
     const classes = modes.flatMap((m) => [
       KIND[[m.base, m.head][at]?.kind]?.class ?? "uncompared",
-      ...(m.route !== undefined &&
-      (KIND[[m.route.base, m.route.head][at]?.kind]?.class ?? "uncompared") === "uncompared"
-        ? ["uncompared"]
-        : []),
+      ...Object.values(m.beside ?? {})
+        .map((run) => KIND[[run.base, run.head][at]?.kind]?.class ?? "uncompared")
+        .filter((c) => c === "uncompared"),
     ]);
     if (classes.length === 0) return "uncompared";
     return PRECEDENCE.find((c) => classes.includes(c)) ?? "completed";

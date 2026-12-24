@@ -871,13 +871,16 @@ export class DefinitionIndex {
       ["element", "elements", "entry"].includes(constraint.how) &&
       projection !== undefined &&
       projection.step.op !== "index";
-    // an add takes effect at its call, in the order the lowering evaluates the arguments
+    // an add takes effect at its call, in the order the lowering evaluates the arguments; what a read of several fields
+    // gives (`speakerProperties`) stands from the session's start
     const node =
-      constraint.how === "loop variable"
-        ? (program.flow.loopBindingAt(constraint.site) ?? program.effectNode(constraint.site))
-        : add && projection.node !== null && projection.node.expression?.kind === "callExpression"
-          ? projection.node
-          : program.effectNode(constraint.site);
+      constraint.how === "start value"
+        ? program.flow.startup.entry
+        : constraint.how === "loop variable"
+          ? (program.flow.loopBindingAt(constraint.site) ?? program.effectNode(constraint.site))
+          : add && projection.node !== null && projection.node.expression?.kind === "callExpression"
+            ? projection.node
+            : program.effectNode(constraint.site);
     // (the definition keeps its path: an add's receiver path made here, or the target's, which `targetRoot` made fresh)
     const path = add
       ? keptSlice(this.program.work, target.path, 0, target.path.length - 1)
@@ -888,7 +891,7 @@ export class DefinitionIndex {
     const d = this.#add(
       {
         kind: add ? "add" : "whole",
-        weak: path.includes("element"),
+        weak: constraint.among === true || path.includes("element"),
         key,
         place: target.root,
         path,
@@ -911,7 +914,11 @@ export class DefinitionIndex {
       cell,
     );
     if (cell) return;
-    if (constraint.how === "initializer" || constraint.how === "loop variable")
+    if (
+      constraint.how === "initializer" ||
+      constraint.how === "start value" ||
+      constraint.how === "loop variable"
+    )
       this.declOf.set(target.root, d);
     this.storeDefs.push(d);
     this.#candidate(

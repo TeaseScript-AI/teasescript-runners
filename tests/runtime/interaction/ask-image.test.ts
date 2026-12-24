@@ -320,6 +320,29 @@ test("a pending image request survives a save and completes like the original", 
   );
 });
 
+test("the speaker an askImage names says the question and asks, live and after a restore", async () => {
+  for (const ask of [
+    'askImage as vera ("Show me", hint: "Your shoes")',
+    'let photo = askImage as vera prose (message: "Show me", hint: "Your shoes")\nsave photo as "photo"',
+  ]) {
+    const { session, events, restore } = await started(`speaker vera {}\n${ask}\nexit`);
+    assert.deepEqual(
+      events.flatMap((event) =>
+        event.kind === "say" ? [[event.speaker?.identifier, event.text]] : [],
+      ),
+      [["vera", "Show me"]],
+    );
+    const { speakers } = session.inspectState().state;
+    const asker = speakers.find(({ id }) => id === pendingImage(session).speakerId);
+    assert.equal(asker?.identifier, "vera");
+    const live = ran(answered(session).session);
+    const resumed = ran(answered(restoredFrom(session, restore)).session);
+    assert.equal(live.session.view().status, "halted");
+    assert.deepEqual(resumed.events, live.events);
+    assert.equal(resumed.session.exportSave(), live.session.exportSave());
+  }
+});
+
 test("a skippable request keeps its skip across a save, and a skip after restore returns null", async () => {
   const { session, restore } = await started(
     'let pick = askImage("Show me", allowSkip: true)\nif pick == null {\n  say "Skipped.", instant\n}\nexit',

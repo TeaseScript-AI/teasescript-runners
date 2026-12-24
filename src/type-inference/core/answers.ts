@@ -103,6 +103,7 @@ import {
 import type { AnalysisInput } from "./region/input.js";
 import { dictListOf, type ResolvedStep } from "./projection-steps.js";
 import { certifiedTable, confirmed, heldForm, OwnedInput } from "./ownership.js";
+import { withSpeakerFields } from "./speaker-fields/settle.js";
 import {
   checksBySite,
   outcomeOf,
@@ -633,10 +634,7 @@ export interface Answers {
   readonly graph: FlowGraph;
   /** Whether the request's ownership table owns any read (#3979): the route then screens the base dispatch too. */
   readonly ownsAny: boolean;
-  /**
-   * Whether the analysis ran under an ownership table (r4-483): a work refusal of the route's later questions then gives
-   * the base dispatch its own allowance (clause 3 of #3979's design round 2).
-   */
+  /** Whether the analysis ran under an ownership table (r4-483). */
   readonly speculative: boolean;
   /** A property access's step as the program's resolver gives it (`CoreProgram.accessStep`). */
   accessStep(access: PropertyAccessExpression): ResolvedStep;
@@ -879,8 +877,8 @@ export interface Answers {
 }
 
 /**
- * The end of an analysis under the ownership policy, by a work refusal or a pass that does not confirm its table: its
- * units, for the base dispatch's analysis to report.
+ * The end of an analysis under the ownership policy, by a pass that does not confirm its table: its units, for the base
+ * dispatch's analysis to report.
  */
 class SpeculativeRefusal extends Error {
   public constructor(readonly units: number) {
@@ -890,24 +888,23 @@ class SpeculativeRefusal extends Error {
 
 /**
  * The core's answers, published after its last pass; past a limit it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10),
- * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); a
- * work refusal there or an unconfirmed table reruns the base dispatch on its own allowance, `ownershipWork` counted apart.
+ * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); an
+ * unconfirmed table reruns the base dispatch on its own allowance, the attempt counted apart.
  * `dispatches` records the prior work in each root ledger before indexing. Regions debit their parent. `holdForms`: r4-518.
  */
 export function analyseCore(
   request: CoreAnalysisRequest,
   ownership = true,
-  ownershipWork = 0,
   dispatches?: Map<WorkLedger, number>,
   holdForms = true,
   /** The request's syntax index, given where literal cells may be reserved (`reserveCells`), #4551. */
   index?: SliceIndex,
 ): Answers {
   try {
-    return analysedCore(request, ownership, ownershipWork, dispatches, holdForms, index);
+    return analysedCore(request, ownership, 0, dispatches, holdForms, index);
   } catch (error) {
     if (!(error instanceof SpeculativeRefusal)) throw error;
-    return analysedCore(request, false, ownershipWork + error.units, dispatches, holdForms, index);
+    return analysedCore(request, false, error.units, dispatches, holdForms, index);
   }
 }
 
@@ -919,7 +916,7 @@ function analysedCore(
   holdForms = true,
   index?: SliceIndex,
 ): Answers {
-  const program = new CoreProgram(request);
+  let program = new CoreProgram(request);
   if (program.deep.length > 0)
     throw analysisRefusal(program.flow, program.work, "nesting", program.deep[0]!);
   if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
@@ -941,22 +938,27 @@ function analysedCore(
   // (whether the analysis runs under a table: its passes and later questions are the speculative attempt's)
   let speculative = false;
   let reserved: Reservations = NO_RESERVATIONS;
-  // (one list for the reservation and the passes: a reserved cell's store has no receiver that selects, and what the
-  // reservation adds to the constraints is no store)
-  let foundSelecting: readonly SelectingStore[] | undefined;
-  const selectingOnce = (): readonly SelectingStore[] =>
-    (foundSelecting ??= selectingStores(program));
+  // (one list of a program for its reservation and its passes: a reserved cell's store has no receiver that selects,
+  // and what the reservation adds to the constraints is no store)
+  let found: { readonly of: CoreProgram; readonly stores: readonly SelectingStore[] } | null = null;
+  const selectingOnce = (of: CoreProgram): readonly SelectingStore[] => {
+    if (found?.of !== of) found = { of, stores: selectingStores(of) };
+    return found.stores;
+  };
   try {
-    program.index(
-      index !== undefined && mayReserve(index, program.globals)
-        ? reserveRequest(
-            program,
-            index,
-            () => selectingOnce().map((store) => store.into),
-            (decided) => (reserved = decided),
-          )
-        : undefined,
-    );
+    const indexed = (each: CoreProgram): void =>
+      each.index(
+        index !== undefined && mayReserve(index, each.globals)
+          ? reserveRequest(
+              each,
+              index,
+              () => selectingOnce(each).map((store) => store.into),
+              (decided) => (reserved = decided),
+            )
+          : undefined,
+      );
+    program = withSpeakerFields(program, createPass, indexed);
+    indexed(program);
     // (the roots tests may name, walked before the index ended, kept now that the program can hold them)
     if (reserved.mentioned !== null) keepMentions({ program }, reserved.mentioned);
     // the request's ownership table (#3979, #2009; r4-483), certified before the first pass and fixed; a pass whose
@@ -980,7 +982,7 @@ function analysedCore(
     // the next starts with every stopped key stopped, once per rejected set (accepted record r4-180)
     let cycling: ReadonlySet<number> = new Set();
     const sets: ReadonlyMap<number, ReadonlySet<Key>>[] = [rejected];
-    const selecting = selectingOnce();
+    const selecting = selectingOnce(program);
     const used = new Set<string>();
     for (let last = false; ;) {
       const [passRejected, passTargets] = [rejected, targets];
@@ -1043,7 +1045,6 @@ function analysedCore(
     }
   } catch (error) {
     if (!(error instanceof BudgetExhausted)) throw error;
-    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
   // the written types' own errors (V30 §13's union rule), from the declarations alone
@@ -1054,9 +1055,16 @@ function analysedCore(
   } catch (error) {
     // (the answers' own setup after the finished analysis: its questions spend the same limit)
     if (!(error instanceof BudgetExhausted)) throw error;
-    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
+}
+
+/** The indexed program of `request` whose demands a question asks again, its speakers' fields resolved as an analysis does. */
+function questionProgram(request: CoreAnalysisRequest): CoreProgram {
+  const index = (each: CoreProgram): void => each.index();
+  const program = withSpeakerFields(new CoreProgram(request), createPass, index);
+  index(program);
+  return program;
 }
 
 /**
@@ -1080,8 +1088,7 @@ export function solveDemands(
   asked: readonly string[],
   packet?: unknown,
 ): (readonly Item[])[] {
-  const program = new CoreProgram(request);
-  program.index();
+  const program = questionProgram(request);
   const pass = createPass(program);
   // (names holding cursors came with their packet, made here by its parent links, never per prefix, in this pass)
   const keys = packet === undefined ? asked : importNames(pass.contract, asked, packet);
@@ -1124,8 +1131,7 @@ export function replayedCheckedReads(
   request: CoreAnalysisRequest,
   asked: readonly string[],
 ): (CheckedRead | null)[] {
-  const program = new CoreProgram(request);
-  program.index();
+  const program = questionProgram(request);
   const pass = createPass(program);
   new Admission(pass, { run: (work) => pass.solver.run(work) }, new Map(), new Set());
   return asked.map((key) => {

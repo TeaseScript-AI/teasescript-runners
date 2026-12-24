@@ -8,7 +8,13 @@ import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
 import { listMethod } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
-import { misspelledPropertyHint, nameList } from "../../../object-properties.js";
+import {
+  alternatives,
+  misspelledPropertyHint,
+  missingSpeakerPropertyMessage,
+  nameList,
+  speakerStartValue,
+} from "../../../object-properties.js";
 import {
   EMPTY_INTERPOLATED_LIST_MESSAGE,
   INTERPOLATED_LIST_MESSAGE,
@@ -30,6 +36,7 @@ import {
   textMemberSuggestion,
 } from "../../../text-operations.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
+import { BUILT_IN_SPEAKER_PROPERTIES } from "../../../speaker-terms.js";
 import { propertyName } from "../program.js";
 import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, WrittenTypeError } from "../result.js";
@@ -78,6 +85,25 @@ import { comparedAsk, joinedAsks } from "./asks.js";
 import { numberBesideDuration, unitFix } from "./duration-numbers.js";
 import { declaration, elementOf, storeFix, storeSubject, textOf, typeAt } from "./stores.js";
 import { transferMessage } from "./transfers.js";
+
+/** An access to a property that no speaker `receiver` may be declares in its block (V30 §37). */
+function undeclaredField(
+  rule: Extract<DiagnosticRule, { readonly rule: "absent" }>,
+  speakers: readonly string[],
+): string {
+  const { property, properties } = rule;
+  // (read in its own block, above the line that declares it)
+  if (properties.includes(property))
+    return `Speaker '${speakers[0]}' has no '${property}' yet here: its block declares it below. Move '${property}' above this line.`;
+  const [speaker, ...more] = speakers;
+  if (more.length === 0)
+    return missingSpeakerPropertyMessage(
+      { speaker: speaker!, name: property, sources: [], example: speaker! },
+      { kind: "never", properties, names: [...properties, ...BUILT_IN_SPEAKER_PROPERTIES] },
+    );
+  const none = more.length === 1 ? "neither" : "none of them";
+  return `'${rule.receiver}' may be ${alternatives(speakers)} here, and ${none} has a property '${property}'. ${speakerStartValue(speaker!, property)}.`;
+}
 
 // An error's first sentence and its rules' fixes, and a written type's error.
 
@@ -1078,6 +1104,7 @@ export function errorSentence(
       return `${capitalized(described(kinds))} has no ${missingMember(rule, kinds)}, so '${text}' cannot be ${setsOwnProperty(rule, kinds) ? "set" : "used"}.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
     }
     case "absent": {
+      if (rule.speakers !== undefined) return undeclaredField(rule, rule.speakers);
       // (the properties it has, as the current checker names them: a misspelt name's fix, ADR 0021 rule 1.4)
       const others = rule.properties.filter((name) => name !== rule.property);
       const listed =
@@ -1342,5 +1369,35 @@ export function perCallStoreError(error: {
         ? `Pass values that give '${storedFrom}' the type of the parts of '${decidedFrom}' in '${fn}'`
         : `Pass values that give '${decidedFrom}' and '${storedFrom}' one type in '${fn}'`) +
     `, or declare '${place}' with ${part ? "a list of a union type" : "a union type"} that allows both.`
+  );
+}
+
+/**
+ * The error of a call that stores into a shared place through a parameter without a written type a value of another
+ * family than the earlier call that decides it (#7509, ADR 0021 rules 1.1 and 1.5; r4-466 blames the later call):
+ * `part`, a store into one cell `[p]` or another part of the place; each line with its file's path where that is not
+ * the call's.
+ */
+export function sharedStoreError(error: {
+  readonly place: string;
+  readonly part: "cell" | "part" | null;
+  readonly stored: ItemTag;
+  readonly storedAt: { readonly line: number; readonly path: string | null };
+  readonly decided: ItemTag;
+  readonly decidedAt: { readonly line: number; readonly path: string | null };
+}): string {
+  const at = ({ line, path }: { readonly line: number; readonly path: string | null }): string =>
+    `line ${line}${path === null ? "" : ` of ${path}`}`;
+  const { place, part } = error;
+  const decided =
+    part === null
+      ? `'${place}' ${described([error.decided])}`
+      : `its parts ${plural([error.decided])}`;
+  return (
+    `This call stores ${described([error.stored])} in ${part === null ? "" : "a part of "}'${place}' on ` +
+    `${at(error.storedAt)}, but the call on ${at(error.decidedAt)} gives ${decided} first. Pass values of one type` +
+    (part === "part"
+      ? "."
+      : `, or declare '${place}' with ${part === "cell" ? "a list of a union type" : "a union type"} that allows both.`)
   );
 }

@@ -1,24 +1,33 @@
 // node tests/families/packages.mjs <base tree> <head tree> --root <folder> [--root <folder>]... [--shard i/N]
 //   [--out f.jsonl] [--timeout 3600] [--memory 6500] [--base-record <packages.jsonl>]
-// The converted packages on two built trees, through the core's research route (#2796): each folder below a `--root` is
-// one package, every `.tease` file below it a file of its project (`main.tease` first, the rest by path). For each held
-// mode (`HELD_MODES`, the base's paired with the head's of the same name), on each tree, the package runs twice:
+// The converted packages on two built trees (#2796): each folder below a `--root` is one package, every `.tease` file
+// below it a file of its project (`main.tease` first, the rest by path). For each held mode (`HELD_MODES`, the base's
+// paired with the head's of the same name), on each tree, the package runs twice, and three times where it gives no
+// plan:
 //   - `analysis`: the core's own analysis of its request (`analyseCore`), past the candidate route's syntax gate: a hash
 //     of every answer (`everyAnswer`), of its diagnostics, its checks and its checked result (`checkedResult`), its
 //     diagnostics' codes with counts, its counters, the limit a ledger stopped at (`stopped`), an error it threw (its
 //     class and place, `throwPlace`); `analysed: false` and no digest where the package's files do not parse or
 //     name (the test helper's `coreRequest` gives no request: compile errors before the checker);
-//   - `route`: the compile with `coreOutcome(request, "past")` as its analysis: hashes of the plan, the diagnostics, the
-//     checked result and the settled facts (`facts()`), an error and, for a `CandidateOutsideSlice`, whether it was a
-//     limit's (`outside`).
-// Both runs also keep their charge trace (each `WorkLedger.charge`'s counter and units folded in order), the questions
+//   - `compile`: the compile a creator gets (`CORE_BACKEND`), through the syntax screen, every gate of the route and the
+//     store checks of single calls (#7360): hashes of the plan, the diagnostics, the checked result and the settled facts
+//     (`facts()`), an error's place and a hash of what it says (`text`: its message and, for a refusal, its sentence and
+//     its whole span), whether the checker was reached, and, for a `CandidateOutsideSlice`, whether it was a limit's
+//     (`outside`); `refused`, where it gave errors and no plan: such a hash of the refusal those errors are told in
+//     place of, or null where there is none;
+//   - `route`: only where the checker was reached and that compile gave no plan, the compile with the core's research
+//     route, `coreOutcome(request, "past")`, as its analysis, which goes past the screen and the gates, with the same
+//     hashes: what the refusal, or the errors told in its place, hide. Errors read from the syntax alone (TSV075, a
+//     built-in call's shape) come first on this route too, so it shows nothing of what those hide. A compile that gives a
+//     plan met no refusal, and its own hashes hold all that a creator gets from it.
+// Every run also keeps its charge trace (each `WorkLedger.charge`'s counter and units folded in order), the questions
 // asked of the answers in order, their charged units and the largest allowance of a ledger they charged.
 // A package runs in a process of its own with `--memory` MB of heap and a safety net of `--timeout` seconds; a process
-// that ends otherwise is recorded as `incomplete` with why, never as agreement. A shard is the packages whose index in
-// the sorted list of every root's folders is i modulo N. The run starts `--out` empty (an existing file's lines are
-// dropped), and each package's record is one JSON line to it: its name, its root's index, the digest of the files it
-// compiled (`inputOf`, which `evidence` also records when it submits), its files' count, and per mode `same` with both
-// trees' runs; `differing` counts the modes apart.
+// that ends otherwise, as where a value nests too deep to be hashed (`Undigested`), is recorded as `incomplete` with why,
+// never as agreement. A shard is the packages whose index in the sorted list of every root's folders is i modulo N. The
+// run starts `--out` empty (an existing file's lines are dropped), and each package's record is one JSON line to it: its
+// name, its root's index, the digest of the files it compiled (`inputOf`, which `evidence` also records when it
+// submits), its files' count, and per mode `same` with both trees' runs; `differing` counts the modes apart.
 // Hashes, counts and names only: nothing of a package's text, plan or output leaves the process. The last stdout line
 // is the shard's summary: `{ packages, sources, differing, incomplete }`. Exit 0 when every package was compared and
 // none differs, else 1; 2 on a usage error.
@@ -112,6 +121,31 @@ export function encode(value) {
     return Object.fromEntries(Object.keys(v).map((key) => [key, walk(v[key], `${at}.${key}`)]));
   };
   return JSON.stringify(walk(value, "$"));
+}
+
+/** This runner's own failure to hash what a tree gave: no throw of the tree's, so it ends the package's process. */
+class Undigested extends Error {}
+/** The exit status of a package's process that such a failure ends. */
+const UNDIGESTED = 4;
+
+/** The hash of `value` as `text` writes it; a value a tree makes only when asked is made by the caller. */
+function digest(value, text = encode) {
+  try {
+    return sha(text(value));
+  } catch (cause) {
+    throw new Undigested("a value cannot be hashed", { cause });
+  }
+}
+/** What V8 says of a stack or a string that is full, as `JSON.stringify` meets them in a value too deep or too large. */
+const OVERFLOW = /^(?:Maximum call stack size exceeded|Invalid string length)$/u;
+/** The answers' text, which the tree's own `everyAnswer` ends by a `JSON.stringify`; its other throws are the tree's. */
+function answersOf(tree, a) {
+  try {
+    return tree.oracles.everyAnswer(a);
+  } catch (error) {
+    if (!(error instanceof RangeError && OVERFLOW.test(error.message))) throw error;
+    throw new Undigested("the answers cannot be written", { cause: error });
+  }
 }
 
 /** A built tree's modules, its ledger's charges and stops and its answers' questions observed for the run going on. */
@@ -212,6 +246,7 @@ function observed(tree, make) {
   try {
     value = make();
   } catch (thrown) {
+    if (thrown instanceof Undigested) throw thrown;
     error = thrown;
   } finally {
     tree.run = null;
@@ -256,12 +291,12 @@ function analysed(tree, mode, files) {
       const a = tree.answers.analyseCore(request);
       units = tree.run.trace.units;
       Object.assign(made, {
-        answers: sha(tree.oracles.everyAnswer(a)),
-        diagnostics: sha(encode(a.diagnostics)),
+        answers: sha(answersOf(tree, a)),
+        diagnostics: digest(a.diagnostics),
         codes: codesOf(a.diagnostics),
-        checks: sha(encode(a.checks)),
-        counts: sha(encode([...a.budget.counts].sort())),
-        checked: sha(encode(tree.checkResult.checkedResult(a, request))),
+        checks: digest(a.checks),
+        counts: digest([...a.budget.counts].sort()),
+        checked: digest(tree.checkResult.checkedResult(a, request)),
       });
     }),
   );
@@ -274,36 +309,53 @@ function analysed(tree, mode, files) {
   };
 }
 
-/**
- * The package's compile in `mode` with the core's research route (`coreOutcome(request, "past")`) as its analysis, its
- * digests made inside the mode.
- */
-function routed(tree, mode, files) {
+/** The package's compile in `mode` with `analyze` as its analysis, its digests made inside the mode, and its error. */
+function compiledBy(tree, mode, files, analyze) {
   const made = { plan: null, diagnostics: null, codes: {}, checked: null, facts: null };
+  let analysed = false;
   const backend = {
-    name: "core",
+    ...tree.backend.CORE_BACKEND,
     analyze(request) {
-      const outcome = tree.backend.coreOutcome(request, "past");
-      made.checked = sha(encode(outcome.checked));
-      made.facts = sha(encode(outcome.facts()));
+      analysed = true;
+      const outcome = analyze(request);
+      made.checked = digest(outcome.checked);
+      made.facts = digest(outcome.facts());
       return outcome;
     },
   };
   const { error, kept } = observed(tree, () =>
     mode.run(() => {
       const result = tree.compiler.compileProjectWithBackend(files, { globals: GLOBALS }, backend);
-      made.plan = result?.plan == null ? null : sha(JSON.stringify(result.plan));
-      made.diagnostics = sha(JSON.stringify(result.diagnostics));
+      made.plan = result?.plan == null ? null : digest(result.plan, JSON.stringify);
+      made.diagnostics = digest(result.diagnostics, JSON.stringify);
       made.codes = codesOf(result.diagnostics);
     }),
   );
-  return {
-    ...made,
-    error: errorText(error),
-    outside:
-      error?.name === "CandidateOutsideSlice" ? (error.limit === true ? "limit" : "slice") : null,
-    ...kept,
-  };
+  const outside =
+    error?.name === "CandidateOutsideSlice" ? (error.limit === true ? "limit" : "slice") : null;
+  return { error, analysed, run: { ...made, error: errorText(error), outside, ...kept } };
+}
+
+/** What an error says, as a hash: its class and message and, for a refusal, the sentence and span a creator is shown. */
+function saidBy(error) {
+  if (error === null) return null;
+  if (!(error instanceof Error)) return sha(String(error));
+  const { name, message, what, site } = error;
+  return sha(JSON.stringify([name, message, what ?? null, site?.file, site?.start, site?.end]));
+}
+
+/** The package's runs in `mode` on `tree`, as the header names them. */
+function runsOf(tree, mode, files) {
+  const analysis = analysed(tree, mode, files);
+  const { CORE_BACKEND: core, coreOutcome } = tree.backend;
+  const compiled = (analyze) => compiledBy(tree, mode, files, analyze);
+  const made = compiled((request) => core.analyze(request));
+  const compile = { ...made.run, text: saidBy(made.error), refused: null, analysed: made.analysed };
+  if (compile.plan !== null || !compile.analysed) return { analysis, compile };
+  // (`CORE_BACKEND` keeps a refusal to itself where it tells errors in its place)
+  if (made.error === null)
+    compile.refused = saidBy(compiled((request) => coreOutcome(request, "refused")).error);
+  return { analysis, compile, route: compiled((request) => coreOutcome(request, "past")).run };
 }
 
 /** One package's record on two trees (the child's work), the base's runs `stored` by mode where they are read. */
@@ -322,15 +374,12 @@ async function compared(baseRoot, headRoot, pkg, stored) {
   const runs =
     base === null
       ? Object.entries(stored).map(([name, run]) => [name, () => run])
-      : base.held.HELD_MODES.map((mode) => [
-          mode.name,
-          () => ({ analysis: analysed(base, mode, files), route: routed(base, mode, files) }),
-        ]);
+      : base.held.HELD_MODES.map((mode) => [mode.name, () => runsOf(base, mode, files)]);
   for (const [name, runBase] of runs) {
     const other = head.held.HELD_MODES.find((m) => m.name === name);
     if (other === undefined) throw new Error(`the head has no held mode ${name}`);
     const b = runBase();
-    const h = { analysis: analysed(head, other, files), route: routed(head, other, files) };
+    const h = runsOf(head, other, files);
     const same = JSON.stringify(b) === JSON.stringify(h);
     if (!same) record.differing += 1;
     record.modes.push({ mode: name, same, base: b, head: h });
@@ -379,9 +428,13 @@ if (import.meta.main) {
   if (options.one !== undefined) {
     // (the child: one package, by its folder and its root's index)
     const [root, folder, stored] = JSON.parse(options.one);
-    process.stdout.write(
-      `${JSON.stringify(await compared(baseRoot, headRoot, { name: path.basename(folder), root, folder }, stored))}\n`,
-    );
+    const pkg = { name: path.basename(folder), root, folder };
+    try {
+      process.stdout.write(`${JSON.stringify(await compared(baseRoot, headRoot, pkg, stored))}\n`);
+    } catch (error) {
+      if (!(error instanceof Undigested)) throw error;
+      process.exitCode = UNDIGESTED;
+    }
   } else {
     if (options.root.length === 0) usage("no --root");
     const [i, n] = options.shard.split("/").map(Number);
@@ -442,9 +495,11 @@ if (import.meta.main) {
         const why =
           child.error?.code === "ETIMEDOUT"
             ? `safety net ${timeout} s`
-            : child.signal !== null
-              ? `signal ${child.signal}`
-              : `exit ${child.status}`;
+            : child.status === UNDIGESTED
+              ? "a value could not be hashed"
+              : child.signal !== null
+                ? `signal ${child.signal}`
+                : `exit ${child.status}`;
         record = { name: pkg.name, root: pkg.root, input: digestOf(pkg), incomplete: why };
         summary.incomplete += 1;
       }

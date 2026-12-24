@@ -133,6 +133,34 @@ const packageFields = (fields = {}, route = {}) => ({
     ...route,
   },
 });
+/**
+ * A run as the runner writes one: the analysis, a creator's compile (`fields` over one that gave a plan) and, where that
+ * reached the checker and gave no plan, the research route.
+ */
+const compiledRun = (fields = {}) => {
+  const { analysis } = packageRun();
+  const passed = { error: null, outside: null, plan: "p", checked: "k", facts: "f" };
+  const { route } = packageRun({}, passed);
+  const compile = {
+    ...formed({ ...packageFields({}, passed).route, ...fields }, ROUTE_DIGESTS, 16),
+    text: digest(16)(fields.text ?? null),
+    refused: digest(16)(fields.refused ?? null),
+    analysed: fields.analysed ?? true,
+  };
+  return { analysis, compile, ...(compile.plan === null && compile.analysed ? { route } : {}) };
+};
+/** A creator's compile that the route refused. */
+const refusedCompile = {
+  error: "CandidateOutsideSlice",
+  text: "x",
+  outside: "slice",
+  plan: null,
+  diagnostics: null,
+  checked: null,
+  facts: null,
+};
+/** A creator's compile whose files do not parse: the checker not reached. */
+const unparsedCompile = { plan: null, checked: null, facts: null, analysed: false };
 /** An analysis that threw, as `packages.mjs` records one: no digest made. */
 const analysisThrew = (at) => {
   const run = packageRun({ error: `TypeError at ${at}` });
@@ -277,7 +305,7 @@ test("evidence-report: each record form is read into each tree's facts per mode,
   assert.deepEqual([p.id, p.name], [JSON.stringify([1, "p"]), "p (folder 2)"]);
   // (a route's refusal is its outcome, never also a throw; a route's analysed fact is its package's)
   assert.deepEqual(
-    p.modes.map((m) => [m.facts, m.route.facts, m.apart, m.route.apart]),
+    p.modes.map((m) => [m.facts, m.beside.route.facts, m.apart, m.beside.route.apart]),
     [
       [
         [facts(), facts({ place: "TypeError at f (a.js)", result: false })],
@@ -1350,9 +1378,13 @@ function fieldsOf(spec, value, at = []) {
     ];
   });
 }
-/** Whether a runner may leave the field at `path` of `form` out: a stalled set source's work and allowance alone. */
+/**
+ * Whether a runner may leave the field at `path` of `form` out: a stalled set source's work and allowance, and a
+ * package's creator's compile, which a runner from before #7360 made in no mode (`PACKAGES_LACK`).
+ */
 const MAY_BE_ABSENT = (form, path) =>
-  form === "set record" && path.length === 1 && ["work", "allowance"].includes(path[0]);
+  (form === "set record" && path.length === 1 && ["work", "allowance"].includes(path[0])) ||
+  (form === "package record" && path.at(-1) === "compile");
 /** `value` with `path` set to `to` (`DELETE` deletes it). */
 const DELETE = Symbol("delete");
 /** A mutation that moves a map's entry to another key. */
@@ -1471,6 +1503,110 @@ test("evidence-report: a package that asks fewer questions and charges less, on 
   }
 });
 
+test("evidence-report: a creator's compile of a package is compared by its outcome, its refusal and its results, and counted on each tree; the verdict says what the packages lack where the head's runner made none (#7360)", () => {
+  const report = (base, head) => reportOf(smallRun({ packageRecord: pkg("pkgw", base, head) }));
+  const refused = compiledRun(refusedCompile);
+  const wrong = compiledRun({ plan: null, codes: { TSV043: 1 }, diagnostics: "e" });
+  for (const [base, head, status, reason] of [
+    [compiledRun(), compiledRun(), 0],
+    [refused, refused, 0],
+    // (a gate that refuses on one tree alone, on either: that tree's research route has no other to be held to)
+    [compiledRun(), refused, 1, "moved: : completed with a result → refused by the route"],
+    [refused, compiledRun(), 1, "moved: : refused by the route → completed with a result"],
+    [refused, compiledRun({ ...refusedCompile, text: "y" }), 1, "differs: : text"],
+    [compiledRun(), wrong, 1, "moved: : completed with a result → completed without a result"],
+    [
+      wrong,
+      compiledRun({ plan: null, codes: { TSV078: 1 }, diagnostics: "e" }),
+      1,
+      "differs: : codes",
+    ],
+    [compiledRun(), compiledRun({ trace: "u" }), 0],
+  ]) {
+    const r = report(base, head);
+    assert.equal(r.status, status, reason);
+    assert.ok(!r.verdict.includes(PACKAGES_LACK), r.verdict);
+    if (reason === undefined) continue;
+    const [kind, what] = reason.split(": : ");
+    assert.deepEqual(
+      r.reasons,
+      MODE_NAMES.map((m) => `packages: ${kind}: ${smallPackage}: ${m} compile: ${what}`),
+    );
+  }
+  // (each package's outcome per mode in the JSON; a line for each kind that both trees share, but a plan)
+  const moved = report(compiledRun(), refused);
+  assert.deepEqual(moved.parts.packages.compiles, {
+    [smallPackage]: Object.fromEntries(MODE_NAMES.map((m) => [m, ["P", "S"]])),
+  });
+  const counted = "packages, each mode compiled as a creator compiles: ";
+  const linesOf = (r) =>
+    reportLines(r).filter((line) => /^packages(?:, each| compile )/u.test(line));
+  assert.deepEqual(linesOf(moved), [
+    `${counted}base 4 completed with a result; head 4 refused by the route`,
+  ]);
+  const inOneMode = pkg("pkgw", compiledRun());
+  inOneMode.modes[1] = packageMode("reversed", refused);
+  assert.deepEqual(linesOf(reportOf(smallRun({ packageRecord: inOneMode }))), [
+    `${counted}base 3 completed with a result, 1 refused by the route; head 3 completed with a result, 1 refused by the route`,
+    `packages compile refused by the route on both trees (1): ${smallPackage} (reversed)`,
+  ]);
+  assert.match(report(compiledRun(), compiledRun({ trace: "u" })).verdict, /^equal but for work/u);
+  // (a difference that a refusal, or the errors told in its place, hide from a creator's compile: the route's)
+  for (const compile of [refusedCompile, { ...refusedCompile, outside: "limit" }, { plan: null }]) {
+    const base = compiledRun(compile);
+    const route = { ...base.route, facts: digest(16)("other") };
+    assert.deepEqual(
+      report(base, { ...base, route }).reasons,
+      MODE_NAMES.map((m) => `packages: differs: ${smallPackage}: ${m} route: facts`),
+    );
+  }
+  // (a compile without a plan whose research route is missing, one with a plan that has one, and a compile on one tree
+  // alone: no runner writes it)
+  const { route, ...unrouted } = refused;
+  assert.equal(report(unrouted, refused).status, 3);
+  assert.equal(report(compiledRun(), packageRun()).status, 3);
+  assert.equal(report({ ...compiledRun(), route }, compiledRun()).status, 3);
+  // (what a refused or a returned compile always has, lost on both trees)
+  for (const [fields, lost] of [
+    [refusedCompile, "text"],
+    [refusedCompile, "error"],
+    [{}, "diagnostics"],
+    [{}, "facts"],
+    [{ plan: null }, "checked"],
+  ]) {
+    const run = compiledRun(fields);
+    run.compile[lost] = null;
+    assert.equal(report(run, run).status, 3, lost);
+  }
+  // (a record's value where a digest belongs could be the package's text: named by its field alone)
+  const leaking = compiledRun(refusedCompile);
+  leaking.compile.text = "PRIVATE, not a digest";
+  const leaked = report(leaking, leaking);
+  assert.equal(leaked.status, 3);
+  assert.ok(!JSON.stringify(leaked).includes("PRIVATE"), leaked.notRun.join("; "));
+  assert.ok(
+    leaked.notRun.some((why) => why.includes("malformed (modes[0].base.compile.")),
+    leaked.notRun.join("; "),
+  );
+  assert.ok(report(packageRun(), packageRun()).verdict.endsWith(PACKAGES_LACK));
+  // (records with and without a creator's compile in one run: of two runners, never whole)
+  const files = smallRun();
+  const two = ["pkgw", "older"].map((name) => JSON.stringify([0, name]));
+  const [m] = files["manifest.json"];
+  const packages = Object.fromEntries(two.map((id) => [id, INPUT]));
+  files["manifest.json"] = [
+    { ...m, owed: owedLines("packages", two, [two]), inputs: { ...m.inputs, packages } },
+  ];
+  const records = `p-packages/${SMALL.packages}/out/packages.jsonl`;
+  const mixed = (older) =>
+    reportOf({ ...files, [records]: [pkg("pkgw", compiledRun()), pkg("older", older)] });
+  assert.equal(mixed(compiledRun()).status, 0);
+  assert.deepEqual(
+    [mixed(packageRun()).status, mixed(packageRun()).notRun],
+    [3, ["packages: 1 without a creator's compile, which the others have"]],
+  );
+});
+
 test("evidence-report: every field of every raw form, deleted, null, of another type or outside its domain, on one tree or both, is never 0 and names the record", () => {
   const set = () => `p-set/${SMALL.set}/out/plans.jsonl`;
   const packages = `p-packages/${SMALL.packages}/out/packages.jsonl`;
@@ -1525,6 +1661,13 @@ test("evidence-report: every field of every raw form, deleted, null, of another 
       smallRun({ packageRecord: pkg("pkgw", noRequest()) }),
       smallPackage,
     ],
+    ...[{}, refusedCompile, unparsedCompile].map((fields) => [
+      "package record",
+      packages,
+      0,
+      smallRun({ packageRecord: pkg("pkgw", compiledRun(fields)) }),
+      smallPackage,
+    ]),
     [
       "package record",
       packages,

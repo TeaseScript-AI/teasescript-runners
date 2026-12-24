@@ -17,6 +17,7 @@ import type { DiagnosticRule, RequiredKind } from "../../result.js";
 import { choiceValues } from "../../checks/interactions.js";
 import { error } from "../reports/diagnostics.js";
 import { typedCallWritten } from "../../contract/value-kinds.js";
+import { isSpeakerText } from "../../contract/terms.js";
 import { keyDeclaration, storageKeyIndex } from "../../storage/key-index.js";
 import { jsonArgument, methodArguments, methodElements } from "./signatures.js";
 import { domainFamily, fallbackFits } from "./fallbacks.js";
@@ -239,6 +240,8 @@ function operation(
   if (family === "interpolation") {
     const value = c.arguments[0];
     if (value === undefined) return;
+    const binding = walk.pass.program.occurrenceOf.get(value);
+    if (binding !== undefined && isSpeakerText(walk.pass.program.place(binding).kind)) return;
     const kinds = kindsOf(walk, value, node);
     // (an object's first property, which its sentence shows instead)
     const property = kinds.some((item) => item.tag === "object")

@@ -32,7 +32,6 @@ const OUTSIDE = ["src/type-inference/core/messages/", "src/runtime/", "src/compi
 const CORE = "src/type-inference/core/";
 const PLAN = `${CORE}check-result/runtime-plan.ts`;
 const PLACES = `${CORE}check-result/function-places.ts`;
-const JOIN = `${CORE}check-result/invocation-checks.ts`;
 const ROUTE = `${CORE}backend.ts`;
 const RESULT = `${CORE}result.ts`;
 const COPIES = `${CORE}check-result/changed-copies.ts`;
@@ -89,8 +88,6 @@ const LISTED = [
   [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
   [COPIES, "copiesOf", "found === NULL_ONLY", "3d"],
   [COPIES, "copiesOf", "found === UNPROVED", "3d"],
-  // two attempts at one call, compared with their words
-  [JOIN, "note", "keys.set(key, [from, to])", "5b"],
   // a finished message, found again or ordered by its text
   [`${CORE}check-result/check-result.ts`, "bySite", "a.message < b.message", "6"],
   [`${CORE}check-result/check-result.ts`, "bySite", "a.message > b.message", "6"],

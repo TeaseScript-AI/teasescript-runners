@@ -1,3 +1,4 @@
+import { hasOwnSpeaker } from "../../message-speaker.js";
 import type {
   CallFileStatement,
   ForStatement,
@@ -141,6 +142,10 @@ function* statementTask(
           cursor = yield* compileChild(expressionTask(builder, part, context, cursor));
         prepared = builder.own("target-prepared", context, statement.target.span);
         builder.link(cursor, prepared);
+        builder.targetNodes.set(
+          siteKey(file, statement.target.span.start.offset, statement.target.span.end.offset),
+          prepared,
+        );
         cursor = prepared;
       }
       cursor = yield* compileChild(expressionTask(builder, statement.value, context, cursor));
@@ -209,11 +214,17 @@ function* statementTask(
     case "gotoStatement":
     case "callFileStatement":
       return yield* compileChild(transferTask(builder, statement, context, current));
+    case "speakerSetterStatement":
+      return statementNode(
+        builder,
+        statement,
+        context,
+        yield* compileChild(expressionTask(builder, statement.speaker, context, current)),
+      );
     case "letStatement":
     case "expressionStatement":
     case "waitStatement":
     case "sayStatement":
-    case "speakerSetterStatement":
     case "showButtonStatement":
     case "timerStatement":
     case "showImageStatement":
@@ -228,9 +239,11 @@ function* statementTask(
     case "stopAudioStatement":
     case "saveStatement":
     case "deleteStatement": {
+      const first = builder.nodes.length;
       const node = yield* compileChild(
         expressionsThenStatement(builder, statement, context, current),
       );
+      if (hasOwnSpeaker(statement)) builder.messageFrom(first, file, statement.span);
       // (a play's `<count> times` is a whole-number use, as a `repeat`'s count, V30 §12, #3742)
       if (statement.kind === "playMediaStatement" && statement.repeat?.kind === "times")
         builder.countUses.push({

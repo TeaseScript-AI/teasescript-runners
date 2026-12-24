@@ -373,7 +373,9 @@ value reach the next effect where the natural compile fails TSR058.
 **Rule.** An analysis past a limit of the compiler, its work limit, its statement nesting or its read depth, is refused:
 it throws `TypeAnalysisRefused`, which the compiler reports as one `TSC012` error and no plan; no answer, diagnostic,
 check, fact or plan of the stopped analysis is published, on the core's own route and on the candidate route, and a
-question asked after the analysis that passes the limit refuses it too. A program with a statement nested past the
+question asked after the analysis that passes the limit refuses it too. The route gives no step a smaller share of the
+work limit, and none that meets the limit is answered by an earlier or a further answer, which could lack a check, an
+error or a stored value the whole answer keeps (#7643). A program with a statement nested past the
 nesting limit is refused before it is analysed. A consumer's read and an admission decision have no allowance of their
 own: the work limit, which the host may raise (`typeAnalysisWorkLimit`), bounds them. The refusal stands at the
 function whose body spent the most work, at its name, or at a file's top level, at its start: for the nesting, the one

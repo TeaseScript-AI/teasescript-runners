@@ -193,7 +193,12 @@ const runs: readonly (readonly [string, string, readonly Step[], string, string?
     "ab",
     "goto next\nlabel next\nend",
   ],
-  ["a jump back to the button", `label again\n${stop(300)}goto again`, [300], "ab"],
+  [
+    "a jump back to the button",
+    `let turn = 1\nlabel again\n${stop(300)}if turn == 1 {\nturn = 2\ngoto again\n}`,
+    [300],
+    "ab",
+  ],
   [
     "a jump, then a line and another number",
     `let count = 1\nlet turn = 1\nlabel again\nif turn == 2 {\ntimer async hidden 50 ms {\n${line}}\n}\n${loop('showButton "Stop ${count}", timeout: 300 ms\nif turn == 1 {\nturn = 2\ngoto again\n}\ncount = 2\n')}`,
