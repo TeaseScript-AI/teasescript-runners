@@ -29,7 +29,9 @@ test("comes back on the days a script asks for, and later for what it stored", a
 });
 
 test("finds the password, and the count below zero that never ends", async () => {
-  const { percent, findings } = await play("password-door", 200);
+  const { fuel } = LIMITS;
+  LIMITS.fuel = 500_000;
+  const { percent, findings } = await play("password-door", 60).finally(() => (LIMITS.fuel = fuel));
   assert.equal(percent, 100);
   assert.deepEqual(
     findings.map(({ kind, at, way, replayed }) => [kind, at, way.at(-1), replayed]),

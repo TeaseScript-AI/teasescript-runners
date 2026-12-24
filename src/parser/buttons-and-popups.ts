@@ -20,7 +20,6 @@ import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { findBlock } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 
@@ -28,7 +27,6 @@ import { requireExactDuration } from "./units.js";
 export const SHOW_BUTTON_OPTIONS: readonly string[] = ["background", "timeout"];
 /** The named arguments of `showPopup` besides its message, which it takes first or as `message:` (V30 §31). */
 export const SHOW_POPUP_OPTIONS: readonly string[] = ["buttonText"];
-const SHOW_POPUP_ARGUMENTS: readonly string[] = ["message", ...SHOW_POPUP_OPTIONS];
 /** The named arguments of `openUrl` after its web address (V30 §33). */
 export const OPEN_URL_OPTIONS: readonly string[] = ["buttonText", "alwaysButton"];
 /** The named arguments of `exportText` after its text (V30 §31). */
@@ -90,7 +88,7 @@ export function* parseShowPopupParts(parser: Parser): ParseTask<ShowPopupParts |
   if (
     offset !== null &&
     name?.kind === TokenKind.Identifier &&
-    SHOW_POPUP_ARGUMENTS.includes(name.lexeme) &&
+    (name.lexeme === "message" || SHOW_POPUP_OPTIONS.includes(name.lexeme)) &&
     parser.peek(offset + 1).kind === TokenKind.Colon
   ) {
     let comma = offset - 1;
@@ -98,7 +96,6 @@ export function* parseShowPopupParts(parser: Parser): ParseTask<ShowPopupParts |
     reportShowPopupCommandComma(parser, parser.peek(comma));
     return null;
   }
-  parser.noteOptionWithEquals(SHOW_POPUP_ARGUMENTS, EQUALS_FOR_COLON.popupCommand);
   return {
     arguments: Object.freeze([
       Object.freeze({
@@ -114,9 +111,7 @@ export function* parseShowPopupParts(parser: Parser): ParseTask<ShowPopupParts |
 function reportShowPopupCommandComma(parser: Parser, comma: Token): void {
   parser.reportToken(
     parserDiagnosticCode.unsupportedInteractionForm,
-    parser.atOptionWithEquals(SHOW_POPUP_ARGUMENTS)
-      ? EQUALS_FOR_COLON.popupCommand
-      : 'The command form of showPopup takes only the message. For other button text, write \'showPopup(message: "Task completed", buttonText: "Continue")\'.',
+    'The command form of showPopup takes only the message. For other button text, write \'showPopup(message: "Task completed", buttonText: "Continue")\'.',
     comma,
   );
   parser.synchronizeStatement();
@@ -179,19 +174,13 @@ function* parseCallOnlyCommand<Kind extends string>(
   return Object.freeze({ kind, arguments: call.arguments, span: copySpan(call.span) });
 }
 
-const BUTTON_OPTIONS = "showButton accepts only background: and timeout: after the button text.";
-
 export function* parseShowButtonStatement(parser: Parser): ParseTask<ShowButtonStatement | null> {
   const parts = yield* parseChild(parseShowButtonParts(parser));
   if (parts === null) return null;
   if (parser.check(TokenKind.Comma)) {
     parser.reportSpan(
       parserDiagnosticCode.unsupportedInteractionForm,
-      parser.atOptionWithEquals(SHOW_BUTTON_OPTIONS)
-        ? EQUALS_FOR_COLON.button
-        : parser.peek(1).lexeme === "permanent"
-          ? `${BUTTON_OPTIONS} A button that stays while the script goes on is written as in 'showPermanentButton "Stop" { exit }', with what a click does in its block.`
-          : BUTTON_OPTIONS,
+      "showButton accepts only background: and timeout: after the button text.",
       parser.peek().span,
     );
     parser.synchronizeStatement();
@@ -288,7 +277,6 @@ export function* parseShowButtonParts(parser: Parser): ParseTask<ShowButtonParts
     );
     parser.synchronizeStatement();
   }
-  parser.noteOptionWithEquals(SHOW_BUTTON_OPTIONS, EQUALS_FOR_COLON.button);
   const last = [background, timeout].reduce<Expression>(
     (latest, option) =>
       option !== null && option.span.end.offset > latest.span.end.offset ? option : latest,
@@ -347,9 +335,7 @@ export function* parseShowPermanentButtonParts(
   if (
     !findBlock(
       parser,
-      parser.atOptionWithEquals(PERMANENT_BUTTON_OPTIONS)
-        ? EQUALS_FOR_COLON.permanentButton
-        : "Expected '{' with what the button does when clicked, such as 'showPermanentButton \"Stop\" { goto stopped }'.",
+      "Expected '{' with what the button does when clicked, such as 'showPermanentButton \"Stop\" { goto stopped }'.",
       true,
     )
   ) {

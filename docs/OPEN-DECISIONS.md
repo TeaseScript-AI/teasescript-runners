@@ -174,6 +174,7 @@ Current constraints: [`DATA-AND-API.md`](DATA-AND-API.md),
 [`CONTINUOUS-PERSONALITIES.md`](CONTINUOUS-PERSONALITIES.md),
 [`LLM-INTEGRATION.md`](LLM-INTEGRATION.md), and [`SECURITY.md`](SECURITY.md).
 
+- Whether the backend is Laravel in Rust or in Go.
 - Exact platform/API schemas plus persistence and conflict rules for accepted account, toy, history, lock, global-data,
   and checkpoint capabilities.
 - Persistent scheduler missed-event behavior, quotas, deduplication, concurrency, and execution location.

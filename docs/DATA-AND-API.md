@@ -486,6 +486,11 @@ The hallway's Saved data opens the same export and import dialogs and Clear's qu
 Clear of the Tease then commits as an import of another Tease does, under its epoch now and only while no tab plays it,
 and a durable Clear marks the recordings the next room deletes.
 
+A frame cannot see that a pinch magnifies the page around it, so the parent says so:
+`{ kind: "teasescript-parent-magnified", magnified }`, at the welcome and at each change. The room lets a finger past the
+end of a scroll area move the parent's page only while `magnified` is `true`. Without the message, as from a page of an
+older build, it counts as not magnified; a room of an older build ignores it.
+
 The room prepares the player's choice before it begins. Its `session.read` answers only at the kept revision the
 choice is bound to, or one the lifetime's own write left (`stale` otherwise); a hosted room never reads a
 refusal as no session. Once it knows what it can offer, it sends

@@ -666,7 +666,6 @@ export type CoreCode =
   | "TSV020"
   | "TSV029"
   | "TSV034"
-  | "TSV035"
   | "TSV036"
   | "TSV037"
   | "TSV039"

@@ -53,7 +53,6 @@ src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
 src/lazy-defaults.ts
-src/lexer-open-text.ts
 src/lexer-string-text.ts
 src/lexer.ts
 src/list-function-rules.ts
@@ -81,7 +80,6 @@ src/parser/diagnostic-log.ts
 src/parser/finite-literals.ts
 src/parser/literals.ts
 src/parser/media.ts
-src/parser/name-and-value.ts
 src/parser/say.ts
 src/parser/statement-end.ts
 src/parser/storage.ts
@@ -407,10 +405,8 @@ src/type-inference/core/invocations/invocation.ts
 src/type-inference/core/invocations/summary.ts
 src/type-inference/core/items.ts
 src/type-inference/core/messages.ts
-src/type-inference/core/messages/asks.ts
 src/type-inference/core/messages/causes.ts
 src/type-inference/core/messages/code-forms.ts
-src/type-inference/core/messages/duration-numbers.ts
 src/type-inference/core/messages/errors.ts
 src/type-inference/core/messages/literal-cells.ts
 src/type-inference/core/messages/run-checked.ts

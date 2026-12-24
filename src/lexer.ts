@@ -27,25 +27,6 @@ import {
   escapeValue,
   isHorizontalWhitespace,
 } from "./lexer-string-text.js";
-import {
-  awaitsText,
-  CLOSERS,
-  COPIED_QUOTES,
-  type FailedReading,
-  interpolationCloser,
-  noTextEdits,
-  type OpenBracket,
-  openerOf,
-  OPENING_QUOTES,
-  planTextEdits,
-  standsBehindText,
-  type TextEdits,
-  type TextSplit,
-  wordEndsAt,
-  wordStartsAt,
-  writtenEnd,
-} from "./lexer-open-text.js";
-import { mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
 
 export interface LexResult {
   readonly tokens: readonly Token[];
@@ -79,22 +60,11 @@ export function lex(source: string, regexStarts: ReadonlySet<number> = new Set()
   return new Lexer(source, regexStarts).scan();
 }
 
-/**
- * Reads a source that does not compile, as `strict` read it, with each text that lacks its closing quote ended at its
- * line, so that the lines below are read as written.
- */
-export function lexWithEndedTexts(
-  source: string,
-  regexStarts: ReadonlySet<number>,
-  strict: FailedReading,
-): LexResult {
-  const lexed = new Lexer(source, regexStarts, noTextEdits(strict)).scan();
-  const edits = planTextEdits(source, lexed.tokens, strict);
-  return edits === null ? lexed : new Lexer(source, regexStarts, edits).scan();
-}
+/** The quote of text: `"`, or the backtick of another language. */
+type Quote = '"' | "`";
 
-/** The quote of text: `"`, the backtick of another language, or a copied quote (`COPIED_QUOTES`). */
-type Quote = string;
+/** The single and curly quotes, which other languages and word processors put around text. */
+const OTHER_QUOTES: ReadonlySet<string> = new Set(["'", "‘", "’", "‚", "“", "”", "„"]);
 
 class Lexer {
   readonly #tokens: Token[] = [];
@@ -104,17 +74,6 @@ class Lexer {
   #line = 0;
   #column = 0;
   #singleLineStringDepth = 0;
-  #blockStringDepth = 0;
-  /** Where the scan stops: at the end of the source, or of the line of a text that is ended there. */
-  #end: number;
-  /** The end of the line last asked for (`#lineEnd`). */
-  #lineEndSearch = -1;
-  /** The end of the last line whose cut text has its error: what is open around it needs none (`#cutIsReported`). */
-  #reportedCut = -1;
-  /** Whether the line break of the text that goes on below its line was reported. */
-  #reportedNewline = false;
-  /** The brackets open here, innermost last, where texts are ended at their line. */
-  readonly #openBrackets: OpenBracket[] = [];
   /** By the index of each `InterpolationEnd` token, the index of the `InterpolationStart` token it closes. */
   readonly #interpolationStarts = new Map<number, number>();
   /** The end of the line `#quotesFollowOnLine` last searched, the offset of the second-to-last `quote` before it. */
@@ -131,11 +90,7 @@ class Lexer {
   public constructor(
     private readonly source: string,
     private readonly regexStarts: ReadonlySet<number>,
-    /** The edits with which texts are ended at their line, or `null` in the strict reading. */
-    private readonly edits: TextEdits | null = null,
-  ) {
-    this.#end = source.length;
-  }
+  ) {}
 
   public scan(): LexResult {
     while (!this.#isAtEnd()) {
@@ -202,13 +157,7 @@ class Lexer {
 
     const single = singleCharacterKinds[character];
     if (single !== undefined) {
-      if (this.edits !== null) this.#trackBracket(character);
       this.#scanSingleCharacterToken(single);
-      return;
-    }
-    if (this.edits !== null && COPIED_QUOTES.has(character)) {
-      if (this.#isApostrophe(character)) this.#scanInvalidCharacter();
-      else yield* parseChild(this.#scanCopiedText(character));
       return;
     }
 
@@ -233,7 +182,7 @@ class Lexer {
         this.#scanOptionalEqual(TokenKind.Greater, TokenKind.GreaterEqual);
         return;
       case '"':
-        if (!this.#skipsStrayQuote()) yield* parseChild(this.#scanString('"'));
+        yield* parseChild(this.#scanString('"'));
         return;
       case "`":
         // Text in the backticks of another language, which is read as text in quotes.
@@ -380,7 +329,6 @@ class Lexer {
       start,
       this.#position(),
     );
-    if (this.#isAtEnd()) this.#cutIsReported();
   }
 
   /**
@@ -422,9 +370,11 @@ class Lexer {
   }
 
   /**
-   * A regex literal `/pattern/flags`, on one line. It ends at the first `/` that is not escaped, in a character class, or
-   * in quoted text, read as RE2 reads them: a `]` right after `[` or `[^` and one of a named class such as `[:alpha:]`
-   * belong to the class, and quoted text runs from `\Q` to `\E`, or without `\E` on the line to the closing slash.
+   * A regex literal `/pattern/flags`. The pattern is opaque: no interpolation and no string escapes. It ends at the first
+   * `/` that is not escaped as `\/`, inside a character class, or inside quoted text, read as RE2 reads them: a `]` right
+   * after the opening `[` or `[^` and a `]` of a named class such as `[:alpha:]` belong to the class, and quoted text runs
+   * from `\Q` to `\E`, or without `\E` on the line to the closing slash. The flags are the letters and digits right after
+   * it, which the compiler checks. A literal cannot continue past the end of its line.
    */
   #scanRegex(): void {
     const startOffset = this.#offset;
@@ -493,7 +443,6 @@ class Lexer {
       start,
       this.#position(),
     );
-    if (this.#isAtEnd()) this.#cutIsReported();
     this.#emitValuedToken(TokenKind.RegexLiteral, startOffset, start, this.#position(), pattern);
   }
 
@@ -546,31 +495,24 @@ class Lexer {
     const startOffset = this.#offset;
     const start = this.#position();
     this.#consumeNewline();
-    this.#reportNewlineInString(start);
+    if (this.#singleLineStringDepth > 0) {
+      this.#report(
+        diagnosticCodes.physicalNewlineInString,
+        "Physical newlines are not allowed anywhere inside a single-line string.",
+        start,
+        this.#position(),
+      );
+    }
     this.#emitToken(TokenKind.Newline, startOffset, start, this.#position());
   }
 
-  /** Text that begins with `quote`; all but `"` are signs of other languages and word processors. */
+  /** Text in quotes, or in backticks (`quote`), which only a form of another language uses. */
   *#scanString(quote: Quote): ParseTask<void> {
     const stringOffset = this.#offset;
     const stringStart = this.#position();
     const block = quote === '"' && this.#peek(1) === '"' && this.#peek(2) === '"';
     const delimiterLength = block ? 3 : 1;
-    const outerEnd = this.#end;
-    const outerBrackets = this.#openBrackets.length;
-    // A text in backticks, which another language lets go on over lines, and a text around this one keep their end.
-    if (
-      this.edits !== null &&
-      !block &&
-      (COPIED_QUOTES.has(quote) ||
-        (quote === '"' &&
-          this.#singleLineStringDepth === 0 &&
-          !this.edits.joined.has(stringOffset)))
-    )
-      this.#end = Math.min(this.#end, this.#lineEnd());
-    const endsOpen = this.edits === null || block || quote === "`";
-    if (block) this.#blockStringDepth += 1;
-    else this.#singleLineStringDepth += 1;
+    if (!block) this.#singleLineStringDepth += 1;
     for (let index = 0; index < delimiterLength; index += 1) this.#advanceCodeUnit();
     this.#emitToken(TokenKind.StringStart, stringOffset, stringStart, this.#position());
 
@@ -578,32 +520,16 @@ class Lexer {
     let textOffset = this.#offset;
     let textStart = this.#position();
     let value = "";
-    let textDiagnostics = this.#diagnostics.length;
-    const restoreOuter = () => {
-      this.#end = outerEnd;
-      // A bracket that an interpolation of this string left open closes nothing outside it.
-      this.#openBrackets.length = Math.min(this.#openBrackets.length, outerBrackets);
-      if (block) this.#blockStringDepth -= 1;
-      else this.#singleLineStringDepth -= 1;
-      if (this.#singleLineStringDepth === 0) this.#reportedNewline = false;
-    };
 
     while (!this.#isAtEnd()) {
       if (this.#isStringDelimiter(block, quote)) {
-        const split = this.edits?.splits.get(this.#offset);
-        if (split !== undefined) {
-          this.#rereadText(textOffset, textStart, split.end, textDiagnostics, stringParts);
-          this.#endSplitText(split);
-          restoreOuter();
-          return;
-        }
         this.#emitStringText(textOffset, textStart, value, stringParts);
         const endOffset = this.#offset;
         const endStart = this.#position();
         for (let index = 0; index < delimiterLength; index += 1) this.#advanceCodeUnit();
         this.#emitToken(TokenKind.StringEnd, endOffset, endStart, this.#position());
         if (block) this.#normalizeBlockText(stringParts);
-        restoreOuter();
+        if (!block) this.#singleLineStringDepth -= 1;
         return;
       }
       if (this.#peek() === "$" && this.#peek(1) === "{") {
@@ -631,7 +557,6 @@ class Lexer {
         }
         textOffset = this.#offset;
         textStart = this.#position();
-        textDiagnostics = this.#diagnostics.length;
         value = "";
         continue;
       }
@@ -643,173 +568,31 @@ class Lexer {
         const newlineStart = this.#position();
         this.#consumeNewline();
         value += "\n";
-        this.#reportNewlineInString(newlineStart);
+        if (this.#singleLineStringDepth > 0) {
+          this.#report(
+            diagnosticCodes.physicalNewlineInString,
+            "Physical newlines are not allowed anywhere inside a single-line string.",
+            newlineStart,
+            this.#position(),
+          );
+        }
         continue;
       }
       value += this.#advanceCodePoint();
     }
 
-    const reported = this.#cutIsReported();
-    const cutAtLine = this.#end < this.source.length;
-    const written = endsOpen ? this.#offset : this.#writtenEnd(textOffset);
-    if (written === this.#offset) this.#emitStringText(textOffset, textStart, value, stringParts);
-    else this.#rereadText(textOffset, textStart, written, textDiagnostics, stringParts);
+    this.#emitStringText(textOffset, textStart, value, stringParts);
     if (block) this.#normalizeBlockText(stringParts);
-    const end = this.#position();
-    if (!endsOpen || cutAtLine) this.#emitToken(TokenKind.StringEnd, this.#offset, end, end);
-    restoreOuter();
-    // The quote of a copied text was reported where the text begins.
-    if (reported || COPIED_QUOTES.has(quote)) return;
+    if (!block) this.#singleLineStringDepth -= 1;
     this.#report(
       block ? diagnosticCodes.unterminatedBlockString : diagnosticCodes.unterminatedString,
-      block ? UNCLOSED_BLOCK_TEXT : unclosedText(this.source.slice(textOffset, this.#offset)),
+      block ? "Unterminated block string." : "Unterminated string literal.",
       stringStart,
-      end,
-    );
-  }
-
-  /**
-   * Whether an error for the line that ends here already speaks for what is open there: then nothing around it is
-   * reported. At the end of the source each open part is.
-   */
-  #cutIsReported(): boolean {
-    if (this.#end === this.source.length) return false;
-    const reported = this.#reportedCut === this.#end;
-    this.#reportedCut = this.#end;
-    return reported;
-  }
-
-  /** Reads the text from `offset` again, up to `end`, where the text that was meant ends, and emits it. */
-  #rereadText(
-    offset: number,
-    start: SourcePosition,
-    end: number,
-    diagnostics: number,
-    parts: StringScanPart[],
-  ): void {
-    this.#diagnostics.length = diagnostics;
-    this.#offset = offset;
-    this.#line = start.line;
-    this.#column = start.column;
-    this.#end = end;
-    let value = "";
-    while (!this.#isAtEnd())
-      value += this.#peek() === "\\" ? this.#scanEscape() : this.#advanceCodePoint();
-    this.#emitStringText(offset, start, value, parts);
-  }
-
-  #endSplitText(split: TextSplit): void {
-    const end = this.#position();
-    this.#emitToken(TokenKind.StringEnd, this.#offset, end, end);
-    this.#report(
-      diagnosticCodes.unterminatedInterpolation,
-      UNPAIRED_QUOTES,
-      split.interpolationStart,
-      end,
-    );
-  }
-
-  /**
-   * Where the text from `textOffset`, cut here at the end of its line, ends without what it took from around it
-   * (`writtenEnd`), which in the `${...}` of a block string is all from its `}`.
-   */
-  #writtenEnd(textOffset: number): number {
-    if (this.#singleLineStringDepth > 1) return this.#offset;
-    const end =
-      this.#blockStringDepth > 0
-        ? interpolationCloser(this.source, textOffset, this.#offset)
-        : this.#offset;
-    return writtenEnd(this.source, textOffset, end, {
-      brackets: this.#openBrackets,
-      line: this.#line,
-      listed: this.#listGoesOn(),
-    });
-  }
-
-  /**
-   * Whether a comma at the end of this line goes on with a list: in brackets or parentheses, or where the next line
-   * begins with a text or a named value, as no statement does.
-   */
-  #listGoesOn(): boolean {
-    const closer = this.#openBrackets.at(-1)?.closer;
-    if (closer === ")" || closer === "]") return true;
-    LIST_ITEM.lastIndex = this.#offset;
-    return LIST_ITEM.test(this.source);
-  }
-
-  #trackBracket(character: string): void {
-    const closer = CLOSERS[character];
-    if (closer !== undefined) this.#openBrackets.push({ closer, line: this.#line });
-    else if (this.#openBrackets.at(-1)?.closer === character) this.#openBrackets.pop();
-  }
-
-  /** Skips and reports the quote here when the edits say that it opens no text. */
-  #skipsStrayQuote(): boolean {
-    const stray = this.edits?.strays.get(this.#offset);
-    if (stray === undefined) return false;
-    const start = this.#position();
-    this.#advanceCodeUnit();
-    this.#report(diagnosticCodes.unterminatedString, stray.message, start, this.#position());
-    return true;
-  }
-
-  /** Text between the quotes of another language or a word processor, which is read as text in double quotes. */
-  *#scanCopiedText(quote: Quote): ParseTask<void> {
-    this.#report(
-      diagnosticCodes.invalidCharacter,
-      COPIED_TEXT,
       this.#position(),
-      createSourcePosition(this.#offset + 1, this.#line, this.#column + 1),
     );
-    yield* parseChild(this.#scanString(quote));
-  }
-
-  /** Whether the copied quote here, in no text, is an apostrophe or a stray closer behind a word, as in `don't`. */
-  #isApostrophe(quote: Quote): boolean {
-    return (
-      wordEndsAt(this.source, this.#offset) && !OPENING_QUOTES.has(quote) && !this.#awaitsText()
-    );
-  }
-
-  /** Whether the character here closes a text that begins with the copied quote `opener`. */
-  #closesCopiedText(opener: Quote): boolean {
-    const character = this.#peek();
-    const closers = COPIED_QUOTES.get(opener)!;
-    if (character === '"' && closers.includes("”")) {
-      let after = this.#offset + 1;
-      while (after < this.#end && isHorizontalWhitespace(this.source[after]!)) after += 1;
-      return (
-        after >= this.#end || /^(?:[,)\]}{]|\/[/*])/u.test(this.source.slice(after, after + 2))
-      );
-    }
-    if (!closers.includes(character)) return false;
-    // An apostrophe, as in `don't` and `${name}'s`.
-    return !(
-      (character === "'" || character === "’") &&
-      (wordEndsAt(this.source, this.#offset) || this.source[this.#offset - 1] === "}") &&
-      wordStartsAt(this.source, this.#offset + 1)
-    );
-  }
-
-  /** Reports the line break from `start` in a single-line string, once where the string goes on below it. */
-  #reportNewlineInString(start: SourcePosition): void {
-    if (this.#singleLineStringDepth === 0 || this.#reportedNewline) return;
-    this.#reportedNewline = this.edits !== null;
-    this.#report(diagnosticCodes.physicalNewlineInString, ONE_LINE_TEXT, start, this.#position());
-  }
-
-  /** The end of the line here, without its line break. */
-  #lineEnd(): number {
-    if (this.#lineEndSearch < this.#offset) {
-      const newline = this.source.indexOf("\n", this.#offset);
-      const end = newline < 0 ? this.source.length : newline;
-      this.#lineEndSearch = newline > 0 && this.source[newline - 1] === "\r" ? end - 1 : end;
-    }
-    return this.#lineEndSearch;
   }
 
   #isStringDelimiter(block: boolean, quote: Quote): boolean {
-    if (COPIED_QUOTES.has(quote)) return this.#closesCopiedText(quote);
     return this.#peek() === quote && (!block || (this.#peek(1) === '"' && this.#peek(2) === '"'));
   }
 
@@ -821,9 +604,10 @@ class Lexer {
   ): ParseTask<"closed" | "stringEnd" | "eof"> {
     let braceDepth = 0;
     // The brackets, parentheses, and braces still open inside the interpolation. A single-line string cannot end inside
-    // one, so a quote there starts a nested string when the line still has the quotes that close it and the outer one.
-    // Otherwise a quote after a value ends the outer string, as in `"${[1, 2"` and `"${name"`, but as `#endsOuterText`
-    // says. In a block string only `"""` can end it, so a lone quote is always nested there.
+    // one, so a quote there starts a nested string, such as `"y"` in `${[showPermanentButton "x" { say "y" }].length}`,
+    // when the line still has the quotes that close it and the outer string. Otherwise, as outside them, a quote after
+    // a value ends the outer string, as in `"${[1, 2"` and `"${name"`. In a block string only `"""` can end it, so a
+    // lone quote is always nested there.
     let openDelimiters = 0;
     while (!this.#isAtEnd()) {
       if (this.#peek() === "}" && braceDepth === 0) {
@@ -836,15 +620,15 @@ class Lexer {
       }
       if (
         this.#isStringDelimiter(outerBlock, outerQuote) &&
-        !this.#canStartNestedString() &&
-        (outerBlock || this.#endsOuterText(outerQuote, openDelimiters > 0))
+        !(openDelimiters > 0 && !outerBlock && this.#quotesFollowOnLine(outerQuote)) &&
+        !this.#canStartNestedString()
       ) {
-        const uncertain =
-          openDelimiters > 0 ||
-          !this.#touchesToken() ||
-          !standsBehindText(this.source, this.#offset + 1) ||
-          this.source[this.#offset + 1] === "}";
-        this.#reportInterpolation(uncertain ? UNCERTAIN_VALUE : UNCLOSED_VALUE, interpolationStart);
+        this.#report(
+          diagnosticCodes.unterminatedInterpolation,
+          "Unterminated string interpolation.",
+          interpolationStart,
+          this.#position(),
+        );
         return "stringEnd";
       }
 
@@ -857,45 +641,13 @@ class Lexer {
       yield* parseChild(this.#scanNormalToken());
     }
 
-    if (!this.#cutIsReported()) {
-      const line = /.*/uy;
-      line.lastIndex = interpolationStart.offset;
-      // A '}' further on in the line, or below it in a block text, may stand in a text, comment or regex that is the one
-      // at fault.
-      const message =
-        outerBlock || line.exec(this.source)![0].includes("}")
-          ? UNCLEAR_VALUE
-          : this.#tokens.at(-1)?.kind === TokenKind.StringEnd
-            ? UNCERTAIN_VALUE
-            : UNCLOSED_VALUE_ON_LINE;
-      this.#reportInterpolation(message, interpolationStart);
-    }
+    this.#report(
+      diagnosticCodes.unterminatedInterpolation,
+      "Unterminated string interpolation.",
+      interpolationStart,
+      this.#position(),
+    );
     return "eof";
-  }
-
-  /**
-   * Whether `quote`, here in an interpolation where no value may start, ends the text around that rather than beginning
-   * one with an operator missing before it. Where texts are ended at their line, a text that a right line had there or
-   * that a command waits for stands; else it is a guess from what stands on both sides of the quote.
-   */
-  #endsOuterText(quote: Quote, inDelimiters: boolean): boolean {
-    const mayNest = inDelimiters && this.#quotesFollowOnLine(quote);
-    if (this.edits === null) return !mayNest;
-    if (this.edits.nested.has(this.#offset) || this.#awaitsText()) return false;
-    const behindText = standsBehindText(this.source, this.#offset + 1);
-    return this.#touchesToken() ? !mayNest || behindText : !mayNest && behindText;
-  }
-
-  #awaitsText(): boolean {
-    return awaitsText(this.#tokens, this.#tokens.length - 1, this.#interpolationStarts);
-  }
-
-  #touchesToken(): boolean {
-    return this.#tokens.at(-1)?.span.end.offset === this.#offset;
-  }
-
-  #reportInterpolation(message: string, start: SourcePosition): void {
-    this.#report(diagnosticCodes.unterminatedInterpolation, message, start, this.#position());
   }
 
   /** Whether at least two more `quote`s follow the one at the current offset on its line. */
@@ -955,10 +707,43 @@ class Lexer {
     }
     // The options of that mode, as in `askText prose(align: "center") "Name?"`.
     if (previousKind === TokenKind.RightParenthesis) {
-      const opener = openerOf(this.#tokens, index, this.#interpolationStarts);
+      const opener = this.#openerOf(index);
       if (opener !== null && this.#isQuestionMode(opener - 1)) return true;
     }
-    return previousKind !== undefined && mayLeadValue(previousKind);
+    switch (previousKind) {
+      case TokenKind.InterpolationStart:
+      case TokenKind.LeftParenthesis:
+      case TokenKind.LeftBracket:
+      case TokenKind.LeftBrace:
+      case TokenKind.Comma:
+      case TokenKind.Colon:
+      case TokenKind.Plus:
+      case TokenKind.Minus:
+      case TokenKind.Star:
+      case TokenKind.Slash:
+      case TokenKind.Percent:
+      case TokenKind.EqualEqual:
+      case TokenKind.BangEqual:
+      case TokenKind.Less:
+      case TokenKind.LessEqual:
+      case TokenKind.Greater:
+      case TokenKind.GreaterEqual:
+      case TokenKind.RangeExclusive:
+      case TokenKind.RangeInclusive:
+      case TokenKind.KeywordIs:
+      case TokenKind.KeywordNot:
+      case TokenKind.KeywordAnd:
+      case TokenKind.KeywordOr:
+      case TokenKind.KeywordOtherwise:
+      // The symbols the parser names a word for, as in `"${a || "b"}"` and `"${name ?? "pet"}"`.
+      case TokenKind.Pipe:
+      case TokenKind.Ampersand:
+      case TokenKind.Bang:
+      case TokenKind.Question:
+        return true;
+      default:
+        return false;
+    }
   }
 
   /** Whether the token at `index` is `bubble` or `prose` right after an ask, or after its `as speaker`. */
@@ -966,11 +751,30 @@ class Lexer {
     const lexeme = this.#tokens[index]?.lexeme;
     return (
       this.#tokens[index]?.kind === TokenKind.Identifier &&
-      PRESENTATION_MODES.has(lexeme!) &&
+      (lexeme === "bubble" || lexeme === "prose") &&
       (isInteractionCommand(this.#tokens[index - 1]?.lexeme) ||
         (this.#tokens[index - 2]?.kind === TokenKind.KeywordAs &&
           isInteractionCommand(this.#tokens[index - 3]?.lexeme)))
     );
+  }
+
+  /**
+   * The index of the `(` that the `)` at `index` closes, found back to the interpolation it stands in, or `null`. Only
+   * a quote right after a `)` asks, and the search goes back over that one group. It jumps over each complete
+   * interpolation of a string inside it, as in `prose(font: "${name}")`, so nested asks are not searched again.
+   */
+  #openerOf(index: number): number | null {
+    let depth = 0;
+    for (let at = index; at >= 0; at -= 1) {
+      const kind = this.#tokens[at]!.kind;
+      if (kind === TokenKind.RightParenthesis) depth += 1;
+      else if (kind === TokenKind.LeftParenthesis) {
+        depth -= 1;
+        if (depth === 0) return at;
+      } else if (kind === TokenKind.InterpolationEnd) at = this.#interpolationStarts.get(at) ?? at;
+      else if (kind === TokenKind.InterpolationStart) return null;
+    }
+    return null;
   }
 
   #scanEscape(): string {
@@ -1041,7 +845,7 @@ class Lexer {
       this.#report(diagnosticCodes.invalidCharacter, invisible, start, this.#position());
       return;
     }
-    if (COPIED_QUOTES.has(character)) {
+    if (OTHER_QUOTES.has(character)) {
       if (this.#strayQuoteLine === start.line) return;
       this.#strayQuoteLine = start.line;
       this.#report(
@@ -1158,12 +962,11 @@ class Lexer {
   }
 
   #peek(distance = 0): string {
-    const offset = this.#offset + distance;
-    return offset < this.#end ? this.source[offset]! : "\0";
+    return this.source[this.#offset + distance] ?? "\0";
   }
 
   #isAtEnd(): boolean {
-    return this.#offset >= this.#end;
+    return this.#offset >= this.source.length;
   }
 
   #isNewline(): boolean {
@@ -1180,35 +983,6 @@ const FILE_MODIFIERS: ReadonlySet<string> = new Set(
 function isInteractionCommand(value: string | undefined): boolean {
   return value !== undefined && commandFacts(value)?.interaction !== undefined;
 }
-
-const ONE_LINE_TEXT = `A text between '"' and '"' stands on one line. Put a text of several lines between '"""' and '"""', or write its closing '"' on the line where it begins.`;
-
-const UNCLOSED_BLOCK_TEXT = `This text begins with '"""' and has no closing '"""'. Write '"""' where the text ends, or begin a text of one line with one '"'.`;
-
-const COPIED_TEXT = `A text begins and ends with a straight double quote. Put a backslash before each double quote you want to show inside the text.`;
-
-const UNCLOSED_VALUE = "This '${' has no closing '}'. Write '}' after the value.";
-
-const UNCLOSED_VALUE_ON_LINE = `This '\${' has no closing '}' on its line. Write '}' after the value, and see that every text on the line has its closing '"'.`;
-
-const UNCERTAIN_VALUE = `Check the quotes around each text inside '\${…}' and put '}' after the value.`;
-
-const UNCLEAR_VALUE = "Unterminated string interpolation.";
-
-const UNPAIRED_QUOTES = `A text in this '\${…}' lacks a '"', or has one too many. Write the '"' that is missing where that text begins or ends, or leave out the one too many.`;
-
-/** What to say of `text`, which has no closing quote: another sign at its end may stand for one. */
-function unclosedText(text: string): string {
-  if (text.endsWith('\\"'))
-    return `The '\\"' at the end of this line is part of the text, so the text has no closing '"'. Write '"' where the text ends, and '\\\\' for a backslash in it.`;
-  const other = /[^\s]([”“„’'`])$/u.exec(text)?.[1];
-  return other === undefined
-    ? ONE_LINE_TEXT
-    : `A '${other}' does not close a text, so this text has no closing '"' on its line. Write '"' in its place.`;
-}
-
-/** The next line that is neither blank nor a `//` comment, where it begins with a text or a value's name, as `no:`. */
-const LIST_ITEM = /(?:\s|\/\/[^\n]*(?![^\n]))*(?:"|[^\s:"/]+\s*:)/uy;
 
 const singleCharacterKinds: Readonly<Record<string, TokenKind>> = {
   "{": TokenKind.LeftBrace,

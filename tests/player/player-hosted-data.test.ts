@@ -669,6 +669,23 @@ test("the parent grants the welcomed frame input naming the last request it rece
   assert.equal(port.nextRequestId(), 3);
 });
 
+test("the parent's word on a pinch of its page reaches the room, the last one also before it listens; one that is no boolean says nothing", async (context) => {
+  const { port, parent, framePort } = await framed(context);
+  const told: boolean[] = [];
+  const delivered = () => port.read("deletion.owed", {});
+  parent.magnified(false);
+  parent.magnified(true);
+  await delivered();
+  port.onMagnified((magnified) => told.push(magnified));
+  assert.deepEqual(told, [true]);
+  const malformed = { kind: "teasescript-parent-magnified", magnified: "false" };
+  framePort.dispatchEvent(new MessageEvent("message", { data: malformed }));
+  assert.deepEqual(told, [true]);
+  parent.magnified(false);
+  await delivered();
+  assert.deepEqual(told, [true, false]);
+});
+
 test("a malformed saved, transfer, theme or deletion request leaves the next grant naming the last request that decoded before it", async (context) => {
   const { port, parent, framePort } = await framed(context);
   const grants: number[] = [];

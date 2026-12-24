@@ -1,32 +1,14 @@
-// The kit's strict reader of records: the derivations read a row's records only through `strictRecord`, and its target
-// is the validated copy `records.mjs` parsed from the row, never the raw row (#2122). A read of a missing value
-// (`undefined` or `null`) throws `MissingEvidence`; a value that may truly be absent (a frame not yet drawn, a reply
-// not yet arrived) is read with `nullable`, by name; `span` is the derivations' interval: both ends present and in
-// order, else it throws; and a write through the reader throws. `validateSample` (`validate.mjs`) turns any of these
-// errors into the problem of the cell whose derivation raised it.
+// How the kit reads the probe's records. A value that may truly be absent (a frame not yet drawn, a reply not yet
+// arrived) is read with `nullable`, by name; `span` is the derivations' interval: both ends present and in order, else
+// it throws. Through `strictRecord`, a read of any other missing value (`undefined` or `null`) throws `MissingEvidence`
+// and a write a `TypeError`: `keepOutcome` reads its whole record so, the others what `nullable` hands them.
+// `drive.mjs` writes such an error into the sample's row, which then counts as failed.
 
 /** A required value a record does not hold. */
 export class MissingEvidence extends Error {
   constructor(field) {
     super(`missing evidence: ${field}`);
     this.name = "MissingEvidence";
-    this.field = field;
-  }
-}
-
-/** A cached classification a record carries that its primary evidence contradicts. */
-export class ContradictoryEvidence extends Error {
-  constructor(what) {
-    super(`contradictory evidence: ${what}`);
-    this.name = "ContradictoryEvidence";
-  }
-}
-
-/** A value a record holds whose type or domain is not its shape's (`row-shapes.mjs`), or a path no shape declares. */
-export class MalformedEvidence extends Error {
-  constructor(field, what) {
-    super(`malformed evidence: ${field} ${what}`);
-    this.name = "MalformedEvidence";
     this.field = field;
   }
 }
@@ -56,7 +38,7 @@ const refuse = (path) => () => {
 /**
  * `value` read strictly: each property read (a descriptor's `value` too) returns the value wrapped
  * alike, or throws `MissingEvidence` with the field's path when it is `undefined` or `null`; keys,
- * `in` and prototype are the validated copy's. Functions pass through (`records.find(…)` hands its
+ * `in` and prototype are the record's. Functions pass through (`records.find(…)` hands its
  * callback wrapped elements); any write or definition throws; a primitive comes back as it is.
  */
 export function strictRecord(value, path = "record") {
@@ -103,21 +85,16 @@ export const NULLABLE = Object.freeze({
   outcome: "a transaction still open",
   scope: "a put whose stored record names no scope",
   observedMs: "a plans put carries no scene time",
-  failed: "a request that did not fail",
-  usedBytes: "a Worker whose heap read failed",
   id: "a bridge message outside a request (the Worker's ready)",
   op: "a bridge message outside a request",
-  size: "a reply that is not captureKeep's",
   longTasks: "a browser that does not report long tasks",
   longTasksUnavailable: "a browser that reports long tasks gives no reason",
   storedMs: "the store held no snapshot",
-  sentAt: "a turn the driver could not send",
-  reason: "a turn that did not fail",
 });
 
 /**
  * `record[key]` when it may truly be absent, `key` one of `NULLABLE`'s: `null` for `undefined` or `null`, else the value
- * read strictly. On a raw record (a scenario's live call) it reads the plain value the same way. Another key throws.
+ * read strictly. `record` may be a plain one. Another key throws.
  */
 export function nullable(record, key) {
   if (!Object.hasOwn(NULLABLE, key))
@@ -138,22 +115,3 @@ export function span(from, to, what = "an interval") {
   if (from > to) throw new ReversedInterval(what, from, to);
   return to - from;
 }
-
-/**
- * The signed difference `to − from` between two realms' clocks (a page's epoch time and its Worker's), not an interval
- * on one clock: both must be finite (`MissingEvidence` otherwise), but its sign is no ordering, since Firefox and WebKit
- * coarsen each clock to 1 ms. The delivery latencies use it; they are their cell's `/ cross-clock` part, outside the
- * headline (`validate.mjs`).
- */
-export function crossClock(from, to, what = "a cross-clock difference") {
-  if (!Number.isFinite(from)) throw new MissingEvidence(`${what}: its start`);
-  if (!Number.isFinite(to)) throw new MissingEvidence(`${what}: its end`);
-  return to - from;
-}
-
-/** Whether `error` is one of the reader's: missing or malformed evidence, a reversed interval or a contradicted cache. */
-export const isEvidenceError = (error) =>
-  error instanceof MissingEvidence ||
-  error instanceof MalformedEvidence ||
-  error instanceof ReversedInterval ||
-  error instanceof ContradictoryEvidence;
