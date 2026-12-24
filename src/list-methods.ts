@@ -32,9 +32,16 @@ export type ListMethodResult =
 /**
  * A method of lists, sets, or both: how it is called, what its arguments may be, what it gives, what it does to the
  * list or set it is called on, and its help. A method without `changes` or `draws` only reads its receiver and copies of
- * its arguments.
+ * its arguments. One that gives a new collection of the receiver's kind says whose elements that holds.
  */
-export interface ListMethod {
+export type ListMethod = ListMethodContract &
+  (
+    | { readonly result: Exclude<ListMethodResult, "same">; readonly elements?: never }
+    /** `receiver`: some of the receiver's elements; `both`: the receiver's and the argument's. */
+    | { readonly result: "same"; readonly elements: "receiver" | "both" }
+  );
+
+interface ListMethodContract {
   readonly name: string;
   /** The kinds that have the method. */
   readonly receivers: readonly ListKind[];
@@ -47,7 +54,6 @@ export interface ListMethod {
   readonly parameters: readonly ListParameter[];
   /** The named parameters: `get`'s `default:`, which it needs. */
   readonly named?: readonly string[];
-  readonly result: ListMethodResult;
   /**
    * What it does to its receiver in place: it `adds` elements, `removes` some or `clears` it, or only `reorders` its
    * elements, which only a list has. A change reaches every place that holds the receiver. The type core reads it too
@@ -241,6 +247,7 @@ export const LIST_METHODS = byName({
     receivers: BOTH,
     parameters: [other],
     result: "same",
+    elements: "receiver",
     summary:
       "Gives a new list or set, of the receiver's kind, of its elements that are also in other, a list or a set: each once, in the receiver's order.",
   },
@@ -249,6 +256,7 @@ export const LIST_METHODS = byName({
     receivers: BOTH,
     parameters: [other],
     result: "same",
+    elements: "both",
     grows: true,
     summary:
       "Gives a new list or set, of the receiver's kind, of its elements followed by the new elements of other, a list or a set, in its order: each once.",
@@ -258,6 +266,7 @@ export const LIST_METHODS = byName({
     receivers: BOTH,
     parameters: [other],
     result: "same",
+    elements: "receiver",
     summary:
       "Gives a new list or set, of the receiver's kind, of its elements that are not in other, a list or a set: each once, in the receiver's order.",
   },

@@ -63,28 +63,50 @@ function standsAt(rule: StoreRule, source: MessageSource, at: SourceSite): boole
 }
 
 /**
- * A store's place as its sentence names it: declared with a type; a copy of a declared variable, where the source
- * proves it (`copyOf`, #2289); or holding the type a store decided, since that store's line, a copy's too where no
- * declared variable is proved; a collection's element or dict value as the collection itself (#1195), which contains
- * it. `later`: the deciding store comes after the warned line, so the place holds its type because of that line.
+ * A store's place as its sentence names it: declared with a type; a copy of a declared variable (`copyOf`, #2289); or
+ * holding the type a store's line decided, with its declaration's line (`declaredOn`); an element or a dict value as the
+ * collection that contains it (#1195). `at`: the diagnostic's site, from whose file the lines are named. `later`: the
+ * deciding store comes after the warned line, so the place holds its type because of that line.
  */
-export function storeSubject(rule: StoreRule, source: MessageSource, later = false): string {
-  const line = rule.decider === null ? null : source.line(rule.decider);
-  const since = line === null ? "" : later ? ` because of line ${line}` : ` since line ${line}`;
+export function storeSubject(
+  rule: StoreRule,
+  source: MessageSource,
+  at: SourceSite,
+  later = false,
+): string {
+  const line = rule.decider === null ? null : source.lineFrom(rule.decider, at.file);
+  const since = line === null ? "" : later ? ` because of ${line}` : ` since ${line}`;
   // (a copy decides the place: a written type with the store that decided it)
   const copy =
-    (rule.written || rule.copied === true) && rule.decider !== null ? copyOf(rule, source) : null;
+    (rule.written || rule.copied === true) && rule.decider !== null
+      ? copyOf(rule, source, at.file)
+      : null;
   const why =
     copy === null
       ? since
       : ` because ${copy.form === "value" ? "it is a copy" : `its ${copy.form} are copies`} of ${copy.of}`;
   const collection = elementOf(rule);
   const type = collection === null ? null : typeText(rule.type);
+  const declared = declaredOn(rule, source, at);
   if (collection !== null && type !== null)
-    return `'${collection.name}' holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
+    return `'${collection.name}'${declared} holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
   if (rule.written && rule.decider === null && rule.handleStore === undefined)
     return `${capitalized(rule.into)} is declared as ${described(rule.type)}`;
-  return `${capitalized(rule.into)} holds ${described(rule.type)}${why}`;
+  return `${capitalized(rule.into)}${declared} holds ${described(rule.type)}${why}`;
+}
+
+/**
+ * The line that declares a store's place, for a variable or parameter that started without a type (V30 §12): one whose
+ * type another line decided. Empty for a property, whose declaration is not its own, and on the declaration's own line.
+ */
+function declaredOn(rule: StoreRule, source: MessageSource, at: SourceSite): string {
+  const { root, decider } = rule;
+  if (decider === null || root === null || root.site === null) return "";
+  if (rule.steps.length > 0 && elementOf(rule)?.root !== true) return "";
+  const line = source.lineFrom(root.site, at.file);
+  return [decider, at].some((site) => source.lineFrom(site, at.file) === line)
+    ? ""
+    : `, declared on ${line},`;
 }
 
 /**
@@ -96,6 +118,7 @@ export function storeSubject(rule: StoreRule, source: MessageSource, later = fal
 function copyOf(
   rule: StoreRule,
   source: MessageSource,
+  from: number,
 ): { readonly form: "value" | "elements" | "values"; readonly of: string } | null {
   const { root, decider } = rule;
   if (
@@ -174,7 +197,7 @@ function copyOf(
     ? null
     : {
         form,
-        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on line ${source.line(binding.site)}`,
+        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on ${source.lineFrom(binding.site, from)}`,
       };
 }
 
@@ -316,7 +339,10 @@ export function storeFix(
   const values = known(kinds);
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
-  if (conversion !== "") return conversion;
+  if (conversion !== "")
+    return whole
+      ? conversion
+      : conversion + unionBesideText(rule, place, values, source, diagnosed);
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -446,6 +472,28 @@ function conversionFix(
       : ` To show '${text}' as text, write '${code}'.`;
   }
   return "";
+}
+
+/**
+ * The written union beside the text form (V30 §12), for a whole number or a truth value stored in a variable or a
+ * parameter that holds text; "" where the union may be refused: with `number`, by loads anywhere in the project
+ * (`Reads.held`); at every `global` (rulings 153290 and 155117); and by the code around it (`takesUnion`).
+ */
+function unionBesideText(
+  rule: StoreRule,
+  place: readonly Known[],
+  values: readonly Known[],
+  source: MessageSource,
+  diagnosed: Diagnosed,
+): string {
+  const { root, steps, type } = rule;
+  if (place[0] !== "string" || steps.length > 0 || values.includes("number")) return "";
+  if (root?.kind !== "let" && root?.kind !== "parameter") return "";
+  if (root.site === null || !source.takesUnion(root.name, root.site.file)) return "";
+  const both = typeText([...type, ...values]);
+  if (both === null) return "";
+  const declared = declaration(root, both, source, diagnosed, `'${root.name}'`);
+  return declared === null ? "" : ` To allow both, ${declared}.`;
 }
 
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */

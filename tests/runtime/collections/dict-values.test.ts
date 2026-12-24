@@ -277,6 +277,15 @@ test("nested dict pair loops support break and continue", () => {
 });
 
 test("for key, value takes a dict, a text key, and the dict's value type, which assignments may widen", () => {
+  // The source may be a part of a list or dict, whose own index or key is judged by what holds that part (V30 §23, §40).
+  assert.deepEqual(says("for key, value in [dict{ a: 1 }][0] {\n    say value\n}\nexit"), ["1"]);
+  assert.deepEqual(
+    says('let d = dict{ a: ["x", "y"] }\nfor item in d["a"] {\n    say item\n}\nexit'),
+    ["x", "y"],
+  );
+  assert.deepEqual(marked('let d = dict{ a: ["x"] }\nfor item in d[0] {\n    say item\n}\nexit'), [
+    ["error", "TSV043", "0"],
+  ]);
   assert.deepEqual(
     says("for key, value in dict{ a: 1 } {\n    value = 1.5\n    say value\n}\nexit"),
     ["1.5"],

@@ -342,7 +342,7 @@ test("only integers convert implicitly: division gives a number, and durations n
   ]);
   assert.deepEqual(
     mismatches("let title: string = 5\nexit")[0]?.[1],
-    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
+    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'title' as 'let title: string | integer = 5'.",
   );
   assert.deepEqual(
     mismatches('let joined = "Score: " + 5\nexit')[0]?.[1],
@@ -370,7 +370,7 @@ test("a duration rejects numeric initializers, assignments and sums", () => {
     ],
     [
       "TSV035",
-      "A duration and a number cannot be combined with '+'. Give the number a unit, such as '5 s'.",
+      "'+' cannot combine a duration and a whole number (integer). A number counts as a time only with a unit after it, as in '5 s' or '(5 + 10) s'.",
       "pause + 5",
     ],
   ]);

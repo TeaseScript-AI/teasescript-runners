@@ -1,5 +1,6 @@
-import type { Program, Statement } from "../ast.js";
+import type { Block, Program, Statement } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
+import { handlerBlocks, unwrap } from "../expression-children.js";
 import type { StatementFlow } from "../reachability.js";
 import type { SemanticValidator } from "../semantic.js";
 import { semanticCode } from "./diagnostics.js";
@@ -7,8 +8,14 @@ import { semanticCode } from "./diagnostics.js";
 export type FlowContext =
   | { readonly kind: "root"; readonly statement: number }
   | { readonly kind: "function"; readonly name: string }
-  /** A block runs where its timer or media started: in `origin`, when `created` runs. */
-  | { readonly kind: "handler"; readonly origin: FlowContext; readonly created: Statement };
+  /** `block` runs where its owner, a timer, media or button, started: in `origin`, when `created` runs. */
+  | {
+      readonly kind: "handler";
+      readonly block: Block;
+      readonly owner: "timer" | "media" | "button";
+      readonly origin: FlowContext;
+      readonly created: Statement;
+    };
 
 /**
  * A use of a file's variable or constant is an error when a goto can make it miss its declaration: it has a value on
@@ -90,12 +97,16 @@ function initializedVariables(
       : known;
   };
   const functionStart = new Map<string, Known>();
-  // A handler starts with what ran where it was created; handlers nest without limit, so this is a loop.
+  // A handler starts with what ran where it was created, and after the top-level `let` it always finds done; handlers
+  // nest without limit, so this is a loop.
   const atContext = (start: FlowContext): Known => {
     let context = start;
     while (context.kind === "handler") {
       if (flow.unreachable.has(context.created)) return null;
-      context = context.origin;
+      const { origin } = context;
+      if (origin.kind === "root" && startsAfterLet(context, statements[origin.statement]!))
+        return after(origin.statement);
+      context = origin;
     }
     return context.kind === "root"
       ? before[context.statement]!
@@ -146,4 +157,20 @@ function initializedVariables(
 function sameKnown(left: ReadonlySet<string> | null, right: ReadonlySet<string> | null): boolean {
   if (left === null || right === null) return left === right;
   return left.size === right.size && [...left].every((name) => right.has(name));
+}
+
+/**
+ * Whether a handler of `statement` runs only once it is done: a `let` whose whole value is the handler's own timer or
+ * button, made and stored without a stop. Inside a larger value the block may run first (#7956), and so may a sound's or
+ * a video's, whose `let` waits for the loading (#8388).
+ */
+function startsAfterLet(
+  { block, owner }: Extract<FlowContext, { kind: "handler" }>,
+  statement: Statement,
+): boolean {
+  return (
+    (owner === "timer" || owner === "button") &&
+    statement.kind === "letStatement" &&
+    handlerBlocks(unwrap(statement.initializer)).includes(block)
+  );
 }

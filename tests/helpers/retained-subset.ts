@@ -29,7 +29,7 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
   ],
   [
     "type-core-labels.test",
-    "5 first: function DefinitionLists.joined (definitions.ts), function DefinitionLists.live (tests/helpers/type-core/type-core-narrowing.ts) and 3 more",
+    "5 first: function DefinitionLists.joined (definitions.ts), function DefinitionLists.kept (tests/helpers/type-core/type-core-narrowing.ts) and 3 more",
   ],
   [
     "type-core-plus-index.test",

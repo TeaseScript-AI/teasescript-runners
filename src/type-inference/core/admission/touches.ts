@@ -9,8 +9,8 @@ import { refText, Touches, type Touch, type TouchRef } from "../touch.js";
 import { inheritedAt } from "../inherited/inherited.js";
 import { compatible, concrete } from "./kinds.js";
 import { copiesOf, inheritance, membersOf } from "./landings/inheritance.js";
-import type { InheritedCopy, LiveGroup, TouchPart, TouchPlace, TouchTask } from "./model.js";
-import { liveOwn } from "./own.js";
+import type { InheritedCopy, KeptGroup, TouchPart, TouchPlace, TouchTask } from "./model.js";
+import { keptOwn } from "./own.js";
 
 // Hot-candidate discovery (#1188): each place's touch and landing tries, built once per pass.
 
@@ -21,8 +21,8 @@ interface TouchMemos {
   readonly touching: Set<PlaceId>;
   readonly touchLandings: Map<PlaceId, Touch | null>;
   readonly landingNow: Set<PlaceId>;
-  /** Per member of a cycle of whole copies, the members its live copies join (`liveGroup`). */
-  readonly liveGroups: Map<PlaceId, LiveGroup>;
+  /** Per member of a cycle of whole copies, the members its kept copies join (`keptGroup`). */
+  readonly keptGroups: Map<PlaceId, KeptGroup>;
 }
 
 /** Each admission's touch memos, kept as long as the admission (a pass's). */
@@ -39,7 +39,7 @@ function touchMemosOf(admission: Admission): TouchMemos {
         touching: new Set(),
         touchLandings: new Map(),
         landingNow: new Set(),
-        liveGroups: new Map(),
+        keptGroups: new Map(),
       }),
     );
   return known;
@@ -122,7 +122,7 @@ export function touchOf(admission: Admission, place: PlaceId): TouchPlace {
 }
 
 /**
- * A place's landings alone, once per pass: its seeds and every copy into it, live or rejected, each its source's
+ * A place's landings alone, once per pass: its seeds and every copy into it, kept or rejected, each its source's
  * landings at its strip, landed where the copy lands it (a cycle whose copies add or take steps: its listed landing
  * set). A rejected copy brings these into a place's trie and nothing else: what it lands stays landed, while what it
  * held is gone. A place met again while its own is being built lands its root (a cycle of landings).
@@ -162,7 +162,7 @@ function build(admission: Admission, kind: "touch" | "landing", place: PlaceId):
           part.kind === "read"
             ? { kind: "touch" as const, place: keyPlace(part.source) }
             : part.kind === "copy"
-              ? { kind: part.live ? ("touch" as const) : ("landing" as const), place: part.from }
+              ? { kind: part.kept ? ("touch" as const) : ("landing" as const), place: part.from }
               : part.kind === "landing"
                 ? { kind: "landing" as const, place: part.place }
                 : null;
@@ -191,8 +191,8 @@ function touchTask(admission: Admission, place: PlaceId): TouchTask {
   const work = admission.pass.program.work;
   const whole = wholes.get(place);
   const feeder = fed.get(place);
-  // (a cycle of whole copies has one trie, its members' all; only the members its live copies join)
-  const group = whole !== undefined || feeder !== undefined ? liveGroup(admission, place) : null;
+  // (a cycle of whole copies has one trie, its members' all; only the members its kept copies join)
+  const group = whole !== undefined || feeder !== undefined ? keptGroup(admission, place) : null;
   const members = group?.members ?? [place];
   const parts: TouchPart[] = [];
   const lander = (at: PlaceId, path: readonly string[]): void => {
@@ -200,8 +200,8 @@ function touchTask(admission: Admission, place: PlaceId): TouchTask {
   };
   // (a store rejected by the previous pass is dead in this one, as the value side has it: a copy it makes brings its
   // landings alone)
-  const copy = (each: InheritedCopy, live = liveCopy(admission, each)): void => {
-    parts.push({ kind: "copy", from: each.from, strip: each.strip, at: each.path, live });
+  const copy = (each: InheritedCopy, kept = keptCopy(admission, each)): void => {
+    parts.push({ kind: "copy", from: each.from, strip: each.strip, at: each.path, kept });
   };
   if (cycleOf.has(place) && !fed.has(place) && whole === undefined) {
     // a cycle whose copies add or take steps: its landed set, and anything beside it
@@ -217,7 +217,7 @@ function touchTask(admission: Admission, place: PlaceId): TouchTask {
   const first = members[0]!;
   if (group?.split === true) {
     // (a cycle split by a rejected copy lands as a whole, its landing view historical, so its landings stand bare;
-    // its contents are only what this group holds and what live copies bring into it)
+    // its contents are only what this group holds and what kept copies bring into it)
     if (whole !== undefined) parts.push({ kind: "landing", place });
     for (const member of members)
       for (const text of seeds.get(member)?.keys() ?? [])
@@ -233,7 +233,7 @@ function touchTask(admission: Admission, place: PlaceId): TouchTask {
           continue;
         }
         // (a copy within the group is the group itself; a rejected one lands only what the cycle lands)
-        if (group.has.has(each.from) || !liveCopy(admission, each)) continue;
+        if (group.has.has(each.from) || !keptCopy(admission, each)) continue;
         copy(each, true);
       }
   } else {
@@ -241,26 +241,26 @@ function touchTask(admission: Admission, place: PlaceId): TouchTask {
       lander(first, keptSplit(admission.work, text));
     if (whole !== undefined) {
       lander(first, []);
-      // (each copy from outside once, live where any member's copy of it is: the live copies join every member, so a
-      // live one brings its contents to all)
-      const outside = new Map<string, { each: InheritedCopy; live: boolean }>();
+      // (each copy from outside once, kept where any member's copy of it is: the kept copies join every member, so a
+      // kept one brings its contents to all)
+      const outside = new Map<string, { each: InheritedCopy; kept: boolean }>();
       for (const member of members)
         for (const each of into.get(member) ?? []) {
           work.charge("indexSteps");
           if (cycleOf.get(each.from) === cycleOf.get(place)) continue;
           const id = keptParts(admission.work, each.path, each.from, each.strip);
-          const live = liveCopy(admission, each);
+          const kept = keptCopy(admission, each);
           const known = outside.get(id);
-          if (known === undefined || (live && !known.live)) outside.set(id, { each, live });
+          if (known === undefined || (kept && !known.kept)) outside.set(id, { each, kept });
         }
-      for (const { each, live } of outside.values()) copy(each, live);
+      for (const { each, kept } of outside.values()) copy(each, kept);
     } else if (feeder === undefined) for (const each of copiesOf(admission, place)) copy(each);
   }
-  // (a fed cycle's made-up copy of its feeder is live where a live copy of the feeder lands in the group, as the
+  // (a fed cycle's made-up copy of its feeder is kept where a kept copy of the feeder lands in the group, as the
   // value side has it)
-  if (feeder !== undefined) copy({ place, path: [], from: feeder, strip: [] }, group!.fedLive);
+  if (feeder !== undefined) copy({ place, path: [], from: feeder, strip: [] }, group!.fedKept);
   for (const member of members) {
-    const own = liveOwn(admission, member);
+    const own = keptOwn(admission, member);
     for (const path of own?.points ?? [])
       parts.push({
         kind: "leaf",
@@ -302,7 +302,7 @@ function landingTask(admission: Admission, place: PlaceId): TouchTask {
       lander(first, keptSplit(admission.work, text));
     if (whole !== undefined) lander(first, []);
     for (const each of copiesOf(admission, place))
-      parts.push({ kind: "copy", from: each.from, strip: each.strip, at: each.path, live: false });
+      parts.push({ kind: "copy", from: each.from, strip: each.strip, at: each.path, kept: false });
   }
   return { kind: "landing", place, members, parts, next: 0 };
 }
@@ -321,7 +321,7 @@ function finish(admission: Admission, task: TouchTask): void {
         ];
       case "copy":
         return [
-          part.live
+          part.kept
             ? touchCopy(admission, part.from, part.strip, part.at)
             : touchLanding(admission, part.from, part.strip, part.at),
         ];
@@ -356,36 +356,36 @@ function finish(admission: Admission, task: TouchTask): void {
     touches.paths(merged.found, [], found);
     node = touches.derived(merged.node!, node, rest);
   }
-  // (nothing known of it, a parameter or a call's result: anything; but a place whose every store is dead holds
+  // (nothing known of it, a parameter or a call's result: anything; but a place whose every store is rejected holds
   // nothing in this pass, as the value side drops them)
-  if (node === null && !task.members.every((member) => admission.deadOnly.has(member)))
+  if (node === null && !task.members.every((member) => admission.rejectedOnly.has(member)))
     node = touches.leaf([], [], [touchRef(admission, task.place, [], false)]);
   touches.share(node);
-  // (a live group of two or more members of a whole-copy ring shares this trie: `Touches.ring`)
+  // (a kept group of two or more members of a whole-copy ring shares this trie: `Touches.ring`)
   if (task.members.length > 1) touches.ring(node);
   const out = { node, found };
   for (const member of task.members) touchPlaces.set(member, out);
 }
 
-/** Whether a live store makes a copy (a made-up one, with no store, is decided by its maker). */
-function liveCopy(admission: Admission, copy: InheritedCopy): boolean {
+/** Whether a kept store makes a copy (a made-up one, with no store, is decided by its maker). */
+function keptCopy(admission: Admission, copy: InheritedCopy): boolean {
   return (
     copy.store === undefined ||
-    admission.liveCopies.has(
+    admission.keptCopies.has(
       keptParts(admission.work, copy.place, copy.path, copy.from, copy.strip),
     )
   );
 }
 
 /**
- * The members of a place's cycle of whole copies that hold each other through copies live stores make (strongly
- * connected by them), and whether a live copy from outside lands in one of them. The whole
+ * The members of a place's cycle of whole copies that hold each other through copies kept stores make (strongly
+ * connected by them), and whether a kept copy from outside lands in one of them. The whole
  * cycle where they all are, as before any rejection; once per cycle. Its members' contents are equal only there, so
  * only there do they share a trie; its landings stay the cycle's (historical, `landed`).
  */
-function liveGroup(admission: Admission, place: PlaceId): LiveGroup {
-  const { liveGroups } = touchMemosOf(admission);
-  const known = liveGroups.get(place);
+function keptGroup(admission: Admission, place: PlaceId): KeptGroup {
+  const { keptGroups } = touchMemosOf(admission);
+  const known = keptGroups.get(place);
   if (known !== undefined) return known;
   const { into, cycleOf } = inheritance(admission);
   const work = admission.pass.program.work;
@@ -393,17 +393,17 @@ function liveGroup(admission: Admission, place: PlaceId): LiveGroup {
   const members = membersOf(admission, place);
   const index = new Map<PlaceId, number>();
   for (const [at, member] of members.entries()) index.set(member, at);
-  // (the live copies within the cycle, from source to receiver, and the members a live copy from outside lands in)
+  // (the kept copies within the cycle, from source to receiver, and the members a kept copy from outside lands in)
   const next: number[][] = members.map(() => []);
   const feeds = members.map(() => false);
   for (const [at, member] of members.entries())
     for (const copy of into.get(member) ?? []) {
       work.charge("indexSteps");
-      const live = liveCopy(admission, copy);
-      if (cycleOf.get(copy.from) !== cycle) feeds[at] ||= live;
-      else if (live) next[index.get(copy.from)!]!.push(at);
+      const kept = keptCopy(admission, copy);
+      if (cycleOf.get(copy.from) !== cycle) feeds[at] ||= kept;
+      else if (kept) next[index.get(copy.from)!]!.push(at);
     }
-  // (strongly connected components, iteratively: Tarjan's, each member and live copy once)
+  // (strongly connected components, iteratively: Tarjan's, each member and kept copy once)
   const order = members.map(() => -1);
   const low = members.map(() => 0);
   const onStack = members.map(() => false);
@@ -450,15 +450,15 @@ function liveGroup(admission: Admission, place: PlaceId): LiveGroup {
   const split = groups.length > 1;
   for (const group of groups) {
     const list = group.map((at) => members[at]!);
-    const found: LiveGroup = {
+    const found: KeptGroup = {
       members: list,
       has: new Set(list),
       split,
-      fedLive: group.some((at) => feeds[at]),
+      fedKept: group.some((at) => feeds[at]),
     };
-    for (const member of list) liveGroups.set(member, found);
+    for (const member of list) keptGroups.set(member, found);
   }
-  return liveGroups.get(place)!;
+  return keptGroups.get(place)!;
 }
 
 /** A rejected copy's contribution where it lands: its source's landings at its strip, landed at the copy's path. */

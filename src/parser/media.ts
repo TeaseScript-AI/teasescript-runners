@@ -19,6 +19,7 @@ import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { findBlock, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { requireExactDuration } from "./units.js";
 import { parseTaggedQuery } from "./tag-queries.js";
@@ -159,6 +160,7 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
   parser.recordCommand(command, file.span.end.offset, true);
   const handlers = yield* parseChild(parseMediaHandlers(parser));
   if (handlers === false) return null;
+  parser.noteOptionWithEquals(MEDIA_ARGUMENTS, EQUALS_FOR_COLON[`${media}Command`]);
   return {
     media,
     form: "short",
@@ -188,10 +190,12 @@ function* parseNamedMedia(
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightParenthesis) && !parser.check(TokenKind.EndOfFile)) {
     if (!isWord(parser.peek()) || parser.peek(1).kind !== TokenKind.Colon) {
-      const value = yield* parseChild(parser.parseRequiredExpressionTask());
+      const equals = parser.atNameWithEquals() ? EQUALS_FOR_COLON[media] : undefined;
+      const value = yield* parseChild(parser.parseRequiredExpressionTask(equals));
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
-        `The parenthesized ${command.lexeme} form uses named arguments, such as '${command.lexeme}(file: "${media === "audio" ? "sounds/bell.mp3" : "videos/intro.mp4"}")'.`,
+        (value === null ? undefined : equals) ??
+          `The parenthesized ${command.lexeme} form uses named arguments, such as '${command.lexeme}(file: "${media === "audio" ? "sounds/bell.mp3" : "videos/intro.mp4"}")'.`,
         value?.span ?? parser.peek().span,
       );
       valid = false;

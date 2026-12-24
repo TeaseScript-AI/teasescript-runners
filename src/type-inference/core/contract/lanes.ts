@@ -147,7 +147,7 @@ function chargedSince(
 }
 
 /**
- * The binding's wrapper at `step` (`wrapperHop`), or `null`, from the facts of the program and the pass's live stores
+ * The binding's wrapper at `step` (`wrapperHop`), or `null`, from the facts of the program and the pass's kept stores
  * alone, never its stops or the occurrence that asks: so one answer per binding and step for the pass, found once (its
  * memo key's text charged first) by whichever asker comes first.
  */
@@ -225,7 +225,7 @@ function shapeOf(contract: Contract, binding: PlaceId, step: string): WrapperHop
     d.value === undefined ||
     d.orig !== undefined ||
     d.loop !== undefined ||
-    !lists.live(d) ||
+    !lists.kept(d) ||
     !program.live(d.node) ||
     program.inBlockCode(d.node) ||
     !program.hasOf.has(d.value) ||
