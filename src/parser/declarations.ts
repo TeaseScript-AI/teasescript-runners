@@ -122,7 +122,7 @@ function parseDeclarationParts(
     parser.synchronizeStatement();
     return null;
   }
-  const name = parser.declarationName("other");
+  const name = parser.declarationName("variable");
   let typeAnnotation: TypeAnnotation | null = null;
   if (parser.match(TokenKind.Colon)) {
     typeAnnotation = parseTypeAnnotation(parser);
@@ -158,7 +158,7 @@ export function* parseFunctionDeclaration(
     parser.synchronizeStatement();
     return null;
   }
-  const name = parser.declarationName("other");
+  const name = parser.declarationName("function");
   const parameters: FunctionParameter[] = [];
   if (parser.match(TokenKind.LeftParenthesis)) {
     parser.skipNewlines();
@@ -225,7 +225,7 @@ function parseFunctionParameter(parser: Parser): FunctionParameter | null {
     parser.synchronizeParameter();
     return null;
   }
-  const name = parser.declarationName("other");
+  const name = parser.declarationName("variable");
   let typeAnnotation: TypeAnnotation | null = null;
   let end = name.span;
   if (parser.match(TokenKind.Colon)) {
