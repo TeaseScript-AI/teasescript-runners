@@ -240,7 +240,7 @@ export function* parseShowButtonParts(
     const after = afterButtonCall(parser, statement);
     // An error inside the parentheses is enough for one button.
     if (after !== null)
-      parser.noteAtStatementEnd(parser.diagnostics.length === mark.diagnostics ? after : null);
+      parser.noteAtEnd(parser.diagnostics.length === mark.diagnostics ? after : null);
     return bounded === null
       ? null
       : { commandSpan: copySpan(command.span), asSpan, speaker, ...bounded };

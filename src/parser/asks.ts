@@ -15,8 +15,20 @@ import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { staticText } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
-import { mayGiveGlobalStart, mayNameEnclosingPart, ownsNamesAfter } from "./ask-surroundings.js";
+import {
+  mayGiveGlobalStart,
+  mayNameEnclosingPart,
+  mayTakeDefault,
+  ownsNamesAfter,
+} from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import {
+  askEquals,
+  askEqualsOrCompared,
+  askOtherEquals,
+  CHOICE_OTHER_VALUE,
+  CHOICE_VALUE_FIRST,
+} from "./name-and-value.js";
 import { numberLiteral } from "./literals.js";
 import {
   copySpan,
@@ -92,7 +104,7 @@ export function* parseInteractionExpression(
   }
   if (parser.check(TokenKind.LeftParenthesis) && interactionKind !== "choice")
     return yield* parseChild(
-      parseBoundedAsk(parser, command, interactionKind, asSpan, speaker, presentation),
+      parseBoundedAsk(parser, commandIndex, interactionKind, asSpan, speaker, presentation),
     );
   if (parser.check(TokenKind.LeftParenthesis)) {
     parser.reportSpan(
@@ -181,7 +193,7 @@ export function* parseInteractionExpression(
       for (let skipped = 0; skipped < offset; skipped += 1) parser.advance();
       const name = renamedAskOption(
         parser,
-        command,
+        commandIndex,
         interactionKind,
         parser.identifier(parser.advance()),
       );
@@ -221,6 +233,7 @@ export function* parseInteractionExpression(
       );
       parser.synchronizeStatement();
     }
+    noteOptionWithEquals(parser, command, interactionKind, question);
     return askExpression(
       parser,
       command,
@@ -318,17 +331,6 @@ export function* parseInteractionExpression(
     let separatorSpan: SourceSpan | null = null;
     // As for a prefill, inside delimiters a comma on the next line continues the options.
     const commaOffset = parser.offsetAfterComma();
-    const afterNext = parser.peek(1).kind;
-    const quotedValue =
-      optionValue === null &&
-      expression.kind === "stringLiteral" &&
-      parser.check(TokenKind.Colon) &&
-      // (in a block's head, a `:` at the end of the line has no text after it to be the button's)
-      !(
-        parser.blockEndsCompactInteraction &&
-        (afterNext === TokenKind.Newline || afterNext === TokenKind.EndOfFile)
-      ) &&
-      !(options.length > 0 && mayNameEnclosingPart(parser, commandIndex));
     if (commaOffset !== null) {
       while (parser.check(TokenKind.Newline)) parser.advance();
       parser.advance();
@@ -359,9 +361,7 @@ export function* parseInteractionExpression(
         } else {
           parser.reportSpan(
             parserDiagnosticCode.expectedChoiceSeparator,
-            quotedValue
-              ? quotedChoiceValueMessage(parser, expression)
-              : "Expected ',' or the end of the statement after a choice option.",
+            choiceSeparatorMessage(parser, options, commandIndex),
             parser.peek().span,
           );
         }
@@ -408,12 +408,13 @@ export function* parseInteractionExpression(
  */
 function* parseBoundedAsk(
   parser: Parser,
-  command: Token,
+  commandIndex: number,
   interactionKind: Exclude<InteractionExpression["interactionKind"], "choice">,
   asSpan: SourceSpan | null,
   speaker: Identifier | null,
   presentation: ObjectLiteral | null,
 ): ParseTask<InteractionExpression | null> {
+  const command = parser.tokens[commandIndex]!;
   const written = yield* parseChild(
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
@@ -424,7 +425,7 @@ function* parseBoundedAsk(
         argument.kind === "namedArgument"
           ? Object.freeze({
               ...argument,
-              name: renamedAskOption(parser, command, interactionKind, argument.name),
+              name: renamedAskOption(parser, commandIndex, interactionKind, argument.name),
             })
           : argument,
       ),
@@ -531,10 +532,41 @@ function isRefusedChoiceValue(parser: Parser): boolean {
   );
 }
 
+/**
+ * What to say where no `,` follows the last of the `options` of an `askChoice`. After the first option a name may belong
+ * to what surrounds the ask.
+ */
+function choiceSeparatorMessage(
+  parser: Parser,
+  options: readonly InteractionChoiceOption[],
+  command: number,
+): string {
+  const { value, expression } = options.at(-1)!;
+  const afterNext = parser.peek(1).kind;
+  if (
+    value !== null ||
+    !parser.check(TokenKind.Colon) ||
+    // (in a block's head, a `:` at the end of the line has no text after it to be the button's)
+    (parser.blockEndsCompactInteraction &&
+      (afterNext === TokenKind.Newline || afterNext === TokenKind.EndOfFile)) ||
+    (options.length > 1 && mayNameEnclosingPart(parser, command))
+  )
+    return "Expected ',' or the end of the statement after a choice option.";
+  // Before a `:` the option read as a button's text may be its value.
+  return expression.kind === "stringLiteral"
+    ? quotedChoiceValueMessage(parser, expression)
+    : CHOICE_OTHER_VALUE;
+}
+
 /** The error for a button's value in quotes: the name without them, or a button object where the text is no name. */
 function quotedChoiceValueMessage(parser: Parser, value: Expression): string {
   const text = staticText(value);
-  if (text !== undefined && isChoiceValueName(text))
+  const named = text !== undefined && isChoiceValueName(text);
+  // Before a number, the text in quotes may be the button's, as in `askChoice "Slow": 1`. Before a variable it may be,
+  // too, but that one in front of the `:` would give its name.
+  if (parser.peek(parser.peek(1).kind === TokenKind.Minus ? 2 : 1).kind === TokenKind.NumberLiteral)
+    return `${CHOICE_VALUE_FIRST} If the text in quotes is the value, ${named ? `write '${text}:' without the quotes.` : "it stands after 'value:' in an object, with the button's text after 'text:'."}`;
+  if (named)
     return `A button's value stands before ':' without quotes. Write '${text}:' instead of '"${text}":'.`;
   const advice = buttonObjectAdvice(parser, 1, text);
   return `Text in quotes cannot be a button's value before ':'. ${advice[0]!.toUpperCase()}${advice.slice(1)}`;
@@ -575,20 +607,26 @@ function isInteractionChoiceTerminator(parser: Parser): boolean {
   );
 }
 
+/** A `default:` goes to the nearest part before it that takes one (V30 §25), so what stands in between is closed too. */
+const DEFAULT_AROUND_ASK = `If the default is for what stands around the question, such as a conversion, a 'load' or a 'global', write it after the question's own parentheses, as in 'toInteger(askText("Age?"), default: 18)'. A 'load' or another question in between needs parentheses of its own too.`;
 /**
  * `name`, or for the earlier name of the ask's prefill, such as `default:`, the error that names the fix and `prefill`
- * at its place, so that the ask is checked as the author meant it.
+ * at its place, so that the ask is checked as the author meant it. A `default:` may be meant for what stands around the
+ * ask whose command is the token at `command`, and then `prefill:` would lose it.
  */
 function renamedAskOption(
   parser: Parser,
-  command: Token,
+  command: number,
   interactionKind: InteractionExpression["interactionKind"],
   name: Identifier,
 ): Identifier {
   if (name.name !== removedPrefillName(interactionKind)) return name;
+  const message = `${parser.tokens[command]!.lexeme} has no '${name.name}:'. Use 'prefill:'.`;
   parser.reportSpan(
     parserDiagnosticCode.unsupportedInteractionForm,
-    `${command.lexeme} has no '${name.name}:'. Use 'prefill:'.`,
+    name.name === "default" && mayTakeDefault(parser, command)
+      ? `${message} ${DEFAULT_AROUND_ASK}`
+      : message,
     name.span,
   );
   return Object.freeze({ ...name, name: "prefill" });
@@ -599,6 +637,30 @@ function askOptionAt(parser: Parser, offset: number, names: readonly string[]): 
   if (token.kind !== TokenKind.Identifier || parser.peek(offset + 1).kind !== TokenKind.Colon)
     return null;
   return names.includes(token.lexeme) ? token.lexeme : null;
+}
+
+/** Keeps what to say about a `=` after the name of an option, or after another word, where the compact ask ends. */
+function noteOptionWithEquals(
+  parser: Parser,
+  command: Token,
+  interactionKind: InteractionExpression["interactionKind"],
+  question: Expression | null,
+): void {
+  const names = askOptionNames(interactionKind);
+  if (parser.isNameWithEquals(question) && names.includes(question.name)) {
+    parser.noteAtEnd(askEqualsOrCompared(interactionKind));
+    return;
+  }
+  // On the next line the name may be a variable that gets a value, so that only the comma is wrong.
+  if (!parser.insideDelimiters && parser.peek(1).kind === TokenKind.Newline) return;
+  parser.noteOptionWithEquals(
+    names,
+    askEquals(interactionKind),
+    // A `default` may belong to the `load`, the `global` or the call around the ask.
+    parser.peek(1).lexeme === "default"
+      ? undefined
+      : askOtherEquals(command.lexeme, interactionKind),
+  );
 }
 
 /**

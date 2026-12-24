@@ -161,6 +161,8 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
   const handlers = yield* parseChild(parseMediaHandlers(parser));
   if (handlers === false) return null;
   parser.noteOptionWithEquals(MEDIA_ARGUMENTS, EQUALS_FOR_COLON[`${media}Command`]);
+  if (parser.isNameWithEquals(file) && MEDIA_ARGUMENTS.some((name) => name === file.name))
+    parser.noteAtEnd(EQUALS_FOR_COLON[`${media}Command`]);
   return {
     media,
     form: "short",
