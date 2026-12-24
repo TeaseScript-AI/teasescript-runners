@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { INPUTS_LIST } from "../../tests/families/baseline-key.mjs";
 import { runnerId } from "../../tests/families/base-record.mjs";
-import { readingRecord } from "./base-records.mjs";
-import { baselineNameOf, quoted } from "./common.mjs";
+import { baselineNameOf } from "./common.mjs";
 import {
   ROOT,
   dryJobs,
@@ -156,21 +155,8 @@ test("submit and evidence give each set and packages shard the newest fitting re
     const evidence = run("evidence", "--campaign", "e", ...asked);
     assert.deepEqual(chosen(evidence.lines), [own, newest, ["packages-0of4", jobId("c", 0)]]);
     assert.match(evidence.stderr, /^the base's packages: 1 of 4 shards read an earlier run/mu);
-    // (its manifest keeps each job's script without the record, which the report allows for beside it, #7821)
-    const kept = (campaign) =>
-      JSON.parse(readFileSync(join(home, "work", "replay-evidence", `${campaign}.json`), "utf8"));
-    const { jobs, twoTrees } = kept("e");
-    assert.equal(twoTrees, undefined);
-    assert.match(jobs[0].script, /tests\/families\/plan\.mjs" .* --set 16 /u);
-    for (const [at, line] of evidence.lines.entries()) {
-      const { name, script } = jobs.slice(-evidence.lines.length)[at];
-      const read = line.includes("--base-record");
-      assert.ok(!script.includes("--base-record"), name);
-      assert.ok(line.endsWith(` ${quoted(read ? readingRecord(script) : script)}`), name);
-    }
     const apart = run("evidence", "--campaign", "f", ...asked, "--two-trees");
     assert.deepEqual([chosen(apart.lines), apart.stderr], [[], ""]);
-    assert.equal(kept("f").twoTrees, true);
 
     // (removed between the look and the submit: that shard alone runs both trees, and no shard is queued twice)
     writeFileSync(join(home, "removed"), jobId("b", 1));

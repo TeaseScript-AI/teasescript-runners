@@ -173,8 +173,8 @@ export interface DebugPhotoUse {
 const DEBUG_EXPORT_FORMAT = "teasescript-debug-export";
 // 2: adds the `applyExternalStorageEdit` call. 3: adds the `updateInteraction` call. 4: adds a call's chosen random
 // outcomes and paused draw, and the `resumeRandomDraw` call. 5: adds the `setDebugMode` call. 6: adds how the player
-// gave an answer. 7: a `recordContinueCapture` call's argument may be `{ sleptMs }`.
-export const DEBUG_EXPORT_VERSION = 7;
+// gave an answer.
+export const DEBUG_EXPORT_VERSION = 6;
 /** The most JSON a reader decompresses or parses; a diagnostic-tool limit, not a TeaseScript one. */
 export const DEBUG_EXPORT_MAX_JSON_BYTES = 64 * 1024 * 1024;
 

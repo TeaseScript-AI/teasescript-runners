@@ -933,9 +933,6 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
         cwd: work,
         ...options,
       });
-    const onBranch = (name) =>
-      execFileSync("git", ["branch", "-M", name], { cwd: work, env: gitEnv });
-    onBranch("tools/a");
     hold("O4");
     // (not holding the turn: it checks HEAD, queues for the turn and goes on holding it)
     const notHeld = await push(9, "--force-with-lease");
@@ -968,11 +965,9 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
       /#9 unchanged: its head or base moved after the quick check \([0-9a-f]{40} against none, now [0-9a-f]{40} against f{40}; base main, now next\)/u,
     );
     hold("O4");
-    onBranch("tools/b");
     const draft = await push(10);
     hold("O2");
     const gone = await push(11);
-    onBranch("tools/a");
     const ready = await push(9, "--force-with-lease");
     assert.deepEqual(
       [notHeld, draft, gone, ready].map(({ status }) => status),
@@ -991,104 +986,13 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
   }
 });
 
-test("push refuses a HEAD on another branch than the pull request's, or a detached one that lacks its head or holds another open pull request's, naming both and the option that means it", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
-  try {
-    const { env } = fakeTurn(folder);
-    const gitEnv = gitIsolated(process.env);
-    const work = join(folder, "work");
-    execFileSync("git", ["init", "-q", "-b", "main", work], { env: gitEnv });
-    const git = (...args) =>
-      execFileSync("git", args, { cwd: work, env: gitEnv, encoding: "utf8" }).trim();
-    const commit = (message) => (
-      git("commit", "-q", "--allow-empty", "-m", message),
-      git("rev-parse", "HEAD")
-    );
-    // (feat/b is stacked on feat/a: its head goes onto feat/a without force)
-    const main = commit("main");
-    git("switch", "-q", "-c", "feat/a");
-    const a = commit("a");
-    git("switch", "-q", "-c", "feat/b");
-    const b = commit("b");
-    const own = join(folder, "own");
-    git("worktree", "add", "-q", own, "feat/a");
-    const pushes = join(folder, "pushes");
-    const forgeGit = join(folder, "forge-git");
-    writeFileSync(forgeGit, `#!/bin/sh\nfor each; do :; done\necho "$each" >> '${pushes}'\n`);
-    chmodSync(forgeGit, 0o755);
-    const forge = fakeForge({
-      pulls: [
-        { number: 9, title: "WIP: Say a", head: { ref: "feat/a", sha: a } },
-        { number: 10, title: "WIP: Say b", head: { ref: "feat/b", sha: b } },
-      ],
-    });
-    const pushIn = async (variables, cwd, ...rest) => {
-      writeFileSync(pushes, "");
-      const { status, stderr } = await pullRequest(["push", "#9", "--by", "O2", ...rest], {
-        forge,
-        env: { ...env, FORGE_GIT: forgeGit, ...variables },
-        cwd,
-      });
-      return [status, stderr, readFileSync(pushes, "utf8")];
-    };
-    const push = (...args) => pushIn({}, ...args);
-    const refused = (why, given = "") => [
-      2,
-      `#9 unchanged: ${why}. Push from feat/a's checkout (${own}); where this HEAD is meant for #9:\n` +
-        `  node tools/issues/pull-request.mjs push '#9' --by O2${given} --other-branch\n`,
-      "",
-    ];
-    const pushed = (sha) => [0, "", `${sha}:refs/heads/feat/a\n`];
-    assert.deepEqual(await push(work), refused("HEAD is on branch feat/b, not on feat/a"));
-    assert.deepEqual(await push(work, "--other-branch"), pushed(b));
-    // (another branch at feat/a's own head: the push changes nothing)
-    git("switch", "-q", "-c", "same", a);
-    assert.deepEqual(await push(work), pushed(a));
-    git("switch", "-q", "feat/b");
-    // (detached: the stacked change with a commit more, a repair on feat/a's head, and feat/a rebased)
-    git("switch", "-q", "--detach");
-    const more = commit("more");
-    const detached = `HEAD ${more.slice(0, 10)} is detached and`;
-    assert.deepEqual(await push(work), refused(`${detached} holds the head of #10, feat/b`));
-    git("switch", "-q", "--detach", a);
-    const repair = commit("repair");
-    assert.deepEqual(await push(work), pushed(repair));
-    git("switch", "-q", "--detach", main);
-    const rebased = commit("a, rebased");
-    assert.deepEqual(
-      await push(work, "--force-with-lease"),
-      refused(
-        `HEAD ${rebased.slice(0, 10)} is detached and does not hold feat/a's head ${a.slice(0, 10)}`,
-        " --force-with-lease",
-      ),
-    );
-    assert.deepEqual(await push(work, "--force-with-lease", "--other-branch"), pushed(rebased));
-    // (its own branch, whatever its history)
-    execFileSync("git", ["reset", "-q", "--hard", rebased], { cwd: own, env: gitEnv });
-    assert.deepEqual(await push(own, "--force-with-lease"), pushed(rebased));
-    // (a shared checkout that another agent takes to feat/b's head once its branch is read)
-    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
-    const bin = join(folder, "bin");
-    mkdirSync(bin);
-    writeFileSync(
-      join(bin, "git"),
-      `#!/bin/sh\n'${real}' "$@"; s=$?\n[ "$1" != symbolic-ref ] || '${real}' switch -q --detach ${b}\nexit $s\n`,
-    );
-    chmodSync(join(bin, "git"), 0o755);
-    const switching = { PATH: `${bin}:${process.env.PATH}` };
-    assert.deepEqual(await pushIn(switching, own, "--force-with-lease"), pushed(rebased));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 test("a push beside the caller's own running wait says which check it stands behind, goes up only once that wait has released the turn, and then waits for its own check; a head that fails the quick check leaves that wait its turn (#7713)", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {
     const { env, hold, waits, calls } = fakeTurn(folder);
     const gitEnv = gitIsolated(process.env);
     const work = join(folder, "work");
-    execFileSync("git", ["init", "-q", "-b", "tools/a", work], { env: gitEnv });
+    execFileSync("git", ["init", "-q", work], { env: gitEnv });
     execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "x"], { cwd: work, env: gitEnv });
     const next = execFileSync("git", ["rev-parse", "HEAD"], { cwd: work, encoding: "utf8" }).trim();
     const pushes = join(folder, "pushes");

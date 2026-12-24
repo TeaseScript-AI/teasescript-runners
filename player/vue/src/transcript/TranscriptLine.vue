@@ -4,7 +4,6 @@ import { h, inject } from "vue";
 import type { PlayerMarkupPiece } from "../../../presentation/message-markup.js";
 import { readabilityFor } from "./messageContrast";
 import { enhancedTranscriptContrast } from "./transcriptContrast";
-import TranscriptLink from "./TranscriptLink.vue";
 
 const props = defineProps<{
   pieces: readonly PlayerMarkupPiece[];
@@ -44,26 +43,24 @@ function authoredTreatment(piece: PlayerMarkupPiece) {
 function renderLine() {
   return props.pieces.map((piece) => {
     const treatment = authoredTreatment(piece);
-    const attributes = {
-      class: treatment?.cover == null ? piece.classes : [...piece.classes, "markup-scrim"],
-      style:
-        treatment === null
-          ? piece.style
-          : {
-              ...piece.style,
-              ...(treatment.ink === null ? {} : { color: treatment.ink }),
-              ...(treatment.cover === null ? {} : { backgroundColor: treatment.cover }),
-            },
-    };
-    return piece.href === null
-      ? h("span", attributes, piece.text)
-      : h(TranscriptLink, {
-          ...attributes,
-          href: piece.href,
-          target: "_blank",
-          rel: "noopener noreferrer",
-          piece,
-        });
+    return h(
+      piece.href === null ? "span" : "a",
+      {
+        class: treatment?.cover == null ? piece.classes : [...piece.classes, "markup-scrim"],
+        style:
+          treatment === null
+            ? piece.style
+            : {
+                ...piece.style,
+                ...(treatment.ink === null ? {} : { color: treatment.ink }),
+                ...(treatment.cover === null ? {} : { backgroundColor: treatment.cover }),
+              },
+        ...(piece.href === null
+          ? {}
+          : { href: piece.href, target: "_blank", rel: "noopener noreferrer" }),
+      },
+      piece.text,
+    );
   });
 }
 </script>

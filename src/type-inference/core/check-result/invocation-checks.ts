@@ -6,7 +6,11 @@ import type { WorkLedger } from "../budget.js";
 /** What one regional request gave, in its own positions (the driver's `RegionalOutput`). */
 export interface RegionOutput {
   readonly checked: TypeCheckResult;
-  readonly refusals: readonly { readonly start: number; readonly end: number }[];
+  readonly refusals: readonly {
+    readonly what: string;
+    readonly start: number;
+    readonly end: number;
+  }[];
 }
 
 /**
@@ -175,10 +179,10 @@ export function publishInvocations(
     let outside = false;
     const said = fn.outputs.map((output) => {
       const keys = new Map<string, readonly [number, number]>();
-      // (without its words, whose length would be work: where they alone differ, too, no answer is lifted)
       const note = (said: string, from: number, to: number): void => {
-        work.charge("regionSteps");
-        if (from < copied) keys.set(`${said}|${from}|${to}`, [from, to]);
+        const key = `${said}|${from}|${to}`;
+        work.charge("regionSteps", key.length);
+        if (from < copied) keys.set(key, [from, to]);
       };
       // (a warning past the published parts, in a stub, an outer `let` or the generated call, is not the answer's to
       // give: the base's stands there)
@@ -189,14 +193,14 @@ export function publishInvocations(
         )
           outside = true;
         note(
-          `${diagnostic.code}|${diagnostic.severity}`,
+          `${diagnostic.code}|${diagnostic.severity}|${diagnostic.message}`,
           diagnostic.span.start.offset,
           diagnostic.span.end.offset,
         );
       }
       for (const refusal of output.refusals) {
         if (refusal.start >= copied) outside = true;
-        note("refusal", refusal.start, refusal.end);
+        note(`refusal|${refusal.what}`, refusal.start, refusal.end);
       }
       return keys;
     });

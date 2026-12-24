@@ -36,15 +36,6 @@ export interface AnalysisInput {
   readonly work: WorkLedger;
   /** Whether to check parts of whole outside values and how to report one to the route (#6463). */
   readonly outsideParts: { readonly owed: boolean; readonly made: (store?: FlowNode) => void };
-  /**
-   * Whether a field a default gives as `null` or leaves out is a value not known yet where the base types it `null`
-   * (`typedDefault`), how to report one to the route, and whether one was reported (#8305).
-   */
-  readonly nullParts: {
-    readonly open: boolean;
-    readonly met: () => void;
-    readonly wasMet: () => boolean;
-  };
   readonly scope: ItemScope;
   /** The view of the request the pass reads: each call of an identity function read as its argument (#2493). */
   readonly identity: IdentityView;
@@ -63,8 +54,7 @@ export interface AnalysisInput {
   readonly hasOf: ReadonlyMap<PlaceId, readonly HasConstraint[]>;
   readonly opOf: ReadonlyMap<PlaceId, ValueConstraint>;
   readonly speakerPlaces: ReadonlySet<PlaceId>;
-  readonly reachedFields: ReadonlyMap<string, readonly PlaceId[]>;
-  readonly speakerValues: boolean;
+  readonly fieldStores: ReadonlyMap<string, PlaceId>;
   /** Each `add`'s and `addAll`'s store into its receiver's element, in the collector's order. */
   readonly addStores: readonly Extract<Constraint, { readonly kind: "store" }>[];
   readonly cellOwner: ReadonlyMap<PlaceId, CellOwner>;
@@ -105,7 +95,6 @@ export interface AnalysisInput {
   writer(kind: string, site: SourceSite): Writer;
   reached(node: FlowNode): boolean;
   live(node: FlowNode): boolean;
-  liveWay(before: FlowNode, node: FlowNode): boolean;
   position(node: FlowNode): number;
   positionEnd(node: FlowNode): number;
   handlerOf(node: FlowNode): HandlerRegion | null;

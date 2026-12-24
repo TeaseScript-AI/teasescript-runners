@@ -86,8 +86,9 @@ A session has one camera view (`RuntimeSnapshot.cameraView`), shown or hidden, w
 | --- | --- | --- | --- |
 | Store `placement` | The view moves to that placement; no event. | `TSW010`; the view stays hidden, its placement unchanged. | `writeCameraProperty` |
 
-Before the state, `checkedHandleProperty`: a name it cannot assign, and every value but `"window"` and `"stage"`, of
-another type too, `TSV059`. A camera view has no methods: a call fails `TSR016` (`handleMethodName`).
+Before the state, `checkedHandleProperty`: a name it cannot assign `TSV059`, a value that is not text `TSV041` (naming
+the receiver as for media), a placement other than `"window"` and `"stage"` `TSV059`. A camera view has no methods: a
+call fails `TSR016` (`handleMethodName`).
 
 ### Messages
 

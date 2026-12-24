@@ -2,11 +2,9 @@
 
 The sentence parts of the core's diagnostics, which `../messages.ts` (`coreMessage`) puts
 together: a warning's first sentence and fix (`warnings.ts`), an error's sentence and fix
-(`errors.ts`), a number beside a duration, its test and its fix (`duration-numbers.ts`), the asks without parentheses,
-what each took and the examples of an ask in a condition (`asks.ts`), a cause's sentences
-(`causes.ts`), the store rule's subject and fix (`stores.ts`), the code forms a fix offers (`code-forms.ts`), how a
-message names the source (`site.ts`), types and values in words (`words.ts`), and the storage rules' sentences
-(`storage.ts`).
+(`errors.ts`), a cause's sentences (`causes.ts`), the store rule's subject and fix (`stores.ts`), the code forms a fix
+offers (`code-forms.ts`), how a message names the source (`site.ts`), types and values in words (`words.ts`), and
+the storage rules' sentences (`storage.ts`).
 
 Entry points: production code outside this folder enters through `../messages.ts` (`coreMessage`, called by
 `../check-result/check-result.ts`); the modules here import one another, and tests import some of them directly.
@@ -16,8 +14,8 @@ never in it: the load with a default that a store warning's fix names (`originOf
 `../consumers/reports/origins.ts`) and a copy-decided store's
 declared bindings (`bindingsOf`, `../consumers/stores/bindings.ts`). Its other value imports from the core are helpers,
 constants and memos: `fits` (`../admission.ts`), `REFERENCE` (`../contract.ts`), `propertyName` (`../program.ts`),
-`declaredProperty`, `measuresLength` and `selectsElement` (`../method-categories.ts`), `staticTypeOfPlan`
-(`../storage/plan-types.ts`), and `Retained` with `retainedModule` (`../retained/retained.ts`).
+`selectsElement` (`../method-categories.ts`), `staticTypeOfPlan` (`../storage/plan-types.ts`), and `Retained` with
+`retainedModule` (`../retained/retained.ts`).
 
 Rules: [`docs/DIAGNOSTICS.md` "Messages"](../../../../docs/DIAGNOSTICS.md#messages); ADR 0021 rules 1.4 and 1.9; V30 §8,
 §13, §18 and §19;

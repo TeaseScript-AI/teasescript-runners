@@ -649,19 +649,3 @@ They are `cp9-cells/F19/computed-key`, `cp9-cells/C9/external-ingress`, `cp9-cel
 `cp9-cells/provenance/external-opaque-merge` (three stores) and
 `cp9-cells/r7-bugs/numeric/{scalar-inferred,field-integer-first,field-number-first,list-integer-first,list-number-first}`.
 Only the `against` of these checks changed.
-
-## A speaker's own field, declared in its block only (#6611)
-
-The #6611 builder (Opus) edited 3 records of `cells.jsonl` by script (`edit-cells.mjs` in #6611's evidence folder) to
-the core's record, alike in four modes, by V30 §37: only a speaker's block declares its own fields, and an access
-through a variable reaches them. `cp9-cells/r46/m3/own/ledger/reference-store` (stores into a declared field, by name
-and through a copy) now expects `valid`. `cp9-cells/r46/m3/ledger/reference73` (a store into a field the block lacks)
-and `cp9-cells/r46/m3/sol-m3d/opaque-before` (a read of one, through a variable that may be `null`) expect the compile
-error of the missing field, the second in place of the null error. Only `outcome`, `diagnostics` and `checks` changed.
-
-## A built-in field of a speaker, whose type is known (#6576)
-
-The #6576 builder (Opus) edited 1 record of `cells.jsonl` by script (`edit-cells.mjs` in #6576's evidence folder):
-`cp9-cells/provenance/external-opaque-merge` takes its opaque source from `player.firstRank`, a custom property of the
-player, in place of `player.firstName`, a built-in field whose read r4-554 types. The two texts are equally long, so its
-offsets and its expected answer are unchanged.

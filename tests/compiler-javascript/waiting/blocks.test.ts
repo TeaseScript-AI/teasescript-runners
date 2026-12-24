@@ -13,7 +13,6 @@ import {
   warning,
 } from "../played.js";
 import { type Row, wrongRow } from "./played-rows.js";
-import { Session } from "../../runtime/media/media-session.js";
 import {
   completed,
   creatorWrite,
@@ -479,42 +478,6 @@ test("a zero timer's block starts after the statement that stores its handle, an
     if (message !== null) wrong.push(`${name}: ${message}`);
   }
   assert.deepEqual(wrong, []);
-});
-
-/** From 0.5 to 4 s a timer's block runs, over the load of a sound or video the script plays next. */
-const BUSY = "timer async 500 ms {\n  wait 3500 ms\n}\n";
-
-test("a sound's or video's block that comes due while another block runs over its load starts after its handle is stored (#8388)", async () => {
-  for (const restoring of [false, true]) {
-    // V30 §22, Cues: every block of the video sees its name; V30 §27: it still starts before the next statement.
-    const own = await Session.of(
-      `${BUSY}let m = playVideo async "b.mp4" {\n  at 1 s {\n    show()\n  }\n}\nsay "after", instant\nwait 20 s\nexit\nfunction show {\n  say "show \${m.state}", instant\n}`,
-      { restoring },
-    );
-    own.at(500).at(1000).load(1, 10_000).at(2000, [1, 1000]).at(4000, [1, 3000]);
-    assert.deepEqual(own.said(), ["show running", "after"]);
-
-    // The block stops the bell, not the music `m` held before.
-    const bell = await Session.of(
-      `let music = playAudio async "music.mp3"\nlet m = music\n${BUSY}m = playAudio async "bell.mp3" {\n  at 1 s {\n    m.stop()\n  }\n}\nsay "music \${music.state}, bell \${m.state}", instant\nexit`,
-      { restoring },
-    );
-    bell.load(1, 10_000).at(500, [1, 500]).at(1000, [1, 1000]).load(2, 10_000);
-    bell.at(2000, [1, 2000], [2, 1000]).at(4000, [1, 4000], [2, 3000]);
-    assert.deepEqual(bell.said(), ["music running, bell stopped"]);
-
-    // A sound of the running block, due first, does not wait for the store of the one that loads: it starts at 3.5 s,
-    // 3 s after its play, the other's 2.5 s after its load.
-    const block = "{\n  at 1 s {\n    show()\n  }\n}";
-    const both = await Session.of(
-      `let m = playAudio async "a.mp3"\ntimer async 500 ms {\n  m = playAudio async "c.mp3" ${block}\n  wait 3 s\n}\nm = playAudio async "b.mp3" ${block}\nsay "after", instant\nwait 20 s\nexit\nfunction show {\n  say "show \${m.position}", instant\n}`,
-      { restoring },
-    );
-    both.load(1, 100).at(100, [1, 100]).at(500).load(3, 10_000).at(1000, [3, 500]).load(2, 10_000);
-    both.at(1500, [3, 1000], [2, 500]).at(2000, [3, 1500], [2, 1000]);
-    both.at(3500, [3, 3000], [2, 2500]);
-    assert.deepEqual(both.said(), ["show 3 seconds", "show 2.5 seconds", "after"]);
-  }
 });
 
 /**

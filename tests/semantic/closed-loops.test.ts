@@ -7,7 +7,7 @@ import { skipping } from "../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 const NO_WAY_OUT =
-  "If this loop starts, it has no way to stop. Add a condition with 'break' to leave the loop, or use 'exit' to finish the session.";
+  "If this loop starts, it has no way to stop. Add a condition with `break` to leave the loop, or use `exit` to finish the session.";
 
 /** A start that can end the session, so the loop after it is the only thing to report. */
 const QUIT = 'let answer = askChoice "Play", "Quit"\nif answer == "Quit" { exit }\n';

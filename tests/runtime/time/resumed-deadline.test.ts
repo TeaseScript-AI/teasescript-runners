@@ -51,7 +51,7 @@ const ROWS = [
     "timeout: 2 s",
     0,
     "TSR050",
-    "This showButton timeout is too long for scene time to reach. Use a shorter timeout, or remove the timeout to wait without a time limit.",
+    "This showButton timeout is too long for scene time to reach. Use a shorter timeout, or remove 'timeout:' to wait without a time limit.",
     1,
     1400,
   ],

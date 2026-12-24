@@ -1,6 +1,7 @@
 // A speaker's name used as a value on the candidate route (#4315, #4437): the built-in `player`, a declared speaker, in
 // any file, and the contextual `speaker`, taken at the positions `SPEAKER_POSITIONS` (`core/slice-syntax/`) lists and
 // played as V30 says; elsewhere refused at the value, and `toJson` of a value that may hold a speaker (#4553).
+// A member read plans beside the checker's own warning there, checked when the script runs (#4436, ruling 81957).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -214,9 +215,9 @@ const ROWS: readonly (readonly [name: string, files: Files, expected: Expected])
     { run: { says: ["h"] } },
   ],
   [
-    "a field store of a speaker used as a value",
+    "a field store of a speaker used as a value (#2819)",
     main(`${HOST}let w = host\nhost.alias = "pet"`),
-    { run: { says: [] } },
+    { refused: "this use of a speaker", at: "«host».alias" },
   ],
   ["a say of a speaker", main(`${HOST}say host`), { run: { says: ["<speaker host>"] } }],
   [
@@ -275,7 +276,7 @@ const ROWS: readonly (readonly [name: string, files: Files, expected: Expected])
     main('speaker a {\n  displayName: "A"\n  lead: speaker\n}\nsay a'),
     { refused: "this speaker property", at: "lead: «speaker»" },
   ],
-  // (a speaker's start values are not all checked at the session's start, as `n: hostValue otherwise 3` is not, #4557, so
+  // (a speaker's properties, most built-in fields among them, get no check at the session's start, #4557, #4597, so
   // `toJson` of a value that may hold a speaker is refused, #4553, even where its fields are literals; one that holds
   // none, outside data alone included, is not)
   [
@@ -342,7 +343,12 @@ const ROWS: readonly (readonly [name: string, files: Files, expected: Expected])
     main(`${HOST}let r = 1..host`),
     { refused: "this use of a speaker", at: "1..«host»" },
   ],
-  ["a speaker's built-in field", main(`${HOST}say host.displayName`), { run: { says: ["Host"] } }],
+  [
+    "a speaker's member read (#4436, ruling 81957)",
+    main(`${HOST}say host.displayName`),
+    // (the member rule's gate alone, not the value rule's beside it)
+    { run: { says: ["Host"] }, gates: ["this member or element read"] },
+  ],
   [
     "the contextual speaker",
     main(`${HOST}say as host "\${speaker == host}"`),

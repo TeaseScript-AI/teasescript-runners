@@ -1,5 +1,6 @@
-// Speaker declarations and `say as` on the candidate route (#2572): a speaker's value outside the route's positions
-// refused (#4553), the built-in fields' declared values refused at the value where the route does not take them.
+// Speaker declarations and `say as` on the candidate route (#2572): a speaker's member read and its value outside the
+// route's positions refused (#4436, #4553), a store through it into its own property refused at the store (#2819), the
+// built-in fields' declared values refused at the value where the route does not take them.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,15 +14,23 @@ import {
 import { BUILT_IN_SPEAKER_PROPERTIES } from "../../../src/speaker-terms.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
 import { SPEAKER_FIELD_KINDS } from "../../../src/type-inference/core/slice-answers.js";
+import { answer, differences } from "../../helpers/type-core-answer-pairs.js";
 import { HELD_MODES } from "../../helpers/type-core-held-host.js";
-import { answers, answersWithRuns } from "../../helpers/type-core/one-answer.js";
+import { answers, answersWithRuns, sitedIn } from "../../helpers/type-core/one-answer.js";
+import {
+  routedAnswer,
+  stated,
+  type WrittenRefusal,
+} from "../../helpers/type-core-speaker-route.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * A speaker's value outside the route's positions (`SPEAKER_POSITIONS`, #4315) is refused at the value. A built-in
- * field's declared value is refused where it may not fit it.
+ * A speaker's value outside the route's positions (`SPEAKER_POSITIONS`, #4315) is refused at the value, and a read of its
+ * member at the read (#4436); a store through its name (`speakerStore`) into its own property at the target, by any
+ * operator, unless an enclosing row refuses first (#2819). A built-in field's declared value is refused where it may not
+ * fit it.
  */
 
 type Files = readonly { readonly path: string; readonly source: string }[];
@@ -49,11 +58,41 @@ const errors = (result: ProjectCompilationResult): string[] =>
 
 const DECLARED = "speaker boss {\n  mood: 1\n  tags: [3, 1]\n}\n";
 
-// V30 §37: a property declared in the speaker's block is known at compile time, and the script runs on.
+// (each row's pair, stated before either compiler runs: today's plan with no diagnostic, and the candidate's refusal
+// with its reason and place: a value, a read or the store's target; a declaration's read of the contextual `speaker`'s
+// member is refused at the read, as any speaker's member read is, #4436)
+test("a speaker's value is refused where the route does not take it, a member read at the read, a store into its own property at the store, or at an enclosing row that refuses first, for a declared speaker and the player", () => {
+  const OWN = "a store into a speaker's own property";
+  const USE = "this use of a speaker";
+  const MEMBER = "this member or element read";
+  const rows: readonly (readonly [Files, WrittenRefusal])[] = [
+    [main(`${DECLARED}boss.mood = 2`), { refused: OWN, at: "boss.mood" }],
+    [main(`${DECLARED}boss.mood += 1`), { refused: OWN, at: "boss.mood" }],
+    [main(`${DECLARED}let s = boss\ns.mood = 2`), { refused: USE, at: "«s».mood" }],
+    [
+      main('speaker boss {\n  mood: 1\n  other: speaker.mood\n}\nsay as boss "a"'),
+      { refused: MEMBER, at: "other: «speaker.mood»" },
+    ],
+    [main("player.mood = 2"), { refused: OWN, at: "player.mood" }],
+    [main("let s = player\ns.mood = 2"), { refused: USE, at: "«s».mood" }],
+  ];
+  for (const [files, refusal] of rows) {
+    const expected = { today: stated(files, []), candidate: stated(files, refusal) };
+    const actual = {
+      today: answer(() => compileProject(files, OPTIONS), files),
+      candidate: routedAnswer(files, OPTIONS),
+    };
+    assert.deepEqual(differences(expected, actual), [], files[0]!.source);
+  }
+});
+
+// V30 §37: a property declared in the speaker's block is known at compile time; the route warns that the speaker and
+// its list may lack it (#6669), and the script runs on.
 test("a declared speaker's list property is sorted and stored into, and the script runs on", () => {
   for (const use of ["boss.tags.sort()", "boss.tags[0] = 2"]) {
     const source = `${DECLARED}${use}\nexit\n`;
-    answersWithRuns(source, { plan: true, diagnostics: [] }, [[null, "halted -"]]);
+    const warned = sitedIn(source, "warning TSV043 «boss.tags»", "warning TSV043 «boss.tags»");
+    answersWithRuns(source, { plan: true, diagnostics: warned }, [[null, "halted -"]]);
   }
 });
 

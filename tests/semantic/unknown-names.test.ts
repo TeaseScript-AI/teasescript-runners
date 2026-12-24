@@ -28,25 +28,26 @@ function diagnosticsOf(text: string): string[] {
 const HALL = '\n-- rooms/hall.tease\nsay "hall"\nexit\n';
 const ROOT = 'Paths start at the package root, such as "rooms/hall.tease".';
 
-/** A slip, what its first error asks, the script with the name it asks about, and what that script then says. */
+/** A slip, what its first error asks, the script with the name it asks about, and what that script then says and warns. */
 const ASKED: readonly (readonly [
   name: string,
   slip: string,
   asks: string,
   meant: string,
   said: string,
+  warnings?: readonly string[],
 ])[] = [
   [
     "a label, before how to add one, also beside a variable of exactly the name",
     'let finsih = false\ngoto finsih\nlabel finish\nsay "there"\nexit',
-    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. If it holds the path of a file, write it in 'script', as in 'goto script(path)'. If it holds a script reference, write it in parentheses, as in 'goto (next)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
+    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? For a new label, write 'label' followed by its name at the outer level of the file.",
     'let finsih = false\ngoto finish\nlabel finish\nsay "there"\nexit',
     "there",
   ],
   [
     "a label in quotes",
     'goto "again"\nlabel again\nsay "there"\nexit',
-    "TSV057 'again' is not a package file path: the path does not name a .tease file. Did you mean the label 'again'? A label is written without quotes.",
+    "TSV057 'again' is not a package file path: the path does not name a .tease file. Did you mean the label 'again'?",
     'goto again\nlabel again\nsay "there"\nexit',
     "there",
   ],
@@ -67,7 +68,7 @@ const ASKED: readonly (readonly [
   [
     "a variable in a store, not a function as near",
     'let points = 3\nfunction pont { return 5 }\npoint = pont()\nsay "${points}"\nexit',
-    "TSV003 Cannot assign to unknown variable 'point'. Did you mean the variable 'points'? For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.",
+    "TSV003 Cannot assign to unknown variable 'point'. Did you mean the variable 'points'?",
     'let points = 3\nfunction pont { return 5 }\npoints = pont()\nsay "${points}"\nexit',
     "5",
   ],
@@ -114,11 +115,12 @@ const ASKED: readonly (readonly [
     "Hi",
   ],
   [
-    "a speaker's property",
+    "a speaker's property, without a promise that it is there yet",
     'global speaker vera {\n  displayName: "Vera"\n  mood: "calm"\n}\nsay vera.mod\nexit',
-    "TSV043 Speaker 'vera' has no property 'mod'. Its only custom property is 'mood'. Did you mean 'mood'?",
+    "TSV043 Speaker 'vera' has no 'mod' yet here: nothing assigns it before this line runs. Did you mean the property 'mood'? Make sure the intended property has a value before this line runs.",
     'global speaker vera {\n  displayName: "Vera"\n  mood: "calm"\n}\nsay vera.mood\nexit',
     "calm",
+    ["TSV043"],
   ],
   [
     "a global in a start value",
@@ -129,10 +131,10 @@ const ASKED: readonly (readonly [
   ],
 ];
 
-for (const [name, slip, asks, meant, said] of ASKED)
+for (const [name, slip, asks, meant, said, warnings = []] of ASKED)
   test(`asked about: ${name}`, () => {
     assert.equal(diagnosticsOf(slip)[0], asks);
-    assert.deepEqual(playValid(filesOf(meant)).said, [said]);
+    assert.deepEqual(playValid(filesOf(meant), { warnings }).said, [said]);
   });
 
 /** Scripts whose first error asks nothing, says more than the name, or asks about what a case above plays. */

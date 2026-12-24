@@ -103,7 +103,7 @@ export function smokeRefusal(command = FOCUSED_RUN) {
  */
 export const queuedLine = (line, onto, env = process.env, command = FOCUSED_RUN) =>
   asks(env.SX_JOB) || existsSync(command)
-    ? `sx-job submit --owner <you> --wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line.replaceAll("'", "'\\''")}'`
+    ? `sx-job submit --owner <you> --wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line}'`
     : line;
 
 /**

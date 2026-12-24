@@ -993,10 +993,4 @@ export const CASES = [
       "import { type WorkLedger } from '../budget.js';\nexport function f(work: WorkLedger): number { work.charge('objectSteps'); const value: string | number = (1); return typeof value === 'number' ? value : 0; }\n",
     expect: ["widening"],
   },
-  {
-    name: "entryUnionOfOneAdmittedMember",
-    source:
-      "import { type WorkLedger } from '../budget.js';\nexport function f(work: WorkLedger, input: string | Iterable<string>): boolean { work.charge('objectSteps'); return typeof input === 'string'; }\n",
-    expect: ["entry-parameter"],
-  },
 ];

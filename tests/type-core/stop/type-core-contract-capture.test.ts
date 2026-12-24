@@ -104,8 +104,7 @@ test("the capture ends at the first store whose contract leaves the slice's dept
   // (the exact total of this construction's analysis, a regression oracle: a change that moves it states in its pull
   // request the units it adds or removes)
   // (34 units more since #5260: `ownNull`'s read of a written element's own level where its cell stands below it)
-  // (68,952 units fewer since #7071: a contract's levels are each read once, not again for each contract they stand in)
-  assert.equal(budget.total, 22_870_920);
+  assert.equal(budget.total, 22_939_872);
 });
 
 test("each analysis's captured contracts are its own final pass's", () => {

@@ -252,7 +252,7 @@ export function literalElements(
     if (list.some(named)) {
       const ids = list.map((d) => (d.value === undefined ? "" : contract.identityOf(d.value).id));
       const distinct = [...new Set(ids)].sort();
-      // (elements of one source identity have one contract, though not always one value: none offends another)
+      // (elements of one source identity hold one value: none offends another)
       if (distinct.length === 1) continue;
       const landing = literalLanding(admission, owner.owner);
       const classes = conflictGroups(admission, list);
@@ -415,7 +415,7 @@ export function literalElements(
       admission.reject(d, cell, path);
     };
     // a named literal's elements are compared at those paths, a literal's own elements at their structure's; per source
-    // and moment in the literal, the paths its first element offends at, where each later one offends too
+    // identity in the literal, the paths its first element offends at, where each later one offends too
     const offending = new Map<
       string,
       {
@@ -427,13 +427,7 @@ export function literalElements(
     >();
     for (const d of list) {
       if (d.value === undefined) continue;
-      // (a call between two elements may store to what both read: a read's snapshot tells its moment, and the exact
-      // class that of a value around one; a value with neither shares nothing)
-      const moment = named(d)
-        ? (contract.readSnapshot(d.value) ?? contract.classOf(d.value, true))
-        : null;
-      const identity =
-        moment === null ? null : keptParts(admission.work, contract.identityOf(d.value).id, moment);
+      const identity = named(d) ? contract.identityOf(d.value).id : null;
       const known = identity === null ? undefined : offending.get(identity);
       const found: {
         readonly path: readonly string[];

@@ -61,7 +61,6 @@ import type { RuntimeFormStateSnapshot, RuntimeFormValue } from "../model.js";
 import { describeValue, valueKindOf } from "../../../values/value-kinds.js";
 import { copySpan } from "../../../plan/source-location.js";
 import { cycleValueKind, withinBounds, boundsText } from "./shared-helpers.js";
-import { literalMarkup } from "../../expression-rules/speakers.js";
 
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
@@ -220,7 +219,7 @@ export function materializeForm(
         materializeField(id, value, numericKind, context, span),
       );
       add(field.field, field.value);
-      // The label is shown as written; the description is said as `say` says its value.
+      // The label is shown as written; the description is said as `say` says text.
       if (field.description !== null) {
         // Escaping puts a backslash before some characters, so only a label that could get too long is measured first.
         if (field.field.text.length * 2 > MAX_TEXT_LENGTH)
@@ -417,11 +416,8 @@ function materializeField(
   }
   const base = { id, text, ...(background === undefined ? {} : { background }) };
   const descriptionValue = read("description");
-  let description: string | null = null;
-  if (descriptionValue !== undefined) {
-    const shown = fieldText(descriptionValue, span, context);
-    description = typeof descriptionValue === "string" ? shown : literalMarkup(shown);
-  }
+  const description =
+    descriptionValue === undefined ? null : fieldText(descriptionValue, span, context);
 
   if (kind === "boolean" || kind === "cycle") {
     for (const name of ["optional", "min", "max", "hint"])

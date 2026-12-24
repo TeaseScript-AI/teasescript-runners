@@ -285,8 +285,8 @@ function heldAt(step: OperationTrace): Action | null {
   return (step.interrupt as { action: Action | null }).action;
 }
 
-/** The answer `text` to the text or number ask the play last left pending or held interrupted. */
-export function answer(text: string, interactionKind: "text" | "number" = "text"): PlayStep {
+/** The answer `text` to the ask the play last left pending or held interrupted. */
+export function answer(text: string): PlayStep {
   return (before) => {
     const asks = before.flatMap((step) =>
       [stateOf(step.state).foregroundAction, heldAt(step)].filter(
@@ -298,7 +298,7 @@ export function answer(text: string, interactionKind: "text" | "number" = "text"
       request: {
         actionId: asks.at(-1)!.actionId,
         actionKind: "interaction",
-        interactionKind,
+        interactionKind: "text",
         payload: { kind: "submittedText", submittedText: text },
       },
     };

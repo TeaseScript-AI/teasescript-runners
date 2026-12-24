@@ -396,41 +396,12 @@ test("pairs each labeled link with its own bracket boundary", async (context) =>
   }
 });
 
-test("a labeled link's address holds balanced parentheses and spaces, and ends at its own parenthesis", () => {
-  for (const [source, visible, targets] of [
-    [
-      "(see [Page](https://example.com/a_((b)_c)), then [Next](https://example.com/?q=(d) e)).",
-      "(see Page, then Next).",
-      ["https://example.com/a_((b)_c)", "https://example.com/?q=(d)%20e"],
-    ],
-    ["[Page](https://example.com/a)b)", "Pageb)", ["https://example.com/a"]],
-    [
-      '[Quote](https://example.com/a "b" c) [Inch](https://example.com/a 5") [Lone](https://example.com/a ")',
-      "Quote Inch Lone",
-      [
-        "https://example.com/a%20%22b%22%20c",
-        "https://example.com/a%205%22",
-        "https://example.com/a%20%22",
-      ],
-    ],
-  ] as const) {
-    const markup = parseMessageMarkup(source);
-    assert.equal(markup.visibleText, visible);
-    assert.deepEqual(
-      allSpans(markup).flatMap((span) => (span.kind === "link" ? [span.target] : [])),
-      targets,
-    );
-  }
-});
-
 test("keeps rejected complete labeled links atomic and non-activatable", () => {
   for (const source of [
-    "[parentheses](javascript:alert(1))",
+    "[script](javascript:alert)",
     "[data](data:text/plain,hello)",
-    "[no-break space](https://example.com/a\u00a0b)",
-    '[title](https://example.com/a "Title (one)" )',
-    "[title](https://example.com/a '')",
-    "[host](https://example.com (the site))",
+    "[space](https://example.com/a b)",
+    "[paren](https://example.com/a(b))",
     "[empty](https://)",
   ]) {
     const markup = parseMessageMarkup(source);

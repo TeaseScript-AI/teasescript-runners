@@ -50,12 +50,8 @@ nothing for a wrong part inside a field, such as where the field's own default i
 takes that default whole (#8371). A value rescued so is given only where it fits the load's type, the type of its key
 (`storageTypes`), and the checks of the instruction that stores the load's result as it is; a wrong field that the
 default's object or template omits does not fit the load's type (#8392). Later uses are not checked: a rescued value,
-like any stored value that fits, can meet one that the whole default would not have failed. A field that took its
-default can also stand beside a kept field that speaks of it, such as a flag or an index: with `started: true` kept and
-`tasks: []` from the default, a script that reads `p.tasks[0]` once `started` is true stops there, where the whole
-default would have played on. Where that line comes before the script's `save`, every start stops at it until the
-player clears the saved data. Otherwise, and for any other part it has nothing for, the load gives the whole default
-with one `TSW016` alone.
+like any stored value that fits, can meet one that the whole default would not have failed. Otherwise, and for any
+other part it has nothing for, the load gives the whole default with one `TSW016` alone.
 
 When the default runs as instructions, the load leaves the stored value in the result's temporary, and the
 `storeTemporary` that selects the default carries `repair`, the type it repairs that value against.
@@ -182,9 +178,8 @@ formatted again after restore. List text follows
 - `say` shows any other value in code-like notation, written iteratively so that deep nesting does not recurse
   natively. A timer or media handle shows the state the snapshot holds when `say` evaluates its value, so the text is
   deterministic and the same after checkpoint resume. The engine escapes the notation with `escapeMarkup`, so the
-  ordinary markup parse leaves it literal. A scalar that is no text is literal too, in a `say`, an ask's question and a
-  form field's description: its text is escaped where the parse would read markup in it, such as a date shown as
-  `14. 10. 2026` (#7859) or a regex with two `*` (#7950).
+  ordinary markup parse leaves it literal. A scalar that is no text is literal too, in a `say` and in an ask's question:
+  its text is escaped where the parse would read markup in it, such as a date shown as `14. 10. 2026` (#7859).
 - Button labels, ask questions, input hints, the `text` of a choice object and timer labels reject a list with
   `TSR021`, and speaker names and titles with `TSR058` where they are set; a list the compiler can see there is compile
   error `TSV040`, and another value they cannot show `TSV042`. Materializing an interaction draws no RNG.

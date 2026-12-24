@@ -20,20 +20,20 @@ base's answer over all calls where each refusal's own rule admits it (`OverAllCa
 ### The screen
 
 `eligible.ts` admits a function, and each callee the request copies, only when its flow region is in no cycle of calls
-and no block's reach; each constraint of its region or of a block it sets is a `has` of a scalar atom, a `read`,
-`return`, `exit`, `knownValue` or anchored `test`, a store of a local's one initializer or of a default, a `call` of a
-copied function, or an operation of the families `operator`, `comparison`, `logic`, `unary`, `typeTest`, `interpolation`
-or `say`, all on its own places; a `has` of another type but a speaker (which a request does not declare again), and an
-operation of another family, only where none of its places can depend on the call (`dependence.ts`: joined to a formal
-through the region's constraints, in either direction: a test of the values, not of whether it runs in a call;
-publication compares checks across requests and against corresponding base checks); each written formal is `integer`,
-`number`, `string` or `boolean` without a default; at most one default, of an unwritten formal, is a literal or a read
-of an earlier formal; and its source calls (`source-calls.ts`, live, dead and after `exit`) stand outside another
-function's default, a loop's head and a block, one of them live; a callee in its own stub's request (below), which
-answers one call, is not checked for its source calls. A root statement (`receiving.ts`) passes on the same table,
-without the exception for what cannot depend on the call (#2768), over its own places, the copied and stubbed functions'
-parameters and results, and the root `let`s of a written scalar type it reads, assigns or `+=`s; none of its constraints
-is in a block, and its calls stand outside a default, a loop's head and a block.
+and no block's reach; each constraint of its region is a `has` of a scalar atom, a `read`, `return`, `exit`,
+`knownValue` or anchored `test`, a store of a local's one initializer or of a default, a `call` of a copied function, or
+an operation of the families `operator`, `comparison`, `logic`, `unary`, `typeTest`, `interpolation` or `say`, all on
+its own places; a `has` of another type but a speaker (which a request does not declare again), and an operation of
+another family, only where none of its places can depend on the call (`dependence.ts`: joined to a formal through the
+region's constraints, in either direction: a test of the values, not of whether it runs in a call; publication compares
+checks across requests and against corresponding base checks); each written formal is `integer`, `number`, `string` or
+`boolean` without a default; at most one default, of an unwritten formal, is a literal or a read of an earlier formal;
+and its source calls (`source-calls.ts`, live, dead and after `exit`) stand outside another function's default, a loop's
+head and a block, one of them live; a callee in its own stub's request (below), which answers one call, is not checked
+for its source calls. A root statement (`receiving.ts`) passes on the same table, without the exception for what cannot
+depend on the call (#2768), over its own places, the copied and stubbed functions' parameters and results, and the root
+`let`s of a written scalar type it reads, assigns or `+=`s; none of its constraints is in a block, and its calls stand
+outside a default, a loop's head and a block.
 
 ### Facts and widening
 
@@ -124,8 +124,8 @@ name is its own in the project. All are screened. A function runs one request pe
 vectors and obligations, within I ≤ C and I + O ≤ C + D for its I vectors, O obligations, C source calls and D defaults;
 a root statement runs one. A function past these caps, with an actual that proves no fact, a callee called more than
 once in its request, a call of the root's flow that the inventory (`source-calls.ts`, which takes the flow walk's
-operands) does not hold, or whose request ends (a refusal its listing cannot pass or a non-work limit) keeps the base's
-refusal.
+operands) does not hold, or whose request ends (a refusal its listing cannot pass, its allowance or a limit) keeps the
+base's refusal.
 
 ### Publication
 
@@ -133,15 +133,16 @@ refusal.
 statement answered, then its published callees): an entry of the runtime checks or the six fields of `CoreRuntimeChecks`
 that every output gives, by node kind, span and payload, is published at the root's node of that kind and span in the
 part it stands in, beside every base check; an entry some outputs give and others do not, or another payload than the
-base's or another answer's at that node, is a difference. A diagnostic, known by its code, severity and span, or a
-refusal, known by its span, inside a published part in some outputs only is a difference; in all of them, or a refusal
-or an error past the published parts, the base's stands; a warning past them, in a stub, an outer `let` or at the
-generated call, is not the answer's to give. With none, the base's diagnostics inside each published part are dropped
-where a lifted refusal refused each of them, else the base's stands. The other fields of the result are the base's. Each
-answer is judged on its own, then against the others. The publisher returns no publication where an answer differs or
-the base's stands (`publishInvocations`' `differs` and `base`); the route then publishes the base's answer over all
-calls where each refusal's rule admits it (`../backend.ts`'s `overAllCalls`), else that refusal is the compile's, so
-which refusal a compile gives does not depend on the order of the answers or of the declarations.
+base's or another answer's at that node, is a difference. A diagnostic or a refusal inside a published part in some
+outputs only is a difference; in all of them, or a refusal or an error past the published parts, the base's stands; a
+warning past them, in a stub, an outer `let` or at the generated call, is not the answer's to give. With none, the
+base's diagnostics inside each published part are dropped where a lifted refusal refused each of them, else the base's
+stands. The other fields of the result are the base's. Each answer is judged on its own, then against the others. The
+publisher returns no
+publication where an answer differs or the base's stands (`publishInvocations`' `differs` and `base`); the route then
+publishes the base's answer over all calls where each refusal's rule admits it (`../backend.ts`'s `overAllCalls`), else
+that refusal is the compile's, so which refusal a compile gives does not depend on the order of the answers or of the
+declarations.
 
 A default no call takes is not checked against its function's body (#4556). A function copied into its owner's request
 takes the owner's call of it rather than its own applications: its default is checked where that call omits the

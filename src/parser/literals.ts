@@ -19,7 +19,6 @@ import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { EQUALS_FOR_COLON, QUOTED_OBJECT_NAME } from "./name-and-value.js";
 import { amountLiteral } from "./finite-literals.js";
 import { copySpan, isWord, spanFrom } from "./tokens.js";
 import { allowCalendarDuration } from "./units.js";
@@ -42,7 +41,6 @@ export function* parseParenthesized(
   parser: Parser,
   start: Token,
 ): ParseTask<ParenthesizedExpression | null> {
-  const opener = parser.current - 1;
   parser.skipNewlines();
   if (parser.atGroupEnd(true)) {
     parser.reportMissingCloser(parserDiagnosticCode.expectedExpression, "Expected an expression.");
@@ -55,7 +53,6 @@ export function* parseParenthesized(
       parser.reportMissingCloser(
         parserDiagnosticCode.expectedDelimiter,
         "Expected ')' after the expression.",
-        opener,
       );
     }
     return null;
@@ -72,14 +69,12 @@ export function* parseCollectionLiteralElements(
   start: Token,
   kind: "listLiteral" | "setLiteral",
 ): ParseTask<ListLiteral | SetLiteral> {
-  const opener = parser.current - 1;
   const elements = yield* parseChild(parseDelimitedElements(parser, TokenKind.RightBracket));
   const end = parser.consumeClosingDelimiter(
     TokenKind.RightBracket,
     kind === "listLiteral"
       ? "Expected ']' after the list literal."
       : "Expected ']' after the set literal.",
-    opener,
   );
   return Object.freeze({
     kind,
@@ -127,7 +122,6 @@ export function* parseObjectLiteral(parser: Parser, start: Token): ParseTask<Obj
         }),
       {
         colon: "Expected ':' after the object property name.",
-        equals: EQUALS_FOR_COLON.object,
         afterComma: "Expected an object property after ','.",
         close: "Expected '}' after the object literal.",
       },
@@ -150,7 +144,6 @@ export function* parseDictLiteral(parser: Parser, start: Token): ParseTask<DictL
         Object.freeze({ kind: "dictEntry", key, value, span: spanFrom(keyStart.span, value.span) }),
       {
         colon: "Expected ':' after the dict key.",
-        equals: EQUALS_FOR_COLON.dict,
         afterComma: "Expected a dict entry after ','.",
         close: "Expected '}' after the dict literal.",
       },
@@ -171,9 +164,8 @@ function* parseBracedEntries<Key, Entry>(
   parser: Parser,
   readKey: (parser: Parser) => ParseTask<Key | null>,
   entry: (key: Key, keyStart: Token, value: Expression) => Entry,
-  messages: Readonly<Record<"colon" | "equals" | "afterComma" | "close", string>>,
+  messages: { readonly colon: string; readonly afterComma: string; readonly close: string },
 ): ParseTask<{ readonly entries: readonly Entry[]; readonly end: SourceSpan }> {
-  const opener = parser.current - 1;
   const entries: Entry[] = [];
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
@@ -186,11 +178,7 @@ function* parseBracedEntries<Key, Entry>(
       break;
     }
     if (!parser.match(TokenKind.Colon)) {
-      const equals = parser.check(TokenKind.Equal);
-      parser.reportInsertion(
-        parserDiagnosticCode.expectedColon,
-        equals ? messages.equals : messages.colon,
-      );
+      parser.reportInsertion(parserDiagnosticCode.expectedColon, messages.colon);
       parser.synchronizeDelimited(TokenKind.RightBrace);
       break;
     }
@@ -205,7 +193,7 @@ function* parseBracedEntries<Key, Entry>(
       break;
     }
   }
-  const end = parser.consumeClosingDelimiter(TokenKind.RightBrace, messages.close, opener);
+  const end = parser.consumeClosingDelimiter(TokenKind.RightBrace, messages.close);
   return { entries, end };
 }
 
@@ -213,20 +201,11 @@ function* parseObjectPropertyName(parser: Parser): ParseTask<Identifier | null> 
   if (!isWord(parser.peek())) {
     parser.reportInsertion(
       parserDiagnosticCode.expectedPropertyName,
-      atQuotedName(parser) ? QUOTED_OBJECT_NAME : "Expected an object property name.",
+      "Expected an object property name.",
     );
     return null;
   }
   return parser.identifier(parser.advance());
-}
-
-/** `"tea":`, and not the `"tea",` of a list or a set. */
-function atQuotedName(parser: Parser): boolean {
-  return (
-    parser.check(TokenKind.StringStart) &&
-    parser.peek(2).kind === TokenKind.StringEnd &&
-    (parser.peek(3).kind === TokenKind.Colon || parser.peek(3).kind === TokenKind.Equal)
-  );
 }
 
 /** A dict key: quoted text, `[expression]`, or a name, which is its own text. */
@@ -303,8 +282,6 @@ export function* parseStringLiteral(parser: Parser, start: Token): ParseTask<Str
     parser.unclosedLiterals += 1;
     return null;
   }
-  // Or ended it at its line, where it lacks its closing quote.
-  if (parser.previous().lexeme === "") parser.unclosedLiterals += 1;
   if (!valid) return null;
   const literal: StringLiteral = Object.freeze({
     kind: "stringLiteral",

@@ -14,14 +14,10 @@ of `src/ast.ts`, with the parser's diagnostics.
 - **Files:**
   - `say.ts`, `asks.ts`, `buttons-and-popups.ts`, `media.ts`, `timers.ts`, `storage.ts`, `tag-queries.ts`: commands.
   - `control-flow.ts`, `declarations.ts`: statements.
-  - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there. Where the
-    braces leave open which block lacks its `}`, `parse` lets the indentation name it, in the words of the result alone.
-  - `closed-brackets.ts`: which reports of a missing closer `parse` leaves out, as the closer is there.
+  - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there.
   - `literals.ts`, `types.ts`, `units.ts`: expressions.
-  - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block,
-    or where no statement starts with its first word: one table, whose rows each give one of its fixed sentences. The
-    sentence for a statement word with a capital, as `Say`, stands beside it; `Parser.readCapitalWord` reads the word.
-  - `name-and-value.ts`: what each place says to a `=` where `:` belongs after a name.
+  - `statement-end.ts`: how such a line is written, where it goes on after its statement or before the `{` of a block:
+    one table, whose rows each give one of its fixed sentences.
   - `finite-literals.ts`: the error of a number or duration literal that is not finite.
   - `tokens.ts`: token classes and delimiters.
   - `syntax-nodes.ts`: every node of a parsed tree, in one walk.

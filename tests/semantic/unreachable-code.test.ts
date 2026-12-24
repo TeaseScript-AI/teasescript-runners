@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource } from "../../src/compiler.js";
-import { DiagnosticSeverity } from "../../src/diagnostics.js";
 import { playValid } from "../helpers/runtime/emitted-play.js";
-import { project } from "../helpers/runtime/file-transfers-host.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -191,48 +189,6 @@ test("the endings follow which code can run", () => {
     ]).diagnostics.map((diagnostic) => `${diagnostic.path} ${diagnostic.code}`),
     ["other.tease TSV065", "other.tease TSV052"],
   );
-});
-
-test("a session that no way leads to an exit has no end, whatever other files hold (#7865)", () => {
-  const said = (main: string, others: Readonly<Record<string, string>>) =>
-    compileProject(project(main, others)).diagnostics.flatMap(({ path, code, severity }) =>
-      severity === DiagnosticSeverity.Error ? [`${path} ${code}`] : [],
-    );
-  const menu = 'label again\nshowButton "Next"\ngoto again';
-  const leave = {
-    "b.tease": 'leave()\ngoto "main.tease"',
-    "lib.tease": "global function leave { exit }",
-  };
-  const cycle = {
-    "b.tease": 'goto "c.tease"',
-    "c.tease": 'if askBoolean("Stop?") { exit }\ngoto "b.tease"',
-  };
-  // An exit that cannot run itself, or that stands in a file that nothing starts, that only such files start, or that no
-  // script reference names, or in a function that only such a file and an operand that is skipped call.
-  for (const [main, others] of [
-    ["while true {\n    wait 1 s\n    if 1 == 2 { exit }\n}", {}],
-    [menu, { "b.tease": "exit" }],
-    [menu, cycle],
-    [menu, leave],
-    ['let next = [script("main.tease")]\nwait 1 s\ngoto (next[0])', { "b.tease": "exit" }],
-    [
-      'let k = 1 == 2 and leave()\nwait 1 s\ngoto script("main.tease")',
-      {
-        "b.tease": 'leave()\ngoto "main.tease"',
-        "lib.tease": "global function leave: boolean { exit }",
-      },
-    ],
-  ] as const)
-    assert.deepEqual(said(main, others), ["main.tease TSV053"], JSON.stringify([main, others]));
-  // A block, a computed target, and a tagged pick lead to the file that holds it.
-  const loop = "while true { wait 1 s }";
-  for (const [main, exit] of [
-    [`timer async 5 s { goto "b.tease" }\n${loop}`, "exit"],
-    [`showPermanentButton "Stop" { call "b.tease" }\n${loop}`, "exit"],
-    ['let next = [script("b.tease"), script("main.tease")]\ngoto (next[0])', "exit"],
-    ['goto tagged "finale"', '---\ntags: "finale"\n---\nexit'],
-  ] as const)
-    assert.deepEqual(said(main, { "b.tease": exit }), [], main);
 });
 
 test("the code of a file that no goto or call which can run starts never runs", () => {

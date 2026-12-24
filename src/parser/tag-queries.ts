@@ -69,8 +69,7 @@ export function parseTaggedQuery(
     }
     const predicate = runParse(parser.parseRequiredExpressionTask());
     if (predicate === null) return null;
-    const whole = filters.length === 0 && !parser.check(TokenKind.Comma);
-    const steps = tagPredicate(parser, predicate, whole);
+    const steps = tagPredicate(parser, predicate);
     if (steps === null) return null;
     filters.push(steps);
     end = predicate.span;
@@ -114,7 +113,7 @@ export function* finishFindQuery(
         return call;
       }
       options.add(option);
-      const steps = tagPredicate(parser, argument.value, call.arguments.length === 1);
+      const steps = tagPredicate(parser, argument.value);
       if (steps === null) return call;
       filters.push(steps);
       continue;
@@ -173,14 +172,9 @@ function tagQueryFrom(
   });
 }
 
-function tagPredicate(
-  parser: Parser,
-  predicate: Expression,
-  whole: boolean,
-): TagQueryStep[] | null {
+function tagPredicate(parser: Parser, predicate: Expression): TagQueryStep[] | null {
   return tagPredicateSteps(
     predicate,
-    whole,
     (message, span) => parser.reportSpan(parserDiagnosticCode.invalidTagQuery, message, span),
     (literal) => parser.shared.recoveredStrings.has(literal),
   );

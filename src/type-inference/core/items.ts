@@ -3,7 +3,6 @@ import { familyOf, VALUE_KIND_NAMES, type ValueKind } from "../../values/value-k
 import type { SourceSite } from "../graph.js";
 import type { WorkLedger } from "./budget.js";
 import { Retained } from "./retained/retained.js";
-import type { SpeakerSet, SpeakerSets } from "./speaker-fields/speaker-set.js";
 
 /*
  * The items of the core: what the analysis knows of a value at a read. A value is a list of items, one per kind. An
@@ -178,11 +177,6 @@ export interface Item {
    * kinds keeps that order where it alone covers the list (`inItsOrder`, #1398).
    */
   readonly spelling?: Spelling;
-  /**
-   * Every declared speaker a `speaker` item may be, kept through copies and merges as `ingress` is; absent where a
-   * contribution names none, as a written type `speaker` does.
-   */
-  readonly speakers?: SpeakerSet;
 }
 
 /**
@@ -508,7 +502,6 @@ export function leafNodes(node: IngressNode, out: IngressNode[], scope: ItemScop
 export interface ItemScope {
   readonly work: WorkLedger;
   readonly ingress: IngressGraph;
-  readonly speakers: SpeakerSets;
 }
 
 /** External data that no ingress store brought, or merged beside such data (C9). */
@@ -518,7 +511,7 @@ function isLoose(item: Item): boolean {
   );
 }
 
-function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemScope): Item {
+function mergePair(first: Item, other: Item, ingress: IngressGraph): Item {
   const marks = marksOf([first, other]);
   const node =
     first.ingress === undefined && other.ingress === undefined
@@ -548,10 +541,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
   const declared = first.declared === true && other.declared === true;
   const domainOnly = first.domainOnly === true && other.domainOnly === true;
   const declaredList = first.declaredList === other.declaredList ? first.declaredList : undefined;
-  const named =
-    first.speakers === undefined || other.speakers === undefined
-      ? undefined
-      : speakers.union(first.speakers, other.speakers, work);
   return {
     tag: first.tag,
     cert: marks.guarded !== true && (first.cert === "def" || other.cert === "def") ? "def" : "pos",
@@ -573,7 +562,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
     ...(declared ? { declared: true } : {}),
     ...(domainOnly ? { domainOnly: true } : {}),
     ...(declaredList === undefined ? {} : { declaredList }),
-    ...(named === undefined ? {} : { speakers: named }),
   };
 }
 
@@ -680,11 +668,16 @@ export function mergeItems(items: readonly Item[], scope: ItemScope): Item[] {
   for (const item of items) {
     scope.work.charge("mergeItems");
     const earlier = byTag.get(item.tag);
-    byTag.set(item.tag, earlier === undefined ? item : mergePair(earlier, item, scope));
+    byTag.set(item.tag, earlier === undefined ? item : mergePair(earlier, item, scope.ingress));
   }
-  // (r4-457, #2486, #2765: a word of `EARLY_WORDS` follows the kind's reasons, or it outlives them and goes round a
-  // solver component beside theirs. Another word stays by the order: it names where the value comes from, for the kind
-  // a type test proves (`narrowedItems`). So does `budget`, or the merge would depend on its grouping)
+  // (r4-457, #2486, #2765: every kind takes its reasons' word (`reasonContext`) where its word is one of the four
+  // before every condition's (`EARLY_WORDS`) and its reasons hold one of their bits, so that word follows the reasons
+  // alone and changes only as they grow. Kept by the word order instead, an earlier word outlives the reasons that gave
+  // it and goes round a solver component beside the word they give now: #2486's ring on an unknown, #2765's on a list
+  // an operator made from one. A condition's word, `later` and no word stay as the order gives them: they name where
+  // the value comes from, and a type test hands them to the kind it proves (`narrowedItems`). `budget` stays too:
+  // rewriting a word to it, which comes after every condition's, would let a condition's word win a later merge that it
+  // lost before, so the merge would depend on its grouping)
   for (const [tag, item] of byTag) {
     const context = reasonsWord(item.reasons, item.context);
     if (context !== item.context) byTag.set(tag, { ...item, context });
@@ -779,7 +772,6 @@ export function itemsSignature(items: readonly Item[], scope: ItemScope): string
         item.fan ?? "",
         item.declaredList ?? "",
         spellingIdentity(item.spelling),
-        item.speakers?.id ?? "",
       ].join("|"),
     )
     .sort()

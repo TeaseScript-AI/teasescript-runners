@@ -16,7 +16,6 @@ import type {
   UnionType,
 } from "../../ast.js";
 import type { SourceSpan } from "../../source.js";
-import type { PlaceId } from "../graph.js";
 import type { RunCheckRecord } from "../../diagnostics.js";
 import {
   askParts,
@@ -35,13 +34,14 @@ import {
   copiesPlayerProfile,
   projectSpeakerNames,
   sessionDeclarations,
+  speakerStoreTarget,
 } from "../../project-globals.js";
 import {
   BUILT_IN_VALUES,
   CORE_RUNTIME_BUILTINS,
   PLATFORM_STANDARD_LIBRARY_PRELUDE,
 } from "../../language-facts.js";
-import { PERSON_FIELDS } from "../../speaker-terms.js";
+import { PERSON_FIELDS, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import { SLICE_DEPTH } from "./contract-descriptors.js";
 import { ungroupedCall } from "./program-syntax.js";
 import { FORM_FIELD_PROPERTIES, isFormFieldKind } from "../../form-fields.js";
@@ -104,8 +104,6 @@ export type RunChecked = Outside & {
    * where the check in its place cannot fail, so no warning comes for it (#6090).
    */
   readonly displacesFixed?: true | "alone";
-  /** The parameter without a written type a call's argument fills, whose uses its gate stands for (#7509). */
-  readonly parameter?: PlaceId;
 };
 
 /** A run-checked refusal; `kind` as `RunCheckRecord`'s, `checker lacks a rule` where the gate cannot tell. */
@@ -399,8 +397,7 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   // is judged by its own row, and the core judges its built-in fields' values, and a speaker's value in one, after the
   // analysis, `slice-answers.ts`'s `outsideAnswers`)
   speakerDeclaration: modelled((node) => node.properties.map((property) => property.value)),
-  // (a store of the default speaker, whose speaker's name holds nothing to walk)
-  speakerSetterStatement: modelled(),
+  speakerSetterStatement: pass({}),
   sayStatement: SAY,
   // (`showButton as` names its speaker as `say as` does, not walked)
   showButtonStatement: pass(checksOf("showButtonStatement")),
@@ -459,12 +456,20 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   assignmentStatement: {
     row: "modelled",
     // (`=`, `+=` and `-=` store into a variable, a property or an element: a variable or an element target is walked
-    // whole, an element's receiver and index as a read's; a property target walks its receiver)
+    // whole, an element's receiver and index as a read's; a property target walks its receiver, or into a speaker's
+    // field its value alone)
     visit: (node, context) => {
       if (context.ownNameStores.has(node))
         return refuse(node.span, "a store into a play's own name inside its block");
-      const { target, value } = node;
-      return walk([target.kind === "propertyAccessExpression" ? target.object : target, value]);
+      if (node.target.kind !== "propertyAccessExpression") return walk([node.target, node.value]);
+      switch (speakerStore(node, context.speakers)) {
+        case "field":
+          return walk([node.value]);
+        case "own property":
+          return refuse(node.target.span, "a store into a speaker's own property");
+        case null:
+          return walk([node.target.object, node.value]);
+      }
     },
   },
   ifStatement: modelled((node) => [node.condition, node.thenBlock, node.elseBlock]),
@@ -649,6 +654,21 @@ function globalNames(files: readonly CoreFile[]): ReadonlySet<string> {
 }
 
 /**
+ * A store through a speaker's name, in parentheses too (`speakerStoreTarget`, #2819): `field`, into a built-in field,
+ * `=` or compound, judged by its domain; `own property`; `null` otherwise, which the row walks. The gate publishes a
+ * `speakerField` operand diagnostic only of a `field` store (`outsideAnswers`). No variable or parameter bears a
+ * speaker's name: today's checker refuses that first, TSV001.
+ */
+export function speakerStore(
+  store: AssignmentStatement,
+  speakers: ReadonlySet<string>,
+): "field" | "own property" | null {
+  const target = speakerStoreTarget(store, speakers);
+  if (target === null) return null;
+  return SPEAKER_FIELD_DOMAINS.has(target.property.name) ? "field" : "own property";
+}
+
+/**
  * The first construct of the files outside the slice's syntax, `syntaxRefusals`' first: a statement, an expression, a
  * written type, a name that is no variable of its file, host value, project global or speaker (`player`, a declared
  * one, or the contextual `speaker`). Each node is judged by its row of `DISPOSITIONS`, then its children, so an open
@@ -745,13 +765,16 @@ export function* syntaxRefusals(
         continue;
       }
       yield { file, ...visit.refuse, node, part: false };
-      push(refusedParts(node), node);
+      push(refusedParts(node, speakers), node);
     }
   }
 }
 
 /** What a refused construct evaluates (a call's presentation and callee too), walked on for what it refuses. */
-function refusedParts(node: Statement | Expression): readonly Child[] {
+function refusedParts(
+  node: Statement | Expression,
+  speakers: ReadonlySet<string>,
+): readonly Child[] {
   switch (node.kind) {
     case "callExpression": {
       const callee = node.callee;
@@ -771,8 +794,9 @@ function refusedParts(node: Statement | Expression): readonly Child[] {
     // line's store of its value into the global's name: the case walks the two values alone)
     case "globalStatement":
       return [node.initial, node.assignment?.value ?? null];
+    // (a store through a speaker's name walks its value alone, as its row does)
     case "assignmentStatement":
-      return [node.target, node.value];
+      return speakerStore(node, speakers) === null ? [node.target, node.value] : [node.value];
   }
   return isStatement(node)
     ? [...statementExpressions(node), ...nestedStatements(node), ...handlerBlocks(node)]
@@ -793,7 +817,7 @@ function declaredNames(program: Program): Set<string> {
       if (node.valueVariable !== null) names.add(node.valueVariable.name);
     } else if (node.kind === "functionDeclaration")
       for (const parameter of node.parameters) names.add(parameter.name.name);
-    for (const part of refusedParts(node))
+    for (const part of refusedParts(node, NO_SPEAKERS))
       if (part === null || part.kind === "refusal") continue;
       else if (part.kind === "block")
         for (const statement of part.statements) pending.push(statement);
@@ -842,7 +866,7 @@ function ownNameStores(program: Program): ReadonlySet<AssignmentStatement> {
       for (const part of expressionParts(node)) pending.push(part);
       continue;
     }
-    for (const part of refusedParts(node))
+    for (const part of refusedParts(node, NO_SPEAKERS))
       if (part === null || part.kind === "refusal") continue;
       else if (part.kind === "block")
         for (const statement of part.statements) pending.push(statement);
@@ -850,6 +874,7 @@ function ownNameStores(program: Program): ReadonlySet<AssignmentStatement> {
   }
   return found;
 }
+const NO_SPEAKERS: ReadonlySet<string> = new Set();
 const NO_HOSTS: ReadonlySet<string> = new Set();
 
 /**

@@ -17,7 +17,7 @@ Which tool answers which question:
 | Which receiving-context class (A, R, R+, L, I; #1072) has each typed call of a list of cases, with its fixed points?                                           | `receiving.mjs` (its header)                                                     |
 | A compiler pull request's whole replay of base against head                                                                                                    | `tools/compiler-replay.mjs`                                                      |
 | The evidence for a change meant to keep behaviour: the set, the converted packages and the checks, as one report (the areas: `compiler-replay collect`, #2844) | `tools/compiler-replay.mjs evidence`                                             |
-| Do the converted packages' analysis and compile, through every gate of the route, differ between two trees?                                                   | `packages.mjs` (its header)                                                      |
+| Do the converted packages' analysis and research-route compile differ between two trees?                                                                       | `packages.mjs` (its header)                                                      |
 
 ## The runner's contract
 

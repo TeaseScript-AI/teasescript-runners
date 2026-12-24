@@ -31,8 +31,8 @@ export class ReceivingScan implements Proof {
 }
 
 /**
- * #4007 (report 53475 clause 3): a root's source-ordered decision as one pass-local demand (`a5`), asked by its admission
- * and, where one kept initializer in live code stores it, by a read (`Values.canReadReceivingDecision`); a proof only
+ * #4007 (report 53475 clause 3): a root's source-ordered decision as one pass-local demand (`a5`), asked by its
+ * admission and by a read of it where one live initializer stores it (`Values.canReadReceivingDecision`); a proof only
  * where a test's proof settles one scalar kind, so each store bringing outside data owes it a check (`ScanFound.proved`).
  */
 export function receivingProof(

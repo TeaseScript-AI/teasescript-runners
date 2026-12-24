@@ -17,7 +17,7 @@ import { TEMPORAL_KINDS } from "../../temporal-builtins.js";
 import { isTextMember } from "../../text-operations.js";
 import { isKnown, members, type StaticType } from "../../static-types.js";
 import { caseLiteral, impossibleCaseMessage } from "../../switch-cases.js";
-import type { PlaceId } from "../graph.js";
+import type { PlaceId, SourceSite } from "../graph.js";
 import type { FlowNode } from "./flow-graph.js";
 import type { AdmittedType, Answers } from "./answers.js";
 import { joinSteps, keptSteps } from "./budget.js";
@@ -37,9 +37,8 @@ import {
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
-import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
+import { nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
-import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
 import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
@@ -76,8 +75,7 @@ import {
   speakerParts,
   speakerPositions,
 } from "./slice-syntax/speaker-positions.js";
-import { isSpeakerText } from "./contract/terms.js";
-import { isRunChecked, type Outside, runChecked } from "./slice-syntax.js";
+import { isRunChecked, type Outside, runChecked, speakerStore } from "./slice-syntax.js";
 
 /**
  * A gate's refusals, each yielded. Its return is `void`: a `return` of a refusal, as these functions once gave their
@@ -134,7 +132,7 @@ export const SPEAKER_FIELD_KINDS: ReadonlyMap<string, FieldKinds> = new Map([
 /**
  * The operand rules the route reports as the core gives them: C13's (a `for` loop's iterable, a method's argument,
  * what `toJson` writes), C3's (a condition, `and`, `or`, `not`), C4's (an arithmetic or comparison operand), C11's (a
- * `${…}` value), a built-in field's domain at a store (`speakerField`, #2819) and C12's at a dict
+ * `${…}` value), a field's domain at a `"field"` store of `speakerStore` (`speakerField`, #2819) and C12's at a dict
  * literal's key (`key`). An operand diagnostic of any other rule, or of the last two elsewhere, refuses its program.
  */
 const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
@@ -165,10 +163,18 @@ function readsMember(tag: string, name: string): boolean {
   return tag === "string" && name === "length";
 }
 
-/** The speaker table's context over `index` (`SPEAKER_POSITIONS`): the stores whose fields the analysis names. */
-function speakerContext(answers: Answers, index: SliceIndex): SpeakerContext {
-  const { reachedFields } = answers.program();
-  return { index, fieldStore: (store) => reachedFields.has(siteKey(index.site(store.target))) };
+/** The speaker table's context over `index` (`SPEAKER_POSITIONS`): its `field` stores' places. */
+function speakerContext(
+  answers: Answers,
+  index: SliceIndex,
+  speakers: ReadonlySet<string>,
+): SpeakerContext {
+  const fields = answers.program().fieldStores;
+  return {
+    index,
+    fieldStore: (store) =>
+      speakerStore(store, speakers) === "field" && fields.has(siteKey(index.site(store.value))),
+  };
 }
 
 /**
@@ -241,16 +247,24 @@ export function* outsideAnswers(
   index: SliceIndex,
   speakers: ReadonlySet<string>,
   lifted: LiftedAdds,
-  nulls: NullOperands,
 ): Refused {
   const at = (site: { readonly file: number; readonly start: number; readonly end: number }) =>
     index.spanAt(site);
   for (const { site, what } of answers.fallbackRefusals)
     yield { file: site.file, span: at(site), what };
+  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`)
+  const taken = (site: SourceSite): boolean => {
+    const store = index.storeAt(site);
+    return store?.kind === "assignmentStatement" && speakerStore(store, speakers) === "field";
+  };
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
+    if (
+      !ROUTE_OPERAND_RULES.has(rule) ||
+      (rule === "speakerField" && !taken(diagnostic.site)) ||
+      (rule === "key" && !index.isDictKey(diagnostic.site))
+    ) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -332,9 +346,7 @@ export function* outsideAnswers(
   // answer has no kind to check a written type's place by, as V30 §13 does (#5691)
   const admitted = selectionAdmitted(answers, index);
   const nullUse = nullUseReads(answers, index);
-  const { reachedFields } = answers.program();
   for (const read of index.properties) {
-    if (reachedFields.has(siteKey(index.site(read)))) continue;
     // (a member the receiver's kind lacks stops the run where it is read, TSR017)
     const memberRead = runChecked(
       { file: index.fileOf(read), span: read.span, what: "this member or element read" },
@@ -371,14 +383,14 @@ export function* outsideAnswers(
       };
   }
   // a value that may be a speaker outside the positions the route takes one at (`SPEAKER_POSITIONS`), in a project that
-  // reads a speaker's name or the contextual `speaker` as a value; one that reads it only as the receiver of stores
-  // whose fields the analysis names holds no speaker's value
+  // reads a speaker's name or the contextual `speaker` as a value; a project that reads one only as a `field` store's
+  // receiver holds no speaker's value
   const fieldReceiver = (read: Expression): boolean => {
     const store = index.storeOfReceiver(read);
     return (
       store?.target.kind === "propertyAccessExpression" &&
       store.target.object === read &&
-      reachedFields.has(siteKey(index.site(store.target)))
+      speakerStore(store, speakers) === "field"
     );
   };
   // (an expression the flow graph does not hold has no answer, so no value of its own)
@@ -390,7 +402,7 @@ export function* outsideAnswers(
   const readsSpeaker = index.reads.some(
     (read) => (speakers.has(read.name) || read.name === "speaker") && !fieldReceiver(read),
   );
-  const speakerAt = readsSpeaker ? speakerContext(answers, index) : null;
+  const speakerAt = readsSpeaker ? speakerContext(answers, index, speakers) : null;
   if (speakerAt !== null) {
     const taken = speakerPositions(speakerAt);
     for (const expression of index.expressions)
@@ -429,10 +441,10 @@ export function* outsideAnswers(
         what: "this store into a message's text",
       };
   }
-  // `toJson` of a value that may hold a speaker, whose start values are not all checked (#4553, #4557). Where none
-  // entered a part, only the argument itself can be one, which no arm of `SPEAKER_POSITIONS` takes; else what the walk
-  // has not shown free of one holds it: a place without items, an unknown not of outside data alone (the host and
-  // storage hand in no speaker), and a part below the walk's end
+  // `toJson` of a value that may hold a speaker, whose start values get no check at the session's start (#4553). Where
+  // no speaker entered a part, one can be only the argument itself, which no arm of `SPEAKER_POSITIONS` takes; where one
+  // did, what the walk has not shown free of one counts as holding it: a place without items, an unknown not of outside
+  // data alone (the host and storage hand in no speaker), and a part below the walk's end
   const entered = speakerEnteredPart(speakerAt, heldKinds);
   const holdsSpeaker = (value: Expression): boolean => {
     const node = nodeOf(answers, index, value);
@@ -468,16 +480,14 @@ export function* outsideAnswers(
       )
         yield { file: index.fileOf(value), span: value.span, what: "this use of a speaker" };
     }
-  // a built-in field's value of a speaker declaration that may not fit it (`SPEAKER_FIELD_KINDS`); a custom property's,
-  // only where it holds the contextual `speaker`, which a declaration may use only to read its own earlier properties
-  // (V30 §37, #4558): one the analysis reads as the speaker's field holds none
+  // a built-in field's value of a speaker declaration that may not fit it (`SPEAKER_FIELD_KINDS`); a custom property's
+  // value matters only to the reads and stores of the speaker, which the route refuses (#4436, #2819), and to `toJson`
+  // (above), unless it holds the contextual `speaker`, which a declaration may use only to read its own earlier
+  // properties (V30 §37, #4558)
   const holdsContextual = (value: Expression): boolean => {
-    const file = index.fileOf(value);
     const pending: Expression[] = [value];
     for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
       if (at.kind === "identifier" && at.name === "speaker") return true;
-      const { start, end } = at.span;
-      if (reachedFields.has(siteKey({ file, start: start.offset, end: end.offset }))) continue;
       for (const child of expressionChildren(at)) pending.push(child);
     }
     return false;
@@ -516,25 +526,24 @@ export function* outsideAnswers(
       }
   // (a unit's one operand, its amount)
   for (const unit of index.units)
-    for (const { position, operand, outside } of runCheckedOperands(answers, index, unit, nulls)) {
+    for (const { position, operand, outside } of runCheckedOperands(answers, index, unit)) {
       const refused = {
         file: index.fileOf(unit),
         span: unit.span,
         what: unit.kind === "unitExpression" ? "this unit expression" : "this angle expression",
       };
       yield outside === null
-        ? checkedAt(answers, index, nulls, unit, position, refused, {
-            check: "type",
-            value: operand,
-          })
+        ? checkedAt(answers, index, unit, position, refused, { check: "type", value: operand })
         : outsideWarning(refused, outside);
     }
   for (const call of index.calls) {
-    if (callsAuthor(index, call)) continue;
+    // (an argument of a function the script declares is a store into its parameter, whose check is the stores' rule:
+    // no built-in reads it)
+    if (call.arguments.some((argument) => index.calleeOf(argument) !== undefined)) continue;
     // (a line's kinds are those of the properties its `y:` and `x:` name, known only by their texts, #5767)
     if (lineSelectors(call).some((selector) => knownText(answers, index, selector) === undefined))
       yield { file: index.fileOf(call), span: call.span, what: "this call expression" };
-    for (const argument of runCheckedOperands(answers, index, call, nulls)) {
+    for (const argument of runCheckedOperands(answers, index, call)) {
       const conversion = runCheckedConversion(call, argument.position);
       const outside = {
         file: index.fileOf(call),
@@ -562,7 +571,7 @@ export function* outsideAnswers(
           yield { ...outside, because: () => "beside a default it has not proved" };
           break;
         }
-        const held = checkedAt(answers, index, nulls, call, argument.position, outside, run);
+        const held = checkedAt(answers, index, call, argument.position, outside, run);
         if (isRunChecked(held)) continue;
         yield held;
         break;
@@ -574,7 +583,7 @@ export function* outsideAnswers(
             runCheckedWarning(run),
             "creator can act",
           )
-        : checkedAt(answers, index, nulls, call, argument.position, outside, run);
+        : checkedAt(answers, index, call, argument.position, outside, run);
       yield refused;
       if (!isRunChecked(refused)) break;
     }
@@ -613,10 +622,18 @@ export function* outsideAnswers(
         }
       }
     }
-  for (const node of statementOperandNodes(index)) {
+  for (const node of [
+    ...index.statements,
+    ...index.asks,
+    ...index.buttons,
+    ...index.commands,
+    ...index.says,
+    ...index.interpolated,
+    ...index.tagQueries,
+  ]) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
-    for (const operand of runCheckedOperands(answers, index, node, nulls)) {
+    for (const operand of runCheckedOperands(answers, index, node)) {
       const instruction = {
         file: index.fileOf(operand.operand),
         span: operand.operand.span,
@@ -627,15 +644,10 @@ export function* outsideAnswers(
         continue;
       }
       const button = buttonRefusal(index, node, operand.operand);
-      const refused = checkedAt(
-        answers,
-        index,
-        nulls,
-        node,
-        operand.position,
-        button ?? instruction,
-        { check: "type", value: operand.operand },
-      );
+      const refused = checkedAt(answers, index, node, operand.position, button ?? instruction, {
+        check: "type",
+        value: operand.operand,
+      });
       yield refused;
       if (!isRunChecked(refused)) break;
     }
@@ -916,14 +928,13 @@ function unshownChoiceText(
 /**
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
- * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
- * `nullOperands`) and `base64LetDefault`'s default.
+ * refuses (#5691), the construct's first refused part. Left out: an operand with an error of its own (`operandErrors`) and
+ * `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
   index: SliceIndex,
   node: Statement | Expression,
-  nulls: NullOperands,
 ): Generator<
   { readonly operand: Expression; readonly position: string; readonly outside: RunCheck | null },
   void
@@ -939,12 +950,6 @@ function* runCheckedOperands(
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
-    const answered = nulls.answers.get(operand);
-    if (answered === "error") continue;
-    if (answered !== undefined) {
-      yield { operand, position, outside: answered === "warning" ? null : answered };
-      continue;
-    }
     if (rule === undefined || !operandAdmitted(answers, index, node, position, operand, rule)) {
       yield { operand, position, outside: null };
       continue;
@@ -952,122 +957,6 @@ function* runCheckedOperands(
     const outside = fromOutside(answers, index, node, position, operand, rule);
     if (outside !== null) yield { operand, position, outside };
   }
-}
-
-/** The operands only a possible `null` keeps out (`onlyNull`): what answers each, and the diagnostics made for them. */
-export interface NullOperands {
-  /**
-   * `error`: a compile error stands at it, its refusal's answer. The route plans past any other: `warning`, with the
-   * `null`'s own, or with the check of outside data it may hold too (`fromOutside`), whose one warning it gets.
-   */
-  readonly answers: ReadonlyMap<Expression, "error" | "warning" | RunCheck>;
-  readonly made: readonly CoreDiagnostic[];
-}
-
-/**
- * V30 §13's required check at the operands the run checks itself, for the screen and the publication of one compile
- * alike. An error, of `made` or the analysis's own at its place, answers the operand; a warning, of `made` or outside
- * data's (r4-551), plans it past with the run's check. So no operand loses its refusal in silence.
- */
-export function nullOperands(answers: Answers, index: SliceIndex): NullOperands {
-  const found = new Map<Expression, "error" | "warning" | RunCheck>();
-  const made: CoreDiagnostic[] = [];
-  const sites = diagnosticSites(answers);
-  for (const node of operandNodes(index))
-    for (const [position, operand] of positionsOf(node)) {
-      const held = onlyNull(answers, index, node, position, operand);
-      if (held === null) continue;
-      if (sites.at(index.site(unwrap(operand))).some((d) => d.class === "compile-error")) {
-        found.set(operand, "error");
-        continue;
-      }
-      const at = nodeOf(answers, index, operand);
-      const diagnostic = answers.nullAtOperand(at, held.item, held.takes, held.fits);
-      const error = diagnostic?.class === "compile-error";
-      const outside = error
-        ? null
-        : fromOutside(answers, index, node, position, operand, held.rule);
-      if (diagnostic !== null && outside === null) made.push(diagnostic);
-      found.set(operand, error ? "error" : (outside ?? "warning"));
-    }
-  return { answers: found, made };
-}
-
-/** Every node `outsideAnswers` reads operands of (`runCheckedOperands`), but a call of a function the script declares. */
-function operandNodes(index: SliceIndex): readonly (Statement | Expression)[] {
-  return [
-    ...index.units,
-    ...index.calls.filter((call) => !callsAuthor(index, call)),
-    ...statementOperandNodes(index),
-  ];
-}
-
-/** The statements and expressions, no unit and no call, whose operands the table lists. */
-function statementOperandNodes(index: SliceIndex): readonly (Statement | Expression)[] {
-  return [
-    ...index.statements,
-    ...index.asks,
-    ...index.buttons,
-    ...index.commands,
-    ...index.says,
-    ...index.interpolated,
-    ...index.tagQueries,
-  ];
-}
-
-/**
- * Whether an argument of `call` is a store into a parameter of a function the script declares: its check is the stores'
- * rule, and no built-in reads it.
- */
-function callsAuthor(index: SliceIndex, call: CallExpression): boolean {
-  return call.arguments.some((argument) => index.calleeOf(argument) !== undefined);
-}
-
-/**
- * The `null` an operand may hold at a position the run checks (`runCheckedPosition`), with its other items, where each of
- * those fits; `null` where another kind does not, or where the route admits the operand or plans past it without this
- * rule, whose answer stays.
- */
-function onlyNull(
-  answers: Answers,
-  index: SliceIndex,
-  node: Statement | Expression,
-  position: string,
-  operand: Expression,
-): {
-  readonly item: Item;
-  readonly fits: readonly Item[];
-  readonly takes: readonly ItemTag[];
-  readonly rule: OperandRule;
-} | null {
-  const rule = operandRules(node.kind)?.[position];
-  if (
-    rule === undefined ||
-    rule.checked === "conversion" ||
-    rule.elements !== undefined ||
-    !runCheckedPosition(node.kind, position) ||
-    (rule.form !== undefined && !rule.form(operand))
-  )
-    return null;
-  const takes = domainAt(answers, index, node, position, rule.takes);
-  const whole = takesWholeAlone(node, takes, rule.elements);
-  if (
-    takes.includes("null") ||
-    operandAdmitted(answers, index, node, position, operand, rule) ||
-    kindsFit(answers, index, operand, takes, whole)
-  )
-    return null;
-  const items =
-    answers.writtenUnionAt(nodeOf(answers, index, operand)) ??
-    judgedItems(answers, index, operand, []);
-  const item = items.find(({ tag }) => tag === "null");
-  const fits = items.filter(({ tag }) => tag !== "null" && tag !== "empty");
-  return item === undefined ||
-    fits.length === 0 ||
-    misfits(fits, takes, whole).length > 0 ||
-    !placeFits(answers, index, operand, [], takes, whole)
-    ? null
-    : { item, fits, takes, rule };
 }
 
 /** V30 §13's warning at an operand that may hold outside data, which the instruction checks as the script runs (#5754). */
@@ -1096,7 +985,7 @@ function fromOutside(
   if (
     writtenNull(rule, operand) ||
     (node.kind === "callExpression" && givesDefault(node, position)) ||
-    mayRunAt(answers, index, index.site(operand), operand) === false
+    answers.cannotRunAt(index.site(operand))
   )
     return null;
   const open = (at: Expression, steps: readonly string[], takes: readonly ItemTag[]): boolean => {
@@ -1112,9 +1001,6 @@ function fromOutside(
     if (tested !== null && (tested & ~taken) === 0) return false;
     const read = answers.at(node)?.place ?? null;
     if (read === null) return true;
-    // (a store too: the setter checks it)
-    if (position === "interpolation" && isSpeakerText(answers.program().place(read.id).kind))
-      return false;
     const admitted = answers.admittedType(read.id, joinSteps(read.path, steps));
     return (
       admitted.by === "undecided" ||
@@ -1190,13 +1076,12 @@ function base64LetDefault(
 /**
  * An unadmitted operand's refusal, run-checked at a position whose admission and runtime check are one contract
  * (`runCheckedPosition`, #5691), its warning inside the operand's parentheses, where the core's own stands; held where
- * the operand names a kind outside the domain that the rule cannot leave to the run (`onlyOutside`), but a `null` that
- * `nullOperands` warns of, or the row's `form` refuses its known value: decision 81499 on #5869.
+ * the operand names a kind outside the domain that the rule cannot leave to the run (`onlyOutside`) or the row's
+ * known-value check refuses it (`form`), decision 81499 on #5869.
  */
 function checkedAt(
   answers: Answers,
   index: SliceIndex,
-  nulls: NullOperands,
   node: Statement | Expression,
   position: string,
   refused: Outside,
@@ -1205,18 +1090,17 @@ function checkedAt(
   const rule = operandRules(node.kind)?.[position];
   const takes = rule === undefined ? [] : domainAt(answers, index, node, position, rule.takes);
   const lifted =
-    nulls.answers.get(run.value) === "warning" ||
-    (rule !== undefined &&
-      runCheckedPosition(node.kind, position) &&
-      (rule.form === undefined || rule.form(run.value)) &&
-      kindsFit(
-        answers,
-        index,
-        run.value,
-        takes,
-        takesWholeAlone(node, takes, rule.elements),
-        rule.elements,
-      ));
+    rule !== undefined &&
+    runCheckedPosition(node.kind, position) &&
+    (rule.form === undefined || rule.form(run.value)) &&
+    kindsFit(
+      answers,
+      index,
+      run.value,
+      takes,
+      takesWholeAlone(node, takes, rule.elements),
+      rule.elements,
+    );
   if (!lifted)
     return { ...refused, because: () => heldBecause(answers, index, node, position, run.value) };
   return runChecked(

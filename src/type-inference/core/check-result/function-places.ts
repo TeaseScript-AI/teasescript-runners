@@ -714,11 +714,7 @@ export class FunctionPlaces {
     if (sites !== undefined)
       return { named: sites.flatMap((site) => this.index.findExpressionAt(site) ?? []) };
     const place = transferTarget(this.answers, this.index, store).label;
-    const filled = storePlace(this.answers, this.index, store);
-    return {
-      unowed: runCheckedWarning({ check: "unwritten", value, place }),
-      ...(filled === null || filled.path.length > 0 ? {} : { parameter: filled.id }),
-    };
+    return { unowed: runCheckedWarning({ check: "unwritten", value, place }) };
   }
 
   /**

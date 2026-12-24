@@ -176,10 +176,7 @@ const cases: readonly (readonly [string, string])[] = [
     "let ss = [set[1]]\nsay ss.random.indexOf(1)\nexit\n",
     "Copy 'ss.random' into a list with the toList method first.",
   ],
-  [
-    "let rack = [player, hostValue]\nsay rack.random.title\nexit\n",
-    "Assign the property before this line.",
-  ],
+  ["let rack = [player]\nsay rack.random.rank\nexit\n", "Assign the property before this line."],
   [
     'speaker sage { title: "Sage" }\nlet value = sage\nsay value.get(0, default: 3)\nexit\n',
     "A speaker has no methods. Use one of its properties instead.",
@@ -363,7 +360,7 @@ const cases: readonly (readonly [string, string])[] = [
   ),
   [
     "let items = [hostValue]\nsay items.join\nexit\n",
-    "If every element can be shown as text, call the join method with parentheses. Otherwise, select an element or a property first.",
+    "Call the join method with parentheses, on elements that can be shown as text.",
   ],
   [
     'function show(x: string | integer) {\n  say x.trim\n}\nshow("a")\nshow(1)\nexit\n',

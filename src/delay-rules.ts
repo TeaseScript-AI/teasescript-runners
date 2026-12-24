@@ -84,24 +84,12 @@ export function pacingMessage(shown: string): string {
   return `Say pacing must be a duration of at least ${formatDuration(0)}, but this is ${shown}.`;
 }
 
-/**
- * Why a pacing cannot be a value that gives nothing; `commaLine`, the line its comma ends, or `null` where the comma may
- * stand on the pacing's own line. It names no edit: removing the comma or the value can change what the script does.
- */
-export function noPacingMessage(commaLine: number | null): string {
-  const comma =
-    commaLine === null
-      ? "The comma before this makes it"
-      : `The comma that ends line ${commaLine} makes this`;
-  return `${comma} the say's pacing, but it gives nothing. A pacing is a duration such as '3 s'.`;
-}
-
 export function timeoutLengthMessage(command: "showButton" | "askForm", shown: string): string {
   return command === "showButton"
-    ? `A showButton timeout must be a duration greater than zero, but this is ${shown}. Remove the timeout to wait for the click without a time limit.`
+    ? `A showButton timeout must be a duration greater than zero, but this is ${shown}. Remove 'timeout:' to wait for the click without a time limit.`
     : `An askForm timeout must be a duration greater than zero, but this is ${shown}. Remove 'timeout:' and 'onTimeout:' to wait without a time limit.`;
 }
 
 export function timeoutSceneTimeMessage(command: "showButton" | "askForm"): string {
-  return `This ${command} timeout is too long for scene time to reach. Use a shorter timeout, or remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`;
+  return `This ${command} timeout is too long for scene time to reach. Use a shorter timeout, or remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "'timeout:'"} to wait without a time limit.`;
 }

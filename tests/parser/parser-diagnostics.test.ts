@@ -197,24 +197,6 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     ],
     ["let v = [playAudio(file: }, 4]", ["TSP012", "TSP017"], [4], ["let", "exit"]],
     ["let v = [[playAudio }, 4], 5]", ["TSP012"], [4, 5], ["let", "exit"]],
-    // No report calls a closer missing that is there: after an error inside the bracket, the parser skips the closer,
-    ['let v = [(askBoolean "Q", yes: 1), 4]', ["TSP032"], [], ["let", "exit"]],
-    ['let v = { a: askBoolean "Q", yes: 1 }', ["TSP032"], [], ["let", "exit"]],
-    ['let v = f(askBoolean "Q", yes: 1)', ["TSP032"], [], ["let", "exit"]],
-    ['playAudio(file: askBoolean "Q", yes: 1)', ["TSP032"], [], ["exit"]],
-    ['let v = say(askBoolean "Q", yes: 1)', ["TSP032"], [], ["exit"]],
-    // stops at the closer of a bracket inside it,
-    ['let v = { a: (askChoice("A", "B")), b: 4 }', ["TSP032"], [], ["let", "exit"]],
-    // or stops at the comma that is the error.
-    ['let v = xs[askChoice "A", , "B"]', ["TSP030"], [], ["let", "exit"]],
-    // A mistake in the bracket itself is still reported, also after an error in the part before it,
-    ["let v = { a: (1, 2), b: 4 }", ["TSP017", "TSP017"], [], ["let", "exit"]],
-    ["let v = [1 +, (2, 3)]", ["TSP012", "TSP017"], [3], ["let", "exit"]],
-    ["let v = [1 +, f(2 3)]", ["TSP012", "TSP017", "TSP017"], [2], ["let", "exit"]],
-    // and so is a closer that is missing, or that may belong to a bracket around this one.
-    ['let v = (askBoolean "Q", yes: 1', ["TSP032", "TSP017"], [], ["exit"]],
-    ['let v = [(askBoolean "Q", yes: 1], 4)', ["TSP032", "TSP017", "TSP017"], [], ["let", "exit"]],
-    ['let v = [[askBoolean "Q", yes: 1, 4]', ["TSP032", "TSP017", "TSP017"], [], ["let", "exit"]],
     ["switch 1 { case playAudio }", ["TSP012"], [1], ["switch", "exit"]],
     [
       "speaker actor { textColor: playAudio }",
@@ -420,8 +402,6 @@ test("a string or regex without its closing delimiter reports only that", () => 
     // A `/` after a mode word stays a division where main read one: the ask's question is what misses its quote.
     ['say prose / askText "x', ["TSL003 20-22"]],
     ['let q = askNumber prose / askText "x', ["TSL003 34-36"]],
-    // A list that ends behind the open text did not lose its `as` to it.
-    ['save [\n  "a,\n  "b"\n]\nexit', ["TSL003 9-11", "TSP036 20-20"]],
   ];
   for (const [source, expected, firstMessage] of cases) {
     const compilation = compileSource(source);
@@ -437,15 +417,7 @@ test("a string or regex without its closing delimiter reports only that", () => 
       assert.equal(compilation.diagnostics[0]?.message, firstMessage, source);
   }
   // Where the lexer took a `/` for division, a string that the regex holds still makes the parse try a regex there.
-  for (const source of [
-    'say prose /"abc/\nexit',
-    'let answer = askText prose /"abc/\nexit',
-    'say skippable /"abc/\nexit',
-    'say prose(align: "center") /"abc/\nexit',
-    // A quote in a comment opens no text.
-    'let prose = 4\nsay prose / 2 // 5" and 1/2\nexit',
-    'let prose = 4\nsay prose / 2 /* 5" and 1/2 */\nexit',
-  ]) {
+  for (const source of ['say prose /"abc/\nexit', 'let answer = askText prose /"abc/\nexit']) {
     assert.deepEqual(compileSource(source).diagnostics, [], source);
   }
 });

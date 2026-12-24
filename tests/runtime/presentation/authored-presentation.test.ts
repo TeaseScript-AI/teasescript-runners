@@ -182,11 +182,6 @@ test("a colour error names the rejected value and why, and each example it offer
     ['say prose(background: #) "x"', "background"],
     ["speaker vera { color: # }", "color"],
     ["speaker vera { prose: { background: # } }", "background"],
-    ["speaker vera {}\nlet lead = vera\nlead.color = #", "color"],
-    [
-      "speaker vera {}\nspeaker nora {}\nlet lead = vera\nif chance(50) { lead = nora }\nlead.bubble = { background: # }",
-      "background",
-    ],
     ['let a = askBoolean prose(color: #) "Sure?"', "color"],
   ] as const;
   for (const [site, name] of options)

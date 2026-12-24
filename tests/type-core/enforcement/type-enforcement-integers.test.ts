@@ -370,7 +370,7 @@ test("a duration rejects numeric initializers, assignments and sums", () => {
     ],
     [
       "TSV035",
-      "'+' cannot combine a duration and a whole number (integer). A number counts as a time only with a unit after it, as in '5 s' or '(5 + 10) s'.",
+      "A duration and a number cannot be combined with '+'. Give the number a unit, such as '5 s'.",
       "pause + 5",
     ],
   ]);

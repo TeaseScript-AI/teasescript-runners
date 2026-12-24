@@ -163,10 +163,6 @@ const RUNS_HELD: ReadonlyMap<string, string> = new Map([
     "cp9-cells/review/returned-record-reference",
     "cp9-cells/3b/paths/reference",
   ].map((name) => [name, "a read of `player`, a speaker the oracle does not keep"] as const),
-  [
-    "cp9-cells/r46/m3/own/ledger/reference-store",
-    "a speaker's own field, which the oracle does not keep",
-  ],
   ...[
     "cp9-cells/3b/invalidation/shuffle/changed",
     "cp9-cells/3b/review-early/a1-reorder-shuffle",
@@ -314,8 +310,8 @@ const RECORD_CODES: Readonly<Record<string, readonly string[]>> = {
   "written-target": ["TSV041", "TSV044"],
   "integer-use": ["TSV011", "TSV043"],
   // (C13: a `for` loop's iterable, a method's argument, the elements a `join` or a `sort` reads are a member's; C11: a
-  // `${…}` value; TSV035 a number beside a duration)
-  operator: ["TSV012", "TSV035", "TSV042", "TSV043"],
+  // `${…}` value)
+  operator: ["TSV012", "TSV042", "TSV043"],
   // (r4-489: a call on a handle is its kind's, TSV034 a timer's, TSV037 a media's, TSV059 a camera's; TSV020 its
   // arguments)
   "member-read": ["TSV042", "TSV043", "TSV020", "TSV034", "TSV037", "TSV059"],

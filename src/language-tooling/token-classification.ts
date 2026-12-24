@@ -1,6 +1,7 @@
 // The class of each token and comment of a source, for an editor or a code view to colour (`classifyTokens`).
 
 import type { Program, TypeAnnotation } from "../ast.js";
+import { lex } from "../lexer.js";
 import { type ParseResult } from "../parser.js";
 import {
   isCommand,
@@ -11,7 +12,7 @@ import { type SourceSpan } from "../source.js";
 import { syntaxNodes, type SyntaxNode } from "../parser/syntax-nodes.js";
 import { TokenKind, type Token } from "../token.js";
 import type { LanguageTokenClass } from "../token-classes.js";
-import { type LanguageRange, lexDocument, parseDocument } from "../language-tooling.js";
+import { type LanguageRange, parseDocument } from "../language-tooling.js";
 
 export interface LanguageToken {
   readonly kind: LanguageTokenClass;
@@ -19,15 +20,21 @@ export interface LanguageToken {
 }
 
 /**
- * The class of every token of `text` and every comment, in source order, as `parsed`, its parse, read them, by default
- * the parse editor help and formatting share. A built-in function or engine reference, such as `round` or `player`, is a
- * `name`, as the themes have no colour of their own for it. A source with errors still has a class for every token.
+ * The class of every token of `text` and every comment, in source order, for an editor or a code view to colour. `text`
+ * is lexed as `parsed`, its parse, read it, by default the parse editor help and formatting share, so a `/` the parser
+ * read as a regex starts one (V30 §8). A word's class comes from the language facts: a grammar keyword (V30 §38) is a
+ * `keyword`, a protected type name a `type`, and a command or an ask that the parser reads by name (`COMMANDS`) a
+ * `command`; a built-in function or engine reference, such as `round`, `pi`, or `player`, is a `name`, as the themes
+ * have no colour of their own for it. A word in a written type is a `type`, a message mode, skip word, or `instant`
+ * where the parse read it so a `keyword`, and a unit, a word after `.`, and a word before `:`, a key, a named
+ * argument's label, or a declared name, are `name`s. A source with errors still has a class for every token the lexer
+ * reads. Whitespace and line breaks have none.
  */
 export function classifyTokens(
   text: string,
   parsed: ParseResult = parseDocument(text),
 ): readonly LanguageToken[] {
-  const { tokens, comments } = lexDocument(text, parsed);
+  const { tokens, comments } = lex(text, parsed.regexStarts);
   const { types, modifiers } = syntaxReadings(parsed.program);
   const classified: LanguageToken[] = [];
   let comment = 0;
@@ -36,8 +43,6 @@ export function classifyTokens(
   let typeEnd = -1;
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!;
-    // The end of a text without its closing quote (`lexWithEndedTexts`).
-    if (token.kind === TokenKind.StringEnd && token.lexeme === "") continue;
     const start = token.span.start.offset;
     // Comments lie between tokens; only a block comment's line breaks are tokens, inside it.
     while (comment < comments.length && comments[comment]!.start.offset < start)

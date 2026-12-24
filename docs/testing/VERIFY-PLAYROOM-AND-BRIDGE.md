@@ -110,8 +110,6 @@ of `player/`, `src/`, `playground/` or their TypeScript output (`tools/player-sm
 A run goes on past a failing scenario, each next one in a fresh tab, and ends non-zero naming every scenario that
 failed; `PLAYER_SMOKE_STOP_AT_FIRST=1`, for work on one scenario, stops it at its first failure. A later failure can
 come from what an earlier failed scenario left in the profile or the smoke's server; run such a scenario alone to tell.
-On a build with local changes Debug reads no recording: a run with a scenario of its rewind or recovery that failed
-nothing ends with 77, NOT PLAYED.
 
 The smoke plays on machines a player could have (#8149): a desktop with a mouse, or, where the page loads in a window
 narrower than 600 px, a phone with touch, unless a scenario starts a browser with other pointers; each scenario starts
@@ -146,11 +144,6 @@ packages they import as `tools/player-smoke/package-addresses.mjs` says) and in 
 of the origin from `driver.openTab`; what it returns is printed. Run it alone on
 the queue, in a `--checkout` (the queue builds the Playroom there), its files given with `--in`:
 `PLAYER_SMOKE_EXTRA="$SX_IN/probe.mjs" PLAYER_SMOKE_ONLY=<scenario> node tools/player-browser-smoke.mjs`.
-
-What Firefox and WebKit do beside Chromium, `node tools/player-smoke/three-engines.mjs` plays: scenarios of your own, on
-one commit or several, with or without a patch, in a hosted room, at a phone's size, with real keys or on a bad line,
-each answer printed beside the others. Its header gives the module's form. It only prints what each engine did: what
-must keep holding belongs in the smoke or a test.
 
 A UI review's recordings come from such a module as well: `clips.recordClip` writes a play as a clip into the job's
 results, and `clips.pairClips`, or `tools/player-smoke/clips/pair.mjs` from two jobs' clips, sets two clips of one play
@@ -218,8 +211,9 @@ smoke does not predetermine that later tooling decision.
 
 ## The Worker activation gate kit
 
-`tools/player-gate/` measured what the Playroom's engine costs in its Worker. The gate is decided: the engine runs in its
-Worker, and #2410's description has the figures. The kit still runs its scenarios in real browsers and on the Pixel 4a,
-outside CI, never with a threshold; it changes no product file. Its README
-([`tools/player-gate/README.md`](../../tools/player-gate/README.md)) has what it measures, what passes a sample, the
-files and how to run it.
+`tools/player-gate/` measures what the Worker activation gate's cost report needs to decide whether the Playroom's engine moves into its
+Worker: real browsers and the Pixel 4a, outside CI, never a threshold; it changes no product file. Every value a cell
+reports derives from records that passed the kit's shared validation: each row is parsed once against its scenario's
+closed shape, and the derivations read only those validated copies; every cell is `measured, validated`. The headline, the summary and the R0 comparison hold timings and
+pass/fail only. The kit's README ([`tools/player-gate/README.md`](../../tools/player-gate/README.md)) has what the
+validation covers and what it leaves to review, what the kit measures, the files and how to run R0.
