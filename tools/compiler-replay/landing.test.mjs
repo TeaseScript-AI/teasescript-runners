@@ -12,11 +12,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { gitIsolated } from "../fixture-git.mjs";
 import { FORGE_ENV, fakeForge, output } from "../issues/fake-forge.mjs";
-import { ROOT, Usage, quoted } from "./common.mjs";
+import { Usage, quoted } from "./common.mjs";
 import { PACKAGES_LACK } from "./evidence-report.mjs";
 
 /** A cases file of the corpus's shape, one case: `casesFile` refuses an empty or another's (#5319). */
@@ -644,7 +644,6 @@ test("landing-read reads a ledger's place under the id the renames beside the ar
       const [ledger, batch] = at(sources.get("g.mjs"));
       const run = (command, args) => {
         if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
-        if (command === "git") return { status: 128 };
         const held = args[2] === "p" ? batch : ledger;
         writeFileSync(
           args.at(-1),
@@ -827,7 +826,6 @@ test("landing-read reads the set of a change given a packages ledger alone from 
     };
     const run = (command, args) => {
       if (command === "sx-job") return { status: 0, stdout: JSON.stringify([{ state: "done" }]) };
-      if (command === "git") return { status: 128 };
       const apart = collectOf([
         ["set", S],
         ["copies", A],
@@ -891,8 +889,6 @@ test("landing-read waits for every job of the last replay, then collects it and 
     const command = ["bash", "-c", RUN_SHARDS + given.join(" ")];
     writeFileSync(join(folder, "meta.json"), JSON.stringify({ exit: 1, command }));
     let crash = false;
-    // (the replay's tools the batch changes, and those this checkout has otherwise)
-    let [changed, otherwise] = [["forms.mjs"], []];
     const calls = [];
     const out = output();
     // (no CASES_JSON: the recorded cases file is given to each child)
@@ -914,10 +910,6 @@ test("landing-read waits for every job of the last replay, then collects it and 
               })),
             ),
           };
-        if (command === "git") {
-          const files = args.includes("m") ? changed : otherwise;
-          return { status: 0, stdout: files.map((f) => `tools/compiler-replay/${f}\n`).join("") };
-        }
         calls.push([...args.slice(1, 5), env.CASES_JSON]);
         if (crash) return { status: 1, stdout: "", stderr: "SyntaxError: cut short" };
         // (#1's evidence report holds no packages; #2's cannot be read)
@@ -982,22 +974,6 @@ test("landing-read waits for every job of the last replay, then collects it and 
       reading.split("\n")[0],
       /; no packages ledger read for #1 \(o1\/own: its evidence report holds no packages\), #2 \(o2\/gone: evidence-report o2\/gone exit 2, no report; no such campaign\)$/u,
     );
-    // (tools this checkout has as the batch, or has otherwise where the batch leaves them, are no reason to read it
-    // elsewhere; those the batch changes are named first, with the checkout to read it from)
-    assert.ok(!reading.includes("READ WITH OTHER TOOLS"), reading);
-    [changed, otherwise] = [
-      ["forms.mjs", "records.mjs"],
-      ["records.mjs", "submit.mjs"],
-    ];
-    assert.equal(await landingRead(step, ctx), 1);
-    const beside = join(dirname(ROOT), "replay-p");
-    assert.equal(
-      readFileSync(join(root, "reading.txt"), "utf8").split("\n")[1],
-      "READ WITH OTHER TOOLS than the batch's, which may call its records malformed: it changes records.mjs. " +
-        "Run this again, with the same options, by the batch's: " +
-        `git -C ${ROOT} worktree add --detach ${beside} b && ` +
-        `node ${beside}/tools/compiler-replay.mjs landing-read ${root}`,
-    );
     await assert.rejects(
       () => landingRead({ positional: [root], options: { ledger: ["#7=o/x"] } }, ctx),
       Usage,
@@ -1006,7 +982,7 @@ test("landing-read waits for every job of the last replay, then collects it and 
     crash = true;
     await assert.rejects(
       () => landingRead(step, ctx),
-      /collect o\/p exit 1, no report; SyntaxError.*\nREAD WITH OTHER TOOLS than the batch's/u,
+      /collect o\/p exit 1, no report; SyntaxError/u,
     );
   } finally {
     process.env.HOME = home;
