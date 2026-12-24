@@ -74,6 +74,9 @@ const RESTING = {
 const TAP = {
   // The keyboard's tracking: focus leaves the choice, checked after the task.
   "timer interaction/usePlayerConditions.ts": 2,
+  // The reply spoken to a screen reader, one announcement for all of it: the region empties, then takes the text.
+  "timer transcript/useMessageUpdateAnnouncements.ts": 2,
+  "update shell/UpdateBoundary.vue in shell/PlayerComposition.vue": 4,
   // Each frame until the first that shows the next question's buttons, from which a press on them counts (#8027).
   "frame interaction/useFreshPress.ts": 4,
   ...of(PLAY_AREA, {
