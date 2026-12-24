@@ -1,12 +1,12 @@
 // #4320: an operand of open type at a `save`'s and a `delete`'s key, a `wait`'s amount and a `showImage`'s image. The
 // cells come from the operand table (each row's `open` forms); each case's answer is stated from V30 §13, V30 §22,
-// V30 §25, V30 §27 and ERRORS.md: its checks and runs, the instruction's fault at its span, or no plan where a value
-// inside the operand is a compile error. The instruction's own check as the script runs is the claim's guard.
+// V30 §25, V30 §27 and ERRORS.md: today's checks and runs, the instruction's fault at its span, or no plan where today's
+// checker gives a compile error inside the operand. The instruction's own check as the script runs is the claim's guard.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { type ProjectDiagnostic } from "../../../src/compiler.js";
+import { compileProject, type ProjectDiagnostic } from "../../../src/compiler.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
 import {
@@ -37,6 +37,11 @@ function routed(source: string): ReturnType<typeof publishedRoute> {
   for (const other of each.slice(1))
     assert.equal(other.text, each[0]!.text, `the four modes differ\n${source}`);
   return each[0]!;
+}
+
+function today(source: string): { plan: InstructionPlan | null; errors: string[] } {
+  const { plan, diagnostics } = compileProject([{ path: MAIN, source }], { globals: GLOBALS });
+  return { plan, errors: errorsOf(diagnostics) };
 }
 
 /** Each compile error as `code@start:end`. */
@@ -104,10 +109,6 @@ interface Row {
 const ROWS: Readonly<Record<string, Row>> = {
   "saveStatement:key": { statement: (x) => `save 1 as ${x}`, values: ['"a"', '"b"'] },
   "deleteStatement:key": { statement: (x) => `delete ${x}`, values: ['"a"', '"b"'] },
-  "loadExpression:key": {
-    statement: (x) => `let read = load(${x}, default: 0)`,
-    values: ['"a"', '"b"'],
-  },
   "waitStatement:amount": { statement: (x) => `wait ${x} s`, values: ["1", "2"] },
   "showImageStatement:image": {
     statement: (x) => `showImage ${x}`,
@@ -136,10 +137,9 @@ const CELLS = Object.keys(OPERAND_POSITIONS).flatMap((kind) =>
 const inFunction = (statement: string, calls: readonly string[], parameters = "v"): string =>
   `${statement.includes("carry(") ? CARRY : ""}function f(${parameters}) {\n  ${statement}\n}\n${calls.map((call) => `f(${call})\n`).join("")}`;
 
-test("#4320: the table's open forms are the accepted ones: a read at a save's, a delete's and a load's key, a read and a call at a wait's amount, a read, a call and an element read at an image", () => {
+test("#4320: the table's open forms are the accepted ones: a read at a save's and a delete's key, a read and a call at a wait's amount, a read, a call and an element read at an image", () => {
   assert.deepEqual(CELLS.map(({ id, form }) => `${id} ${form}`).sort(), [
     "deleteStatement:key read",
-    "loadExpression:key read",
     "saveStatement:key read",
     "showImageStatement:image call",
     "showImageStatement:image element",
@@ -166,7 +166,6 @@ test("#4320: at each row's open forms, an operand a function's joined answer lea
       const expected: Readonly<Record<string, Partial<typeof after>>> = {
         saveStatement: { storage: JSON.stringify(stored.map(({ key }) => ({ key, value: 1 }))) },
         deleteStatement: { storage: "[]" },
-        loadExpression: { storage: JSON.stringify(stored) },
         showImageStatement: { image: "b.jpg" },
       };
       assert.deepEqual({ ...after, ...expected[kind] }, after, source);
@@ -192,12 +191,6 @@ const WRONG: Readonly<
     [true, "TSR054", true],
     [null, "TSR054", false],
   ],
-  loadExpression: [
-    [7, "TSR054", true],
-    [2.5, "TSR054", true],
-    [true, "TSR054", true],
-    [null, "TSR054", false],
-  ],
   waitStatement: [
     ["x", "TSR027", true],
     [true, "TSR027", true],
@@ -215,7 +208,6 @@ test("V30 §13, V30 §22, V30 §25 and V30 §27: at each row, a value of a kind 
   const fitting: Readonly<Record<string, Host>> = {
     saveStatement: "k",
     deleteStatement: "k",
-    loadExpression: "k",
     waitStatement: 2,
     showImageStatement: "a.jpg",
   };
@@ -260,7 +252,6 @@ test("V30 §13, V30 §22, V30 §25 and V30 §27: at each row, a value of a kind 
     const effect = new Map<string, unknown>([
       ["saveStatement", { storage: JSON.stringify([{ key: "k", value: 1 }]), image: null }],
       ["deleteStatement", { storage: "[]", image: null }],
-      ["loadExpression", { storage: JSON.stringify(kept), image: null }],
       ["waitStatement", [2000]],
       ["showImageStatement", { storage: JSON.stringify(kept), image: "a.jpg" }],
     ]);
@@ -272,7 +263,7 @@ test("V30 §13, V30 §22, V30 §25 and V30 §27: at each row, a value of a kind 
   }
 });
 
-// --- errors inside an operand ---
+// --- today's errors kept ---
 
 const WRITTEN: readonly (readonly [type: string, values: readonly [string, string]])[] = [
   ["string", ['"a"', '"b"']],
@@ -282,19 +273,9 @@ const WRITTEN: readonly (readonly [type: string, values: readonly [string, strin
   ["list", ["[1]", "[2]"]],
 ];
 
-test("#4320 with the coordinator's rulings on it: inside an open form's operand, a binding with a written type that an untyped parameter fills and an operator beside a joined answer each get what their cell states: no plan, the operator's error, or a plan", () => {
-  // (what each cell's sources get, by `WRITTEN` and then the operator: `e` no plan, with the operator's error alone; `r`
-  // no plan otherwise; `-` a plan, whose instruction checks the value as the script runs, which the test of V30 §13 above
-  // holds; `?` a value of a wrong kind behind a call's joined answer, which has a plan today: not held)
-  const expected = (id: string, form: OpenForm): string =>
-    form === "call"
-      ? id === "waitStatement:amount"
-        ? "?-???e"
-        : "-????e"
-      : id === "waitStatement:amount"
-        ? "r-rrre"
-        : "-rrrre";
-  for (const { id, row, form } of CELLS) {
+test("#4320 with the coordinator's rulings on it: where today's checker gives a compile error inside an open form's operand, through a binding with a written type that an untyped parameter fills or an operator beside a joined answer, the route publishes no plan", () => {
+  let erring = 0;
+  for (const { row, form } of CELLS) {
     const sources = [
       ...WRITTEN.map(([type, values]) =>
         inFunction(`let m: ${type} = v\n  ${row.statement(FORMS[form]("m"))}`, values),
@@ -305,47 +286,41 @@ test("#4320 with the coordinator's rulings on it: inside an open form's operand,
         "n, flag: boolean",
       ),
     ].map((source) => `${source}exit\n`);
-    const wanted = expected(id, form);
-    const got = sources.map((source, index) => {
-      if (wanted[index] === "?") return "?";
+    for (const source of sources) {
+      if (today(source).errors.length === 0) continue;
+      erring++;
       const route = routed(source);
-      if (route.plan === "outside") return "r";
-      if (route.plan !== null) return "-";
-      const at = source.indexOf("n + flag");
-      const errors = errorsOf(route.diagnostics);
-      return errors.join() === `TSV043@${at}:${at + "n + flag".length}` ? "e" : "r";
-    });
-    assert.equal(got.join(""), wanted, `${id} ${form}`);
+      assert.ok(
+        route.plan === null || route.plan === "outside",
+        `${source}\n${route.text.slice(0, 400)}`,
+      );
+    }
   }
+  assert.ok(erring > 0);
 });
 
-test("#4320: an admitted operand with a known error inside gives that error's code at its span in the four modes; a typed argument of a wrong kind inside it publishes no plan", () => {
+test("#4320: an admitted operand with a known error inside gets today's code at today's span in the four modes; a typed argument of a wrong kind inside it publishes no plan", () => {
   const first = (type: string) =>
     `function first(x, y: ${type}) {\n  let copy = x\n  return copy\n}\n`;
   const at = (statement: string, values: readonly [string, string], before = "") =>
     `${before}function f(n, flag: boolean) {\n  ${statement}\n}\nf(${values[0]}, true)\nf(${values[1]}, true)\nexit\n`;
   const timeout = (option: string) => `first(n, (showButton "Continue", timeout: ${option}))`;
-  // (each source with its error's code and operand)
-  const sources: (readonly [source: string, code: string, operand: string])[] = [
-    [at("showImage [n][flag]", ROWS["showImageStatement:image"]!.values), "TSV043", "flag"],
-  ];
+  const sources: string[] = [at("showImage [n][flag]", ROWS["showImageStatement:image"]!.values)];
   for (const id of ["waitStatement:amount", "showImageStatement:image"]) {
     const { statement, values } = ROWS[id]!;
     sources.push(
-      [at(statement('first(n, ["a"][flag])'), values, first("string")), "TSV043", "flag"],
-      [at(statement('first(n, ["a"][1.5])'), values, first("string")), "TSV043", "1.5"],
-      [at(`let t = -2 s\n  ${statement(timeout("t"))}`, values, first("duration")), "TSV011", "t"],
-      [at(statement(timeout("0 s")), values, first("duration")), "TSV011", "0 s"],
+      at(statement('first(n, ["a"][flag])'), values, first("string")),
+      at(statement('first(n, ["a"][1.5])'), values, first("string")),
+      at(`let t = -2 s\n  ${statement(timeout("t"))}`, values, first("duration")),
+      at(statement(timeout("0 s")), values, first("duration")),
     );
   }
-  for (const [source, code, operand] of sources) {
+  for (const source of sources) {
+    const expected = today(source).errors;
+    assert.ok(expected.length > 0, source);
     const route = routed(source);
     assert.ok(route.plan !== "outside", `${source}\n${route.text.slice(0, 400)}`);
-    const errors = errorsOf(route.diagnostics).map((error) => {
-      const [found, start, end] = error.split(/[@:]/u);
-      return `${found} «${source.slice(Number(start), Number(end))}»`;
-    });
-    assert.deepEqual(errors, [`${code} «${operand}»`], source);
+    assert.deepEqual(errorsOf(route.diagnostics), expected, source);
   }
   for (const id of ["waitStatement:amount", "showImageStatement:image"]) {
     const { statement, values } = ROWS[id]!;
@@ -354,11 +329,11 @@ test("#4320: an admitted operand with a known error inside gives that error's co
       values,
       "function carry(x, y: integer) {\n  let copy = x\n  return copy\n}\n",
     );
-    const route = routed(typed);
     assert.ok(
-      errorsOf(route.diagnostics).some((error) => error.startsWith("TSV041")),
+      today(typed).errors.some((error) => error.startsWith("TSV041")),
       typed,
     );
+    const route = routed(typed);
     assert.ok(route.plan === null || route.plan === "outside", typed);
   }
 });

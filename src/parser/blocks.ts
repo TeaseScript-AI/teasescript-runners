@@ -66,7 +66,7 @@ export function findBlock(parser: Parser, missing: string, onItsLine = false): b
           startsStatement: false,
         })
       : `The '{' of a block needs no '${word}' before it, as in '${example}'.`;
-  parser.reportPartEnd(parserDiagnosticCode.expectedBlock, known ?? missing);
+  parser.reportInsertion(parserDiagnosticCode.expectedBlock, known ?? missing);
   if (brace === undefined) return false;
   parser.current = brace;
   return true;

@@ -62,6 +62,7 @@ let n = [1, load(k, default: 0)][1]
 say "n ${n}", instant
 exit
 === 8007 untold 1
+@@ expect untold 3 (#8007, #8084)
 @@ globals {"w": {"kind": "object", "properties": [{"name": "p", "value": "ok"}, {"name": "clean", "value": 5}]}, "v": 7}
 function show(x) {
 let n = x.p
@@ -73,6 +74,7 @@ b = seed
 show(b) }
 exit
 === 8007 untold 2
+@@ expect untold 8 (#8007, #8084)
 @@ globals {"w": "ok", "u": true, "v": 7}
 let seed = {p: w, clean: 1}
 if seed.p is string {
@@ -86,6 +88,7 @@ say m
 }
 exit
 === 8007 untold 3
+@@ expect untold 2 (#8007, #8084)
 @@ globals {"w": "", "z": "red", "v": {"kind": "list", "items": [1, "a"]}}
 function inner(x) { let c = x
 c.p = v
@@ -130,6 +133,7 @@ let n: integer = xs.last
 say "${n}", instant
 exit
 === 8075 untold 1
+@@ expect untold 4 (#8075, #6130)
 @@ globals {"hostValue": {"kind": "list", "items": [null]}, "other": "word"}
 let raw: list = hostValue
 let x = null
@@ -138,12 +142,14 @@ x = other
 say "${x}", instant
 exit
 === 8075 untold 2
+@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostA": 1, "hostB": 2, "hostC": "text"}
 let made = hostA < 3
 made = hostC
 say "${made}"
 exit
 === 8075 untold 3
+@@ expect untold 3 (#8075)
 @@ globals {"hostValue": "abc"}
 let src = [{n: 1, tag: "a"}]
 let one = src.removeAt(0)
@@ -151,6 +157,7 @@ one.n = hostValue
 say "x"
 exit
 === 8075 untold 4
+@@ expect untold 8 (#8075, #6130)
 @@ globals {"hostValue": "red"}
 let kept = null
 function keep(x) {
@@ -166,12 +173,14 @@ g(2)
 g(2.5)
 exit
 === 8075 untold 5
+@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostValue": "red"}
 let v = hostValue otherwise 1
 let w = [1, v].last
 say "past"
 exit
 === 8075 untold 6
+@@ expect untold 4 (#8075, #6130)
 @@ globals {"hostValue": "text"}
 let names = ["a", "b"]
 let o = {k: null}
@@ -181,6 +190,7 @@ save o as "o"
 say "saved"
 exit
 === 8075 untold 7
+@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 2.5}
 function f(x, flag) {
   let y = hostValue
@@ -198,6 +208,7 @@ let d: integer = b
 say d
 exit
 === 8075 untold 8
+@@ expect untold 6 (#8075, #6130)
 @@ globals {"one": "seed", "two": "also", "third": 7}
 let v = one
 let w = two
@@ -209,23 +220,29 @@ if v is string {
 }
 exit
 === 8075 untold 9
+@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostIn": "word"}
 let v = hostIn otherwise 1
 save v as "out"
 exit
 === 8075 untold 10
+@@ expect untold 1 (#8075, #6130)
 @@ globals {"hostValue": 4}
 let a=hostValue otherwise {a:1}
 let b=hostValue otherwise {a:1}
 let xs=[a,b]
 exit
 === 8075 untold 11
+@@ expect untold 1 (#8075, #6130)
+@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 1, "other": "red"}
 let lives = hostValue otherwise 1
 lives = other
 say "after", instant
 exit
 === 8075 untold 12
+@@ expect untold 1 (#8075, #6130)
+@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 2.5, "otherValue": 2.5}
 let x = hostValue otherwise 3
 x = otherValue otherwise "a"
@@ -234,12 +251,14 @@ say n
 exit
 === 8075 untold 13
 @@ expect untold 1 (#8075, #6130)
+@@ expect untold 2 (#8075, #6130)
 @@ globals {"hostValue": 2.5, "hostOther": 2.5}
 let o = {v: hostValue otherwise 3}
 o.v = hostOther otherwise "a"
 say "${o.v}"
 exit
 === 8080 untold 1
+@@ expect untold 4 (#8080)
 @@ globals {"hostValue": "text"}
 let none: integer? = null
 let tasks = [{w: 1, p: none}]
@@ -266,6 +285,7 @@ let a = askText gift, hint: gift
 say a, instant
 exit
 === 8089 untold 4
+@@ expect untold 1 (#8089)
 @@ globals {"incoming": "red"}
 let chosen = [incoming,-1.5][1]
 say "${chosen}", instant
@@ -376,6 +396,7 @@ let n: integer = load("k", default: 1)
 say "${n}"
 exit
 === 8089 untold 21
+@@ expect untold 1 (#8089)
 @@ globals {"h": "bad"}
 let n = ([h, 1] + [2])[2]
 say "${n}"
@@ -407,6 +428,7 @@ let left = [1, hostValue].difference([1])
 say "${left.length}", instant
 exit
 === 8089 untold 27
+@@ expect untold 1 (#8089)
 @@ globals {"hostValue": 4}
 let v = ["a", hostValue][0]
 let e: string = v

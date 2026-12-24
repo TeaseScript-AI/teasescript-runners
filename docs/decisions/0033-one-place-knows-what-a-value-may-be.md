@@ -1,9 +1,8 @@
 # ADR 0033: One place knows what a value may be
 
-**Status:** Accepted; the table is built (`src/type-inference/core/moments/`), and nothing in a compile asks it yet
-**Decision source:** Owner decision of 2026-12-24, relayed by the owner's assistant (comment 176341 on #7927); before it
-the compiler coordinator's of 2026-12-22 there (comment 153377, with 153383); the prototype and its review on #7611 and
-#7927 (comment 153352)
+**Status:** Proposed; the table is built (`src/type-inference/core/moments/`), and nothing in a compile asks it yet
+**Decision source:** The compiler coordinator's decision of 2026-12-22 on #7927 (comment 153377, with 153383); the
+prototype and its review on #7611 and #7927 (comment 153352)
 
 Not built: the readers' move, #7927
 
@@ -13,17 +12,13 @@ The checker asks all day what a value may be at a place and a moment: of which k
 whether it came from outside. Several parts each work out a share of the answer, from the definitions, the contracts,
 the narrowing of a test, the copies. Each is right on its own cases and wrong on another's, and a repair of one leaves
 the others wrong. A creator meets that as a right script that is refused, a warning caused by an unrelated line, or a
-`null` that lands in an `integer` without a word. Here the test proves every number in the list whole. The first `say`
-compiles, and the second is refused, since `i` "can have decimals" (#8602):
+`null` that lands in an `integer` without a word:
 
 ```tease
-let labels = ["zero", "one", "two"]
-let positions: number[] = [2]
-let p = positions
-if p is integer[] {
-  say labels[p[0]]
-  for i in p { say labels[i] }
-}
+let xs = [1, null]
+function flip { xs.reverse() }
+flip()
+let k: integer = xs[0]
 ```
 
 ## Decision
@@ -58,8 +53,7 @@ It does not answer:
 
 - **which store or call** brought a kind, so it can word no message that names one;
 - **what one call brings.** Today every call enters the one body, so a function's parameter holds what all its calls
-  give (#2768; "Next", below). But each call and each entry into a file keeps its own variables: what one of them did to
-  its own never narrows what another holds;
+  give (#2768; "Next", below);
 - **what type a place takes** (ADR 0021 rules 1.1 and 1.6): for a place without a written type a store always fits what
   the place may ever hold, as its own value is part of that;
 - **whether a property is there at all**: an object that has it on one way only gives the property's kinds;
@@ -92,14 +86,14 @@ answers until the last has moved. Measured on 209 real packages, the walk alone 
 
 | | The 149 with a plan | The 60 without a plan |
 | --- | --- | --- |
-| Share of the compile's time | 7.4%, median package 6.1% | 10.9%, median package 7.4% |
-| Longest walk | 1.1 s | 2.5 s |
+| Share of the compile's time | 7.0%, median package 5.7% | 10.3%, median package 6.5% |
+| Longest walk | 1.2 s | 3.8 s |
 | Values not known | 1.5% | 4.1% |
 
 The times come from busy machines and differ from run to run. In a few of the packages without a plan the walk takes up
-to four times as long as the compile, which ends early there. The walk's own work is 9 steps per node of the flow graph,
-19 at worst; for the largest package it is 0.9 million steps, beside the 16.1 million that its compile counts today. Of
-149 packages with a plan, 125 supplied 41,165 comparisons with real runs. None contradicted the table.
+to four times as long as the compile, which ends early there. The walk's own work is 8 steps per node of the flow graph,
+18 at worst; for the largest package it is 0.9 million steps, beside the 16.1 million that its compile counts today. Of
+149 packages with a plan, 125 supplied 41,164 comparisons with real runs. None contradicted the table.
 
 Twice the script gives about twice the work, which a test holds on every form that the checker's own work is held to. It
 grows faster for the few shapes that the walk's README names.

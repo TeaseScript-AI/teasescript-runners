@@ -30,14 +30,11 @@ const modules = (head) => {
   if (source.includes("declines") || ${own("refused")}) return { text: JSON.stringify({ outside: "a form" }) };
   const said = ${own("words")} ? "Write it so." : "Write it thus.";
   const plan = {
-    ${head ? "" : "version: 1,"}
     instructions: [
       ...(${own("inserts")} ? [{ kind: "stop" }] : []),
       { kind: ${own("kind")} ? "ask" : "say" },
       { kind: "store", ...(${own("checked")} || (${!head} && source.includes("unchecks")) ? { typeCheck: { place: "a" } } : {}) },
     ],
-    // (a version of the head's own, at another place, tells nothing, #8593)
-    ${head ? "version: 2," : ""}
   };
   const span = { start: { line: 0, column: 4 }, end: { line: 0, column: ${own("wider")} ? 9 : 5 } };
   const warning = { severity: "warning", code: "TSV001", path: "main.tease", span };

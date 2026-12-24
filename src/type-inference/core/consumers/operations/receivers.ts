@@ -30,7 +30,7 @@ import { dictMethod } from "../../../../dict-operations.js";
 import { listMethod } from "../../../../list-methods.js";
 import { methodArgumentCountMessage, takesArgumentCount } from "../../../../text-operations.js";
 import { offendingKinds, type ContextDetail, type DiagnosticRule } from "../../result.js";
-import { error, nullSource } from "../reports/diagnostics.js";
+import { error } from "../reports/diagnostics.js";
 import { defaultNull } from "./fallbacks.js";
 import { hasMethod } from "../kinds.js";
 import type { Offending } from "../model.js";
@@ -221,14 +221,11 @@ export function memberChecks(
   const definite = (items: readonly Item[]): boolean =>
     items.length > 0 && items.length === kinds.length && items.every((item) => item.cert === "def");
   if (definite(nulls) || definite(lacking)) {
-    const { rule } = ruled();
     error(
       walk,
       "member-read",
       site,
-      rule.rule === "member" && definite(nulls)
-        ? { ...rule, ...nullSource(walk, nulls[0], receiverPlace) }
-        : rule,
+      ruled().rule,
       (definite(nulls) ? nulls : lacking).map((item) => item.tag),
     );
     return;

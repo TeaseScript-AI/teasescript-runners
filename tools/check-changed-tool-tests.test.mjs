@@ -13,13 +13,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { CORE_REST_NOT_RUN, NEVER_RUN, REST_NOT_RUN, callsFor } from "./check-changed.mjs";
-import {
-  compiledCommand,
-  environment,
-  longTestList,
-  repository,
-  tool,
-} from "./check-changed-test-support.mjs";
+import { compiledCommand, environment, repository, tool } from "./check-changed-test-support.mjs";
 import { runSync, spawnTool, waitFor } from "./runner-test-support.mjs";
 import {
   CORE_INVENTORY_TESTS,
@@ -210,19 +204,6 @@ test("--quick runs the tool tests that load a changed module of tools/, over oth
   assert.match(quick(), /^FAIL changed tools' tests\n(?: {2}.*\n)*? {2}.*is in dist\/, and CI/mu);
   rmSync(join(directory, "tools/driver.mjs"));
   assert.match(quick(), /^FAIL changed tools' tests\n/mu);
-  // (a module under tests/ that a tool's test loads)
-  git("checkout", "-q", "--", "tools/driver.mjs");
-  write("tests/families/module.mjs", "export const module = 1;\n");
-  write(
-    "tools/reads.test.mjs",
-    'import test from "node:test";\nimport "../tests/families/module.mjs";\ntest("reads", () => {});\n',
-  );
-  git("add", "-A");
-  git("commit", "-q", "-m", "module");
-  git("branch", "-f", "main");
-  assert.match(quick(), /^skipped changed tools' tests \(no test under tools\/ loads/mu);
-  write("tests/families/module.mjs", "export const module = 2;\n");
-  assert.match(quick(), /^ok changed tools' tests /mu);
 });
 
 test("both runs name with its command each suite they leave that the change can fail: the held tests and the type core's (#7711, #7662); a families-runner change runs the runner's tests, which --quick names (#7282)", () => {
@@ -376,11 +357,12 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
         );
         const named = quick.stdout
           .split("\n")
-          .filter((line) => /^not run (?:tool|core) .*files[:)]/u.test(line));
+          .filter((line) => /^not run (?:tool|core) .*files\)/u.test(line));
         const last = quick.stdout.trimEnd().split("\n").at(-1);
         if (changed.endsWith(".ts")) {
           assert.deepEqual(named, [
-            `not run core inventory tests and source-reader tests ${longTestList(directory, "selected", files.sort())}`,
+            `not run core inventory tests and source-reader tests (${files.length} files): ` +
+              compiledCommand(directory, files.sort()),
             `not run tool tests (1 files): ${compiledCommand(directory, ["dist/tests/runs-tool.test.js"])}`,
           ]);
           assert.match(
@@ -657,178 +639,6 @@ test("--quick names the tests that mention a diagnostic the change alters, by it
     assert.doesNotMatch(quick("docs/named.md"), /changed diagnostic/u);
     git("checkout", "-q", "main", "--", "src/messages.ts");
     assert.doesNotMatch(quick(), /changed diagnostic/u);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-    rmSync(calls, { force: true });
-  }
-});
-
-test("--quick names the changed tests and those that load a changed test helper, over any number of modules", () => {
-  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
-  const calls = join(directory, "..", `${basename(directory)}-calls`);
-  const write = (path, text) => {
-    mkdirSync(dirname(join(directory, path)), { recursive: true });
-    writeFileSync(join(directory, path), text);
-  };
-  let last;
-  const named = () => {
-    const { status, stdout, stderr } = runSync(
-      process.execPath,
-      [tool, "--quick", "--base", "main"],
-      { cwd: directory, encoding: "utf8", env: { ...environment, TOOL_TESTS_CALLS: calls } },
-    );
-    assert.equal(status, 0, stdout + stderr);
-    last = stdout;
-    const line = /^not run changed tests and those that load a changed test helper .*$/mu.exec(
-      stdout,
-    );
-    if (line !== null)
-      assert.match(
-        stdout,
-        /; STILL NEEDED for this change, .*those that load a changed test helper/u,
-      );
-    return line?.[0] ?? null;
-  };
-  const files = (...names) =>
-    `not run changed tests and those that load a changed test helper (${names.length} files): ` +
-    compiledCommand(
-      directory,
-      names.map((name) => `dist/tests/${name}.test.js`),
-    );
-  try {
-    write("tests/helpers/text.ts", "export const text = 1;\n");
-    write("tests/helpers/all.ts", 'export * from "./text.js";\n');
-    write("tests/runtime/through.test.ts", 'import { text } from "../helpers/all.js";\n');
-    write("tests/type-core/loads.test.ts", 'import { text } from "../helpers/text.js";\n');
-    write("tests/runtime/other.test.ts", "export const other = 1;\n");
-    write("tests/type-core/same.test.ts", 'import { text } from "../helpers/text.js";\n');
-    write(
-      "tests/runtime/tool.test.ts",
-      'import { text } from "../helpers/text.js";\nexport const run = "tools/check-changed.mjs";\n',
-    );
-    for (const args of [
-      ["add", "-A"],
-      ["commit", "-q", "-m", "tests"],
-      ["branch", "-f", "main"],
-    ])
-      assert.equal(runSync("git", args, { cwd: directory }).status, 0);
-    write("src/changed.ts", "export const changed = 3;\n");
-    assert.equal(named(), null);
-    assert.match(last, /; left by every quick run: .*tool tests/u);
-    write("tests/helpers/text.ts", "export const text = 2;\n");
-    assert.equal(named(), files("runtime/through", "type-core/loads", "type-core/same"));
-    // (a tool test that loads the helper is needed, in the tool tests' line)
-    assert.match(last, /^not run tool tests \(1 files\): .*dist\/tests\/runtime\/tool\.test\.js/mu);
-    assert.match(last, /; STILL NEEDED for this change, not run: [^;]*\btool tests/u);
-    // (a changed type-core test runs frozen in this run; a changed one of another folder nothing else names)
-    write(
-      "tests/type-core/loads.test.ts",
-      'import { text } from "../helpers/text.js"; // changed\n',
-    );
-    write("tests/runtime/other.test.ts", "export const other = 2;\n");
-    assert.equal(named(), files("runtime/other", "runtime/through", "type-core/same"));
-    // (the type core's own are in its suite's line)
-    write("src/type-inference/core/changed.ts", "export const d = 1;\n");
-    assert.equal(named(), files("runtime/other", "runtime/through"));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-    rmSync(calls, { force: true });
-  }
-});
-
-test("of more than 20 compiled tests --quick names three and a short command, whose parts run each file once and say how many ran (#8814)", () => {
-  const { directory } = repository({ passing: true, toolTests: true, changed: "src/changed.ts" });
-  const calls = join(directory, "..", `${basename(directory)}-calls`);
-  const write = (path, text) => {
-    mkdirSync(dirname(join(directory, path)), { recursive: true });
-    writeFileSync(join(directory, path), text);
-  };
-  const git = (...args) => {
-    const { status, stdout, stderr } = runSync("git", args, { cwd: directory, encoding: "utf8" });
-    assert.equal(status, 0, stderr);
-    return stdout.trim();
-  };
-  const quick = (args, variables = {}) => {
-    rmSync(calls, { force: true });
-    const { status, stdout, stderr } = runSync(
-      process.execPath,
-      [tool, "--quick", "--base", "main", ...args],
-      {
-        cwd: directory,
-        encoding: "utf8",
-        env: { ...environment, TOOL_TESTS_CALLS: calls, ...variables },
-      },
-    );
-    const ran = existsSync(calls)
-      ? JSON.parse(readFileSync(calls, "utf8").trim().split("\n").at(-1))
-      : [];
-    return { status, stderr, ran, stdout, last: stdout.trimEnd().split("\n").at(-1) };
-  };
-  // (over 1,200 listed seconds: three parts)
-  const costly = Object.entries(costlyTestSeconds)
-    .filter(([file]) => !file.startsWith("type-core") && !file.startsWith("families-runner"))
-    .toSorted(([, a], [, b]) => b - a);
-  const all = [];
-  let seconds = 0;
-  for (const [file, cost] of costly) {
-    if (seconds > 1200 && all.length >= 21) break;
-    all.push(file);
-    seconds += cost;
-  }
-  const parts = Math.ceil(seconds / 600);
-  assert.ok(parts > 1 && all.length > 20);
-  try {
-    write("tests/helpers/text.ts", "export const text = 1;\n");
-    for (const file of all)
-      write(
-        `tests/${file.replace(/js$/u, "ts")}`,
-        `import "${"../".repeat(file.split("/").length - 1) || "./"}helpers/text.js";\n`,
-      );
-    git("add", "-A");
-    git("commit", "-q", "-m", "tests");
-    git("branch", "-f", "main");
-    write("tests/helpers/text.ts", "export const text = 2;\n");
-    const line = /^not run changed tests and those .*$/mu.exec(quick([]).stdout)?.[0] ?? "";
-    const files = all.map((file) => `dist/tests/${file}`).toSorted();
-    assert.equal(
-      line,
-      `not run changed tests and those that load a changed test helper ${longTestList(directory, "loading", files)}`,
-    );
-    const ran = [];
-    for (let part = 1; part <= parts; part += 1) {
-      const one = quick(["--tests", "loading", "--part", `${part}/${parts}`]);
-      assert.equal(one.status, 0, one.stdout + one.stderr);
-      assert.match(
-        one.last,
-        new RegExp(
-          `^check-changed --quick --tests loading, part ${part}/${parts}: ${one.ran.length} of ${one.ran.length} test files ran, ` +
-            `of ${files.length} in all parts: passed \\(`,
-          "u",
-        ),
-      );
-      ran.push(...one.ran);
-    }
-    assert.deepEqual(ran.toSorted(), files);
-    // (whole: a failing test's exit; a file without its count is no pass)
-    const failed = quick(["--tests", "loading"], { FILTER_STATUS: "1" });
-    assert.equal(failed.status, 1);
-    assert.match(
-      failed.last,
-      new RegExp(`: ${files.length} of ${files.length} test files ran: FAILED`, "u"),
-    );
-    const uncounted = quick(["--tests", "loading"], { UNCOUNTED: files[0] });
-    assert.equal(uncounted.status, 1);
-    assert.match(
-      uncounted.last,
-      new RegExp(`: ${files.length - 1} of ${files.length} test files ran: FAILED`, "u"),
-    );
-    // (a name this change leaves nothing of ran nothing, and says so)
-    const none = quick(["--tests", "diagnostic"]);
-    assert.deepEqual([none.status, none.ran], [2, []]);
-    assert.match(
-      none.stderr,
-      /--tests diagnostic: this change leaves none of that name \(.*loading/u,
-    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
     rmSync(calls, { force: true });

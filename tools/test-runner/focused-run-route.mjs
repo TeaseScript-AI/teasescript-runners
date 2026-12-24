@@ -99,18 +99,11 @@ export function smokeRefusal(command = FOCUSED_RUN) {
 
 /**
  * `line`, a check that focused-run neither runs on the LXC nor queues itself, as an agent there runs it: a queue job
- * over the worktree on the pushed commit `onto`, in `parts` jobs of the campaign `name` where there are more, whose line
- * holds {i1} and {n}; elsewhere `line` alone. A queue job's output (SX_JOB) is read there.
+ * over the worktree on the pushed commit `onto`; elsewhere `line` alone. A queue job's output (SX_JOB) is read there.
  */
-export const queuedLine = (
-  line,
-  onto,
-  env = process.env,
-  command = FOCUSED_RUN,
-  { name, parts = 1 } = {},
-) =>
+export const queuedLine = (line, onto, env = process.env, command = FOCUSED_RUN) =>
   asks(env.SX_JOB) || existsSync(command)
-    ? `sx-job submit --owner <you> ${parts > 1 ? `--campaign ${name} --shards ${parts} ` : ""}--wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line.replaceAll("'", "'\\''")}'`
+    ? `sx-job submit --owner <you> --wait --worktree-onto ${onto} -- bash -c 'cd "$SX_CHECKOUT" && ${line.replaceAll("'", "'\\''")}'`
     : line;
 
 /**

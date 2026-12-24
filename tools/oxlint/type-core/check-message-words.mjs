@@ -96,7 +96,8 @@ const LISTED = [
   [ROUTE, "diagnostics", "left.set(mark, n - 1)", "6"],
   [ROUTE, "heard", "marked.push(publishedKey(file, published))", "6"],
   [ROUTE, "heard", "actionable.add(publishedKey(file, published))", "6"],
-  // the parser's and the name pass's report of one name
+  // the parser's and the name pass's report of one name; the type check's and the presentation check's of one value
+  ["src/compiler.ts", "checkProject", "reported.has(diagnosticKey(diagnostic))", "6"],
   ["src/compiler.ts", "checkProject", "reported.has(diagnosticKey(diagnostic))", "6"],
   [
     "src/compiler.ts",
@@ -104,6 +105,7 @@ const LISTED = [
     "files[index]!.result.semanticDiagnostics.map(diagnosticKey)",
     "6",
   ],
+  ["src/compiler.ts", "checkProject", "diagnostics.map(diagnosticKey)", "6"],
   // no message: words that `uses.ts` tells the graph's uses apart by, which only lack a type
   [USES, "uses", 'what === "index"', "3c"],
   [USES, "uses", 'what === "index"', "3c"],

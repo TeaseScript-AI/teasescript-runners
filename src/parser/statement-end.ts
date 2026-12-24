@@ -25,7 +25,6 @@ interface StatementPlace {
   readonly statement?: Statement | null;
 }
 
-const COMMA_IN_NUMBER = `A number has no comma in it: a decimal has a dot, as in '1.5', and a large number has no separators, as in '1000'.`;
 /** A list in a text shows one element at random, so this speaks of a number alone. */
 const SHOW_A_NUMBER = `To show a number from a variable in it, write it as in 'say "Score: \${score}"'.`;
 
@@ -47,7 +46,7 @@ const SENTENCES = {
   textThenOption: `Text stands between double quotes. An option after it stands outside them, as in 'showButton "Go on", timeout: 2 s'.`,
   textOrStatement: `If this word starts a second statement, start a new line before it. If it belongs to the text, the text stands between double quotes, as in 'say "Good girl"'.`,
   quoteInText: `The text ends at the '"' before this word. For a quote inside a text, write '\\"', as in 'say "She said \\"Hi\\""'. ${SHOW_A_NUMBER}`,
-  numberWithComma: `${COMMA_IN_NUMBER} Separate values stand in a list, as in '[2, 3]'.`,
+  numberWithComma: `A number has no comma in it: a decimal has a dot, as in '1.5', and a large number has no separators, as in '1000'. Separate values stand in a list, as in '[2, 3]'.`,
   lengthWithComma: `A number has no comma in it: a decimal has a dot, as in '1.5 s', and a large number has no separators, as in '1000 ms'.`,
   largeOrList: `A large number is written without spaces, as in '1000'. Separate values stand in a list, as in '[2, 3]'.`,
   loopOver: `A loop goes through a range of numbers, as in 'for i in 1..=10 { say i }', or through a list, as in 'for i in [1, 3] { say i }'.`,
@@ -222,31 +221,6 @@ export function percentageMessage(tokens: readonly Token[], at: number): string 
     : null;
 }
 
-/**
- * What to write for `1,5` without a space, whose second number stands at `at`, or `null` where it is none or may be a
- * key, as in `dict{ "a": 1,5: 2 }`. Only for a place where no value may follow the comma. `separate` is what that place
- * says of two values, where a list is not the way to write them.
- */
-export function numberWithCommaMessage(
-  tokens: readonly Token[],
-  at: number,
-  separate?: string,
-): string | null {
-  if (
-    tokens[at]?.kind !== TokenKind.NumberLiteral ||
-    tokens[at - 1]?.kind !== TokenKind.Comma ||
-    tokens[at - 2]?.kind !== TokenKind.NumberLiteral ||
-    !touches(tokens, at) ||
-    !touches(tokens, at - 1)
-  )
-    return null;
-  const next = tokens[at + 1]!.kind;
-  if (next === TokenKind.Colon || next === TokenKind.Equal) return null;
-  const sentence = numberOrLength(tokens, at);
-  if (separate === undefined) return SENTENCES[sentence];
-  return `${sentence === "numberWithComma" ? COMMA_IN_NUMBER : SENTENCES[sentence]} ${separate}`;
-}
-
 function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null {
   for (const row of rows) {
     const sentence = row(place);
@@ -316,15 +290,7 @@ function number({ tokens, at }: StatementPlace): Sentence | null {
   const second = tokens[at + 1]!;
   if (here.kind !== TokenKind.Comma || second.kind !== TokenKind.NumberLiteral) return null;
   if (tokens[at - 2]?.kind === TokenKind.KeywordIn) return "loopOver";
-  return numberOrLength(tokens, at + 1);
-}
-
-/** Which sentence `1,5` hears, whose second number stands at `at`. */
-function numberOrLength(
-  tokens: readonly Token[],
-  at: number,
-): "lengthWithComma" | "numberWithComma" {
-  return DURATION_UNIT_NAMES.has(tokens[at + 1]!.lexeme) ? "lengthWithComma" : "numberWithComma";
+  return DURATION_UNIT_NAMES.has(tokens[at + 2]!.lexeme) ? "lengthWithComma" : "numberWithComma";
 }
 
 /** `showPopup message: "Done"` (V30 §31) and `showButton text: "Go"`. */

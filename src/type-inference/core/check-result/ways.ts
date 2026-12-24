@@ -27,7 +27,7 @@ import { typeKinds } from "../contract/terms.js";
 import { literalCollectionRounds, literalRounds } from "../flow-graph.js";
 import { isIdentity } from "../identity-view.js";
 import { type FallbackUses } from "./otherwise.js";
-import { flowNodeAt, statementPlace, type SliceIndex } from "./slice-index.js";
+import { statementPlace, type SliceIndex } from "./slice-index.js";
 import {
   bucketsOfTag,
   listingOf,
@@ -375,10 +375,9 @@ export function publishedWays(
 }
 
 /**
- * The statements, the calls, and the right sides of `and` and `or` that cannot run (`WayFacts.cannotRun`), by place, so
- * the view's result needs no translation; a statement by where it stands (`statementPlace`). A function's declaration
- * runs nothing where it stands, and an identity function's body is left out. Where the view reads an identity call as
- * its argument, the call has no node of its own.
+ * The statements and calls that cannot run (`WayFacts.cannotRun`), by place, so the view's result needs no translation; a
+ * statement by where it stands (`statementPlace`). A function's declaration runs nothing where it stands, and an identity
+ * function's body is left out. Where the view reads an identity call as its argument, the call has no node of its own.
  */
 export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<string> {
   const program = answers.program();
@@ -403,11 +402,6 @@ export function cannotRunWays(answers: Answers, index: SliceIndex): ReadonlySet<
     const call = answers.graph.expressionAt(index.site(expression));
     if (call !== undefined && !program.mayRun(call))
       found.add(placeKey(index.fileOf(expression), expression.span));
-  }
-  for (const { file, expression } of program.flow.logicals) {
-    const node = flowNodeAt(answers, index, expression.right);
-    if (node !== undefined && !program.mayRun(node))
-      found.add(placeKey(file, expression.right.span));
   }
   return found;
 }

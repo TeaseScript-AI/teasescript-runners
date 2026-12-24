@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { compileSource } from "../../../src/compiler.js";
 import type { TypeCheckResult } from "../../../src/type-inference/backend.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { CandidateOutsideSlice, CORE_BACKEND } from "../../../src/type-inference/core/backend.js";
@@ -12,6 +13,7 @@ import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { REFUSED_SENTENCE, refusedExpression } from "../../helpers/type-core/refused-marker.js";
 import { inMode, MODES } from "../../helpers/type-core-oracles.js";
 import {
+  OPTIONS,
   candidate,
   sited,
   inBothOrders,
@@ -72,6 +74,9 @@ test("the candidate's side outputs follow the flow graph's literal facts and the
       .sort(),
     ["exitStatement@92", "sayStatement@31", "sayStatement@54", "sayStatement@84"],
   );
+  // the checks after the plan read them as they read the production default's: the same warnings
+  assert.deepEqual(sited(candidate(source)), sited(compileSource(source, OPTIONS)));
+
   // the kept checks the slice reaches: a known repeat count the runtime cannot count, a message's markup colour
   const large = candidate("let n = 9007199254740992\nrepeat n {}\nexit\n");
   assert.deepEqual(sited(large), ["error TSV011@32"]);
@@ -290,18 +295,18 @@ test("the analysis stops with TSC012 where its capture meets the value depth, at
     stopped.diagnostics.map(({ code, span }) => `${code}@${span.start.offset}`),
     [`TSC012@${source.indexOf("a=b}") + 2}`],
   );
-  // (no refusal at a work count: the deep control, a type 64 lists deep, plans far past any proportional cap of its
-  // size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
+  // (no refusal at a work count: the deep control, 169 syntax nodes, plans at about 1.4 million units, far past any
+  // proportional cap of its size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
   // stops a read, which in reverse order had stopped the analysis at its work allowance)
-  const deep = `if hostValue is integer {}\nlet typed:integer${"[]".repeat(64)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
-  const written = deep.replace("let out=", `let out:integer${"[]".repeat(64)}=`);
+  const deep = `if hostValue is integer {}\nlet typed:integer${"[]".repeat(128)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
+  const written = deep.replace("let out=", `let out:integer${"[]".repeat(128)}=`);
   for (const mode of MODES)
     for (const source of [deep, written])
       assert.notEqual(inMode(mode, () => candidate(source)).plan, null, JSON.stringify(mode));
 });
 
 // The gate and the slice index judge an expression's parts in evaluation order, so a program's first refusal is at its
-// first refused part.
+// first refused part: each pair refuses alike, or neither refuses, whatever a later slice admits.
 test("a program's first refusal is at its first refused part: a unit's operand, an index's receiver, a list's first", () => {
   const refusal = (source: string): string | null => {
     try {
@@ -312,22 +317,26 @@ test("a program's first refusal is at its first refused part: a unit's operand, 
       return `${error.what} @${error.site.start}-${error.site.end}`;
     }
   };
-  for (const source of [
-    `let d = (${refusedExpression()}) s\nexit\n`,
-    `let x = [${refusedExpression()}][${refusedExpression("b")}]\nexit\n`,
-    `let x = [${refusedExpression()}, ${refusedExpression("b")}]\nexit\n`,
-  ]) {
+  // (a marker's pair refuses at its first marker: neither side's walk of the marker can be lost unseen)
+  const atMarker = (source: string): string => {
     const start = source.indexOf(refusedExpression());
-    const site = `${start}-${start + refusedExpression().length}`;
-    assert.equal(refusal(source), `${REFUSED_SENTENCE} @${site}`, source);
+    return `${REFUSED_SENTENCE} @${start}-${start + refusedExpression().length}`;
+  };
+  for (const [source, alike] of [
+    [`let d = (${refusedExpression()}) s\nexit\n`, `let d = (${refusedExpression()})\nexit\n`],
+    [
+      `let x = [${refusedExpression()}][${refusedExpression("b")}]\nexit\n`,
+      `let x = [${refusedExpression()}][0]\nexit\n`,
+    ],
+  ] as const) {
+    assert.equal(refusal(source), atMarker(source), source);
+    assert.equal(refusal(alike), atMarker(alike), alike);
   }
-  // (past the screen: a list of units plans, and a refusal of the answers follows the slice index's order, as long as
-  // the route refuses this join, #6048)
-  for (const list of ["[[m][0] s, [m][0] s]", "[[m][0] s, 1 s]"])
-    assert.equal(refusal(`let m: integer = hostValue\nlet d = ${list}\nexit\n`), null, list);
-  const joins = "let a = [{n: 1}]\nlet d = [a + a, (a + a)]\nexit\n";
-  const at = joins.indexOf("a + a");
-  const joined = refusal(joins);
-  if (joined !== null)
-    assert.equal(joined, `this join of lists of objects @${at}-${at + 5}`, joins);
+  for (const [source, alike] of [
+    [
+      "let m: integer = hostValue\nlet d = [[m][0] s, [m][0] s]\nexit\n",
+      "let m: integer = hostValue\nlet d = [[m][0] s, 1 s]\nexit\n",
+    ],
+  ] as const)
+    assert.equal(refusal(source), refusal(alike), source);
 });

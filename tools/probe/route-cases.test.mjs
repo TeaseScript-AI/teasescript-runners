@@ -42,17 +42,3 @@ test("probe --route refuses a work limit that is no whole number from 1, in a ca
   assert.equal(ran.status, 2, ran.stdout);
   assert.match(ran.stderr, /--work-limit takes a whole number from 1, not 0\./u);
 });
-
-test("probe --route refuses an input's reading time or a press's time that is no whole number from 0", () => {
-  const inputsOf = (input) =>
-    caseList(JSON.stringify([{ name: "a", source: "exit\n", inputs: [input] }]), fail)[0].inputs;
-  const timed = { readingMs: 0, answers: [{ press: "Look", at: 2500 }] };
-  assert.deepEqual(inputsOf(timed), [timed]);
-  for (const wrong of [-1, 2.5, "100"]) {
-    assert.throws(() => inputsOf({ readingMs: wrong }), /readingMs\?: whole number from 0/u);
-    assert.throws(
-      () => inputsOf({ answers: [{ press: "Look", at: wrong }] }),
-      /input 0 has a press whose at is no whole number from 0\./u,
-    );
-  }
-});

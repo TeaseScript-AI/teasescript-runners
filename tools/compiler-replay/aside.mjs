@@ -1,6 +1,6 @@
 // `aside` compiles each route-only area difference and each differing set source through the candidate route
 // (`publishedRoute`) on both trees in one queue job as `<prefix>-aside`: a row agrees where the plan's JSON text
-// (`jsonText`, without its version) is byte-equal and the route's text is equal once every pattern of the declaration file is removed. The
+// (`jsonText`) is byte-equal and the route's text is equal once every pattern of the declaration file is removed. The
 // declaration file is a JSON list of `{ "pattern": <regular expression source>, "reason": <why its text may differ> }`,
 // passed as an argument and never read from elsewhere; the report prints each pattern with its reason. Each row also
 // counts both plans' checks (`planChecks`). A row names its part, its place in the replay's plan (`rowPlace`) and its
@@ -197,8 +197,7 @@ export async function asideRun({
     const route = (o) =>
       o.inMode(MODE_OF[u.mode], () => o.publishedRoute(u.files, u.globals ?? ["hostValue"]));
     const [rb, rh] = [route(b), route(h)];
-    const plan = (o, x) =>
-      x.plan === "outside" ? "outside" : o.jsonText(x.plan && { ...x.plan, version: undefined });
+    const plan = (o, x) => (x.plan === "outside" ? "outside" : o.jsonText(x.plan));
     const [pb, ph] = [plan(b, rb), plan(h, rh)];
     if (pb === undefined || ph === undefined) throw new Usage(`no JSON text of ${u.place}'s plan`);
     const checks = (x) => (x.plan === "outside" || x.plan === null ? null : planChecks(x.plan));

@@ -107,8 +107,7 @@ function parseSpeakerDeclaration(
     ) {
       parser.reportInsertion(
         parserDiagnosticCode.expectedPropertyEnd,
-        parser.numberWithComma(parser.current + 1) ??
-          "Expected a newline or '}' after the speaker property.",
+        "Expected a newline or '}' after the speaker property.",
       );
       parser.synchronizeProperty();
     }

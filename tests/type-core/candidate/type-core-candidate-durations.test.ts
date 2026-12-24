@@ -148,8 +148,8 @@ const PLACE_CASES: readonly Case[] = [
   'let a = ("x".repeat(9999995))\nlet b = ["abcdefghij"].get(0, default: "").substring(50)',
 ].map((source) => ({ source: `${source}\nsay "AFTER"`, refusal: null }));
 
-/** The sources whose amount is known to be text: V30 §35's compile error, or the route's refusal, never a plan. */
-const TEXT_AMOUNTS: ReadonlySet<string> = new Set(
+/** The sources the route refuses at the unit or the angle (under-offers). */
+const UNDER_OFFERS: ReadonlySet<string> = new Set(
   UNITS.flatMap(([unit]) =>
     [
       `let v = fromJson(hostValue, default: "a")\nlet d = v ${unit}`,
@@ -168,7 +168,7 @@ const PLANNED: ReadonlySet<string> = new Set(
 );
 
 /** The judge's failures for one case's record. */
-function judge(sample: Case, record: DifferentialRecord): string[] {
+function judge(sample: Case, record: DifferentialRecord, refusals: Set<string>): string[] {
   const failures: string[] = [];
   const first = record.candidate.modes[0]!;
   for (const mode of record.candidate.modes) {
@@ -177,15 +177,12 @@ function judge(sample: Case, record: DifferentialRecord): string[] {
       failures.push(`${at}: the route throws ${mode.threw}`);
       continue;
     }
-    if (
-      TEXT_AMOUNTS.has(sample.source) &&
-      (mode.plan ||
-        mode.outside !== first.outside ||
-        errorsOf(mode).some((code) => code !== "TSV043"))
-    ) {
-      failures.push(
-        `${at}: ${mode.plan ? "a plan" : (mode.outside ?? errorsOf(mode).join(" "))}, not V30 §35's compile error or a refusal alike`,
-      );
+    if (mode.outside !== undefined) refusals.add(`${sample.source}\n${mode.outside}`);
+    if (UNDER_OFFERS.has(sample.source)) {
+      if (mode.outside !== UNIT && mode.outside !== ANGLE)
+        failures.push(
+          `${at}: an under-offer ${mode.outside ?? "publishes"}, not refused at its unit`,
+        );
       continue;
     }
     if (PLANNED.has(sample.source) && !mode.plan) {
@@ -219,7 +216,7 @@ function judge(sample: Case, record: DifferentialRecord): string[] {
   return failures;
 }
 
-test("each duration literal, unit and angle publishes alike in every mode, and is refused with its text or answered alike where it gives no plan", (t) => {
+test("each duration literal, unit and angle publishes alike in every mode, but for the listed under-offers, and is refused with its text or answered alike where it gives no plan", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "durations-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const cases = [...LITERAL_CASES, ...AMOUNT_CASES, ...PLACE_CASES];
@@ -228,8 +225,16 @@ test("each duration literal, unit and angle publishes alike in every mode, and i
     cases.map((sample, at) => ({ name: `${at}`, source: script(sample.source), hosts: HOSTS })),
     folder,
   );
-  const failures = cases.flatMap((sample, at) => judge(sample, found[at]!));
+  const refusals = new Set<string>();
+  const failures = cases.flatMap((sample, at) => judge(sample, found[at]!, refusals));
   assert.deepEqual(failures, []);
+  for (const source of UNDER_OFFERS)
+    assert.ok(refusals.has(`${source}\n${UNIT}`) || refusals.has(`${source}\n${ANGLE}`), source);
+  for (const text of [UNIT, ANGLE])
+    assert.ok(
+      [...refusals].some((refusal) => refusal.endsWith(`\n${text}`)),
+      text,
+    );
   assert.ok(
     found.filter((record) => record.candidate.modes.every((mode) => mode.plan)).length > 40,
   );

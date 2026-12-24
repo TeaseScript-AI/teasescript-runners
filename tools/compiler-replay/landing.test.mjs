@@ -432,7 +432,6 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
           copies: [{ generator: "g.mjs", size: 256, check: "publication", sources: 2, runs: 8 }],
         },
       },
-      planVersion: "the plan's version moved",
     },
   );
   const own = collectOf(
@@ -523,10 +522,9 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
   // (work alone in no ledger is no answer that differs)
   assert.ok(!reading.lines.some((line) => line.includes(" apart p ")));
   assert.ok(reading.lines.includes("copies: k1: 2; #1 2/1"));
-  assert.deepEqual(reading.lines.slice(1, 5), [
+  assert.deepEqual(reading.lines.slice(1, 4), [
     "capped at 256: no size above 256 run, nor copies' shards 36-63 of 64 (its heap cases), nor 8 runs the daily comparison on main owes it",
     "- copies g.mjs @256 publication: 2 sources, 8 runs",
-    "the plan's version moved",
     PACKAGES_LACK,
   ]);
   assert.ok(reading.lines.includes("#1: replay o/own; packages none; markdown ledger /l.md"));

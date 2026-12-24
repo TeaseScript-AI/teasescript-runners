@@ -563,7 +563,7 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
         kind === "integer" || kind === "boolean"
           ? `To allow both, ${fix("s", `${kind} | string`)}`
           : kind === "string"
-            ? `To show '3' as text, write '"\${3}"'. To allow both, ${fix("s", "string | integer").replace(" it ", " 's' ")}`
+            ? "To show '3' as text, write '\"${3}\"'."
             : `Convert the text with the ${kind === "datetime" ? "toDateTime" : "toAbsoluteDateTime"} function.`;
       return [
         error(

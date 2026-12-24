@@ -123,45 +123,30 @@ test("a typed place stores no operation none of whose possible types fits it: AD
   }
 });
 
-test("an operation on host data that may not fit a place a store of the program decides is checked at the store", () => {
+test("an operation on host data that may not fit a place a store of the program decides is checked at the store, as today", () => {
   // (each may give a `number` to an `integer` place: the place stays `integer` and the store owes its check, ADR 0021
-  // rules 1.1 and 1.7, admission's rule since #2727: a whole number runs, a fraction stops at the store, a text at the
-  // operator)
-  const rows: readonly (readonly [source: string, fraction: string, text: string])[] = [
-    ["let n = 1\nn = n - hostValue\nsay n", "TSR058 «n - hostValue»", "TSR027 «hostValue»"],
-    [
-      "let o = {a: 1}\no.a = o.a + hostValue\nsay o.a",
-      "TSR058 «o.a + hostValue»",
-      "TSR009 «o.a + hostValue»",
-    ],
-    [
-      "let n = 1\nif hostValue > 0 {\n  n = n - hostValue\n}\nsay n",
-      "TSR058 «n - hostValue»",
-      "TSR009 «hostValue > 0»",
-    ],
-    ["let n = 1\nn -= hostValue\nsay n", "TSR058 «n -= hostValue»", "TSR027 «hostValue»"],
-    [
-      "let o = {a: 1}\no.a += hostValue\nsay o.a",
-      "TSR058 «o.a += hostValue»",
-      "TSR009 «o.a += hostValue»",
-    ],
+  // rules 1.1 and 1.7, admission's rule since #2727)
+  for (const source of [
+    "let n = 1\nn = n - hostValue\nsay n",
+    "let o = {a: 1}\no.a = o.a + hostValue\nsay o.a",
+    "let n = 1\nif hostValue > 0 {\n  n = n - hostValue\n}\nsay n",
+    "let n = 1\nn -= hostValue\nsay n",
+    "let o = {a: 1}\no.a += hostValue\nsay o.a",
     // (and where no store of the program settles another kind, or its own stores admit the operation's kinds)
-    ["let n = null\nn = 1 - hostValue\nsay n", "runs", "TSR027 «hostValue»"],
-  ];
-  for (const [body, fraction, text] of rows) {
-    const source = `${body}\nexit\n`;
+    "let n = null\nn = 1 - hostValue\nsay n",
+  ]) {
+    const files = [{ path: "main.tease", source: `${source}\nexit\n` }];
+    const today = compileProject(files, OPTIONS);
+    assert.ok(today.plan !== null, source);
     for (const mode of HELD_MODES) {
-      const { plan } = mode.run(() =>
-        compileProjectWithBackend([{ path: "main.tease", source }], OPTIONS, CORE_BACKEND),
-      );
-      assert.ok(plan !== null, `${source} [${mode.name}]`);
-      const ends = [2, 2.5, "text"].map((hostValue) => {
-        const { failure } = runGlobals(plan, { hostValue });
-        if (failure === null) return "runs";
-        const [code, start, end] = failure.split(/[@:]/u);
-        return `${code} «${source.slice(Number(start), Number(end))}»`;
-      });
-      assert.deepEqual(ends, ["runs", fraction, text], `${source} [${mode.name}]`);
+      const route = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
+      assert.ok(route.plan !== null, `${source} [${mode.name}]`);
+      for (const hostValue of [2, 2.5, "text"])
+        assert.deepEqual(
+          runGlobals(route.plan, { hostValue }),
+          runGlobals(today.plan, { hostValue }),
+          `${source} [${mode.name}] with ${JSON.stringify(hostValue)}`,
+        );
     }
   }
 });

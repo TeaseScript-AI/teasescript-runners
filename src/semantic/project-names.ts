@@ -1,8 +1,8 @@
 import type {
-  Block,
   Expression,
   ForStatement,
   FunctionDeclaration,
+  FunctionParameter,
   GlobalStatement,
   Identifier,
   InteractionExpression,
@@ -10,7 +10,6 @@ import type {
   LetStatement,
   Program,
   SpeakerDeclaration,
-  Statement,
 } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
 import { TEASESCRIPT_PROTECTED_NAMES } from "../language-facts.js";
@@ -32,61 +31,33 @@ import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js
 /** What a file can declare at its top level for itself alone. */
 export type FileNameKind = "variable" | "function";
 
-/** Where a file declares a variable: with a `let` or `const`, as a loop's variable or as a parameter. */
-export interface VariableDeclaration {
-  readonly node: LetStatement | ForStatement | FunctionDeclaration;
-  readonly span: SourceSpan;
-  /** The block that the declaration stands in or whose variable it is, or `null` at the outer level of the file. */
-  readonly block: Block | null;
-}
-
-/**
- * The names that a file declares, in its blocks and functions too, with its labels and the declarations refused: each
- * with its declaration where a variable alone has the name, once, and otherwise with `null`.
- */
-function declaredNames(program: Program): ReadonlyMap<string, VariableDeclaration | null> {
-  const names = new Map<string, VariableDeclaration | null>();
-  const blocks = new Map<Statement, Block>();
-  const add = (
-    { name, span }: Identifier,
-    node: VariableDeclaration["node"] | null = null,
-    block: Block | null = null,
-  ): void => {
-    const only = node !== null && !names.has(name);
-    names.set(name, only ? { node, span, block } : null);
-  };
+/** The names that a file declares, in its blocks and functions too, with its labels and the declarations refused. */
+function declaredNames(program: Program): ReadonlySet<string> {
+  const names = new Set<string>();
   const roots = new Set<Program | Expression>([program]);
   const visit = (node: { readonly kind?: unknown }): boolean => {
     // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
     const declaration = node as
-      | Block
       | ForStatement
       | FunctionDeclaration
+      | FunctionParameter
       | GlobalStatement
       | InteractionExpression
       | LabelStatement
       | LetStatement
       | SpeakerDeclaration;
     switch (declaration.kind) {
-      case "block":
-        for (const statement of declaration.statements) blocks.set(statement, declaration);
-        break;
       case "forStatement":
-        add(declaration.variable, declaration, declaration.body);
-        if (declaration.valueVariable !== null)
-          add(declaration.valueVariable, declaration, declaration.body);
+        names.add(declaration.variable.name);
+        if (declaration.valueVariable !== null) names.add(declaration.valueVariable.name);
         break;
       case "functionDeclaration":
-        for (const { name } of declaration.parameters) add(name, declaration, declaration.body);
-        add(declaration.name);
-        break;
-      case "letStatement":
-        add(declaration.name, declaration, blocks.get(declaration));
-        break;
+      case "functionParameter":
       case "globalStatement":
       case "labelStatement":
+      case "letStatement":
       case "speakerDeclaration":
-        add(declaration.name);
+        names.add(declaration.name.name);
         break;
       // `someNode` stops at an ask's named arguments, whose values can hold a block, as a timer's (#5689).
       case "interactionExpression":
@@ -268,25 +239,16 @@ export class ProjectNames {
   }
 
   /** The names that a file declares, found for a file at the first question about it. */
-  readonly #declaredNames = new Map<number, ReturnType<typeof declaredNames>>();
+  readonly #declaredNames = new Map<number, ReadonlySet<string>>();
 
   /** Whether `file` declares `name` anywhere, also after its use, out of its reach, or where that is refused. */
   public declares(file: number, name: string): boolean {
-    return this.#declared(file).has(name);
-  }
-
-  /** The one declaration of the variable `name` in `file`, or `null` where the name has another or none. */
-  public onlyDeclaration(file: number, name: string): VariableDeclaration | null {
-    return this.#declared(file).get(name) ?? null;
-  }
-
-  #declared(file: number): ReturnType<typeof declaredNames> {
     let names = this.#declaredNames.get(file);
     if (names === undefined) {
       names = declaredNames(this.files[file]!.program);
       this.#declaredNames.set(file, names);
     }
-    return names;
+    return names.has(name);
   }
 
   /** The first file whose top level declares each name. */

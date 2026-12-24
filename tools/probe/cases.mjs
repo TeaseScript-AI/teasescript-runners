@@ -122,19 +122,10 @@ export function inputsOf(value, at, fail) {
       (input.globals !== undefined && !isRecord(input.globals)) ||
       (input.storage !== undefined && !Array.isArray(input.storage)) ||
       (input.answers !== undefined && !Array.isArray(input.answers)) ||
-      (input.readingMs !== undefined && !isTime(input.readingMs)) ||
       (input.hostFunctions !== undefined && !isHostFunctions(input.hostFunctions))
     )
       fail(
-        `${at}: input ${index} is no { label?: string, globals?: object, storage?: array, answers?: array, hostFunctions?: { NAME: "argument" | { value } }, readingMs?: whole number from 0 }.`,
+        `${at}: input ${index} is no { label?: string, globals?: object, storage?: array, answers?: array, hostFunctions?: { NAME: "argument" | { value } } }.`,
       );
-  for (const [index, { answers = [] }] of value.entries())
-    if (answers.some((each) => isRecord(each) && "press" in each && !isTime(each.at ?? 0)))
-      fail(`${at}: input ${index} has a press whose at is no whole number from 0.`);
   return value;
-}
-
-/** Whether `value` is a script time or a duration in milliseconds, a whole number from 0. */
-function isTime(value) {
-  return Number.isSafeInteger(value) && value >= 0;
 }

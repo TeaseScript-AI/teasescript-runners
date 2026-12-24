@@ -572,7 +572,7 @@ test("storage operands evaluate in source order, and what a present load or an a
       "exit",
     ].join("\n"),
     // The compiler cannot check here yet the types of `mark`'s answers at the storage.
-    { warnings: ["TSV078", "TSV078", "TSV078", "TSV078"] },
+    { warnings: ["TSV078", "TSV078"] },
   );
   assert.equal(status, "halted");
   assert.deepEqual(binding(session, "order"), {

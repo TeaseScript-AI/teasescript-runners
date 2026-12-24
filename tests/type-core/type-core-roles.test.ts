@@ -49,24 +49,23 @@ function codeOnly(shape: { readonly name: string }, run: PredictedRun): Predicte
 }
 
 /**
- * r4-509: a misfit beside the value that decides its literal cell stops with TSR058 at its own place as the literal is
- * built (V30 §12), nothing said, where the derived runs take it further: a host `null` before an `otherwise`, which
- * would replace it, and a host value that is no text in a button's `text:`, which the ask would show or refuse.
+ * r4-509: a host `null` in an `otherwise` operand's literal, beside the integer that decides its cell, is a misfit the
+ * cell's own check stops as the literal is built (V30 §12: only a `null` element makes a cell optional), where the
+ * derived runs, which check the store whole, let the `otherwise` replace it: such a shape's run the derivation completes
+ * is expected to stop with TSR058 at that `hostValue` (or `parcel`, its copy), nothing said.
  */
-function stopAtCell(
+function nullAtCell(
   shape: { readonly name: string; readonly source: string },
   inputs: Readonly<Record<string, unknown>>,
   derived: PredictedRun,
 ): PredictedRun {
-  const value = inputs["hostValue"];
-  const stops =
-    (shape.name.startsWith("otherwise/operand/literal operand/") &&
-      value === null &&
-      derived.status === "halted") ||
-    (/^choice\/option (element )?text\/literal operand\//.test(shape.name) &&
-      typeof value !== "string");
-  if (!stops) return derived;
-  const operand = /\[[^[\]]*, (hostValue|parcel)\]\[1\]/.exec(shape.source);
+  if (
+    !shape.name.startsWith("otherwise/operand/literal operand/") ||
+    inputs["hostValue"] !== null ||
+    derived.status !== "halted"
+  )
+    return derived;
+  const operand = /\[[^[\]]*, (hostValue|parcel)\]\[1\] otherwise /.exec(shape.source);
   assert.ok(operand !== null, `${shape.name}: its literal operand`);
   const start = operand.index + operand[0].lastIndexOf(operand[1]!);
   return {
@@ -159,7 +158,7 @@ test("every carrier role's placements owe the rule function's complete C1, C9 an
             shape,
             // (a reserved cell stops a host `null` too, as it stops any value that is no whole number)
             twin === null
-              ? stopAtCell(shape, inputs, derived)
+              ? nullAtCell(shape, inputs, derived)
               : misfitAtCell(twin.cells, inputs, derived),
           ),
           `${shape.name} with ${JSON.stringify(inputs)}`,

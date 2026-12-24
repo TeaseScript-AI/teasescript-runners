@@ -171,8 +171,8 @@ const NAMED: Readonly<Record<string, Named>> = {
   B01: { source: fn(undefined, "", "1") + copy("v = f(v)\nsay v"), plan: [[A1, ["1"]]] },
   B02: { source: fn() + copy("v = f(v + 0)\nsay v"), plan: [[A1, ["2"]]] },
   B03: { source: fn("n") + copy("v = f(v)\nsay v"), plan: [[A1, ["2"]]] },
-  // `f`'s result decides `v` (ADR 0021 1.2, r4-462): the outside value stored into it is checked there, with V30 §13's
-  // warning (r4-570)
+  // `f`'s result decides `v` (ADR 0021 1.2, r4-462): the outside value stored into it is checked there; V30 gives that
+  // check a warning, which the route omits (#4269), so the row states no diagnostic
   B04: {
     source: fn() + "let v = input\nif v is integer {\n  v = f(v)\n  say v\n}\nexit\n",
     plan: [
@@ -180,7 +180,6 @@ const NAMED: Readonly<Record<string, Named>> = {
       ["x", [], "let v = input"],
     ],
     checks: [["let v = input", "integer", "'v'"]],
-    said: [["TSV041", "let v = input"]],
   },
   B05: { source: fn() + "let d = [1]\nlet v = d[0]\nv = f(v)\nsay v\nexit\n", plan: [[0, ["2"]]] },
   B06: {

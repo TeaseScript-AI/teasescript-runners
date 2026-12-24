@@ -109,6 +109,14 @@ export class SemanticScope {
     return false;
   }
 
+  /** Whether `name` is a variable that a block shares with the code that created it. */
+  public isShared(name: string): boolean {
+    // oxlint-disable-next-line typescript/no-this-alias -- EVIDENCE: invariant: a loop variable walks the parent chain from this scope; no closure captures it.
+    for (let scope: SemanticScope | null = this; scope !== null; scope = scope.parent)
+      if (scope.bindings.has(name)) return scope.captured !== null;
+    return false;
+  }
+
   public declare(name: string, binding: Binding): boolean {
     if (this.resolve(name) !== undefined) return false;
     this.bindings.set(name, binding);

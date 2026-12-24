@@ -23,7 +23,6 @@ import {
   emptyRangeProblem,
   rangeStartProblem,
   rangeText,
-  threeDotsFix,
   wholeRangeMessage,
 } from "../../../range-checks.js";
 import { describeShownValue } from "../../../runtime/values/value-types.js";
@@ -98,19 +97,9 @@ export function knownLengthProblems(
       place: admitted === null || admitted.by === "undecided" ? null : admitted.kinds,
     };
   };
-  /** The advice for `1...3` (`threeDotsFix`), where a bound is right after the range's two dots. */
-  const threeDots = (bound: Expression): string | null => {
-    const { source } = answers.identity.source.files[index.fileOf(bound)]!;
-    const start = bound.span.start.offset;
-    return source.slice(start - 2, start) === ".."
-      ? threeDotsFix(source.slice(start, bound.span.end.offset))
-      : null;
-  };
   for (const statement of index.statements)
     if (statement.kind === "waitStatement")
-      found.push(
-        ...delayProblems(statement.duration, statement.unit, WAIT, today, exact, kinds, threeDots),
-      );
+      found.push(...delayProblems(statement.duration, statement.unit, WAIT, today, exact, kinds));
     else if (statement.kind === "timerStatement")
       found.push(
         ...delayProblems(
@@ -120,7 +109,6 @@ export function knownLengthProblems(
           today,
           exact,
           kinds,
-          threeDots,
         ),
       );
     else if (statement.kind === "playMediaStatement")
@@ -219,15 +207,13 @@ function delayProblems(
   today: TodayValues,
   exact: (operand: Expression) => CheckedLength | undefined,
   kinds: (bound: Expression) => BoundKinds,
-  threeDots: (bound: Expression) => string | null,
 ): LengthProblem[] {
   if (unit === null) {
     const length = exact(operand);
     return length === undefined ? [] : lengthProblems(operand, delay, length);
   }
   const range = unwrap(operand);
-  if (range.kind === "rangeExpression")
-    return rangeProblems(range, unit, delay, today, kinds, threeDots);
+  if (range.kind === "rangeExpression") return rangeProblems(range, unit, delay, today, kinds);
   const amount = today.known(operand);
   return typeof amount === "number"
     ? lengthProblems(
@@ -250,7 +236,6 @@ function rangeProblems(
   { command, repeat }: Delay,
   { read }: TodayValues,
   kinds: (bound: Expression) => BoundKinds,
-  threeDots: (bound: Expression) => string | null,
 ): LengthProblem[] {
   const subject = command === "wait" ? "A wait" : "A timer";
   const sides = [
@@ -301,12 +286,7 @@ function rangeProblems(
           problem(
             bound,
             "TSV010",
-            wholeRangeMessage(
-              subject,
-              `its ${side} is ${describeValue(NUMBER_TYPE)}`,
-              "",
-              threeDots(bound) ?? undefined,
-            ),
+            wholeRangeMessage(subject, `its ${side} is ${describeValue(NUMBER_TYPE)}`),
           ),
         )
       : [];
