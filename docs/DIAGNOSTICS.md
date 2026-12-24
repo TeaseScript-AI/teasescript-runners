@@ -346,7 +346,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV043` | Unsupported operand, method, or property | error or warning | type checker, plan analysis, runtime |
 | `TSV044` | Mixed types | error | type checker |
 | `TSV045` | Negative list index | error | type checker, runtime |
-| `TSV046` | Test with a constant result, or range without numbers | warning | type checker |
+| `TSV046` | Test with a constant result | warning | type checker |
 | `TSV047` | Invalid `case` value | error | name pass |
 | `TSV048` | Repeated or overlapping `case` | error | name pass |
 | `TSV049` | `case` that can never match | error | type checker |

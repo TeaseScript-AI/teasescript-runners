@@ -76,9 +76,11 @@ export interface MessageSource {
   /** The ask without parentheses that stands at `site`, or whose `and` or `or` begins there (`compactAsks`). */
   readonly ask: (site: SourceSite) => CompactAsk | null;
   /**
-   * Whether no diagnostic but `self` lies in the author's text at `held`, nor a "not checked (budget)" mark whose region
-   * reaches into it (a stop's own warning claims none); apart from one at `self`'s site whose every type `rulesOut`
-   * rules out, and a range's warning that nothing reads in place. `codeAt`'s "no other diagnostic" fact.
+   * Whether no diagnostic of the analysis but `self` lies in the author's text at `held`: none at a
+   * site in it, nor a "not checked (budget)" mark whose region reaches into it, where the checks the stop moved to the
+   * runtime stand unreported (a stop's own warning claims no region); apart from one at `self`'s site whose
+   * every type `rulesOut` rules out (beside a null check a type test, beside a form's value the replaced value's own).
+   * `codeAt`'s "no other diagnostic" fact.
    */
   readonly alone: (
     self: CheckedDiagnostic,

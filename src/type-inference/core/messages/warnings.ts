@@ -8,6 +8,7 @@ import { WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { dictMethod } from "../../../dict-operations.js";
 import { handleMemberMessage } from "../../../handle-members.js";
 import { listMethod } from "../../../list-methods.js";
+import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import { alternatives, speakerStartValue } from "../../../object-properties.js";
 import { PERSON_FIELDS, PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
@@ -54,7 +55,6 @@ import {
   joinFix,
   keyFix,
   memberFix,
-  roundFix,
   temporalFix,
 } from "./errors.js";
 
@@ -827,7 +827,7 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
             `'${forms.check}'.`;
     }
     case "count":
-      if (kinds.includes("number")) return roundFix(rule, text, site, source).trimStart();
+      if (kinds.includes("number")) return ROUND_COUNT_FIX.trimStart();
       break;
     case "store":
       if (rule.type.includes("integer") && kinds.includes("number"))
