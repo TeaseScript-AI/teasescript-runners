@@ -116,7 +116,7 @@ export function generatedExecution(
       if (due.kind === "interaction")
         timeOutWaiting(due, current, events, { awaits, parked: null, speakers, trace: trace() });
       else if (due.kind === "timer") settleTimer(due, current, events);
-      else settleDueMedia(build.plan, current, due, events, media);
+      else settleDueMedia(build.plan, current, due, events, media, execution.blockRunning);
     },
     queueClick: (current, buttonId, dueAtMs) =>
       current.pendingTimerHandlers.push(

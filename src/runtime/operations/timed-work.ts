@@ -74,23 +74,30 @@ export interface RuntimeTimedWork {
   readonly drawsNextRound: boolean;
 }
 
-/** What the timed work of a session whose records carry `Owner`'s fields is read from. */
-interface TimedView<Owner extends object> {
+/** Where a session stands, as its timed work reads it, whatever its records carry. */
+interface TimedFields {
   readonly status: RuntimeStatus;
+  readonly queuedBlocks: number;
+  readonly suspendedAtMs: number | null;
+}
+
+/** What the timed work of a session whose records carry `Owner`'s fields is read from. */
+type TimedView<Owner extends object> = TimedFields & {
   readonly foregroundAction: ForegroundActionOf<Owner> | null;
   readonly backgroundActions: readonly PendingActionOf<Owner>[];
-}
+};
 
 /**
  * The timed work of a session, which `observeTime` settles once scene time reaches its deadline: where a host observes
- * time next. A failed session settles nothing further. Its delays and reading times may carry either engine's `Owner`
- * fields.
+ * time next. A foreground wait, reading time, or button timeout stands still while a queued block goes first, and a
+ * failed session settles nothing further. Its delays and reading times may carry either engine's `Owner` fields.
  */
-export function runtimeTimedWork(view: {
-  readonly status: RuntimeStatus;
-  readonly foregroundAction: RuntimeForegroundActionSnapshot | null;
-  readonly backgroundActions: readonly RuntimePendingActionSnapshot[];
-}): readonly RuntimeTimedWork[];
+export function runtimeTimedWork(
+  view: TimedFields & {
+    readonly foregroundAction: RuntimeForegroundActionSnapshot | null;
+    readonly backgroundActions: readonly RuntimePendingActionSnapshot[];
+  },
+): readonly RuntimeTimedWork[];
 export function runtimeTimedWork<Owner extends object>(
   view: TimedView<Owner>,
 ): readonly RuntimeTimedWork[];
@@ -98,8 +105,10 @@ export function runtimeTimedWork<Owner extends object>(
   view: TimedView<Owner>,
 ): readonly RuntimeTimedWork[] {
   if (view.status === "failed") return Object.freeze([]);
+  // `suspendedAtMs` is when the running block started, so it is set exactly while a block runs.
+  const blockRunning = view.suspendedAtMs !== null;
   return Object.freeze(
-    timedWorkOf<Owner>(view).map((work) => {
+    timedWorkOf<Owner>(view, blockRunning || view.queuedBlocks === 0).map((work) => {
       const timer = work.kind === "timer" ? work.action.timer : null;
       return Object.freeze({
         kind: work.action.kind,
@@ -113,13 +122,18 @@ export function runtimeTimedWork<Owner extends object>(
 }
 
 export function timedWorkOf<Owner extends object>(
-  state: Omit<TimedView<Owner>, "status">,
+  state: {
+    readonly foregroundAction: ForegroundActionOf<Owner> | null;
+    readonly backgroundActions: readonly PendingActionOf<Owner>[];
+  },
+  noQueuedBlockFirst: boolean,
 ): DueWork<Owner>[] {
   const candidates: DueWork<Owner>[] = [];
-  const foreground = state.foregroundAction === null ? null : dueWorkOf(state.foregroundAction);
+  const foreground =
+    state.foregroundAction === null ? null : dueWorkOf(state.foregroundAction, noQueuedBlockFirst);
   if (foreground !== null) candidates.push(foreground);
   for (const action of state.backgroundActions) {
-    const work = dueWorkOf(action);
+    const work = dueWorkOf(action, noQueuedBlockFirst);
     if (work !== null) candidates.push(work);
   }
   return candidates;
@@ -129,16 +143,21 @@ export function timedWorkOf<Owner extends object>(
  * The timed work of an active action, or `null` when no deadline settles it. A wait or reading time is due at its
  * deadline, an interaction at a button's timeout or a form's time limit, a timer at the end of its round, and media at
  * its next timeline event that reported playback covers. A media wait ends with its media, a permanent button waits for
- * clicks, and the host answers its steps. Every kind has its case, so a new kind must decide.
+ * clicks, and the host answers its steps. A foreground action stands still while a queued block goes first. Every kind
+ * has its case, so a new kind must decide.
  */
-function dueWorkOf<Owner extends object>(action: PendingActionOf<Owner>): DueWork<Owner> | null {
+function dueWorkOf<Owner extends object>(
+  action: PendingActionOf<Owner>,
+  noQueuedBlockFirst: boolean,
+): DueWork<Owner> | null {
   switch (action.kind) {
     case "delay":
     case "chatPacingGate":
+      if (!noQueuedBlockFirst) return null;
       return { kind: "delay", action, deadlineMs: action.deadlineMs, actionId: action.actionId };
     case "interaction": {
       const deadlineMs = interactionDeadlineMs(action);
-      if (deadlineMs === null) return null;
+      if (deadlineMs === null || !noQueuedBlockFirst) return null;
       return { kind: "interaction", action, deadlineMs, actionId: action.actionId };
     }
     case "timer":
