@@ -3,14 +3,7 @@
  */
 
 /** The basic asks with a `prefill:` (`askPassword` takes none), by the name an ask's position starts with. */
-export const PREFILLED_ASKS = [
-  "askText",
-  "askNumber",
-  "askInteger",
-  "askDate",
-  "askTime",
-  "askDateTime",
-];
+const PREFILLED_ASKS = ["askText", "askNumber", "askInteger", "askDate", "askTime", "askDateTime"];
 
 /**
  * The operand positions of the asks (`askParts`), a computed prefill's among them (`PREFILL_RULES`), but the prefills the
@@ -105,34 +98,4 @@ export const PREFILL_LITERALS: Readonly<Record<string, readonly string[]>> = {
   "askTime.prefill": ["null"],
   "askDateTime.prefill": ["null"],
   "askChoice.prefill": SCALAR_LITERALS,
-};
-
-/**
- * The samples of an `askChoice`'s option and element positions the route refuses, by origin and kind: the core's check
- * of what the buttons return (TSV029, V30 §19, `choiceValues` in `src/type-inference/core/checks/interactions.ts`) has
- * something to say of them, a value no button returns or an object whose fields are unknown, and the route refuses
- * any of its diagnostics after the analysis ("this operand"). Measured on the samples; the guard keeps the list closed.
- */
-export const CHOICE_REFUSED: Readonly<Record<string, readonly string[]>> = {
-  "askChoice.option": [
-    "literal range",
-    "literal regex",
-    "ingress dict",
-    "ingress object",
-    "ingress range",
-    "ingress regex",
-    "ingress script",
-  ],
-  "askChoice.element": [
-    "literal list",
-    "literal range",
-    "literal regex",
-    "ingress dict",
-    "ingress list",
-    "ingress object",
-    "ingress range",
-    "ingress regex",
-    "ingress script",
-    "ingress set",
-  ],
 };

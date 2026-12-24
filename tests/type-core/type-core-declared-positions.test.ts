@@ -421,7 +421,7 @@ const kindOf = (value: SerializableRuntimeValue): ItemTag =>
 
 test("the host global at a position, the unknown the table admits: its instruction refuses a value it does not take before the statement acts, in every mode", () => {
   let judged = 0;
-  // (the guard's templates: a choice object's positions refuse the host global, `CHOICE_OBJECT_OPERANDS`)
+  // (the guard's templates; a choice object's positions, `CHOICE_OBJECT_OPERANDS`, are the asks test's)
   for (const kind of TABLE_ROWS)
     for (const [operand, templates] of Object.entries(OPERAND_TEMPLATES[kind] ?? {})) {
       const rule = operandRules(kind)?.[operand];

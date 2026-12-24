@@ -313,6 +313,8 @@ export type DiagnosticRule =
        */
       readonly member?: "value" | "text";
       readonly within?: boolean;
+      /** The part is missing, from the object or from a read before it: the route refuses the button (#8484). */
+      readonly missing?: true;
     }
   /** C13: the iterable of a `for`, with a key and a value variable (`entries`) or one. */
   | { readonly rule: "iterable"; readonly entries: boolean }

@@ -90,6 +90,20 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     ],
   ],
   [
+    "TSV029 held list of lists",
+    'let w = [["a"]]\nlet c = askChoice w\nexit\n',
+    [
+      "W TSV029: A choice list element must be a choice value or a choice object { value?, text, background? }, but an element of 'w' may be a list here. If it is, the Tease stops with an error at this line.",
+    ],
+  ],
+  [
+    "TSV029 held value object on one way",
+    'let w: object = {text: "t", value: 1}\nif hostValue == 1 {\n  w = {text: "t", value: {n: 1}}\n}\nlet c = askChoice w, "b"\nexit\n',
+    [
+      "W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'w.value' may be an object here. If it is, the Tease stops with an error at this line. Give the buttons text or number values, and pick the object from the answer. 'w.value' is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
+    ],
+  ],
+  [
     "TSV029 held in list",
     'let w = {text: {n: 1}}\nlet c = askChoice [w, "b"]\nexit\n',
     [

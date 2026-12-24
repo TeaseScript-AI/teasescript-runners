@@ -146,6 +146,7 @@ const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
   "shown",
   "speakerField",
   "key",
+  "choice", // (what an `askChoice`'s buttons return, V30 §19, `choiceValues`)
 ]);
 
 /** C11's refusal of a partly shown list at `${…}`, unshown kinds beside an open unknown included (#5107). */
@@ -250,7 +251,11 @@ export function* outsideAnswers(
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
+    if (
+      !ROUTE_OPERAND_RULES.has(rule) ||
+      (diagnostic.rule.rule === "choice" && diagnostic.rule.missing === true) ||
+      (rule === "key" && !index.isDictKey(diagnostic.site))
+    ) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -917,7 +922,7 @@ function unshownChoiceText(
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
  * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
- * `nullOperands`) and `base64LetDefault`'s default.
+ * `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
@@ -939,6 +944,7 @@ function* runCheckedOperands(
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
+    if (buttonErred(answers, index, position, operand)) continue;
     const answered = nulls.answers.get(operand);
     if (answered === "error") continue;
     if (answered !== undefined) {
@@ -1149,6 +1155,30 @@ function testedBelow(
     return false;
   const items = answers.valueContract(node, steps).filter((item) => item.tag !== "empty");
   return items.length > 0 && items.every((item) => takes.includes(item.tag));
+}
+
+/**
+ * Whether an `askChoice`'s button has its own error, exactly at it (V30 §19, `choiceValues`): one inside it says nothing
+ * of the button, and a required check's (`requiredCheck`) keeps the refusal (#8452).
+ */
+function buttonErred(
+  answers: Answers,
+  index: SliceIndex,
+  position: string,
+  operand: Expression,
+): boolean {
+  return (
+    position.startsWith("askChoice.") &&
+    diagnosticSites(answers)
+      .at(index.site(unwrap(operand)))
+      .some(
+        (found) =>
+          found.class === "compile-error" &&
+          found.kind === "operator" &&
+          found.rule.rule === "choice" &&
+          found.requiredCheck === undefined,
+      )
+  );
 }
 
 /**
