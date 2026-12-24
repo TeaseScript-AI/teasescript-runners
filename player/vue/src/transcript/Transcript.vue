@@ -588,7 +588,8 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
   recounted = false;
   // Following, the scroll moved with what the update brought: the conversation glides up to it.
   if (reader.value === "following" && gliding() && Math.abs(target - actual) >= 0.5) {
-    if (!glide.shift([history], target - actual - shift)) {
+    const messages = controlsStay && point === null ? listElement.value! : history;
+    if (!glide.shift([messages], target - actual - shift)) {
       liveUntil = 0;
       entrances.clear();
     }
@@ -739,17 +740,23 @@ watch(
     insetChanged = true;
   },
 );
-// The answer controls of a new interaction enter with the update that shows them; those of a mounted transcript do not.
+// The answer controls of a new interaction enter with the update that shows them; those of a mounted transcript do not,
+// and those that stand there already stay in their place while the messages above them glide.
 let shownControls: Element | null = null;
+let controlsStay = false;
 function showControls(live: boolean) {
   const controls = foregroundElement.value?.querySelector("[data-foreground-controls]") ?? null;
-  if (live && controls !== shownControls && controls instanceof HTMLElement)
-    entrances.enter(controls);
+  controlsStay = controls !== null && controls === shownControls;
+  if (live && !controlsStay && controls instanceof HTMLElement) entrances.enter(controls);
   shownControls = controls;
 }
 watch(
   [() => props.entries, () => props.revision, shownPendingKey],
-  () => showControls(performance.now() < liveUntil),
+  () => {
+    showControls(performance.now() < liveUntil);
+    // Until the frame, controls that stay would lie lower than they show, and a press on them land beside them (#8027).
+    if (updated && controlsStay && reader.value === "following") place();
+  },
   { flush: "post" },
 );
 onMounted(() => showControls(false));
@@ -991,12 +998,27 @@ function onFocusIn(event: FocusEvent) {
   focusHeld = target;
   hold();
 }
-function onTouchStart() {
-  touching.value = true;
+// Whether the last finger down presses an answer button of a follower.
+let pressesButton = false;
+function onTouchStart(event: TouchEvent) {
+  // Such a finger reads nothing: the conversation goes on following, so that the button keeps its place under it, until
+  // the browser takes the finger for a scroll (`pointercancel`).
+  pressesButton =
+    reader.value === "following" &&
+    event.target instanceof Element &&
+    event.target.closest("[data-foreground-controls] button") !== null;
+  if (!pressesButton) touching.value = true;
   interrupt();
+  // On what the finger touched, not here: what was taken away meanwhile, as a button whose time ran out, bubbles none.
+  for (const type of ["touchend", "touchcancel"] as const)
+    event.target?.addEventListener(type, onTouchEnd, { passive: true, once: true });
 }
+useEventListener(window, "pointercancel", () => {
+  if (pressesButton) touching.value = true;
+});
 // A touch's end, released or cancelled, settles the reader's own move, then the placement that waited.
 function onTouchEnd() {
+  pressesButton = false;
   touching.value = false;
   requestReport();
 }
@@ -1007,7 +1029,7 @@ function onHeld(held: boolean) {
 }
 // A page hidden or left while a finger is down ends that hold too, as no touch end may come.
 function endTouch() {
-  if (touching.value) onTouchEnd();
+  if (touching.value || pressesButton) onTouchEnd();
 }
 useEventListener(window, "blur", endTouch);
 useEventListener(document, "visibilitychange", () => {
@@ -1129,8 +1151,6 @@ defineExpose({ focusConversation });
       @focusin="onFocusIn"
       @pointerdown.capture="onPointerDown"
       @touchstart.passive="onTouchStart"
-      @touchend.passive="onTouchEnd"
-      @touchcancel.passive="onTouchEnd"
     >
       <div class="transcript-native-overlay">
         <ConversationScrollbar
@@ -1326,6 +1346,10 @@ defineExpose({ focusConversation });
   width: var(--conversation-width);
   margin-inline-start: var(--conversation-offset);
   z-index: 1;
+}
+/* Messages that glide up come from behind the controls that stay. */
+[data-foreground] {
+  position: relative;
 }
 .transcript-entry {
   position: relative;

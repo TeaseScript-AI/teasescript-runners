@@ -1,12 +1,13 @@
-// What `apart` (`apart.mjs`, #8680) runs in its queue jobs, given to them through `--in`, so that it needs nothing of the
-// trees but their `dist/`: a tree from before this module is compared as any other.
+// What `apart` (`apart.mjs`, #8680) and `messages` (`messages.mjs`, Q-739) run in their queue jobs, given to them through
+// `--in`, so that it needs nothing of the trees but their `dist/`: a tree from before this module is compared as any other.
 //
-//   node apart-compile.mjs <base tree> <head tree> <sources.jsonl> <i/N>
+//   node apart-compile.mjs <base tree> <head tree> <sources.jsonl> <i/N> [<at once>]
 //
 // Each line of the file whose number is i modulo N is a source, `{ part, place, files, globals, runs }`, each run `{ mode,
-// check, … }` one the replay found apart. Each source runs in a process of its own (its flags this one's: the heap, and
-// `--expose-gc`, as the replay's child has it), which prints its line: the source's part and place and, per run, its own
-// fields and:
+// check, … }` to make on both trees; with `unknown: true`, one that uses names nothing gives it (`TSV002` on the base) has
+// each run a second time with those as globals too, its row `hosted` with them. Each source runs in a process of its own,
+// or shares it with so many others (`<at once>`), its flags this one's (the heap, and `--expose-gc`, as the replay's
+// child has it), which prints its line: the source's part and place and, per run, its own fields and:
 //   base, head   how each tree's run ended: `plan`, `errors`, `declined: <what>`, `threw: <first line>` or `unparsed`
 //   ended        the word before the colon of each, and `refused` for a throw at a limit of the compiler
 //   apart        what differs, by part: `{ lost, gained }` for the published errors and warnings, each `<severity> <code>
@@ -252,53 +253,84 @@ function partsApart(base, head) {
   return apart;
 }
 
-if (process.argv[2] === "--one") {
-  const { trees, source } = JSON.parse(readFileSync(0, "utf8"));
-  const [base, head] = [await load(trees[0]), await load(trees[1])];
-  const runs = source.runs.map((run) => {
-    const [b, h] = [made(base, source, run), made(head, source, run)];
-    const unasked = [b, h].map((each) => each.unasked ?? "all answered");
-    const [was, is] = cutBoth(b.outcome, h.outcome);
-    return {
-      ...run,
-      base: was,
-      head: is,
-      ended: [b, h].map(({ outcome }) =>
-        outcome.startsWith("threw: TypeAnalysisRefused") ? "refused" : outcome.split(":", 1)[0],
-      ),
-      apart: partsApart(b, h),
-      ...((b.unasked ?? h.unasked) === undefined ? {} : { unasked }),
-    };
+/** The names a script uses that nothing gives it, by a run's diagnostics. */
+const unknownNames = ({ parts }, files) => [
+  ...new Set(
+    (parts.diagnostics ?? []).flatMap(({ code, path: file, span }) => {
+      const source = files.find((each) => each.path === file)?.source;
+      return code !== "TSV002" || source === undefined || span === undefined
+        ? []
+        : [source.slice(span.start.offset, span.end.offset)];
+    }),
+  ),
+];
+
+/** A run's row, made on both trees; with `unknown`, its second one too where it uses unknown names. */
+function rowsOf(base, head, source, run, unknown) {
+  const [b, h] = [made(base, source, run), made(head, source, run)];
+  const unasked = [b, h].map((each) => each.unasked ?? "all answered");
+  const [was, is] = cutBoth(b.outcome, h.outcome);
+  const row = {
+    ...run,
+    base: was,
+    head: is,
+    ended: [b, h].map(({ outcome }) =>
+      outcome.startsWith("threw: TypeAnalysisRefused") ? "refused" : outcome.split(":", 1)[0],
+    ),
+    apart: partsApart(b, h),
+    ...((b.unasked ?? h.unasked) === undefined ? {} : { unasked }),
+  };
+  const hosted = unknown === true ? unknownNames(b, source.files) : [];
+  if (hosted.length === 0) return [row];
+  const given = { ...source, globals: [...source.globals, ...hosted] };
+  return [row, ...rowsOf(base, head, given, { ...run, hosted })];
+}
+
+/** A source's line. */
+const lineOf = (base, head, { part, place, files, globals, runs, unknown }) =>
+  JSON.stringify({
+    part,
+    place,
+    runs: runs.flatMap((run) => rowsOf(base, head, { files, globals }, run, unknown)),
   });
-  process.stdout.write(`${JSON.stringify({ part: source.part, place: source.place, runs })}\n`);
+
+if (process.argv[2] === "--one") {
+  const { trees, sources } = JSON.parse(readFileSync(0, "utf8"));
+  const [base, head] = [await load(trees[0]), await load(trees[1])];
+  for (const source of sources) process.stdout.write(`${lineOf(base, head, source)}\n`);
 } else {
-  const [base, head, file, slot] = process.argv.slice(2);
+  const [base, head, file, slot, batch = "1"] = process.argv.slice(2);
   const [i, n] = slot.split("/").map(Number);
   const sources = readFileSync(file, "utf8")
     .split("\n")
     .filter((line, at) => line !== "" && at % n === i)
     .map((line) => JSON.parse(line));
-  for (const source of sources) {
+  // (what a process left without its line, as one that a source ended, is made again, each source by itself)
+  const batches = [];
+  for (let from = 0; from < sources.length; from += Number(batch))
+    batches.push(sources.slice(from, from + Number(batch)));
+  for (const some of batches) {
     const ran = spawnSync(
       process.execPath,
       [...process.execArgv, fileURLToPath(import.meta.url), "--one"],
       {
-        input: JSON.stringify({ trees: [base, head], source }),
+        input: JSON.stringify({ trees: [base, head], sources: some }),
         encoding: "utf8",
         maxBuffer: 1 << 28,
       },
     );
-    const line = ran.stdout.split("\n").findLast((text) => text.startsWith("{"));
-    const { part, place } = source;
-    const errors = ran.stderr.trim().split("\n");
-    const failed = () =>
-      /heap out of memory|Reached heap limit/u.test(ran.stderr)
+    const lines = ran.stdout.split("\n").slice(0, -1);
+    process.stdout.write(lines.map((line) => `${line}\n`).join(""));
+    const left = some.slice(lines.length);
+    if (some.length > 1) batches.push(...left.map((source) => [source]));
+    else if (left.length > 0) {
+      const errors = ran.stderr.trim().split("\n");
+      const failed = /heap out of memory|Reached heap limit/u.test(ran.stderr)
         ? "out of memory"
         : `${ran.signal ?? `exit ${ran.status}`}: ${cut(errors.find((text) => /^\w*Error\b/u.test(text)) ?? errors.at(-1))}`;
-    process.stdout.write(
-      ran.status === 0 && line !== undefined
-        ? `${line}\n`
-        : `${JSON.stringify({ part, place, failed: failed() })}\n`,
-    );
+      process.stdout.write(
+        `${JSON.stringify({ part: left[0].part, place: left[0].place, failed })}\n`,
+      );
+    }
   }
 }

@@ -25,6 +25,7 @@
 // error or a refused submit; 3 where a job did not end, or not well (the other jobs' sources are printed), or a part of
 // the replay did not run whole.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -116,17 +117,20 @@ async function sourcesOf(campaign, { part, class: wanted, place }) {
   };
 }
 
-/** The submissions that make `sources` again on the commits of the replay's plan job. */
-function submissions(prefix, owner, { base, head }, sources, file) {
-  const count = Math.min(MOST_JOBS, Math.ceil(sources.length / PER_JOB));
+/**
+ * The submissions of campaign `campaign` that make the `sources` of `file` on `base` and `head`: `perJob` to a job,
+ * `atOnce` to a process.
+ */
+function submissions(campaign, owner, { base, head }, sources, file, perJob, atOnce) {
+  const count = Math.min(MOST_JOBS, Math.ceil(sources.length / perJob));
   const [heap, memory] = ROOM[sources.some(({ part }) => part === "copies") ? "copies" : "other"];
   return Array.from({ length: count }, (_, i) => [
     "--name",
-    `apart-${i}of${count}`,
+    `${campaign.split("-", 1)[0]}-${i}of${count}`,
     "--owner",
     owner,
     "--campaign",
-    `apart-${prefix}`,
+    campaign,
     "--commit",
     `base=${base}`,
     "--commit",
@@ -143,8 +147,86 @@ function submissions(prefix, owner, { base, head }, sources, file) {
     "bash",
     "-c",
     `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" "$SX_TREE_base" "$SX_TREE_head" ` +
-      `"$SX_IN/${path.basename(file)}" ${i}/${count} > "$SX_OUT/apart.jsonl"`,
+      `"$SX_IN/${path.basename(file)}" ${i}/${count} ${atOnce} > "$SX_OUT/apart.jsonl"`,
   ]);
+}
+
+/** The file of `sources` that the jobs read: a line for each. */
+const linesFile = (sources) => sources.map((source) => `${JSON.stringify(source)}\n`).join("");
+
+/** Queues `sources` in `campaign` (`submissions`): the jobs' ids, or null where `dry` only prints them. */
+export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JOB, atOnce = 1 }) {
+  return inTemporaryFolder((folder) => {
+    const file = path.join(folder, "sources.jsonl");
+    writeFileSync(file, linesFile(sources));
+    const jobs = submissions(campaign, owner, commits, sources, file, perJob, atOnce);
+    if (dry) {
+      printDry(jobs);
+      return null;
+    }
+    return queueBatch(jobs, (text) => process.stderr.write(text));
+  });
+}
+
+/**
+ * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
+ * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
+ * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
+ * that ran on others than `base` and `head`, or on other sources than all of these, is a usage error.
+ */
+export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
+  process.stderr.write(
+    `${sources.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
+  );
+  const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
+  const own = jobsOf(resultsOf(campaign, { owner }), campaign);
+  const ended = ids
+    .map((id) => own.find((job) => job.id === id))
+    .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
+  const short = ids.filter((_, i) => ended[i] === undefined);
+  if (given && commits !== undefined) {
+    const own = createHash("sha256").update(linesFile(sources)).digest("hex");
+    for (const { id, record } of ended.filter(Boolean)) {
+      const other = Object.keys(commits).find((name) => record.commits?.[name] !== commits[name]);
+      if (other !== undefined)
+        throw new Usage(
+          `job ${id} ran with the ${other} ${record.commits?.[other]}, not ${commits[other]}`,
+        );
+      if (record.inputs?.["sources.jsonl"] !== own)
+        throw new Usage(
+          `job ${id} ran other scripts than this checkout and the corpus hold now: read it in a checkout as it was then, or run the step again without --jobs`,
+        );
+    }
+  }
+  const made = new Map(
+    ended.flatMap((job) =>
+      job === undefined
+        ? []
+        : lines(path.join(job.out, "apart.jsonl")).map((row) => [
+            JSON.stringify([row.part, row.place]),
+            row,
+          ]),
+    ),
+  );
+  if (short.length > 0)
+    process.stderr.write(
+      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
+    );
+  // (source k is in job k modulo their count, `apart-compile.mjs`' i/N)
+  const rows = sources.map(({ part, place }, k) => {
+    const job = ids[k % ids.length];
+    const failed = given
+      ? "in no job of these that ended well"
+      : short.includes(job)
+        ? `job ${job} not ended well`
+        : "no line in its job";
+    return made.get(JSON.stringify([part, place])) ?? { part, place, failed };
+  });
+  return { rows, short };
 }
 
 const outcomes = ({ base, head }) => (base === head ? base : `base ${base} | head ${head}`);
@@ -245,14 +327,8 @@ export async function apart({ positional: [prefix], options }) {
     const { commits } = campaign;
     if (commits.base === undefined || commits.head === undefined)
       throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
-    ids = inTemporaryFolder((folder) => {
-      const file = path.join(folder, "sources.jsonl");
-      writeFileSync(file, chosen.map((source) => `${JSON.stringify(source)}\n`).join(""));
-      const jobs = submissions(prefix, owner, commits, chosen, file);
-      if (options.dry) return printDry(jobs);
-      return queueBatch(jobs, (text) => process.stderr.write(text));
-    });
-    if (options.dry) return 0;
+    ids = queued(`apart-${prefix}`, owner, commits, chosen, options);
+    if (ids === null) return 0;
   }
   const asked = [
     ...["part", "class", "place", "results", "json"].flatMap((name) =>
@@ -262,39 +338,9 @@ export async function apart({ positional: [prefix], options }) {
   ];
   const cases = process.env.CASES_JSON;
   const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs apart ${[prefix, "--owner", owner, ...asked, "--jobs", ids.join(",")].join(" ")}`;
-  process.stderr.write(
-    `${chosen.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
-  );
-  const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
-  const own = jobsOf(resultsOf(prefix, { owner }), `apart-${prefix}`);
-  const ended = ids
-    .map((id) => own.find((job) => job.id === id))
-    .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
-  const short = ids.filter((_, i) => ended[i] === undefined);
-  const made = new Map(
-    ended.flatMap((job) =>
-      job === undefined
-        ? []
-        : lines(path.join(job.out, "apart.jsonl")).map((row) => [
-            JSON.stringify([row.part, row.place]),
-            row,
-          ]),
-    ),
-  );
-  // (source k is in job k modulo their count, `apart-compile.mjs`' i/N; `--jobs` can have run for another selection)
-  const rows = chosen.map(({ part, place: at }, k) => {
-    const job = ids[k % ids.length];
-    const failed =
-      options.jobs !== undefined
-        ? "in no job of these that ended well"
-        : short.includes(job)
-          ? `job ${job} not ended well`
-          : "no line in its job";
-    return made.get(JSON.stringify([part, at])) ?? { part, place: at, failed };
+  const { rows, short } = rowsOf(`apart-${prefix}`, owner, ids, chosen, {
+    again,
+    given: options.jobs !== undefined,
   });
   const lacking = rows.filter(({ failed, runs }) => failed !== undefined || runs.some(lacks));
   const differ = new Map();
@@ -308,10 +354,6 @@ export async function apart({ positional: [prefix], options }) {
     ...rows.flatMap(linesOf),
   ]);
   json(rows);
-  if (short.length > 0)
-    process.stderr.write(
-      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
-    );
   if (short.length > 0 || !whole) return 3;
   return lacking.length === 0 && !oneSided ? 0 : 1;
 }

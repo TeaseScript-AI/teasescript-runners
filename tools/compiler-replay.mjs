@@ -50,6 +50,10 @@
 //     (what differs in each differing source, base beside head: it makes them again in queue jobs and waits for those;
 //     run it as a background command)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs apart i4321-replay --owner o4-i4321
+//   node tools/compiler-replay.mjs messages <base> <head> --owner <owner> [--json <file>] [--jobs <id,id,…>] [--dry]
+//     (the published errors and warnings, whole and by kind, that differ over every script of the corpus and of the
+//     checkout; run it as a background command)
+//     e.g. node tools/compiler-replay.mjs messages origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]
 //     (where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
@@ -112,7 +116,7 @@
 //
 // The replay steps live in `tools/compiler-replay/` (`submit.mjs`, `collect.mjs`, `reruns.mjs`, `aside.mjs`,
 // the step each comparison job ends with, `facts.mjs`, the sources of a class of its places, `class-sources.mjs`, what
-// differs in each, `apart.mjs` with its job's `apart-compile.mjs`, and
+// differs in each, `apart.mjs` with its job's `apart-compile.mjs`, the messages of every script, `messages.mjs`, and
 // the evidence command for a change meant to keep behaviour, `evidence.mjs`, `evidence-inputs.mjs` and
 // `evidence-report.mjs`, and the landing replay's, `landing.mjs`, whose headers give their options and exit status);
 // `plan-checks` remains here.
@@ -138,6 +142,7 @@ import { evidence } from "./compiler-replay/evidence.mjs";
 import { evidenceReportStep } from "./compiler-replay/evidence-inputs.mjs";
 import { facts, factsCompile } from "./compiler-replay/facts.mjs";
 import { classSources } from "./compiler-replay/class-sources.mjs";
+import { messages } from "./compiler-replay/messages.mjs";
 import { landingCleanup, landingRead, landingSubmit } from "./compiler-replay/landing.mjs";
 
 /** The options that may be given more than once, each a list. */
@@ -203,6 +208,7 @@ const STEPS = {
   "facts-compile": factsCompile,
   sources: classSources,
   apart,
+  messages,
   "landing-submit": (step) => landingSubmit(step),
   "landing-read": (step) => landingRead(step),
   "landing-cleanup": (step) => landingCleanup(step),

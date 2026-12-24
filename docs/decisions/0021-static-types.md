@@ -258,6 +258,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     Not built: #7492, the paragraph "Only calls, stores, and returns…" and the words of rules 1.2, 1.5, 1.6, and 1.8
     that name what may run or a fault only because of code that cannot run; and the warning's one explanation per
     cause.
+    Not built: #7728, the warning for a known invalid colour or presentation option of a message or question in code that
+    cannot run, which is still a compile error.
     Not built: #4109, V30 §32's warning for an empty `case` range, such as `5..5`, which is still a compile error, in
     code that runs too.
 

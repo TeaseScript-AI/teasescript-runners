@@ -201,15 +201,15 @@ function expectedReads({ observed: { state }, record, button }: Verified, plan: 
 }
 
 /**
- * The reads `session` publishes now: its view but `place`, with its actions owned as a record's are, the view all in
- * that projection and its arrays plain.
+ * The reads `session` publishes now: its view but `place` and `flowBreaks`, with its actions owned as a record's are,
+ * the view all in that projection and its arrays plain.
  */
 function publishedReads(
   label: string,
   session: GeneratedRuntimeSession,
   owners: InstructionOwners,
 ) {
-  const { place: _place, ...view } = session.view();
+  const { place: _place, flowBreaks: _flowBreaks, ...view } = session.view();
   recordable(`${label}, the view`, view, false);
   plainArrays(`${label}, the view`, view);
   const owned = (action: Parameters<InstructionOwners["action"]>[0] | null) =>
