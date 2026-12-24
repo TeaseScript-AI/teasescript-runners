@@ -509,8 +509,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/check-result/media-values.ts": [1, "values: a play's `repeat:` written `true`"],
   "core/check-result/operand-errors.ts": [
-    6,
-    "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands; a pacing as the call it is",
+    8,
+    "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands; a pacing as the call it is; the site inside the parentheses of an operand whose row has one error for every kind (`otherKinds`), and one as the call it is (`writtenOtherwise`)",
   ],
   "core/check-result/otherwise.ts": [4, "values: a fallback's read and its literals"],
   "core/check-result/own-handles.ts": [
@@ -659,8 +659,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: an expression's source type, a group's that of what it holds (`sourceTypes`)",
   ],
   "core/slice-answers.ts": [
-    23,
-    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
+    24,
+    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); a range's end, beside those the graph judges (`rowlessOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
   ],
   "core/slice-syntax.ts": [
     6,

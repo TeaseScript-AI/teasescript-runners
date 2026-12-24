@@ -213,6 +213,7 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
+          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
           (global) =>
             (
               checks.get(global) ??

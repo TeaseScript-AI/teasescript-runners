@@ -314,7 +314,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV007` | Duplicate property or key | error | name pass, type checker |
 | `TSV008` | `break` or `continue` outside a loop | error | name pass |
 | `TSV009` | Chained range | error | name pass |
-| `TSV010` | Invalid range bound or empty range | error | type checker |
+| `TSV010` | Invalid range bound or empty range | error or warning | type checker |
 | `TSV011` | Invalid wait, timer, repeat count, pacing, or timeout | error or warning | type checker |
 | `TSV012` | Invalid `for` loop source | error or warning | type checker |
 | `TSV013` | Duplicate function | error | name pass |

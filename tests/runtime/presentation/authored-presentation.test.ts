@@ -120,6 +120,8 @@ say prose(color: option("red"), align: option("left")) option("text"), 0 s
 say calls, instant
 exit
 `,
+    // The compiler cannot check here yet the type of `option`'s answer at `align:`, as its calls share one answer.
+    { warnings: ["TSV078"] },
   );
   assert.equal(result.status, "halted");
   const messages = result.events.filter((event) => event.kind === "say");
@@ -156,6 +158,55 @@ test("rejects invalid constant colours and presentation options at compile time"
     assertLocatedRejection(source, code, located);
   }
   assert.notEqual(compileSource('say "`[color=invalid]literal[/color]`"\nexit').plan, null);
+});
+
+/** A form of each way the compiler reads a mode's options, the mode at `_`. */
+const MODE_FORMS = [
+  'say _ "a"',
+  'let m = say _ ("a", instant)',
+  'let r = askText _ "Q?"',
+  'let r = askForm _ ("Q?", fields: { n: { type: "text" } })',
+  'let r = askBooleans _ "Q?", texts: ["a", "b"], prefill: [true, false]',
+  'let r = askImage _ ("Q?")',
+];
+
+test("a position, align or font whose every value is of a kind it does not take is one compile error in each form (V30 §37)", () => {
+  const side = (name: string) => `A message's ${name} must be "left", "center", or "right".`;
+  const font = "A message's font must be text (string).";
+  for (const [form, mode, value, message] of [
+    // (a handle, which no known value shows, so that the operand's row alone gives the error)
+    ...MODE_FORMS.map(
+      (form) => [form, "prose(align: _)", "timer async 1 s", side("align")] as const,
+    ),
+    [MODE_FORMS[0]!, "prose(position: _)", "[1]", side("position")],
+    [MODE_FORMS[0]!, "prose(align: _)", "5", side("align")],
+    [MODE_FORMS[0]!, "bubble(font: _)", "5", font],
+    [MODE_FORMS[0]!, "bubble(font: _)", '["Georgia"]', font],
+  ] as const) {
+    const source = `${form.replace("_", mode.replace("_", value))}\nexit`;
+    assert.deepEqual(
+      compileSource(source).diagnostics.map((d) => [
+        d.severity,
+        d.code,
+        d.message,
+        d.span.start.offset,
+      ]),
+      [["error", "TSC008", message, source.indexOf(value)]],
+      source,
+    );
+  }
+});
+
+test("in code that cannot run, an option of a wrong kind is one warning (ADR 0021 rule 1.11)", () => {
+  for (const mode of ["prose(align: 5)", "bubble(font: 5)"]) {
+    const { plan, diagnostics } = compileSource(`say "ok", instant\nexit\nsay ${mode} "a"`);
+    assert.notEqual(plan, null, mode);
+    assert.deepEqual(
+      diagnostics.map(({ severity, code }) => `${severity} ${code}`).sort(),
+      ["warning TSC008", "warning TSV065"],
+      mode,
+    );
+  }
 });
 
 test("a colour error names the rejected value and why, and each example it offers compiles there", () => {
