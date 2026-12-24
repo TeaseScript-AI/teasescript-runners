@@ -19,7 +19,7 @@ import {
 import type { Callable, FlowNode } from "../flow-graph.js";
 import type { Item } from "../items.js";
 import type { CorePass } from "../answers.js";
-import { NarrowingIndex, switchForms } from "../narrowing/narrowings.js";
+import { NarrowingIndex, provedTypeTests, switchForms } from "../narrowing/narrowings.js";
 import { NarrowingEvents } from "../narrowing/events.js";
 import { NarrowingRoutes } from "../narrowing/routes.js";
 import { ProofTransport } from "../narrowing/transport.js";
@@ -164,14 +164,22 @@ export class GuardIndex {
           ? this.#testedIn(use.file, test)
           : new Set([this.#testedKey(use.file, test)].filter((key) => key !== undefined));
         // (a `switch` guards the branches its conjunctions' tests would: `SwitchForms.guards`; a `while`'s way out past
-        // its false condition is no guarded region: `GuardUse.falseExit`)
+        // its false condition, only the keys of the type tests that falsity proves: `GuardUse.falseExit`)
         const guarded = use.cases === undefined ? null : switchForms(use.cases, work).guards;
-        const guards = (index: number): boolean =>
-          (use.falseExit !== true || index === 0) &&
+        const past =
+          use.falseExit === true
+            ? new Set(
+                provedTypeTests(test, false, work).map((proved) =>
+                  this.#testedKey(use.file, proved),
+                ),
+              )
+            : null;
+        const guards = (index: number, key: Key): boolean =>
+          (past === null || index === 0 || past.has(key)) &&
           (guarded === null || guarded[Math.min(index, guarded.length - 1)]!);
         for (const key of tested)
           for (const [index, branch] of use.branches.entries())
-            if (program.reached(branch) && guards(index)) {
+            if (program.reached(branch) && guards(index, key)) {
               let byCallable = branches.get(key);
               if (byCallable === undefined) branches.set(key, (byCallable = new Map()));
               const callable = program.callableAt(branch);
