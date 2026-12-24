@@ -169,7 +169,9 @@ the run the record is of.
 
 What a record cannot hold is seen again in the daily run of `main`, which leaves nothing out: what depends on time, load
 or chance, on a file's times, or on the processor's model and the machine's name. When that run fails on a file that
-landings had left out, or none has passed for two days, landings run every test file again. Our own runners always do.
+landings had left out, or none has passed for two days, landings run every test file again. Our own runners always do. Our
+queue's workers, asked for a commit's suite, leave out what a landing of that commit on GitHub would: they compare only
+what the tree itself holds (`TEST_RECORD_THERE`).
 
 ## Checks and corpora by component
 

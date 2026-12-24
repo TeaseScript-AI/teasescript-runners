@@ -1644,6 +1644,7 @@ test("main-listing makes a commit's listing once from queue jobs that run only t
           HOME: queue,
           SX_JOB: fake,
           FAKE_QUEUE: queue,
+          GITHUB_CI_PORT: "1",
           FAKE_CHECKOUTS: JSON.stringify({
             [mainCommit]: main.directory,
             [headCommit]: head.directory,
@@ -1785,6 +1786,118 @@ ${unmet.map((line) => `  ${line}`).join("\n")}
   }
 });
 
+/** The driver of GitHub's runs for `main-listing.mjs`: it prints its port, notes each request in a file and answers them in turn. */
+const FAKE_DRIVER = `import { createServer } from "node:net";
+import { appendFileSync } from "node:fs";
+const answers = JSON.parse(process.argv[1]);
+const server = createServer((socket) => socket.once("data", (data) => {
+  appendFileSync(process.argv[2], data);
+  socket.end(JSON.stringify(answers.shift()) + "\\n");
+}));
+server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+`;
+
+test("main-listing keeps the listing GitHub made of a commit and queues nothing; where GitHub does not make it whole it says why and queues its jobs, which a later request waits on without asking again; a patch is not asked", async () => {
+  const queue = mkdtempSync(resolve(tmpdir(), "main-listing-github-"));
+  const listOf = (file: string) =>
+    `const LISTED = [\n  { file: "${file}", test: "held", issue: 7 },\n];\n`;
+  const files = ["tests/a.test.ts", "tests/player/b.test.ts"];
+  const outcomes = files.map((file) => ({ issue: 7, file, test: "held", outcome: "fails" }));
+  const left = (found: typeof outcomes) => ({
+    passed: "made there",
+    files: {
+      "record.json": JSON.stringify({
+        complete: true,
+        outcomes: found,
+        refusals: [],
+        unrefused: [],
+      }),
+    },
+  });
+  // (the third lacks the outcome of the second list's entry)
+  const answers = [left(outcomes), { here: "no minutes" }, left(outcomes.slice(0, 1))];
+  const requests = resolve(queue, "requests");
+  const driver = spawn(
+    process.execPath,
+    ["--input-type=module", "-e", FAKE_DRIVER, JSON.stringify(answers), requests],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  try {
+    const early = once(driver, "exit").then(() => assert.fail("the driver ended early"));
+    early.catch(() => {});
+    const port = String((await Promise.race([once(driver.stdout, "data"), early]))[0]).trim();
+    const sources = resolve(queue, "sources");
+    const git = (...args: string[]) => {
+      const ran = spawnSync("git", args, { cwd: sources, encoding: "utf8" });
+      assert.equal(ran.status, 0, ran.stderr);
+      return ran.stdout.trim();
+    };
+    mkdirSync(resolve(sources, "tests/helpers"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    for (const [at, name] of ["core-refusals.ts", "player-refusals.ts"].entries())
+      writeFileSync(resolve(sources, "tests/helpers", name), listOf(files[at]!));
+    git("add", "-A");
+    const [made, refused, partial] = ["one", "two", "three"].map((message) => {
+      const who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+      git(...who, "commit", "-q", "--allow-empty", "-m", message);
+      return git("rev-parse", "HEAD");
+    });
+    const fake = resolve(queue, "sx-job.mjs");
+    writeFileSync(fake, `#!${process.execPath}\n${FAKE_QUEUE}`);
+    chmodSync(fake, 0o755);
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [resolve("tools/test-runner/main-listing.mjs"), ...args], {
+        cwd: sources,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          HOME: queue,
+          SX_JOB: fake,
+          FAKE_QUEUE: queue,
+          FAKE_WAIT: "open",
+          GITHUB_CI_PORT: port,
+        },
+      });
+    const submits = () =>
+      existsSync(resolve(queue, "calls"))
+        ? readFileSync(resolve(queue, "calls"), "utf8").match(/^submit .*$/gmu)?.length
+        : 0;
+    const kept = run("list", made!);
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.match(kept.stderr, /^main-listing: [0-9a-f]{12}: GitHub: made there$/mu);
+    const listing = JSON.parse(readFileSync(kept.stdout.trim(), "utf8"));
+    assert.deepEqual(listing.outcomes, outcomes);
+    assert.deepEqual(
+      listing.entries,
+      files.map((file) => ({ file, test: "held", issue: 7, kind: "refused" })),
+    );
+    assert.ok(!submits());
+    const here = run("list", refused!);
+    assert.equal(here.status, 3, here.stderr);
+    assert.match(here.stderr, /^main-listing: [0-9a-f]{12}: GitHub: not there: no minutes$/mu);
+    assert.equal(submits(), 2);
+    const again = run("list", refused!);
+    assert.equal(again.status, 3, again.stderr);
+    assert.doesNotMatch(again.stderr, /GitHub/u);
+    assert.equal(submits(), 2);
+    const without = run("list", partial!);
+    assert.equal(without.status, 3, without.stderr);
+    assert.match(without.stderr, /: made there, but the files .* gave 1 entries no outcome/u);
+    assert.equal(submits(), 4);
+    const patch = resolve(queue, "change.patch");
+    writeFileSync(patch, "a change\n");
+    assert.equal(run("compare", "--patch", patch, "--onto", made!).status, 3);
+    const asked = readFileSync(requests, "utf8").trim().split("\n");
+    assert.deepEqual(
+      asked.map((request) => JSON.parse(request)),
+      [made, refused, partial].map((head) => ({ listing: true, head })),
+    );
+  } finally {
+    driver.kill();
+    rmSync(queue, { recursive: true, force: true });
+  }
+});
+
 test("main-listing compare --matching plays only the held files whose text matches at main or at the head, says that it is a part, keeps no listing of it, and reads a commit's kept one (#8435)", () => {
   const main = listedTree();
   const head = listedTree();
@@ -1843,6 +1956,7 @@ test("main-listing compare --matching plays only the held files whose text match
             HOME: queue,
             SX_JOB: fake,
             FAKE_QUEUE: queue,
+            GITHUB_CI_PORT: "1",
             FAKE_CHECKOUTS: JSON.stringify({
               [mainCommit]: main.directory,
               [headCommit]: head.directory,

@@ -1,5 +1,5 @@
 import { dictMethod } from "../../../../dict-operations.js";
-import { listMethod, type ListParameterKind } from "../../../../list-methods.js";
+import { LIST_METHODS, listMethod, type ListParameterKind } from "../../../../list-methods.js";
 import { isTextMethod, TEXT_METHODS, type TextParameterKind } from "../../../../text-operations.js";
 import {
   orderedFamily,
@@ -7,7 +7,7 @@ import {
   VALUE_KINDS,
   type ValueKind,
 } from "../../../../values/value-kinds.js";
-import type { PlaceId } from "../../../graph.js";
+import type { PlaceId, SourceSite } from "../../../graph.js";
 import { isExternal, isOpaque, requiredKind } from "../../admission.js";
 import type { Consumers } from "../../consumers.js";
 import { REFERENCE } from "../../contract.js";
@@ -136,6 +136,31 @@ export function methodArguments(
       rule,
       whole: taking.every(([, each]) => each === "integer"),
     });
+  });
+}
+
+const NOT_NULL: ReadonlySet<ItemTag> = new Set(VALUE_KIND_NAMES.filter((kind) => kind !== "null"));
+
+/**
+ * The list an `addAll` takes, where it may be `null`: V30 §13's null error, at the argument. What its elements are, and
+ * an unknown beside the `null`, is the store's to judge (`stores`); a known value that is no list, the route's
+ * (`NOT_A_LIST`).
+ */
+export function addedList(walk: Consumers, value: PlaceId, node: FlowNode, site: SourceSite): void {
+  if (!walk.valueItems(value, node, []).some((item) => item.tag === "null")) return;
+  const { name, parameters } = LIST_METHODS.addAll;
+  consume(walk, value, node, site, {
+    need: NOT_NULL,
+    against: KINDS.list,
+    what: `the ${parameters[0].name} of ${name}`,
+    rule: {
+      rule: "argument",
+      callee: name,
+      parameter: parameters[0].name,
+      domain: KINDS.list,
+      takes: "list",
+    },
+    known: true,
   });
 }
 

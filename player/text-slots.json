@@ -2259,27 +2259,6 @@
     },
     {
       "file": "player/presentation/message-update-announcer.ts",
-      "owner": "MessageUpdateAnnouncer.#flush",
-      "expression": "change",
-      "description": "Pending message change retained in the announcement queue",
-      "issue": 5842,
-      "projections": [
-        {
-          "fields": ["speaker"],
-          "destinations": [
-            "player/presentation/message-update-announcer.ts#this.#options.announce"
-          ]
-        },
-        {
-          "fields": ["text"],
-          "destinations": [
-            "player/presentation/message-update-announcer.ts#this.#options.announce"
-          ]
-        }
-      ]
-    },
-    {
-      "file": "player/presentation/message-update-announcer.ts",
       "owner": "MessageUpdateAnnouncer.update",
       "expression": "speaker",
       "description": "Speaker or message text supplied to the announcement queue",
@@ -5749,6 +5728,12 @@
     "2764d9a1286ec7d0eba6": {
       "[\"detail\"]": ["a790eae5da56c40098f2"]
     },
+    "2809ec13205df247d73c": {
+      "[]": ["5d59d9dfff84085c6bc6"]
+    },
+    "28be5b67e5ca478a4cc9": {
+      "[]": ["5d59d9dfff84085c6bc6"]
+    },
     "296f220a4929fbd97820": {
       "[\"transcriptEntries\",\"[]\",\"text\"]": ["3f5eb4dabaac94d3086b"]
     },
@@ -5995,7 +5980,7 @@
       "[]": ["ddac20c2e7ef9a1d3284"]
     },
     "2fac86de9333481a094d": {
-      "[]": ["a7f2aa9f16a7814c29f6"]
+      "[]": ["abfc6f9ae880aefc2306"]
     },
     "307d179762111d97606f": {
       "[]": ["c3f780e724b96aa42e99"]
@@ -6633,9 +6618,6 @@
     "8f8c13a2ccfcf160247e": {
       "[\"reason\"]": ["c686f2db056076a49855"]
     },
-    "90a7342851486c66e144": {
-      "[]": ["503804824b809e75d0a4"]
-    },
     "91861692f1be266a2039": {
       "[\"[]\"]": ["a15d7a41dc1c52999acb"]
     },
@@ -6772,6 +6754,9 @@
     "ab4d9dcea96ee96d9ef7": {
       "[]": ["a15d7a41dc1c52999acb"]
     },
+    "acba73fccb7eb85a5d56": {
+      "[]": ["5d59d9dfff84085c6bc6"]
+    },
     "ad93423e0f70bf5fe37a": {
       "[\"author\"]": ["78a821ea71be176af02b"]
     },
@@ -6823,7 +6808,7 @@
       "[\"dayPeriods\",\"1\"]": ["d371de50bf0784ba9249"]
     },
     "bd67924974dbd8056349": {
-      "[]": ["de034a756731cf7e14ca", "fd0441505ef1fdff1253"]
+      "[]": ["6f6d2ac8ae7e265a2d3a", "fd0441505ef1fdff1253"]
     },
     "bf83011a8cc451d6e7ce": {
       "[]": ["103160ac51708050b937", "3671413640407ad2abb7", "9caf0fb159dc8135c4b6"]
@@ -7021,9 +7006,6 @@
     },
     "e078954ea1c88b48a73b": {
       "[\"value\",\"[]\",\"0\"]": ["9d2d69f328702b0328a8"]
-    },
-    "e250a2fe8ec2e674c7ce": {
-      "[]": ["503804824b809e75d0a4"]
     },
     "e257199fa4b2c0f98366": {
       "[]": ["0db3ca2f9358503e6300", "ab8c2ace8579f6370376", "fab90537ea6691178b20"]

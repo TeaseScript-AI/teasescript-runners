@@ -7,15 +7,18 @@ references give (the suite's results from the research's reference implementatio
 as `ending`, how a workload or a failure probe ends: `halted`, or `failed` with the fault's code (`docs/runtime/ERRORS.md`).
 
 - `workloads/`: the seven suite workloads (`suite: true`, the CPU summary's geometric mean), the issue and list loops,
-  a Battleship enemy shot at 500 tries, the six waits (1,024 to 32,768 retained values, 20 or 2,000 instructions between
-  waits; CI's count test leaves out the two of 32,768, which the CPU comparison keeps), and the two full 10,000-try
-  Battleship shots, which are on demand (`onDemand`): CI compiles them but does not play them.
+  a search over a garden grid at 500 moves, the six waits (1,024 to 32,768 retained values, 20 or 2,000 instructions
+  between waits; CI's count test leaves out the two of 32,768, which the CPU comparison keeps), and the two full
+  10,000-move garden searches, with hedges and without, which are on demand (`onDemand`): CI compiles them but does not
+  play them. The earlier search was replaced with a computation of our own (#8502): do not compare the `garden-lamps`
+  cases' figures with its figures.
 - The interactive workloads (#1797), small extracts of the mechanism of a converted package that `origin` names, with
   neutral texts: accepted answers to helpers 19 frames deep, completed forms, committed storage writes and a failed one,
-  completed file operations, entered files of a project, the cooperative Battleship think (its real 10 ms rest every
-  1,000 placement attempts, at 150 tries), and a text of 65,536 code points (300,032 on demand) and a list of 10,000
-  items. Their sizes are workload dimensions, not limits. Packages DisciplineClinic, Toy and
-  ToyExpanded, and the research's other measured packages, are holdouts: never an `origin`, never tuned against.
+  completed file operations, entered files of a project, and a text of 65,536 code points (300,032 on demand) and a list
+  of 10,000 items. Beside them, `garden-lamps-rests-150` is the garden search at 150 moves with a 10 ms rest every 1,000
+  steps of light, inside a function's loops. Their sizes are workload dimensions, not limits. Packages
+  DisciplineClinic, Toy and ToyExpanded, and the research's other measured packages, are holdouts: never an `origin`,
+  never tuned against.
 - `tapes/`: a tape is the input of a case that needs the host: its calls in order, `{ kind, args }` as the Playroom's
   debug export names them (`completeAction`, `updateInteraction`, `observeTime`, `reportMediaLoad`,
   `pressPermanentButton`), with literal action IDs, a `completeAction`'s recorded media store answers
@@ -90,8 +93,8 @@ spread but leans below 1 for identical builds (0.825, 0.889, 0.870, 1.211 and 0.
 reads below 1 too where nothing changed.
 
 Run it on a queue worker, not on a developer machine, with both trees pinned by commit. With the defaults (9 measured
-rounds after 3 warmups, 7 executions per sample) CI's cases take a few minutes; time the full Battleship shots in a job
-of their own (`--cases battleship-empty,battleship-three-hits`, one execution per sample):
+rounds after 3 warmups, 7 executions per sample) CI's cases take a few minutes; time the full garden searches in a job
+of their own (`--cases garden-lamps-no-hedges,garden-lamps`, one execution per sample):
 
 ```sh
 sx-job submit --campaign <tag> --commit base=<sha> --commit head=<sha> --checkout <head sha> --timeout 30m -- \

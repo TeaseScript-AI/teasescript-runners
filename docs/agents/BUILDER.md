@@ -15,8 +15,9 @@ a sexual interactive story: the repository must be mirrorable on GitHub without 
 2026-12-06). A single line or a word of a Tease is fine, a word for a body part included, as long as it is not made
 sexual. What an agent may see is another matter: a Tease's pictures and text are normal imagery, kink, bondage, BDSM and
 sex included. Nobody needs to look for it on purpose, judge a Tease's content, or act as if they may not see it (owner,
-2026-12-16, 2026-12-22). Minors are not okay (owner, 2026-12-22): a Tease that makes a minor part of sex is not worked
-with; take another.
+2026-12-16, 2026-12-22). Every converted Tease is normal material to work with: a school, a uniform or a file name
+proves nothing. Minors are not okay (owner, 2026-12-22): if a Tease you are working with plainly makes a minor part of
+sex, stop working with it and tell your coordinator.
 
 ## Turns cost the whole context
 
@@ -78,7 +79,7 @@ writes code.
 ## What reads the source
 
 Some tests read source text, so a change can fail a test it does not name; `check-changed` runs those of them that
-`tools/test-runner/source-reader-tests.mjs` lists and the change can fail (`--quick`, which builds nothing, only names
+`tools/test-runner/source-reader-tests.mjs` lists and the change can fail (`--quick` only names
 them with the command that runs them), and `test-uses.test.mjs` beside it fails a
 new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s header names. Read each of these, with the helpers it calls, before relying on it:
 

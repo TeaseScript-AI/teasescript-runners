@@ -5,13 +5,13 @@ import { keptArray, keptSlice, keptSteps, keptText } from "../budget.js";
 import { keptPath, keyPlace, sortCost, type Definition, type Key } from "../definitions.js";
 import { refText, type Found, type Touch, type TouchRef } from "../touch.js";
 import type { HeldOwn } from "./model.js";
-import { liveOwn } from "./own.js";
+import { keptOwn } from "./own.js";
 import { touchesOf, touchRef } from "./touches.js";
 import { heldInput } from "./transfers/held-input.js";
 import { expand } from "./walk.js";
 
 interface HeldMemos {
-  /** Per place, what its live stores definitely hold (`heldOf`). */
+  /** Per place, what its kept stores definitely hold (`heldOf`). */
   readonly helds: Map<PlaceId, Touch | null>;
 }
 
@@ -89,7 +89,7 @@ export function atCopy(admission: Admission, root: PlaceId, path: readonly strin
 }
 
 /**
- * What a place's live stores definitely hold (`heldMeetings`): its own points (`heldPoints`) and its reads'
+ * What a place's kept stores definitely hold (`heldMeetings`): its own points (`heldPoints`) and its reads'
  * sources' held tries where they stand, by reference (`heldReads`); none of its landings, its copies inheriting
  * written types or its values holding anything, which decide nothing there. `null` where it holds nothing definite.
  */
@@ -141,7 +141,7 @@ function heldRead(admission: Admission, source: Key, at: readonly string[]): Tou
 }
 
 /**
- * Builds a place's held trie and every one its reads need first: the components of the places its live stores read
+ * Builds a place's held trie and every one its reads need first: the components of the places its kept stores read
  * (`keyComponents`, each place and read once), sources first (`finishHeld`). A component is recorded only once
  * complete, so a stop thrown through the build leaves no partial answer.
  */
@@ -153,7 +153,7 @@ function buildHeld(admission: Admission, root: PlaceId): void {
     let list = sources.get(place);
     if (list === undefined) {
       const found: PlaceId[] = [];
-      for (const { source } of heldReads(admission, liveOwn(admission, place))) {
+      for (const { source } of heldReads(admission, keptOwn(admission, place))) {
         work.charge("indexSteps");
         if (!helds.has(keyPlace(source))) found.push(keyPlace(source));
       }
@@ -166,9 +166,10 @@ function buildHeld(admission: Admission, root: PlaceId): void {
 }
 
 /**
- * The held tries of a component of the places live stores read
+ * long-comment -- invariant: which places share one held trie, and which reads bring nothing definite
+ * The held tries of a component of the places kept stores read
  * (docs/specifications/type-inference-accepted-record/admission.md#r4-154). Its members that
- * hold each other through whole copies (a place read whole into a place) form live groups, the strongly connected
+ * hold each other through whole copies (a place read whole into a place) form kept groups, the strongly connected
  * components of those copies: each group one trie, its members' own points and what their reads bring from outside the
  * group, sources first; where those meet, a member owes what its own contribution brings there (`groupHeld`). Every
  * other read is by reference, its source's held trie at its path where it stands. A read within the component that adds
@@ -185,7 +186,7 @@ function finishHeld(admission: Admission, members: readonly PlaceId[]): void {
   const own: Touch[][] = members.map(() => []);
   const copies: number[][] = members.map(() => []);
   for (const [at, member] of members.entries()) {
-    const found = liveOwn(admission, member);
+    const found = keptOwn(admission, member);
     for (const path of heldPoints(admission, found)) {
       work.charge("indexSteps");
       own[at]!.push(touches.leaf(path, [touchRef(admission, member, path, false)]));
@@ -208,7 +209,7 @@ function finishHeld(admission: Admission, members: readonly PlaceId[]): void {
         copies[at]!.push(from);
     }
   }
-  // (the live groups, sources first: a whole copy from an earlier group brings its trie by reference)
+  // (the kept groups, sources first: a whole copy from an earlier group brings its trie by reference)
   const fold = (parts: Touch[], heard?: (found: Found) => void): Touch | null => {
     work.charge("indexSteps", parts.length + sortCost(parts.length));
     parts.sort((a, b) => b.size - a.size || a.id - b.id);
@@ -250,7 +251,8 @@ function finishHeld(admission: Admission, members: readonly PlaceId[]): void {
 }
 
 /**
- * A live group's held trie, its members' own contributions merged, and what each member owes where they meet
+ * long-comment -- invariant: which member of a group owes a meeting, and which owes nothing
+ * A kept group's held trie, its members' own contributions merged, and what each member owes where they meet
  * (`groupMeetings`). A store's own contribution is what it brings itself, its own points and its reads from outside
  * the group (a whole copy from an earlier group by reference), or, for a whole copy of a member of the group, that
  * member's own contribution. A member owes a meeting path where one of its stores' own contribution stands, beside a
@@ -273,7 +275,7 @@ function groupHeld(
   const work = admission.pass.program.work;
   // (each member's stores: a whole copy of a member of the group by that member, else its own contribution)
   const stores = group.map((member) =>
-    (admission.liveStores.get(member) ?? []).map((store) => {
+    (admission.keptStores.get(member) ?? []).map((store) => {
       let copyOf: PlaceId | null = null;
       const parts: Touch[] = [];
       for (const path of heldPoints(admission, store)) {

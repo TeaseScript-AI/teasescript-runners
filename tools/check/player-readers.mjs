@@ -548,8 +548,13 @@ const SITES = [
   [
     "tests/test-output-filter.test.ts",
     false,
-    "a temporary folder",
-    ['readdirSync(resolve(queue, "in"))', "readdirSync(store)", "readdirSync(temporary)"],
+    "a temporary folder, and the invented files of a held list",
+    [
+      '["tests/a.test.ts", "tests/player/b.test.ts"]',
+      'readdirSync(resolve(queue, "in"))',
+      "readdirSync(store)",
+      "readdirSync(temporary)",
+    ],
   ],
   [
     "tests/type-core/candidate/type-core-accepted-record-names.test.ts",

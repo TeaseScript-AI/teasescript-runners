@@ -9,6 +9,11 @@
 // it leaves the least as read. Where that says `DIFFERS` and the base in force when the review was posted says `same`,
 // the line says `cannot tell`, as it does where the record has a gap.
 //
+// The forge does not say that a change against `main` stands on a list not landed yet. So the nearest commit under a head
+// that is another pull request's head is its base too (`unlanded`): today an open one's, and for the read head one that
+// had that head by the review. Of today's, each head it had by then counts for the read head as well. Where more than
+// one fits, it takes none, and a line that is not `same` names `--on`, which overrules what it finds.
+//
 // `same` needs both ways: the read change put on today's base gives today's head, and today's change put on the old base
 // gives the read head, as Git merges them (alone, the first misses a change of which a part went into the base).
 
@@ -16,14 +21,17 @@ import { execFile, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { forgeFromEnvironment, forgeList, forgeRequest, PAGE } from "./forge.mjs";
 
-const USAGE = `usage: node tools/issues/reviewed-change.mjs '#N'...
+const USAGE = `usage: node tools/issues/reviewed-change.mjs [--on BASE] '#N'...
 
 Prints for each pull request, and for each open one it is stacked on, one line: whether its change is still the one
 its last review read.
 
   same         nothing of the change differs; "but for" names files where only spacing or plain comments do
-  DIFFERS      the files that do, and the command that shows how
+  DIFFERS      the files that do, and the command that shows how; of many, spacing and comments may count too
   cannot tell  why: no review comment names a head, a base is not known for certain, or the two do not merge
+
+  --on BASE    what each '#N' stands on beside its base branch, where that has not landed: a pull request ('#M'), a
+               branch or a commit. Needed only where a line asks for it: an open pull request's head it finds itself
 
 A moved base alone is no difference. Exit 0: all the same; 1: one differs; 2: one cannot be told, or it could not run.`;
 
@@ -31,6 +39,8 @@ const SAME_CODE = fileURLToPath(new URL("../same-code.mjs", import.meta.url));
 const ROUND =
   /^Review round (?<round>\d+)[^(\n]*\((?<reviewer>[^)\n]*)\)(?:: *(?<outcome>[^\n]*))?/u;
 const SHOWN = 6;
+/** The files `same-code.mjs` reads in one run: each takes three Git processes, and one that differs settles it. */
+const READ_AT_ONCE = 20;
 
 /** Why one pull request cannot be told: its line's text. */
 class CannotTell extends Error {}
@@ -73,6 +83,14 @@ function gitIn(cwd) {
         ...(time === Infinity ? [] : [`--before=${new Date(time).toISOString()}`]),
         "origin/main",
       )[0],
+    /** The commits `head` adds to `bases`, each before those it stands on. */
+    added: (head, bases) =>
+      lines("rev-list", "--topo-order", head, ...bases.map((base) => `^${base}`)),
+    /** Origin's branches and pull requests' heads, each `[sha, ref]`. */
+    refs: () =>
+      lines("ls-remote", "origin", "refs/heads/*", "refs/pull/*/head").map((line) =>
+        line.split("\t"),
+      ),
     parent: (commit) => lines("rev-parse", "--verify", "-q", `${commit}^`)[0],
     /** Whether each of `shas` is here, fetched where it was not. */
     present(shas) {
@@ -194,21 +212,23 @@ function forgeReader(forge, fetch) {
       const found = await forgeList(forge, fetch, path);
       return found.filter(({ head, base }) => head.repo_id === base.repo_id);
     });
-  return { pull, history, reviews, ofBranch };
+  return { pull, commit, history, reviews, ofBranch };
 }
 
 /**
- * What `head`'s change stands on where its base branch is at `tip`: the `commits` it shares with it and with `main`,
- * and `on`, how a line names them; `own` where one of them is the branch's and not `main`'s.
+ * What `head`'s change stands on where its bases are at `tips`, each `{ tip, name }`: the `commits` it shares with them
+ * and with `main`, and `on`, how a line names them; `own` where one of them is a tip's and not `main`'s.
  */
-function baseOn({ git, head, main, tip, name }) {
-  const commits = git.independent([
-    ...new Set([...git.shared(head, tip), ...git.shared(head, main)]),
-  ]);
+function baseOn({ git, head, main, tips }) {
+  const names = new Map();
+  for (const { tip, name } of [...tips, { tip: main }])
+    for (const sha of git.shared(head, tip)) if (!names.has(sha)) names.set(sha, name);
+  const commits = git.independent([...names.keys()]);
   const own = commits.find((sha) => !git.contains(main, sha));
-  if (name === undefined) return { commits, own, on: "main" };
-  const at = `${name} at ${short(own ?? commits[0] ?? tip)}`;
-  return { commits, own, on: commits.length > 1 ? `${at} with main` : at };
+  if (tips.length === 0) return { commits, own, on: "main" };
+  const at = own ?? commits[0] ?? tips[0].tip;
+  const on = `${names.get(at) ?? tips[0].name} at ${short(at)}`;
+  return { commits, own, on: commits.length > 1 ? `${on} with main` : on };
 }
 
 /** A base's one tree: a commit, or where it is two, as after `main` was merged into the child alone, their merge. */
@@ -221,28 +241,64 @@ function treeOf(git, { commits, on }) {
   return merged.tree;
 }
 
-/** The base today: what `head` shares with its base branch as it is now. */
-async function baseToday({ git, forge, head, branch }) {
+/** The caller's `given` base: its `tip`, its `name` in a line and, of a pull request, its `number`. */
+async function namedBase({ git, forge, given }) {
+  const number = /^#?([1-9]\d{0,5})$/u.exec(given)?.[1];
+  if (number !== undefined) {
+    const { head } = await forge.pull(number);
+    if (git.present([head.sha])) return { tip: head.sha, name: `#${number}`, number };
+  } else if (git.branch(given)) return { tip: `origin/${given}`, name: given };
+  else if (/^[0-9a-f]{7,40}$/u.test(given)) {
+    const tip = await forge.commit(given);
+    if (tip !== undefined && git.present([tip])) return { tip, name: "the commit named" };
+  }
+  throw new Error(`${given}: origin has no such pull request, branch or commit`);
+}
+
+/** The base today: what `head` shares with its base branch as it is now, and with the caller's base, `named`. */
+async function baseToday({ git, forge, head, branch, named }) {
   const main = git.mainAt(Infinity);
-  if (branch === "main") return baseOn({ git, head, main, tip: main });
-  const above = (await forge.ofBranch(branch)).find(({ state }) => state === "open");
-  const name = above === undefined ? branch : `#${above.number}`;
-  if (!git.branch(branch)) throw new CannotTell(`its base branch, ${branch}, is gone`);
-  const base = baseOn({ git, head, main, tip: `origin/${branch}`, name });
-  if (base.own === undefined && !git.contains(main, `origin/${branch}`))
-    throw new CannotTell(`${short(head)} holds nothing of ${name} as that is now: not rebased yet`);
+  const tips = [];
+  if (branch !== "main") {
+    const above = (await forge.ofBranch(branch)).find(({ state }) => state === "open");
+    if (!git.branch(branch)) throw new CannotTell(`its base branch, ${branch}, is gone`);
+    tips.push({ tip: `origin/${branch}`, name: above === undefined ? branch : `#${above.number}` });
+  }
+  if (named !== undefined) tips.push(named);
+  const base = baseOn({ git, head, main, tips });
+  if (base.own === undefined && tips.some(({ tip }) => !git.contains(main, tip)))
+    throw new CannotTell(
+      `${short(head)} holds nothing of ${tips.map(({ name }) => name).join(" or ")} as that is now: not rebased yet`,
+    );
   return base;
 }
 
-/** The bases `head` can have been read on by `time`: the `nearest`, and the one `inForce` then (header). */
-async function basesThen({ git, forge, number, head, time }) {
+/** The heads that the pull requests `numbers` had by `time`, oldest first, each `{ tip, name }`. */
+async function headsThen({ git, forge, numbers, time }) {
+  const heads = [];
+  for (const number of numbers)
+    for (const { at, sha, before } of (await forge.history(number)).heads) {
+      if (at > time) continue;
+      if (!git.present([sha]))
+        throw new CannotTell(`${short(sha)}, a head #${number} had, cannot be fetched from origin`);
+      const tip = before ? git.parent(sha) : sha;
+      if (tip !== undefined) heads.push({ at, tip, name: `#${number}` });
+    }
+  return heads.toSorted((a, b) => a.at - b.at);
+}
+
+/**
+ * The bases `head` can have been read on by `time`: the `nearest`, and the one `inForce` then (header). The heads that
+ * the pull request `named` had by then count, and `found`, what `unlanded` gave for `head`.
+ */
+async function basesThen({ git, forge, number, head, time, named, found }) {
   const main = git.mainAt(time);
   if (main === undefined) throw new CannotTell("main has no commit from before its last review");
   const bases = [];
   const { branches } = await forge.history(number);
   for (const { branch, from } of branches.filter((each) => each.from <= time)) {
     if (branch === "main") {
-      bases.push(baseOn({ git, head, main, tip: main }));
+      bases.push(baseOn({ git, head, main, tips: [] }));
       continue;
     }
     const pulls = (await forge.ofBranch(branch)).filter(
@@ -251,20 +307,19 @@ async function basesThen({ git, forge, number, head, time }) {
     );
     if (pulls.length === 0)
       throw new CannotTell(`${branch}, its base, had no pull request to tell its head by then`);
-    const heads = [];
-    for (const { number: above } of pulls)
-      for (const { at, sha, before } of (await forge.history(above)).heads) {
-        if (at > time) continue;
-        if (!git.present([sha]))
-          throw new CannotTell(
-            `${short(sha)}, a head #${above} had, cannot be fetched from origin`,
-          );
-        const tip = before ? git.parent(sha) : sha;
-        if (tip !== undefined) heads.push({ at, tip, name: `#${above}` });
-      }
-    for (const { tip, name } of heads.toSorted((a, b) => a.at - b.at))
-      bases.push(baseOn({ git, head, main, tip, name }));
+    const numbers = pulls.map((above) => above.number);
+    for (const tip of await headsThen({ git, forge, numbers, time }))
+      bases.push(baseOn({ git, head, main, tips: [tip] }));
   }
+  // (of `named`, not its present head: one that came after the review can hold a part of what was read as the change's)
+  const numbers = named?.number === undefined ? [] : [named.number];
+  const tips = await headsThen({ git, forge, numbers, time });
+  if (found !== undefined) tips.push(found);
+  bases.push(
+    ...tips
+      .map((tip) => baseOn({ git, head, main, tips: [tip] }))
+      .filter(({ own }) => own !== undefined),
+  );
   const holds = (a, b) => b.commits.every((sha) => a.commits.some((it) => git.contains(it, sha)));
   const inForce = bases.at(-1);
   const nearest = bases.findLast((base) => bases.every((other) => holds(base, other)));
@@ -275,20 +330,31 @@ async function basesThen({ git, forge, number, head, time }) {
   return { nearest, inForce };
 }
 
-/** The `paths` that differ between the tree `from` and `head` in more than spacing and plain comments. */
+/**
+ * The `paths` that differ between the tree `from` and `head` in more than spacing and plain comments. It reads
+ * READ_AT_ONCE at a time, and once some do, the paths after those stand in the answer unread.
+ */
 async function changedCode({ git, cwd, env }, from, head, paths) {
-  const args = [SAME_CODE, "--trees", git.commitOf(from), head, ...paths];
-  const ran = await new Promise((resolve) =>
-    execFile(process.execPath, args, { cwd, env, maxBuffer: 1 << 28 }, (error, stdout) =>
-      resolve({ status: error === null ? 0 : error.code, stdout }),
-    ),
-  );
-  if (ran.status === 0) return [];
-  const named = ran.stdout.matchAll(
-    /^(?:DIFFERS|added|deleted|not compared)(?: \(.*?\))? (.+)$/gmu,
-  );
-  const found = [...named].map(([, path]) => path).filter((path) => paths.includes(path));
-  return found.length === 0 ? paths : found;
+  const trees = [git.commitOf(from), head];
+  for (let at = 0; at < paths.length; at += READ_AT_ONCE) {
+    const some = paths.slice(at, at + READ_AT_ONCE);
+    const args = [SAME_CODE, "--trees", ...trees, ...some];
+    const ran = await new Promise((resolve) =>
+      execFile(process.execPath, args, { cwd, env, maxBuffer: 1 << 28 }, (error, stdout, stderr) =>
+        resolve({ status: error === null ? 0 : error.code, stdout, stderr }),
+      ),
+    );
+    if (ran.status === 0) continue;
+    // (1: one differs; 2: one was not compared)
+    if (ran.status !== 1 && ran.status !== 2)
+      throw new CannotTell(`same-code.mjs could not compare: ${ran.stderr.trim().split("\n")[0]}`);
+    const named = ran.stdout.matchAll(
+      /^(?:DIFFERS|added|deleted|not compared)(?: \(.*?\))? (.+)$/gmu,
+    );
+    const found = [...named].map(([, path]) => path).filter((path) => some.includes(path));
+    return [...(found.length === 0 ? some : found), ...paths.slice(at + READ_AT_ONCE)];
+  }
+  return [];
 }
 
 /** Whether what `read` adds to `old` is what `now` adds to `today`: `{ verdict, text }`. */
@@ -328,8 +394,52 @@ async function compared(how, { old, today, read, now }) {
   };
 }
 
-/** One pull request's `{ verdict, text }`. */
-async function judge(how, number) {
+/**
+ * What `head` stands on that `base` leaves out and `main` has not: `found`, the pull request open at `time` (else
+ * today) that had the nearest commit under it as its head by then; and `asks`, the names to choose from where that is
+ * not certain: two that fit, a record with a gap, or a branch without a pull request.
+ */
+async function unlanded({ git, forge, refs }, { subject, head, base, main, time = Infinity }) {
+  const at = new Map();
+  for (const [sha, ref] of refs()) at.set(sha, [...(at.get(sha) ?? []), ref]);
+  const fits = async (number, sha) => {
+    const { closed_at: closed } = await forge.pull(number);
+    if (closed && Date.parse(closed) <= time) return false;
+    const heads = await headsThen({ git, forge, numbers: [number], time });
+    return heads.some(({ tip }) => tip === sha);
+  };
+  const under = [main, ...base.commits];
+  const asks = [];
+  let found;
+  // (after each that fits, only a commit that it does not hold can be another base)
+  let left = null;
+  for (const sha of git.added(head, under).slice(1)) {
+    if (left !== null && !left.has(sha)) continue;
+    const names = at.get(sha) ?? [];
+    const pulls = names.map((ref) => /^refs\/pull\/(\d+)\/head$/u.exec(ref)?.[1]).filter(Boolean);
+    // (its own head, which can have gone back to a commit of the one read)
+    if (pulls.includes(String(subject.number))) continue;
+    if (pulls.length === 0 && names.length > 0) asks.push(names[0].slice("refs/heads/".length));
+    for (const number of pulls)
+      try {
+        if (!(await fits(number, sha))) continue;
+        asks.push(`#${number}`);
+        found ??= { tip: sha, name: `#${number}`, number };
+        under.push(sha);
+        left = new Set(git.added(head, under));
+      } catch (error) {
+        if (!(error instanceof CannotTell)) throw error;
+        asks.push(`#${number}`);
+      }
+  }
+  const alone = found !== undefined && asks.length === 1;
+  if (alone && (base.own === undefined || git.contains(found.tip, base.own)))
+    return { found, asks: [] };
+  return { found: undefined, asks };
+}
+
+/** One pull request's `{ verdict, text }`; `named` is the caller's base. */
+async function judge(how, { number, named }) {
   const { git, forge } = how;
   const review = (await forge.reviews(number)).at(-1);
   if (review === undefined) throw new CannotTell("no `Review round` comment");
@@ -344,15 +454,44 @@ async function judge(how, number) {
   const [read, now] = [review.sha, pull.head.sha];
   if (!git.present([read, now]))
     throw new CannotTell(`${short(read)} or ${short(now)} cannot be fetched from origin`);
-  const then = await basesThen({ git, forge, number, head: read, time: review.at });
-  const today = await baseToday({ git, forge, head: now, branch: pull.base.ref });
-  const told = await compared(how, { old: then.nearest, today, read, now });
-  if (told.verdict === "DIFFERS" && then.inForce.commits.join() !== then.nearest.commits.join()) {
-    const other = await compared(how, { old: then.inForce, today, read, now });
-    if (other.verdict === "same")
+  const branch = pull.base.ref;
+  let today = await baseToday({ git, forge, head: now, branch, named });
+  let stands = "";
+  let list = named;
+  if (named === undefined) {
+    const main = git.mainAt(Infinity);
+    const { found, asks } = await unlanded(how, { subject: pull, head: now, base: today, main });
+    if (found !== undefined) {
+      list = found;
+      today = await baseToday({ git, forge, head: now, branch, named: found });
+      stands = `; stands on ${found.name}, not landed`;
+    } else if (asks.length > 0)
+      stands = `; may stand on ${files(asks)}, not landed: name which with --on '${asks[0]}'`;
+  }
+  const reading = { git, forge, number, head: read, time: review.at, named: list };
+  let then = await basesThen(reading);
+  const { found } = await unlanded(how, {
+    subject: pull,
+    head: read,
+    base: then.nearest,
+    main: git.mainAt(review.at),
+    time: review.at,
+  });
+  if (found !== undefined) then = await basesThen({ ...reading, found });
+  let told;
+  try {
+    told = await compared(how, { old: then.nearest, today, read, now });
+    if (
+      told.verdict === "DIFFERS" &&
+      then.inForce.commits.join() !== then.nearest.commits.join() &&
+      (await compared(how, { old: then.inForce, today, read, now })).verdict === "same"
+    )
       throw new CannotTell(
         `its base moved before the review was posted: the same if read on ${then.inForce.on}, not if on ${then.nearest.on}`,
       );
+  } catch (error) {
+    if (error instanceof CannotTell) error.message += stands;
+    throw error;
   }
   const heads =
     read === now ? `${short(now)} is the head it read` : `read ${short(read)}, now ${short(now)}`;
@@ -362,7 +501,7 @@ async function judge(how, number) {
       : `then on ${then.nearest.on}, now on ${today.on}`;
   return {
     verdict: told.verdict,
-    text: `${told.text === "" ? "" : `${told.text}; `}${heads}, ${bases} (${round})`,
+    text: `${told.text === "" ? "" : `${told.text}; `}${heads}, ${bases} (${round})${told.verdict === "same" && list === undefined ? "" : stands}`,
   };
 }
 
@@ -375,8 +514,13 @@ export async function run(
     stdout.write(`${USAGE}\n`);
     return 0;
   }
-  const numbers = argv.map((given) => /^#?([1-9]\d*)$/u.exec(given)?.[1]);
-  if (numbers.length === 0 || numbers.includes(undefined)) {
+  let on;
+  const words = [];
+  for (let at = 0; at < argv.length; at += 1)
+    if (argv[at] === "--on") on = argv[(at += 1)] ?? "";
+    else words.push(argv[at]);
+  const numbers = words.map((word) => /^#?([1-9]\d*)$/u.exec(word)?.[1]);
+  if (numbers.length === 0 || numbers.includes(undefined) || on === "") {
     stderr.write(`${USAGE}\n`);
     return 2;
   }
@@ -386,6 +530,9 @@ export async function run(
     return 2;
   }
   const forge = forgeReader(forgeFromEnvironment(env), fetch);
+  const named = on === undefined ? undefined : await namedBase({ git, forge, given: on });
+  let read;
+  const refs = () => (read ??= git.refs());
   // (a parent's line stands before its child's)
   const chosen = new Set();
   const add = async (number) => {
@@ -399,7 +546,12 @@ export async function run(
   let status = 0;
   const told = async (number) => {
     try {
-      return await judge({ git, forge, env, cwd }, number);
+      // (the caller's base is what the pull requests given stand on, not a parent added here, nor itself)
+      const own = numbers.includes(String(number)) && named?.number !== String(number);
+      return await judge(
+        { git, forge, refs, env, cwd },
+        { number, named: own ? named : undefined },
+      );
     } catch (error) {
       if (!(error instanceof CannotTell)) throw error;
       return { verdict: "cannot tell", text: error.message };

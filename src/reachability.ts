@@ -147,9 +147,7 @@ export class Reachability {
   }
 
   /**
-   * The ways on from the instruction at `index` that can run: the plan's, without those that the type check rules out,
-   * from a `continue` of a loop that runs once also to the loop's end (see `DeadWays.runsOnce`), and into the blocks
-   * the instruction creates.
+   * The ways on from the instruction at `index` that can run (`DeadWays.successors`), and into the blocks it creates.
    */
   #successors(index: number): { readonly node: number; readonly edge: string }[] {
     const out: { node: number; edge: string }[] = [];
@@ -163,22 +161,13 @@ export class Reachability {
   }
 
   /**
-   * The ways on from the instruction at `index` that can run, also those that leave the plan's code (`node: null`): the
-   * plan's, without those that the type check rules out, and from a `continue` of a loop that runs once also to the
-   * loop's end (see `DeadWays.runsOnce`).
+   * The ways on from the instruction at `index` that can run (`DeadWays.successors`), also those that leave the plan's
+   * code (`node: null`).
    */
   #ways(index: number): { readonly node: number | null; readonly edge: FlowEdge["kind"] }[] {
-    const out: { node: number | null; edge: FlowEdge["kind"] }[] = [];
-    for (const { edge, target } of this.#flow.successors(index))
-      if (this.ways.possible(index, edge.kind)) out.push({ node: target, edge: edge.kind });
-    const instruction = this.plan.instructions[index]!;
-    if (instruction.kind === "loopControl" && instruction.action === "continue") {
-      const start = this.#flow.loopStart(instruction.loopId);
-      const loop = start === undefined ? undefined : this.plan.instructions[start];
-      if (start !== undefined && loop?.kind === "loopStart" && this.ways.runsOnce(start))
-        out.push({ node: loop.target, edge: "exhausted" });
-    }
-    return out;
+    return this.ways
+      .successors(index)
+      .map(({ edge, target }) => ({ node: target, edge: edge.kind }));
   }
 
   /** Whether some instruction of the statement can run, or `null` for a statement with none, such as a declaration. */

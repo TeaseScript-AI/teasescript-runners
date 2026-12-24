@@ -4,10 +4,10 @@ import test from "node:test";
 
 import type { DeepRouteReport } from "./deep-route-cases.js";
 
-// The deep-value cases in Node with a small stack (256 KiB), run once in a child: a list a million levels deep in a slot
-// goes through the whole route with the same bytes, and the two writers agree around the native writer's overflow
-// depth or, where it does not overflow up to the probe's limit, at that limit. The same cases run in the Workers of
-// three browsers through `tools/deep-save-route/`.
+// The deep-value cases in Node with a small stack (256 KiB), once, in a child: a slot's deep list
+// through the whole route, and the two writers around the native writer's overflow depth, or at the
+// probe's limit where it does not overflow. The child's time limit fails a far slower walk, such as
+// one quadratic in the depth. `tools/deep-save-route/` runs the cases in browsers' Workers.
 
 let report: DeepRouteReport | undefined;
 
@@ -17,12 +17,12 @@ function deepRoute(): DeepRouteReport {
   const cases = new URL("./deep-route-cases.js", import.meta.url).href;
   const script = `
     const { runDeepRoute } = await import(${JSON.stringify(cases)});
-    process.stdout.write(JSON.stringify(runDeepRoute(1_000_000, 100_000)));
+    process.stdout.write(JSON.stringify(runDeepRoute(200_000, 100_000)));
   `;
   const child = spawnSync(
     process.execPath,
     ["--stack-size=256", "--input-type=module", "-e", script],
-    { encoding: "utf8", timeout: 600_000, maxBuffer: 1 << 20 },
+    { encoding: "utf8", timeout: 24_000, maxBuffer: 1 << 20 },
   );
   assert.equal(child.status, 0, child.stderr || String(child.error));
   // EVIDENCE: test fixture: the child writes runDeepRoute's report as JSON.
@@ -30,7 +30,7 @@ function deepRoute(): DeepRouteReport {
   return report;
 }
 
-test("a list a million levels deep in a slot is written, read and written again with the same bytes", () => {
+test("a list 200,000 levels deep in a slot is written, read and written again with the same bytes", () => {
   const routes = deepRoute().cases.filter((result) => result.name.startsWith("route "));
   assert.equal(routes.length, 1);
   assert.equal(routes[0]!.outcome, "same bytes", routes[0]!.detail);

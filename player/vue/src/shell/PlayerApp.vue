@@ -994,14 +994,23 @@ async function toggleFullscreen() {
             :theme-mode="themeIntent.mode"
           />
           <DebugStatus v-if="debug.log.value" :time="debug.time.value" :log="debug.log.value" />
-          <!-- A message changed in place may be offscreen or already read, so its new text is spoken. -->
-          <span role="status" class="sr-only" data-message-update-announcement>{{
-            messageUpdateAnnouncement
-          }}</span>
-          <!-- After Debug's rewind held the live session, that it shows again; also once Debug is off. -->
-          <span role="status" class="sr-only" data-rewind-announcement>
-            <template v-if="rewindReturned">Back to live.</template>
-          </span>
+          <!-- In the body, as the toasts: a modal dialog hides from a screen reader what is beside it but a region with
+          `aria-live`. Inside the page such a region would also keep open the controls that come later beside it. -->
+          <Teleport to="body">
+            <UpdateBoundary>
+              <span
+                role="status"
+                aria-live="polite"
+                class="sr-only select-none"
+                data-message-update-announcement
+                >{{ messageUpdateAnnouncement }}</span
+              >
+            </UpdateBoundary>
+            <!-- After Debug's rewind held the live session, that it shows again; also once Debug is off. -->
+            <span role="status" aria-live="polite" class="sr-only" data-rewind-announcement>
+              <template v-if="rewindReturned">Back to live.</template>
+            </span>
+          </Teleport>
           <slot name="overlay" />
         </template>
         <template #right-rail>

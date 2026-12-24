@@ -122,8 +122,9 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   acting meanwhile. Where rewind runs, in the chat
   `transcript/TranscriptMessage.vue` offers Back to here through `debug/history/rewindPresentation.ts`, `transcript/Transcript.vue` shows the grey future
   `shell/PlayerApp.vue` appends while a state is inspected, and `debug/history/RewindInspection.vue` is the bar above the composer.
-  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play changes in place to
-  `player/presentation/message-update-announcer.ts`, whose text `shell/PlayerApp.vue` puts in a polite status region.
+  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play brings, changes and removes, as
+  `player/runtime/new-rows.ts` finds them, to `player/presentation/message-update-announcer.ts`, whose text
+  `shell/PlayerApp.vue` puts in a polite status region.
 - `shell/PlayerToolsShell.vue` receives its tool list from the root and owns tool selection, pinning, order, resizing, retained content and dock/drawer focus.
   `shell/PlayerApp.vue` adds the Debug panel and `shell/AbTestsPanel.vue`, the A/B tests, while their Settings switches are on.
   Its tool slot supplies content; its default slot supplies the Playroom. Closing a visited panel retains its content.
@@ -213,7 +214,7 @@ policies are not permanent product contracts.
 
 What the Playroom writes on the document root, on the canvas (`.player-viewport-canvas`) and its vignette
 (`.player-viewport-vignette`), and on the Stage's frame (`.stage-media-frame`), who writes it, and what removes it; each
-writer restores or removes its own at unmount. Leaving an A/B choice for its default leaves the root and the canvas as
+component restores or removes its own at unmount. Leaving an A/B choice for its default leaves the root and the canvas as
 at the defaults (`abChoicesLeave` in
 `tools/player-smoke/scenarios/media.mjs` checks every choice the panel offers).
 
@@ -228,6 +229,7 @@ at the defaults (`abChoicesLeave` in
 | root | `data-player-keyboard-focus` | `shell/usePlayerKeyboardFocus.ts`, `interaction/RuntimeInteraction.vue` | the input modality | the page's own back at unmount | none |
 | root | `data-player-resizing`, `data-reorder-dragging` | `shell/PlayerToolsShell.vue` | while a panel resizes or a tool is dragged | at its end | none |
 | root | `data-player-magnified` | `interaction/usePlayerConditions.ts` | while a pinch magnifies the page | when the page shows whole again, and at unmount | none |
+| root | `data-parent-magnified` | `main.ts`, in a hosted room | while the parent page says that a pinch magnifies it | when it says no longer | none |
 | root | `data-dialog-over` | `parent/dialogs.ts` | while a parent page's dialog shows over the hallway | when it closes | none |
 | canvas | `--player-field`, `data-canvas-fade` | `stage/useCanvasFade.ts` | the photo's canvas colour; `still` under Off or reduced motion | at unmount | Photo colour fade time C |
 | canvas | its `::after` layer's animation | `stage/useCanvasFade.ts` | as the canvas's colour changes | at its end; on Off or reduced motion | Photo colour fade time C |

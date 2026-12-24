@@ -52,8 +52,12 @@ function fixture(t) {
   const main = (sha) => branch("main", sha);
   // `pulls`: by number `{ base, branch, head, comments, timeline, created, closed }`; an open one's branch is pushed
   const tell = async (numbers, pulls) => {
-    for (const { branch: name, head, closed } of Object.values(pulls))
-      if (closed === undefined) branch(name, head);
+    // (each one's head as the forge keeps it, and an open one's branch)
+    const refs = Object.entries(pulls).flatMap(([number, { branch: name, head, closed }]) => [
+      `${head}:refs/pull/${number}/head`,
+      ...(closed === undefined ? [`${head}:refs/heads/${name}`] : []),
+    ]);
+    if (refs.length > 0) git("push", "-q", "--force", "origin", ...refs);
     const pullOf = (number) => {
       const { base = "main", branch: name, head, created = 0, closed } = pulls[number];
       return {
@@ -99,7 +103,7 @@ function fixture(t) {
     const status = await run(numbers, { env, fetch, cwd, stdout: out, stderr: out });
     return { status, lines: said.trimEnd().split("\n") };
   };
-  return { commit, git, main, tell };
+  return { branch, commit, git, main, tell };
 }
 
 const A = "export const a = 1;\n";
@@ -249,6 +253,81 @@ test("an unchanged head is not the same change once its parent holds a part of i
   );
 });
 
+test("a change against main that stands on a list not landed is compared from there, found or named by --on, and from what the list held at the review", async (t) => {
+  const { branch, commit, git, main, tell } = fixture(t);
+  const base = commit(undefined, { "a.ts": A, "c.ts": A });
+  main(base);
+  const own = { "c.ts": "export const c = 1;\n" };
+  const listThen = commit(base, { "a.ts": "export const a = 2;\n" });
+  const listNow = commit(base, { "a.ts": "export const a = 3;\n" });
+  const list = {
+    branch: "last",
+    head: listNow,
+    comments: [round(1, listNow, 9)],
+    timeline: [push(0, [listThen]), push(8, [listThen, listNow], true)],
+  };
+  const now = commit(listNow, own);
+  const line = async (read, { words = [], head = now, above = list, others = {} } = {}) => {
+    const change = { branch: "topic", head, comments: [round(1, read, 5)] };
+    const told = await tell([...words, "#8"], { 7: above, 8: change, ...others });
+    return `${told.status} ${told.lines.join("\n")}`;
+  };
+  const today = `now on #7 at ${listNow.slice(0, 10)} (round 1, Astra: approve)`;
+  // (read on main, on the list as it was then, and on another list, that of a pull request closed since)
+  const onMain = commit(base, own);
+  const found = "; stands on #7, not landed";
+  assert.ok((await line(onMain)).endsWith(`, then on main, ${today}${found}`));
+  const older = await line(commit(listThen, own));
+  assert.match(older, /^0 #8 same: /u);
+  assert.ok(older.endsWith(`, then on #7 at ${listThen.slice(0, 10)}, ${today}${found}`), older);
+  const other = commit(base, { "a.ts": "export const a = 9;\n" });
+  const gone = { branch: "gone", head: other, closed: 6, timeline: [push(0, [other])] };
+  const moved = await line(commit(other, own), { others: { 9: gone } });
+  assert.match(moved, /^0 #8 same: /u);
+  assert.ok(moved.includes(`, then on #9 at ${other.slice(0, 10)}, ${today}`), moved);
+  // (an earlier form of the change, closed by the review, is no base of it)
+  const first = commit(base, { "b.ts": A });
+  const early = { branch: "early", head: first, closed: 4, timeline: [push(0, [first])] };
+  const alone = { above: early, head: commit(base, { "b.ts": A, ...own }) };
+  assert.match(await line(commit(first, own), alone), /^0 #8 same: .*, on main \(/u);
+  // (the list took a commit of the change after the review: less is left than was read)
+  const part = commit(listThen, { "b.ts": A });
+  const whole = commit(part, own);
+  const grown = { ...list, head: part, timeline: [push(0, [listThen]), push(8, [part])] };
+  for (const words of [[], ["--on", "#7"], ["--on", part.slice(0, 12)]])
+    assert.match(
+      await line(whole, { words, head: whole, above: grown }),
+      /^1 #8 DIFFERS: only less than it read: .* b\.ts; /u,
+    );
+  // (its own head went back to a commit of the one read: that is no base of it)
+  const still = { ...list, head: listThen, timeline: [push(0, [listThen])] };
+  assert.match(
+    await line(whole, { head: part, above: still }),
+    /^1 #8 DIFFERS: .*, on #7 at .*; stands on #7, not landed$/u,
+  );
+  // (two that fit, neither on the other, and a branch without a pull request: `main` counts, and the line asks)
+  const second = { branch: "second", head: commit(base, { "d.ts": A }) };
+  git("checkout", "-q", "--detach", listNow);
+  git("merge", "-q", "--no-edit", second.head);
+  const both = commit(git("rev-parse", "HEAD"), own);
+  const asked = await line(onMain, { head: both, others: { 9: second } });
+  assert.match(
+    asked,
+    /^1 #8 DIFFERS: .*, on main \(.*; may stand on #\d, #\d, not landed: name which with --on '#\d'$/u,
+  );
+  branch("loose", other);
+  const onLoose = { head: commit(other, own) };
+  assert.match(await line(onMain, onLoose), /^1 .*; may stand on loose, .* with --on 'loose'$/u);
+  const named = await line(onMain, { ...onLoose, words: ["--on", "loose"] });
+  assert.match(named, /^0 #8 same: .*, then on main, now on loose at /u);
+  // (a base it does not stand on, and one that is not there)
+  assert.match(
+    await line(onMain, { words: ["--on", "loose"] }),
+    /^2 #8 cannot tell: .* holds nothing of loose as that is now/u,
+  );
+  await assert.rejects(line(onMain, { words: ["--on", "x"] }), /^Error: x: origin has no such /u);
+});
+
 test("where the review names no head, a base is not known or nothing is left to compare, it says that it cannot tell", async (t) => {
   const { commit, main, tell } = fixture(t);
   const base = commit(undefined, { "a.ts": A });
@@ -268,10 +347,14 @@ test("where the review names no head, a base is not known or nothing is left to 
     /names no head/u,
   );
   assert.match(await line({ comments: [round(1, "0123456789", 5)] }), /has no commit 0123456789/u);
-  // (the parent's head it was built on is on no record)
-  const now = commit(read, { "b.ts": "export const b = 2;\n" });
-  assert.match(await line({ head: now }), /holds no head that its parent is known to have had$/u);
+  // (the parent's head that it was read on is on no record)
+  const rebased = commit(parent.head, { "b.ts": A });
+  assert.match(
+    await line({ head: rebased }),
+    /holds no head that its parent is known to have had$/u,
+  );
   // (all of it went into its parent)
+  const now = commit(read, { "b.ts": "export const b = 2;\n" });
   const known = { ...parent, head: now, timeline: [push(0, [parentHead]), push(9, [now])] };
   assert.match(await line({ head: now }, known), /changes nothing on #7 at /u);
   // (another pull request of the same branch name, opened after the review or closed before this one was)
@@ -285,14 +368,14 @@ test("where the review names no head, a base is not known or nothing is left to 
   );
   // (a push the forge's record lacks)
   assert.match(
-    await line({}, { ...parent, timeline: [push(0, [parentHead])] }),
+    await line({ head: rebased }, { ...parent, timeline: [push(0, [parentHead])] }),
     /record of #7's pushes does not end at its head$/u,
   );
 });
 
 test("without a number, or with another word, it prints its usage", async (t) => {
   const { tell } = fixture(t);
-  for (const words of [[], ["topic"]]) {
+  for (const words of [[], ["topic"], ["#7", "--on"]]) {
     const { status, lines } = await tell(words, {});
     assert.deepEqual([status, lines[0].slice(0, 6)], [2, "usage:"]);
   }

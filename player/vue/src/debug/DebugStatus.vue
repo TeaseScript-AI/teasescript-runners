@@ -6,8 +6,8 @@ import type { DebugLog } from "./useDebugLog";
 import type { DevelopmentTime } from "./useDevelopmentTime";
 
 // Over the Stage while the Debug menu is on: a badge while auto-skip changes how time runs, and an invisible live region
-// that announces each new Debug log line, also while the Debug panel is closed. The line number makes equal lines
-// announce again.
+// that announces each new Debug log line, also while the Debug panel is closed, or open as a phone's modal drawer: it is
+// in the body, as the Playroom's other announcements (PlayerApp.vue). The line number makes equal lines announce again.
 const props = defineProps<{ time: DevelopmentTime | null; log: DebugLog }>();
 const latest = computed(() => props.log.lines.value[0] ?? null);
 </script>
@@ -20,9 +20,11 @@ const latest = computed(() => props.log.lines.value[0] ?? null);
       Auto-skip
     </Badge>
   </div>
-  <span role="status" class="sr-only" data-debug-announcement>
-    <template v-if="latest">Debug log {{ latest.id }}: {{ latest.text }}</template>
-  </span>
+  <Teleport to="body">
+    <span role="status" aria-live="polite" class="sr-only" data-debug-announcement>
+      <template v-if="latest">Debug log {{ latest.id }}: {{ latest.text }}</template>
+    </span>
+  </Teleport>
 </template>
 
 <style scoped>

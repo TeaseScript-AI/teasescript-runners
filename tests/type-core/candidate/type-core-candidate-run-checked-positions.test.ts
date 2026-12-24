@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   OPERAND_POSITIONS,
+  operandRules,
   runCheckedPosition,
 } from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
 import { RUN_CHECKED_VALUES } from "../../../src/type-inference/core/slice-builtins.js";
@@ -1282,10 +1283,7 @@ test("a kind only an untyped parameter's other calls bring lifts with the warnin
   // #6008 leaves open for `null`)
   const WHOLE_ONLY = new Set(["callExpression pow.exponent"]);
   for (const [name, witness] of Object.entries(WITNESSES)) {
-    const stopsNull = witness.runs.some(
-      ([value, run]) => value === null && typeof run === "string",
-    );
-    if (witness.unparenthesized || !stopsNull || WHOLE_ONLY.has(name)) continue;
+    if (witness.unparenthesized || !stopsNull(witness) || WHOLE_ONLY.has(name)) continue;
     const operand = `pick(${UNSETTLED}, ${witness.valid})`;
     const source = PICK + witness.source.replace(UNSETTLED, `(${operand})`);
     const result = insideSlice(() => candidate(source));
@@ -1300,6 +1298,19 @@ test("a kind only an untyped parameter's other calls bring lifts with the warnin
     );
   }
 });
+
+/** Whether the run stops at a `null` there. */
+function stopsNull(witness: Witness): boolean {
+  return witness.runs.some(([value, run]) => value === null && typeof run === "string");
+}
+
+/** The written type whose values fit the witness's domain. */
+function writtenType(witness: Witness): string {
+  if (witness.written !== undefined) return witness.written;
+  if (witness.valid.startsWith('"')) return "string";
+  if (witness.valid.endsWith(" deg")) return "angle";
+  return witness.valid.endsWith(" ms") ? "duration" : "number";
+}
 
 /** Asserts that `source` gets no plan: the route's refusal, or the checker's own error. */
 function held(source: string): void {
@@ -1325,15 +1336,7 @@ test("a lifted position keeps its refusal where the operand's answer names a kin
       continue;
     }
     held(nullBranch(witness));
-    const written =
-      witness.written ??
-      (witness.valid.startsWith('"')
-        ? "string"
-        : witness.valid.endsWith(" deg")
-          ? "angle"
-          : witness.valid.endsWith(" ms")
-            ? "duration"
-            : "number");
+    const written = writtenType(witness);
     held(`let amount: ${written}? = hostValue\n${witness.source.replace(UNSETTLED, "amount")}`);
     // (ruling 81796: under its null test the read no longer names `null`, and plans)
     const body = witness.source.replace(UNSETTLED, "amount").replace(/exit\n$/u, "");
@@ -1344,6 +1347,137 @@ test("a lifted position keeps its refusal where the operand's answer names a kin
       `${name}: ${narrowed}`,
     );
   }
+});
+
+/** The answer of `answerAt` where the required check's error stands at the operand. */
+const UNCHECKED = "no plan: error TSV043 must be checked for null";
+/** The answer where the operand is planned past with the warning that it may be null. */
+const MAY_BE_NULL = "plan: warning TSV043 may be null";
+
+/** What the compiler answers at `operand` in `source`: refused, its errors there, or a plan with its warnings there. */
+function answerAt(
+  source: string,
+  operand: string,
+  result = insideSlice(() => candidate(source)),
+): string {
+  if (result === null) return "refused";
+  const at = source.lastIndexOf(operand);
+  const there = result.diagnostics.flatMap((d) =>
+    d.span.start.offset === at && d.span.end.offset === at + operand.length
+      ? [`${d.severity} ${d.code} ${/must be checked for null|may be null/.exec(d.message)?.[0]}`]
+      : [],
+  );
+  return `${result.plan === null ? "no plan" : "plan"}: ${there.join(", ")}`;
+}
+
+test("an operand only a possible null keeps out gets V30's error, or once replaced a plan and its warning (V30 §13)", () => {
+  const wrong: string[] = [];
+  for (const [name, witness] of Object.entries(WITNESSES)) {
+    // (a list operand, whose elements its row judges too, and a conversion's value have rules of their own)
+    const [kind = "", position = ""] = name.split(" ");
+    if (operandRules(kind)?.[position]?.checked === "conversion") continue;
+    if (!stopsNull(witness) || witness.valid.startsWith("[")) continue;
+    const type = writtenType(witness);
+    const amount = `let amount: ${type}? = load("amount", default: null)\n`;
+    for (const [operand, before, expected] of [
+      ["amount", amount, UNCHECKED],
+      ["amount", `${amount}if amount == null { amount = ${witness.valid} }\n`, MAY_BE_NULL],
+    ] as const) {
+      const answer = answerAt(before + witness.source.replace(UNSETTLED, operand), operand);
+      if (answer !== expected) wrong.push(`${name}: ${before}: ${answer}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  // (a selection carries a note of its own, never shown, which must not stand for its answer)
+  const selected = `let amounts: number?[] = load("amounts", default: [])\nlet e = round(amounts.first)\nexit\n`;
+  assert.equal(answerAt(selected, "amounts.first"), MAY_BE_NULL);
+});
+
+test("a possible null hides no other wrong kind beside it, and a conversion keeps its own check (V30 §12, §13)", () => {
+  for (const source of [
+    // (where a whole number is required, another kind of a value no place holds, and of the value's place alone; then
+    // of a list's elements)
+    "function pick(a): number? {\n  if a == 1 { return 1.5 }\n  return null\n}\nlet base = -8\nsay pow(base, pick(hostValue))\nexit\n",
+    "let base = -8\nlet vs = [2, null]\nsay pow(base, vs[0])\nvs[0] = 2.5\nexit\n",
+    'let v: integer[]? = load("v", default: null)\nif v == null { v = [1] }\nlet a = askImage("Q?", types: v)\nexit\n',
+  ]) {
+    const result = insideSlice(() => candidate(source));
+    assert.equal(result?.plan ?? null, null, source);
+    assert.deepEqual(result?.diagnostics.filter((d) => d.message.includes("null")) ?? [], []);
+  }
+  assert.match(
+    answerAt("let value: string? = hostValue\nsay toInteger(value)\nexit\n", "value"),
+    /^plan: warning TSV078/,
+  );
+});
+
+test("a null from a value that may have lost its check only warns, also past copies, and any other is the error (V30 §13, #8356)", () => {
+  const REPLACED = 'let n: integer? = load("n", default: null)\nif n == null { n = 2 }\n';
+  const LIST = "let xs = [n]\n";
+  const CALLED = "function g { return n }\n";
+  // (what stands before the wait, its operand, and the answer: each entry of the closed list, then each link of a chain)
+  const rows: readonly (readonly [string, string, string])[] = [
+    [`${LIST}let v = xs[0]\n`, "v", MAY_BE_NULL],
+    [`${LIST}let v = xs.get(4, default: n)\n`, "v", MAY_BE_NULL],
+    [`${LIST}let v = xs.removeAt(0)\n`, "v", MAY_BE_NULL],
+    [CALLED, "g()", MAY_BE_NULL],
+    [`let m: integer? = load("m", default: null)\nlet v = m otherwise n\n`, "v", MAY_BE_NULL],
+    [`let v = askChoice [{ text: "a", value: n }]\n`, "v", MAY_BE_NULL],
+    [`${CALLED}let u = g()\nlet v = u\n`, "v", MAY_BE_NULL],
+    ["let os = [{ k: n }]\nlet v = os[0].k\n", "v", MAY_BE_NULL],
+    ["let os = [{ k: n }]\nlet o = os.first\n", "o.k", MAY_BE_NULL],
+    [`${LIST}let w = xs.first\nlet o = { k: w }\nlet q = o\no.k = null\n`, "q.k", MAY_BE_NULL],
+    ['let u: integer? = load("u", default: null)\nlet v = u\n', "v", UNCHECKED],
+    ['let v = "abc".indexOf("z")\n', "v", UNCHECKED],
+    ["let o = { k: 1 }\nif hostValue == 1 { o.k = null }\nlet q = o\n", "q.k", UNCHECKED],
+  ];
+  for (const [before, operand, expected] of rows)
+    assert.equal(
+      answerAt(`${REPLACED}${before}wait ${operand} s\nexit\n`, operand),
+      expected,
+      before,
+    );
+  const right = `${REPLACED}${LIST}wait xs.first s\nsay "after"\nexit\n`;
+  const kept = insideSlice(() => candidate(right));
+  assert.equal(answerAt(right, "xs.first", kept), MAY_BE_NULL);
+  assert.deepEqual(played(kept!.plan!, null, 2000).says, ["after"]);
+  // (through a loop's next round)
+  const round = (value: string) =>
+    `${REPLACED}${CALLED}let o = { k: 1 }\nrepeat 2 {\n  wait o.k s\n  o = { k: ${value} }\n}\nexit\n`;
+  assert.equal(answerAt(round("g()"), "o.k"), MAY_BE_NULL);
+  assert.equal(answerAt(round("null"), "o.k"), UNCHECKED);
+});
+
+test("a replaced null beside outside data of an unknown type gets that data's one warning, and an untested null the error (V30 §13, r4-551)", () => {
+  const cleared = "let v = hostValue\nif hostValue == 1 { v = null }\n";
+  const wait = 'wait v s\nsay "after"\nexit\n';
+  const outside = `${cleared}if v == null { v = hostValue }\n${wait}`;
+  const result = insideSlice(() => candidate(outside));
+  assert.deepEqual(
+    result?.diagnostics.map((d) => `${d.code}@${d.span.start.offset}`),
+    [`TSV078@${outside.lastIndexOf("v s")}`],
+  );
+  assert.equal(played(result!.plan!, "x").failure, `TSR027@${outside.lastIndexOf("v s")}`);
+  assert.deepEqual(played(result!.plan!, 2, 2000).says, ["after"]);
+  // (a known value settles the type where it is stored, which leaves the null alone)
+  assert.equal(answerAt(`${cleared}if v == null { v = 2 }\n${wait}`, "v"), MAY_BE_NULL);
+  assert.equal(answerAt(cleared + wait, "v"), UNCHECKED);
+});
+
+test("a script that replaces a null and then waits plays, and a null a call brings back stops at the wait (V30 §13)", () => {
+  const script = (before: string) =>
+    `let rest: duration? = hostValue\nfunction clear { rest = null }\n${before}wait rest\nsay "after"\nexit\n`;
+  const REPLACED = "if rest == null { rest = 1 s }\n";
+  assert.equal(answerAt(script(""), "rest"), UNCHECKED);
+  const kept = insideSlice(() => candidate(script(REPLACED)));
+  assert.deepEqual(played(kept!.plan!, null, 1000), {
+    waited: true,
+    says: ["after"],
+    failure: null,
+  });
+  const source = script(`${REPLACED}clear()\n`);
+  const cleared = insideSlice(() => candidate(source));
+  assert.equal(played(cleared!.plan!, null).failure, `TSR050@${source.lastIndexOf("rest")}`);
 });
 
 test("pow's exponent beside a base the compiler sees is negative takes a whole number alone (V30 §12)", () => {
@@ -1438,6 +1572,13 @@ test("a value null only through its own default: null answers as its unknown: a 
     [`let v = ${OWN}\nlet f = fileFromBase64(v, default: "none")\nsay f\nexit\n`, [], "", ["none"]],
     // (a list written in place whose every element is such a value)
     [types.source.replace(UNSETTLED, `[${OWN}]`), ["TSV078"], "askImage(", "TSR052"],
+    // (beside a known kind, its element may have lost a check, r4-558)
+    [
+      `let v = [${OWN}, "pw"][0]\n${password.source.replace(UNSETTLED, "v")}`,
+      ["TSV041", "TSV043"],
+      "encryptText(",
+      "TSV043",
+    ],
   ];
   for (const [source, codes, faultAt, run] of rows) {
     const result = insideSlice(() => candidate(source));
@@ -1461,16 +1602,29 @@ test("a value null only through its own default: null answers as its unknown: a 
   assert.deepEqual(result!.diagnostics, [], proved);
 });
 
-test("such a null beside a known kind, after a later null or a store that settles the place keeps the refusal (V30 §12, §13)", () => {
+test("the null at a run-checked operand names what brings it and a fallback in words (V30 §13)", () => {
+  // (in words, as a value of the operand's kind may lie outside its domain: `ln(0)` has no result)
+  const FIX =
+    "Check that 'n' is not null first, or give a fallback of the same type with 'otherwise'.";
+  const source = (before: string) =>
+    `let n: number? = load("n", default: null)\n${before}let x = ln(n)\nexit\n`;
+  const sentences = (before: string) =>
+    candidate(source(before)).diagnostics.map((d) => `${d.severity} ${d.message}`);
+  assert.deepEqual(sentences(""), [
+    `error 'n' must be checked for null before it is used here: 'load' on line 1 can give null. ${FIX}`,
+  ]);
+  assert.deepEqual(sentences("if n == null { n = 2 }\n"), [
+    `warning 'n' may be null here. If it is, the Tease stops with an error at this line. ${FIX} 'n' is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.`,
+  ]);
+});
+
+test("such a null after a later null, or in a list written in place beside a known kind, gets no plan (V30 §12, §13)", () => {
   const password = WITNESSES["callExpression encryptText.password"]!;
   const use = password.source.replace(UNSETTLED, "v");
   const types = WITNESSES["callExpression askImage.types"]!.source;
   for (const source of [
-    `let v = [${OWN}, "pw"][0]\n${use}`,
-    password.source.replace(UNSETTLED, `[${OWN}, "pw"][0]`),
     `let v = ${OWN}\nif hostValue == "y" { v = null }\n${use}`,
-    `let v = ${OWN}\n${use}function settle {\n  v = "pw"\n}\n`,
-    // (a list written in place with an element of a known kind, in either order)
+    // (in either order)
     types.replace(UNSETTLED, `[${OWN}, ".png"]`),
     types.replace(UNSETTLED, `[".png", ${OWN}]`),
   ])

@@ -100,6 +100,9 @@ const TEXT_KINDS = new Set<ts.SyntaxKind>([
   K.NonNullExpression,
 ]);
 
+/** The files no override replaces, each parsed once, however many calls follow. */
+const unchanged = new Map<string, ts.SourceFile | undefined>();
+
 /** The escapes of the checked files, optionally with some files' text replaced (`overrides`, by path). */
 export function exactOperationEscapes(overrides: Readonly<Record<string, string>> = {}): string[] {
   const config = ts.readConfigFile(resolve(process.cwd(), "tsconfig.json"), (file) =>
@@ -115,9 +118,9 @@ export function exactOperationEscapes(overrides: Readonly<Record<string, string>
   const getSource = host.getSourceFile.bind(host);
   host.getSourceFile = (file, language) => {
     const text = overrides[relative(process.cwd(), file)];
-    return text === undefined
-      ? getSource(file, language)
-      : ts.createSourceFile(file, text, language, true);
+    if (text !== undefined) return ts.createSourceFile(file, text, language, true);
+    if (!unchanged.has(file)) unchanged.set(file, getSource(file, language));
+    return unchanged.get(file);
   };
   const program = ts.createProgram(
     CHECKED_FILES.map((file) => resolve(process.cwd(), file)),
