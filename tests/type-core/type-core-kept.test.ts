@@ -140,8 +140,8 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a store's destination's label, one per store with an owed check, read by its part checks",
   ],
   "check-result/invocation-checks.ts publishInvocations composite": [
-    6,
-    "a regional output's entry's key, charged by its length where it is made, held for one publication (#2768)",
+    4,
+    "a regional output's entry's key, a check's charged by its length where it is made, a message's without its words by one step, held for one publication (#2768)",
   ],
   "check-result/store-contracts.ts takesNull spread": [
     2,
