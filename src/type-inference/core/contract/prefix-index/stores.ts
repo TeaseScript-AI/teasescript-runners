@@ -45,7 +45,7 @@ function copyRingsOf(contract: Contract): Map<PlaceId, boolean> {
 /** The root a store copies whole, where the copy is followed into its source's stores; `null` for any other store. */
 function copiedRoot(contract: Contract, d: Definition): PlaceId | null {
   const { program, lists, guards } = contract.pass;
-  if (!lists.live(d) || d.kind !== "whole" || d.how === "parameter default") return null;
+  if (!lists.kept(d) || d.kind !== "whole" || d.how === "parameter default") return null;
   if (d.how === "argument") {
     const parameter = program.place(d.place).kind;
     if (
@@ -63,7 +63,7 @@ function copiedRoot(contract: Contract, d: Definition): PlaceId | null {
 
 /**
  * Whether `place` is a stop of a cycle of whole copies, whose copy is an entry of its key: Tarjan's components over the
- * copies `copiedRoot` follows, on an explicit stack, each place once per pass. In a cycle a member with one live store at
+ * copies `copiedRoot` follows, on an explicit stack, each place once per pass. In a cycle a member with one kept store at
  * its root (the copy of another member) is a link, every other a stop: the cut every entry into the cycle takes at once.
  */
 function ringStop(contract: Contract, place: PlaceId): boolean {
@@ -125,14 +125,14 @@ function ringStop(contract: Contract, place: PlaceId): boolean {
     }
     const stops = new Set<PlaceId>();
     if (members.length > 1 || top.to.includes(top.at)) {
-      // (a link has one live store at its root, the copy of another member; every other member is a stop)
+      // (a link has one kept store at its root, the copy of another member; every other member is a stop)
       for (const member of members) {
-        let live = 0;
+        let kept = 0;
         for (const d of definitions.byKey.get(keyOf(member, [])) ?? []) {
           work.charge("invSteps");
-          if (lists.live(d)) live += 1;
+          if (lists.kept(d)) kept += 1;
         }
-        if (live !== 1) stops.add(member);
+        if (kept !== 1) stops.add(member);
       }
     }
     for (const member of members) rings.set(member, stops.has(member));
@@ -159,7 +159,7 @@ function feedsCycle(contract: Contract, place: PlaceId): boolean {
     for (const list of definitions.byKey.values())
       for (const d of list) {
         work.charge("invSteps");
-        if (!lists.live(d) || d.kind !== "whole" || d.value === undefined) continue;
+        if (!lists.kept(d) || d.kind !== "whole" || d.value === undefined) continue;
         const copied = contract.copiedKey(d.value);
         if (copied === null) continue;
         const source = keyPlace(copied);
@@ -431,7 +431,7 @@ export function* prefixWork(contract: Contract, prefix: CanonicalKey): IdentityW
     if (f.i < f.defs.length) {
       const d = f.defs[f.i++]!;
       work.charge("invSteps");
-      if (!lists.live(d)) continue;
+      if (!lists.kept(d)) continue;
       f.w = definitions.writerOf(d);
       f.d = d;
       if (d.kind === "const") {

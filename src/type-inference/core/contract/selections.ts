@@ -227,7 +227,7 @@ function heldNames(contract: Contract, object: LiteralObject): ReadonlySet<strin
 
 /**
  * The names a read of a binding holds (`heldNames`): a `let` or `global` without a written type, no element added in a
- * loop, whose live definitions are all objects of known properties, with the first step of each store below it (a
+ * loop, whose kept definitions are all objects of known properties, with the first step of each store below it (a
  * property store; any other step: `null`); `null` for any other read (a projection, external data, a host global, a
  * parameter). Once per binding.
  */
@@ -247,7 +247,7 @@ function bindingNames(contract: Contract, value: PlaceId): ReadonlySet<string> |
   const sources = new Set<ReadonlySet<string>>();
   for (const d of definitions.byKey.get(key) ?? []) {
     program.work.charge("invSteps");
-    if (!lists.live(d)) continue;
+    if (!lists.kept(d)) continue;
     if (d.kind !== "whole" || d.value === undefined || !program.hasOf.has(d.value)) return null;
     const literal = contract.literalIndex(d.value);
     const names = literalNames(contract, literal);
@@ -378,10 +378,11 @@ function selectionObjects(
 }
 
 /**
+ * long-comment -- invariant: what a stored class holds and which stores have none
  * #1233: what a cell stores, as a class: two cells of one class answer every question of the side below them alike
  * but for the writers inside them, which lie inside the extent kept with the class; the others (a missing property's,
  * which keeps its source's) are the class's own, alike in both. The rule: a cell stores the sequence of its
- * live definitions' values; a read stores its read class on the side (`readClass`: its source resolved through
+ * kept definitions' values; a read stores its read class on the side (`readClass`: its source resolved through
  * unchanged whole copies, its own steps, the guards that hold it at and below its path; on the value side, #1291, its
  * snapshot and its narrowing too) and whether its identity is guarded; an inline
  * literal stores its structure (an object its properties in order, each its cell's class; a list, set or dict its
@@ -486,7 +487,7 @@ function storedClass(contract: Contract, cell: PlaceId, exact: boolean): StoredC
       if (frame.next === frame.definitions.length) break;
       const d = frame.definitions[frame.next++]!;
       program.work.charge("invSteps");
-      if (!lists.live(d)) continue;
+      if (!lists.kept(d)) continue;
       if (d.value === undefined || definitions.writerOf(d) === null || !take(frame, d.site))
         return null;
       const literals = program.hasOf.get(d.value) ?? [];

@@ -613,10 +613,15 @@ export function* insertionRefusals(
     }
     const argument = call.arguments[0].value;
     const walk = argumentWalk(argument, answers, index);
+    // (a `null` is no reason: its use says it, `addedList`)
     const notList =
       call.callee.property.name === "addAll" &&
       (answers.at(nodeOf(answers, index, argument))?.items ?? []).some(
-        (item) => item.tag !== "list" && item.tag !== "unknown" && item.tag !== "empty",
+        (item) =>
+          item.tag !== "list" &&
+          item.tag !== "null" &&
+          item.tag !== "unknown" &&
+          item.tag !== "empty",
       );
     if (proved && !elements.has(binding)) elements.set(binding, elementSettled(answers, binding));
     // (the first gate in `main`'s order, the receiver, the element, a reader, a known non-list, an owed check: the add's

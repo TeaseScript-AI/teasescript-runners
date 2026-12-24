@@ -50,12 +50,16 @@ import {
   type MessageSource,
   UNGUARDED,
 } from "./messages/site.js";
+import { type CompactAsk, compactAsks } from "./messages/asks.js";
+import { type NameUses, nameUses } from "./messages/name-uses.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
+import { numberBesideDuration } from "./messages/duration-numbers.js";
 import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
-import { warningFix, warningSentence } from "./messages/warnings.js";
+import { nullDefaultFix, warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
+import { storeSubject } from "./messages/stores.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
 import { startValueMessage } from "../../start-value-rules.js";
 import { unusedFallbackMessage } from "./check-result/otherwise.js";
@@ -72,16 +76,17 @@ export { described, pathPhrase } from "./messages/words.js";
  */
 
 /**
- * The message source of a project's files and of their analysis's diagnostics: each file's text, its lines counted
- * once, its statements on one line by their line, each parsed once, and its diagnostics' sites in start order, each
- * on first need; `keptName`, the analysis's name for a kept value (`Answers.keptName`), else one surveyed here; `charge`,
- * where a landing's and an owner's walk count their work (`Answers.messageWork`), else nowhere.
+ * The message source of a project's files and their diagnostics, each fact of a file worked out once, on first need.
+ * `keptName`: the analysis's name for a kept value (`Answers.keptName`), else one surveyed here; `charge`: where the
+ * walks to a landing and an owner count their work, else nowhere; `paths`: the files' paths, without which a line of
+ * another file is named by its number alone.
  */
 export function messageSource(
   sources: readonly string[],
   diagnostics: readonly CheckedDiagnostic[],
   keptName?: (base: string) => string,
   charge?: Charge,
+  paths: readonly string[] = [],
 ): MessageSource {
   const starts = new Map<number, number[]>();
   const programs = new Map<number, Program>();
@@ -135,6 +140,10 @@ export function messageSource(
     return low;
   };
   const line = (site: SourceSite): number => lineIndex(site) + 1;
+  const lineFrom = (site: SourceSite, from: number): string => {
+    const path = site.file === from ? undefined : paths[site.file];
+    return `line ${line(site)}${path === undefined ? "" : ` of ${path}`}`;
+  };
   const statement = (use: SourceSite, read: SourceSite): SourceSite | null => {
     const found = statementsOf(use.file).get(line(use) - 1);
     if (found === undefined) return null;
@@ -197,12 +206,9 @@ export function messageSource(
     if (units > 0) charge?.(units);
     return value;
   };
-  // the values calls give their functions' parameters and storing methods their receivers, each file's gathered once,
-  // by the functions the project declares once (#1763)
-  // (the declarations, the arguments and `argumentsOf`'s sort and stack are shared setup work, made once per file
-  // whatever is asked and uncharged, as the statements' values above are; each landing's search is charged)
-  // (a call names its own file's function of that name, else the project's `global function`; a name declared twice
-  // there names none, #1817)
+  // the values calls give functions' parameters and storing methods' receivers (#1763): setup work made once per file and
+  // uncharged, as the statements' values above, where each landing's search is charged
+  // (a call names its own file's function, else the project's `global function`; one declared twice names none, #1817)
   let functions: Functions | undefined;
   const calls = new Map<number, Arguments>();
   const callsOf = (file: number): Arguments => {
@@ -265,6 +271,18 @@ export function messageSource(
   };
   const owner = (site: SourceSite, steps: readonly StoreStep[]): SourceSite =>
     metered((count) => ownerOf(givensOf(site.file), site, steps, count));
+  const asks = new Map<number, ReadonlyMap<string, CompactAsk>>();
+  const ask = (site: SourceSite): CompactAsk | null => {
+    let found = asks.get(site.file);
+    if (found === undefined) asks.set(site.file, (found = compactAsks(programOf(site.file))));
+    return found.get(`${site.start}:${site.end}`) ?? null;
+  };
+  const uses = new Map<number, NameUses>();
+  const usesOf = (file: number): NameUses => {
+    let found = uses.get(file);
+    if (found === undefined) uses.set(file, (found = nameUses(programOf(file))));
+    return found;
+  };
   return {
     freeName,
     charge: (units) => {
@@ -274,6 +292,9 @@ export function messageSource(
     landing,
     callableLanding,
     owner,
+    ask,
+    takesUnion: (name, file) => !usesOf(file).refusing.has(name),
+    declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
     declared,
     target: (site) =>
       statementsOf(site.file)
@@ -281,6 +302,7 @@ export function messageSource(
         ?.statements.some((statement) => inTarget(statement, site)) === true,
     changedReceiver: (site) => changedOf(site.file).has(`${site.start}:${site.end}`),
     line,
+    lineFrom,
     column: (site) => site.start - linesOf(site.file)[lineIndex(site)]!,
     statement,
     alone: (self, held, rulesOut) => aloneIn(sitesOf(held.file), self, held, rulesOut),
@@ -506,7 +528,7 @@ function aloneIn(
   return true;
 }
 
-/** The code of a rule: its one code in the registry, an error where proved and a warning where checked. */
+/** The code of a rule: its one code in the registry, a warning's too; a proved error's is `errorCodeOf`. */
 export function codeOf(rule: DiagnosticRule): CoreCode {
   switch (rule.rule) {
     case "store":
@@ -548,8 +570,14 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "json":
     case "absent":
     case "selection":
+    case "run-checked":
       return "TSV043";
   }
+}
+
+/** The code of a rule's proved error: `codeOf`'s, but a number beside a duration has a code of its own, for errors only. */
+export function errorCodeOf(rule: DiagnosticRule): CoreCode {
+  return rule.rule === "operator" && numberBesideDuration(rule) ? "TSV035" : codeOf(rule);
 }
 
 /**
@@ -697,6 +725,12 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
   // (the route rule's error: its first sentence, and the fix of the warning it stands in for)
   if (diagnostic.class === "compile-error" && diagnostic.requiredCheck !== undefined) {
     const { fits, provenance } = diagnostic.requiredCheck;
+    const nullDefault = nullDefaultFix(rule, kinds, text, diagnostic.site, source, diagnosed);
+    if (nullDefault !== null && rule.rule === "store")
+      return (
+        `${storeSubject(rule, source, diagnostic.site)}, but 'default: null' gives null when nothing is saved under ` +
+        `the key. ${nullDefault}`
+      );
     return [
       requiredSentence(kinds, diagnostic.requiredCheck, source),
       warningFix(
@@ -733,7 +767,7 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
           ? `${text}.${rule.member}`
           : text;
   const sentences = [
-    warningSentence(rule, text, kinds, source, context, detail),
+    warningSentence(rule, text, kinds, source, diagnostic.site, context, detail),
     runtimeWarningFix(diagnostic, text, source, diagnosed),
   ];
   // a warning whose value has no word of its own (an exact value the rule still checks) has no cause; `later`'s first

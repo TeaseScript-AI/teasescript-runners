@@ -399,11 +399,10 @@ test("misuse the compiler can see is a compile error that names the fix", () => 
       "padStart() needs non-empty text for 'fill'.",
       '""',
     ],
-    // (#6410: today's text says text has no length, where it is a length that cannot be assigned)
     [
       'let t = "abc"\nt.length = 0\nexit',
       "TSV043",
-      "Text (string) has no property 'length', so 't.length' cannot be used. Assign a new text to 't' instead.",
+      "Text (string) has no property 'length' that can be set, so 't.length' cannot be set. Assign a new text to 't' instead.",
       "t.length",
     ],
     [
