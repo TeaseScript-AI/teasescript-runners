@@ -164,7 +164,8 @@ holds**).
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
 but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
 code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
-(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one, generated code runs
+(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one or of a play with
+blocks, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
 `repeat`'s or a `for`'s head, the boundary is the chosen way's place (`wayPlaces`: `2(i + 1)`, the round taken, or the
 false way's `2 · target`, past a loop it leaves), whose due code and `case` stand
@@ -185,7 +186,8 @@ Any other parked action, and another media's wait, stays parked.
 (`catchUpThrough`) with `generatedExecution`; then, at an instruction boundary, the first queued block
 starts when it may (`blockMayStart`): `blocks.ts` parks the foreground action if present, one of `PARKED_KINDS` (any
 other is a defect), and pushes its frame; while the foreground action is pending the operation stops; otherwise the top frame
-re-enters at its place. On `rt.CALL` with the call
+re-enters at its place. A block of a play whose handle the top frame has still to store (`blockStartsAt`) starts at the
+boundary after that store instead. On `rt.CALL` with the call
 `rt.call` recorded the driver pushes the callee at its entry place, sharing its caller's activation record, its supplied
 arguments in their parameters' slots or, for one a block shares, its region record's fields; on a function's return it
 pops the frame, writes a copy of the value (`null` for `rt.VOID`) into the caller's destination slot and moves the caller to `2(i + 1)`; on a block's return it releases the
