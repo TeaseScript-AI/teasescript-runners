@@ -43,6 +43,7 @@ import {
   unlistedObject,
 } from "../names.js";
 import { nullWarning, obligation, propertiesOf } from "../reports/warnings.js";
+import { addedList } from "./signatures.js";
 
 // A method's or a member's receiver, and the receiver of every store through a member and every add: not null, has the
 // member, a property present; a reference's member (`REFERENCE`) is the runtime's, but a handle's property of one type
@@ -321,7 +322,7 @@ function propertyPresence(walk: Consumers, receiver: Key, property: string): Pre
   return presence;
 }
 
-/** Every store through a member and every add: its receiver. */
+/** Every store through a member and every add: its receiver, and whether the list an `addAll` takes may be `null`. */
 export function receivers(walk: Consumers): void {
   const { program, definitions, values } = walk.pass;
   walk.enter(2);
@@ -441,6 +442,7 @@ export function receivers(walk: Consumers): void {
       undefined,
       own !== null,
     );
+    if (method === "addAll" && d.value !== undefined) addedList(walk, d.value, d.node, d.site);
   }
   // (an add on a value no name holds makes no definition, `Definitions.#store`: its receiver is judged here as a call's,
   // at the call as a named method's is, #4142; the change itself is lost, TSV067 at `changedCopies`; each projection to

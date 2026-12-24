@@ -3,7 +3,8 @@ import { choiceLabels, defaultOf, REFERENCE } from "./contract.js";
 import { keptSteps } from "./budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "./definitions.js";
 import type { ItemTag } from "./items.js";
-import { conversionCategory, interactionCategory, methodCategory } from "./method-categories.js";
+import { interactionCategory, methodCategory } from "./method-categories.js";
+import { givesOf } from "./operation-rows/gives.js";
 import { joinOperands } from "./program.js";
 import type { AnalysisInput } from "./region/input.js";
 import { dictListOf } from "./projection-steps.js";
@@ -120,56 +121,87 @@ export function operandsOf(program: AnalysisInput, value: PlaceId): readonly Ope
   if (c.kind === "load")
     return c.fallback === null ? [] : [operand("load default/default", 1, c.fallback, [], true)];
   if (c.kind !== "operation") return [];
-  const { family, name } = c.contract;
-  if (family === "conversion" && conversionCategory(name)?.kind === "parses") {
-    const fallback = defaultOf(c);
-    const position = fallback === undefined ? -1 : c.arguments.indexOf(fallback);
-    return fallback === undefined
-      ? []
-      : [operand("parse default/default", position < 0 ? 1 : position, fallback, [], true)];
-  }
-  if (family === "method" && c.receiver !== null) {
-    // (a collection's `union` joins its receiver's elements and its argument's, as a list's `+` does: r4-479)
-    const united = joinOperands(c);
-    if (united !== null)
-      return united.map((each, index) =>
-        operand("concatenation/operand", index, each, [], false, "elements"),
+  const row = givesOf(c);
+  switch (row.kind) {
+    case "parse": {
+      const fallback = defaultOf(c);
+      const position = fallback === undefined ? -1 : c.arguments.indexOf(fallback);
+      return fallback === undefined
+        ? []
+        : [operand("parse default/default", position < 0 ? 1 : position, fallback, [], true)];
+    }
+    case "method": {
+      const { receiver, contract } = row.call;
+      const gives = methodCategory(contract.name)?.gives;
+      switch (gives?.kind) {
+        case "copy":
+          return [operand("copy/receiver", 0, receiver, [], false, "elements")];
+        case "removed":
+          return [
+            operand(
+              "removal/receiver",
+              0,
+              receiver,
+              ["element"],
+              false,
+              gives.fromList === "element" ? null : "dict",
+            ),
+          ];
+        // (a collection's `union` joins its receiver's elements and its argument's, as a list's `+` does: r4-479)
+        case "joined":
+          return (joinOperands(c) ?? []).map((each, index) =>
+            operand("concatenation/operand", index, each, [], false, "elements"),
+          );
+        // (a scalar made anew; text's methods, whose lists hold texts made anew; a call the screen refuses; the walk goes
+        // to a set operation's receiver by itself, `copyReceiver`)
+        case "declared":
+        case "filtered":
+        case "notModelled":
+        case undefined:
+          return [];
+        default:
+          return gives satisfies never;
+      }
+    }
+    case "operator":
+      return row.operator === "+"
+        ? c.arguments.map((argument, index) =>
+            operand("concatenation/operand", index, argument, [], false, "elements"),
+          )
+        : [];
+    case "options": {
+      const labels = choiceLabels(c);
+      // V30 §19: an unlabelled option's button value, a choice object's selected `value` or `text`, or each of a list's
+      return c.arguments.flatMap((argument, index) =>
+        labels[index] === undefined
+          ? [
+              operand("choice/option value", index, argument, [SELECTED_VALUE]),
+              operand("choice/option text", index, argument, [SELECTED_TEXT]),
+              operand("choice/option element value", index, argument, ["element", SELECTED_VALUE]),
+              operand("choice/option element text", index, argument, ["element", SELECTED_TEXT]),
+            ]
+          : [],
       );
-    const gives = methodCategory(name)?.gives;
-    if (gives?.kind === "copy")
-      return [operand("copy/receiver", 0, c.receiver, [], false, "elements")];
-    if (gives?.kind === "removed")
-      return [
-        operand(
-          "removal/receiver",
-          0,
-          c.receiver,
-          ["element"],
-          false,
-          gives.fromList === "element" ? null : "dict",
-        ),
-      ];
-    return [];
+    }
+    // #7995: a weighted list's pick is a copy of an element that no carrier says; its property names alone follow it
+    // (`weightedOrLineNames`)
+    case "weighted or line":
+      return [];
+    // values made anew, a form's scalars and defaults that are scalars, and what only the runtime knows
+    case "value":
+    case "handle":
+    case "list":
+    case "rows":
+    case "conversion":
+    case "builtin":
+    case "toggles":
+    case "form":
+    case "outside":
+    case "open":
+      return [];
+    default:
+      return row satisfies never;
   }
-  if (family === "operator" && name === "+")
-    return c.arguments.map((argument, index) =>
-      operand("concatenation/operand", index, argument, [], false, "elements"),
-    );
-  if (family === "interaction" && interactionCategory(name)?.kind === "options") {
-    const labels = choiceLabels(c);
-    // V30 §19: an unlabelled option's button value, a choice object's selected `value` or `text`, or each of a list's
-    return c.arguments.flatMap((argument, index) =>
-      labels[index] === undefined
-        ? [
-            operand("choice/option value", index, argument, [SELECTED_VALUE]),
-            operand("choice/option text", index, argument, [SELECTED_TEXT]),
-            operand("choice/option element value", index, argument, ["element", SELECTED_VALUE]),
-            operand("choice/option element text", index, argument, ["element", SELECTED_TEXT]),
-          ]
-        : [],
-    );
-  }
-  return [];
 }
 
 /**

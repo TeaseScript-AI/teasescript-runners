@@ -30,6 +30,9 @@ export function parseSaveStatement(parser: Parser): SaveStatement | null {
       parserDiagnosticCode.expectedStorageKey,
       "Expected 'as' and a storage key, such as 'save score as \"player.score\"'.",
     );
+    // A text without its closing quote may have taken the 'as' behind it.
+    if (parser.previous().kind === TokenKind.StringEnd && parser.previous().lexeme === "")
+      parser.shared.followUps.add(parser.diagnostics.at(-1)!);
     parser.synchronizeStatement(true);
     return null;
   }

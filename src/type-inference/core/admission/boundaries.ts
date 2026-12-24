@@ -244,7 +244,7 @@ export function publish(admission: Admission): void {
       admission.pending.has(d.uid) ||
       (typed
         ? againstOf(admission, d, destination).length > 0
-        : lists.live(d) &&
+        : lists.kept(d) &&
           stops.some(
             (stop) =>
               againstOf(admission, d, joinSteps(destination, elements(d, stop.path))).length > 0,

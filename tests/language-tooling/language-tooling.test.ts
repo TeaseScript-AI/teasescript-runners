@@ -234,6 +234,11 @@ test("help of a command covers its arguments as the parser reads them, and follo
     ["let x = { wait: 1| }", null, null],
     ["let x = { wait: 1 }\nsay x.wait|", "say", "text"],
     ["let t = timer(duration: 1 s, async: true) {\n    wait 1 s\n|}", null, null],
+    // Below a text without its closing quote, and behind a quote too many or a copied one in the arguments themselves.
+    ['say "Stand\nshowPopup("x", buttonText: "Cl|ose")', "showPopup", "buttonText"],
+    ['say "Stand\nsay ",| and then"', "say", "text"],
+    ['showPopup("x"", buttonText: "Cl|ose")', "showPopup", "buttonText"],
+    ["showPopup('It isn't, it is', buttonText: \"Cl|ose\")", "showPopup", "buttonText"],
   ] as const) {
     const offset = marked.indexOf("|");
     const document = createLanguageDocument("file:///main.tease", marked.replace("|", ""));
@@ -913,6 +918,9 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
   );
   assert.equal(activeSlot("askChoice as mistress "), "options");
   assert.equal(activeSlot('say ["Hello", "there"]'), "text");
+  // The parse ends the first text before its comma, also for a cursor before the quote that shows it.
+  assert.equal(activeSlot('let n = "cat"\nsay "${n.replace("a, ', '"b")}"'), "replacement");
+  assert.equal(activeSlot('let n = "cat"\nsay "${n.replace("a, "b', '")}"'), "replacement");
 });
 
 test("editor help reads only the statement the parser finds at the cursor", () => {

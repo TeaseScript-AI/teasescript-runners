@@ -94,7 +94,12 @@ import {
 } from "./semantic/transfers.js";
 import {
   assignmentQuestion,
+  builtinValueMessage,
+  fileNameHelp,
   functionQuestion,
+  functionValueMessage,
+  labelHelp,
+  newVariableHelp,
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
@@ -428,7 +433,8 @@ export class SemanticValidator {
     }
     for (let index = 0; index < this.#pendingHandlers.length; index += 1) {
       const handler = this.#pendingHandlers[index]!;
-      this.#context = { kind: "handler", origin: handler.origin, created: handler.created };
+      const { block, owner, origin, created } = handler;
+      this.#context = { kind: "handler", block, owner, origin, created };
       this.#handler = handler;
       this.#validateHandler(handler);
     }
@@ -924,7 +930,7 @@ export class SemanticValidator {
           }
           return;
         }
-        if (!validateTransferTarget(this, target, statement.kind)) return;
+        if (!validateTransferTarget(this, target, statement.kind, scope)) return;
         if (target.kind === "fileTarget") {
           if (statement.kind === "callFileStatement")
             this.fileCalls.set(statement, {
@@ -1102,7 +1108,7 @@ export class SemanticValidator {
         if (!this.#reportFileName(target.name, target.span))
           this.report(
             semanticCode.unknownAssignment,
-            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}`,
+            `Cannot assign to unknown variable '${target.name}'.${assignmentQuestion(target.name, scope)}${fileNameHelp(this, "variable", target.name)}${newVariableHelp(target.name, this.#protectedNames.has(target.name))}`,
             target.span,
           );
       } else if (binding.kind === "function") {
@@ -1274,7 +1280,7 @@ export class SemanticValidator {
           ) {
             this.report(
               semanticCode.functionValue,
-              `Builtin '${expression.name}' is not a first-class runtime value.`,
+              builtinValueMessage(this, expression.name, this.#inSessionDeclaration),
               expression.span,
             );
           } else if (
@@ -1286,7 +1292,12 @@ export class SemanticValidator {
               semanticCode.unknownVariable,
               `Unknown variable '${expression.name}'.${
                 renamed === undefined
-                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration)
+                  ? variableQuestion(expression.name, scope, this.#inSessionDeclaration) +
+                    (this.#inSessionDeclaration
+                      ? ""
+                      : labelHelp(this, expression.name) +
+                        (fileNameHelp(this, "variable", expression.name) ||
+                          fileNameHelp(this, "function", expression.name)))
                   : ` Use '${renamed}'.`
               }`,
               expression.span,
@@ -1295,7 +1306,7 @@ export class SemanticValidator {
         } else if (binding.kind === "function") {
           this.report(
             semanticCode.functionValue,
-            `Function '${expression.name}' is not a first-class runtime value.`,
+            functionValueMessage(expression.name, this.#inSessionDeclaration),
             expression.span,
           );
         }
@@ -1498,7 +1509,9 @@ export class SemanticValidator {
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
                   : this.#inSessionDeclaration
                     ? ""
-                    : functionQuestion(name, scope, this.#builtins);
+                    : functionQuestion(name, scope, this.#builtins) +
+                      labelHelp(this, name) +
+                      fileNameHelp(this, "function", name);
             this.report(
               semanticCode.unknownFunction,
               `Unknown function '${name}'.${hint}`,
