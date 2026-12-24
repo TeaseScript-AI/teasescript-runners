@@ -16,6 +16,7 @@ import {
   type Stores,
 } from "../helpers/player/debug-steps-page.js";
 import { until, withinHostTime } from "../helpers/player/worker-topology.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 
 // Debug's random control follows the plan and the Worker as well as the settings (DEBUGGER.md "Random draws", #4671).
 
@@ -135,4 +136,21 @@ test("Continue of a kept draw after another loaded plan ran on the same Worker: 
     [["adoptRandom", "resolveDraw", "continue"], false],
     "adopted before the kept draw goes on, and never released",
   );
+});
+
+test("a sleep while a draw waits is not lost: the moment is right once the session goes on (#8560)", async (context) => {
+  browser(context);
+  const forms = formsOf(
+    'let one = chance(50)\nwait 100 ms\nsay getAbsoluteDateTime().toISO(), instant\nlet finish = askChoice "End"\nexit',
+  );
+  const { player, debug } = await page(context, stores(), forms.debug, true, forms.release);
+  await until(() => debug.random.value?.available.value === true, "the plan's form", "host");
+  debug.random.value!.enabled.value = true;
+  await player.activate();
+  await until(() => player.randomDraw.value !== null, "the draw asks", "host");
+  holdClocks(context, performance.now.bind(performance)).sleep(8 * 3_600_000);
+  await player.resolveRandomDraw(player.randomDraw.value!.drawId, "natural");
+  await until(() => says(player).length > 0, "the moment said", "host");
+  // The harness starts its sessions at the epoch.
+  assert.match(says(player)[0]!, /^1970-01-01T08:0/u);
 });

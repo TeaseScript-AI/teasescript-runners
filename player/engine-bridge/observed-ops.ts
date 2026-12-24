@@ -1,10 +1,10 @@
 import type { OpArgs, SessionOp } from "./op-catalogue.js";
 
 /*
- * The session ops that carry the page's time observation in their own arguments (`observe`), which the host observes
- * first in the same op (`admitsObservation`, `observedForOperation`), one message where an `observeInput` came first
- * (#6970). The table is the set whose declared arguments admit `observe`, no more and no less: an op that admits it
- * without its row, or a row whose op does not, fails to compile. Presses and asked draws keep an `observeInput` first.
+ * The session ops that carry the page's time observation in their own arguments (`observe`), which the host makes first
+ * (`observedForOperation`): one message, not two (#6970). An op that admits `observe` without its row, or a row whose
+ * op does not, fails to compile. A permanent button's press, an asked draw and an answer after a sleep send an
+ * `observeInput` first instead.
  */
 
 /** A session op whose arguments admit the observation. */
