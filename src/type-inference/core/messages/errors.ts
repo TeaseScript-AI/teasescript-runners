@@ -870,13 +870,13 @@ export function errorSentence(
 ): string {
   switch (rule.rule) {
     case "store":
-      // (a message's text, in the words of the message's own check: one message for the one rule, V30 §37)
-      if (rule.messageText !== undefined)
+      // (a handle's property, in the words of the handle's own check: one message for the one rule)
+      if (rule.handleStore !== undefined)
         return assignedTypeMessage(
-          "messageHandle",
-          "text",
+          rule.handleStore.kind,
+          rule.handleStore.name,
           described(kinds),
-          rule.messageText.receiver,
+          rule.handleStore.receiver,
         );
       // ADR 0021 rule 1.1: a property that reached the place only through copies, at its first direct read or store
       if (rule.brought !== null)

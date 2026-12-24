@@ -195,8 +195,8 @@ export type DiagnosticRule =
       readonly root: StoreRoot | null;
       /** The steps from the root to the place: a property, or the collection an element or a dict value is in. */
       readonly steps: readonly StoreStep[];
-      /** A store into a message's `text` through `receiver` as written, worded as the message's own check words it (V30 §37). */
-      readonly messageText?: { readonly receiver: string };
+      /** A store into a handle's own property, worded as the handle's own check words it (V30 §22, §27, §37). */
+      readonly handleStore?: HandleStoreSubject;
     }
   /**
    * C10: a fallback (`otherwise`) or a default against the kinds of the value it stands in for, and the variable or
@@ -489,7 +489,14 @@ interface StaticWarning {
 
 type StaticWarningRule = Extract<
   StaticRule,
-  { readonly rule: "literal-cell" | "empty-range" | "unused-fallback" | "empty-prefill" }
+  {
+    readonly rule:
+      | "literal-cell"
+      | "empty-range"
+      | "unused-fallback"
+      | "empty-prefill"
+      | "checked-constant-write";
+  }
 >;
 export type StaticErrorRule = Exclude<StaticRule, StaticWarningRule>;
 
@@ -503,7 +510,8 @@ export type StaticRule =
   /**
    * An argument of a built-in, `takePhoto`, `askImage` or an ask each of whose kinds fails at its position
    * (`check-result/operand-errors.ts`, #3971), or an operation on known durations the runtime refuses
-   * (`check-result/known-durations.ts`, #4914): today's checker's code and sentence.
+   * (`check-result/known-durations.ts`, #4914): today's checker's code and sentence. Or a known value a handle's own
+   * property refuses (`check-result/handle-values.ts`), with its own check's.
    */
   | { readonly rule: "operand"; readonly code: CoreCode; readonly message: string }
   /**
@@ -518,6 +526,10 @@ export type StaticRule =
   | { readonly rule: "element-read"; readonly message: string }
   /** V30 §16 (#2590): a change of a value no variable holds, lost with it: its sentence. */
   | { readonly rule: "changed-copy"; readonly message: string }
+  /** V30 §12: a write into a constant's data (`constantWrites`). */
+  | { readonly rule: "constant-write"; readonly message: string }
+  /** V30 §12: a write through a constant that the run checks, as it may reach a speaker or a handle instead. */
+  | { readonly rule: "checked-constant-write"; readonly message: string }
   /** V30 §12 (#5758): a literal's cell whose value may be of another kind than its literal holds there (`literalCellMessage`). */
   | ({ readonly rule: "literal-cell" } & LiteralCellSubject)
   /** A `repeat` count whose known value is no whole number of at least 0 (`loop-rules.ts`). */
@@ -636,9 +648,17 @@ export interface StorageEarlier {
   readonly path: string | null;
 }
 
+/** The property a judged store into a handle sets: a handle kind it reaches, its name, and its receiver as written. */
+export interface HandleStoreSubject {
+  readonly kind: HandleKind;
+  readonly name: string;
+  readonly receiver: string;
+}
+
 /** The registry codes the core's diagnostics carry (D3: a rule's one code, with both severities where it warns). */
 export type CoreCode =
   | "TSC008"
+  | "TSV004"
   | "TSV007"
   | "TSV010"
   | "TSV011"

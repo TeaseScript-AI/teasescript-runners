@@ -102,8 +102,9 @@ snapshot for comparing two analyses of the same sources. Where each question is 
 
 - **The constraint backend (O4)**, the compiler's one backend since #5692: `CORE_BACKEND` (`core/backend.ts`) collects
   the whole project's constraints. It covers a stated slice of the language; a construct outside it is reported as
-  `TSC014` without a plan (tests that name the backend, through `compileSourceWithBackend` and
-  `compileProjectWithBackend`, test-only in `src/compiler.ts`, get the `CandidateOutsideSlice` it throws instead).
+  `TSC014` without a plan, or as a warning where the analysis can go on past it in code that cannot run (ADR 0021 rule
+  1.11; tests that name the backend, through `compileSourceWithBackend` and `compileProjectWithBackend`, test-only in
+  `src/compiler.ts`, get the `CandidateOutsideSlice` it throws instead of the error).
   Its route:
   - `CoreProgram` (`core/program.ts`) indexes one analysis's input: the places and constraints of the collector
     (`collector.ts`, which makes the constraint graph of `graph.ts` in one walk), the flow graph of

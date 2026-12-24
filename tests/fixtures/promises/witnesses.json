@@ -1,0 +1,921 @@
+[
+ {
+  "name": "a part below a dict's value",
+  "source": "let seed: integer = 7\nlet d = dict{\"a\": hostInit}\nd[\"a\"].n = seed\nd[\"a\"] = hostValue\nexit\n",
+  "globals": [
+   "hostInit",
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: part+whole",
+   "3 P ok | property store",
+   "4 P ok | store: part",
+   "2 C ok | whole @letStatement: cannot fail",
+   "2 C ok | part @letStatement: told at its place",
+   "4 C ok | part @assignmentStatement: told at its place",
+   "3 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "a property called index",
+  "source": "let seed: integer = 7\nlet copy = hostInit\ncopy.index = seed\ncopy = hostValue\nexit\n",
+  "globals": [
+   "hostInit",
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: part",
+   "3 P ok | property store",
+   "4 P ok | store: part",
+   "2 C ok | part @letStatement: told at its place",
+   "4 C ok | part @assignmentStatement: told at its place",
+   "3 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "a list in a property called element",
+  "source": "let seed: integer = 7\nlet copy = hostInit\ncopy.element[0] = seed\ncopy = hostValue\nexit\n",
+  "globals": [
+   "hostInit",
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: part",
+   "4 P ok | store: part",
+   "2 C ok | part @letStatement: told at its place",
+   "4 C ok | part @assignmentStatement: told at its place"
+  ]
+ },
+ {
+  "name": "two parts at one store",
+  "source": "let s: integer = 7\nlet t: string = \"x\"\nlet copy = hostInit\ncopy.one = s\ncopy.two = t\ncopy = hostValue\nexit\n",
+  "globals": [
+   "hostInit",
+   "hostValue"
+  ],
+  "finds": [
+   "3 P ok | store: part",
+   "3 P ok | store: part",
+   "4 P ok | property store",
+   "5 P ok | property store",
+   "6 P ok | store: part",
+   "6 P ok | store: part",
+   "3 C ok | part @letStatement: told at its place",
+   "3 C ok | part @letStatement: told at its place",
+   "6 C ok | part @assignmentStatement: told at its place",
+   "6 C ok | part @assignmentStatement: told at its place",
+   "4 C ok | property store: told",
+   "5 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "a part that another store makes optional",
+  "source": "let s: integer = 7\nlet copy = hostInit\ncopy.n = s\ncopy.n = null\ncopy = hostValue\nexit\n",
+  "globals": [
+   "hostInit",
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: part",
+   "3 P ok | property store",
+   "4 P ok | property store",
+   "5 P ok | store: part",
+   "2 C ok | part @letStatement: told at its place",
+   "5 C ok | part @assignmentStatement: told at its place",
+   "3 C ok | property store: told",
+   "4 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "a function's typed load into a dict's value",
+  "source": "function sample { return load(\"count\", default: {n: 2}) }\nlet d = dict{\"a\": {n: 1}}\nd[\"a\"] = sample()\nsay d[\"a\"].n\nexit\n",
+  "globals": [],
+  "finds": [
+   "1 C ok | a typed load's own reading"
+  ]
+ },
+ {
+  "name": "same text, different contracts",
+  "source": "let one: integer = left\nlet two: string = left\nexit\n",
+  "globals": [
+   "left"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "2 P ok | store: whole",
+   "1 C ok | whole @letStatement: told at its place",
+   "2 C ok | whole @letStatement: told at its place"
+  ]
+ },
+ {
+  "name": "a tested variable that a function's result types",
+  "source": "function f(n: integer) { return n + 1 }\nlet v = input\nif v is integer {\n  v = f(v)\n  say v\n}\nexit\n",
+  "globals": [
+   "input"
+  ],
+  "finds": [
+   "2 C UNTOLD | whole @letStatement, the value identifier"
+  ]
+ },
+ {
+  "name": "P ok | store: cell",
+  "source": "let pool: (number|string|null) dict = hostValue\nlet out = [7, pool[\"slot\"]]\nsave out as \"r\"\nout.add(hostFirst)\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFirst"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "1 P ok | store: whole",
+   "2 P ok | store: cell",
+   "4 P STRICTER | store: the check stops what the sentence takes (null, number, string)",
+   "1 C ok | whole @letStatement: told at its place",
+   "4 C ok | whole @callExpression: cannot fail",
+   "2 C ok | cell: told at its place",
+   "4 C UNTOLD | cell, the value identifier"
+  ]
+ },
+ {
+  "name": "P ok | store: cell+fallback+whole",
+  "source": "let h = []\nif hostValue == 7 { h.add(5) }\nlet ys = [\"t\", (h.get(0, default: hostValue) otherwise hostValue)]\nsay ys.length\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "3 P ok | store: cell+fallback+whole",
+   "3 P ok | store: cell+fallback+whole",
+   "3 P ok | a default's check",
+   "3 P ok | fallback: cell+fallback+whole",
+   "3 C ok | whole @letStatement: cannot fail",
+   "3 C ok | cell: cannot fail",
+   "3 C ok | fallback: told at its place",
+   "3 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | add comparison",
+  "source": "function put(v) {\nlet xs = []\nxs.add({key: hostValue})\nxs.add({key: v})\nxs.add({key: 1})\nsay xs.length, instant\n}\nput(null)\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFlag",
+   "hostOther"
+  ],
+  "finds": [
+   "3 P ok | store: add",
+   "5 P ok | add comparison",
+   "3 C ok | add: told at its place",
+   "3 C ok | add comparison: told",
+   "4 C ok | add comparison: told",
+   "5 C ok | add comparison: told"
+  ]
+ },
+ {
+  "name": "P ok | store: cell+whole",
+  "source": "let n = 1\nlet h = [n, hostValue]\nn = 2.5\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: cell+whole",
+   "2 P STRICTER | store: the check stops what the sentence takes (number)",
+   "2 C ok | whole @letStatement: cannot fail",
+   "2 C UNTOLD | cell, the value identifier",
+   "2 C ok | cell: cannot fail"
+  ]
+ },
+ {
+  "name": "P ok | store, past an operation: cell+fallback",
+  "source": "let r = [7, inlet][1] otherwise replacement\nsay \"${r}\"\nexit\n",
+  "globals": [
+   "inlet",
+   "replacement"
+  ],
+  "finds": [
+   "1 P ok | store, past an operation: cell+fallback",
+   "1 P ok | fallback: fallback",
+   "1 C ok | cell: told at its place",
+   "1 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | store, past an operation: cell",
+  "source": "repeat 0 {\nsay [hostValue, 2.5][1]\n}\nsay [hostValue, 2.5][0]\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFirst"
+  ],
+  "finds": [
+   "4 P ok | store, past an operation: cell",
+   "2 C ok | cell: code that never runs",
+   "4 C ok | cell: told at its place"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value binaryExpression",
+  "source": "let x = h otherwise 1\nx = h otherwise \"s\"\nsay \"${x}\", instant\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "1 C UNTOLD | whole @letStatement, the value binaryExpression",
+   "2 C UNTOLD | whole @assignmentStatement, the value binaryExpression"
+  ]
+ },
+ {
+  "name": "P ok | store: fallback+whole",
+  "source": "let s: string? = left\nlet r = s otherwise replacement\nsay \"${r}\"\nexit\n",
+  "globals": [
+   "gate",
+   "replacement",
+   "left"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "2 P ok | store: fallback+whole",
+   "2 P ok | fallback: fallback+whole",
+   "1 C ok | whole @letStatement: told at its place",
+   "2 C ok | whole @letStatement: cannot fail",
+   "2 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | store: expected+whole",
+  "source": "function f(n: integer) {\n  say n\n}\nf(fromJson(hostText, default: null))\nexit\n",
+  "globals": [
+   "hostObj",
+   "hostText",
+   "hostValue"
+  ],
+  "builtins": [
+   "pick"
+  ],
+  "finds": [
+   "4 P ok | store: expected+whole",
+   "4 C ok | whole @positionalArgument: cannot fail"
+  ]
+ },
+ {
+  "name": "P ok | store: code that never runs",
+  "source": "let n = 3\nif n is string {\n  let m: integer = hostValue\n  say \"${m}\", instant\n}\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "3 P ok | store: code that never runs",
+   "3 C ok | whole @letStatement: code that never runs"
+  ]
+ },
+ {
+  "name": "P ok | store: whole past a call",
+  "source": "function pass(v) { return v }\nlet xs = [1]\nxs.add(pass(gift))\nsay \"done\", instant\nexit\n",
+  "globals": [
+   "gift"
+  ],
+  "finds": [
+   "3 P ok | store: whole past a call",
+   "3 C ok | whole @callExpression: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | member: code that never runs",
+  "source": "let p = {a: \"seed\"}\np = replacement\nif p.a is integer {\nlet n = [p.a]\nsay n[0]\n}\nsay \"after\"\nexit\n",
+  "globals": [
+   "replacement",
+   "flag",
+   "late"
+  ],
+  "finds": [
+   "2 P ok | store: whole",
+   "4 P ok | member: code that never runs",
+   "2 C ok | whole @assignmentStatement: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | store: chosen",
+  "source": "function f(x, y) {\n  wait 2 ms\n  x = y\n  say x, instant\n}\nf(1, hostValue)\nf(\"none\", hostValue)\nexit\n",
+  "globals": [
+   "hostValue",
+   "previous"
+  ],
+  "finds": [
+   "3 P ok | store: chosen",
+   "3 C ok | chosen check: told"
+  ]
+ },
+ {
+  "name": "P STRICTER | store: the check stops what the sentence takes (null, number)",
+  "source": "let pool: (number|string|null) dict = hostValue\nlet out = [7]\nout.add(pool[\"slot\"])\nsave out as \"r\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "1 P ok | store: whole",
+   "3 P STRICTER | store: the check stops what the sentence takes (null, number)",
+   "1 C ok | whole @letStatement: told at its place",
+   "3 C ok | whole @callExpression: cannot fail",
+   "3 C UNTOLD | cell, the value indexExpression"
+  ]
+ },
+ {
+  "name": "P ok | store, past an operation: cell+whole",
+  "source": "wait 1 ms\nlet rate = 1\nlet j = [incoming,rate][0]\nlet v = load \"points\", default: j\nsay v, instant\nrate = 0.5\nexit\n",
+  "globals": [
+   "incoming",
+   "other"
+  ],
+  "finds": [
+   "3 P ok | store, past an operation: cell+whole",
+   "3 P ok | store, past an operation: cell+whole",
+   "3 C ok | whole @letStatement: cannot fail",
+   "4 C UNTOLD | whole @letStatement, the value loadExpression",
+   "3 C ok | cell: cannot fail",
+   "3 C ok | cell: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | whole @globalStatement: told at its place",
+  "source": "global h: integer = hostValue\nglobal a: integer = load(\"k\", default: hostValue)\nglobal g: integer = 0, default: hostValue\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "2 P ok | a default's check",
+   "3 P ok | store: whole",
+   "2 C ok | a typed load's own reading",
+   "1 C ok | whole @globalStatement: told at its place",
+   "3 C ok | whole @globalStatement: told at its place",
+   "2 C ok | whole @globalStatement: cannot fail"
+  ]
+ },
+ {
+  "name": "P ok | store: add+cell",
+  "source": "function put(v) {\nlet xs = []\nxs.addAll([{key: hostValue}, {key: 1}])\nxs.add({other: v})\nsay xs.length, instant\n}\nput(4)\nput(\"four\")\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFlag",
+   "hostOther"
+  ],
+  "finds": [
+   "3 P ok | add comparison",
+   "3 P ok | store: add+cell",
+   "3 C ok | cell: told at its place",
+   "3 C ok | add: cannot fail",
+   "3 C ok | add comparison: told",
+   "4 C ok | add comparison: told"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @callExpression, the value objectLiteral",
+  "source": "function keep(v) {\n  let w = v\n  return w\n}\nlet xs = []\nxs.add({n: keep(1)})\nxs.add({n: keep(null)})\nlet n: integer = xs[1].n\nsay \"${n}\", instant\nexit\n",
+  "finds": [
+   "6 C ok | whole @callExpression: cannot fail",
+   "7 C UNTOLD | whole @callExpression, the value objectLiteral",
+   "8 C UNTOLD | whole @letStatement, the value propertyAccessExpression"
+  ]
+ },
+ {
+  "name": "C ok | cell: told at an earlier cell of the value",
+  "source": "let a = [1, h, h]\nsay a[1]\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "1 P ok | store: cell",
+   "1 C ok | cell: told at its place",
+   "1 C ok | cell: told at an earlier cell of the value"
+  ]
+ },
+ {
+  "name": "C UNTOLD | cell, the value propertyAccessExpression",
+  "source": "say [1.5, hostObj.n][1] + 1\nexit\n",
+  "globals": [
+   "hostObj"
+  ],
+  "finds": [
+   "1 C UNTOLD | cell, the value propertyAccessExpression"
+  ]
+ },
+ {
+  "name": "C ok | whole @assignmentStatement compound: told at its place",
+  "source": "let xs = [1]\nxs += hostValue\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: whole",
+   "2 C ok | whole @assignmentStatement compound: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | whole @assignmentStatement: code that never runs",
+  "source": "let n = 1\nsay n\nexit\nn = pick()\nexit\n",
+  "globals": [
+   "hostObj",
+   "hostText",
+   "hostValue"
+  ],
+  "builtins": [
+   "pick"
+  ],
+  "finds": [
+   "4 C ok | whole @assignmentStatement: code that never runs"
+  ]
+ },
+ {
+  "name": "P ok | store, past an operation: whole",
+  "source": "let out = [[1, hostValue]][0]\nsay \"AFTER\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store, past an operation: whole",
+   "1 C ok | whole @letStatement: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | whole @assignmentStatement: cannot fail",
+  "source": "let n = 1\nn = load(\"q\", default: 1)\nsay n\nexit\n",
+  "globals": [
+   "hostObj",
+   "hostText",
+   "hostValue"
+  ],
+  "builtins": [
+   "pick"
+  ],
+  "finds": [
+   "2 C ok | a typed load's own reading",
+   "2 C ok | whole @assignmentStatement: cannot fail"
+  ]
+ },
+ {
+  "name": "C ok | whole @assignmentStatement compound: cannot fail",
+  "source": "let n = 1\nn += load(\"q\", default: 1)\nsay n\nexit\n",
+  "globals": [
+   "hostObj",
+   "hostText",
+   "hostValue"
+  ],
+  "builtins": [
+   "pick"
+  ],
+  "finds": [
+   "2 C ok | a typed load's own reading",
+   "2 C ok | whole @assignmentStatement compound: cannot fail"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value interactionExpression",
+  "source": "let r = askChoice hostValue, \"B\"\nsay \"got\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 C UNTOLD | whole @letStatement, the value interactionExpression"
+  ]
+ },
+ {
+  "name": "C ok | fallback: never taken",
+  "source": "let o = {n: 1} otherwise hostValue\nsay o.n + 1\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 C ok | fallback: never taken"
+  ]
+ },
+ {
+  "name": "C ok | whole @positionalArgument: told at its place",
+  "source": "function f(n: integer) {\n  say n\n}\nf(hostObj.n)\nexit\n",
+  "globals": [
+   "hostObj",
+   "hostText",
+   "hostValue"
+  ],
+  "builtins": [
+   "pick"
+  ],
+  "finds": [
+   "4 P ok | store: whole",
+   "4 C ok | whole @positionalArgument: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | get index: told",
+  "source": "let out = hostValue.get(0, default: 1)\nsay \"AFTER\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "1 C ok | whole @letStatement: told at its place",
+   "1 C ok | get index: told"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value indexExpression",
+  "source": "let y = [1].union([1, hostValue])[0]\nsay y, instant\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFirst"
+  ],
+  "finds": [
+   "1 C UNTOLD | whole @letStatement, the value indexExpression",
+   "1 C UNTOLD | cell, the value identifier"
+  ]
+ },
+ {
+  "name": "C ok | whole @functionParameter: told at its place",
+  "source": "function f(xs: integer[] = hostValue) {\n  say xs\n}\nf()\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "1 P ok | store: whole",
+   "1 C ok | whole @functionParameter: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | whole @returnStatement: cannot fail",
+  "source": "function f(p): integer {\n  p = 5\n  return p\n}\nsay f(3)\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "3 C ok | whole @returnStatement: cannot fail"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value callExpression get",
+  "source": "let y = [1, hostValue].get(0, default: 1)\nsay y, instant\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFirst"
+  ],
+  "finds": [
+   "1 C UNTOLD | whole @letStatement, the value callExpression get",
+   "1 C UNTOLD | cell, the value identifier"
+  ]
+ },
+ {
+  "name": "C ok | fallback: code that never runs",
+  "source": "let r: string = [\"abc\"].get(0, default: hostValue).trim()\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostOther"
+  ],
+  "finds": [
+   "1 C ok | fallback: code that never runs"
+  ]
+ },
+ {
+  "name": "C ok | part @letStatement: cannot fail",
+  "source": "let x: object = raw\nlet o = x\no.a = 1\no.a = null\no.b = \"s\"\nexit\n",
+  "globals": [
+   "raw"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "2 P ok | store: part+whole",
+   "3 P ok | property store",
+   "4 P ok | property store",
+   "5 P ok | property store",
+   "1 C ok | whole @letStatement: told at its place",
+   "2 C ok | whole @letStatement: cannot fail",
+   "2 C ok | part @letStatement: cannot fail",
+   "2 C ok | part @letStatement: cannot fail",
+   "3 C ok | property store: told",
+   "4 C ok | property store: told",
+   "5 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "P ok | store, past an operation: cell+expected+whole",
+  "source": "let out = fromJson(\"broken\", default: [1, hostValue][1])\nsay \"AFTER\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "1 P ok | store, past an operation: cell+expected+whole",
+   "1 C ok | whole @letStatement: cannot fail",
+   "1 C ok | cell: told at its place"
+  ]
+ },
+ {
+  "name": "C UNTOLD | cell, of a parameter, the value identifier",
+  "source": "function put(x) {\n  if [x, 7].contains(7) { say \"yes\", instant }\n}\nput(h)\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "2 C UNTOLD | cell, of a parameter, the value identifier"
+  ]
+ },
+ {
+  "name": "C ok | whole @returnStatement: told at its place",
+  "source": "function f: integer | string {\n  return hostValue\n}\nsay \"${toInteger(f())}\"\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: whole",
+   "2 C ok | whole @returnStatement: told at its place"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @assignmentStatement compound, the value identifier",
+  "source": "let xs: integer[] = [1]\nif hostValue is integer[] { xs += hostValue }\nsay xs\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "2 C UNTOLD | whole @assignmentStatement compound, the value identifier"
+  ]
+ },
+ {
+  "name": "C ok | whole @namedArgument: cannot fail",
+  "source": "function f(x: number) {\n  say \"${x}\", instant\n}\nf(x: fromJson(t, default: 0))\nexit\n",
+  "globals": [
+   "t"
+  ],
+  "finds": [
+   "4 C ok | whole @namedArgument: cannot fail"
+  ]
+ },
+ {
+  "name": "C ok | whole @functionParameter: cannot fail",
+  "source": "function f(x: number = fromJson(t, default: 0)) {\n  say \"${x}\", instant\n}\nf()\nexit\n",
+  "globals": [
+   "t"
+  ],
+  "finds": [
+   "1 C ok | whole @functionParameter: cannot fail"
+  ]
+ },
+ {
+  "name": "P ok | fallback, past an operation: fallback",
+  "source": "let xs: integer dict[]? = left\nsay toJson(xs otherwise [dict{}, replacement])\nexit\n",
+  "globals": [
+   "gate",
+   "replacement",
+   "left"
+  ],
+  "finds": [
+   "1 P ok | store: whole",
+   "1 P ok | store: whole",
+   "1 P ok | store: whole",
+   "2 P ok | fallback, past an operation: fallback",
+   "2 P ok | fallback, past an operation: fallback",
+   "1 C ok | whole @letStatement: told at its place",
+   "2 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @assignmentStatement, the value callExpression union",
+  "source": "let x: number[] = []\nx = x.union([fromJson(t, default: 0)])\nsay \"${x[0]}\", instant\nexit\n",
+  "globals": [
+   "t"
+  ],
+  "finds": [
+   "2 C UNTOLD | whole @assignmentStatement, the value callExpression union"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, of a parameter, the value loadExpression",
+  "source": "function g(d) {\n  let v = load(\"k\", default: d)\n  say \"${v}\", instant\n}\ng(1)\ng(\"a\")\nexit\n",
+  "finds": [
+   "2 C UNTOLD | whole @letStatement, of a parameter, the value loadExpression"
+  ]
+ },
+ {
+  "name": "P ok | fallback, past an operation: fallback+whole",
+  "source": "let w: integer[]? = null\nlet n = ((w otherwise [hostOther]) otherwise [29])[0]\nsay n\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostOther",
+   "hostIndex"
+  ],
+  "finds": [
+   "2 P ok | store: whole",
+   "2 P ok | fallback, past an operation: fallback+whole",
+   "2 C ok | whole @letStatement: told at its place",
+   "2 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | a save: its keys' types",
+  "source": "function keep(p) {\n  save p < 1 as \"k\"\n}\nlet old = load \"k\", default: 0\nkeep(2)\nkeep(3)\nsay \"ok\"\nexit\n",
+  "finds": [
+   "2 P ok | a save: its keys' types",
+   "4 C ok | a typed load's own reading",
+   "4 C ok | whole @letStatement: cannot fail"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @assignmentStatement, the value identifier",
+  "source": "let a = w\nlet b = u\nif a.p0 is string {\nif flag { b = a } else { b = x }\nlet c = b.p0\nc = v\nsay c\n}\nexit\n",
+  "globals": [
+   "flag",
+   "u",
+   "v",
+   "w",
+   "x"
+  ],
+  "finds": [
+   "2 P ok | store: part",
+   "4 P ok | store: part",
+   "6 C UNTOLD | whole @assignmentStatement, the value identifier",
+   "2 C ok | part @letStatement: told at its place",
+   "4 C ok | part @assignmentStatement: told at its place"
+  ]
+ },
+ {
+  "name": "P ok | fallback: fallback past a call+whole past a call",
+  "source": "function copy(x) { return x }\nlet n: integer? = null\nlet r = n otherwise copy(replacement)\nsay \"${r}\"\nexit\n",
+  "globals": [
+   "gate",
+   "replacement",
+   "left"
+  ],
+  "finds": [
+   "3 P ok | store: fallback+whole",
+   "3 P ok | fallback: fallback past a call+whole past a call",
+   "3 C ok | whole @letStatement: cannot fail",
+   "3 C ok | fallback: told at its place"
+  ]
+ },
+ {
+  "name": "C ok | cell: told at a call",
+  "source": "function show(x) {\n  if [x, 7] == [3, 7] { say \"same\", instant }\n}\nshow(3)\nshow(h)\nsay \"REACHED\", instant\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "2 C ok | cell: told at a call"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @callExpression, the value callExpression difference",
+  "source": "let seed: integer[] = [1]\nlet xs = []\nxs.addAll(seed.difference([9]))\nxs.add(hostValue)\nsay xs[1], instant\nexit\n",
+  "globals": [
+   "hostValue",
+   "hostFlag",
+   "hostOther"
+  ],
+  "finds": [
+   "4 P ok | store: whole",
+   "4 C ok | whole @callExpression: told at its place",
+   "3 C UNTOLD | whole @callExpression, the value callExpression difference"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value listLiteral",
+  "source": "let ys = [1]\nlet a = [gift]\nif flag {\n    a.add(ys.removeLast())\n}\nlet n: integer = a[0]\nsay \"${n}\", instant\nexit\n",
+  "globals": [
+   "flag",
+   "gift"
+  ],
+  "finds": [
+   "6 P ok | store: whole",
+   "6 C ok | whole @letStatement: told at its place",
+   "2 C UNTOLD | whole @letStatement, the value listLiteral",
+   "4 C ok | whole @callExpression: cannot fail"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @assignmentStatement, the value listLiteral",
+  "source": "function many(q) {\n  let r = [q]\n  return r\n}\nlet x = many(1)\nlet y = many(\"a\")\nx = [h]\nsay \"REACHED\", instant\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "7 C UNTOLD | whole @assignmentStatement, the value listLiteral"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value objectLiteral",
+  "source": "let ys = [1]\nlet a = { v: gift }\nif flag {\n    a.v = ys.removeLast()\n}\nlet n: integer = a.v\nsay \"${n}\", instant\nexit\n",
+  "globals": [
+   "flag",
+   "gift"
+  ],
+  "finds": [
+   "6 P ok | store: whole",
+   "6 C ok | whole @letStatement: told at its place",
+   "2 C UNTOLD | whole @letStatement, the value objectLiteral"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @callExpression, the value callExpression of the script (returns identifier)",
+  "source": "function keep(x) {\n  let y = x\n  return y\n}\nlet xs = [1]\nxs.add(keep(1))\nxs.add(keep(\"a\"))\nsay \"${xs[2]}\", instant\nexit\n",
+  "finds": [
+   "6 C ok | whole @callExpression: cannot fail",
+   "7 C UNTOLD | whole @callExpression, the value callExpression of the script (returns identifier)"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @callExpression, the value indexExpression",
+  "source": "let ys = [null, 1]\nlet a = [1]\nif flag {\n    a.add(ys.difference([1])[0])\n}\nlet n: integer = a.last\nsay \"${n}\", instant\nexit\n",
+  "finds": [
+   "6 P ok | store: whole",
+   "6 C ok | whole @letStatement: told at its place",
+   "4 C UNTOLD | whole @callExpression, the value indexExpression"
+  ]
+ },
+ {
+  "name": "C ok | fallback: cannot fail",
+  "source": "let d: number = load(\"b\", default: 1)\nlet xs: integer[] = [1]\nlet n: integer = xs.get(9, default: d)\nsay \"${n}\", instant\nexit\n",
+  "finds": [
+   "3 P ok | store: fallback+whole",
+   "3 P ok | a default's check",
+   "1 C ok | a typed load's own reading",
+   "3 C ok | whole @letStatement: told at its place",
+   "1 C ok | whole @letStatement: cannot fail",
+   "3 C ok | fallback: cannot fail"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, of a parameter, the value identifier",
+  "source": "function g(q, go) {\n  say \"in\"\n  let x: integer = q\n  say x\n  if go {\n    g(q, false)\n  }\n}\ng(3, true)\nexit\ng(hostValue, true)\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "3 C UNTOLD | whole @letStatement, of a parameter, the value identifier"
+  ]
+ },
+ {
+  "name": "C UNTOLD | part @letStatement, the value identifier",
+  "source": "let seed: object = {flag: true}\nlet p = hostValue\nif p.flag is string { say \"x\" }\nlet copy: boolean = p.flag\np.flag = true\np = seed\nexit\n",
+  "globals": [
+   "hostValue"
+  ],
+  "finds": [
+   "2 P ok | store: part+whole",
+   "5 P ok | property store",
+   "2 C ok | whole @letStatement: told at its place",
+   "2 C UNTOLD | part @letStatement, the value identifier",
+   "5 C ok | property store: told"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @assignmentStatement, of a parameter, the value identifier",
+  "source": "let x: integer = 1\nfunction put(v) {\n  timer async hidden 1 ms {\n    x = v\n    say \"REACHED\", instant\n  }\n  wait 5 ms\n}\nput(\"a\")\nsay \"after\", instant\nexit\n",
+  "finds": [
+   "4 C UNTOLD | whole @assignmentStatement, of a parameter, the value identifier"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @callExpression, the value identifier",
+  "source": "function collect(rows) {\n  let xs = []\n  for row in rows { xs.add(row) }\n  say toJson(xs), instant\n}\ncollect([[1]])\ncollect([[\"a\"]])\ncollect([[1],[2.5]])\nexit",
+  "globals": [
+   "hostValue",
+   "hostFlag",
+   "hostOther"
+  ],
+  "finds": [
+   "3 C UNTOLD | whole @callExpression, the value identifier"
+  ]
+ },
+ {
+  "name": "C ok | whole @callExpression: code that never runs",
+  "source": "let n = 1\nlet o = {v: 0}\nlet xs = [1]\nlet d: integer dict = dict {\"k\": 1}\nfunction use(x: integer) {\n  say x, instant\n}\nif false {\n  xs.add(\"a\")\n}\nsay \"REACHED\", instant\nexit\n",
+  "globals": [
+   "h"
+  ],
+  "finds": [
+   "9 C ok | whole @callExpression: code that never runs"
+  ]
+ },
+ {
+  "name": "C UNTOLD | whole @letStatement, the value callExpression of the script (returns identifier)",
+  "source": "function one(n) {\n  return n\n  two(n)\n}\nfunction two(n) {\n  one(n)\n  return n\n}\nlet a: integer = one(1)\nlet b: string = one(\"a\")\nlet c: integer = two(1)\nsay \"${a}${b}${c}\", instant\nexit\n",
+  "finds": [
+   "9 P ok | store: whole",
+   "10 P ok | store: whole",
+   "9 C ok | whole @letStatement: told at its place",
+   "10 C ok | whole @letStatement: told at its place",
+   "11 C UNTOLD | whole @letStatement, the value callExpression of the script (returns identifier)"
+  ]
+ },
+ {
+  "name": "a write through a constant, by a store and by a method",
+  "source": "function change(x) {\n  const own = x\n  own.remaining = 1 s\n  const other = x\n  other.remove(\"a\")\n}\nlet t = timer async hidden 30 s\nchange(t)\nchange(dict{a: 1})\nexit\n",
+  "finds": [
+   "3 P ok | constant write",
+   "5 P ok | constant write",
+   "3 C ok | constant write: told",
+   "5 C ok | constant write: told"
+  ]
+ },
+ {
+  "name": "a batch of a parameter that every call gives null",
+  "source": "function put(v) {\nlet xs = []\nxs.addAll([v, v])\nsay xs.length, instant\n}\nput(null)\nput(null)\nexit\n",
+  "finds": [
+   "3 C ok | add comparison: told"
+  ]
+ }
+]

@@ -15,6 +15,7 @@ import type {
   Statement,
 } from "../ast.js";
 import type { Diagnostic } from "../diagnostics.js";
+import type { ConstantWrite } from "../constant-rules.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
@@ -165,6 +166,11 @@ export interface CoreRuntimeChecks {
   readonly cellChecks?: ReadonlyMap<Expression, TypeCheckPlan>;
   /** The property stores into an object that may lack the property (C5c): the store requires it. */
   readonly requireExisting: ReadonlySet<AssignmentStatement>;
+  /**
+   * The writes through a constant that may reach its ordinary data or a speaker or a handle (V30 §12): the run stops
+   * one that reaches data.
+   */
+  readonly constantWrites?: ReadonlyMap<AssignmentStatement | CallExpression, ConstantWrite>;
   /** The list `get` calls whose index may be no whole number (C2): the call rejects it. */
   readonly indexChecks: ReadonlySet<CallExpression>;
   /** The check of the fallback of an `otherwise`, or of a call's `default:`, where it is selected (C10). */

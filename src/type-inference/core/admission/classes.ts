@@ -1,4 +1,3 @@
-import { unwrap } from "../../../expression-children.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import type { Contract } from "../contract.js";
 import {
@@ -14,6 +13,7 @@ import type { CorePass } from "../answers.js";
 import { joinSteps, keepText, keptParts, keptSplit, keptText, pathText } from "../budget.js";
 import { keptKey, prefixesOf, recordKey, type Definition, type Key } from "../definitions.js";
 import type { FlowNode } from "../flow-graph.js";
+import { literalCount } from "../flow-graph/literals.js";
 import type { ResolvedStep } from "../projection-steps.js";
 import { sharing } from "../sharing.js";
 import type { Alias, ChainEnd } from "./model.js";
@@ -305,12 +305,10 @@ export function tested(guards: CorePass["guards"], key: Key): boolean {
   return guards.branchCallables(key) !== undefined || guards.operandCallables(key) !== undefined;
 }
 
-/** The integer literal an index projection's expression selects by (`root.items[0]`), else `null`. */
-function literalIndex(node: FlowNode | null): string | null {
+/** The number an index projection's literals select by, however they write it (`items[0]`, `items[00]`), else `null`. */
+function literalIndex(node: FlowNode | null): number | null {
   const expression = node?.expression;
-  if (expression?.kind !== "indexExpression") return null;
-  const index = unwrap(expression.index);
-  return index.kind === "numberLiteral" && index.numericType === "integer" ? index.raw : null;
+  return expression?.kind === "indexExpression" ? literalCount(expression.index) : null;
 }
 
 /**

@@ -4,7 +4,8 @@ import type { Label } from "../contract/labels.js";
 import type { KeyId, PathRef, PathSteps, Rest } from "../contract/key-ids.js";
 import type { Definition, Key } from "../definitions.js";
 import type { FlowNode } from "../flow-graph.js";
-import type { ItemTag } from "../items.js";
+import type { Item, ItemTag } from "../items.js";
+import type { HandleStoreSubject } from "../result.js";
 import type { LandingTape } from "./landings/inheritance.js";
 import type { AnalysisInput } from "../region/input.js";
 import type { Touch, TouchRef } from "../touch.js";
@@ -558,8 +559,10 @@ export interface Decision {
   readonly path: readonly string[] | null;
   /** Its path's label, as a recipe: its text made only where a diagnostic or a check shows it (`labelText`). */
   readonly label: Label;
-  /** A store into a message's `text` judged as a written `string` place's (`textStoreDecisions`): its receiver as written. */
-  readonly messageText?: { readonly receiver: string };
+  /** A store into a handle's property judged as a written place's (`handleStoreDecisions`). */
+  readonly handleStore?: HandleStoreSubject;
+  /** What such a store with `+=` or `-=` is judged by, not its value's kinds: `JudgedStore.value`. */
+  readonly judges?: readonly Item[];
   readonly tags: readonly ItemTag[];
   /** By a written type, at the place or of a copied binding: no number of an integer fits there. */
   readonly written: boolean;

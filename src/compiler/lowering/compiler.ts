@@ -79,6 +79,7 @@ import {
   normalizeUnaryExpression,
   compileExpression,
   withPartChecks,
+  withConstantWrite,
   withTypeCheck,
   withPlaceType,
   withFallbackCheck,
@@ -586,6 +587,7 @@ export class InstructionCompiler {
           ...(this.coreChecks.requireExisting.has(statement)
             ? { requireExisting: true as const }
             : {}),
+          ...withConstantWrite(this.coreChecks.constantWrites?.get(statement)),
           ...withPartChecks(this.coreChecks.partChecks.get(statement)),
           span: planSpan(statement.span),
         });
@@ -1307,8 +1309,10 @@ export class InstructionCompiler {
         laterEmitsInstructions[index] ||
         (materializeInstructionEmitting && emitsInstructions[index])
       ) {
-        item =
-          item.plan.kind === "temporary" ? item : this.materializeExpression(item, expression.span);
+        // An operand's `cellCheck` runs where the operand is read, so a temporary that carries one is read here, before
+        // a later operand runs (V30 §5).
+        if (item.plan.kind !== "temporary" || item.plan.cellCheck !== undefined)
+          item = this.materializeExpression(item, expression.span);
       }
       lowered.push(item);
     }

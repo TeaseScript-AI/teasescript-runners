@@ -170,7 +170,9 @@ function fallbackFitsAt(
           );
   const strict = written || part !== undefined;
   const direct = domain === null ? read : domain.kinds.map((tag) => makeItem(tag));
-  const landing = contract.landsIn(c.result, rest);
+  const lands = contract.landing(c.result, rest);
+  // (after a guarded left an added value keeps the written source's requirement, r4-560, #7438)
+  const landing = lands === null || (guarded && lands.added) ? null : lands.term;
   // (the declaration the value lands in directly, where a written type is)
   const root =
     landing === null || rest.length > 0
@@ -285,8 +287,10 @@ function fallbackFitsAt(
   }
   if (union !== null && union.has("unknown")) return null;
   const element = offendingElement(walk, value, node, rest, fitsKind);
-  if (element !== null) error(walk, "written-target", element.site, rule, element.kinds);
-  else if (
+  if (element !== null) {
+    if (!walk.wrongCells.has(element.cell))
+      error(walk, "written-target", element.site, rule, element.kinds);
+  } else if (
     direct.filter(concrete).every((item) => item.cert === "def") &&
     off.every((item) => item.cert === "def") &&
     !fallback.some((item) => concrete(item) && fitsKind(item.tag))
@@ -314,7 +318,11 @@ function offendingElement(
   node: FlowNode,
   rest: readonly string[],
   fitsKind: (tag: ItemTag) => boolean,
-): { readonly site: SourceSite; readonly kinds: readonly ItemTag[] } | null {
+): {
+  readonly cell: PlaceId;
+  readonly site: SourceSite;
+  readonly kinds: readonly ItemTag[];
+} | null {
   const { program } = walk.pass;
   const pending: [PlaceId, FlowNode, number][] = rest.length === 0 ? [] : [[value, node, 0]];
   while (pending.length > 0) {
@@ -335,7 +343,9 @@ function offendingElement(
         !items.some((item) => fitsKind(item.tag))
       ) {
         const site = program.place(child.value!).site;
-        return site === null ? null : { site, kinds: items.map((item) => item.tag) };
+        return site === null
+          ? null
+          : { cell: child.value!, site, kinds: items.map((item) => item.tag) };
       }
     }
   }

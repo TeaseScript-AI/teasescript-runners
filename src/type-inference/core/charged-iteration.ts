@@ -140,17 +140,6 @@ export function sorted<T>(
   return items.sort(compare);
 }
 
-/** A positional view, including PathSteps: each element taken charged. */
-export function* indexed<T>(
-  work: WorkLedger,
-  counter: WorkCounter,
-  items: { readonly length: number; at(index: number): T | undefined },
-): Generator<T> {
-  for (let i = 0; i < items.length; i += 1) {
-    work.charge(counter);
-    yield items.at(i)!;
-  }
-}
 /** Each source and every element copied charged before use. */
 export function concatenated<T>(
   work: WorkLedger,

@@ -365,8 +365,6 @@ function excluded(cell: Cell): string | null {
     ((origin.narrowed && presence.receiver === origin.value) || presence.nullable === "guarded")
   )
     return "#3990: a test's narrowing lost inside a lazy default";
-  if (cell.use === "a calculation" && FIXED[cell.method] === "datetime")
-    return "#3750: a calendar step added to a date and time warns";
   if (cell.use === "a typed default" && presence.nullable === "unguarded")
     return "#4087: a typed default reading a T? set to null on a way warns";
   return null;

@@ -1,38 +1,44 @@
-// The decisions of the stores into a message's `text` that `judgedTextStore` judges as a written `string` place's
-// (docs/specifications/type-inference-accepted-record/admission.md#r4-524).
+// The decisions of the stores into a handle's own property that `judgedHandleStore` judges as a written place's
+// (docs/specifications/type-inference-accepted-record/admission.md#r4-524 and #r4-549).
 
 import type { DecidedAt, Decision } from "../../admission.js";
-import { judgedTextStore } from "../../admission/message-text.js";
+import { handleStoreOf, judgeHandleStore } from "../../admission/message-text.js";
 import type { Consumers } from "../../consumers.js";
 import { labelBelow } from "../../contract/labels.js";
+import { assignableName } from "../../slice-syntax/handle-positions.js";
 import { ownLabel } from "../names.js";
 
 /**
- * Each store into a message's `text` that is judged as a written `string` place's, with its decision: a place that
- * cannot be null and has no deciding store, each store by itself, since admission decides no member of a handle. A
- * statement makes one whole definition whose path ends in `text`, its own store. Each is recorded in `walk.textStores`
- * by its node with its receiver as written, which its sentences and the store contracts name (`Contracts.stored`).
+ * Each store into a handle's own property that is judged as a written place's, with its decision: a place that cannot
+ * be null and has no deciding store, each store by itself, since admission decides no member of a handle. Each is
+ * recorded in `walk.handleStores`: the store contracts make a message's check (`Contracts.stored`), and any other handle
+ * checks its own when the script runs (`Contracts.handlePropertyStore`).
  */
-export function* textStoreDecisions(walk: Consumers): Generator<readonly [DecidedAt, Decision]> {
+export function* handleStoreDecisions(walk: Consumers): Generator<readonly [DecidedAt, Decision]> {
   const { program, definitions } = walk.pass;
   for (const d of definitions.storeDefs) {
-    if (d.kind !== "whole" || d.path.at(-1) !== "text") continue;
+    const name = d.path.at(-1);
+    if (d.kind !== "whole" || name === undefined || !assignableName(name)) continue;
     program.work.charge("indexSteps");
-    const statement = judgedTextStore(walk.admission, d, (node) => {
+    const store = handleStoreOf(walk.admission, d, (node) => {
       walk.reading = node;
     });
-    if (statement === null) continue;
-    const object = statement.target.object;
+    if (store === null) continue;
+    walk.handleKinds.set(d.node, store.kind);
+    const judged = judgeHandleStore(walk.admission, d, store);
+    if (judged === null) continue;
+    const object = judged.statement.target.object;
     const at = { file: d.node.file, start: object.span.start.offset, end: object.span.end.offset };
     const receiver = program.textAt(at);
-    walk.textStores.set(d.node, receiver);
+    const handleStore = { kind: judged.kind, name, receiver };
+    walk.handleStores.set(d.node, handleStore);
     yield [
       { root: d.place, path: d.path },
       {
         root: d.place,
         path: d.path,
-        label: labelBelow(ownLabel(walk, at), "text"),
-        tags: ["string"],
+        label: labelBelow(ownLabel(walk, at), name),
+        tags: [judged.type],
         written: true,
         checksExternal: true,
         own: true,
@@ -40,7 +46,8 @@ export function* textStoreDecisions(walk: Consumers): Generator<readonly [Decide
         decider: null,
         candidates: [{ d, at: [] }],
         published: false,
-        messageText: { receiver },
+        handleStore,
+        ...(judged.value === undefined ? {} : { judges: judged.value }),
       },
     ];
   }

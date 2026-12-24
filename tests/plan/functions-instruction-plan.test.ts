@@ -73,7 +73,7 @@ test("embeds synchronous call arguments without preparation instructions", () =>
 });
 
 test("evaluates composite and nested user-call arguments in source order", async () => {
-  // The compiler cannot check here yet the types `mark`'s list receives, nor the reads of its elements.
+  // The compiler cannot check here yet the reads of the elements of `mark`'s list.
   const row = sayingWarned(
     [
       "let order = []",
@@ -84,7 +84,7 @@ test("evaluates composite and nested user-call arguments in source order", async
       'say "${order[0]}${order[1]}${order[2]}"',
       "exit",
     ].join("\n"),
-    ["TSV078", "TSV078", "TSV078", "TSV078"],
+    ["TSV078", "TSV078", "TSV078"],
     "3-5",
     "3-8",
     "234",

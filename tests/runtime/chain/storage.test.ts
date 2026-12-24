@@ -132,28 +132,28 @@ const PLAYS: readonly StoragePlay[] = [
     fresh: { ...LOCAL, scriptStorage: stored({ mode: 0, count: 3 }) },
     play: "first",
     ended: "halted",
-    warnings: ["TSV041"],
+    warnings: ["TSV078", "TSV041"],
   },
   {
     name: "storage-faults",
     fresh: { ...LOCAL, scriptStorage: stored({ mode: 1, which: "k", k: 5 }) },
     play: "first",
     ended: "failed",
-    warnings: ["TSV041"],
+    warnings: ["TSV078", "TSV041"],
   },
   {
     name: "storage-faults",
     fresh: { ...PERSISTENT, scriptStorage: stored({ mode: 2, which: "k", k: "text" }) },
     play: "first",
     ended: "failed",
-    warnings: ["TSV041"],
+    warnings: ["TSV078", "TSV041"],
   },
   {
     name: "storage-faults",
     fresh: { ...LOCAL, scriptStorage: stored({ which: "k", k: "text", count: "bad" }) },
     play: "first",
     ended: "failed",
-    warnings: ["TSV041"],
+    warnings: ["TSV078", "TSV041"],
   },
 ];
 

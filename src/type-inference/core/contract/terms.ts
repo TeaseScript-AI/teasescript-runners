@@ -36,9 +36,9 @@ export function typeTags(term: TypeTerm): ItemTag[] {
 }
 
 /**
- * A written type annotation's kinds in their written order: those `typeTags` gives the term made of it (`T?` is
- * `T | null`), as a type test's narrowed kinds keep them (#1398). One ordered worklist: each node of
- * the annotation and each kind it gives handled once, however deeply its unions and optionals nest (#1558).
+ * A written type annotation's kinds in their written order, repeats included (`T?` is `T | null`), as a type test's
+ * narrowed kinds keep them (#1398): only a kind's first place decides that spelling (`spelledBy`). One ordered worklist:
+ * each node of the annotation and each kind it gives handled once, however deeply its unions and optionals nest (#1558).
  */
 export function annotationTags(annotation: TypeAnnotation): ItemTag[] {
   const tags: ItemTag[] = [];
@@ -204,6 +204,16 @@ export function literalNull(program: AnalysisInput, fallback: PlaceId): boolean 
 /** The value of a built-in call's `default:` argument, not a parameter's default (`DefinitionIndex.defaultOf`). */
 export function defaultOf(c: ValueConstraint): PlaceId | undefined {
   return "named" in c ? c.named.find((argument) => argument.name === "default")?.value : undefined;
+}
+
+/** Whether `fallback` is a `fromJson`'s `default:` value. */
+export function parsesDefault(program: AnalysisInput, fallback: PlaceId): boolean {
+  for (const consumer of program.consumersOf.get(fallback) ?? []) {
+    const c = consumer.kind === "part" ? program.opOf.get(consumer.result) : undefined;
+    if (c?.kind === "operation" && defaultOf(c) === fallback)
+      return c.contract.family === "conversion" && c.contract.name === "fromJson";
+  }
+  return false;
 }
 
 /** The kind of a unit literal: `2 s`, `1 calendar day`, `20 deg`. */

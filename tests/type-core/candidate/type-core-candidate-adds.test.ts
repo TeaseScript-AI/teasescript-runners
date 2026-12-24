@@ -17,7 +17,6 @@ import { type FamilyRow, familyRows, walkRows } from "../../helpers/type-core/in
 const GLOBALS = ["hostValue", "hostFlag", "hostOther"];
 const RECEIVER =
   "an add to a list or set other than one started empty and changed only by its own adds";
-const READER = "an add of a typed parse, a load or a default";
 const ELEMENT = "an add to a list or set whose element type the analysis does not settle";
 const OWED = "an add whose argument check cannot be published where it is owed";
 const ORDER = "an expression whose order leaves a literal cell's check no place";
@@ -401,9 +400,9 @@ const ROWS: readonly Row[] = [
     ),
   ),
   row(
-    "C13 typed parse as operand (#4215)",
+    "C13 typed parse as operand (#5771)",
     "let xs = [] | xs.add(1) | xs.add(fromJson(hostValue, default: 0, files: false)) | say xs[1], instant",
-    refused(READER),
+    plays([{ hostValue: "2" }, { hostValue: "1.5" }], ["2"], ["0"]),
   ),
   row(
     "C14 an author function's result as operand (#2686)",
@@ -551,14 +550,9 @@ const ROWS: readonly Row[] = [
     plays(ONE, ["a2"], ["TSR058"], ["TSR058"]),
   ),
   row(
-    "O7 a typed parse in an author call's argument (#4215)",
-    'function pick(n: integer): integer { | return n | } | let xs = [] | xs.add("a${pick(fromJson(hostValue, default: 0, files: false))}") | say xs[0], instant',
-    refused(READER),
-  ),
-  row(
-    "O8 a typed parse in a placeholder (#4215)",
-    'let xs = [] | xs.add("a${fromJson(hostValue, default: 0, files: false)}") | say xs[0], instant',
-    refused(READER),
+    "O7 a typed parse in an author call's argument and in a placeholder (#5771)",
+    'function pick(n: integer): integer { | return n | } | let xs = [] | xs.add("${pick(fromJson(hostValue, default: 0, files: false))}:${fromJson(hostValue, default: 0, files: false)}") | say xs[0], instant',
+    plays([{ hostValue: "2" }, { hostValue: "1.5" }], ["2:2"], ["0:0"]),
   ),
   row(
     "O10 a skipped add of an outside cell beside a decided text cell (#4461)",
@@ -585,6 +579,11 @@ const ROWS: readonly Row[] = [
       ["TSR058"],
       ["TSR058"],
     ),
+  ),
+  row(
+    "N2 an outside fallback after a guarded left (#7438)",
+    "let word: string? = null | if word != null { exit } | let xs: (integer|string)[] = [] | xs.add(word otherwise hostValue) | say xs.length, instant",
+    plays([{ hostValue: "b" }, { hostValue: true }], ["1"], ["TSR058"]),
   ),
   // a set `set[]` starts keeps the first of equal members; it has no addAll (V30 §16)
   row(
@@ -638,8 +637,9 @@ const ROWS: readonly Row[] = [
     plays([{ hostValue: 2 }, { hostValue: "x" }], ["TSR058"], ["3", "3"]),
   ),
   // (a load that is the whole argument reads by its own reader and is checked where it loads, the add's element check
-  // beside it (X5, #6048); an `addAll` of no list stays refused (#3706), and a typed parse a fallback holds stays at
-  // `main`'s first gate, a written receiver's before the argument's (X6, X10, #5771))
+  // beside it (X5, #6048); an `addAll` of no list stays refused (X6, #3706); a typed parse reads by the written type it
+  // lands in directly, the list's element included, else by its default's (X10, X14, #5771), and a load by its key's,
+  // else by its default's (X15))
   row(
     "X5 an add of a load (#6048)",
     'let xs = [] | xs.add(load("k", default: 0)) | say xs[0], instant',
@@ -663,8 +663,18 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "X10 a typed parse as a fallback's value (#5771)",
-    "let xs: number[] = [3] | xs.add(null otherwise fromJson(hostValue, default: 0))",
-    refused(RECEIVER),
+    "let xs: number[] = [3] | xs.add(null otherwise fromJson(hostValue, default: 0)) | say xs[1], instant",
+    plays([{ hostValue: "1.5" }, { hostValue: "x" }], ["1.5"], ["0"]),
+  ),
+  row(
+    "X14 a typed parse in a batch, and in a list of lists (#5771)",
+    "let xs: number[][] = [] | xs.add([fromJson(hostValue, default: 0)]) | xs[0].addAll([fromJson(hostValue, default: 0)]) | say toJson(xs), instant",
+    plays([{ hostValue: "1.5" }], ["[[1.5,1.5]]"]),
+  ),
+  row(
+    "X15 a load in a list literal, and one in a parse's default (#5771)",
+    'let xs: number[] = [] | xs.addAll([load("k", default: 0), fromJson(hostValue, default: load("j", default: 2))]) | say toJson(xs), instant',
+    plays([{ hostValue: "x" }], ["[0,2]"]),
   ),
   row(
     "X11 a form the argument's walk does not name (#3706)",
@@ -801,8 +811,8 @@ const ROWS: readonly Row[] = [
     'function put(v) { | let xs = [] | if hostValue is object { xs.add(hostValue) } | xs.add({key: 1}) | xs.add({other: v}) | } | put(4) | put("four")',
     refused(ELEMENT),
   ),
-  // (ruling 88136 point 7: outside data an add's own type does not carry, as through a local, and a kind its own check
-  // takes without the `null` a batch's peer holds, keep the element gate, as at the base)
+  // (ruling 88136 point 7: outside data an add's own type does not carry, as through a local, keeps the element gate, as
+  // at the base)
   row(
     "P16 outside data through a local beside a literal of its kind (#3706)",
     'function put(v) { | let xs = [] | let x = hostValue | xs.add({key: x}) | xs.add({key: 1}) | xs.add({other: v}) | } | put(4) | put("four")',
@@ -811,7 +821,8 @@ const ROWS: readonly Row[] = [
   row(
     "P17 a batch's null beside outside data a later literal fixes (#3706)",
     'function put(v) { | let xs = [] | xs.addAll([{key: hostValue}, {key: null}]) | xs.add({key: 1}) | xs.add({other: v}) | } | put(4) | put("four")',
-    refused(ELEMENT),
+    // (the check takes the `null` its sentence names, #8245)
+    plays([{ hostValue: 3 }, { hostValue: null }, { hostValue: "three" }], [], [], ["TSR058"]),
   ),
   // (#3706: an element only `null` reaches through an untyped parameter's calls, an add's or a batch's, decides no type
   // and keeps the items' fold)
@@ -1030,11 +1041,10 @@ test("a lifted addAll carries its element check and judges every member before i
   }
 });
 
-// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a typed parse
-// (#5771) and a form with no complete operand row, a tag query, keep the add from lifting, refused
-// at `main`'s first gate, the receiver of a literal start; a reader in an author function's own body, which has its own
-// receiving place, lifts)
-test("each ask operand holding a typed reader or an unenumerated form keeps the add refused", async () => {
+// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a form with no
+// complete operand row, a tag query, keeps the add from lifting, refused at `main`'s first gate, the receiver of a
+// literal start; a typed parse, which reads by the place it stands in, lifts (#5771))
+test("each ask operand holding an unenumerated form keeps the add refused, and one holding a typed parse does not", async () => {
   const operands: readonly (readonly [string, string, (text: string) => string])[] = [
     ["the question", "let xs = [false]", (text) => `xs.add(askBoolean(${text}))`],
     ["a named value", "let xs = [false]", (text) => `xs.add(askBoolean("q", yesText: ${text}))`],
@@ -1048,18 +1058,14 @@ test("each ask operand holding a typed reader or an unenumerated form keeps the 
     ["the prefill", 'let xs = [""]', (text) => `xs.add(askText("q", prefill: ${text}))`],
     ["an addAll's list", "let xs = [false]", (text) => `xs.addAll([askBoolean(${text})])`],
   ];
-  const inners: readonly (readonly [string, string])[] = [
-    ['fromJson(hostValue, default: "a")', RECEIVER],
-    ['findImages(where: "a").length', RECEIVER],
-  ];
-  for (const [where, start, at] of operands)
-    for (const [inner, what] of inners) {
-      const source = `${start}\n${at(`"\${${inner}}"`)}\nexit\n`;
-      assert.deepEqual(await answered(source, refused(what)), refused(what), `${where}: ${inner}`);
-    }
-  const source =
-    'function questionOf(value: string): string {\nreturn fromJson(value, default: "Question?")\n}\nlet xs = [false]\nxs.add(askBoolean(questionOf("\\"Ready?\\"")))\nexit\n';
-  assert.equal(await answered(source, refused(READER)), "a plan", source);
+  const held = refused(RECEIVER);
+  for (const [where, start, at] of operands) {
+    const source = `${start}\n${at('"${findImages(where: "a").length}"')}\nexit\n`;
+    assert.deepEqual(await answered(source, held), held, where);
+  }
+  const parse =
+    'let xs = [false]\nxs.add(askBoolean("${fromJson(hostValue, default: "center")}"))\nexit\n';
+  assert.deepEqual(await answered(parse, held), "a plan");
 });
 
 test("a lifted add carries its element check, and its value one warning, the analysis's own, where it may fail (#3706)", () => {
@@ -1133,7 +1139,7 @@ test("a fresh list takes one element type per call, widening integers beside num
   }
 });
 
-test("every add on a list its items settle carries a check against them, and each that runs, but a receiver's only add in its let's run, V30's warning naming its calls (#3706, #6090)", () => {
+test("every add on a list its items settle carries a check against them, and each that can fail it V30's warning naming its calls (#3706, #6090)", () => {
   const source =
     'function put(v) {\nlet xs = []\nxs.add({label: v})\nxs.add({label: "b"})\n}\nput(1)\nput("a")\nexit\n';
   const calls = 'function relay(w) { put(w) }\nrelay(1)\nrelay("a")\nexit\n';
@@ -1165,10 +1171,7 @@ test("every add on a list its items settle carries a check against them, and eac
     const warned = diagnostics.filter((d) => d.severity === "warning");
     assert.deepEqual(
       warned.map((d) => [d.code, source.slice(d.span.start.offset, d.span.end.offset)]),
-      [
-        ["TSV078", "{label: v}"],
-        ["TSV078", '{label: "b"}'],
-      ],
+      [["TSV078", '{label: "b"}']],
     );
     for (const d of warned) assert.match(d.message, /for the calls on line 6, line 7\.$/u);
     // (a list's only add, in its own run's code, has no earlier item to differ from)
@@ -1195,6 +1198,45 @@ test("every add on a list its items settle carries a check against them, and eac
       ],
     );
   }
+});
+
+test("an add warns only where an item before it on the same list may be of another kind (#6090)", async () => {
+  const body = (adds: string, calls = 'put(1, 2)\nput("a", "b")') =>
+    `function put(v, w) {\nlet xs = []\n${adds}\nsay xs.length, instant\n}\n${calls}\nexit\n`;
+  const control = body("xs.add({k: v})\nwait 1 s\nxs.add({k: w})", 'put(1, 3)\nput("a", false)');
+  const rows: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+    [control, ["{k: w}"], ["2", "TSR058"]],
+    [body("xs.add({k: v})\nxs.add({j: w})"), [], ["2", "2"]],
+    [body("xs.add({k: v})\nxs.add({k: null})\nxs.add(null)"), [], ["3", "3"]],
+    [body("xs.add({k: v})\nif false { xs.add({k: w}) }"), [], ["1", "1"]],
+    [body("if v == w { xs.add({k: v}) } else { xs.add({k: w}) }"), [], ["1", "1"]],
+    [body("xs.addAll([{k: v}, {k: w}])"), ["[{k: v}, {k: w}]"], ["2", "2"]],
+    [
+      "let xs = []\nfunction put(v) { xs.add(v) }\nput(1)\nput(2.5)\nsay xs.length, instant\nexit\n",
+      [],
+      ["2"],
+    ],
+    [
+      'let xs = []\nfunction put(v) { xs.add({k: v}) }\nput("a")\nif xs.length > 5 { put(1) }\nxs.add({k: 5})\nexit\n',
+      ["{k: v}", "{k: 5}"],
+      ["TSR058"],
+    ],
+  ];
+  for (const [source, expected, said] of rows)
+    for (const mode of MODES) {
+      const { plan, diagnostics } = inMode(mode, () =>
+        publishedRoute([{ path: "main.tease", source }], GLOBALS),
+      );
+      assert.ok(plan !== null && plan !== "outside", source);
+      assert.deepEqual(
+        diagnostics
+          .filter((d) => d.code === "TSV078")
+          .map((d) => source.slice(d.span.start.offset, d.span.end.offset)),
+        expected,
+        source,
+      );
+      if (mode === MODES[0]) assert.deepEqual(await played(plan, {}), said, source);
+    }
 });
 
 test("a value no name holds: its receiver's error names the call, as a named method's does (#4142)", () => {

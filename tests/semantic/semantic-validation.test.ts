@@ -384,6 +384,11 @@ test("a protected name where a declaration's name belongs gives its diagnostic w
       ["TSV001", 0],
     ],
   );
+  // V30 §38 reserves `noInterrupts`, which no statement reads.
+  assert.deepEqual(
+    compileSource("let noInterrupts = 1\nexit").diagnostics.map(({ code }) => code),
+    ["TSV001"],
+  );
   // The other problems of the names are still reported, and a missing loop variable is still one.
   assert.deepEqual(
     compileSource("let wait = 1\nsay missing\nexit").diagnostics.map(({ code }) => code),

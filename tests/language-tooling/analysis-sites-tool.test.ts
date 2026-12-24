@@ -54,9 +54,15 @@ test("count lists the analysis's errors behind a refusal by site, compare prints
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const packages = join(folder, "packages");
   const sources: Readonly<Record<string, string>> = {
-    // (refused by the route; a known value's error and a load's error stand behind it)
-    behind: `let s = ${refusedExpression()}\nlet x = toInteger("a")\nlet d = load "k", default: null\nsay d.length\nexit\n`,
+    // (refused by the route; a known value's error, a load's error and a step without a result stand behind it, and the
+    // checks before the analysis give the last load's)
+    behind: `let s = ${refusedExpression()}\nlet x = toInteger("a")\nlet d = load "k", default: null\nsay d.length\nsay 1 / 0\nlet l = load "record"\nexit\n`,
     broken: "let = 1\n",
+    // (an error of a check after the analysis, which has none; one read from syntax alone, beside one that stands in
+    // the analysis's answers alone; and one that both give)
+    ended: "end\nexit\n",
+    shaped: "say sqrt()\nsay 1 / 0\nexit\n",
+    twice: "say 1 / 0\nexit\n",
   };
   for (const [name, source] of Object.entries(sources)) {
     mkdirSync(join(packages, name), { recursive: true });
@@ -78,17 +84,29 @@ test("count lists the analysis's errors behind a refusal by site, compare prints
   const counted = run(["count", "--packages", packages]);
   assert.equal(counted.status, 0, counted.stderr);
   const base = rows("base.jsonl", counted.stdout);
-  const [behind, broken] = counted.stdout
+  const [behind, broken, ...compiled] = counted.stdout
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(behind.route, "refused");
   assert.deepEqual(
     behind.errors.map((error: { code: string }) => error.code),
-    ["TSV043", "TSV041"],
+    ["TSV043", "TSV041", "TSV050", "TSV020"],
   );
   assert.equal(broken.route, "not reached");
   assert.equal(broken.errors[0].code, "TSP013");
+  assert.deepEqual(
+    compiled.map(({ name, route, errors }) => [
+      name,
+      route,
+      errors.map((error: { code: string }) => error.code),
+    ]),
+    [
+      ["ended", "errors", ["TSV070"]],
+      ["shaped", "errors", ["TSV020", "TSV050"]],
+      ["twice", "errors", ["TSV050"]],
+    ],
+  );
   const headCount = run(["count", "--packages", packages, "--tree", head]);
   assert.equal(headCount.status, 0, headCount.stderr);
   const headRows = rows("head.jsonl", headCount.stdout);
@@ -105,7 +123,7 @@ test("count lists the analysis's errors behind a refusal by site, compare prints
   const lost = behind.errors[1];
   const compared = run(["compare", base, headRows]);
   assert.equal(compared.status, 0, compared.stderr);
-  assert.ok(compared.stdout.includes("sites of the 2 packages compared: base 3, head 2\n"));
+  assert.ok(compared.stdout.includes("sites of the 5 packages compared: base 9, head 8\n"));
   assert.ok(
     compared.stdout.includes(
       `base only: 1\n  ${label("behind")}|file 0|${lost.start}-${lost.end}|TSV041\nhead only: 0\n`,
@@ -119,13 +137,13 @@ test("count lists the analysis's errors behind a refusal by site, compare prints
   mkdirSync(join(folder, "gathered", "shard-0"), { recursive: true });
   writeFileSync(
     join(folder, "gathered", "shard-0", "rows.jsonl"),
-    `${JSON.stringify({ name: "behind", cut: "deadline" })}\n${headCount.stdout.split("\n")[1]}\n`,
+    `${JSON.stringify({ name: "behind", cut: "deadline" })}\n${headCount.stdout.split("\n").slice(1).join("\n")}`,
   );
   const cut = run(["compare", base, join(folder, "gathered")]);
   assert.equal(cut.status, 1, cut.stderr);
   assert.ok(
     cut.stdout.includes(
-      `base only: 0\nhead only: 0\nnot compared: 1\n  ${label("behind")}: base 2 site(s), head cut off (deadline)\n`,
+      `base only: 0\nhead only: 0\nnot compared: 1\n  ${label("behind")}: base 4 site(s), head cut off (deadline)\n`,
     ),
   );
   assert.equal(run(["compare", base, rows("malformed.jsonl", '{"name":"behind"}\n')]).status, 2);

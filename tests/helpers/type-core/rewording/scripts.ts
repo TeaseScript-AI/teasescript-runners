@@ -81,17 +81,10 @@ const ROWS: readonly Row[] = [
       ],
     },
   },
+  // outside data returned as a written `object`, whose part was once read from its label (#8089)
   {
     source: "function f: object {\n  return hostValue\n}\nsay f()\nexit\n",
     globals: ["hostValue"],
-    held: {
-      step: "5c",
-      labels: [
-        "refused: a part check of an argument, a default or a returned value at main.tease 30-39 => no",
-        "new: main.tease 30-39 TSV041 warning",
-        "a plan",
-      ],
-    },
   },
   // the lexer, the parser, the name pass and the checks after the plan
   { source: "let timer = 5\nsay timer\nexit\n" },

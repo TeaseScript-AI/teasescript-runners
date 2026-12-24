@@ -8,9 +8,17 @@ import {
 import type { SliceIndex } from "./check-result/slice-index.js";
 import { drive } from "./inherited/inherited.js";
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
+import type { HandleKind } from "../../handle-members.js";
 import type { KnownValue } from "../../static-evaluation.js";
 import type { StaticType } from "../../static-types.js";
-import type { DynamicWhy, FormFieldSyntax, PlaceId, SourceSite, TypeTerm } from "../graph.js";
+import type {
+  DynamicWhy,
+  FormFieldSyntax,
+  FunctionId,
+  PlaceId,
+  SourceSite,
+  TypeTerm,
+} from "../graph.js";
 import {
   BudgetExhausted,
   joinParts,
@@ -39,7 +47,7 @@ import {
   type FieldDecision,
   type FieldRead,
 } from "./contract/form-answers.js";
-import { keyObjects, objectsAt, presenceOf } from "./contract/objects.js";
+import { presenceOf } from "./contract/objects.js";
 import { replayLayer } from "./contract/prefix-index/summaries.js";
 import { selectLanes } from "./contract/lanes.js";
 import {
@@ -63,6 +71,12 @@ import {
   type Key,
 } from "./definitions.js";
 import type { Dominators } from "./flow-graph/dominators.js";
+import {
+  type Corridor,
+  type CorridorScratch,
+  corridorScratch,
+  liveCorridor,
+} from "./flow-graph/live-paths.js";
 import { ExactPath, withoutEmpty } from "./exact-path.js";
 import type { Callable, FlowGraph, FlowNode } from "./flow-graph.js";
 import { operandsOf } from "./carriers.js";
@@ -76,7 +90,7 @@ import { HandlerIndex } from "./indexes/handlers.js";
 import { inItsOrder, kindsInOrder, REASON, type Item, type ItemTag } from "./items.js";
 import type { Allowed } from "./narrowing/kind-bits.js";
 import { keepMentions } from "./narrowing/mentions.js";
-import { provedAllowed } from "./narrowing/proof-query.js";
+import { provedAllowed, testedKinds } from "./narrowing/proof-query.js";
 import { dictList, methodCategory } from "./method-categories.js";
 import {
   CoreProgram,
@@ -94,6 +108,7 @@ import {
   type CoreDiagnostic,
   type CoreOutcome,
   type CoreResult,
+  type HandleStoreSubject,
   type Obligation,
   type WrittenTypeError,
 } from "./result.js";
@@ -108,7 +123,7 @@ import { Retained, retainedModule } from "./retained/retained.js";
 import { analysedKeyIndex, type StorageKeyIndex } from "./storage/key-index.js";
 import type { IdentityView } from "./identity-view.js";
 
-export type { FieldAnswerKind, FieldDecision, FieldRead } from "./contract/form-answers.js";
+export type { FieldDecision, FieldRead } from "./contract/form-answers.js";
 export type { KeyLoad, StorageKeyIndex } from "./storage/key-index.js";
 
 /** Whether an obligation is a part of one whole outside value, sharing its warning, never its check (`outsideParts`). */
@@ -189,11 +204,12 @@ function createPass(
       (operand: PlaceId) => !rejected.has(joinedOperand(operand)),
     ),
   );
+  const guards = new GuardIndex(input);
   const shared: SharedParts = {
     program: input,
     definitions,
     lists,
-    summaries: new FunctionSummaries(input, definitions, lists),
+    summaries: new FunctionSummaries(input, definitions, lists, guards),
     invocations: new Invocations(input),
     environments: new Environments(input, definitions, program.environments, {
       // (#1072 R26: captures the pass, made below, never written after it is made)
@@ -204,7 +220,7 @@ function createPass(
       ),
     }),
     handlers: new HandlerIndex(input, definitions),
-    guards: new GuardIndex(input),
+    guards,
     nesting: new NestingIndex(
       input,
       definitions,
@@ -258,7 +274,7 @@ function environmentPass(
       program: root.program,
       definitions: root.definitions,
       lists,
-      summaries: new FunctionSummaries(root.program, root.definitions, lists, binding),
+      summaries: new FunctionSummaries(root.program, root.definitions, lists, root.guards, binding),
       invocations: root.invocations,
       environments: root.environments,
       handlers: root.handlers,
@@ -681,11 +697,10 @@ export interface Answers {
    * `statementStores`), with no value read: `null` for a node that stores nothing.
    */
   storedPlace(node: FlowNode): { readonly id: PlaceId; readonly path: readonly string[] } | null;
-  /**
-   * The receiver as written of the statement at a node that stores into a message's `text` as into a written `string`
-   * place (`textStoreDecisions`), else `null`.
-   */
-  textStore(node: FlowNode): string | null;
+  /** What the statement at a node sets, where it stores into a handle's own property as into a written place, else `null`. */
+  handleStore(node: FlowNode): HandleStoreSubject | null;
+  /** The handle kind the store at a node reaches, where its receiver holds handles alone (`handleStoreOf`), else `null`. */
+  handleKind(node: FlowNode): HandleKind | null;
   /** Where the store at a node lands its value: `storedPlace`'s place at its definition's destination (`destinationOf`). */
   storedDestination(
     node: FlowNode,
@@ -733,6 +748,8 @@ export interface Answers {
   writtenUnionAt(node: FlowNode): readonly Item[] | null;
   /** The pass's indexed program: the per-call admission (`composeDirect`) reads its calls, places and records. */
   program(): CoreProgram;
+  /** Whether a function's known returns must agree, whatever a call passes (`FunctionSummaries`). */
+  returnsMustAgree(fn: FunctionId): boolean;
   /**
    * Whether the code at `site` cannot run by ADR 0021 rule 1.11 (`CoreProgram.mayRun`), by its expression's node, else
    * its statement's; `false` where the graph has no node for it.
@@ -788,8 +805,6 @@ export interface Answers {
     path: readonly string[],
     step: string,
   ): "absent" | "present" | "unresolved";
-  /** The admitted type of an expression's value at a path below it (`null`: the node has no value place, #4309). */
-  valueAdmitted(node: FlowNode, path: readonly string[]): AdmittedType | null;
   /**
    * The kinds an expression's value may have at a path below it, a type test's proof at its read applied
    * (`contractOfValue`, `contractOfValueAt`): the kinds its type allows; none where the node has no value place.
@@ -811,12 +826,22 @@ export interface Answers {
    */
   provedAllowed(node: FlowNode): Allowed | null;
   /**
+   * The kinds that the tests covering the value read at `node`, `path` below it, allow, a lost one that may hold included
+   * (`testedKinds`); `null` as `provedAllowed`'s.
+   */
+  testedKinds(node: FlowNode, path: readonly string[]): Allowed | null;
+  /**
    * The value node of the one whole store that reaches the whole read of a binding at `node` with no event of its path
    * in between (`NarrowingEvents.reachingStore`), else `null`.
    */
   exactStore(node: FlowNode): FlowNode | null;
   /** Whether a route brings a value of `tag` to the read at `node` without a check (`NarrowingRoutes.required`). */
   routeBrings(node: FlowNode, tag: ItemTag): boolean;
+  /**
+   * The code a live way from `from` passes before it reaches `to` (`liveCorridor`), or `null` where `from` does not
+   * dominate `to` or the walk leaves its code. It answers until the next call.
+   */
+  between(from: FlowNode, to: FlowNode): Corridor | null;
   /**
    * The items the definition a `clear` call at `site` makes gives its place at the root (`ExactPath.defVal`), or `null`
    * where the call defines nothing (#2378). The map from call to definition is built at the first question, each store
@@ -1117,11 +1142,6 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
       return replayLayer(contract, parts);
     case "c":
       return contract.contractOf(parts.join("|"));
-    // (the objects queries, by their value and path or their key)
-    case "ob":
-      return asked(objectsAt(contract, Number(parts[0]), splitPath(parts[1] ?? "")));
-    case "obk":
-      return asked(keyObjects(contract, parts.join("|")));
     case "a4":
       return asked(pass.receivingDomain.replayProof!(parts.join("|")));
     case "a5":
@@ -1357,6 +1377,7 @@ class CoreAnswers implements Answers {
   readonly ownsAny: boolean;
   readonly speculative: boolean;
   readonly dominators: Dominators;
+  #corridors: CorridorScratch | undefined;
   readonly #end: AnalysisEnd;
   readonly deferred: {
     readonly parameters: readonly PlaceId[];
@@ -1705,8 +1726,12 @@ class CoreAnswers implements Answers {
     return this.#pass.definitions.storeTargets.get(into) === null;
   }
 
-  public textStore(node: FlowNode): string | null {
-    return this.#consumers.textStores.get(node) ?? null;
+  public handleStore(node: FlowNode): HandleStoreSubject | null {
+    return this.#consumers.handleStores.get(node) ?? null;
+  }
+
+  public handleKind(node: FlowNode): HandleKind | null {
+    return this.#consumers.handleKinds.get(node) ?? null;
   }
 
   public transferPlace(
@@ -1772,6 +1797,10 @@ class CoreAnswers implements Answers {
         });
       },
     };
+  }
+
+  public returnsMustAgree(fn: FunctionId): boolean {
+    return this.#pass.summaries.returnsMustAgree(fn);
   }
 
   public admittedType(id: PlaceId, path: readonly string[] = []): AdmittedType {
@@ -1845,11 +1874,6 @@ class CoreAnswers implements Answers {
     return d === undefined ? null : this.#pass.solver.run(this.#pass.exact.defVal(d, []));
   }
 
-  public valueAdmitted(node: FlowNode, path: readonly string[]): AdmittedType | null {
-    const value = this.#valueOf(node);
-    return value === null ? null : this.place(value, path).admitted;
-  }
-
   public valueContract(node: FlowNode, path: readonly string[]): readonly Item[] {
     const value = this.#valueOf(node);
     if (value === null) return [];
@@ -1883,10 +1907,18 @@ class CoreAnswers implements Answers {
   }
 
   public provedAllowed(node: FlowNode): Allowed | null {
-    const { values, solver } = this.#pass;
+    const read = this.#provedRead(node);
+    return read === null ? null : this.#pass.solver.run(provedAllowed(this.#pass, read, []));
+  }
+
+  public testedKinds(node: FlowNode, path: readonly string[]): Allowed | null {
+    const read = this.#provedRead(node);
+    return read === null ? null : this.#pass.solver.run(testedKinds(this.#pass, read, path));
+  }
+
+  #provedRead(node: FlowNode): FlowNode | null {
     const value = this.#valueOf(node);
-    const read = value === null ? null : values.provedRead(value);
-    return read === null ? null : solver.run(provedAllowed(this.#pass, read, []));
+    return value === null ? null : this.#pass.values.provedRead(value);
   }
 
   public exactStore(node: FlowNode): FlowNode | null {
@@ -1913,6 +1945,12 @@ class CoreAnswers implements Answers {
         this.#pass.guards.narrowings(this.#pass).routes.required(value, tag),
       ) !== null
     );
+  }
+
+  public between(from: FlowNode, to: FlowNode): Corridor | null {
+    if (!this.dominators.dominates(from, to)) return null;
+    this.#corridors ??= corridorScratch(this.work);
+    return liveCorridor(this.graph, this.dominators, this.work, this.#corridors, from, to);
   }
 
   public literalCell(node: FlowNode, path: readonly string[]): CellAnswer {

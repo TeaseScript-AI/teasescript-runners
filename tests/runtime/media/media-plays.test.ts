@@ -123,7 +123,6 @@ test("media waits for the reading time before it, on the story path and inside a
 test("the projection reports load state, playhead, and terminal progress of repeated media", async () => {
   const session = await Session.of(
     'let m = playAudio(file: "a.mp3", async: true, repeat: 3 times, startAt: 1 s)\nwait 10 s\nm.position = 2 s\nwait 10 s\nexit',
-    { warnings: ["TSV043"] },
   );
   let [media] = session.session.mediaPlaybackProjection();
   assert.equal(media?.loaded, false);
@@ -293,7 +292,6 @@ test("reporting the projected terminal progress ends fractional ranges, also aft
         "wait 1000000 s",
         "exit",
       ].join("\n"),
-      { warnings: ["TSV043"] },
     );
     controlled.load(1, length).at(1_000, [1, 0.25]);
     controlled.at(2_000, [1, terminal(controlled)]);

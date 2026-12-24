@@ -115,7 +115,7 @@ if total > 4 { say "Five" }
   call end exit global tagged save load delete is otherwise`. Words such as `async`, `hidden`, `times`, `at`,
   `finish` and `calendar` are special only in their own construct. A keyword can still name a property or a named
   argument (`options.default`).
-- **Status:** Implemented; `const` and `noInterrupts` are not reserved yet (#7562, #1138) ·
+- **Status:** Implemented ·
   [§38](specifications/accepted-syntaxes-v30.md#38-keywords-and-protected-built-ins)
 
 ```tease
@@ -152,13 +152,21 @@ let speed = 1
 speed = speed * 1.5
 ```
 
-### `const` (not built)
+### `const`
 
 **Syntax:** `const name = value` · `global const name = value`
 
 - **Gives:** a binding whose ordinary data cannot change at any depth; a `let` copy can. Speakers and handles in it
   stay references to state that can change.
-- **Status:** Not built: #7562 · [constants](specifications/accepted-syntaxes-v30.md#constants)
+- **Fails:** a write to the name or into its data; a `global const` whose value exists only later.
+- **Status:** Implemented · [constants](specifications/accepted-syntaxes-v30.md#constants)
+
+```tease
+const settings = { rounds: 3, locked: false }
+let own = settings
+own.locked = true
+say "${settings.locked} ${own.locked}"
+```
 
 ### Scope
 

@@ -578,7 +578,8 @@ export function* structureWork(contract: Contract, value: PlaceId): IdentityWork
   if (contract.copiedKey(value) !== null || contract.resultKey(value) !== null) {
     if (!definitions.ingress.has(value)) {
       const identity = yield* contract.needValue(value);
-      id = identity.guarded ? `${identity.id}g` : identity.id;
+      // (a mark no name ends in, so `win` guarded is no `wing`; behind the name, whose first letter tells a fresh one)
+      id = identity.guarded ? `${identity.id}(g)` : identity.id;
     }
   } else if (program.hasOf.has(value)) {
     const index = yield* contract.needIndex(value);

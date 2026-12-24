@@ -963,8 +963,6 @@ test("a duration is made a whole number of milliseconds, a half away from zero a
     {
       source:
         'let day = toDate("2026-01-02")\nsay (day + ((4 calendar days + 1 ms) / 4)).toISO(), instant',
-      // #6425: '+' and '/' warn that they may not take these values.
-      codes: ["TSV043", "TSV043"],
       said: ["2026-01-03"],
     },
   ])

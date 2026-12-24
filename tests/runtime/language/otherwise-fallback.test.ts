@@ -556,9 +556,9 @@ let saved: string? = hide(${saved})
 let name = note(nickname, 1) otherwise note(saved, 2) otherwise note("pet", 3)
 say "\${name} \${tried.join("")}"
 exit`;
-  assert.deepEqual(sayTexts(source('"Bo"', '"Al"'), [], ["TSV078"]), ["Bo 1"]);
-  assert.deepEqual(sayTexts(source("null", '"Al"'), [], ["TSV078"]), ["Al 12"]);
-  assert.deepEqual(sayTexts(source("null", "null"), [], ["TSV078"]), ["pet 123"]);
+  assert.deepEqual(sayTexts(source('"Bo"', '"Al"')), ["Bo 1"]);
+  assert.deepEqual(sayTexts(source("null", '"Al"')), ["Al 12"]);
+  assert.deepEqual(sayTexts(source("null", "null")), ["pet 123"]);
 });
 
 test("a chosen fallback and a found value are read when they are evaluated, also in a chain (V30 §5, §18)", () => {

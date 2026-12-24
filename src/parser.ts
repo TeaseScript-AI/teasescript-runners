@@ -640,6 +640,7 @@ export class Parser {
       case TokenKind.KeywordExit satisfies StatementTokenKind:
         return parseExitStatement(this);
       case TokenKind.KeywordLet satisfies StatementTokenKind:
+      case TokenKind.KeywordConst satisfies StatementTokenKind:
         return parseLetStatement(this);
       case TokenKind.KeywordIf satisfies StatementTokenKind:
         return yield* parseChild(parseIfStatement(this));

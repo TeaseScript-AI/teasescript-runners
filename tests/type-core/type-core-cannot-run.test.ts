@@ -315,6 +315,7 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a written tag", "TST004", 'let photo = takePhoto(tags: ["level: 1", "level: 2"])'],
     ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
     ["a calendar amount that is not whole", "TSV043", "let d = 1.5 calendar months"],
+    ["a calendar amount too long to represent", "TSV050", "let d = 1e300 calendar months"],
     ["a built-in's domain", "TSV043", "say chance(101), instant"],
     ["a choice without buttons", "TSV029", "let a = askChoice []"],
     ["a message's markup colour", "TSC008", 'line.text = "[color=blu]x[/color]"', handle],
@@ -405,4 +406,118 @@ test("a parked fault decides nothing for the code that runs: it gets the checks 
     ];
     assert.deepEqual(outcome(withFault), outcome(without), what);
   }
+});
+
+// The forms are ones the checker does not cover yet, in a draft that `start` starts; where one is covered, its row
+// goes. `refused`: whether the script is refused once the form can run.
+const play = (name: string) => `playAudio async "a.mp3" { finish { ${name}.stop() } }`;
+const uncalled =
+  (code: string) =>
+  (start: boolean): Files =>
+    main(`function side {\n${indent(code)}\n}\n${start ? "side()" : ""}\nexit`);
+const NOT_COVERED = {
+  "a union in a list, in an uncalled function": {
+    draft: uncalled("let u: integer | string = 1\nlet v = [u]"),
+    refused: true,
+  },
+  "a play whose own name has a type, in a file nothing starts": {
+    draft: (start: boolean): Files => ({
+      "main.tease": `${start ? 'if hostValue == 1 { goto "side.tease" }' : ""}\nexit`,
+      "side.tease": `let clip: media = ${play("clip")}\nexit`,
+    }),
+    refused: true,
+  },
+  "an add through parameters, in an uncalled function": {
+    draft: (start: boolean): Files =>
+      main(
+        `function put(xs, x) {\n  xs.add(x)\n  return xs.length\n}\nfunction side {\n  say "\${put([1], 2)}", instant\n}\n${start ? "side()" : ""}\nexit`,
+      ),
+    refused: false,
+  },
+} as const;
+
+test("a form the checker does not cover is a warning in a draft that nothing starts, and decides as before once a line starts the draft", () => {
+  const refusals = (files: Files): readonly [plans: boolean, severities: readonly string[]] => {
+    const { plan, diagnostics } = compileProject(project(files), { globals: ["hostValue"] });
+    return [plan !== null, diagnostics.filter((d) => d.code === "TSC014").map((d) => d.severity)];
+  };
+  for (const [form, { draft, refused }] of Object.entries(NOT_COVERED)) {
+    assert.deepEqual(refusals(draft(false)), [true, ["warning"]], form);
+    assert.deepEqual(refusals(draft(true)), refused ? [false, ["error"]] : [true, []], form);
+  }
+});
+
+test("a form the checker does not cover hides no later one that runs, and stays refused in a declaration, where the analysis ends at it, or where code that runs needs what it stands for", () => {
+  for (const [what, files] of [
+    [
+      "a play after a play",
+      main(
+        `if false { let clip: media = ${play("clip")} }\nlet other: media = ${play("other")}\nexit`,
+      ),
+    ],
+    [
+      "a parameter's default",
+      main(
+        'function pick: integer | string { return 1 }\nfunction side(xs = [pick()]) { say "x", instant }\nexit',
+      ),
+    ],
+    [
+      "a load's default, which declares its key's type",
+      main('let u: integer | string = 1\nif false { let a = load "k", default: u }\nexit'),
+    ],
+    [
+      "a parse the analysis ends at",
+      main(
+        'let written: integer[] = [1]\nlet copy = written\nif false { copy = fromJson("[2]", default: [2], files: false) }\nexit',
+      ),
+    ],
+    [
+      "a text a running store brings, met first at a read that cannot run",
+      main(
+        'function f {\n  let a = { inner: { n: 1 } }\n  a = a.inner\n  let bad = { n: "text" }\n  let c = a\n  if false { return c.n }\n  c = bad\n  let total: integer = c.n\n  say "${total}", instant\n}\nf()\nexit',
+      ),
+    ],
+    [
+      "a list's check that a call beside it takes away, where only the call cannot run",
+      main(
+        "function bonus: boolean { return false }\nlet enabled = false\nlet ok = (enabled and bonus()) or (([1, hostValue] + [2])[0] == 1)\nsay ok, instant\nexit",
+      ),
+    ],
+    [
+      "a variable's check that a store of outside data takes away, where only that store cannot run",
+      main(
+        'let count = 6\ncount += hostValue\nsay "count ${count}", instant\nexit\nfunction side {\n  let half = hostValue - 1\n  count = half\n}',
+      ),
+    ],
+  ] as const) {
+    const { plan, errors } = compiled(files, ["hostValue"]);
+    assert.deepEqual([plan, errors], [null, ["TSC014"]], what);
+  }
+});
+
+test("a form that the answers per call cover is not called one the checker does not cover, also where it cannot run", () => {
+  const { plan, diagnostics } = compileProject(
+    project(
+      main(
+        'let z: integer[] = load "k", default: []\nfunction same(x) {\n  let y = x\n  return y\n}\nsame("a")\nif false { save [same(1)] as "k" }\nexit',
+      ),
+    ),
+  );
+  assert.notEqual(plan, null);
+  assert.ok(!diagnostics.some((d) => d.code === "TSC014"));
+});
+
+test("a form in a draft that nothing covers leaves a running function its answers per call", () => {
+  const { plan, diagnostics } = compileProject(
+    project(
+      main(
+        'function side {\n  return 1\n  return "x"\n}\nfunction twice(p) {\n  let local = p\n  say local + local, instant\n}\ntwice(3)\ntwice("x")\nexit',
+      ),
+    ),
+  );
+  assert.notEqual(plan, null);
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code !== "TSV065").map((d) => `${d.severity} ${d.code}`),
+    ["warning TSC014"],
+  );
 });

@@ -67,19 +67,16 @@ function timerSettlements(events: readonly GeneratedEvent[]): [number, string, n
   );
 }
 
-for (const [name, what, warnings] of [
-  // (V30 §13: each store into a timer's own property is checked when the script runs, with the warning)
-  ["timer-async", "timers without a block play to their end", Array<string>(4).fill("TSV043")],
-  ["timer-silent", "18 million silent rounds of a 1 ms timer are skipped", []],
+for (const [name, what] of [
+  ["timer-async", "timers without a block play to their end"],
+  ["timer-silent", "18 million silent rounds of a 1 ms timer are skipped"],
   [
     "timer-goto",
     "a goto of a file stops the non-persistent timers of the activation it leaves, from a function frame too",
-    [],
   ],
   [
     "timer-call-file",
     "an end stops the non-persistent timers of the called file it leaves; a persistent one finishes in the caller",
-    [],
   ],
 ] as const)
   test(`${what}, also restored and forked at every stop`, async () => {
@@ -87,7 +84,6 @@ for (const [name, what, warnings] of [
       fresh: FRESH,
       record: { answers: 100 },
       continued: true,
-      warnings,
     });
     assert.equal(played.ending, "halted");
   });
@@ -118,9 +114,7 @@ test("a repeating timer whose round is zero fails before it exists", async () =>
 });
 
 test("the timer play reaches the states its fixture is written for: rounds, a warning, an early end and stops", async () => {
-  const events = playOut(
-    fresh(await waitingFixture("timer-async", Array<string>(4).fill("TSV043"))),
-  );
+  const events = playOut(fresh(await waitingFixture("timer-async")));
   assert.equal(
     events.filter((event) => event.kind === "actionRequested" && event.action.kind === "timer")
       .length,

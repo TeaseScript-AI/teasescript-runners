@@ -18,7 +18,7 @@ import { parse } from "./parser.js";
 import type { ScriptHeader } from "./script-header.js";
 import { projectSpeakerNames, runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
-import { validateCapturedInstructionPlan } from "./plan/validation.js";
+import { type PlanValidationError, validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
   isValidatedImmutableInstructionPlan,
   markValidatedImmutableInstructionPlan,
@@ -714,8 +714,9 @@ function checkFlow(
 }
 
 /**
- * Lowers the error-free files into one plan; a lowering diagnostic belongs to the file it arose in, and a failure of the
- * finished plan to `main.tease`. `trace` receives what the checks that follow the plan read it back as source with.
+ * Lowers the error-free files into one plan; a lowering diagnostic belongs to the file it arose in, a refusal of the
+ * finished plan to its instruction's file, and a stack failure while it is validated to `main.tease`. `trace` receives
+ * what the checks that follow the plan read it back as source with.
  */
 function lowerProject(
   files: CompiledProjectFile[],
@@ -762,8 +763,9 @@ function lowerProject(
     );
     return null;
   }
-  const file = files[failure.file]!;
-  file.result = withDiagnostic(file.result, failure.diagnostic);
+  const { path, diagnostic } = failure;
+  const file = files.find(({ result }) => result.path === path)!;
+  file.result = withDiagnostic(file.result, diagnostic);
   return null;
 }
 
@@ -877,7 +879,12 @@ function sourceSpanAt(source: string, start: number, end: number) {
   return createSourceSpan(from, createSourcePosition(end, line, column));
 }
 
+/** A native stack overflow: a `RangeError` or a regex's `SyntaxError` in V8, an `InternalError` in SpiderMonkey. */
 export function isNativeStackExhaustion(error: unknown): boolean {
+  // EVIDENCE: external: a class of Firefox alone, made and read as a `RangeError` is; `lib` does not name it.
+  const { InternalError } = globalThis as { readonly InternalError?: typeof RangeError };
+  if (InternalError !== undefined && error instanceof InternalError)
+    return error.message.toLowerCase().includes("recursion");
   if (!(error instanceof RangeError) && !(error instanceof SyntaxError)) return false;
   const message = error.message.toLowerCase();
   if (error instanceof RangeError) {
@@ -888,45 +895,33 @@ export function isNativeStackExhaustion(error: unknown): boolean {
   return message.startsWith("invalid regular expression:") && message.endsWith("stack overflow");
 }
 
-/** The first plan validation error as a diagnostic of the file whose instruction it concerns. */
+/** The first plan validation error at an instruction, at that instruction's source; without one, the first of all. */
 function compiledPlanValidationDiagnostic(
   plan: InstructionPlan,
-): { readonly file: number; readonly diagnostic: Diagnostic } | null {
+): { readonly path: string; readonly diagnostic: Diagnostic } | null {
   const validation = validateCapturedInstructionPlan(plan);
   if (validation.valid) return null;
-  const match = validation.errors.flatMap((error) => {
-    const instructionMatch = /^\$\.instructions\[(\d+)\]/u.exec(error.path);
-    if (instructionMatch === null) return [];
-    const instructionIndex = Number(instructionMatch[1]);
-    if (
-      !Number.isSafeInteger(instructionIndex) ||
-      plan.instructions[instructionIndex]?.kind !== "interaction"
-    ) {
-      return [];
-    }
-    return [{ error, instructionIndex }];
-  })[0];
-  if (match === undefined) {
-    return {
-      file: 0,
-      diagnostic: createDiagnostic(
-        DiagnosticSeverity.Error,
-        "TSC006",
-        `Compiled instruction plan is invalid: ${validation.errors[0]!.message}`,
-        planLocationToSourceSpan(plan.files[0]!.sourceSpan),
-      ),
-    };
-  }
-
+  const located = validation.errors.find((error) => errorInstruction(error) !== null);
+  const { message } = located ?? validation.errors[0]!;
+  const instruction = located === undefined ? null : errorInstruction(located);
+  const main = plan.files[0]!;
   return {
-    file: plan.files.findIndex((file) => match.instructionIndex < file.endInstruction),
+    path: instruction === null ? main.path : instructionSourcePath(plan, instruction),
     diagnostic: createDiagnostic(
       DiagnosticSeverity.Error,
       "TSC006",
-      `Compiled interaction data is rejected by the current instruction-plan validation boundary: ${match.error.message}`,
-      planLocationToSourceSpan(plan.instructions[match.instructionIndex]!.span),
+      `Compiled instruction plan is invalid: ${message}`,
+      planLocationToSourceSpan(
+        instruction === null ? main.sourceSpan : plan.instructions[instruction]!.span,
+      ),
     ),
   };
+}
+
+/** The index of the instruction a plan validation error's path leads into, or `null` for a part outside them. */
+function errorInstruction({ path }: PlanValidationError): number | null {
+  const index = /^\$\.instructions\[(\d+)\]/u.exec(path)?.[1];
+  return index === undefined ? null : Number(index);
 }
 
 /** A diagnostic's code, place, and text, which two reports of one problem share. */

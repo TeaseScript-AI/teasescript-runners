@@ -130,6 +130,7 @@ test("toRegex makes a regex of pattern text, or gives its default for text that 
   assert.deepEqual(unknown.said, ["/d/"]);
   const wrongDefault = playValid('say toRegex("(", default: value)\nexit', {
     globals: { value: "x" },
+    warnings: ["TSV078"],
   });
   assert.equal(wrongDefault.failure?.code, "TSR058");
   assert.equal(

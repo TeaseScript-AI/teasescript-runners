@@ -107,7 +107,7 @@ test("the player may replace or clear a prefill, a cleared field is retried, and
   const trace = await played(
     'let answer = askText "Name?", prefill: value\nexit',
     [RUN, answer("text", submitted("")), answer("text", submitted("Grace")), RUN],
-    { compile: { globals: ["value"] }, fresh: { globals: { value: "Ada" } } },
+    { compile: { globals: ["value"] }, warnings: ["TSV078"], fresh: { globals: { value: "Ada" } } },
   );
   unchanged(trace, 1, "invalidPayload");
   assert.equal(trace.ending, "halted");
@@ -250,6 +250,7 @@ test("an invalid dynamic prefill fails before the field opens", async () => {
     const label = `${source} with ${JSON.stringify(value)}`;
     const trace = await played(source, [RUN], {
       compile: { globals: ["value"] },
+      warnings: ["TSV078"],
       fresh: { globals: { value } },
     });
     // EVIDENCE: invariant: a failed play's projected state holds its failure's code and message.
@@ -349,6 +350,7 @@ test("a computed prefill keeps its runtime arithmetic errors whether or not the 
     ]) {
       const trace = await played(source, [RUN], {
         compile: { globals: ["hint"] },
+        warnings: hint === "hint" ? ["TSV078"] : [],
         fresh: { globals: { hint: "N" } },
       });
       assert.equal(stateAt(trace).failure?.code, "TSR036", source);
@@ -371,6 +373,7 @@ test("a retained settlement of a field without a prefill presents none", async (
     "let answer = askText value\nexit",
     { globals: { value: "Ada" } },
     ["value"],
+    ["TSV078"],
   );
   complete(session, "text", submitted("Grace"));
   session.run();

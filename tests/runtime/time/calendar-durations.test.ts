@@ -100,7 +100,6 @@ test("days and weeks are exact, calendar units follow 'calendar', and both show 
   assert.deepEqual(
     says(
       "say 2 calendar months / 2\nsay 2 * 1 calendar week\nsay 1 calendar month - 1 calendar month\nexit",
-      { warnings: ["TSV043", "TSV043"] }, // #6425
     ),
     ["1 calendar month", "14 calendar days", "0 calendar days"],
   );
@@ -163,8 +162,7 @@ test("days and weeks are exact, calendar units follow 'calendar', and both show 
     "let a = [f() calendar mo, 1 calendar day]",
   ])
     compileValidPlan(`${named}${source}\nexit`);
-  // #6425: the date addition warns even with a calendar unit.
-  compileValidPlan(`${named}let a = getDate() + xs[0] calendar y\nexit`, {}, ["TSV043"]);
+  compileValidPlan(`${named}let a = getDate() + xs[0] calendar y\nexit`);
   // Without a unit after it, 'calendar' gets the same error after a name, a member, an element, a call, or parentheses
   // as after a number, at the word, also where a list or an operator goes on after it.
   for (const [source, column] of [
@@ -237,7 +235,6 @@ test("a calendar duration stays one; durations compare by length, calendar durat
         "say 3 calendar days > 1 calendar day",
         "exit",
       ].join("\n"),
-      { warnings: ["TSV043", "TSV043"] }, // #6425
     ),
     ["true", "true", "true", "true", "true", "54", "2.25", "1.5", "true", "true"],
   );
@@ -411,7 +408,6 @@ test("dates move by calendar units with clamping, and subtract to calendar days"
         "say (2 calendar years).months",
         "exit",
       ].join("\n"),
-      { warnings: Array<string>(9).fill("TSV043") }, // #6425
     ),
     [
       "2026-02-28",
@@ -467,7 +463,6 @@ test("dates move by calendar units with clamping, and subtract to calendar days"
   assert.deepEqual(
     says(
       'let d = toDate("2026-10-09")\nd += 1 calendar day\nd -= 2 calendar days\nsay d.toISO()\nexit',
-      { warnings: ["TSV043", "TSV043"] }, // #6425
     ),
     ["2026-10-08"],
   );
@@ -492,7 +487,7 @@ test("a local date and time moves only by calendar units, keeping its clock time
         "say (dinner + 1 calendar day).toAbsoluteDateTime() - dinner.toAbsoluteDateTime()",
         "exit",
       ].join("\n"),
-      { temporalContext: AMSTERDAM, warnings: ["TSV043", "TSV043", "TSV043", "TSV043"] }, // #6425
+      { temporalContext: AMSTERDAM },
     ),
     ["2026-03-29T18:00", "2026-04-29T18:00", "2026-02-28T09:00", "2026-03-29T19:00", "23 hours"],
   );
@@ -558,9 +553,9 @@ test("an absolute date and time moves only by exact time, and elapsed-time consu
   );
   assert.ok(compileErrors("timer 1 calendar day\nexit").length > 0);
   assert.equal(
-    playValid(`${DYNAMIC}let t = timer async 10 s\nt.remaining = dynamic(1 calendar week)\nexit`, {
-      warnings: ["TSV043"],
-    }).failure?.code,
+    hostFailure("let t = timer async 10 s\nt.remaining = dynamic(1 calendar week)\nexit", [
+      "TSV041",
+    ])?.code,
     "TSR065",
   );
 });

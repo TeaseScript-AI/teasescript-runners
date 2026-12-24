@@ -33,19 +33,6 @@ export * as api from "./budget.js";
   *[Symbol.iterator](): Generator<string> { yield "x"; }
 }
 `,
-  "src/type-inference/core/contract/key-ids.ts": `export class PathSteps {
-  readonly #raw: readonly string[];
-  readonly length: number;
-  constructor(raw: readonly string[]) { this.#raw = raw; this.length = raw.length; }
-  at(index: number): string | undefined { return this.#raw[index]; }
-}
-export interface KeyWalk {
-  readonly path: readonly string[] | PathSteps;
-  prefix(length: number): string;
-}
-export function keyWalk(key: string): KeyWalk { return { path: [], prefix: () => key }; }
-export function isPathSteps(steps: readonly string[] | PathSteps): steps is PathSteps { return steps instanceof PathSteps; }
-`,
 };
 const ITERATION = readFileSync(
   new URL("../../../src/type-inference/core/charged-iteration.ts", import.meta.url),

@@ -687,7 +687,7 @@ const GROUP_PLAYS: readonly (readonly [
     ["r", "r"],
     "TSR043@40",
   ],
-  ["direct", "peer/+/right/integer", ["1"], "peer/%/right/angle", [], "TSR009@22"],
+  ["direct", "peer/+/right/integer", ["1"], "actual/literal non-whole", ["r", "r"], "TSR043@25"],
   [
     "direct",
     "flow/inside/if-else type test",

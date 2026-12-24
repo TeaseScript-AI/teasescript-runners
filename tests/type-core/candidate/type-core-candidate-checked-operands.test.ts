@@ -18,12 +18,9 @@ import { SliceIndex } from "../../../src/type-inference/core/check-result/slice-
 import { identityView } from "../../../src/type-inference/core/identity-view.js";
 import { OPERATOR_ROWS } from "../../../src/type-inference/core/operator-table.js";
 import {
-  CHECKED_FORMS,
-  checkedFormOf,
   OPERAND_POSITIONS,
   operandRules,
   positionsOf,
-  type CheckedForm,
 } from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { spanIn, type Written } from "../../helpers/type-core-answer-pairs.js";
@@ -678,7 +675,18 @@ function ended(steps: readonly Step[]): Ended {
 // --- the inventory, from the code that decides the forms, before any case ---
 
 /**
- * The wrappers the gate reads through (`CHECKED_FORMS` takes the operand as the identity view gives it, unwrapped):
+ * The product's operand forms, each by the operand as the identity view gives it, unwrapped: an untyped transfer's read,
+ * and a division of outside data.
+ */
+const FORMS = {
+  transfer: (written: Expression): boolean => written.kind === "identifier",
+  division: (written: Expression): boolean =>
+    written.kind === "binaryExpression" && written.operator === "/",
+};
+type Form = keyof typeof FORMS;
+
+/**
+ * The wrappers the gate reads through (it takes the operand as the identity view gives it, unwrapped):
  * none; the parentheses `unwrap` strips; and an identity call, which the view reads as its argument in parentheses
  * (`identity-view.ts`, r4-452), written directly, in parentheses, or nested.
  */
@@ -801,8 +809,8 @@ const fittingOf = (position: Position): readonly [string, string] => {
   return FITTING[result];
 };
 
-/** Each form's keys at a position, typed over `CHECKED_FORMS`: a form without its part does not compile. */
-const PARTS: { readonly [F in CheckedForm]: (position: Position) => readonly string[] } = {
+/** Each form's keys at a position. */
+const PARTS: { readonly [F in Form]: (position: Position) => readonly string[] } = {
   transfer: (position) => [
     ...transferAxes(position).map(
       ([wrapper, ingress, item]) => `transfer ${position.id} ${wrapper} ${ingress} ${item}`,
@@ -826,9 +834,7 @@ const PARTS: { readonly [F in CheckedForm]: (position: Position) => readonly str
 };
 
 const inventory = (): string[] =>
-  CHECKED.flatMap((position) =>
-    CHECKED_FORMS.map(([form]) => form).flatMap((form) => PARTS[form](position)),
-  );
+  CHECKED.flatMap((position) => Object.values(PARTS).flatMap((part) => part(position)));
 
 // --- the cases ---
 
@@ -842,11 +848,7 @@ interface Case {
   readonly source: string;
   readonly globals?: readonly string[];
   /** the key's slot and form, checked on the parsed source before the case counts */
-  readonly operand?: {
-    readonly position: Position;
-    readonly text: string;
-    readonly form: CheckedForm;
-  };
+  readonly operand?: { readonly position: Position; readonly text: string; readonly form: Form };
   readonly answer:
     | { readonly refused: string; readonly at: string }
     | { readonly erred: string; readonly at: string }
@@ -912,6 +914,12 @@ type Stated = Written | readonly [severity: string, code: string, at: string];
 const routeRefuses = (position: Position, ingress: Ingress, object: boolean): boolean =>
   (position.cls !== "shown" && !dividesUnknown(position)) || (object && ingress !== "argument");
 
+/** The line of `position`'s use that holds `read` inside `wrapper`, the read alone marked. */
+function markedRead(position: Position, wrapper: Wrapper, read: string): string {
+  const { operation, lines = say } = TEMPLATES[position.id]!;
+  return lines(operation(wrap(wrapper, `«${read}»`))).find((line) => line.includes("«"))!;
+}
+
 function transferCase(
   position: Position,
   wrapper: Wrapper,
@@ -965,14 +973,16 @@ function transferCase(
     };
   }
   // (outside data at `${…}` warns at the read; outside data beside a known kind at a parameter without a written type
-  // warns at the call that brings it, checked where it is used; outside data alone gets no warning today where V30 §13
-  // and ADR 0021 rule 1.5 give one at the use, the gap of #5811: it runs)
+  // warns at the call that brings it, checked where it is used; outside data alone warns at the use, V30 §13)
   const interpolation = position.id === "stringLiteral:interpolation";
   const warns: Stated[] = [
     ...(interpolation && calls.includes(HOST)
       ? [["warning", "TSV042", `"\${${wrap(wrapper, `«${read}»`)}}"`] as const]
       : []),
     ...(argument && item === "mix outside" ? [["warning", "TSV078", `f(«${HOST}»)`] as const] : []),
+    ...(item === "outside" && !interpolation
+      ? [["warning", "TSV078", markedRead(position, wrapper, read)] as const]
+      : []),
   ];
   const hosts = calls.includes(HOST) ? outsideValues(position) : [null];
   return {
@@ -1219,10 +1229,16 @@ function divisionCase(
       ...(numberOverOutside ? {} : { held: "refused" as const }),
     };
   if (isoNull) return { ...base, answer: NULLABLE_READ, warns: sides(false), held: "refused" };
-  // (a quotient the consuming call takes no warning for today where V30 §13 gives one is the gap of #5811; it runs)
+  // (a quotient that may also be a kind the position does not take, or that is of two outside values and so of no known
+  // kind, is checked there, V30 §12 and §13: it warns where no default stands in)
+  const checked: readonly Stated[] =
+    fallback === "none" &&
+    (outsideBoth || [...kinds].some((kind) => !position.takes.includes(kind)))
+      ? [["warning", "TSV078", siteIn(expression, undefined)]]
+      : [];
   return {
     ...base,
-    warns: sides(true),
+    warns: [...sides(true), ...checked],
     answer: DIVISION_HOSTS.map((host) => {
       const q = each(host);
       if ("fault" in q)
@@ -1239,8 +1255,8 @@ function divisionCase(
   };
 }
 
-/** Each form's cases at a position, typed over `CHECKED_FORMS`. */
-const BUILDERS: { readonly [F in CheckedForm]: (position: Position) => readonly Case[] } = {
+/** Each form's cases at a position. */
+const BUILDERS: { readonly [F in Form]: (position: Position) => readonly Case[] } = {
   transfer: (position) => [
     ...transferAxes(position).map(([wrapper, ingress, item]) =>
       transferCase(position, wrapper, ingress, item),
@@ -1290,8 +1306,7 @@ function operandProblem(c: Case): string | null {
   // (another operand at the slot, a second option's text or a typed fallback's own conversion, is not the key's)
   const found = all.filter((operand) => text(operand) === c.operand!.text);
   if (found.length !== 1) return `${found.length} operands ${c.operand.text} at the slot`;
-  const form = checkedFormOf(unwrap(found[0]!));
-  return form === c.operand.form ? null : `the slot's form is ${form}`;
+  return FORMS[c.operand.form](unwrap(found[0]!)) ? null : `the slot holds no ${c.operand.form}`;
 }
 
 /** A request's action as `Action` reads it (its JSON, every field checked where it is read). */
@@ -1475,7 +1490,7 @@ test("every checked position has its template and every template a checked posit
 let built: readonly Case[] | undefined;
 const productCases = (): readonly Case[] =>
   (built ??= CHECKED.flatMap((position) =>
-    CHECKED_FORMS.map(([form]) => form).flatMap((form) => BUILDERS[form](position)),
+    Object.values(BUILDERS).flatMap((builder) => builder(position)),
   ));
 
 /** Each difference of `cases` from their stated answers, the first 20. */
@@ -1566,16 +1581,6 @@ const CONTROLS: readonly Case[] = [
     answer: { refused: ARGUMENT, at: "decimals: «m»" },
   },
   {
-    key: "D1 other operator",
-    source: "say round(hostValue * 2)\nexit",
-    answer: { refused: ARGUMENT, at: "hostValue * 2" },
-  },
-  {
-    key: "D2 a duration beside a number",
-    source: "say round((hostValue otherwise 2 s) / 2)\nexit",
-    answer: { refused: ARGUMENT, at: "(hostValue otherwise 2 s) / 2" },
-  },
-  {
     key: "D2 an angle beside a number",
     source: "say round((hostValue otherwise 2 deg) / 2)\nexit",
     answer: { refused: ARGUMENT, at: "(hostValue otherwise 2 deg) / 2" },
@@ -1589,7 +1594,12 @@ const CONTROLS: readonly Case[] = [
   {
     key: "domain ln",
     source: 'say "${ln((0 s) / hostValue)}"\nexit',
-    answer: { refused: ARGUMENT, at: "(0 s) / hostValue" },
+    // (a duration over a duration is a number, V30 §35; that it is 0 here is a check of a value, V30 §13)
+    warns: [
+      ["warning", "TSV078", "«(0 s) / hostValue»"],
+      ["warning", "TSV043", "(0 s) / «hostValue»"],
+    ],
+    answer: plays([2, fails("TSV043", "«ln((0 s) / hostValue)»")]),
   },
   {
     key: "domain sqrt",
@@ -1629,6 +1639,7 @@ const CONTROLS: readonly Case[] = [
         "round(«copy» / 2)",
         divides("say round(copy / 2)", 0, ["integer"], "copy"),
       ],
+      ["warning", "TSV078", "round(«copy / 2»)"],
     ],
     answer: plays([wholeDuration(1000), fails("TSV043", "round(copy / 2)")], [6, HALTED]),
   },
@@ -1658,6 +1669,7 @@ const CONTROLS: readonly Case[] = [
         "«hostValue» / (",
         divides("say round(hostValue / (hostValue * 0))", 0, null),
       ],
+      ["warning", "TSV078", "round(«hostValue / (hostValue * 0)»)"],
       [
         "warning",
         "TSV043",
@@ -1672,6 +1684,94 @@ const CONTROLS: readonly Case[] = [
     answer: plays([2, fails("TSR036", "hostValue / (hostValue * 0)")]),
   },
 ];
+
+/**
+ * An operation on outside data where its result is used (V30 §12, §13): of unknown type, so it plans with a warning there
+ * and the run checks it, unless no result of the operation fits, which the route refuses.
+ */
+const RESULTS: readonly Case[] = [
+  {
+    key: "a product where a number is needed",
+    source: "say round(hostValue * 2)\nexit",
+    // (a product may be a duration too, which `*` lets pass: checked and warned of where it is used, V30 §12)
+    warns: [
+      ["warning", "TSV043", "«hostValue» * 2"],
+      ["warning", "TSV078", "«hostValue * 2»"],
+    ],
+    answer: plays(
+      [3, { status: "halted", failure: null, said: ["6"] }],
+      [wholeDuration(1000), fails("TSV043", "«round(hostValue * 2)»")],
+      ["3", fails("TSR027", "«hostValue» * 2")],
+    ),
+  },
+  {
+    key: "a product no result of which fits",
+    source: "say round(5 s * hostValue)\nexit",
+    answer: { refused: ARGUMENT, at: "5 s * hostValue" },
+  },
+  {
+    key: "a quotient of outside data with a number to fall back on",
+    source: "say round((hostValue otherwise 2) / 2)\nexit",
+    // (the script's own 2 makes a number too, V30 §18: a kind that fits, whoever brings it)
+    warns: [
+      ["warning", "TSV043", "(«hostValue otherwise 2») / 2"],
+      ["warning", "TSV078", "«(hostValue otherwise 2) / 2»"],
+    ],
+    answer: plays(
+      [null, { status: "halted", failure: null, said: ["1"] }],
+      [6, { status: "halted", failure: null, said: ["3"] }],
+      [wholeDuration(1000), fails("TSV043", "«round((hostValue otherwise 2) / 2)»")],
+    ),
+  },
+  {
+    key: "a product into a parameter its default decides",
+    source: "function f(p = 0) {\n  say round(p)\n}\nf(hostValue * 2)\nexit",
+    warns: [
+      ["warning", "TSV078", "round(«p»)"],
+      ["warning", "TSV043", "«hostValue» * 2"],
+    ],
+    answer: plays(
+      [3, { status: "halted", failure: null, said: ["6"] }],
+      [wholeDuration(1000), fails("TSV043", "«round(p)»")],
+    ),
+  },
+  {
+    key: "a product into such a parameter, no result of which fits",
+    source: "function f(p = 0) {\n  say round(p)\n}\nf(5 s * hostValue)\nexit",
+    // (the default's own whole number is no result of the product)
+    answer: { refused: ARGUMENT, at: "round(«p»)" },
+  },
+  {
+    key: "a quotient where a whole number is required",
+    source: "say pow(-1, hostValue / 2)\nexit",
+    // (V30 §12: a quotient is a `number`, also a whole one, which the run's check would let pass; ruling 85907)
+    answer: { refused: ARGUMENT, at: "hostValue / 2" },
+  },
+  {
+    key: "a quotient there, beside another call's whole number",
+    source: "function f(v) {\n  say pow(-8, v)\n}\nf(hostValue / 2)\nf(2)\nexit",
+    // (the 2 that fits is no result of the quotient)
+    answer: { refused: ARGUMENT, at: "pow(-8, «v»)" },
+  },
+  {
+    key: "a quotient as an amount of calendar days",
+    source: "let d = (hostValue / 2) calendar days\nexit",
+    // (V30 §12: a whole number is required there, though the amount of any other unit may be a number)
+    answer: { refused: "this unit expression", at: "(hostValue / 2) calendar days" },
+  },
+  {
+    key: "a quotient beside the program's own duration",
+    source: "say round((hostValue otherwise 2 s) / 2)\nexit",
+    answer: { refused: ARGUMENT, at: "(hostValue otherwise 2 s) / 2" },
+  },
+];
+
+test("an operation on outside data plans with a check where its result is used, unless none of its results fits", () => {
+  const failures = RESULTS.flatMap((c) =>
+    judged(c, undefined).map((problem) => `${c.key}: ${problem}`),
+  );
+  assert.deepEqual(failures, []);
+});
 
 test("each clause's control outside the product has its stated answer", () => {
   const failures = CONTROLS.flatMap((c) =>
@@ -1751,6 +1851,7 @@ const PRODUCED: readonly Case[] = [
     // (x's fanned kinds, each from outside data, over another outside value: D3 takes the number among them)
     warns: [
       ["warning", "TSV043", "«hostValue» / 2", divides("let x = hostValue / 2", 0, ["integer"])],
+      ["warning", "TSV078", "round(«x / anotherValue»)"],
       [
         "warning",
         "TSV043",

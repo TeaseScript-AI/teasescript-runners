@@ -636,7 +636,7 @@ test("a class decides through its earliest member no guard of the path holds, in
     checks: checks.map(([kind, target, against, boundary, offset, end]) => ({
       kind,
       target,
-      against: [against],
+      against: against.split("|"),
       boundary,
       site: { file: "main.tease", offset, end },
     })),
@@ -672,7 +672,7 @@ test("a class decides through its earliest member no guard of the path holds, in
         ],
         [
           ["copy-type", "raw", "integer", false, 10, 19],
-          ["copy-type", "box.element", "string", false, 88, 92],
+          ["copy-type", "box.element", "string|null", false, 88, 92],
           ["null-check", "box.element", "integer", false, 129, 135],
           ["integer-check", "box.element", "integer", false, 129, 135],
           ["integer-check", "box.element", "integer", false, 129, 135],

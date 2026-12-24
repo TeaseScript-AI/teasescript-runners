@@ -313,11 +313,17 @@ test("joined and appended elements keep the list's element type", () => {
         "let values: (integer | string)[] = [1]",
         'values += ["a"]',
         'values.addAll([2, "b"])',
+        // (the written type accepts the joined result and reaches a direct fallback or default, #6471)
+        "let maybe: integer[]? = null",
+        'let words = ["a"]',
+        'values.addAll([3] + ["c"])',
+        'values.addAll(maybe otherwise ["d"])',
+        "values.add(words.get(3, default: 0))",
         'say "${mixed.join()} ${values.join()}"',
         "exit",
       ].join("\n"),
     ),
-    ["1, 2.5, 0.5 1, a, 2, b"],
+    ["1, 2.5, 0.5 1, a, 2, b, 3, c, d, 0"],
   );
   const outside = 'let values: (integer | string)[] = []\nvalues.addAll([2, "b", true])\nexit';
   assert.deepEqual(
@@ -328,6 +334,23 @@ test("joined and appended elements keep the list's element type", () => {
     ]),
     [["error", "TSV041", "true"]],
   );
+  // A wrong cell of an added literal is the error's place, in a nested literal and in a default (#6471).
+  assert.deepEqual(
+    diagnostics(
+      'let rows: (integer | string)[][] = []\nrows.add([2, "b"])\nrows.add([true])\nexit',
+    ).map(([code, , text]) => [code, text]),
+    [["TSV041", "true"]],
+  );
+  for (const menu of ["menu", "menu: integer[][]"]) {
+    const wrong = `let ${menu} = []\nlet whole: integer[] = []\nwhole.addAll(menu.get(3, default: [1, "a"]))\nexit`;
+    assert.deepEqual(
+      compileSource(wrong).diagnostics.flatMap(({ severity, code, span }) =>
+        severity === "error" ? [[code, wrong.slice(span.start.offset, span.end.offset)]] : [],
+      ),
+      [["TSV041", '"a"']],
+      menu,
+    );
+  }
   // A list without a written type holds one type, as a list literal of both would.
   for (const [join, mixed] of [
     ['let words = ["a"]\nlet both = numbers + words', "numbers + words"],

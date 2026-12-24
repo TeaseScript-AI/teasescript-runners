@@ -15,6 +15,7 @@ import {
   type ItemTag,
   type Writer,
 } from "../../items.js";
+import { handleStoreOf } from "../../admission/message-text.js";
 import { described } from "../../messages.js";
 import { propertyName } from "../../program.js";
 import {
@@ -45,8 +46,8 @@ import { nullWarning, obligation, propertiesOf } from "../reports/warnings.js";
 
 // A method's or a member's receiver, and the receiver of every store through a member and every add: not null, has the
 // member, a property present; a reference's member (`REFERENCE`) is the runtime's, but a handle's property of one type
-// at a read (docs/specifications/type-inference-accepted-record/contract.md#r4-529), a message's `text` at a store
-// (contract.md#r4-467), and a call on a handle, which its kind's methods judge (contract.md#r4-489).
+// at a read (docs/specifications/type-inference-accepted-record/contract.md#r4-529), one a script can assign at a store
+// (admission.md#r4-549), and a call on a handle, which its kind's methods judge (contract.md#r4-489).
 
 /** A method call's arguments as its receiver's kinds take them: how many without a name, and the names of the others. */
 interface CallArguments {
@@ -159,6 +160,7 @@ export function memberChecks(
   receiverPlace?: PlaceId,
   elements?: readonly ItemTag[],
   argumentsOf: (tag: ItemTag) => string | undefined = () => undefined,
+  handlesAlone = false,
 ): void {
   // (the rule names the receiver's text, a label's where it is one: made where the error or a warning first names it)
   let named:
@@ -193,11 +195,12 @@ export function memberChecks(
   };
   const nulls = kinds.filter((item) => item.tag === "null");
   const others = kinds.filter((item) => item.tag !== "null");
-  // (a call on a handle is judged by its kind's methods; a handle's properties and a speaker's members are the runtime's)
+  // (a call on a handle is judged by its kind's methods; a handle's properties, but its own `ownMember` below, and a
+  // speaker's members are the runtime's)
   const unmodelled = (tag: ItemTag): boolean =>
     REFERENCE.has(tag) && !(use === "call" && isHandleKind(tag));
-  // (a handle's own member, `HANDLE_MEMBERS`: a read of its property of one type that is never `null`, and a store into
-  // a message's `text`, which is assignable)
+  // (a handle's own member, `HANDLE_MEMBERS`: a read of its property of one type that is never `null`, a store into a
+  // message's `text`, and a store that reaches handles alone, whose value is judged by the property's type, r4-549)
   const name = member.slice(1);
   const ownMember = (tag: ItemTag): boolean =>
     use !== "call" &&
@@ -205,7 +208,8 @@ export function memberChecks(
     isHandleKind(tag) &&
     (use === "read"
       ? propertyTypeOn([tag], name) !== undefined
-      : tag === "messageHandle" && isAssignableHandleProperty("messageHandle", name));
+      : handlesAlone ||
+        (tag === "messageHandle" && isAssignableHandleProperty("messageHandle", name)));
   const lacking = others.filter(
     (item) => concrete(item) && !unmodelled(item.tag) && !takes(item.tag),
   );
@@ -327,7 +331,9 @@ export function receivers(walk: Consumers): void {
     ),
   )) {
     walk.reading = d.prep ?? d.node;
-    const receiver = withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
+    const store = handleStoreOf(walk.admission, d);
+    const own = store !== null && store.kind !== "messageHandle" ? store.receiver : null;
+    const receiver = own ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const owner = d.into === undefined ? undefined : program.projOf.get(d.into)?.owner;
     const at = d.into !== undefined ? ownSpan(walk, d.into, d.site) : d.site;
     const recvPath = keyPath(d.recv!);
@@ -431,6 +437,9 @@ export function receivers(walk: Consumers): void {
       member,
       extra,
       owner,
+      undefined,
+      undefined,
+      own !== null,
     );
   }
   // (an add on a value no name holds makes no definition, `Definitions.#store`: its receiver is judged here as a call's,

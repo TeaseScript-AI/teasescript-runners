@@ -14,41 +14,20 @@ export function selectReceiver(
 ): boolean {
   const path = frame.path!;
   const handle = frame.handle!;
-  for (;;) {
-    const resumed = frame.operand === "child";
+  let operand = "";
+  if (frame.operand === "child") {
+    operand = walk.written;
     frame.operand = "";
-    if (frame.next === 0) {
-      const first = path.deferred ? path.steps[0]!.key! : path.value;
-      if (first !== null && !resumed) {
-        if (path.deferred) walk.statements.push(...(path.before ?? []));
-        frame.operand = "child";
-        walk.child(first);
-        return false;
-      }
-      if (path.deferred) {
-        walk.statements.push(
-          `${path.root(handle, "")};`,
-          ...(path.rooted === undefined ? [] : [path.rooted(handle)]),
-          `${path.steps[0]!.call(handle, walk.written)};`,
-        );
-        frame.next = 2;
-        continue;
-      }
-      walk.statements.push(`${path.root(handle, resumed ? walk.written : "")};`);
-      if (path.rooted !== undefined) walk.statements.push(path.rooted(handle));
-      frame.next = 1;
-      continue;
-    }
-    const step = path.steps[frame.next - 1];
-    if (step === undefined) break;
-    if (step.key !== null && !resumed) {
-      if (step.receiver !== null) walk.statements.push(`${step.receiver(handle)};`);
+    frame.next += 1;
+  }
+  for (let part = path[frame.next]; part !== undefined; part = path[frame.next]) {
+    if (part.kind === "operand") {
       frame.operand = "child";
-      walk.child(step.key);
+      walk.child(part.expression);
       return false;
     }
-    if (step.again !== null) walk.statements.push(`${step.again(handle)};`);
-    walk.statements.push(`${step.call(handle, resumed ? walk.written : "")};`);
+    walk.statements.push(...part.statements(handle, operand));
+    operand = "";
     frame.next += 1;
   }
   frame.next = 0;

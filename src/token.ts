@@ -16,6 +16,7 @@ export const TokenKind = {
   KeywordAs: "keywordAs",
   KeywordExit: "keywordExit",
   KeywordLet: "keywordLet",
+  KeywordConst: "keywordConst",
   KeywordIf: "keywordIf",
   KeywordElse: "keywordElse",
   KeywordTrue: "keywordTrue",

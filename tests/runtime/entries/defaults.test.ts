@@ -37,11 +37,12 @@ async function compared(
   name: string,
   globals: Record<string, SerializableRuntimeValue>,
   property = false,
+  warnings: readonly string[] = [],
 ): Promise<{ readonly verdict: string; readonly own: string }> {
   // Only the type core's backend gives `fromJson` the type its default implies; production's leaves it out.
   const { plan, table } = property
     ? corePlan(`${source}\nexit`, GLOBALS)
-    : program(`${source}\nexit`, GLOBALS);
+    : program(`${source}\nexit`, GLOBALS, warnings);
   if (property)
     assert.ok(
       JSON.stringify(plan.instructions).includes('"expected"'),
@@ -143,17 +144,15 @@ test("fromJson read as its expected type warns and repairs from its default as t
 });
 
 test("a conversion's default is checked as today's checks it", async () => {
+  // (the default comes from the host, so the call warns: V30 §13)
+  const source = "say toNumber(hostValue, default: hostOther), instant";
   assert.deepEqual(
-    await compared("say toNumber(hostValue, default: hostOther), instant", "toNumber", {
-      hostValue: "x",
-      hostOther: 7,
-    }),
+    await compared(source, "toNumber", { hostValue: "x", hostOther: 7 }, false, ["TSV078"]),
     { verdict: "halted", own: "halted []" },
   );
-  const wrong = await compared("say toNumber(hostValue, default: hostOther), instant", "toNumber", {
-    hostValue: "x",
-    hostOther: "seven",
-  });
+  const wrong = await compared(source, "toNumber", { hostValue: "x", hostOther: "seven" }, false, [
+    "TSV078",
+  ]);
   assert.equal(wrong.verdict, "failed");
   assert.match(wrong.own, /^TS[RV]\d{3} /u);
 });

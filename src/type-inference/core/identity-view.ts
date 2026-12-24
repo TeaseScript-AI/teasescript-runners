@@ -103,6 +103,7 @@ const CORE_CHECKS_ON_SOURCE: Translations<CoreRuntimeChecks> = {
   cellChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   addChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   chosenChecks: (value, on) => (value === undefined ? value : nodeMap(value, on)),
+  constantWrites: (value, on) => (value === undefined ? value : nodeMap(value, on)),
   requireExisting: nodeSet,
   indexChecks: nodeSet,
   fallbackChecks: nodeMap,

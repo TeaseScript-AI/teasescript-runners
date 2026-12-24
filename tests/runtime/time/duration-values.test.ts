@@ -200,7 +200,7 @@ test("wait never measures a calendar duration; doubled units and overflow are re
 
 test("a wait rejects a calendar duration at runtime", () => {
   assert.equal(
-    playValid("let a = dynamic(1 calendar mo)\nwait a\nexit", fromHost([])).failure?.code,
+    playValid("let a = dynamic(1 calendar mo)\nwait a\nexit", fromHost(["TSV078"])).failure?.code,
     "TSR065",
   );
 });
@@ -230,14 +230,15 @@ test("wait accepts duration values and keeps its trailing unit form", () => {
   }
   assert.deepEqual(diagnostics("wait -(1 s)\nexit"), ["TSV011"]);
   assert.equal(
-    playValid("wait d\nexit", { globals: { d: wholeDuration(-1000) } }).failure?.code,
+    playValid("wait d\nexit", { globals: { d: wholeDuration(-1000) }, warnings: ["TSV078"] })
+      .failure?.code,
     "TSR050",
   );
 });
 
 test("wait rejects a dynamic duration with a trailing unit", () => {
   assert.equal(
-    playValid("let d = dynamic(1 s)\nwait d ms\nexit", fromHost([])).failure?.code,
+    playValid("let d = dynamic(1 s)\nwait d ms\nexit", fromHost(["TSV078"])).failure?.code,
     "TSR027",
   );
 });

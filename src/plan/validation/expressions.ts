@@ -8,7 +8,7 @@ import { LOCK_CALLS } from "../../capture-call.js";
 import { conversionWaitsForFiles, isConversion } from "../../conversions.js";
 import { ANGLE_UNITS, CALENDAR_DURATION_UNITS, DURATION_UNITS } from "../../language-facts.js";
 import { dictMethod } from "../../dict-operations.js";
-import { listMethod } from "../../list-methods.js";
+import { listMethod, receiverChangingMethodNames } from "../../list-methods.js";
 import { compileRegex, isCanonicalRegexFlags } from "../../regex.js";
 import { isPathGlob, packageGlobProblem, packagePathProblem } from "../../project-paths.js";
 import { normalizeTagName } from "../../tags.js";
@@ -21,6 +21,7 @@ import {
   rejectUnknownFields,
   requireString,
   validateSpan,
+  validateOptionalConstantWrite,
   fieldsByKind,
   validateTemporaryId,
 } from "../validation-support.js";
@@ -53,7 +54,16 @@ const EXPRESSION_FIELDS: ReadonlyMap<string, readonly string[]> = new Map(
       ["template", "parts"],
       ["property", "object", "name"],
       ["index", "object", "index"],
-      ["call", "callee", "arguments", "typeCheck", "indexCheck", "fallbackCheck", "expected"],
+      [
+        "call",
+        "callee",
+        "arguments",
+        "typeCheck",
+        "indexCheck",
+        "fallbackCheck",
+        "constantWrite",
+        "expected",
+      ],
       ["unary", "operator", "operand"],
       ["unit", "operand", "calendar", "unit"],
       ["angleUnit", "operand", "unit"],
@@ -433,6 +443,14 @@ function validateExpressionNode(
             `${path}.indexCheck`,
           ),
         );
+      validateOptionalConstantWrite(
+        value,
+        isRecord(value.callee) &&
+          value.callee.kind === "property" &&
+          isOneOf(value.callee.name, receiverChangingMethodNames()),
+        path,
+        errors,
+      );
       validateOptionalTypeCheck(value, path, errors, "fallbackCheck");
       if (
         "fallbackCheck" in value &&

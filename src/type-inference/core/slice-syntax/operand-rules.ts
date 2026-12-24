@@ -113,8 +113,8 @@ export interface OperandRule {
   /**
    * Where `check` handles, as the script runs, each value of a kind the analysis has not proved fits: a number
    * function's value no domain of its contract reads, a conversion's value (refused, or its fallback) or a shown text
-   * (at `${…}` a list's elements checked, elsewhere a list refused whole); the forms `slice-answers.ts`'s
-   * `checkedForm` admits there (#3728).
+   * (at `${…}` a list's elements checked, elsewhere a list refused whole); `slice-answers.ts`'s `transferRead` admits
+   * an untyped transfer's read there (#3728).
    */
   readonly checked?: "number" | "conversion" | "shown";
   /**
@@ -135,28 +135,6 @@ export interface OperandRule {
    * (V30 §13, r4-533).
    */
   readonly writtenNull?: true;
-}
-
-/**
- * The forms `slice-answers.ts`'s `checkedForm` admits at a `checked` position (#3728), each by the operand's syntax as
- * the identity view gives it (an identity call read as its argument in parentheses, `identity-view.ts`), its
- * parentheses unwrapped: a read (`transfer`) and a division (`division`).
- */
-export const CHECKED_FORMS = [
-  ["transfer", (written: Expression): boolean => written.kind === "identifier"],
-  [
-    "division",
-    (written: Expression): boolean =>
-      written.kind === "binaryExpression" && written.operator === "/",
-  ],
-] as const;
-
-/** The checked-operands test's fixture builders are keyed by it, so a form added here fails to build without its cases. */
-export type CheckedForm = (typeof CHECKED_FORMS)[number][0];
-
-/** The form of `CHECKED_FORMS` an unwrapped operand is written in, or `null`. */
-export function checkedFormOf(written: Expression): CheckedForm | null {
-  return CHECKED_FORMS.find(([, test]) => test(written))?.[0] ?? null;
 }
 
 /**
@@ -1109,7 +1087,7 @@ export function positionsOf(
           : node.kind === "openUrlStatement"
             ? ("url" satisfies RowPosition<typeof node.kind>)
             : ("text" satisfies RowPosition<typeof node.kind>);
-      // (by the arguments' own names: a named argument with no rule is refused, `unadmittedOperands`)
+      // (by the arguments' own names: a named argument with no rule is refused, `runCheckedOperands`)
       return readByName(
         node.kind,
         node.arguments.map((argument) => [

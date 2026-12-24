@@ -144,7 +144,7 @@ const PUBLIC: Readonly<
         "shared by `contract/key-ids.ts`, `tests/type-core/contract/type-core-key-ids.test.ts`",
       signatures: "`contract.ts` and `contract/literal-index.ts`",
       othersBelowOf:
-        "shared by `contract/class-groups.ts`, `contract/gather.ts`, `contract/objects.ts`, `tests/type-core/contract/type-core-objects.test.ts`",
+        "shared by `contract/class-groups.ts`, `contract/gather.ts`, `contract/objects.ts`",
       plusIndex:
         "shared by `indexes/plus-index.ts`, `tests/type-core/type-core-plus-index.test.ts`",
       structures: "`contract.ts` and `contract/identity.ts`",

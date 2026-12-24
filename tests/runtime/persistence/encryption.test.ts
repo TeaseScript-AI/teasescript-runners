@@ -572,7 +572,13 @@ test("an encrypt call fails at runtime without a way to open, with an argument o
     ],
   ];
   const failures = [];
-  for (const lines of sources) failures.push(failure(await play(lines.join("\n"))));
+  for (const lines of sources) {
+    // (a parse beside `default: null` may hold any type, so its use warns, V30 §13)
+    const warnings = /= fromJson\(.*default: null\)$/u.test(lines[0]!) ? ["TSV078"] : [];
+    failures.push(
+      failure(await play(lines.join("\n"), undefined, { wallClockMs: WALL_CLOCK_MS, warnings })),
+    );
+  }
   assert.deepEqual(failures, [
     {
       code: "TSV043",

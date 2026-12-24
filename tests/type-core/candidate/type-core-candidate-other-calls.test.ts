@@ -70,7 +70,12 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
   [
     "a file's encrypt call and Base64, from outside data",
     "let l = encryptFile(hostValue, password: true, publicKey: false, timeLock: false)\nlet b = fileToBase64(hostValue)",
-    { warnings: [] },
+    {
+      warnings: [
+        ["TSV078", "encryptFile(«hostValue»"],
+        ["TSV078", "fileToBase64(«hostValue»"],
+      ],
+    },
   ],
   ["escapeMarkup's text", 'let t = escapeMarkup("<b>").uppercase()', { warnings: [] }],
   [
@@ -101,12 +106,12 @@ const ROWS: readonly (readonly [name: string, source: string, expected: Expected
       says: ["2", "A", "end"],
     },
   ],
-  // an argument the default rule does not admit stays held (#5691), named; one V30 calls wrong is refused there
   [
     "a computed outside value as a hash's text",
     'let h = hashText(hostValue otherwise "a")',
-    { refused: ARGUMENT, at: 'hostValue otherwise "a"' },
+    { warnings: [["TSV078", 'hostValue otherwise "a"']] },
   ],
+  // an argument the default rule does not admit stays held (#5691), named; one V30 calls wrong is refused there
   ["a number as a hash's text", "let h = hashText(5)", { refused: ARGUMENT, at: "5" }],
   // (a percentage that is text, which V30 §16 calls a compile error, and a known one outside 0 through 100, V30's error)
   ["text as a percentage", 'let p = percentile([1, 2], "50")', { refused: ARGUMENT, at: '"50"' }],

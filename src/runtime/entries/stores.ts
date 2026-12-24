@@ -1,9 +1,11 @@
 import { previewCanonical } from "../chain/variable-previews.js";
 import type { EntryTrace } from "../chain/trace-hooks.js";
 import { DICT_ACCESS } from "../../dict-operations.js";
+import type { ConstantWrite } from "../../constant-rules.js";
 import { hasAssignableProperties, handleKindOf } from "../../handle-members.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import { checkIndexTarget, type IndexStoreContext } from "../native/operations/access.js";
+import { refuseConstantWrite } from "../native/operations/constant-writes.js";
 import { noValueYet, undeclaredName } from "../expression-rules/bindings.js";
 import {
   type BindingsRecord,
@@ -173,10 +175,10 @@ export interface StoreEntries {
     key?: NativeValue,
   ): void;
   /**
-   * What `target` leads to now, read at `K.object`; with `K.requireExisting` an object without the property `TSR017`;
-   * then a copy of `value` in an object's property, else by the receiver's rule: a speaker's
-   * (`setSpeakerProperty`), a message's (`storeMessage`), the camera view's (`writeCameraProperty`, its warning
-   * `TSW010` at `P`), a timer's (`storeTimer`), media's (`storeMedia`); another handle's is a defect, else `TSR003`.
+   * What `target` leads to now, read at `K.object`; with `K.constantWrite` its check (`refuseConstantWrite`, at `P`),
+   * then with `K.requireExisting` an object without the property `TSR017`; then a copy of `value` in an object's
+   * property, else by the receiver's rule (`setSpeakerProperty`, `storeMessage`, `writeCameraProperty`, `storeTimer`,
+   * `storeMedia`); a handle that takes no store is a defect, any other value `TSR003`.
    */
   storeProperty(
     constant: PropertyTarget,
@@ -185,8 +187,9 @@ export interface StoreEntries {
     value: NativeValue,
   ): void;
   /**
-   * What `target` leads to now, read at `K.object`, then `key` as `validateTarget` checks it, and a dict's new key past
-   * the size limit (`TSR088`); then a copy of `value` there, a new dict key last.
+   * What `target` leads to now, read at `K.object`, `K.constantWrite` as in `storeProperty`, then `key` as
+   * `validateTarget` checks it, and a dict's new key past the size limit (`TSR088`); then a copy of `value` there, a
+   * new dict key last.
    */
   storeIndex(
     constant: IndexTarget,
@@ -279,12 +282,16 @@ export interface PropertyTarget {
   readonly property: string;
   readonly object: PlaceId;
   readonly requireExisting: boolean;
+  /** `AssignInstruction.constantWrite`, where the plan has one. */
+  readonly constantWrite?: ConstantWrite;
 }
 
 /** An index store's target: its index's facts and the place of its prepared object. */
 export interface IndexTarget {
   readonly index: OperandFacts;
   readonly object: PlaceId;
+  /** As `PropertyTarget`'s. */
+  readonly constantWrite?: ConstantWrite;
 }
 
 /**
@@ -495,10 +502,13 @@ export function storeEntries<S extends EntryState<S>>(
           new IndexTargetContext(state, constant, place, target),
         );
       }),
-    storeProperty: ({ property, object: objectPlace, requireExisting }, place, target, value) =>
+    storeProperty: (constant, place, target, value) =>
       atPlace(state, place, () => {
-        const object = resolve(target, objectPlace);
-        // before anything changes, prepared references included
+        const { property, requireExisting, constantWrite } = constant;
+        const object = resolve(target, constant.object);
+        // both before anything changes, prepared references included
+        if (constantWrite !== undefined)
+          refuseConstantWrite(constantWrite, object, target, state.span(place));
         if (requireExisting && object instanceof NativeObject && !object.properties.has(property))
           throw missingObjectProperty(
             referenceLabel(target),
@@ -562,6 +572,8 @@ export function storeEntries<S extends EntryState<S>>(
     storeIndex: (constant, place, target, key, value) =>
       atPlace(state, place, () => {
         const object = resolve(target, constant.object);
+        if (constant.constantWrite !== undefined)
+          refuseConstantWrite(constant.constantWrite, object, target, state.span(place));
         const checked = checkIndexTarget(
           object,
           key,

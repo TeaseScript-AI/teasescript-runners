@@ -22,6 +22,7 @@ import {
 } from "../contract/key-ids.js";
 import { completes, withoutEmpty } from "../exact-path.js";
 import type { FlowNode } from "../flow-graph.js";
+import { storeCarriesPartChecks } from "../invocations/gate.js";
 import type { Item, ItemTag } from "../items.js";
 import { sharing } from "../sharing.js";
 import { addRest } from "./classes.js";
@@ -337,6 +338,20 @@ export function* scanAt(
   let sawNull = false;
   let unsettledCopies: Map<Definition, UnsettledCopy> | undefined;
   let openCopies: Set<Definition> | undefined;
+  // (the scan reads equal copies by their class's representative: an equal copy before the decider is as open where its
+  // own store carries the parts' checks; one after it meets the decided kind and owes an ordinary check)
+  const openBefore = (decider: Definition): Pick<ScanFound, "openCopies"> => {
+    if (openCopies === undefined) return {};
+    const end = admission.sourceOrder(decider);
+    const found = new Set(openCopies);
+    for (const copy of openCopies)
+      for (const member of admission.members.get(copy) ?? []) {
+        work.charge("checks");
+        if (admission.sourceOrder(member) >= end) break;
+        if (storeCarriesPartChecks(program, member)) found.add(member);
+      }
+    return { openCopies: found };
+  };
   // (the written unions' kinds of the unsettled copies so far: a store that would settle one with a kind no member takes
   // keeps main's answer, its error at that store, #4262 ruling 50297; a member takes a kind as its written type does,
   // so a fraction settles no `integer` member: widening is the decided copy's, after its member is chosen)
@@ -395,7 +410,7 @@ export function* scanAt(
               (yield* evaluate(d, at)).some((item) => item.tag === "null")),
           byWritten: true,
           ...(unsettledCopies === undefined || !unsettled ? {} : { unsettledCopies }),
-          ...(openCopies === undefined ? {} : { openCopies }),
+          ...openBefore(d),
           permitsNull: tags.includes("null") || joinedNull,
           copied: term,
           own: first!.own === true,
@@ -520,7 +535,7 @@ export function* scanAt(
             (yield* evaluate(d, at)).some((item) => item.tag === "null")),
         byWritten: strict,
         ...(unsettledCopies === undefined ? {} : { unsettledCopies }),
-        ...(openCopies === undefined ? {} : { openCopies }),
+        ...openBefore(d),
         ...(answer.valueTyped === true ? { valueTyped: true as const } : {}),
         ...(openAt === null ? {} : { open: typeTags(openAt) }),
         permitsNull: sawNull || copiedTags.includes("null") || joinedNull,
@@ -558,7 +573,7 @@ export function* scanAt(
         nullable: true,
         byWritten: false,
         ...(unsettledCopies === undefined ? {} : { unsettledCopies }),
-        ...(openCopies === undefined ? {} : { openCopies }),
+        ...openBefore(d),
         permitsNull: false,
         copied: null,
         decider: d,

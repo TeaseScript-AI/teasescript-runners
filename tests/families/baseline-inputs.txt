@@ -31,6 +31,7 @@ src/compiler/lowering/interactions.ts
 src/compiler/lowering/say.ts
 src/compiler/project-flow.ts
 src/compiler/statement-facts.ts
+src/constant-rules.ts
 src/conversions.ts
 src/day-waits.ts
 src/delay-rules.ts
@@ -203,6 +204,7 @@ src/type-inference/core/admission/admitted.ts
 src/type-inference/core/admission/boundaries.ts
 src/type-inference/core/admission/checked-read.ts
 src/type-inference/core/admission/classes.ts
+src/type-inference/core/admission/decided-returns.ts
 src/type-inference/core/admission/decision.ts
 src/type-inference/core/admission/eligibility.ts
 src/type-inference/core/admission/governed.ts
@@ -249,6 +251,7 @@ src/type-inference/core/check-result/changed-copies.ts
 src/type-inference/core/check-result/check-result.ts
 src/type-inference/core/check-result/choice-buttons.ts
 src/type-inference/core/check-result/chosen-check.ts
+src/type-inference/core/check-result/constant-writes.ts
 src/type-inference/core/check-result/conversion-operands.ts
 src/type-inference/core/check-result/diagnostic-sites.ts
 src/type-inference/core/check-result/dict-keys.ts
@@ -256,6 +259,7 @@ src/type-inference/core/check-result/element-reads.ts
 src/type-inference/core/check-result/form-shapes.ts
 src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
+src/type-inference/core/check-result/handle-values.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -280,6 +284,7 @@ src/type-inference/core/check-result/reached.ts
 src/type-inference/core/check-result/reserved-cells.ts
 src/type-inference/core/check-result/ruled-out-selections.ts
 src/type-inference/core/check-result/runtime-plan.ts
+src/type-inference/core/check-result/settled-comparisons.ts
 src/type-inference/core/check-result/settled-receivers.ts
 src/type-inference/core/check-result/single-call-join.ts
 src/type-inference/core/check-result/slice-index.ts
@@ -294,6 +299,7 @@ src/type-inference/core/check-result/waived-paths.ts
 src/type-inference/core/check-result/ways.ts
 src/type-inference/core/check-result/written-literal-lets.ts
 src/type-inference/core/checks/interactions.ts
+src/type-inference/core/constant-at.ts
 src/type-inference/core/consumers.ts
 src/type-inference/core/consumers/kinds.ts
 src/type-inference/core/consumers/model.ts
@@ -366,6 +372,7 @@ src/type-inference/core/flow-graph.ts
 src/type-inference/core/flow-graph/callables.ts
 src/type-inference/core/flow-graph/calls.ts
 src/type-inference/core/flow-graph/dominators.ts
+src/type-inference/core/flow-graph/endings.ts
 src/type-inference/core/flow-graph/expressions.ts
 src/type-inference/core/flow-graph/keys.ts
 src/type-inference/core/flow-graph/literals.ts
@@ -378,6 +385,7 @@ src/type-inference/core/function-requirements/compose.ts
 src/type-inference/core/function-requirements/derive.ts
 src/type-inference/core/function-requirements/model.ts
 src/type-inference/core/identity-view.ts
+src/type-inference/core/indexes/dead-stores.ts
 src/type-inference/core/indexes/guards.ts
 src/type-inference/core/indexes/handlers.ts
 src/type-inference/core/indexes/nesting.ts
@@ -482,6 +490,7 @@ src/values/value-predicates.ts
 src/values/value-shapes.ts
 src/way-facts.ts
 src/web-url.ts
+src/written-constant.ts
 tests/families/base-record.mjs
 tests/families/baseline-build.json
 tests/families/baseline-inputs.mjs

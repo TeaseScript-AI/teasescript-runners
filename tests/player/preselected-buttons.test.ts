@@ -89,6 +89,7 @@ test("an askBoolean prefill known only at runtime is true or false, null or blan
   const plan = compileValidPlan(
     'function ask(p) {\n    return askBoolean "Ready?", prefill: p\n}\nlet a = ask(value)\nexit',
     { globals: ["value"] },
+    ["TSV078"],
   );
   const held = await heldBuildOf(buildOfPlan(plan));
   const started = (value: SerializableRuntimeValue) =>

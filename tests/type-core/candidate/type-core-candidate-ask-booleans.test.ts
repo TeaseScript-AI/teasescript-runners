@@ -227,11 +227,11 @@ test("an askBooleans operand gives its one answer, V30's, and each run ends as i
       ["error TSV043 cancel: «3»"],
       [],
     ],
-    // outside data, read directly (still without V30's warning, #6309), through a variable or a written open list
+    // outside data, read directly (with V30 §13's warning, #5754), through a variable or a written open list
     [
       `let r = ${toggles(`"Q?", texts: hostValue, ${PREFILL}`)}`,
       true,
-      [],
+      ["warning TSV078 texts: «hostValue»"],
       [
         [listOf("A", "B"), HALTED],
         [1, TSR052],
@@ -241,7 +241,7 @@ test("an askBooleans operand gives its one answer, V30's, and each run ends as i
     [
       `let r = ${toggles(`"Q?", texts: [hostValue, "B"], ${PREFILL}`)}`,
       true,
-      [],
+      ['warning TSV078 «[hostValue, "B"]»'],
       [
         [true, TSR052],
         [1, TSR052],
@@ -273,7 +273,8 @@ test("an askBooleans operand gives its one answer, V30's, and each run ends as i
     [
       `let ts: list = hostValue\nlet r = ${toggles('"Q?", texts: ts, prefill: [true]')}`,
       true,
-      ["warning TSV041 «hostValue»"],
+      // (the store checks a list, not its elements)
+      ["warning TSV041 «hostValue»", "warning TSV078 texts: «ts»"],
       [
         [listOf("A"), HALTED],
         [listOf("A", "B"), TSR058],

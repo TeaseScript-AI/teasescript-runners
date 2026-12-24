@@ -9,7 +9,7 @@ import { propertyName, type ProjectView } from "../../program.js";
 import { explainingItem, type DiagnosticRule } from "../../result.js";
 import { error } from "../reports/diagnostics.js";
 import { defaultNull } from "./fallbacks.js";
-import { hasProperty, LITERALS, unsettledItem } from "../kinds.js";
+import { hasProperty, unsettledItem } from "../kinds.js";
 import type { Offending } from "../model.js";
 import {
   keyLabel,
@@ -26,13 +26,12 @@ import { obligation, propertiesOf, warning } from "../reports/warnings.js";
 
 // A projection's consumers: a `for` loop's iterable, an element selection, a member access.
 
-/** Whether a value is a literal's own syntax: a scalar, collection or record literal. */
+/** Whether a value is a collection's or a record's own syntax. */
 function literalSyntax(walk: Consumers, value: PlaceId): boolean {
   const place = walk.pass.program.ownPlaces[value]?.kind;
   return (
     place?.kind === "value" &&
-    (LITERALS.has(place.node) ||
-      ["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"].includes(place.node))
+    ["listLiteral", "setLiteral", "dictLiteral", "objectLiteral"].includes(place.node)
   );
 }
 

@@ -31,7 +31,8 @@ import { REASON, type Item } from "./items.js";
 import { methodCategory } from "./method-categories.js";
 import { siteKey } from "./program.js";
 import { propertyNames } from "./property-names.js";
-import type { CoreDiagnostic, Obligation } from "./result.js";
+import type { CoreDiagnostic, HandleStoreSubject, Obligation } from "./result.js";
+import type { HandleKind } from "../../handle-members.js";
 import type { Work } from "./solver.js";
 
 /*
@@ -96,6 +97,8 @@ export class Consumers {
   readonly admission: Admission;
   /** The values a consumer answered by the quiet path. */
   readonly quiet = new Set<PlaceId>();
+  /** The literal cells a store's error names, which their fallback's check does not name again. */
+  readonly wrongCells = new Set<PlaceId>();
   /** Each consumer read's demand and the work it was the first to compute; `null` outside `withWorkRecords`. */
   readonly reads: ReadWork[] | null = workRecord();
   /** Each admission decision's demand: its work, its allowance, whether it stopped. */
@@ -123,8 +126,10 @@ export class Consumers {
   >();
   /** Each value's label's recipe (`keyLabel`), made once from its owner's. */
   readonly labels = new Map<PlaceId, Label>();
-  /** The stores into a message's `text` judged as a written `string` place's, by node, each its receiver as written (`textStoreDecisions`). */
-  readonly textStores = new Map<FlowNode, string>();
+  /** The stores into a handle's own property judged as a written place's, by node (`handleStoreDecisions`). */
+  readonly handleStores = new Map<FlowNode, HandleStoreSubject>();
+  /** The handle kind each store into a handle's own property reaches, judged or not, by node (`handleStoreOf`). */
+  readonly handleKinds = new Map<FlowNode, HandleKind>();
 
   public constructor(
     readonly pass: CorePass,

@@ -17,7 +17,7 @@ import { CapReached } from "../budget.js";
 import { each, some, sorted } from "../charged-iteration.js";
 import type { IdentityView } from "../identity-view.js";
 import { arrivalsOf, type Arrivals, type Reaching } from "../invocations/arrivals.js";
-import { type ItemTag, REASON } from "../items.js";
+import { type ItemTag, marksSeveralCalls, REASON } from "../items.js";
 import { perCallStoreError } from "../messages/errors.js";
 import { chosenCheckWarning, testedStoreWarning } from "../messages/warnings.js";
 import { bareOf, factOf, type FactKind, isKind } from "../region/producers.js";
@@ -457,7 +457,7 @@ function familiesOf(a: Answers, id: PlaceId): Family[] | null {
   const { work } = a;
   const found = new Set<Family>();
   for (const item of each(work, STEPS, a.place(id).contract.kinds)) {
-    if (item.tag === "unknown" && item.reasons === REASON.deferred) continue;
+    if (marksSeveralCalls(item)) continue;
     if (item.cert !== "def" || item.extOnly === true) return null;
     if (
       item.tag === "integer" ||

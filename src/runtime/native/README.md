@@ -24,4 +24,5 @@ calls (`../entries/calls.ts`).
 
 - `values/`: the values, their canonical form, copies, `==`, keys and sets.
 - `operations/`: reads of native values, an index store's check, prepared references, the owner of the
-  speakers' properties (`speakers.ts`), and the kinds a list's items settle for an add's check (`settled-items.ts`).
+  speakers' properties (`speakers.ts`), the kinds a list's items settle for an add's check (`settled-items.ts`), and
+  the check of a write that may reach a constant's data (`constant-writes.ts`).

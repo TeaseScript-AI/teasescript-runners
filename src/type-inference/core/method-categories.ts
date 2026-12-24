@@ -29,6 +29,7 @@ import {
 } from "../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS, type TextResult } from "../../text-operations.js";
 import { TAG_QUERY_MATCHES } from "../../tag-query.js";
+import { PERSON_FIELDS, SPEAKER_NAME_LISTS } from "../../speaker-terms.js";
 import type { ValueKind } from "../../values/value-kinds.js";
 
 /*
@@ -438,6 +439,20 @@ export function toggleKinds(
 ): readonly ValueKind[] {
   if (rest.length === 0) return cancellable ? ["list", "null"] : ["list"];
   return rest.length === 1 && rest.at(0) === "element" ? ["boolean"] : [];
+}
+
+/**
+ * The kinds of a person field of the player profile at a path below it, or `null` for another name: text, or a name
+ * list, which holds at least one text (V30 §37; the session's start refuses a profile that holds anything else).
+ */
+export function personFieldKinds(
+  field: string,
+  rest: { readonly length: number; at(index: number): string | undefined },
+): readonly ValueKind[] | null {
+  if (!PERSON_FIELDS.has(field)) return null;
+  if (!SPEAKER_NAME_LISTS.has(field)) return rest.length === 0 ? ["string"] : [];
+  if (rest.length === 0) return ["list"];
+  return rest.length === 1 && rest.at(0) === "element" ? ["string"] : [];
 }
 
 /**

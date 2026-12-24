@@ -13,10 +13,12 @@ test("reports a missing speaker identifier and parses the next statement", () =>
   assert.deepEqual(statementKinds(result), ["exitStatement"]);
 });
 
-test("a malformed `global speaker` gives one error where the mistake is", () => {
+test("a malformed `global speaker` or `global const` gives one error where the mistake is", () => {
   const cases: readonly (readonly [string, string, number, number])[] = [
-    // `speaker` where the name of a global belongs takes a protected name (V30 §38).
+    // A keyword where the name of a global belongs takes a protected name (V30 §38).
     ["global speaker = 5\nexit", "TSV001", 0, 7],
+    ["global const = 5\nexit", "TSV001", 0, 7],
+    ["global const\nexit", "TSP013", 0, 12],
     ['global speaker: string = "Vera"\nexit', "TSV001", 0, 7],
     // The declaration needs its block, and the rest of its line gives no second error.
     ["global speaker vera = 5\nexit", "TSP018", 0, 20],

@@ -446,7 +446,7 @@ function index(
 /**
  * Whether an index read is read as a path: on a step (a property, an index, or a prepared reference) where a key may
  * change a value after a step (`keyChangeAfterStep`), or where its key on a prepared reference is more than a value
- * already evaluated, so the reference is walked again once the key is complete (`ReferencePath.deferred`).
+ * already evaluated, so the reference is walked again once the key is complete (`referencePath`).
  */
 function readAsPath(expression: Extract<ExpressionPlan, { readonly kind: "index" }>): boolean {
   const object = expression.object;
@@ -923,11 +923,16 @@ function callStep(
       ...(expression.typeCheck === undefined || name === "get"
         ? {}
         : { typeCheck: expression.typeCheck }),
+      ...(expression.constantWrite === undefined
+        ? {}
+        : { constantWrite: expression.constantWrite }),
     };
+    // (a guarded change is given its path too, which says whether it reached a speaker)
+    const passed = expression.constantWrite === undefined ? handle : (handle ?? frame.handle);
     const call =
-      handle === undefined
+      passed === undefined
         ? entryCode(walk.pool, "method", constant, walk.P(), frame.operand!, args)
-        : entryCode(walk.pool, "method", constant, walk.P(), frame.operand!, args, handle);
+        : entryCode(walk.pool, "method", constant, walk.P(), frame.operand!, args, passed);
     // The receipt of a receiver no variable read handed: a prepared handle's, or a value's (#3027).
     if (walk.traced) {
       const from = frame.handle ?? handle;

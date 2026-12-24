@@ -360,7 +360,12 @@ export function literalElements(
       }
       const inner =
         supplied === null && path.length > 0
-          ? admission.offendingAt(d, path, (items) => misfits(earliest, inferredOf(d, items).tags))
+          ? admission.offendingAt(
+              d,
+              path,
+              (items) => misfits(earliest, inferredOf(d, items).tags),
+              false,
+            )
           : null;
       // (#1765: the layers between the element and the leaf that may hold null, each element's by its form
       // (`mayHoldNull`, the pass's memo) in one walk down the error's path; the sentence's type alone, as the leaf's own

@@ -129,7 +129,7 @@ test("repeat overrides, nested and interrupting expiry blocks, and stops stay sa
   const override = await timed(
     "let t = timer(duration: (1..=3) s, async: true, repeat: true)\nt.repeatDuration = 2 s\nwait 8 s\nexit",
     serviced(4),
-    { compileWarnings: ["TSV043"], fresh: { ...FRESH, seed: 0x8765_4321 } },
+    { fresh: { ...FRESH, seed: 0x8765_4321 } },
   );
   // Only the first round comes from the range; every later round lasts the assigned 2 s without a draw.
   const drawn = stateAt(override, 0);
@@ -166,7 +166,6 @@ test("repeat overrides, nested and interrupting expiry blocks, and stops stay sa
   const huge = await timed(
     "let t = timer async 1 s\nt.remaining = 10000000000000000000 h\nwait 1 s\nexit",
     [RUN],
-    { compileWarnings: ["TSV043"] },
   );
   assert.equal(huge.failure?.code, "TSR050");
 
@@ -245,7 +244,6 @@ test("late observations run expiry blocks at their due scene time, like on-time 
       'let t = timer(duration: 1 s, async: true, repeat: true)\ntimer async 2 s { t.repeatDuration = 10 s }\nwait 5 s\nsay "${t.remaining} ${t.elapsed}"\nexit',
       [1, 2, 3, 5],
       ["8 seconds 5 seconds"],
-      ["TSV043"],
     ],
     [
       'let t = timer async 3 s { say "too late" }\ntimer async 1 s {\n  wait 1 s\n  t.stop()\n}\nwait 10 s\nexit',
@@ -503,7 +501,6 @@ test("late rounds from a fractional start match on time, plateaued rounds end no
   const adjusted = await timed(
     "wait 1 ms\nlet t = timer async 2 ms\nt.remaining = 0 ms\nwait 1 ms\nexit",
     timeline(1),
-    { compileWarnings: ["TSV043"] },
   );
   assert.equal(stateAt(adjusted).status, "waiting");
   const issued = requested(adjusted).find((action) => action.kind === "timer");
@@ -650,7 +647,7 @@ test("a settled timer record keeps only what its handle reads, the same at every
     "exit",
   ].join("\n");
   // Each next deadline until the end, plain, restored and forked at every stop, the three equal.
-  const compileWarnings = ["TSV043", ...shownTimerProperties(2), "TSV043", "TSV043", "TSV043"];
+  const compileWarnings = shownTimerProperties(2);
   const trace = await timed(source, serviced(4), { fork: true, compileWarnings });
   // Settled timers read no time left and the time they ran; controls change nothing and warn, except the silent stop.
   assert.deepEqual(said(trace), [

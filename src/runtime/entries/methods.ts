@@ -72,6 +72,8 @@ import { callTimerMethod } from "./timers.js";
 import { RoundRecorder } from "../operations/timer-lifecycle.js";
 import { callButtonMethod } from "./buttons.js";
 import type { StepReceiver } from "./stores.js";
+import type { ConstantWrite } from "../../constant-rules.js";
+import { refuseConstantWrite } from "../native/operations/constant-writes.js";
 import { atPlace, sessionDraws } from "./support.js";
 import { type OperandFacts, propertyReads } from "./values.js";
 import { checkAddedToNativeList } from "../native/operations/speakers.js";
@@ -89,6 +91,8 @@ export interface MethodConstant extends Pick<
   readonly index: OperandFacts | null;
   /** Whether a list's `get` checks its index first (`CallExpressionPlan.indexCheck`). */
   readonly indexCheck: boolean;
+  /** `CallExpressionPlan.constantWrite`, where the plan has one: checked first, on the receiver and its path. */
+  readonly constantWrite?: ConstantWrite;
   /**
    * How a failure names the receiver, as a store's step names its object: `{ label }`, the callee's object's `planLabel`,
    * or `"reference"` for a prepared receiver, which `method` is then given as a handle too, named as it stands.
@@ -121,8 +125,9 @@ export interface MethodEntries {
    * steps before that key walked again, `prepareAgain`): the callee's object is a path, prepared by the Stores'
    * entries, a root and one entry per step, in source order; when its value is read is the sentence above's. A
    * variable alone needs no preparation and is passed as it is. `handle`, given exactly where `K.receiver` is
-   * `"reference"` (else a defect), only names the receiver in a failure, nothing read or written through it. Then by
-   * the receiver's kind, at `P` but where named here or at `MethodConstant.index`:
+   * `"reference"` or, with `K.constantWrite`, the receiver a path (else a defect), names the receiver in a failure and
+   * says whether its path reached a speaker (`refuseConstantWrite`, `TSV004`), nothing read or written through it.
+   * Then by the receiver's kind, at `P` but where named here or at `MethodConstant.index`:
    * 1. A message's, timer's, media or button handle's method by `callMessage`, `callTimerMethod`, `callMedia` or
    *    `callButtonMethod`; the camera view's by `handleMethodName` (`TSR016`, `TSR028`; one the library calls is a
    *    defect).
@@ -174,8 +179,13 @@ export function methodEntries<S extends EntryState<S>>(state: SessionState<S>): 
   return {
     method: (constant, place, receiver, args, handle) =>
       atPlace(state, place, () => {
-        if ((constant.receiver === "reference") !== (handle !== undefined))
+        if (
+          constant.constantWrite === undefined &&
+          (constant.receiver === "reference") !== (handle !== undefined)
+        )
           throw new Error("A prepared receiver's call passes its handle, and only such a call.");
+        if (constant.constantWrite !== undefined)
+          refuseConstantWrite(constant.constantWrite, receiver, handle, state.span(place));
         const result = methodValue(state, constant, place, receiver, args, handle, pauseDueTimer);
         // The receiver's handoff, and a changing method's new version of its variable (#3027 step 7).
         // Only a collection's method changes a variable; a handle's changes its state.

@@ -121,11 +121,15 @@ function caseCondition(
     });
   const tests = switchCase.values.map((expression): ExpressionPlan => {
     const value = unwrap(expression);
+    const before = compiler.instructions.length;
+    const { plan } = compiler.lowerExpression(value);
+    if (compiler.instructions.length !== before)
+      throw new Error("A case value has instructions, which its one condition cannot run.");
     return {
       kind: "binary",
       operator: value.kind === "rangeExpression" ? "in" : "==",
       left: { kind: "temporary", temporaryId: subjectTemporary, span: planSpan(expression.span) },
-      right: compiler.lowerExpression(value).plan,
+      right: plan,
       span: planSpan(expression.span),
     };
   });

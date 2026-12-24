@@ -27,8 +27,12 @@ function delayAction(session: GeneratedRuntimeSession) {
 }
 
 /** Sessions of `source`'s build with no reading times, each run with a seed to its first stop. */
-async function starter(source: string, globals: Record<string, SerializableRuntimeValue> = {}) {
-  const build = await generated(source, [], globals);
+async function starter(
+  source: string,
+  globals: Record<string, SerializableRuntimeValue> = {},
+  warnings: readonly string[] = [],
+) {
+  const build = await generated(source, warnings, globals);
   return (seed = SEEDS[0]!) => {
     const session = createFreshGeneratedSession(build, { ...FRESH, seed, globals });
     const { events } = session.run();
@@ -297,8 +301,9 @@ async function rejectedDuration(
   code: string,
   subject: string,
   globals: Record<string, SerializableRuntimeValue> = {},
+  warnings: readonly string[] = [],
 ) {
-  const begin = await starter(source, globals);
+  const begin = await starter(source, globals, warnings);
   for (const seed of SEEDS) {
     const { build, session, events } = begin(seed);
     const { state } = session.inspectState();
@@ -320,7 +325,7 @@ async function rejectedDuration(
 }
 
 test("invalid dynamic timer durations fail deterministically before any action", async () => {
-  await rejectedDuration("timer d s\nexit", "TSR050", "d", { d: -1 });
+  await rejectedDuration("timer d s\nexit", "TSR050", "d", { d: -1 }, ["TSV078"]);
   await rejectedDuration(`${dynamic}let a = dynamic(3)\ntimer (a..a) s\nexit`, "TSR041", "a..a");
   await rejectedDuration(`${dynamic}let a = dynamic(0.5)\ntimer (a..3) s\nexit`, "TSR045", "a..3");
   const source = "timer (a..3) s\nexit";
@@ -333,13 +338,12 @@ test("invalid dynamic timer durations fail deterministically before any action",
 });
 
 test("a timer rejects a text duration before any action", async () => {
-  await rejectedDuration("timer d\nexit", "TSR050", "d", { d: "soon" });
+  await rejectedDuration("timer d\nexit", "TSR050", "d", { d: "soon" }, ["TSV078"]);
 });
 
 test("a wait rejects a range without a unit before any action", async () => {
-  await rejectedDuration("wait d\nexit", "TSR050", "d", {
-    d: { kind: "range", start: 1, end: 3, inclusive: false },
-  });
+  const d = { kind: "range", start: 1, end: 3, inclusive: false } as const;
+  await rejectedDuration("wait d\nexit", "TSR050", "d", { d }, ["TSV078"]);
 });
 
 test("a plan's wait is checked against its own rules", () => {

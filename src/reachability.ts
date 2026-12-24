@@ -227,7 +227,10 @@ export class Reachability {
   public endingDiagnostics(): Diagnostic[][] {
     return this.plan.files.map((file, index) => {
       const program = this.programs[index]!;
-      if (this.#local[file.rootEndInstruction - 1] === 0 || !program.statements.some(runsOnItsOwn))
+      if (
+        this.#reached[file.rootEndInstruction - 1] === 0 ||
+        !program.statements.some(runsOnItsOwn)
+      )
         return [];
       const last = program.statements
         .filter((statement) => statement.kind !== "functionDeclaration")

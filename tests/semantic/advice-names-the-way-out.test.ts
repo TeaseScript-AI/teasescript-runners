@@ -34,7 +34,6 @@ test("a date and time moved by calendar units and hours together is told a way t
   assert.deepEqual(messages(`${start}let u = t + (1 calendar day + 2 h)`), [message]);
   const stopped = playValid(
     `${start}for d in [1 calendar day, 1 calendar day + 2 h] { say (t + d).toISO() }\nexit`,
-    { warnings: ["TSV043"] },
   );
   assert.deepEqual(stopped.said, ["2026-10-05T12:00"]);
   assert.equal(stopped.failure?.code, "TSR009");
@@ -42,7 +41,6 @@ test("a date and time moved by calendar units and hours together is told a way t
   assert.deepEqual(
     playValid(
       `${start}say ((t + 1 calendar day).toAbsoluteDateTime() + 2 h).toDateTime().toISO()\nexit`,
-      { warnings: ["TSV043"] }, // #6425
     ).said,
     ["2026-10-05T14:00"],
   );

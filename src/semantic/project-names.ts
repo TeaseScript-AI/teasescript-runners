@@ -156,6 +156,7 @@ export class ProjectNames {
       const speaker = declaration.kind === "speakerDeclaration";
       const binding = {
         kind: speaker ? "speaker" : "variable",
+        constant: declaration.kind === "globalStatement" && declaration.constant,
         project: {
           file,
           span: declaration.name.span,

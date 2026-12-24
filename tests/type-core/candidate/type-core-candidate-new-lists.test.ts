@@ -12,7 +12,6 @@ import { HELD_MODES } from "../../helpers/type-core-held-host.js";
 import { OPTIONS, answered } from "../../helpers/type-core/type-core-candidate-asks-setup.js";
 
 const WHOLE_WITH_NUMBERS = "a join of a written type's whole numbers with numbers";
-const LOOP_VARIABLE = "a check of a loop variable";
 /** A row whose form the route refuses by any sentence (#4575). */
 const ANY = "any";
 
@@ -114,7 +113,6 @@ const ROWS: readonly Row[] = [
     "a loop over a plus, storing a fraction",
     "let seed: integer[] = [1] | for v in seed + [] { |   v = 2.5 |   say v | }",
     plays("2.5"),
-    LOOP_VARIABLE,
   ),
   row(
     "a loop over a plus storing into another list's element",
@@ -130,13 +128,27 @@ const ROWS: readonly Row[] = [
     "a loop over a plus storing a fraction, after a store of its name in a block before it",
     "let seed: integer[] = [1] | if true { |   let v = 1 |   v = 2 | } | for v in seed + [] { |   v = 2.5 |   say v | }",
     plays("2.5"),
-    LOOP_VARIABLE,
   ),
   row(
     "a loop over a written dict's load default, a fraction into its value",
     'let d: integer dict = dict{ a: 1 } | for k, v in load("k", default: d) { |   v = 2.5 |   say v | }',
     plays("2.5"),
-    LOOP_VARIABLE,
+  ),
+  // a loop over a value no variable holds (#5691): its variable has the element's type, as a copy
+  row(
+    "a loop over a text's words, storing text",
+    'let line = "a b" | for word in line.split(" ") { |   word = word.uppercase() |   say word | }',
+    plays("A | B"),
+  ),
+  row(
+    "a loop over a text's words, storing a number",
+    'let line = "a" | for word in line.split(" ") { |   word = 2 | }',
+    error("TSV041", "2"),
+  ),
+  row(
+    "a loop over a function's new list, storing a fraction",
+    "function make { |   return [1, 2] | } | for v in make() { |   v += 0.5 |   say v | }",
+    plays("1.5 | 2.5"),
   ),
   row(
     "a loop over an element of a written list, storing a fraction",

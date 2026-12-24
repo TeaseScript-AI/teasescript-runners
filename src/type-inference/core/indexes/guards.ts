@@ -64,6 +64,7 @@ interface Nest {
 }
 
 const COMPARISONS: ReadonlySet<string> = new Set(["<", "<=", ">", ">="]);
+const NO_PLACES: ReadonlySet<PlaceId> = new Set();
 
 /**
  * The operands a test at a truth position tests: a null comparison's, a type test's, a comparison's. An ordering
@@ -113,7 +114,14 @@ export class GuardIndex {
     byPlace: ReadonlyMap<PlaceId, ReadonlyMap<number, Regions<OperandRegion>>> | null;
     testedLength: number;
     nestCount: number;
-  }>("GuardIndex.lazy", { testedRelative: null, byPlace: null, testedLength: 0, nestCount: 0 });
+    plainTests: Map<Callable | null, Set<PlaceId> | null> | null;
+  }>("GuardIndex.lazy", {
+    testedRelative: null,
+    byPlace: null,
+    testedLength: 0,
+    nestCount: 0,
+    plainTests: null,
+  });
   /** Every step of a tested key's path (`testedSteps`). */
   readonly #testedSteps = Retained.set<string>("GuardIndex.#testedSteps");
   #narrowing: NarrowingIndex | null = null;
@@ -675,6 +683,82 @@ export class GuardIndex {
   public untested(place: PlaceId): boolean {
     const root = keyOf(place, []);
     return !this.belowTested.has(root) && !this.#branches.has(root) && !this.#operands.has(root);
+  }
+
+  /**
+   * The variables and parameters a callable's branches and loops choose by, where each chooses by plain tests alone: a
+   * name, a boolean or a number literal, at a truth position (through `and`, `or` and `not`), at a side of an ordering,
+   * or as a loop's count or list. `null` where it holds any other test: a type test, an equality, a text, a `switch`, a
+   * call, a member, whose outcome may follow a value's type.
+   */
+  public plainTests(callable: Callable): ReadonlySet<PlaceId> | null {
+    const tests = this.#lazy.plainTests ?? this.#plainTests();
+    const found = tests.get(callable);
+    return found === undefined ? NO_PLACES : found;
+  }
+
+  #plainTests(): Map<Callable | null, Set<PlaceId> | null> {
+    const { program } = this;
+    const { work, flow } = program;
+    const tests = Retained.map<Callable | null, Set<PlaceId> | null>("GuardIndex.#lazy.plainTests");
+    const add = (callable: Callable | null, read: readonly PlaceId[] | null): void => {
+      const before = tests.get(callable);
+      if (before === null) return;
+      if (read === null) {
+        tests.set(callable, null);
+        return;
+      }
+      const places = before ?? Retained.set<PlaceId>("GuardIndex.#lazy.plainTests[]");
+      for (const place of read) places.add(place);
+      if (before === undefined) tests.set(callable, places);
+    };
+    for (const use of flow.conditionUses)
+      add(
+        program.callableAt(use.branches[0]!),
+        this.#plainlyRead(use.file, program.identity.sourceOf(use.condition), true),
+      );
+    work.charge("indexSteps", flow.switchUses.length);
+    for (const use of flow.switchUses) add(program.callableAt(use.branches[0]!), null);
+    for (const { statement, head } of flow.loops) {
+      work.charge("indexSteps");
+      if (statement.kind === "whileStatement") continue;
+      const over = statement.kind === "forStatement" ? statement.iterable : statement.count;
+      add(program.callableAt(head), this.#plainlyRead(head.file, over, false));
+    }
+    amend(this);
+    this.#lazy.plainTests = tests;
+    return tests;
+  }
+
+  /** The names `expression` reads where it is a plain test (`plainTests`) or, with `test` false, a plain operand. */
+  #plainlyRead(file: number, expression: Expression, test: boolean): PlaceId[] | null {
+    const { program } = this;
+    const read: PlaceId[] = [];
+    const pending: { readonly at: Expression; readonly test: boolean }[] = [
+      { at: expression, test },
+    ];
+    while (pending.length > 0) {
+      const next = pending.pop()!;
+      program.work.charge("indexSteps");
+      const at = unwrap(next.at);
+      if (at.kind === "identifier") {
+        const occurrence = placeAt(program, file, at.span);
+        const binding = occurrence === undefined ? undefined : program.occurrenceOf.get(occurrence);
+        if (binding === undefined) return null;
+        read.push(binding);
+        continue;
+      }
+      if (at.kind === "numberLiteral" || at.kind === "booleanLiteral") continue;
+      if (!next.test) return null;
+      const shape = conditionShape(at);
+      if (shape.kind === "and" || shape.kind === "or")
+        pending.push({ at: shape.left, test: true }, { at: shape.right, test: true });
+      else if (shape.kind === "not") pending.push({ at: shape.operand, test: true });
+      else if (at.kind === "binaryExpression" && COMPARISONS.has(at.operator))
+        pending.push({ at: at.left, test: false }, { at: at.right, test: false });
+      else return null;
+    }
+    return read;
   }
 
   /** Whether a branch a test of exactly `key` guards in a reached node's own callable holds it. */

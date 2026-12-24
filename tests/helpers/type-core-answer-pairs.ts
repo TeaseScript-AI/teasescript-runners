@@ -62,8 +62,8 @@ function position(source: string, offset: number): readonly [number, number] {
 
 /**
  * What a key holds: text; a whole number from 0 (`-0` included: `isDeepStrictEqual` tells it apart later); either, or
- * `null`; a boolean; a dense list or a record (each read as its own kind); a check's field (`CHECK_FIELDS`); a
- * compiled plan or `null`.
+ * `null`; a boolean; `null` alone; a dense list or a record (each read as its own kind); a check's field
+ * (`CHECK_FIELDS`); a compiled plan or `null`.
  */
 type ValueKind =
   | "text"
@@ -71,6 +71,7 @@ type ValueKind =
   | "text or null"
   | "whole or null"
   | "boolean"
+  | "null"
   | "list"
   | "record"
   | "check field"
@@ -97,7 +98,8 @@ export const RECORD_KEYS = {
   position: { written: { offset: "whole", line: "whole", column: "whole" }, optional: {} },
   // (its own enumerable keys: `answer` checks `name` and `limit` against a refusal it constructs anew from `path`,
   // `site` and `what`; an Error's `message` follows from those, and its `stack`, the call frames, is left out; a
-  // function place's reason, `functionPlace`, is the route's own, `null` for any other refusal)
+  // function place's reason, `functionPlace`, is the route's own, `null` for any other refusal; where `proved` holds
+  // errors, the route publishes them and throws nothing)
   error: {
     written: {
       path: "text",
@@ -106,6 +108,7 @@ export const RECORD_KEYS = {
       name: "text",
       limit: "boolean",
       functionPlace: "text or null",
+      proved: "null",
     },
     optional: {},
   },
@@ -141,7 +144,13 @@ export const RECORD_KEYS = {
   readonly diagnostic: KeysOf<Raw>;
   readonly span: KeysOf<Raw["span"]>;
   readonly position: KeysOf<Raw["span"]["start"]>;
-  readonly error: KeysOf<CandidateOutsideSlice>;
+  // (whole, so that a new key of the error is a type error here; an Error's own are read apart, as said above)
+  readonly error: KeysOf<CandidateOutsideSlice> & {
+    readonly written: Record<
+      Exclude<keyof CandidateOutsideSlice, "message" | "stack" | "cause">,
+      ValueKind
+    >;
+  };
   readonly site: KeysOf<SourceSite>;
   readonly answered: KeysOf<Answered>;
   readonly item: KeysOf<Item>;
@@ -166,6 +175,7 @@ const CHECK_FIELDS = [
   "expected",
   "repair",
   "requireExisting",
+  "constantWrite",
   "partChecks",
   "cellCheck",
   "storageTypes",
@@ -189,6 +199,8 @@ function holds(value: unknown, kind: ValueKind): boolean {
       return value === null || whole(value);
     case "boolean":
       return typeof value === "boolean";
+    case "null":
+      return value === null;
     case "list":
       return denseList(value);
     case "record":

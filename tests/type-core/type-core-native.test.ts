@@ -218,9 +218,9 @@ test("an open operand holding a list of 30,000 elements is walked by the route w
 
 /*
  * #2761: a fallback's contract (`Contracts.direct`) follows an `otherwise` chain and its join's written levels on the
- * heap, never a native frame per link, as `readsPlace` does a typed load's default's projections after a stop. Each
- * runs in a 100 KiB stack, where the replaced recursion failed from 256 links and 512 projections; the default stack
- * hides it to about 1,900 links (2,300 nested right), in slow compiles. A small allowance stops the projections early.
+ * heap, never a native frame per link, and a typed load's default's projections compile in the same stack. Each runs in
+ * a 100 KiB stack, where the replaced recursion failed from 256 links and 512 projections; the default stack hides it
+ * to about 1,900 links (2,300 nested right), in slow compiles. A small allowance stops the projections early.
  */
 test("a chain of 512 otherwise and a load default of 512 projections are walked within the native stack", async () => {
   const url = (path: string): string => JSON.stringify(new URL(path, import.meta.url).href);

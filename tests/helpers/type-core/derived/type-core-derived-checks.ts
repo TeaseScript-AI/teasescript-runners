@@ -35,6 +35,7 @@ import { snapshotsOf } from "./type-core-derived-snapshots.js";
 import {
   keptStores,
   resultAsVariable,
+  returnedBy,
   storedPlaceName,
   transferStore,
 } from "./derived-functions.js";
@@ -435,6 +436,17 @@ export function derive(
         (list.kind === "listLiteral" && list.elements.some((element) => site(element) === at))
       );
     });
+  /** The load or the parse that reads by a type at `at`. */
+  const typedIngress = (at: string): DefaultOwner | undefined =>
+    owners.find(
+      (owner) =>
+        site(owner) === at &&
+        (owner.kind === "loadExpression" ||
+          (owner.kind === "callExpression" &&
+            owner.callee.kind === "identifier" &&
+            owner.callee.name === "fromJson")) &&
+        expectedType(owner, statements) !== null,
+    );
   for (const check of record.checks) {
     const at = `${check.site.offset}:${check.site.end}`;
     const fallback = owners.find((owner) => {
@@ -483,6 +495,17 @@ export function derive(
     ) {
       const result = resultAsVariable(checkedAt(check), syntax, all, project);
       if (result !== null && result.statement.kind === "returnStatement") {
+        // (a load or a parse whose default calls the function it returns from: the result has no type to check it by, so
+        // it is checked where it is used, as TSV078 says)
+        const read = check.boundary ? typedIngress(at) : undefined;
+        const inner = read === undefined ? null : unwrap(fallbackOf(read)!);
+        if (
+          inner?.kind === "callExpression" &&
+          returnedBy(inner, statements)?.includes(result.statement.value!) === true
+        ) {
+          native("typed-ingress", at);
+          continue;
+        }
         const path =
           check.target === result.place ? [] : stepsOf(check.target.slice(result.place.length + 1));
         const held = results.get(result.statement) ?? {
@@ -556,15 +579,7 @@ export function derive(
             a.span.end.offset - a.span.start.offset - (b.span.end.offset - b.span.start.offset),
         )[0];
       if (statement === undefined) {
-        const ingress = owners.find(
-          (owner) =>
-            site(owner) === at &&
-            (owner.kind === "loadExpression" ||
-              (owner.kind === "callExpression" &&
-                owner.callee.kind === "identifier" &&
-                owner.callee.name === "fromJson")),
-        );
-        if (!check.boundary || ingress === undefined || expectedType(ingress, statements) === null)
+        if (!check.boundary || typedIngress(at) === undefined)
           throw new Underivable(`${check.target}: no store or typed ingress holds its check`);
         native("typed-ingress", at);
         continue;
@@ -576,15 +591,7 @@ export function derive(
         names[0]!;
       const prefix = `${placeName}.`;
       if (check.target !== placeName && !check.target.startsWith(prefix)) {
-        const ingress = owners.find(
-          (owner) =>
-            site(owner) === at &&
-            (owner.kind === "loadExpression" ||
-              (owner.kind === "callExpression" &&
-                owner.callee.kind === "identifier" &&
-                owner.callee.name === "fromJson")),
-        );
-        if (check.boundary && ingress !== undefined && expectedType(ingress, statements) !== null) {
+        if (check.boundary && typedIngress(at) !== undefined) {
           native("typed-ingress", at);
           continue;
         }

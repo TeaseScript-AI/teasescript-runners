@@ -127,8 +127,7 @@ type Slot =
 
 /**
  * Whether a value of `kind` at `slot` is a known misfit: V30's error at the argument. Outside data is checked as the
- * script runs; V30 §13 also warns at it in a number's, an angle's, a text's or a range's slot, or as a conversion's
- * input without a `default:` (the shown slot), which today does not (#5811).
+ * script runs, with a warning (`WARNED`).
  */
 function misfit(slot: Slot, kind: Kind): boolean {
   if (kind === "outside") return false;
@@ -154,6 +153,23 @@ function misfit(slot: Slot, kind: Kind): boolean {
   }
 }
 
+/**
+ * The code V30 §13's warning has at outside data in each slot, `null` where no value stops the run: `toJson` takes each,
+ * and `fromBase64` gives its `default:`.
+ */
+const WARNED: Readonly<Record<Slot, string | null>> = {
+  number: "TSV078",
+  angle: "TSV078",
+  decimals: "TSV043",
+  text: "TSV078",
+  shown: "TSV078",
+  json: null,
+  default: "TSV078",
+  range: "TSV078",
+  base64: null,
+  fallback: "TSV041",
+};
+
 /** A form's argument: its callee, slot, value and kind, and its offset in the form's text. */
 interface Argument {
   readonly callee: string;
@@ -165,7 +181,7 @@ interface Argument {
 /**
  * A form: its text and result kind, and its argument or, for a written form, V30's errors at its parts (each the part's
  * last occurrence in the text), held where the route refuses it, by its shape or its argument; or a range bound from
- * outside, which V30 warns at.
+ * outside, or another part, which V30 warns at with `outside`'s code.
  */
 interface Form {
   readonly text: string;
@@ -173,7 +189,7 @@ interface Form {
   readonly argument?: Argument;
   readonly errors?: readonly (readonly [code: string, part: string])[];
   readonly held?: "call" | "argument";
-  readonly outsideBound?: string;
+  readonly outside?: readonly [code: string, part: string];
 }
 
 const withArgument =
@@ -271,7 +287,7 @@ const WRITTEN_FORMS: readonly Form[] = [
   known("round(2.5, decimals: -1)", "number", "-1"),
   known("round(2.5, decimals: 1.5)", "number", "1.5"),
   known("round(2.5, decimals: k)", "number", "k"),
-  known("round(hostValue, decimals: -1)", "number", "-1"),
+  { ...known("round(hostValue, decimals: -1)", "number", "-1"), outside: ["TSV078", "hostValue"] },
   known("round(2.5, decimals: x)", "number", "x"),
   known("randomNormal(0, -1)", "number", "-1"),
   known("randomNormal(hostValue, -1)", "number", "-1"),
@@ -309,7 +325,7 @@ const WRITTEN_FORMS: readonly Form[] = [
   wholeBound("randomInteger((1..=x))", "x"),
   // (`m` may be null at a bound: V30 §13's null check, an error)
   wholeBound("randomInteger(1..=m)", "m"),
-  { text: "randomInteger(1..=hostValue)", result: "integer", outsideBound: "hostValue" },
+  { text: "randomInteger(1..=hostValue)", result: "integer", outside: ["TSV010", "hostValue"] },
   { text: "randomInteger(0..xs.length)", result: "integer" },
   { text: "randomInteger(1..=floor(x))", result: "integer" },
   // the rest of `SLICE_BUILTINS`, each called as V30 §4 and §13 take it, with its result's kind
@@ -389,7 +405,7 @@ function generated(form: Form, place: Place): Row {
   };
   let hold: Hold | undefined = form.held;
   for (const [code, part] of form.errors ?? []) add("error", code, at(part));
-  if (form.outsideBound !== undefined) add("warning", "TSV010", at(form.outsideBound));
+  if (form.outside !== undefined) add("warning", form.outside[0], at(form.outside[1]));
   const { argument } = form;
   // (a `fromBase64` default from outside is checked as the script runs, and its result is text, V30 §13, §18; today
   // warns where V30 errs; a `default: null` makes a conversion's result optional, V30 §18, and the route refuses it)
@@ -408,9 +424,10 @@ function generated(form: Form, place: Place): Row {
     } else if (misfit(argument.slot, argument.kind)) {
       add("error", "TSV043", offset);
       if (!routeErrs(argument)) hold = "argument";
-    } else if (argument.slot === "decimals" && argument.kind === "outside")
-      add("warning", "TSV043", offset);
-    else if (outsideFallback) add("warning", "TSV041", offset);
+    } else if (argument.kind === "outside") {
+      const code = WARNED[argument.slot];
+      if (code !== null) add("warning", code, offset);
+    }
   }
   const { result } = form;
   if (place.store !== undefined) {
@@ -516,10 +533,13 @@ function testedCopy(body: string, target: string): Witness {
  * the whole-number forms at `decimals:` and at a drawn range's bounds, `fromBase64`'s defaults at a typed store, nested
  * shapes, `pow`'s `number`, and a witness of each answer the CI's sample does not visit.
  */
-/** A division of outside data (`hostValue`) at a number function's value: the core's warning, checked as it runs. */
+/**
+ * A division of outside data (`hostValue`) at a number function's value: the core's warning, and one at the quotient,
+ * which may be a duration, checked as it runs (V30 §12).
+ */
 const DIVIDES: Witness = {
   source: "let r = round(hostValue / 60)",
-  answer: ["warning TSV043 «hostValue»"],
+  answer: ["warning TSV043 «hostValue»", "warning TSV078 «hostValue / 60»"],
 };
 
 const WITNESSES: readonly Witness[] = [
@@ -580,9 +600,11 @@ const WITNESSES: readonly Witness[] = [
     answer: ["warning TSV041 «hostValue»", "error TSV043 «n»)"],
     hold: "argument",
   },
-  // (V30 §13 also warns at outside data in a number's slot, which today does not: #5811)
-  { source: "let n = hostValue\nlet r = sqrt(n)", answer: [] },
-  { source: "function pass(v) {\n  return v\n}\nlet r = sqrt(pass(hostValue))", answer: [] },
+  { source: "let n = hostValue\nlet r = sqrt(n)", answer: ["warning TSV078 «n»)"] },
+  {
+    source: "function pass(v) {\n  return v\n}\nlet r = sqrt(pass(hostValue))",
+    answer: ["warning TSV078 «hostValue»"],
+  },
   {
     source: "let n: number? = 2\nif hostValue is boolean { n = null }\nlet r = sqrt(n)",
     answer: ["error TSV043 «n»)"],
@@ -717,7 +739,7 @@ const WITNESSES: readonly Witness[] = [
   { source: "let r = cos(30 deg)", answer: [] },
   {
     source: "let r = round(hostValue, decimals: -1)",
-    answer: ["error TSV043 «-1»"],
+    answer: ["warning TSV078 «hostValue»", "error TSV043 «-1»"],
     hold: "argument",
   },
   // answers the CI's sample does not visit: outside data at `${…}`, a typed store of a misfit
@@ -740,17 +762,19 @@ const WITNESSES: readonly Witness[] = [
     source: 'function f(p: integer) { say "${p}" }\nf(pow(3, 2))',
     answer: ["error TSV041 «pow(3, 2)»"],
   },
-  // (outside data at `pow`: no warning today where V30 §13 gives one, #5811)
-  { source: "let r: string = pow(hostValue, 2)", answer: ["error TSV041 «pow(hostValue, 2)»"] },
+  {
+    source: "let r: string = pow(hostValue, 2)",
+    answer: ["error TSV041 «pow(hostValue, 2)»", "warning TSV078 «hostValue»"],
+  },
   // (a store of a `pow` result widens its place, ADR 0021 rule 1.2: no check, the run goes on)
   {
     source: "let r = 1\nr = pow(hostValue, 2)\nsay r",
-    answer: [],
+    answer: ["warning TSV078 «hostValue»"],
     played: { stores: [], runs: [[2.5, "6.25"]] },
   },
   {
     source: "let n = 2\nn = pow(n, hostValue)\nsay n",
-    answer: [],
+    answer: ["warning TSV078 «hostValue»"],
     played: { stores: [], runs: [[2.5, "5.656854249492381"]] },
   },
   // (a place a `pow` result decides is a `number`: a later store of outside data owes that check)

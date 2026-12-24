@@ -294,7 +294,7 @@ test("a range, handle member, or media position problem has one code and its tex
     // The script's own function hands the timer back: the read warns (a timer's property) and fails when it runs.
     [`${PICK}${CLOCK}say pick(clock).missing`, "TSR017", NO_MISSING, { warnings: ["TSV043"] }],
     [`${PICK}${CLOCK}pick(clock).elapsed = 1 s`, "TSV034", ELAPSED, {}],
-    [`${CLOCK}clock.display = pick("big")`, "TSV034", DISPLAY, host(["TSV043"])],
+    [`${CLOCK}clock.display = pick("big")`, "TSV034", DISPLAY, host(["TSV041"])],
   ] as const) {
     assert.deepEqual(failure(source, options), [code, message], source);
   }
@@ -975,15 +975,15 @@ for (const [hold, { title }] of Object.entries(HOLDS))
 
 test("a refused repeatDuration keeps an active timer's period and range and fails before a stopped timer's warning; only a known `=` value is checked when compiling", () => {
   for (const [source, warnings] of [
-    [`${REPEATING}t.remaining = -5 s`, ["TSV043"]],
-    [`${REPEATING}t.repeatDuration += -1 s`, ["TSV043", "TSV043"]],
-    ["function f(h: timer) {\n    h.repeatDuration = 1 ms\n}", ["TSV043"]],
+    [`${REPEATING}t.remaining = -5 s`, []],
+    [`${REPEATING}t.repeatDuration += -1 s`, ["TSV043"]],
+    ["function f(h: timer) {\n    h.repeatDuration = 1 ms\n}", []],
   ] as const)
     compileValidPlan(`${source}\nexit`, {}, warnings);
   // A repeating range's timer: a store it takes sets repeatDurationMs and drops the range.
   const ranged = "let t = timer(duration: (1..=3) s, async: true, repeat: true)\n";
   for (const [store, message, initialSessionTimeMs] of [
-    ["pick(0.4 ms)", ZERO_ROUND, 0],
+    ["[0.4 ms].random", ZERO_ROUND, 0],
     [
       "20 s",
       "This timer is too long for scene time to reach. Use a shorter duration.",
@@ -995,10 +995,7 @@ test("a refused repeatDuration keeps an active timer's period and range and fail
         failure: fault,
         events,
         session,
-      } = playValid(`${PICK}${ranged}${state}t.repeatDuration = ${store}\nexit`, {
-        initialSessionTimeMs,
-        warnings: ["TSV043"],
-      });
+      } = playValid(`${ranged}${state}t.repeatDuration = ${store}\nexit`, { initialSessionTimeMs });
       assert.deepEqual([fault?.code, fault?.message], ["TSR050", message]);
       const timer = timerRecord(session.inspectState().state, 1)!;
       assert.equal(timer.repeatDurationMs, null, state);

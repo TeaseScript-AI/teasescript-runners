@@ -458,6 +458,8 @@ export interface FileTarget {
 
 export interface LetStatement {
   readonly kind: "letStatement";
+  /** Declared by `const` instead of `let` (V30 §12, Constants). */
+  readonly constant: boolean;
   readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
@@ -470,6 +472,8 @@ export interface LetStatement {
  */
 export interface GlobalStatement {
   readonly kind: "globalStatement";
+  /** `global const` (V30 §12, Constants). */
+  readonly constant: boolean;
   readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   /** The session-start value: `start` with `default:`, otherwise `value`. */

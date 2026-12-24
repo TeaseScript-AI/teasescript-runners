@@ -360,14 +360,18 @@ test("the plan validator holds each operand of the table's rows, and no other fi
   }
 });
 
-function compiled(source: string, options: Parameters<typeof compileSource>[1] = {}) {
-  const plan = compileValidPlan(source, options);
+function compiled(
+  source: string,
+  options: Parameters<typeof compileSource>[1] = {},
+  warnings: readonly string[] = [],
+) {
+  const plan = compileValidPlan(source, options, warnings);
   assert.equal(validateInstructionPlan(plan).valid, true);
   return plan;
 }
 
 test("prepared-plan validation refuses a prepared UI of a kind no row of the operand table has", () => {
-  const asked = compiled("let answer = askText hint\nexit", { globals: ["hint"] });
+  const asked = compiled("let answer = askText hint\nexit", { globals: ["hint"] }, ["TSV078"]);
   // Refused, not thrown on: an inherited name, or not a string at all.
   for (const kind of ["unknown", "constructor", { toString: null }, ["text"]]) {
     const unknown = structuredClone(asked);

@@ -274,6 +274,7 @@ const FORMS: Readonly<Record<string, Form>> = {
       "an if's way": ["TSV042"],
       "a flat else if chain's middle link": ["TSV042"],
       "a loop's body": ["TSV042"],
+      "a function, called twice": ["TSV078", "TSV042", "TSV042"],
       "a parameter's default": ["TSV078", "TSV042"],
       "another call's lazy default": ["TSV042"],
     },

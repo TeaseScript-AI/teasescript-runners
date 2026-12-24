@@ -31,6 +31,7 @@ interface ReservedWordFacts {
  */
 export const RESERVED_WORDS = Object.freeze({
   let: { token: TokenKind.KeywordLet, statement: "line", completion: null },
+  const: { token: TokenKind.KeywordConst, statement: "line", completion: null },
   function: { token: TokenKind.KeywordFunction, statement: "line", completion: null },
   return: { token: TokenKind.KeywordReturn, statement: "line", completion: null },
   if: { token: TokenKind.KeywordIf, statement: "line", completion: null },
@@ -44,6 +45,7 @@ export const RESERVED_WORDS = Object.freeze({
   while: { token: TokenKind.KeywordWhile, statement: "line", completion: null },
   break: { token: TokenKind.KeywordBreak, statement: "line", completion: null },
   continue: { token: TokenKind.KeywordContinue, statement: "line", completion: null },
+  noInterrupts: { token: null, statement: null, completion: null },
   and: { token: TokenKind.KeywordAnd, statement: null, completion: null },
   or: { token: TokenKind.KeywordOr, statement: null, completion: null },
   not: { token: TokenKind.KeywordNot, statement: null, completion: null },

@@ -231,7 +231,6 @@ test("after a seek and a wrap, a repeat duration's end stays inside the range", 
   const seek = (
     await Session.of(
       'let m = playAudio(file: "m", async: true, startAt: 1 ms, repeat: 1 ms)\nm.position = 999 ms\nwait 100 ms\nexit',
-      { warnings: ["TSV043"] },
     )
   )
     .load(1, 999.9999999999999)

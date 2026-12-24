@@ -458,6 +458,7 @@ test("a computed source or filter that the request cannot use fails before it as
   const { session } = await started(
     'let off = load "" + "off", default: null\nlet pick = askImage(allowCamera: off, allowFile: off)\nexit',
     { scriptStorage: [{ key: "off", value: false }] },
+    ["TSV078", "TSV078"],
   );
   assert.equal(session.view().status, "failed");
   assert.match(
@@ -469,6 +470,7 @@ test("a computed source or filter that the request cannot use fails before it as
       await started(
         'let skip = load "" + "skip", default: null\nlet pick = askImage(allowSkip: skip)\nexit',
         { scriptStorage: [{ key: "skip", value }] },
+        ["TSV078"],
       )
     ).session;
   assert.equal(pendingImage(await skip(true)).ui.allowSkip, true);

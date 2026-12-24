@@ -400,15 +400,16 @@ test("a say's skip policy is its own word, else its speaker's default, else skip
 });
 
 test("a negative pacing fails the say before its draw and its message", async () => {
-  const unwarned = await played(
+  const trace = await played(
     "speaker ada {}\nsay as ada random(), pacing\nexit",
     [RUN],
     { seed: 77, globals: { pacing: wholeDuration(-1000) } },
     { globals: ["pacing"] },
+    ["TSV078"],
   );
-  assert.equal(stateAt(unwarned).rng.state, 77);
+  assert.equal(stateAt(trace).rng.state, 77);
   assert.deepEqual(
-    eventsOf(unwarned).map((event) => event.kind),
+    eventsOf(trace).map((event) => event.kind),
     ["runtimeFailure"],
   );
 });
@@ -469,6 +470,7 @@ test("a say failing at its pacing undoes its text's collection changes and draw"
         globals: { pacing: wholeDuration(-1000) },
       },
       { globals: ["pacing"] },
+      ["TSV078"],
     );
     assert.equal(trace.ending, "failed", source);
     assert.equal(stateAt(trace).failure?.code, "TSR050", source);

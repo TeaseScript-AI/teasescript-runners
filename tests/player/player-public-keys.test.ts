@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { ed25519 } from "@noble/curves/ed25519.js";
+import { ED25519_TORSION_SUBGROUP, ed25519, x25519 } from "@noble/curves/ed25519.js";
 
 import {
   armoredAge,
@@ -91,20 +91,46 @@ test("an OpenSSH key is taken only when it is an Ed25519 point, in the X25519 fo
   let refused = 0;
   for (let index = 0; index < 64; index += 1) {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
-    let point = true;
+    let taken = false;
     try {
-      ed25519.Point.fromBytes(bytes);
+      taken = !ed25519.Point.fromBytes(bytes).isSmallOrder();
     } catch {
-      point = false;
+      // no point
     }
-    if (!point) refused += 1;
-    assert.equal(parsePublicKey(sshText(bytes)) !== null, point);
+    if (!taken) refused += 1;
+    assert.equal(parsePublicKey(sshText(bytes)) !== null, taken);
   }
   assert.ok(refused > 0);
   const beyond = new Uint8Array(32).fill(0xff);
   beyond[0] = 0xed;
   beyond[31] = 0x7f;
   assert.equal(parsePublicKey(sshText(beyond)), null);
+});
+
+test("a public key that nobody can hold is no key: X25519 with it always gives zero (RFC 7748, section 6.1)", () => {
+  const prime = (1n << 255n) - 19n;
+  const secret = x25519.utils.randomSecretKey();
+  // Each u of small order, and those among them that 255 bits can also write past the prime.
+  const small = [
+    0n,
+    1n,
+    prime - 1n,
+    prime,
+    prime + 1n,
+    325606250916557431795983626356110631294008115727848805560023387167927233504n,
+    39382357235489614581723060781553021112529911719440698176882885853963445705823n,
+  ];
+  // (X25519 leaves out the top bit)
+  for (const u of small.flatMap((each) => [each, each | (1n << 255n)])) {
+    const key = Uint8Array.from({ length: 32 }, (_, index) =>
+      Number((u >> BigInt(8 * index)) & 0xffn),
+    );
+    assert.throws(() => x25519.getSharedSecret(secret, key), `${u}: no secret comes of it`);
+    assert.equal(parsePublicKey(bech32("age", key)), null, `age ${u}`);
+  }
+  assert.equal(ED25519_TORSION_SUBGROUP.length, 8);
+  for (const point of ED25519_TORSION_SUBGROUP)
+    assert.equal(parsePublicKey(sshText(Buffer.from(point, "hex"))), null, `ssh-ed25519 ${point}`);
 });
 
 test("a lock holds as many public keys as the engine allows within its opener's 65,535 bytes", async () => {

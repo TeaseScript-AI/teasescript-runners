@@ -1,5 +1,6 @@
 import type {
   BinaryExpression,
+  CollectionType,
   Expression,
   SwitchCase,
   TypeAnnotation,
@@ -40,6 +41,7 @@ import {
   sorted,
   steps,
 } from "../charged-iteration.js";
+import { repeatedCollections } from "../written.js";
 import { StatementTree } from "./statement-tree.js";
 import { Laminar } from "./laminar.js";
 
@@ -84,7 +86,7 @@ function stepLabel(step: PathStep, work: WorkLedger): string {
 }
 
 /** Whether a step reads an element of a collection: an index, a key, or a selection (`first`, `last`, `random`). */
-function readsElement(step: PathStep, work: WorkLedger): boolean {
+export function readsElement(step: PathStep, work: WorkLedger): boolean {
   work.charge("eventSteps");
   return step.kind !== "property" || step.selects;
 }
@@ -412,7 +414,7 @@ function testedType(annotation: TypeAnnotation, work: WorkLedger): TestedType {
   // (each kind once, however often the type names it: a filter's visits are bounded by the value kinds)
   const kinds = new Set<ValueKind>();
   const constrained = new Set<ValueKind>();
-  const elements: TypeAnnotation[] = [];
+  const collections: CollectionType[] = [];
   let others = 0;
   const pending = [annotation];
   for (const _ of steps(work, "indexSteps", () => pending.length > 0)) {
@@ -428,7 +430,7 @@ function testedType(annotation: TypeAnnotation, work: WorkLedger): TestedType {
         const kind = type.kind === "listType" ? "list" : type.kind === "setType" ? "set" : "dict";
         kinds.add(kind);
         constrained.add(kind);
-        elements.push(type.element);
+        collections.push(type);
         break;
       }
       case "optionalType":
@@ -446,8 +448,30 @@ function testedType(annotation: TypeAnnotation, work: WorkLedger): TestedType {
     kinds: copied(work, "indexSteps", kinds),
     test: annotation,
     constrained,
-    element: elements.length === 1 && others === 0 ? elements[0]! : null,
+    element:
+      others > 0 || collections.length === 0
+        ? null
+        : collections.length === 1
+          ? collections[0]!.element
+          : repeatedElement(annotation, collections, work),
   };
+}
+
+/** The element of a test's several `collections` where they write one type (V30 §13), else `null`. */
+function repeatedElement(
+  annotation: TypeAnnotation,
+  collections: readonly CollectionType[],
+  work: WorkLedger,
+): TypeAnnotation | null {
+  work.charge("indexSteps");
+  const repeated = repeatedCollections(annotation, work);
+  let sole: CollectionType | null = null;
+  for (const type of each(work, "indexSteps", collections)) {
+    if (repeated.has(type)) continue;
+    if (sole !== null) return null;
+    sole = type;
+  }
+  return sole?.element ?? null;
 }
 
 /**

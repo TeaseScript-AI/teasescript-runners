@@ -440,7 +440,16 @@ const ROWS: readonly Row[] = [
   {
     name: "B01 a conversion without a default as the value",
     source: "let xs = [8]\nxs[0] = toInteger(hostValue)\nsay xs.join()\nexit\n",
-    candidate: answered([]),
+    candidate: answered([
+      {
+        severity: "warning",
+        code: "TSV078",
+        start: 31,
+        end: 40,
+        sentence:
+          "The compiler cannot check here yet that toInteger(...) converts 'hostValue'; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert.",
+      },
+    ]),
   },
   {
     name: "B02 randomInteger as the key",

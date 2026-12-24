@@ -134,6 +134,7 @@
 {"files":[{"path":"main.tease","source":"let x = 2 s\nsay dict{ k: x, [\"j\" + \"k\"]: (x) }, instant\nexit"}],"options":{"globals":["hostValue"]}}
 {"files":[{"path":"main.tease","source":"let x = 3\nsay set[x], instant\nexit"}],"options":{"globals":["hostValue"]}}
 {"files":[{"path":"main.tease","source":"say 3 != [1, 2], instant\nexit"}],"options":{}}
+{"files":[{"path":"main.tease","source":"function give {\n  return hostValue\n}\nfunction tell {\n  say \"told\", instant\n  return 1\n}\nlet kept: integer[] = [give(), tell()]\nsay kept.length, instant\nexit"}],"options":{"globals":["hostValue"]}}
 {"files":[{"path":"main.tease","source":"say true != 1 calendar month, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function scene {\n    let music = playAudio async \"music.mp3\" {\n        at 1 s {\n            music.volume = 0.25\n            say \"quiet\", instant\n        }\n    }\n    playVideo \"videos/long.mp4\" {\n        at 2 s {\n            showImage \"images/end.jpg\"\n        }\n    }\n    say \"after video ${music.volume}\", instant\n}\nscene()\nexit\n"}],"options":{"builtins":["hostThing"]}}
 {"files":[{"path":"main.tease","source":"let x = dict{ a: 1 }\nsay (x), instant\nexit"}],"options":{"globals":["hostValue"]}}

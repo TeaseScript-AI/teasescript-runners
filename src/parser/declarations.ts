@@ -20,9 +20,12 @@ import { adviseDeclaredDuration } from "./units.js";
 
 export function parseLetStatement(parser: Parser): LetStatement | null {
   const keyword = parser.advance();
+  const constant = keyword.kind === TokenKind.KeywordConst;
   const declaration = parseDeclarationParts(
     parser,
-    "Expected a variable identifier after 'let'.",
+    constant
+      ? "Expected a constant identifier after 'const'."
+      : "Expected a variable identifier after 'let'.",
     "Expected '=' in the variable declaration.",
   );
   if (declaration === null) return null;
@@ -30,6 +33,7 @@ export function parseLetStatement(parser: Parser): LetStatement | null {
   adviseDeclaredDuration(parser, initializer, typeAnnotation, `'${name.name}'`);
   return Object.freeze({
     kind: "letStatement",
+    constant,
     name,
     typeAnnotation,
     initializer,
@@ -49,9 +53,13 @@ export function* parseGlobalStatement(
     return yield* parseChild(parseFunctionDeclaration(parser, keyword));
   if (parser.check(TokenKind.KeywordSpeaker) && !followsGlobalName(parser.peek(1)))
     return parseGlobalSpeaker(parser, keyword);
+  const constant = parser.check(TokenKind.KeywordConst) && !followsGlobalName(parser.peek(1));
+  if (constant) parser.advance();
   const declaration = parseDeclarationParts(
     parser,
-    "Expected a variable identifier, 'function', or 'speaker' after 'global'.",
+    constant
+      ? "Expected a constant identifier after 'global const'."
+      : "Expected a variable identifier, 'const', 'function', or 'speaker' after 'global'.",
     "Expected '=' in the global declaration.",
   );
   if (declaration === null) return null;
@@ -65,6 +73,7 @@ export function* parseGlobalStatement(
   if (!paired)
     return Object.freeze({
       kind: "globalStatement",
+      constant,
       name,
       typeAnnotation,
       initial: value,
@@ -82,6 +91,7 @@ export function* parseGlobalStatement(
   const span = spanFrom(keyword.span, start.span);
   return Object.freeze({
     kind: "globalStatement",
+    constant,
     name,
     typeAnnotation,
     initial: start,
@@ -96,7 +106,7 @@ export function* parseGlobalStatement(
   });
 }
 
-/** Whether `next` follows the name of a global, so that `speaker` before it takes a protected name (V30 §38). */
+/** Whether `next` follows the name of a global, so that the word before it takes a protected name (V30 §38). */
 function followsGlobalName(next: Token): boolean {
   return next.kind === TokenKind.Equal || next.kind === TokenKind.Colon;
 }

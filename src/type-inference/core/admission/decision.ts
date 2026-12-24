@@ -46,7 +46,7 @@ import { permittedAt } from "./permitted.js";
 import { dictStepsRead, spellsValues } from "./structure.js";
 import { inputsAt, inputsOf, provedFit, scanAt, scanNullable } from "./scan.js";
 import { receivingProof } from "./inferred-read.js";
-import { judgedTextStore } from "./message-text.js";
+import { judgedHandleStore } from "./message-text.js";
 import {
   candidateRouteAnalysis,
   outsideCensus,
@@ -456,13 +456,13 @@ function computeDecided(admission: Admission, at: At, key: Key, inputs: Inputs):
     work.charge("checksSkipped");
     return { ...NOTHING, ...none };
   }
-  // r4-524: a store into a message's `text` that `judgedTextStore` judges is a written `string` place's, decided by no
+  // r4-524, r4-549: a store into a handle's property that `judgedHandleStore` judges is a written place's, decided by no
   // store; where no declaration holds its receiver, its place has no contract kinds for `refReceiver` to read
   if (
     depth > 0 &&
     prefixes.length === 0 &&
     direct.length > 0 &&
-    direct.every(({ d, at }) => at.length === 0 && judgedTextStore(admission, d) !== null)
+    direct.every(({ d, at }) => at.length === 0 && judgedHandleStore(admission, d))
   ) {
     work.charge("checksSkipped");
     return { ...NOTHING, ...none };

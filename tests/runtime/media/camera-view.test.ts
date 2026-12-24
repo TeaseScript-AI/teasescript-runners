@@ -41,16 +41,13 @@ test("showCamera shows the camera view, its handle moves it, and hideCamera and 
     placement: "window",
     shown: true,
   });
-  const moved = beforeExit(
-    [
-      "let view = showCamera stage",
-      'say "${view.placement}", instant',
-      'view.placement = "window"',
-      'say "${view.placement}", instant',
-      "say view, instant",
-    ],
-    ["TSV043"],
-  );
+  const moved = beforeExit([
+    "let view = showCamera stage",
+    'say "${view.placement}", instant',
+    'view.placement = "window"',
+    'say "${view.placement}", instant',
+    "say view, instant",
+  ]);
   assert.deepEqual(moved.said, ["stage", "window", "<camera window>"]);
   assert.deepEqual(cameraView(moved.session), { placement: "window", shown: true });
   // A second showCamera moves the one view of the camera instead of opening another.
@@ -79,7 +76,6 @@ test("a hidden camera view keeps its placement readable, and moving it only warn
       'say "${view.placement}", instant',
       "exit",
     ].join("\n"),
-    { warnings: ["TSV043"] },
   );
   assert.equal(hidden.status, "halted");
   assert.deepEqual(warnings(hidden.events), ["TSW010"]);
@@ -88,18 +84,15 @@ test("a hidden camera view keeps its placement readable, and moving it only warn
 });
 
 test("camera views outlive the function that showed them and leave the Stage image and photos alone", async () => {
-  const result = beforeExit(
-    [
-      "function lookAtMe {",
-      "    return showCamera stage",
-      "}",
-      "let view = lookAtMe()",
-      'showImage "images/room.jpg"',
-      "hideImage",
-      'view.placement = "window"',
-    ],
-    ["TSV043"],
-  );
+  const result = beforeExit([
+    "function lookAtMe {",
+    "    return showCamera stage",
+    "}",
+    "let view = lookAtMe()",
+    'showImage "images/room.jpg"',
+    "hideImage",
+    'view.placement = "window"',
+  ]);
   assert.deepEqual(cameraView(result.session), { placement: "window", shown: true });
   // takePhoto() waits for the Playroom and changes nothing on screen.
   const { session } = await freshPlay("showCamera stage\nlet photo = takePhoto()\nwait 1 ms\nexit");
@@ -118,16 +111,15 @@ test("camera views outlive the function that showed them and leave the Stage ima
 });
 
 test("showCamera, hideCamera, and a placement write wait for the previous message's pacing", async () => {
-  for (const [source, before, warnings] of [
-    ['say "Look at me."\nshowCamera\nexit', null, []],
-    ['showCamera\nsay "Hidden soon."\nhideCamera\nexit', { placement: "window", shown: true }, []],
+  for (const [source, before] of [
+    ['say "Look at me."\nshowCamera\nexit', null],
+    ['showCamera\nsay "Hidden soon."\nhideCamera\nexit', { placement: "window", shown: true }],
     [
       'let view = showCamera\nsay "Over the Stage."\nview.placement = "stage"\nexit',
       { placement: "window", shown: true },
-      ["TSV043"],
     ],
   ] as const) {
-    const paced = await Session.of(source, { pacing: true, warnings });
+    const paced = await Session.of(source, { pacing: true });
     assert.equal(paced.state().foregroundAction?.kind, "chatPacingGate", source);
     assert.deepEqual(paced.state().cameraView, before, source);
   }
@@ -145,7 +137,6 @@ test("camera view state survives a save at every stop", async () => {
       "wait 1 s",
       "exit",
     ].join("\n"),
-    { warnings: ["TSV043"] },
   );
 });
 

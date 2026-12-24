@@ -1,3 +1,4 @@
+import { type HandleKind, isHandleKind } from "../../handle-members.js";
 import { familyOf, VALUE_KIND_NAMES, type ValueKind } from "../../values/value-kinds.js";
 import type { SourceSite } from "../graph.js";
 import type { WorkLedger } from "./budget.js";
@@ -25,6 +26,23 @@ export type Certainty = "def" | "pos";
  * without the property (`missing`); a demand over its allowance (`budget`, B1). An item holds a set of them as bits.
  */
 export const REASON = { external: 1, opaque: 2, deferred: 4, missing: 8, budget: 16 } as const;
+
+/** Whether an item is a parameter's mark of several call sites alone: no kind, as each call's argument stands beside it. */
+export function marksSeveralCalls(item: Pick<Item, "tag" | "reasons">): boolean {
+  return item.tag === "unknown" && item.reasons === REASON.deferred;
+}
+
+/**
+ * The handle kinds of a receiver that holds handles and nothing else but `null`, an `empty` kind and a parameter's mark
+ * of several calls; else `null`.
+ */
+export function onlyHandles(receiver: readonly Item[]): HandleKind[] | null {
+  const handles: HandleKind[] = [];
+  for (const item of receiver)
+    if (isHandleKind(item.tag)) handles.push(item.tag);
+    else if (item.tag !== "null" && item.tag !== "empty" && !marksSeveralCalls(item)) return null;
+  return handles.length === 0 ? null : handles;
+}
 
 /**
  * The context words in the order a warning names the first: the reasons' words (`unmodelled` to `unknown`), which are

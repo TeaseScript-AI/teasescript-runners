@@ -227,7 +227,7 @@ const FRESH = { seed: 7, globals: {} };
 /** The warnings a fixture's compile gives: a media handle's property, known only when the script runs (V30 §22). */
 const WARNINGS: Readonly<Record<string, readonly string[]>> = {
   "media-start": ["TSV043", "TSV043"],
-  "media-controls": Array<string>(5).fill("TSV043"),
+  "media-controls": ["TSV043"],
   "media-stop": [],
 };
 

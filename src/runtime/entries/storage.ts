@@ -1,5 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
-import type { TypeCheckPlan, TypePlan } from "../../plan/model.js";
+import type { ExpressionPlan, TypeCheckPlan, TypePlan } from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import type { GeneratedBuild } from "../chain/build.js";
 import type { GeneratedState } from "../chain/chain.js";
@@ -9,12 +9,12 @@ import {
   repairedLoad,
   storedForLoad,
 } from "../expression-rules/storage-load.js";
-import { storageKey } from "../host-data/script-storage.js";
+import { storageKey, storageKeyPlace, storageKeyType } from "../host-data/script-storage.js";
 import { requestStorageWrite, storageWriteRequested } from "../statement-rules/storage-write.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
 import { settleStorageWrite } from "../operations/storage-write-completion.js";
-import { assertValueType } from "../values/value-types.js";
+import { assertValueType, type StoreChecks } from "../values/value-types.js";
 import { type DefaultPair, warn } from "./calls.js";
 import type { PlaceId, SessionState } from "./library.js";
 import { atPlace } from "./support.js";
@@ -129,6 +129,41 @@ function loadProbe(
   );
 }
 
+/**
+ * The checks a rescued load of `key` has to pass (`repairedLoad`): a `save`'s under the key, and those of the
+ * instruction that stores the result as it is. That is the one of `place`, the load's, or with `ran` the one after
+ * `place`'s, the last step of this load's own default. No other use of the result is checked here.
+ */
+function rescuedStores(
+  build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
+  key: string,
+  place: PlaceId,
+  ran: boolean,
+): readonly StoreChecks[] {
+  const stores: StoreChecks[] = [];
+  const type = storageKeyType(build.plan, key);
+  if (type !== undefined) stores.push({ typeCheck: { type, place: storageKeyPlace(key) } });
+  const site = build.places[place]!;
+  const { instructions } = build.plan;
+  const at = instructions[site.instruction]!;
+  const store = ran ? instructions[site.instruction + 1] : at;
+  const isResult = (value: ExpressionPlan) =>
+    ran
+      ? value.kind === "temporary" &&
+        at.kind === "storeTemporary" &&
+        value.temporaryId === at.temporaryId
+      : value.kind === "storageLoad" &&
+        value.span.so === site.span.so &&
+        value.span.eo === site.span.eo;
+  switch (store?.kind) {
+    case "declareGlobal":
+    case "declareBinding":
+    case "assign":
+      if (isResult(store.value)) stores.push(store);
+  }
+  return stores;
+}
+
 /** The storage entries of the session `state` is: `build` gives its plan's storage types and its table's places. */
 function storageEntries(
   state: SessionState<GeneratedState>,
@@ -174,6 +209,7 @@ function storageEntries(
           toCanonical(fallback),
           state.span(place),
           (message) => warn(state, "TSW016", message, state.span(constant.load)),
+          () => rescuedStores(build, text, constant.load, false),
         );
         // The load frame held its key's and its default's causes; its record replaces them.
         state.trace?.loadDefault(text, accepted);
@@ -189,8 +225,13 @@ function storageEntries(
         if (constant.repair === undefined || record === null) return fromCanonical(value);
         const { key, load } = constant;
         return fromCanonical(
-          repairedLoad(key, constant.repair, toCanonical(record), value, (message) =>
-            warn(state, "TSW016", message, state.span(load)),
+          repairedLoad(
+            key,
+            constant.repair,
+            toCanonical(record),
+            value,
+            (message) => warn(state, "TSW016", message, state.span(load)),
+            () => rescuedStores(build, key, place, true),
           ),
         );
       }),

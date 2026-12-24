@@ -64,8 +64,8 @@ architecture may change substantially while correctness and the basic model are 
     compile error at a useful place wherever the compiler can know it; no type is silently unknown (a type is known, or
     the runtime check that remains is deliberate); one mechanism holds every type rule, without repeated checking
     rounds; and the compiler is fast. The type rules the owner decided for this checker from 2026-10-19 to 2026-10-23
-    are in effect since it became the compiler's one checker (#5692). A script it does not cover yet gets `TSC014` and
-    no plan; the item stays open until none is left (#1430).
+    are in effect since it became the compiler's one checker (#5692). A script it does not cover yet gets `TSC014`, and
+    no plan unless the form stands in code that cannot run; the item stays open until none is left (#1430).
   - **Reference:** [ADR 0021](../decisions/0021-static-types.md),
     [`ARCHITECTURE.md`](../ARCHITECTURE.md#static-type-analysis), and the
     [V30 status legend](../specifications/accepted-syntaxes-v30.md#status-legend), which lists the sections that state

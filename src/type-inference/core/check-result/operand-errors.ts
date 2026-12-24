@@ -98,7 +98,11 @@ export function operandErrors(
       if (rule === undefined) continue;
       if (node.kind === "interactionExpression" && !ASK_POSITIONS.has(position)) continue;
       if (node.kind === "importTextExpression" && position !== "prefill") continue;
-      if (node.kind === "callExpression" && givesDefault(node, position)) continue;
+      if (
+        node.kind === "callExpression" &&
+        (givesDefault(node, position) || isDefault(node, position))
+      )
+        continue;
       // (a tag query's bound keeps its own answer: only its lists are arguments of `ARGUMENT_KIND_RULES`)
       if (node.kind === "tagQueryExpression" && position !== "list") continue;
       // (one problem, one diagnostic: an operand the analysis has an error starting in keeps its refusal)
@@ -137,19 +141,20 @@ export function operandErrors(
 }
 
 /**
- * Whether a call's position is outside the errors: a `default:`, which the analysis's own fallback rule judges (ADR 0021
- * rule 7, where `null` is every default's), and a value whose run falls back to the call's default where it does not
- * convert, so that no run fails there: a conversion's beside a `default:`, and the text of `fromJson` and
- * `fileFromBase64` (V30 §13).
+ * Whether the run gives a call's `default:` for each value at `position` that does not convert, so that no run fails
+ * there (V30 §13): a conversion's value beside a `default:`, and the text of `fromJson` and `fileFromBase64`.
  */
-function givesDefault(call: CallExpression, position: string): boolean {
+export function givesDefault(call: CallExpression, position: string): boolean {
   if (position === "fromJson.text" || position === "fileFromBase64.text") return true;
   const callee = call.callee.kind === "identifier" ? call.callee.name : null;
   if (callee === null || !isConversion(callee)) return false;
-  return (
-    position === `${callee}.default` ||
-    (position === `${callee}.${CONVERSIONS[callee].parameter}` && conversionDefaulted(call))
-  );
+  return position === `${callee}.${CONVERSIONS[callee].parameter}` && conversionDefaulted(call);
+}
+
+/** Whether `position` is a conversion's `default:`, which the analysis's fallback rule judges (ADR 0021 rule 7). */
+function isDefault(call: CallExpression, position: string): boolean {
+  const callee = call.callee.kind === "identifier" ? call.callee.name : null;
+  return callee !== null && isConversion(callee) && position === `${callee}.default`;
 }
 
 /** The present items of an operand or its elements where each is definite, known and not brought by a call, else `null`. */

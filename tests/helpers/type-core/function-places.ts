@@ -181,7 +181,8 @@ const OUTCOMES: Readonly<
     },
     none: {
       fits: PLANNED,
-      wrong: { kind: "declined", what: UNTYPED_PLACE },
+      // (V30 §17: no argument chooses between the two returns, so they must agree, #8137)
+      wrong: mismatch('"bad"'),
       unknown: PLANNED,
       depends: { kind: "plan only", limit: "#2783: a path below an identity function's result" },
     },

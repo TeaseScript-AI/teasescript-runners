@@ -433,9 +433,10 @@ export function lowerInteractionPayloadsTask(
   );
 }
 
-function* withContextualSpeaker<T>(
+/** Lowers `task` with `speaker` read from `speakerTemporary`, or, for `null`, from the message that runs. */
+export function* withContextualSpeaker<T>(
   compiler: InstructionCompiler,
-  speakerTemporary: number,
+  speakerTemporary: number | null,
   task: CompileTask<T>,
 ): CompileTask<T> {
   const previous = compiler.contextualSpeakerTemporary;

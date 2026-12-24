@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { compileProject } from "../../../src/index.js";
 import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { checkedResult } from "../../../src/type-inference/core/check-result/check-result.js";
 import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
@@ -447,4 +448,34 @@ test("S9b's sentences read word for word, each source's diagnostics in order (#1
       differing.push(`${name}:\n  ${got.join("\n  ")}`);
   }
   assert.deepEqual(differing, []);
+});
+
+test("the result the evidence tools count from gives each error the compile gives, at its place (#7988)", () => {
+  const rows: readonly (readonly [source: string, error: string, at: string])[] = [
+    ["let a = askChoice []", "TSV029", "askChoice []"],
+    ["say 1 / 0", "TSV050", "1 / 0"],
+    ["say sqrt(-4)", "TSV043", "-4"],
+    ['if chance(150) { say "x" }', "TSV043", "150"],
+    ["say pow(-8, 0.5)", "TSV043", "pow(-8, 0.5)"],
+    // (the analysis's own error at the argument gives way to the argument's: one error)
+    ["say round(2.5, decimals: 1.5)", "TSV043", "1.5"],
+    ['let t = timer async 5 s { say "x" }\nlet a = load("k", default: t)', "TSV043", "t"],
+    ["global g: integer = [1, 2].random", "TSV055", "[1, 2].random"],
+  ];
+  for (const [line, code, at] of rows) {
+    const source = `${line}\nexit\n`;
+    const start = line.lastIndexOf(at);
+    const expected = [`${code}@${start}-${start + at.length}`];
+    const files = main(source);
+    const compiled = compileProject(files).diagnostics.flatMap(({ severity, code, span }) =>
+      severity === "error" ? [`${code}@${span.start.offset}-${span.end.offset}`] : [],
+    );
+    assert.deepEqual(compiled, expected, `the compile: ${line}`);
+    const request = coreRequest(files);
+    assert.ok(request !== null, line);
+    const checked = checkedResult(analyseCore(request), request).diagnostics.flatMap((d) =>
+      d.class === "compile-error" ? [`${d.code}@${d.site.start}-${d.site.end}`] : [],
+    );
+    assert.deepEqual(checked, expected, `the evidence tools' result: ${line}`);
+  }
 });

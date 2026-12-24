@@ -101,6 +101,7 @@ import type {
   PrefixEntry,
   PrefixFrame,
   PrefixStores,
+  Presence,
   PresenceStep,
   PropertyIndex,
   PropertyReads,
@@ -111,6 +112,7 @@ import type {
   WrapperHop,
 } from "./contract/model.js";
 import { choiceOptions, plusRepeatOf } from "./contract/class-groups.js";
+import { presenceOf } from "./contract/objects.js";
 import { chainOf, literalHop, remember } from "./contract/positions.js";
 import { relevantSubs, subSources } from "./contract/prefix-index/layers.js";
 import { prefixStores, prefixWork } from "./contract/prefix-index/stores.js";
@@ -120,7 +122,8 @@ import {
   contractOfValueAt,
   defaultKinds,
   expectedOf,
-  landsIn,
+  type Landing,
+  landing,
   onlyNull,
 } from "./contract/value-kinds.js";
 import {
@@ -159,6 +162,7 @@ export {
   OPAQUE_MEMBER,
   OWN_SELECTION,
   passedDefault,
+  personFieldItems,
   propertyOnly,
   REFERENCE,
   selectedFallback,
@@ -830,8 +834,16 @@ export class Contract {
     return onlyNull(this, fallback);
   }
 
+  public presenceOf(value: PlaceId, rest: readonly string[], step: string): Work<Presence> {
+    return presenceOf(this, value, -1, rest, step);
+  }
+
   public landsIn(value: PlaceId, path: readonly string[]): TypeTerm | null {
-    return landsIn(this, value, path);
+    return this.landing(value, path)?.term ?? null;
+  }
+
+  public landing(value: PlaceId, path: readonly string[]): Landing | null {
+    return landing(this, value, path);
   }
 
   public copiedKey(value: PlaceId): CanonicalKey | null {

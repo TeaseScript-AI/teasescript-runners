@@ -104,7 +104,7 @@ test("statement continuations preserve branches, bindings, loop control, returns
       "exit",
     ].join("\n"),
     // The branch of `if false` never runs.
-    { scenarioName: "statement continuations", seed: 42, warnings: ["TSV078", "TSV065"] },
+    { scenarioName: "statement continuations", seed: 42, warnings: ["TSV065"] },
   );
   assert.deepEqual(result.said, ["7", "2", "1", "1", "2", "1", "7", "8", "1"]);
 });

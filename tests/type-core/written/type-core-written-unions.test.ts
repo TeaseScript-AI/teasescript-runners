@@ -13,6 +13,9 @@ import { withoutSharing } from "../../../src/type-inference/core/sharing.js";
 import { syntaxRefusals } from "../../../src/type-inference/core/slice-syntax.js";
 import { writtenTypeErrors } from "../../../src/type-inference/core/written.js";
 import { coreRequest } from "../../helpers/type-core-analysis.js";
+import { planCheckList } from "../../helpers/plan-checks.js";
+import { HELD_MODES } from "../../helpers/type-core-held-host.js";
+import { publishedRoute } from "../../helpers/type-core-oracles.js";
 import {
   TAKING_PLACEMENTS,
   UNION_RULE_MATRIX,
@@ -381,6 +384,61 @@ test("a root union whose collection member's element holds several kinds is held
 test("a call of a function whose written result is no union stands at a receiving literal (`unionResult`'s control)", () => {
   const source = 'function g: integer {\n  return 1\n}\nlet y = [g()]\nsave y as "seen"\nexit\n';
   assert.deepEqual([...syntaxRefusals(requestOf(source).files, new Set(GLOBALS))], []);
+});
+
+/** V30 §13, ADR 0021 rule 3.2 (#5770): a union of one collection type, however often written, is that type. */
+test("a collection type a union writes more than once is read, tested and reported as that type", () => {
+  const uses: readonly (readonly [
+    string,
+    (type: string) => string,
+    once: string,
+    again: string[],
+  ])[] = [
+    [
+      "a store and a read",
+      (type) => `let d: ${type} = hostValue\nsay d["a"]\n`,
+      "integer dict",
+      ["integer dict | integer dict", "integer dict | (integer dict | integer dict)"],
+    ],
+    [
+      "a store and a read of a bare collection",
+      (type) => `let d: ${type} = hostValue\nsay d["a"]\n`,
+      "dict",
+      ["dict | dict"],
+    ],
+    [
+      "a type test",
+      (type) => `let d = hostValue\nif d is ${type} {\n  let n: integer = d[0]\n  say n\n}\n`,
+      "integer[]",
+      ["integer[] | integer[]"],
+    ],
+    [
+      "a store and a read beside another type",
+      (type) => `let d: ${type} = hostValue\nif d is list {\n  say d[0]\n}\n`,
+      "integer[] | string",
+      ["integer[] | string | integer[]"],
+    ],
+  ];
+  for (const [name, source, once, again] of uses)
+    for (const mode of HELD_MODES) {
+      const answer = (type: string) => {
+        const { plan, diagnostics, outside } = mode.run(() =>
+          publishedRoute([{ path: "main.tease", source: `${source(type)}exit\n` }], GLOBALS),
+        );
+        if (plan === null || plan === "outside") assert.fail(`${name}, ${type}: ${outside}`);
+        return {
+          diagnostics: diagnostics.map(({ code, message }) => [code, message]),
+          checks: planCheckList(plan).map(({ field, type: checked, place }) => [
+            field,
+            checked,
+            place,
+          ]),
+        };
+      };
+      const expected = answer(once);
+      for (const type of again)
+        assert.deepEqual(answer(type), expected, `${name}, ${type} [${mode.name}]`);
+    }
 });
 
 /**

@@ -56,6 +56,7 @@ const TYPE_CORE = [
   "recursion",
   "retained-state",
   "site-keys",
+  "written-constants",
 ];
 
 if (process.argv[2] === "--files") {
@@ -121,6 +122,8 @@ const OWN = {
   "site-keys": async () => (await import("./type-core/check-site-keys.mjs")).checkSiteKeys,
   "waiting-overrides": async () =>
     (await import("./check-waiting-overrides.mjs")).checkWaitingOverrides,
+  "written-constants": async () =>
+    (await import("./type-core/check-written-constants.mjs")).checkWrittenConstants,
 };
 
 /** The diagnostics of the own checks `names`, in that order; the waiting lists read the files `files()` lists. */

@@ -157,6 +157,14 @@ export function calendarDuration(parts: DurationParts): StoredCalendarDuration {
   };
 }
 
+/** Whether a value or a plan can hold `duration`: a finite offset, and calendar months and days counted exactly. */
+export function isStorableDuration(duration: AnyDuration): boolean {
+  const { months, days, milliseconds } = durationParts(duration);
+  return (
+    Number.isFinite(milliseconds) && Number.isSafeInteger(months) && Number.isSafeInteger(days)
+  );
+}
+
 function wholeMilliseconds(milliseconds: number): WholeMilliseconds {
   // EVIDENCE: invariant: `roundToMillisecond` makes a finite amount whole and keeps another, as the brand records.
   return roundToMillisecond(milliseconds) as WholeMilliseconds;

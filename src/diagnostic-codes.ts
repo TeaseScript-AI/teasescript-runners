@@ -176,7 +176,22 @@ export const DIAGNOSTIC_CODES = {
   },
   TSV002: entry(["name pass"], "error", "Unknown variable", DOCS.values),
   TSV003: entry(["name pass"], "error", "Assignment to an unknown variable", DOCS.values),
-  TSV004: entry(["name pass"], "error", "Assignment to a read-only name", DOCS.values),
+  TSV004: {
+    ...entry(
+      ["name pass", "type checker", "runtime"],
+      ["error", "warning"],
+      "Write to a read-only name or into a constant",
+      DOCS.values,
+    ),
+    shared: {
+      parts: [
+        "a store to a name that cannot be assigned, a constant's included, and a change of the player profile",
+        "a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a " +
+          "handle instead (`constantWriteWarning`)",
+        "the same rule with the same text for a write of which only the run tells what it reaches",
+      ],
+    },
+  },
   TSV005: entry(["name pass"], "error", "Unknown speaker", DOCS.values),
   TSV007: {
     ...entry(["name pass", "type checker"], "error", "Duplicate property or key", DOCS.values),
@@ -499,7 +514,21 @@ export const DIAGNOSTIC_CODES = {
   },
   TSC012: entry(["compiler"], "error", "Script too costly to analyse", DOCS.compiler),
   TSC013: entry(["compiler"], "error", "Script nested too deeply to play", DOCS.compiler),
-  TSC014: entry(["compiler"], "error", "Code the type checker does not cover yet", DOCS.compiler),
+  TSC014: {
+    ...entry(
+      ["type checker", "compiler"],
+      ["error", "warning"],
+      "Code the type checker does not cover yet",
+      DOCS.compiler,
+    ),
+    shared: {
+      parts: [
+        "a form in code that cannot run (ADR 0021 rule 1.11) whose refusal the analysis can go past, as a warning: " +
+          "this refusal does not prevent a plan, and may once that code can run",
+        "any other form, as an error without a plan",
+      ],
+    },
+  },
 
   TSR001: entry(["runtime"], "error", "Declaration set up twice (defect)", DOCS.runtime),
   TSR002: entry(["runtime"], "error", "Assignment without a variable (defect)", DOCS.runtime),

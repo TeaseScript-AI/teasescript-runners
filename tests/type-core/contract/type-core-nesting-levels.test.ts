@@ -207,6 +207,10 @@ const ROWS: readonly {
     seeds: ['let a0 = findImages(where: "a")', "let a0 = [findScripts()]"],
   },
   {
+    row: "the player profile's name list",
+    seeds: ["let a0 = playerProfile.petNames", "let a0 = [playerProfile.petNames]"],
+  },
+  {
     // (a list method's result or a length, on a list with elements and on one without; host data; a call)
     row: "an expression's value, a kind at its root",
     seeds: [

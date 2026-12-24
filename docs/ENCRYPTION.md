@@ -104,7 +104,8 @@ randomness. Browsers have no pairing cryptography, so `player/encryption/time-lo
 `@noble/hashes`, both 2.4.0 (MIT; curves' only dependency is hashes). `player/encryption/age.ts` writes the public key
 opener's age file with WebCrypto's X25519, HKDF, and HMAC, and with `@noble/ciphers` 2.4.0 (MIT, no dependencies) for
 ChaCha20-Poly1305, which WebCrypto lacks; `src/public-keys.ts` checks that an `ssh-ed25519` key is an Ed25519 point
-(RFC 8032, section 5.1.3) and maps it to its X25519 form (RFC 7748, section 4.1). The Playroom loads these
+(RFC 8032, section 5.1.3), maps it to its X25519 form (RFC 7748, section 4.1), and refuses the few keys of either kind
+that nobody can hold, whose shared secret is always zero (RFC 7748, section 6.1). The Playroom loads these
 modules with `import()`: a Playroom start without encryption loads none, and a session whose script locks or opens loads
 the lock and time lock code at its start, and the age code too when it locks, so that locking still works when the
 Playroom goes offline later.

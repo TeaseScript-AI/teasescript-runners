@@ -647,16 +647,17 @@ test("a computed target may start only the files that a reference of the project
     ["modules/corner.tease TSV071", "modules/soft.tease TSV065"],
   );
   // A reference that a load may give, which an earlier session may have saved, or a host value, may name any file.
-  for (const [main, options] of [
+  for (const [main, options, own] of [
     [
       'call "a.tease"\nlet next = load "next", default: script("rooms/hall.tease")\ngoto (next)',
       {},
+      [],
     ],
-    ['call "a.tease"\ngoto (host)', { globals: ["host"] }],
+    ['call "a.tease"\ngoto (host)', { globals: ["host"] }, ["main.tease TSV078"]],
   ] as const)
     assert.deepEqual(
       warnings(project(main, called), options),
-      ["a.tease TSV071", "b.tease TSV071", "c.tease TSV071"],
+      [...own, "a.tease TSV071", "b.tease TSV071", "c.tease TSV071"],
       main,
     );
   // Only where the target reads one (#1146): a host value that it does not read leaves it to the file it names.

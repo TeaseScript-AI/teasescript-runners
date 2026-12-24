@@ -126,11 +126,13 @@ test("text known only at runtime converts, falls back to default:, or fails with
   );
   const { failure } = playValid("let day = toDate(invalidDate)\nexit", {
     globals: { invalidDate: "2026-02-30" },
+    warnings: ["TSV078"],
   });
   assert.equal(failure?.code, "TSR058");
   assert.match(failure?.message ?? "", /to a date: February 2026 has 28 days\./u);
   const notIso = playValid("let day = toTime(badTime)\nexit", {
     globals: { badTime: "2:30 PM" },
+    warnings: ["TSV078"],
   }).failure;
   assert.equal(notIso?.code, "TSR058");
   assert.equal(

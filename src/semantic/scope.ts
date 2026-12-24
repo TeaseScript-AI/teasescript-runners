@@ -17,6 +17,15 @@ export interface Binding {
   /** Where the project declares a global, a speaker, or a global function, which every file sees. */
   readonly project?: ProjectDeclaration;
   site?: VariableSite;
+  /** Whether a `global const` declares it; a file's own `const` is its `site`. */
+  readonly constant?: boolean;
+}
+
+/** Whether a constant's declaration (V30 §12) gives `binding` its value. */
+export function isConstant(binding: Binding | undefined): boolean {
+  return (
+    binding?.constant === true || (binding?.site?.kind === "letStatement" && binding.site.constant)
+  );
 }
 
 /**

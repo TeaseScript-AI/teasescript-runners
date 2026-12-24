@@ -11,6 +11,7 @@ import {
   type NumericFunction,
 } from "../../../src/numeric-functions.js";
 import type { RuntimeCapabilityCall } from "../../../src/runtime/values/builtin-calls.js";
+import { PARKED_SENTENCE } from "../../../src/type-inference/core/check-result/parked-faults.js";
 import { playContinued, playValid, type PlayOptions } from "../../helpers/runtime/emitted-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
@@ -299,9 +300,15 @@ test("a domain of a numeric function's numbers fails alike when the compiler can
           ([parameter, value]) => `${parameter}: ${write(parameter, value)}`,
         ),
       ].join(", ")})`;
-    // The runtime checks the numbers it is given, before the result.
+    // The runtime checks the numbers it is given, before the result; each comes from the host, so each warns, the
+    // digits as a number that may not be whole.
     const hidden = call((_, value) => `dynamic(${value})`);
-    assert.deepEqual(failure(`say ${hidden}\nexit`, { builtins: HOST }), [code, message], hidden);
+    const warnings = [...values.map(() => "TSV078"), ...Object.keys(named).map(() => "TSV043")];
+    assert.deepEqual(
+      failure(`say ${hidden}\nexit`, { builtins: HOST, warnings }),
+      [code, message],
+      hidden,
+    );
     // The compiler gives the runtime's text when it sees all the numbers, and when it sees only those the domain reads.
     // A domain of one number names it.
     const known = call((_, value) => String(value));
@@ -310,9 +317,10 @@ test("a domain of a numeric function's numbers fails alike when the compiler can
     assert.deepEqual(diagnostics(`say ${known}\nexit`), [["TSV043", message, one ?? known]], known);
     if (exact !== undefined) assert.equal(one ?? known, exact[2], known);
     const seen = call((parameter, value) => (reads.includes(parameter) ? String(value) : "n"));
+    // (in a function no one calls: a warning, ADR 0021 rule 1.11)
     assert.deepEqual(
       diagnostics(`function f(n) {\n    return ${seen}\n}\nexit`),
-      [["TSV043", message, one ?? seen]],
+      [["TSV043", `${message} ${PARKED_SENTENCE}`, one ?? seen]],
       seen,
     );
   }

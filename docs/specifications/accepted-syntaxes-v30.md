@@ -1459,7 +1459,7 @@ and shows both fixes: `, default: 0`, or `global attempts = 0` and a later `atte
 
 ### Constants
 
-**Status:** Accepted (Owner decisions, 2026-10-19 and 2026-10-20). Not built: #7562.
+**Status:** Accepted (Owner decisions, 2026-10-19 and 2026-10-20).
 
 `const` declares a constant. It cannot be replaced, and, unlike JavaScript's `const`, no part of its ordinary value can
 change either. Copy it into a `let` variable for a version that can change:
@@ -1482,13 +1482,14 @@ workingSettings.locked = true     // valid: changes an independent copy
 - `const` is a grammar keyword ([§38](#grammar-keywords)). It follows the declaration, type, and scope rules of `let`,
   and like `let` it needs a start value. The value may be one known only during play, as in
   `const name = askText "Your name?"`.
-  [ADR 0021](../decisions/0021-static-types.md) rule 1.11 adds, when #7492 builds it: a constant, by `const` or
-  `global const`, that starts from a written `true` or `false` is a switch name, so a condition written with literals
-  and switch names alone, such as `if not debug`, fixes the branch it rules out, which cannot run.
+  A constant, by `const` or `global const`, that starts from a written `true` or `false` is a switch name, so a
+  condition written with literals and switch names alone, such as `if not debug`, fixes the branch it rules out, which
+  cannot run ([ADR 0021](../decisions/0021-static-types.md) rule 1.11).
 - A constant cannot be assigned, also not with `+=` or `-=`. At any depth of its ordinary value, a property, element,
   or dict entry cannot be assigned or added, and a method that changes a list, set, or dict, such as `add`, `remove`,
   `sort`, or `clear`, is an error. This holds wherever the write stands, also in a function that sees the constant and
-  in a timer, media, or button block that shares it ([§14](#variables-in-timer-media-and-button-blocks)).
+  in a timer, media, or button block that shares it ([§14](#variables-in-timer-media-and-button-blocks)); for code that
+  cannot run, see [ADR 0021](../decisions/0021-static-types.md) rule 1.11.
 - Copies are independent ([ADR 0014](../decisions/0014-core-runtime-value-semantics.md)) and can change: a `let` that
   takes a constant's value, a parameter that receives it, a loop variable that runs through it, and the result of a
   function that returns it.
@@ -1715,7 +1716,8 @@ let level: integer = saved   // valid: saved is an integer here
     that outlive the code that created them. Where the compiler cannot tell what code changes, it assumes it may.
 - Code that may run and a loop's start never drop a check on a constant or on a path inside one
   ([§12](#constants)), since nothing assigns a constant or changes its ordinary value. A path that goes through a
-  speaker or a handle is the exception: after `const p = player`, a timer can still change `p.mood`.
+  speaker or a handle is the exception: after `const p = player`, a timer can still change `p.mood`. Not built: #7890;
+  until then such a check is dropped as a `let`'s is.
 - Inside a [`noInterrupts` block](#nointerrupts-blocks), a timer, media, or button block cannot drop a check, because
   it waits until the block ends; the other causes above still apply.
 - At the start of a loop, the compiler accounts for both the values from before the loop and the values an earlier

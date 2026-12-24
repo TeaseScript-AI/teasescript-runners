@@ -109,6 +109,13 @@ test("each form whose kinds the code proves gives the error", () => {
   }
 });
 
+test("a collection literal, a text with a part or a signed quantity proves its kind beside outside data (V30 §4, §13, ADR 0021 rule 1.8)", () => {
+  for (const body of ["hostValue - [1]", 'hostValue - "a${1}"', "hostValue % -(5 s)"]) {
+    const source = `let result = ${body}\nexit\n`;
+    assert.deepEqual(answers(source), provedAt(source, body), body);
+  }
+});
+
 test("a compound assignment's error is today's TSV041 at its value", () => {
   for (const [lines, value] of [
     ["    let value = n\n    value += true\n", "true"],

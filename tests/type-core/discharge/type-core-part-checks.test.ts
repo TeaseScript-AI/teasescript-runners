@@ -121,13 +121,14 @@ test("a store of host data checks each typed part below it that the analysis owe
       sentence: "'copy.open' holds an object, so it cannot take 3.",
     },
     {
+      // a property named as an element's step (#7946)
       source:
-        'let seed: integer = 7\nlet copy = hostInit\ncopy.open = seed\ncopy = hostValue\nsay "REACHED"\nexit\n',
+        'let seed: integer = 7\nlet copy = hostInit\ncopy.index = seed\ncopy = hostValue\nsay "REACHED"\nexit\n',
       root: "copy",
-      init: { open: 1 },
-      fits: { open: 2 },
-      misfits: { open: "bad" },
-      sentence: `'copy.open' holds a whole number (integer), so it cannot take text (string) "bad".`,
+      init: { index: 1 },
+      fits: { index: 2 },
+      misfits: { index: "bad" },
+      sentence: `'copy.index' holds a whole number (integer), so it cannot take text (string) "bad".`,
     },
     {
       // a deeper descendant
@@ -150,14 +151,14 @@ test("a store of host data checks each typed part below it that the analysis owe
       sentence: "'copy.two' holds text (string), so it cannot take 2.",
     },
     {
-      // the elements of a list below the variable
+      // the elements of a list below the variable, in a property named so (#7946)
       source:
-        'let seed: integer = 7\nlet copy = hostInit\ncopy.xs = [seed]\ncopy = hostValue\nsay "REACHED"\nexit\n',
+        'let seed: integer = 7\nlet copy = hostInit\ncopy.element = [seed]\ncopy = hostValue\nsay "REACHED"\nexit\n',
       root: "copy",
-      init: { xs: [1] },
-      fits: { xs: [1, 2] },
-      misfits: { xs: [1, "x"] },
-      sentence: `An element of 'copy.xs' holds a whole number (integer), so it cannot take text (string) "x".`,
+      init: { element: [1] },
+      fits: { element: [1, 2] },
+      misfits: { element: [1, "x"] },
+      sentence: `An element of 'copy.element' holds a whole number (integer), so it cannot take text (string) "x".`,
     },
     {
       // a property of the elements of a list below the variable, named in words as messages name such a path
@@ -178,6 +179,16 @@ test("a store of host data checks each typed part below it that the analysis owe
       fits: { open: 2 },
       misfits: { open: "x" },
       sentence: `'copy.inner.open' holds a whole number (integer), so it cannot take text (string) "x".`,
+    },
+    {
+      // a property of a dict's value, which the store replaces (#7946)
+      source:
+        'let seed: integer = 7\nlet d = dict{"a": hostInit}\nd["a"].n = seed\nd["a"] = hostValue\nsay "REACHED"\nexit\n',
+      root: "d",
+      init: { n: 1 },
+      fits: { n: 2 },
+      misfits: { n: "x" },
+      sentence: `'n' of a value of 'd' holds a whole number (integer), so it cannot take text (string) "x".`,
     },
   ]) {
     const { source, root } = c;
@@ -254,6 +265,39 @@ test("a store checks only the parts the analysis owes there, and a value without
     ran(plan(literal), { hostValue: { open: 3 } }).failure ?? "",
     new RegExp(`^TSR058@${at(literal, "hostValue")}`, "u"),
   );
+});
+
+test("a part that another store may set to null takes null from outside data, and no other kind (V30 §12, #8245)", () => {
+  const seed = "let seed: integer = 7\n";
+  const end = 'say "REACHED"\nexit\n';
+  const played = (planned: InstructionPlan, n: unknown) =>
+    ran(planned, { hostInit: { n: 1 }, hostValue: { n } });
+  for (const stores of [
+    "let copy = hostInit\ncopy.n = seed\ncopy.n = null\ncopy = hostValue\n",
+    "let copy = hostInit\ncopy.n = null\ncopy.n = seed\ncopy = hostValue\n",
+    "let copy = hostInit\ncopy.n = seed\nfunction empty { copy.n = null }\nempty()\ncopy = hostValue\n",
+    "let xs = [hostInit]\nxs[0].n = seed\nxs[0].n = null\nxs[0] = hostValue\n",
+    'let d = dict{"a": hostInit}\nd["a"].n = seed\nd["a"].n = null\nd["a"] = hostValue\n',
+  ]) {
+    const source = `${seed}${stores}${end}`;
+    const planned = plan(source);
+    for (const n of [2, null])
+      assert.deepEqual(played(planned, n), { said: ["REACHED"], failure: null }, source);
+    const stopped = played(planned, "x");
+    assert.deepEqual(stopped.said, [], source);
+    assert.match(stopped.failure ?? "", /^TSR058@/u, source);
+  }
+  const never = `${seed}let copy = hostInit\ncopy.n = seed\ncopy = hostValue\n${end}`;
+  assert.deepEqual(played(plan(never), null), {
+    said: [],
+    failure: `TSR058@${at(never, "hostValue")} 'copy.n' holds a whole number (integer), so it cannot take null.`,
+  });
+});
+
+test("a function's load typed by its default owes no part check where its result is stored (V30 §25, #8089)", () => {
+  const source =
+    'function sample {\n  if hostInit { return {n: 1} }\n  return load("count", default: {n: 2})\n}\nlet o = {n: 1}\no = sample()\nsay "${o.n}"\nexit\n';
+  assert.deepEqual(ran(plan(source), { hostInit: false }), { said: ["2"], failure: null });
 });
 
 test("the invariant's projection walks nested unions, so a part stricter than the whole check is no covered one (#1682)", () => {

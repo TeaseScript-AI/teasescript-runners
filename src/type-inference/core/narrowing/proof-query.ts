@@ -3,9 +3,10 @@ import type { CorePass } from "../answers.js";
 import type { WorkLedger } from "../budget.js";
 import { each, some } from "../charged-iteration.js";
 import type { FlowNode } from "../flow-graph.js";
+import type { ContextWord } from "../items.js";
 import type { Work } from "../solver.js";
 import { EVERY, tagBits, type Allowed } from "./kind-bits.js";
-import { peel, selectionStoreKeys } from "./narrowings.js";
+import { peel, readsElement, selectionStoreKeys, type Narrowing } from "./narrowings.js";
 import { NarrowingProofs } from "./proofs.js";
 
 /**
@@ -157,14 +158,57 @@ export function* provedParts(
     return UNREAD;
   for (const key of each(program.work, "eventSteps", selectionStoreKeys(path, program.work)))
     if (lists.eventList(key).length > 0) return UNREAD;
+  return yield* heldParts(pass, read, rest, at, false);
+}
+
+/** The parts of a read's proof that hold at `at` (`provedParts`), and with `lost` those that may (`mayHold`). */
+function* heldParts(
+  pass: CorePass,
+  read: FlowNode,
+  rest: readonly string[],
+  at: FlowNode,
+  lost: boolean,
+): Work<ProofParts> {
+  pass.program.work.charge("eventSteps");
+  const { program, guards } = pass;
+  const index = guards.narrowing;
   const proofs = NarrowingProofs.of(index);
   const events = guards.narrowings(pass).events;
   let allowed = EVERY;
   let held = false;
   for (const g of each(program.work, "eventSteps", proofs.partsAt(read, rest))) {
-    if ((yield* events.holds(g, at, null)) !== null) continue;
+    const word = yield* events.holds(g, at, null);
+    if (word !== null && !(lost && mayHold(g, word, program.work))) continue;
     allowed &= proofs.allows(g);
     held = true;
   }
   return held ? { kind: "held", allowed } : NO_PART;
+}
+
+/**
+ * Whether a test that `holds` fails may hold all the same: one that only a timer, button or media block may undo (its
+ * word `handler`, #2506); one of an element of a list, a set or an object, which a store at another index or key fails
+ * too, and a join's proof, which an earlier test's part fails though a later one suffices (#7993).
+ */
+function mayHold(g: Narrowing, word: ContextWord, work: WorkLedger): boolean {
+  work.charge("eventSteps");
+  return (
+    word === "handler" ||
+    g.meets !== undefined ||
+    some(work, "eventSteps", g.path.steps, (step) => readsElement(step, work))
+  );
+}
+
+/**
+ * #5754: the kinds that the tests covering a read (`rest` below it, a list's elements too) allow, a lost one that may
+ * hold included (`mayHold`); `null` where none covers it.
+ */
+export function* testedKinds(
+  pass: CorePass,
+  read: FlowNode,
+  rest: readonly string[],
+): Work<Allowed | null> {
+  pass.program.work.charge("eventSteps");
+  const parts = yield* heldParts(pass, read, rest, read, true);
+  return parts.kind === "held" ? parts.allowed : null;
 }

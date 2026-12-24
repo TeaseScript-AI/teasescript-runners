@@ -24,6 +24,34 @@ import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.j
 import { inMode, inOrder, MODES, publication } from "../../helpers/type-core-oracles.js";
 import { GLOBALS } from "../../helpers/type-core/type-core-sharing-setup.js";
 
+/** V30 §3, §16: a number's spelling is no part of its value, so direct copies of one position are one class. */
+test("direct copies of one fixed position share a class across spellings and stay apart from another position's", () => {
+  const shared = (index: string): number => {
+    const admissions: Admission[] = [];
+    const check = Consumers.prototype.check;
+    Consumers.prototype.check = function (this: Consumers) {
+      admissions.push(this.admission);
+      return check.call(this);
+    };
+    // (the add to the copy makes admission read its stores, which makes their classes)
+    const source = `let xs = [{ v: [1] }, { v: [2] }]\nlet c = xs[0].v\nc = xs[${index}].v\nc.add(hostValue)\nsay c[0]\nexit\n`;
+    try {
+      analyseCore(coreRequest([{ path: "main.tease", source }], GLOBALS)!);
+    } finally {
+      Consumers.prototype.check = check;
+    }
+    return admissions.at(-1)!.members.size;
+  };
+  assert.deepEqual(
+    ["00", "1 - 1", "1"].map((index) => [index, shared(index)]),
+    [
+      ["00", 1],
+      ["1 - 1", 1],
+      ["1", 0],
+    ],
+  );
+});
+
 /**
  * #1712: the alias classes' eligibility index makes each prefix key once (per-level interned keys):
  * `demandsOf` through a trie of each root's decided steps, its rests references into their decided paths, and each

@@ -356,8 +356,8 @@ its frame's slot, saved
 with it. On `rt.YIELD` and `rt.CALL` the frame holds its own in the slots it saved; at a function's or a block's return
 and at a transfer that leaves the frame (`rt.GOTO`) the driver releases the handles the departing frame still holds;
 generated code releases nothing at a return or at such a transfer. A step after a key that may change a value is walked
-again from the path's start before it (`rt.prepareAgain`, `PathStep.again`), and a path the plan extends from an earlier
-reference walks it again once its first key is complete (`ReferencePath.deferred`), as V30 §5 resolves each step when
+again from the path's start before it (`rt.prepareAgain`), and a path the plan extends from an earlier
+reference walks it again once its first key is complete (`referencePath`), as V30 §5 resolves each step when
 its key has been evaluated; a speaker that walk crosses stays the path's start (#3620, #3643). An assignment's terminal
 index is lowered apart and generated.
 

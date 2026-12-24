@@ -45,14 +45,20 @@ nothing is supplied for it; `"unproved"` (the core did not prove which records r
 under a dict place of the default), it fits in a stored collection's element and is supplied in a root record or an
 object nested in it. A field of the wrong type is supplied whatever its presence. A field the default's object
 or template omits is not supplied: a missing one stays missing, and a stored one is kept. Its
-default runs only when a part needs it; once it ran, one `TSW016` at the load names each part it supplied, and where it
-has nothing for a part that needs it, the load gives the whole default with one `TSW016` alone. When the default runs as
-instructions, the load leaves the stored value in the result's temporary, and the `storeTemporary` that selects the
-default carries `repair`, the type it repairs that value against. `InstructionPlan.storageTypes` lists, unique
-and in key order, the type that every typed load of a storage key written as a string literal accepts; every non-null
-saved value under such a key, also through a computed key, must fit it, or the `save` fails with `TSR058`, after
-`TSV043` for a value that cannot be stored. Host storage and debugging edits may hold any storable value; each load
-decides whether it fits.
+default runs only when a part needs it; once it ran, one `TSW016` at the load names each part it supplied. Where it has
+nothing for a wrong part inside a field, such as where the field's own default is `null` or an empty list, the field
+takes that default whole (#8371). A value rescued so is given only where it fits the load's type, the type of its key
+(`storageTypes`), and the checks of the instruction that stores the load's result as it is; a wrong field that the
+default's object or template omits does not fit the load's type (#8392). Later uses are not checked: a rescued value,
+like any stored value that fits, can meet one that the whole default would not have failed. Otherwise, and for any
+other part it has nothing for, the load gives the whole default with one `TSW016` alone.
+
+When the default runs as instructions, the load leaves the stored value in the result's temporary, and the
+`storeTemporary` that selects the default carries `repair`, the type it repairs that value against.
+`InstructionPlan.storageTypes` lists, unique and in key order, the type that every typed load of a storage key written
+as a string literal accepts; every non-null saved value under such a key, also through a computed key, must fit it, or
+the `save` fails with `TSR058`, after `TSV043` for a value that cannot be stored. Host storage and debugging edits may
+hold any storable value; each load decides whether it fits.
 
 `FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects the
 write path:

@@ -839,6 +839,7 @@ const TYPE_CORE_READS = {
   "retained-state": (path) =>
     path.startsWith("src/type-inference/") || path.startsWith("tests/helpers/"),
   "site-keys": (path) => path.startsWith("tests/helpers/") || path.startsWith("tests/families/"),
+  "written-constants": (path) => path.startsWith("src/"),
 };
 /**
  * The lint's own cross-file rules `--quick` leaves to the full run: the comment forecasts' over the repository took 57 s

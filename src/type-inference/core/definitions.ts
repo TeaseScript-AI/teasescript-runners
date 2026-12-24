@@ -31,6 +31,7 @@ import { conversionCategory, methodCategory } from "./method-categories.js";
 import { withTransfer, type Transfer } from "./result.js";
 import { siteKey } from "./program.js";
 import type { KeyStep } from "./projection-steps.js";
+import { restingOnDeadCode } from "./indexes/dead-stores.js";
 import type { AnalysisInput } from "./region/input.js";
 import { amend, Retained } from "./retained/retained.js";
 
@@ -397,16 +398,17 @@ export function statementStores(
   return stores;
 }
 
-/** ADR 0021 rule 7.3: an addAll list literal lands at the receiver path, like a whole store. */
-export function writtenAddAllLiteral(program: AnalysisInput, d: Definition): TypeTerm | null {
-  if (d.kind !== "add" || d.how !== "elements" || d.value === undefined) return null;
-  const argument = program.place(d.value).kind;
-  if (argument.kind !== "value" || argument.node !== "listLiteral") return null;
+/**
+ * ADR 0021 rule 7.3: the written type an added value lands in: the receiver's element for an `add`, the receiver's own
+ * for an `addAll`'s list; `null` where the receiver's element type is not written.
+ */
+export function writtenInsertion(program: AnalysisInput, d: Definition): TypeTerm | null {
+  if (d.kind !== "add" || d.value === undefined) return null;
   const written = writtenOf(program.place(d.place).kind);
-  if (written === null) return null;
-  const receiver = termAt(written, d.path);
+  const receiver = written === null ? null : termAt(written, d.path);
   const element = receiver === null ? null : termAt(receiver, ["element"]);
-  return element === null || typeTags(element).includes("unknown") ? null : written;
+  if (element === null || typeTags(element).includes("unknown")) return null;
+  return d.how === "elements" ? receiver : element;
 }
 
 /** A definition's destination: a store's own path; an add's, the element of the collection it adds to. */
@@ -604,6 +606,8 @@ export class DefinitionIndex {
   readonly #allCalls = Retained.array<CallList>("DefinitionIndex.#allCalls");
   /** `callEvents` per set of callables, by their regions' ids. */
   readonly #callEvents = Retained.map<string, CallEvents>("DefinitionIndex.#callEvents");
+  /** `restingOnDeadCode`, made on its first read: one set. */
+  readonly #resting = Retained.array<ReadonlySet<PlaceId>>("DefinitionIndex.#resting");
   /** `callEventsOf` per key. */
   readonly #callEventsOf = Retained.map<Key, CallEvents>("DefinitionIndex.#callEventsOf");
   /** The keys with a definition or a loop's exit definition, and those another callable stores, as tries. */
@@ -769,19 +773,16 @@ export class DefinitionIndex {
     };
     const onward = new Map<Callable, Callable[]>();
     const started: Callable[] = [];
-    const edge = (at: FlowNode, region: number, callees: readonly Callable[]): void => {
+    for (const { node, from, into } of flow.entrances) {
       work.charge("ownerSteps");
-      if (!this.program.live(at) || this.program.handlerOf(at) !== null) return;
-      const caller = flow.callableOf(region);
-      for (const callee of callees)
-        if (caller === null) started.push(callee);
+      if (!this.program.live(node) || this.program.handlerOf(node) !== null) continue;
+      for (const callee of into)
+        if (from === null) started.push(callee);
         else {
-          append(onward, caller, callee);
-          appendNew(this.#callers, callee, caller);
+          append(onward, from, callee);
+          appendNew(this.#callers, callee, from);
         }
-    };
-    for (const site of flow.sites) edge(site.callIn, site.caller, site.callees);
-    for (const jump of flow.jumps) edge(jump.node, jump.node.region, jump.files);
+    }
     for (const callable of started) reach(callable);
     while (queue.length > 0) for (const callee of onward.get(queue.pop()!) ?? []) reach(callee);
     return ordinary;
@@ -822,6 +823,12 @@ export class DefinitionIndex {
     const made = this.#callList(sites);
     this.#callsInto.set(callee, made);
     return made;
+  }
+
+  /** Whether a place's type may rest on code that cannot run (`restingOnDeadCode`). */
+  public restsOnDeadCode(place: PlaceId): boolean {
+    if (this.#resting.length === 0) this.#resting.push(restingOnDeadCode(this.program, this));
+    return this.#resting[0]!.has(place);
   }
 
   /** `#allCalls`, made on its first read from `sitePositions` and the held sites' texts. */

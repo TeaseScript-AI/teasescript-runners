@@ -23,51 +23,32 @@ export interface PathContext {
   earlier(id: number): { readonly slot: string } | null;
 }
 
-/** One step of a path: an index step's key to evaluate between its receiver's place and the step itself. */
-export interface PathStep {
-  readonly key: ExpressionPlan | null;
-  /**
-   * `rt.prepareReceiver`'s call, for an index step: a place kept before the key, which checks nothing; `null` for a
-   * deferred first step (`ReferencePath.deferred`), whose key runs before the root's call.
-   */
-  readonly receiver: ((handle: string) => string) | null;
-  /**
-   * `rt.prepareAgain`'s call, after a key that may change a value: the steps before it are walked again, so the step
-   * goes on in the values as they are then (V30 §5); `null` for any other step and a deferred first step, whose root's
-   * call walks the earlier reference after its key.
-   */
-  readonly again: ((handle: string) => string) | null;
-  /** `rt.prepareProperty`'s or `rt.prepareIndex`'s call, given the key's code for an index step. */
-  call(handle: string, key: string): string;
-}
+/**
+ * One part of a prepared reference's path: an operand to evaluate, or the statements that take the path on in `handle`,
+ * given the code of the operand just before them (`""` where another part, or none, is before them).
+ */
+type PathPart =
+  | { readonly kind: "operand"; readonly expression: ExpressionPlan }
+  | { readonly kind: "code"; statements(handle: string, operand: string): readonly string[] };
 
 /**
- * A prepared reference's path, as the Stores' entries take it: the root's call into `handle`, given the code of the
- * root's value where it is one (`value`, `rt.prepareValue`), then one call per step in source order, `last` on the
- * final one or the root's. It evaluates nothing: the instruction and the method step each evaluate `value` and the keys
- * their own way. With `deferred`, the root's call follows the first step's key, which is then written before it.
+ * A prepared reference's path as the Stores' entries take it: its parts in the order V30 §5 evaluates them, which this
+ * list alone decides. The instruction (`referenceCode`) and the method step (`selectReceiver`) write each part in turn,
+ * an operand each its own way.
  */
-export interface ReferencePath {
+export type ReferencePath = readonly PathPart[];
+
+/** Where a path starts: the operand that gives its root's value, if one does, and the root's statements. */
+interface PathRoot {
   readonly value: ExpressionPlan | null;
-  root(handle: string, value: string): string;
-  /** The statement after the root's call that hands a slot root's variable to the trace. */
-  readonly rooted?: (handle: string) => string;
-  /**
-   * With `deferred`, the debug form's read of the earlier reference, written before the first step's key, where
-   * the reference is read; the root's call after the key then takes the handle as it is.
-   */
-  readonly before?: readonly string[];
-  readonly steps: readonly PathStep[];
-  /**
-   * Whether the root is an earlier reference whose first step's key is more than a value already evaluated (`settled`):
-   * the earlier reference is walked again once that key is complete, as V30 §5 resolves the step then (#3620).
-   */
-  readonly deferred: boolean;
+  statements(handle: string, value: string): readonly string[];
+  /** The debug form's read of an earlier reference whose own statements wait for the first key. */
+  readonly before?: () => readonly string[];
 }
 
 /**
  * Whether a key of `path` that may change a value in place stands anywhere but at the first step from a variable: the
- * steps before it are walked again after it (`PathStep.again`), so a read or a receiver of such a path is selected as a
+ * steps before it are walked again after it (`referencePath`), so a read or a receiver of such a path is selected as a
  * prepared path, whatever its root. Each node's answer is kept, so the index steps of one path ask in linear time.
  */
 export function keyChangeAfterStep(path: ExpressionPlan): boolean {
@@ -121,8 +102,22 @@ export function referencePath(
   const prepare = { keepsRoot, last: nodes.length === 0 };
   const place = context.place(root.span);
   const first = nodes[0];
+  // An earlier reference whose first key is more than a value already evaluated is walked again once that key is
+  // complete, as V30 §5 resolves the step then (#3620).
   const deferred = earlier !== null && first?.kind === "index" && !settled(first.index);
-  const steps = nodes.map((node, at): PathStep => {
+  const parts: PathPart[] = [];
+  const operand = (expression: ExpressionPlan): void => {
+    parts.push({ kind: "operand", expression });
+  };
+  const code = (statements: (handle: string, operand: string) => readonly string[]): void => {
+    parts.push({ kind: "code", statements });
+  };
+  const start = pathRoot(context, root, earlier, prepare, place, deferred, refused, site);
+  if (!deferred) {
+    if (start.value !== null) operand(start.value);
+    code(start.statements);
+  }
+  for (const [at, node] of nodes.entries()) {
     const last = at === nodes.length - 1;
     // A step on from the earlier handle names it as it stands.
     const object =
@@ -132,40 +127,60 @@ export function referencePath(
     if (node.kind === "property") {
       const constant = { name: node.name, object, last };
       const stepPlace = context.place(node.span);
-      return {
-        key: null,
-        receiver: null,
-        again: null,
-        call: (handle) => entryCode(pool, "prepareProperty", constant, stepPlace, handle),
-      };
+      code((handle) => [`${entryCode(pool, "prepareProperty", constant, stepPlace, handle)};`]);
+      continue;
     }
     const constant = { object, index: indexFacts(context, node.index), last };
     const indexPlace = context.place(node.span);
-    const again = mayChangeValue(node.index) && !(deferred && at === 0);
-    return {
-      key: node.index,
-      receiver:
-        deferred && at === 0
-          ? null
-          : (handle) => entryCode(pool, "prepareReceiver", constant, indexPlace, handle),
-      again: again ? (handle) => entryCode(pool, "prepareAgain", {}, indexPlace, handle) : null,
-      call: (handle, key) => entryCode(pool, "prepareIndex", constant, indexPlace, handle, key),
-    };
-  });
+    const step = (handle: string, key: string): string =>
+      `${entryCode(pool, "prepareIndex", constant, indexPlace, handle, key)};`;
+    if (deferred && at === 0) {
+      // (the trace reads the earlier reference where it stands, before the key)
+      if (start.before !== undefined) code(start.before);
+      operand(node.index);
+      code((handle, key) => [...start.statements(handle, ""), step(handle, key)]);
+      continue;
+    }
+    // The step's place is kept before its key and checks nothing. After a key that may change a value the steps before
+    // it are walked again, so that the step goes on in the values as they are then (V30 §5).
+    code((handle) => [`${entryCode(pool, "prepareReceiver", constant, indexPlace, handle)};`]);
+    operand(node.index);
+    const again = mayChangeValue(node.index);
+    code((handle, key) => [
+      ...(again ? [`${entryCode(pool, "prepareAgain", {}, indexPlace, handle)};`] : []),
+      step(handle, key),
+    ]);
+  }
+  return parts;
+}
+
+/** The root of `referencePath`'s path; `deferred` where the first step's key stands before the root's statements. */
+function pathRoot(
+  context: PathContext,
+  root: ExpressionPlan,
+  earlier: { readonly slot: string } | null,
+  prepare: { readonly keepsRoot: boolean; readonly last: boolean },
+  place: PlaceId,
+  deferred: boolean,
+  refused: (detail: string) => Error,
+  site: (variant: string) => TraceSite,
+): PathRoot {
+  const { pool } = context;
   if (earlier !== null && root.kind === "preparedReference") {
     const traced = context.traced === true;
-    const read = traced
-      ? tracedReference(site("extension"), root.temporaryId, place, earlier.slot)
-      : earlier.slot;
+    const { slot } = earlier;
+    const from =
+      traced && !deferred
+        ? tracedReference(site("extension"), root.temporaryId, place, slot)
+        : slot;
     return {
       value: null,
-      root: (handle) =>
-        `${handle} = ${entryCode(pool, "prepareFrom", prepare, place, deferred ? earlier.slot : read)}`,
+      statements: (handle) => [
+        `${handle} = ${entryCode(pool, "prepareFrom", prepare, place, from)};`,
+      ],
       ...(traced && deferred
-        ? { before: [referenceRead(site("extension"), root.temporaryId, place, earlier.slot)] }
+        ? { before: () => [referenceRead(site("extension"), root.temporaryId, place, slot)] }
         : {}),
-      steps,
-      deferred,
     };
   }
   // `speaker`, which no declaration takes, is the contextual speaker: a value read where it is evaluated, as the walk
@@ -173,37 +188,26 @@ export function referencePath(
   if (root.kind !== "identifier" || root.name === "speaker")
     return {
       value: root,
-      root: (handle, value) =>
-        `${handle} = ${entryCode(pool, "prepareValue", prepare, place, value)}`,
-      steps,
-      deferred: false,
+      statements: (handle, value) => [
+        `${handle} = ${entryCode(pool, "prepareValue", prepare, place, value)};`,
+      ],
     };
   const read = context.reads.get(root.name);
   if (read === undefined) throw new Error(`planNames lists no read of '${root.name}'.`);
   const constant = { ...prepare, name: root.name };
-  if (read.kind === "global") {
+  if (read.kind === "global")
     return {
       value: null,
-      root: (handle) => `${handle} = ${entryCode(pool, "prepareGlobal", constant, place)}`,
-      steps,
-      deferred: false,
+      statements: (handle) => [`${handle} = ${entryCode(pool, "prepareGlobal", constant, place)};`],
     };
-  }
   const { variable } = read;
-  if (variable.kind === "root")
-    return {
-      value: null,
-      root: (handle) => `${handle} = ${entryCode(pool, "prepareField", constant, place, "a")}`,
-      steps,
-      deferred: false,
-    };
-  const record = context.frameSlots.get(`record:${variable.id}`);
+  const record = variable.kind === "root" ? "a" : context.frameSlots.get(`record:${variable.id}`);
   if (record !== undefined)
     return {
       value: null,
-      root: (handle) => `${handle} = ${entryCode(pool, "prepareField", constant, place, record)}`,
-      steps,
-      deferred: false,
+      statements: (handle) => [
+        `${handle} = ${entryCode(pool, "prepareField", constant, place, record)};`,
+      ],
     };
   const slot = context.variableSlots.get(variable.id);
   if (slot === undefined) throw refused(`:${variable.kind}`);
@@ -212,16 +216,12 @@ export function referencePath(
   const owner = { owner: "slot" as const, opener: `${variable.scope.kind}:${variable.scope.at}` };
   return {
     value: null,
-    root: (handle) =>
-      `${handle} = ${entryCode(pool, "prepareSlot", { ...constant, slot }, place, held)}`,
-    ...(context.traced === true
-      ? {
-          rooted: (handle: string) =>
-            slotRootCode(site("slot root"), pool, place, root.name, owner, handle),
-        }
-      : {}),
-    steps,
-    deferred: false,
+    statements: (handle) => [
+      `${handle} = ${entryCode(pool, "prepareSlot", { ...constant, slot }, place, held)};`,
+      ...(context.traced === true
+        ? [slotRootCode(site("slot root"), pool, place, root.name, owner, handle)]
+        : []),
+    ],
   };
 }
 

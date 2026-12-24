@@ -51,6 +51,7 @@ import {
 import { isClockFunction } from "../temporal-builtins.js";
 import type { ValueKind } from "../values/value-kinds.js";
 import type { TypeAnalysisRequest } from "./backend.js";
+import { repeatedCollections } from "./core/written.js";
 import type {
   Constraint,
   ConstraintGraph,
@@ -537,6 +538,7 @@ class Collector {
       declared: global ? "global" : "let",
       name,
       written: receiver,
+      ...(statement.constant ? { constant: true } : {}),
     });
     this.#store(value, place, "initializer", written, global ? "start value" : "initializer");
     // A variable that no code writes keeps its first value, which its reads may count as known.
@@ -814,6 +816,8 @@ class Collector {
         value = this.#compound(current, operand, statement);
       } else value = yield* compileChild(this.#expression(statement.value, scope, receiver));
       if (binding === undefined) return;
+      // (the name pass refuses a write to a constant's name, so its value reaches no place, V30 §12)
+      if (written?.kind === "binding" && written.constant === true) return;
       this.#store(value, binding, compound ? "compound" : "assignment", statement.value, role);
       this.#add({
         ...this.#origin(statement, role),
@@ -1043,7 +1047,7 @@ class Collector {
           scope.resolve("playerProfile") === undefined
         )
           return this.#operation(
-            { family: "speakerField", name: `playerProfile.${name}` },
+            { family: "speakerField", name },
             null,
             [],
             [],
@@ -1564,13 +1568,17 @@ function label(expression: Expression): string {
 }
 
 /**
- * The term a written annotation names. A compile task: an annotation nests as deep as it is written.
+ * The term a written annotation names, a collection type a union repeats once (`repeatedCollections`). A compile task:
+ * an annotation nests as deep as it is written.
  */
 export function typeTerm(annotation: TypeAnnotation): TypeTerm {
-  return runCompileTask(typeTermTask(annotation));
+  return runCompileTask(typeTermTask(annotation, repeatedCollections(annotation)));
 }
 
-function* typeTermTask(annotation: TypeAnnotation): CompileTask<TypeTerm> {
+function* typeTermTask(
+  annotation: TypeAnnotation,
+  repeated: ReadonlySet<TypeAnnotation>,
+): CompileTask<TypeTerm> {
   switch (annotation.kind) {
     case "namedType":
       switch (annotation.name) {
@@ -1589,21 +1597,24 @@ function* typeTermTask(annotation: TypeAnnotation): CompileTask<TypeTerm> {
       return {
         kind:
           annotation.kind === "listType" ? "list" : annotation.kind === "setType" ? "set" : "dict",
-        element: yield* compileChild(typeTermTask(annotation.element)),
+        element: yield* compileChild(typeTermTask(annotation.element, repeated)),
       };
     case "optionalType":
+      // (`T | T?` adds only `null`)
+      if (repeated.has(annotation.value)) return { kind: "atom", name: "null" };
       return {
         kind: "union",
         members: [
-          yield* compileChild(typeTermTask(annotation.value)),
+          yield* compileChild(typeTermTask(annotation.value, repeated)),
           { kind: "atom", name: "null" },
         ],
       };
     case "unionType": {
       const members: TypeTerm[] = [];
       for (const member of annotation.members)
-        members.push(yield* compileChild(typeTermTask(member)));
-      return { kind: "union", members };
+        if (!repeated.has(member))
+          members.push(yield* compileChild(typeTermTask(member, repeated)));
+      return members.length === 1 ? members[0]! : { kind: "union", members };
     }
   }
 }

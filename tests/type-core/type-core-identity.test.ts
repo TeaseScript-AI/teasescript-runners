@@ -430,10 +430,9 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     14,
     "places: parentheses' own place (`#expression`), stored into only as a store's receiver (P1, `#assignment`) or a changing method's (P2, `#call`); `#mutate` (P1, P2); `#speakerName` and the speaker receivers it names (P1, P2's `copyFrom`, else a speaker's read); `label` (P2's receiver, named); the rest values, a switch's start value (ADR 0021 rule 1.11) among them",
   ],
-  "core/admission/classes.ts": [1, "an index's value"],
   "core/admission/governed.ts": [
-    3,
-    "values: a fixed selector's receiver, a place's own expression and a key's text, read for the cell a selector reads (`selectedCell`, `expressionOf`, `chargedText`)",
+    1,
+    "a value: a place's own expression, read for the cell a selector reads (`expressionOf`)",
   ],
   "core/admission/groups.ts": [
     5,
@@ -467,6 +466,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     7,
     "places: a store's target chain (P1, the written variable's root); the rest values: a count, an argument, a `removeAt` position, an expression's type, a call's callee",
   ],
+  "core/check-result/constant-writes.ts": [
+    5,
+    "places: the chain from a store's object (P1) or from a changing method's receiver (P2) to its root, and the place its error stands at; the rest values: a statement's call and its callee",
+  ],
   "core/check-result/chosen-check.ts": [
     3,
     "values: a supplier's, the stored value's and a shown or returned read's parentheses as written, an identity call's apart (`grouped`), and a leaf's parentheses or identity call (`Leaves`)",
@@ -480,12 +483,12 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: an askForm's `fields:` as written (`formDecisions`)",
   ],
   "core/check-result/function-places.ts": [
-    17,
-    "values: a kept check's stored value and its literal parts, a stored argument's or default's whole value (`#judge`), an argument's value as written and the read inside its parentheses (`#at`), a store's stored value against a refused diagnostic's site (`#untypedOverAllCalls`, `#transferOverAllCalls`, `unowed`, and the count's `#untypedBecause`, `#transferBecause`), a returned value and its `otherwise`'s operands against a site (`returnOwesNothing`), a decider's form (`#transferBecause`), a load's key as written (`#ownInputs`)",
+    22,
+    "values: a kept check's stored value and its literal parts, a stored argument's or default's whole value (`#judge`), an argument's value as written and the read inside its parentheses (`#at`), a store's stored value against a refused diagnostic's site (`#untypedOverAllCalls`, `#transferOverAllCalls`, `unowed`, and the count's `#untypedBecause`, `#transferBecause`), a returned value and its `otherwise`'s operands against a site (`returnOwesNothing`), a returned value and the one that decided the result (`#returnsDisagree`), a decider's form (`#transferBecause`), a load's key as written (`#ownInputs`)",
   ],
   "core/check-result/insertions.ts": [
-    7,
-    "places: an add's receiver as a name or a part of one (`insertionRefusals`); values: a list's start literal (`startOf`), an argument's parentheses its walk descends (`argumentWalk`), an argument that is one load (`wholeLoad`); the count's reasons: a receiver's start and an add's receiver (`receiverClass`, `otherClass`)",
+    6,
+    "places: an add's receiver as a name or a part of one (`insertionRefusals`); values: a list's start literal (`startOf`), an argument's parentheses its walk descends (`argumentWalk`); the count's reasons: a receiver's start and an add's receiver (`receiverClass`, `otherClass`)",
   ],
   "core/check-result/known-arguments.ts": [
     1,
@@ -512,7 +515,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   "core/check-result/otherwise.ts": [4, "values: a fallback's read and its literals"],
   "core/check-result/own-handles.ts": [
     1,
-    "a value: a `let`'s or a global's play (`ownHandleRefused`)",
+    "a value: a `let`'s or a global's play (`ownHandlesRefused`)",
   ],
   "core/check-result/reserved-cells.ts": [
     2,
@@ -523,8 +526,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a comparison's operand read for the `.length` of a list known empty; `unwrapped` itself, each parenthesis charged",
   ],
   "core/check-result/runtime-plan.ts": [
-    7,
-    "values: a load's key, a stored argument's or default's whole value, a loop's iterable, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
+    6,
+    "values: a load's key, a stored argument's or default's whole value, a store's stored value against an owed check's site (`runtimeChecks`, twice, and the count's reasons, twice)",
   ],
   "core/check-result/single-call-join.ts": [
     7,
@@ -546,7 +549,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     4,
     "values: a load default's literal kind and literal parts, whether it reads a variable (`writtenDefaultPlan`), and a saved value's form (`savedForm`)",
   ],
-  "core/check-result/store-contracts.ts": [8, "values: literal data, a value's provenance"],
+  "core/check-result/store-contracts.ts": [5, "values: literal data, a value's provenance"],
   "core/check-result/ways.ts": [
     9,
     "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts; `unwrapped` itself, each parenthesis charged",
@@ -563,7 +566,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a default's literal `null` (`literalNull`), a typeless parse's, load's or get's and a rejected load's",
   ],
-  "core/flow-graph.ts": [1, "a value: a snapshot's literal data"],
+  "core/flow-graph.ts": [
+    2,
+    "a value: a snapshot's literal data; a kind: parentheses decide no test of their own (`testAt`)",
+  ],
   "core/flow-graph/expressions.ts": [
     8,
     "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count",
@@ -576,17 +582,26 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     8,
     "values: a condition, a count (a `repeat`'s and a play's), a range, an index, a subject's value",
   ],
+  "core/flow-graph/stops.ts": [
+    2,
+    "values: a timer's length; a call's callee, whose name alone is read (`EXPRESSIONS`)",
+  ],
   "core/identity-view.ts": [
     5,
     "the view: its parentheses, a place slot's chain, and a method's callee read through parentheses with the collector's `unwrap` and its parentheses counted (`placeSlots`); a grouped method's call's method (r4-519)",
   ],
-  "core/indexes/guards.ts": [4, "values: a test's operands and their receiver chains"],
+  "core/indexes/guards.ts": [
+    5,
+    "values: a test's operands and their receiver chains, a plain test's names (`#plainlyRead`)",
+  ],
   "core/invocations/arrivals.ts": [
     1,
     "values: a statement's expressions before a certain call or store, admitted as plain (`PLAIN`), read for nothing else",
   ],
+  "core/invocations/summary.ts": [1, "a value: whether a parameter's default is a literal"],
   "core/messages.ts": [1, "places: a changed value's receiver chain (`changedOf`, P1)"],
   "core/messages/causes.ts": [1, "a value a message names"],
+  "core/messages/run-checked.ts": [1, "a value a message names"],
   "core/messages/site.ts": [
     8,
     "values: what a message names and where, a changing call's callee (`changedBy`)",
@@ -632,8 +647,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: an expression's source type, a group's that of what it holds (`sourceTypes`)",
   ],
   "core/slice-answers.ts": [
-    20,
-    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read or division (`checkedForm`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
+    22,
+    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`)",
   ],
   "core/slice-syntax.ts": [
     6,
@@ -662,8 +677,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "narrowing-shapes.ts": [3, "values: a test's subject (`conditionShape`); its operand's literal"],
   "syntax-evidence.ts": [
-    9,
-    "values: a choice option's and a written element's content, an `askForm`'s fields, descriptors and their `optional:`, and a cycle's options and their values written in place (`formFieldSyntax`, `cycleKinds`), an `askImage`'s `allowSkip:` written `false` (`imageEvidence`)",
+    6,
+    "values: a choice option's and a written element's content, an `askForm`'s fields, descriptors and their `optional:` (`formFieldSyntax`), an `askImage`'s `allowSkip:` written `false` (`imageEvidence`)",
   ],
 };
 

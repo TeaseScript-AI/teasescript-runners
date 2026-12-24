@@ -564,6 +564,9 @@ export function staticCode(rule: StaticRule): CoreCode {
       return "TSV007";
     case "changed-copy":
       return "TSV067";
+    case "constant-write":
+    case "checked-constant-write":
+      return "TSV004";
     case "literal-cell":
       return "TSV041";
     case "repeat-count":
@@ -641,6 +644,8 @@ function staticMessage(rule: StaticRule, source: MessageSource): string {
     case "length":
     case "media":
     case "operand":
+    case "constant-write":
+    case "checked-constant-write":
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)

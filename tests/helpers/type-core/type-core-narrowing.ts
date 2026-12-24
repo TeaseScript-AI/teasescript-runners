@@ -38,11 +38,12 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
     // (#1072 R26: captures nothing)
     Retained.closure("DefinitionLists.live", () => true),
   );
+  const guards = new GuardIndex(program);
   const parts = {
     program,
     definitions,
     lists,
-    summaries: new FunctionSummaries(program, definitions, lists),
+    summaries: new FunctionSummaries(program, definitions, lists, guards),
     invocations: new Invocations(program),
     environments: new Environments(program, definitions, true, {
       // (#1072 R26: captures the pass, made below, never written after it is made)
@@ -53,7 +54,7 @@ export function narrowingPass(request: CoreAnalysisRequest): CorePass {
       }),
     }),
     handlers: new HandlerIndex(program, definitions),
-    guards: new GuardIndex(program),
+    guards,
     nesting: new NestingIndex(
       program,
       definitions,

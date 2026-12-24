@@ -221,9 +221,9 @@ interface Writes {
 
 /**
  * The adds' gates in source order, each add at its first failing rule in `main`'s order: receiver, element, reader,
- * known non-list for `addAll`, owed check. One that may lift (#5691) goes into `lifted`, proved at publication; a typed
- * reader but a whole load, a non-list or an unnamed form never lifts. Work: each argument once (twice a whole load's
- * parts), a part's chain once, each binding's reads once per settlement, a part's destination once (`elements`, `parts`).
+ * known non-list for `addAll`, owed check. One that may lift (#5691) goes into `lifted`, proved at publication; a
+ * non-list or an unnamed form never lifts. Work: each argument once, a part's chain once, each binding's reads once per
+ * settlement, a part's destination once (`elements`, `parts`).
  */
 export function* insertionRefusals(
   answers: Answers,
@@ -620,13 +620,13 @@ export function* insertionRefusals(
       );
     if (proved && !elements.has(binding)) elements.set(binding, elementSettled(answers, binding));
     // (the first gate in `main`'s order, the receiver, the element, a reader, a known non-list, an owed check: the add's
-    // refusal where it cannot lift, a typed parse or load (#5771), a non-list or a form the walk does not name; else the
-    // words its lift is proved under at publication)
+    // refusal where it cannot lift, a non-list or a form the walk does not name; else the words its lift is proved under
+    // at publication)
     const first = !proved
       ? RECEIVER
       : !elements.get(binding)!
         ? ELEMENT
-        : walk.typedReader || walk.reader
+        : walk.reader
           ? READER
           : notList
             ? NOT_A_LIST
@@ -655,10 +655,7 @@ export function* insertionRefusals(
         });
       continue;
     }
-    // (a load that is the whole argument, its key and default holding no reader of their own, reads by its own reader,
-    // checked where it loads (ADR 0021 rules 6.2 and 6.5): it lifts as a fallback does, the add's own check proved at
-    // publication (#6048))
-    if ((walk.typedReader && !wholeLoad(argument, answers, index)) || walk.unnamed || notList)
+    if (walk.unnamed || notList)
       yield { ...at(call, first), because: () => `${because()} | held at its argument` };
     else
       lifted.set(call, {
@@ -678,15 +675,6 @@ export function* insertionRefusals(
   }
 }
 
-/** Whether an add's argument is one load whose key and default hold no typed parse or load of their own. */
-function wholeLoad(argument: Expression, answers: Answers, index: SliceIndex): boolean {
-  const load = unwrap(argument);
-  return (
-    load.kind === "loadExpression" &&
-    expressionParts(load).every((part) => !argumentWalk(part, answers, index).typedReader)
-  );
-}
-
 /**
  * One walk of an add's argument over its operands as the screen and the index take them (`expressionParts`), each node
  * once: a reader, a fallback's or a `default:`'s value or a typed one, a load or `fromJson`, classed at its node; a check
@@ -697,9 +685,8 @@ function argumentWalk(
   argument: Expression,
   answers: Answers,
   index: SliceIndex,
-): { reader: boolean; typedReader: boolean; owed: boolean; unnamed: boolean } {
+): { reader: boolean; owed: boolean; unnamed: boolean } {
   let reader = false;
-  let typedReader = false;
   let owed = false;
   let unnamed = false;
   const pending: [Expression, boolean][] = [[argument, false]];
@@ -711,7 +698,6 @@ function argumentWalk(
       (expression.kind === "callExpression" &&
         expression.callee.kind === "identifier" &&
         expression.callee.name === "fromJson");
-    if (typed) typedReader = true;
     if (typed || index.fallbackOf(expression) !== undefined) reader = true;
     let below = inside;
     switch (expression.kind) {
@@ -769,7 +755,7 @@ function argumentWalk(
       } else pending.push([child, below]);
     }
   }
-  return { reader, typedReader, owed, unnamed };
+  return { reader, owed, unnamed };
 }
 
 /**

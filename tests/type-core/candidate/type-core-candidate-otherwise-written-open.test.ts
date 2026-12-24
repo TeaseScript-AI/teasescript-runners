@@ -46,6 +46,16 @@ type Row = readonly [
 ];
 
 const ROWS: readonly Row[] = [
+  // (V30 §40: a literal's entry at a key it holds is the only value)
+  [
+    "a dict literal's entry at a key it holds",
+    'let w: list? = hostValue\nlet n = (dict{first: w, second: [hostOther]}.get("first", default: [hostOther]) otherwise [2])[0]\nsay n',
+    false,
+    [
+      [[TEXT, "oak"], null, "a"],
+      [[null, "oak"], null, "2"],
+    ],
+  ],
   // (a load whose default is a written open list, V30 §25, its storage expectation kept, and the same read through a
   // copy and a `null` fallback)
   [
@@ -203,6 +213,13 @@ const ROWS: readonly Row[] = [
     "let hidden: list? = null\nlet n = ([[hostValue]].get(hostOther, default: hidden) otherwise [2])[0]\nsay n",
     true,
     [[["a", 0], null, "TSR058"]],
+  ],
+  // (V30 §40: a later entry whose key only the run knows may be the one at "first")
+  [
+    "a get's untyped entry at a key only the run knows",
+    'let w: list? = hostValue\nlet n = (dict{first: w, "${hostOther}": [hostIndex]}.get("first", default: [9]) otherwise [2])[0]\nsay n',
+    true,
+    [[[null, "first", "oak"], null, "TSR058"]],
   ],
   [
     "a get's untyped default",

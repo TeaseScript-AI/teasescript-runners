@@ -27,7 +27,7 @@ import { isCalendar, unitValue } from "../../../duration.js";
 import { type StaticType, members, UNKNOWN_TYPE, union, openType } from "../../../static-types.js";
 import { typeFromAnnotation } from "../../../static-types/annotations.js";
 import { typeKey } from "../../../storage-types.js";
-import type { TypeCheckResult, SolvedTypeFacts, FactSite } from "../../backend.js";
+import type { FactSite, SolvedTypeFacts, TypeCheckResult } from "../../backend.js";
 import type { SourceSite, PlaceId } from "../../graph.js";
 import { type Answers, coreResult, outsidePart } from "../answers.js";
 import { BudgetExhausted } from "../budget.js";
@@ -79,13 +79,14 @@ import type { LiftedAdds } from "./insertions.js";
 import type { WrittenValue } from "./argument-values.js";
 import { knownArgumentErrors } from "./known-arguments.js";
 import { choiceButtonErrors } from "./choice-buttons.js";
-import { ownHandleRefused } from "./own-handles.js";
+import { ownHandlesRefused } from "./own-handles.js";
 import { runtimeChecks, settledOwed } from "./runtime-plan.js";
 import { literalCellChecks } from "./literal-cell-checks.js";
 import { literalCellRule, wholeRead } from "./literal-cell-rule.js";
 import { provesAtLeastAsStrict } from "./kept-checks.js";
 import { analysisRefusal } from "../stop-diagnostics.js";
 import { changedCopies } from "./changed-copies.js";
+import { constantWrites } from "./constant-writes.js";
 import { duplicateDictKeys } from "./dict-keys.js";
 import { startValueRefusal, startValueUses } from "./start-values.js";
 import { Contracts } from "./store-contracts.js";
@@ -143,8 +144,8 @@ function positionAt(source: MessageSource, file: number, offset: number): Source
 
 /**
  * What the compiler consumes of the analysis of a program inside the slice. Each of its own refusals goes to `refuse`,
- * which throws it, or lists it for `coreGates` and goes on; a literal cell's region goes to `late`, met after every
- * other gate. `heard` hears each published diagnostic, with the core's it renders and their source (#5691).
+ * which throws or goes on (`meet` in `outcomeOf`); a literal cell's region goes to `late`, met after every other gate.
+ * `heard` hears each published diagnostic, with the core's it renders and their source (#5691).
  */
 export function coreCheckResult(
   answers: Answers,
@@ -197,11 +198,11 @@ export function coreCheckResult(
   );
   // (on known values of its own, so the known-value work its walk spends is not the checks')
   const own = knownValuesOf(answers, index, expected);
-  const refused = knownAmountRefused(index, own, request);
-  if (refused !== null) refuse(new OutsideContract(refused, "this unit expression"));
+  for (const refused of knownAmountsRefused(index, own, request))
+    refuse(new OutsideContract(refused, "this unit expression"));
   const knownArguments = knownArgumentErrors(index, own);
-  const ownHandle = ownHandleRefused(answers, index);
-  if (ownHandle !== null) refuse(new OutsideContract(ownHandle.play, ownHandle.what));
+  for (const { play, what } of ownHandlesRefused(answers, index))
+    refuse(new OutsideContract(play, what));
   // (the type a start value's check enforces: its plan's check, else the check its store would carry, whose contracts
   // are built only for a global with no plan check; none where a start value's TSV055 leaves the script no plan, so
   // that error is told with the others, not after the part refusal, #5939)
@@ -225,6 +226,7 @@ export function coreCheckResult(
         );
   if (atStart !== null) refuse(atStart);
   const fallbacks = fallbackUses(answers, index);
+  const constants = constantWrites(answers, index, request.files);
   const storage = storageKeyDiagnostics(
     answers,
     index,
@@ -324,18 +326,11 @@ export function coreCheckResult(
     index,
     known,
     fallbacks,
-    [
-      ...storage.diagnostics,
-      ...sessionDefaults(answers, index),
-      ...uses,
-      ...ruleWarnings,
-      ...queryFromProblems(index, request.options),
-      ...emptyPicks(index, request.options),
-      ...knownOverflowErrors(answers, index),
-      ...choiceButtonErrors(answers, index),
-    ],
-    knownArguments.errors,
-    knownArguments.atArguments,
+    request,
+    storage.diagnostics,
+    uses,
+    knownArguments,
+    ruleWarnings,
   );
   const ways = {
     ...publishedWays(answers, index, initializerOf(answers, index), known, fallbacks),
@@ -384,7 +379,7 @@ export function coreCheckResult(
       diagnostic.rule.refused !== undefined
     ) {
       const at = index.findExpressionAt(diagnostic.site) ?? index.findStatementAt(diagnostic.site);
-      if (at !== undefined) refuse(new OutsideContract(at, diagnostic.rule.refused));
+      if (at !== undefined) refuse(new OutsideContract(at, diagnostic.rule.refused), diagnostic);
     }
   }
   // (a program the analysis rejects has no plan to let a value through: nothing to decline; an error rule 1.11 parks
@@ -463,7 +458,7 @@ export function coreCheckResult(
       const verdict = places.keptVerdict(diagnostic);
       const grouped = places.groupedWarning(diagnostic);
       const shownOne = diagnosticOf(grouped, source);
-      // (heard as the analysis gave it: rule 1.11 parks a fault where it is shown, and changes no gate's answer)
+      // (heard as the analysis gave it: rule 1.11 parks a fault where it is shown)
       const shown = parkedFault(answers, index, grouped)
         ? parkedOf
         : (published: Diagnostic) => published;
@@ -488,7 +483,11 @@ export function coreCheckResult(
   return {
     diagnostics,
     runtimeChecks: checks,
-    coreChecks: { ...core, cellChecks: new Map([...cells.checks, ...ruleChecks]) },
+    coreChecks: {
+      ...core,
+      cellChecks: new Map([...cells.checks, ...ruleChecks]),
+      constantWrites: constants.checked,
+    },
     formShapes: formShapes(answers, index),
     ways,
     unreachable: unreachable(answers, index),
@@ -528,7 +527,38 @@ export function provedErrors(
   );
   // (only one that can run leaves the script no plan: rule 1.11 parks the others, shown beside it as warnings)
   if (!operators.some((diagnostic) => !parkedFault(answers, index, diagnostic))) return null;
-  const proved = [...operators, ...startValueUses(answers, index)];
+  return provedOnly(answers, request, index, operators);
+}
+
+/**
+ * The errors of the writes into constants' data (V30 §12), with any of the start values, for a script the route refuses
+ * elsewhere: each depends on its own path's kinds, not on what was refused. `null` where no such write may run.
+ */
+export function constantWriteErrors(
+  answers: Answers,
+  request: CoreAnalysisRequest,
+  index: SliceIndex,
+): TypeCheckResult | null {
+  return constantWrites(answers, index, request.files).diagnostics.some(
+    (diagnostic) =>
+      diagnostic.class === "compile-error" && !parkedFault(answers, index, diagnostic),
+  )
+    ? provedOnly(answers, request, index, [])
+    : null;
+}
+
+/** These operator errors with the others proved apart from the gates: start values' and constants'. */
+function provedOnly(
+  answers: Answers,
+  request: CoreAnalysisRequest,
+  index: SliceIndex,
+  operators: readonly CheckedDiagnostic[],
+): TypeCheckResult {
+  const proved = [
+    ...operators,
+    ...startValueUses(answers, index),
+    ...constantWrites(answers, index, request.files).diagnostics,
+  ];
   const source = messageSource(
     request.files.map((file) => file.source),
     proved,
@@ -807,22 +837,21 @@ function readsJson(call: CallExpression): boolean {
 }
 
 /**
- * A calendar amount whose known value gives no duration a run can hold, or `null`. The view's steps are walked first, as
+ * Each calendar amount whose known value gives no duration a run can hold. The view's steps are walked first, as
  * before #5796 gave a step that has no result its own check (`knownOverflowErrors`), so this check and the built-in
  * arguments' after it meet the known values with the work they had then; that walk's verdict is not this check's.
  */
-function knownAmountRefused(
+function* knownAmountsRefused(
   index: SliceIndex,
   values: KnownValues,
   request: CoreAnalysisRequest,
-): Expression | null {
+): Generator<Expression, void, undefined> {
   for (const { program } of request.files) findVisibleOverflows(program, values);
   for (const unit of index.units) {
     if (unit.kind !== "unitExpression" || !unit.calendar) continue;
     const amount = values.quantity(unit.operand);
-    if (typeof amount === "number" && typeof unitValue(amount, unit) === "string") return unit;
+    if (typeof amount === "number" && typeof unitValue(amount, unit) === "string") yield unit;
   }
-  return null;
 }
 
 const OVERFLOW_MESSAGES = {
@@ -880,16 +909,31 @@ function admitsKnown(kinds: readonly string[], value: KnownValue): boolean {
 /**
  * The core's result with the checks that owe the runtime nothing (`StaticDiagnostic`, #1072):
  * the one list of diagnostics its record (`coreRecord`) and the compiler's diagnostics are both made from.
+ * A rule goes into this function, not to a caller: the evidence tools count what `checkedResult` gives (#7988).
  */
 function checkedOf(
   answers: Answers,
   index: SliceIndex,
   known: (expression: Expression) => KnownValue | undefined,
   fallbacks: FallbackUses,
+  { files, options }: Pick<CoreAnalysisRequest, "files" | "options">,
   storage: readonly StaticDiagnostic[],
-  knownArguments: readonly StaticDiagnostic[] = [],
-  atArguments: readonly SourceSite[] = [],
+  startUses: readonly StaticDiagnostic[],
+  knownArguments: ReturnType<typeof knownArgumentErrors>,
+  /** The warnings of the plan's literal-cell checks (`literalCellRule`), which `checkedResult`, without a plan, lacks. */
+  cellWarnings: readonly StaticDiagnostic[],
 ): CoreResult {
+  const own = [
+    ...storage,
+    ...sessionDefaults(answers, index),
+    ...startUses,
+    ...cellWarnings,
+    ...constantWrites(answers, index, files).diagnostics,
+    ...queryFromProblems(index, options),
+    ...emptyPicks(index, options),
+    ...knownOverflowErrors(answers, index),
+    ...choiceButtonErrors(answers, index),
+  ];
   // (each in the analysis's site order, before the first diagnostic of a later site: a record's lists are in source
   // order; the duration check after the others, whose known values it leaves as they were)
   const statics = staticDiagnostics(answers, index, known, fallbacks);
@@ -899,12 +943,12 @@ function checkedOf(
   const at = (site: SourceSite): string => `${site.file}:${site.start}:${site.end}`;
   // (a known argument outside its built-in's domain is one problem with one diagnostic, the run's sentence: another
   // error at that argument, or past its parentheses, goes, as `round(2.5, decimals: 1.5)`'s integer error, #2720)
-  const argued = new Set(atArguments.map(at));
+  const argued = new Set(knownArguments.atArguments.map(at));
   const found = [
     ...statics.filter((d) => d.class !== "compile-error" || !argued.has(at(d.site))),
     ...durations,
-    ...storage,
-    ...knownArguments,
+    ...own,
+    ...knownArguments.errors,
   ].sort((a, b) => siteOrder(a.site, b.site));
   // (a known calendar offset, decision 6, a known duration operation the runtime refuses, #4914, or a step with no
   // result, #5796, is one problem with one diagnostic: the analysis's own warning of the operation at that site goes)
@@ -968,10 +1012,10 @@ export function asked<T>(answers: Answers, ask: (answers: Answers) => T): T {
 }
 
 /**
- * Test-only: the core's result for a request, with its checks that owe the runtime nothing, as the compiler reads it
- * (`checkedOf`, `asked`), also for a program outside the candidate's slice: a typed parse the slice does not follow
- * there reads its JSON without its expected type. `request` is not read: the answers keep the identity view the analysis
- * read (#2493); it stays for the 23 calls of this test-only reader, which pass the request they analysed.
+ * Test-only: the core's result for a request, as the compiler reads it (`checkedOf`, `asked`), also outside the
+ * candidate's slice (a typed parse not followed there has no expected type), but without the literal cells' warnings
+ * and the calls' shape errors (`callShapeResult`), and with a parked fault (`parkedFault`) as its error.
+ * `request` is not read: the answers keep the identity view the analysis read (#2493).
  */
 export function checkedResult(answers: Answers, request: CoreAnalysisRequest): CoreResult {
   void request;
@@ -1003,12 +1047,11 @@ export function checkedResult(answers: Answers, request: CoreAnalysisRequest): C
       index,
       knownValues(answers, index, expected),
       fallbackUses(answers, index),
-      [
-        ...storage,
-        ...startValueUses(answers, index),
-        ...queryFromProblems(index, viewed.options),
-        ...emptyPicks(index, viewed.options),
-      ],
+      viewed,
+      storage,
+      startValueUses(answers, index),
+      knownArgumentErrors(index, knownValuesOf(answers, index, expected)),
+      [],
     );
   });
 }

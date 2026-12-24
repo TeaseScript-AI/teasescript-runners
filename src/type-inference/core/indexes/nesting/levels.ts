@@ -1,4 +1,5 @@
 import type { ContractFamily, PlaceId, TypeTerm } from "../../../graph.js";
+import { SPEAKER_NAME_LISTS } from "../../../../speaker-terms.js";
 import { VALUE_KIND_NAMES } from "../../../../values/value-kinds.js";
 import { valueRoute } from "../../contract/value-kinds.js";
 import { operatorOf } from "../../contract/operations.js";
@@ -259,11 +260,13 @@ function familyLevel(c: Extract<ValueConstraint, { readonly kind: "operation" }>
       const picked = tagQueryPick(name);
       return picked === undefined ? 0 : kindLevel(picked);
     }
+    // (a name list holds texts, one level; every other person field is text)
+    case "speakerField":
+      return SPEAKER_NAME_LISTS.has(name) ? 1 : 0;
     // the runtime's answers: unknown below their root
     case "random":
     case "numeric":
     case "listFunction":
-    case "speakerField":
     case "capture":
       return 0;
     default:

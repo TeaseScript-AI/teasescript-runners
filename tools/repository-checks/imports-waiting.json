@@ -366,11 +366,6 @@
   },
   {
     "file": "src/type-inference/core/slice-answers.ts",
-    "imports": "src/type-inference/core/admission/outside-stores.ts",
-    "waits": "#7383, group F, found by the guard's scan (not named in 135024): the analysis's state or work, read past `Answers`"
-  },
-  {
-    "file": "src/type-inference/core/slice-answers.ts",
     "imports": "src/type-inference/core/consumers/kinds.ts",
     "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"
   },

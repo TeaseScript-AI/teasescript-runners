@@ -53,6 +53,8 @@ export type PlaceKind =
       readonly declared: "let" | "global" | "parameter" | "loop" | "host";
       readonly name: string;
       readonly written: TypeTerm | null;
+      /** A `let` or `global` declared as a constant (V30 §12). */
+      readonly constant?: true;
     }
   /** The value of one expression occurrence, by the node's kind. */
   | { readonly kind: "value"; readonly node: string }
@@ -228,8 +230,6 @@ export interface FormFieldSyntax {
   readonly options: boolean;
   /** Whether it is a list, its options with no start. */
   readonly list: boolean;
-  /** The kinds of its options where each is written as a literal, or as a choice object with a literal `value:` (or, without one, `text:`); else `null`. */
-  readonly cycle: readonly ("boolean" | "integer" | "number" | "text")[] | null;
   /** Whether it may answer `null`: its descriptor's `optional:` written, and not as `false`. */
   readonly optional: boolean;
 }

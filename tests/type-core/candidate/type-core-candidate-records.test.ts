@@ -326,6 +326,7 @@ const RECORD_CODES: Readonly<Record<string, readonly string[]>> = {
 const PARKED: ReadonlyMap<string, readonly string[]> = new Map([
   ["cp9-cells/s4/s6b/dead-code/e3/literal/dead", ["22:27"]],
   ["cp9-cells/s4/s6b/dead-code/e3/named/dead", ["40:41"]],
+  ["cp9-cells/F23/return-conflict", ["30:33"]],
 ]);
 
 /**
@@ -538,15 +539,16 @@ test("reached positive-list records plan as derived and run as derived where the
       expected.splice(at, 1);
     }
     // (a record's error where code cannot run, published as its warning, ADR 0021 rule 1.11: one to one with an
-    // expected error, a warning of a code of its kind's rules; which records and sites, `PARKED` says)
-    const parked = reported(result).filter((diagnostic) =>
-      diagnostic.message.endsWith(PARKED_SENTENCE),
+    // expected error, a warning of a code of its kind's rules, or of the route's refusal of that error; which records
+    // and sites, `PARKED` says)
+    const parked: CompilationResult["diagnostics"] = result.diagnostics.filter(
+      (diagnostic) => diagnostic.message.endsWith(PARKED_SENTENCE) || diagnostic.code === "TSC014",
     );
     for (const each of parked) {
       const at = expected.findIndex(
         (wanted) =>
           wanted.class === "compile-error" &&
-          RECORD_CODES[wanted.kind]?.includes(each.code) === true &&
+          (each.code === "TSC014" || RECORD_CODES[wanted.kind]?.includes(each.code) === true) &&
           (!("path" in each) || each.path === wanted.site.file) &&
           wanted.site.offset === each.span.start.offset &&
           wanted.site.end === each.span.end.offset,

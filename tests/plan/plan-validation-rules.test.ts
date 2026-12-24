@@ -654,6 +654,33 @@ test("no temporary is read where some path leaves it unset", () => {
   ]);
 });
 
+test("a constant is named by a store into a value or a changing method alone, with its declaration", () => {
+  const compiled = plan("let xs = [1]\nxs[0] = 2\nxs = []\nxs.clear()\nexit");
+  const write = { path: "xs[0]", name: "xs", line: 1, file: null };
+  const marked = (index: number, constantWrite: Readonly<Record<string, unknown>>) =>
+    errors(
+      edited(compiled, index, (instruction) =>
+        instruction.kind === "evaluate"
+          ? { ...instruction, expression: { ...instruction.expression, constantWrite } }
+          : { ...instruction, constantWrite },
+      ),
+    );
+  const stores = compiled.instructions.flatMap(({ kind }, index) =>
+    kind === "assign" ? [index] : [],
+  );
+  assert.deepEqual(marked(stores[0]!, write), []);
+  assert.deepEqual(marked(at(compiled, "evaluate"), { ...write, file: "setup.tease" }), []);
+  const path = `$.instructions[${stores[0]!}].constantWrite`;
+  assert.deepEqual(marked(stores[0]!, { ...write, line: 0 }), [
+    ["TSC002", `${path}.line`, "Expected a positive safe integer."],
+  ]);
+  const alone = "Only a change in place names the constant it may reach.";
+  assert.deepEqual(marked(stores[0]!, { ...write, kind: "let" }), [["TSC002", path, alone]]);
+  assert.deepEqual(marked(stores[1]!, write), [
+    ["TSC002", `$.instructions[${stores[1]!}].constantWrite`, alone],
+  ]);
+});
+
 test("an add's check against its list's items stands on a list add or addAll of one argument alone (#3706)", () => {
   const compiled = plan(
     'function put(v) {\nlet xs = []\nxs.add(v)\n}\nlet a = load("k", default: 1)\nput(a)\nput("x")\nexit',

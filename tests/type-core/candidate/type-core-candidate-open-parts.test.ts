@@ -200,6 +200,49 @@ test("one warning at the copy keeps both property checks, including a later null
   assert.equal(run(null, false).failure, `TSR058@${start}:${end}`);
 });
 
+const holding = (v: string | number) => ({
+  kind: "object" as const,
+  properties: [{ name: "v", value: v }],
+});
+
+test("each of two equal copies keeps its warning and property check, and so do other variables' copies (#8076)", () => {
+  const source =
+    "let w: object = raw\nlet a = w\na = { v: 1 }\nw = later\nlet o = w\nw = last\no = w\no = w\no = { v: 1 }\nexit\n";
+  const { plan, diagnostics } = publishedRoute(
+    [{ path: "main.tease", source }],
+    ["raw", "later", "last"],
+  );
+  assert.ok(plan !== null && plan !== "outside");
+  const copies = ["let a = «w»", "let o = «w»", "w = last\no = «w»", "o = w\no = «w»"].map((at) =>
+    spanIn(source, at),
+  );
+  for (const { start } of copies)
+    assert.deepEqual(
+      diagnostics.filter(({ span }) => span.start.offset === start).map(({ code }) => code),
+      ["TSV041"],
+    );
+  const run = (raw: string | number, later: string | number, last: string | number) =>
+    runGlobals(plan, { raw: holding(raw), later: holding(later), last: holding(last) });
+  assert.equal(run(2, 2, 2).status, "halted");
+  assert.equal(run("bad", 2, 2).failure, `TSR058@${copies[0]!.start}:${copies[0]!.end}`);
+  assert.equal(run(2, "bad", 2).failure, `TSR058@${copies[1]!.start}:${copies[1]!.end}`);
+  assert.equal(run(2, 2, "bad").failure, `TSR058@${copies[2]!.start}:${copies[2]!.end}`);
+});
+
+test("equal copies where no store carries a property check never play a wrong value on (#8076)", () => {
+  for (const source of [
+    "let w: object = good\nlet xs = []\nrepeat 2 {\n    xs.add(w)\n    xs.add(w)\n    xs.add({ v: 1 })\n    w = bad\n}\nexit\n",
+    "let w: object = bad\nfunction f(p) {\n    p = w\n    p = w\n    p = { v: 1 }\n}\nf(null)\nexit\n",
+    "let w: object = bad\nfunction r(flag) {\n    if flag == 1 {\n        return w\n    }\n    if flag == 2 {\n        return w\n    }\n    return { v: 1 }\n}\nlet kept = r(1)\nexit\n",
+  ]) {
+    const { plan } = publishedRoute([{ path: "main.tease", source }], ["good", "bad"]);
+    if (plan === "outside") continue;
+    assert.ok(plan !== null, source);
+    const { failure } = runGlobals(plan, { good: holding(2), bad: holding("word") });
+    assert.match(String(failure), /^TSR058@/, source);
+  }
+});
+
 test("an open part found early is charged as the whole written union it queued (#1749)", () => {
   // (the walk takes the last member first, the `object`, and ends there: the union and both members it queued count)
   const request = coreRequest([

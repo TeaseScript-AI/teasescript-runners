@@ -862,8 +862,9 @@ export class Admission {
     d: Definition,
     at: Steps,
     leaf: (items: readonly Item[]) => boolean,
+    landing: boolean,
   ): Definition | null {
-    return offendingAt(this, d, at, leaf);
+    return offendingAt(this, d, at, leaf, landing);
   }
 
   public siteAt(d: Definition, at: Steps, leaf: (items: readonly Item[]) => boolean): SourceSite {

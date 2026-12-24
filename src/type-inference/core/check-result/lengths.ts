@@ -18,6 +18,7 @@ import {
   DURATION_UNIT_MILLISECONDS,
 } from "../../../duration.js";
 import { showButtonOptions } from "../../../expression-children.js";
+import { type HandleKind, handleProperty } from "../../../handle-members.js";
 import {
   emptyRangeProblem,
   rangeStartProblem,
@@ -32,12 +33,15 @@ import { describeValue } from "../../../static-types/type-names.js";
 import type { StaticErrorRule } from "../result.js";
 import type { Answers } from "../answers.js";
 import { withoutEmpty } from "../exact-path.js";
+import { handleStore, type PropertyStore } from "../slice-syntax/handle-positions.js";
+import { handleValueRule } from "./handle-values.js";
 import { mediaValueProblems } from "./media-values.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
 // The lengths a wait, a timer, a say's pacing or a show button's timeout cannot have, where the compiler knows them:
-// compile errors with the sentences of `delay-rules.ts` and `range-checks.ts`, and a play's known values
-// (`media-values.ts`); a value not known keeps the run's check (`TSR050`).
+// compile errors with the sentences of `delay-rules.ts` and `range-checks.ts`; a length not known keeps the run's check
+// (`TSR050`). Beside them a play's known values (`media-values.ts`) and a handle property's (`handle-values.ts`), each
+// with its own run's check.
 
 /**
  * A range bound's kinds by the core's answer at it, and those its place is written or decided by where it reads one
@@ -73,7 +77,7 @@ const problem = (at: Expression, code: "TSV010" | "TSV011", message: string): Le
   rule: { rule: "length", code, message },
 });
 
-/** The known-value errors of the slice's waits, timers, plays, pacings and show button timeouts. */
+/** The known-value errors of the slice's waits, timers, plays, handle properties, pacings and show button timeouts. */
 export function knownLengthProblems(
   answers: Answers,
   index: SliceIndex,
@@ -110,6 +114,15 @@ export function knownLengthProblems(
     else if (statement.kind === "playMediaStatement")
       for (const media of mediaValueProblems(statement, today, (operand) => kinds(operand).kinds))
         found.push({ at: statement, ...media });
+    else if (handleStore(statement))
+      found.push(
+        ...handleStoreProblems(
+          statement,
+          known,
+          exact,
+          answers.handleKind(nodeOf(answers, index, statement)),
+        ),
+      );
   // (a play's value, as the statement)
   for (const command of index.commands)
     if (command.kind === "playMediaExpression")
@@ -147,6 +160,44 @@ interface Delay {
 }
 
 const WAIT: Delay = { command: "wait", repeat: false };
+const ROUND: Delay = { command: "timer", repeat: true };
+
+/** The error of `operand`'s length where a wait or a timer cannot have it. */
+function lengthProblems(
+  operand: Expression,
+  { command, repeat }: Delay,
+  { milliseconds, shown }: CheckedLength,
+): LengthProblem[] {
+  return !isDelayLength(milliseconds)
+    ? [problem(operand, "TSV011", negativeDelayMessage(command, shown))]
+    : repeat && !isRoundLength(milliseconds)
+      ? [problem(operand, "TSV011", zeroRoundMessage(shown))]
+      : !reachesSceneTime(milliseconds)
+        ? [problem(operand, "TSV011", sceneTimeMessage(command))]
+        : [];
+}
+
+/**
+ * A known value a store gives the property of a handle of `kind` that it cannot hold (V30 §22, §27): a later round's
+ * length with `=` (V30 §35), or a value outside the property's domain.
+ */
+function handleStoreProblems(
+  statement: PropertyStore,
+  known: TodayValues["known"],
+  exact: (operand: Expression) => CheckedLength | undefined,
+  kind: HandleKind | null,
+): LengthProblem[] {
+  if (kind === null) return [];
+  const property = handleProperty(kind, statement.target.property.name)!;
+  const { value } = statement;
+  if (property.roundLength === true) {
+    const length = statement.operator === "=" ? exact(value) : undefined;
+    return length === undefined ? [] : lengthProblems(value, ROUND, length);
+  }
+  const domain = property.assign!.domain;
+  const rule = domain === undefined ? null : handleValueRule(statement, kind, domain, known);
+  return rule === null ? [] : [{ at: value, span: value.span, rule }];
+}
 
 /** A wait's or a timer's length: a duration, an amount of `unit`s, or a range of them that a run draws from. */
 function delayProblems(
@@ -157,24 +208,17 @@ function delayProblems(
   exact: (operand: Expression) => CheckedLength | undefined,
   kinds: (bound: Expression) => BoundKinds,
 ): LengthProblem[] {
-  const { command, repeat } = delay;
-  const lengthProblems = ({ milliseconds, shown }: CheckedLength): LengthProblem[] =>
-    !isDelayLength(milliseconds)
-      ? [problem(operand, "TSV011", negativeDelayMessage(command, shown))]
-      : repeat && !isRoundLength(milliseconds)
-        ? [problem(operand, "TSV011", zeroRoundMessage(shown))]
-        : !reachesSceneTime(milliseconds)
-          ? [problem(operand, "TSV011", sceneTimeMessage(command))]
-          : [];
   if (unit === null) {
     const length = exact(operand);
-    return length === undefined ? [] : lengthProblems(length);
+    return length === undefined ? [] : lengthProblems(operand, delay, length);
   }
   const range = unwrap(operand);
   if (range.kind === "rangeExpression") return rangeProblems(range, unit, delay, today, kinds);
   const amount = today.known(operand);
   return typeof amount === "number"
     ? lengthProblems(
+        operand,
+        delay,
         checkedLength(amount * DURATION_UNIT_MILLISECONDS[unit], describeShownValue(amount)),
       )
     : [];

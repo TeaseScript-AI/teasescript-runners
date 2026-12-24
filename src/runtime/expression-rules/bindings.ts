@@ -3,11 +3,11 @@ import { copySpan } from "../../plan/source-location.js";
 import type { SourceSpan } from "../../source.js";
 import { fault, internalFault, RuntimeFault } from "../errors.js";
 
-/** `TSR070`: the top-level variable `name` is read or set before its `let` has run in this activation (ADR 0022 §3.4). */
+/** `TSR070`: the top-level `name` is read or set before its declaration has run in this activation (ADR 0022 §3.4). */
 export function noValueYet(name: string, span: SourceSpan | PlanSourceLocation): RuntimeFault {
   return new RuntimeFault(
     "TSR070",
-    `'${name}' has no value yet: its 'let ${name}' has not run. Give ${name} a value before it is used.`,
+    `'${name}' has no value yet: its declaration has not run. Give ${name} a value before it is used.`,
     copySpan(span),
   );
 }

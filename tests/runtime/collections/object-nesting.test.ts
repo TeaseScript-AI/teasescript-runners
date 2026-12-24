@@ -56,8 +56,7 @@ test("nested object evaluation retains user-call order, captured values and copi
       "say source.length",
       "exit",
     ].join("\n"),
-    // (V30 §13: `order`'s items come from `mark`'s calls, checked when the script runs, with the warning)
-    { seed: 42, warnings: ["TSV078"] },
+    { seed: 42 },
   );
   assert.deepEqual(result.said, ["1", "2", "3", "1", "2", "2"]);
 });

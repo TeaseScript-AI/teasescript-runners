@@ -81,7 +81,7 @@ test("--files lints named files only, a forecast comment refused too, and says s
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(
     clean.stdout.trimEnd().split("\n").at(-1),
-    `lint --files: 2 named files, ${ONE_FILE}; ${LAST}; the type core's: node tools/oxlint/run.mjs --type-core charged-iteration message-words obligation-inventory recursion retained-state site-keys`,
+    `lint --files: 2 named files, ${ONE_FILE}; ${LAST}; the type core's: node tools/oxlint/run.mjs --type-core charged-iteration message-words obligation-inventory recursion retained-state site-keys written-constants`,
   );
   for (const [files, message] of [
     [[], "names no file"],

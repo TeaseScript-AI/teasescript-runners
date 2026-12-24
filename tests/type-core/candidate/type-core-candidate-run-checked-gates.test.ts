@@ -88,7 +88,7 @@ const ROWS: readonly Row[] = [
     // (a number function's argument beside the checker's own warning, which records the gate: both checks run)
     name: "a member read of an unsettled value at a number function",
     source: 'say "${ceil(([hostValue][0].value))}"\nexit\n',
-    warnings: [`TSV043@13:33 (${LACKS}: an argument that its built-in checks)`],
+    warnings: [`TSV043@13:33 (${ACTS}: an argument that its built-in checks)`],
     runs: [
       [{ kind: "object", properties: [{ name: "value", value: 2.5 }] }, ["3"]],
       [{ kind: "object", properties: [{ name: "value", value: "2" }] }, "TSV043@7"],
@@ -112,7 +112,7 @@ const ROWS: readonly Row[] = [
     // (a calendar unit's amount: whole in days, V30 §35, or the run stops at the unit)
     name: "a calendar unit's amount",
     source: 'let v = ([hostValue][0]) calendar days\nsay "${v}"\nexit\n',
-    warnings: [`TSV078@9:23 (${LACKS}: this unit expression)`],
+    warnings: [`TSV078@9:23 (${ACTS}: this unit expression)`],
     runs: [
       [2, ["2 calendar days"]],
       [2.5, "TSR009@8"],
@@ -137,6 +137,74 @@ const ROWS: readonly Row[] = [
       [{ kind: "set", items: [1] }, ["d"]],
       [null, ["d"]],
     ],
+  },
+  // (outside data of a type nothing shows, at an operand its instruction or built-in checks: V30 §13's warning, #5754)
+  {
+    name: "outside data at an instruction",
+    source: "exportText(hostValue)\nexit\n",
+    warnings: [`TSV078@11:20 (${ACTS}: an operand its instruction does not take)`],
+    message:
+      "'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check its type first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+    runs: [[5, "TSR050@0"]],
+  },
+  {
+    name: "outside data through a parameter",
+    source: "function show(v) {\n  exportText(v)\n}\nshow(hostValue)\nexit\n",
+    warnings: [`TSV078@32:33 (${ACTS}: an operand its instruction does not take)`],
+    runs: [[5, "TSR050@21"]],
+  },
+  {
+    name: "outside data in a cell of a list",
+    source: "let r = findImages(all: [hostValue])\nexit\n",
+    warnings: [`TSV078@24:35 (${ACTS}: an operand its instruction does not take)`],
+    fix: "Keep this value in a new variable and check its type first.",
+    runs: [[5, "TSR081@24"]],
+  },
+  {
+    name: "outside data checked at the store of a written type",
+    source: "let v: string = hostValue\nexportText(v)\nexit\n",
+    warnings: ["TSV041@16:25"],
+    runs: [[5, "TSR058@16"]],
+  },
+  {
+    name: "outside data a type test proves",
+    source: "if hostValue is string {\n  exportText(hostValue)\n}\nexit\n",
+    warnings: [],
+    runs: [],
+  },
+  {
+    name: "a list of outside data whose elements a type test proves",
+    // (through a variable: a host value's own elements are admitted untested)
+    source: "let v = hostValue\nif v is string[] {\n  let r = findImages(all: v)\n}\nexit\n",
+    warnings: [],
+    runs: [],
+  },
+  {
+    // (whether such a test still holds at the use is not known, #2506: no warning tells the author to write it again)
+    name: "outside data that tests in a timer's block prove, and data a test proves of another type",
+    source:
+      "let v = hostValue\ntimer(duration: 1 s, async: true) {\n  if hostValue is string[] { let r = findImages(all: hostValue) }\n  if hostValue is string { let d = round(hostValue) }\n  if v is integer { let a = round(v) } else if v is not number { return }\n  let c = round(v)\n}\nwait 2 s\nexit\n",
+    warnings: [`TSV078@161:170 (${ACTS}: an argument that its built-in checks)`],
+    runs: [],
+  },
+  {
+    name: "outside data under tests that hold but count as lost: a store at another index, a second guard after a store (#7993)",
+    source:
+      "let v = [hostValue, hostValue]\nif v[0] is number {\n  v[1] = hostValue\n  let a = round(v[0])\n}\nlet w = hostValue\nif w is integer { let b = 1 } else if w is not number { exit }\nw = hostValue\nif w is integer { let c = 1 } else if w is not number { exit }\nlet d = round(w)\nexit\n",
+    warnings: [],
+    runs: [],
+  },
+  {
+    name: "outside data at an operand that cannot run",
+    source: "if false {\n  exportText(hostValue)\n}\nexit\n",
+    warnings: ["TSV065@13:34"],
+    runs: [],
+  },
+  {
+    name: "outside data as the text of fromJson, whose default: takes what is no JSON",
+    source: 'say "${fromJson(hostValue, default: 0)}"\nexit\n',
+    warnings: [],
+    runs: [[5, ["0"]]],
   },
   {
     // (`askBooleans`' prefill stops the run at a `null`, V30 §20: that kind beside its list keeps the gate)

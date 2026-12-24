@@ -127,6 +127,22 @@ const erredRow = (source: string, written: readonly Written[]): PrefillRow => [
   written,
 ];
 
+/** V30 §13's warning at a prefill that may hold a host value, read by name (#5754). */
+const OUTSIDE_PREFILL: Written = [
+  "warning",
+  "TSV078",
+  "prefill: «hostValue»",
+  "'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check its type first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+];
+
+/** V30 §13's warning at a host value that a conversion without a `default:` may not convert. */
+const unconverted = (conversion: string): Written => [
+  "warning",
+  "TSV078",
+  `${conversion}(«hostValue»)`,
+  `The compiler cannot check here yet that ${conversion}(...) converts 'hostValue'; it is checked when the script runs. Give a fallback with 'default:' if the value may not convert.`,
+];
+
 /** Each row's stated answers against the real ones, in every mode. */
 function prefillRows(rows: readonly PrefillRow[]): void {
   for (const [body, written, own] of rows) {
@@ -166,6 +182,7 @@ const ADMITTED_FORMS: readonly (readonly [
   form: string,
   asks: readonly PrefilledAsk[],
   source: (ask: (operand: string) => string, v: string) => string,
+  warned?: (ask: PrefilledAsk) => Written,
 ])[] = [
   ["a read", EVERY_ASK, (ask, v) => `let p = ${v}\n${ask("p")}`],
   ["a read in parentheses", EVERY_ASK, (ask, v) => `let p = ${v}\n${ask("((p))")}`],
@@ -179,7 +196,7 @@ const ADMITTED_FORMS: readonly (readonly [
   ["a parameter", EVERY_ASK, (ask, v) => `function f(p) {\n  ${ask("p")}\n}\nf(${v})`],
   ["a parameter's default", EVERY_ASK, (ask, v) => `function f(p = ${v}) {\n  ${ask("p")}\n}\nf()`],
   ["a loop variable", EVERY_ASK, (ask, v) => `for p in [${v}] {\n  ${ask("p")}\n}`],
-  ["outside data by name", EVERY_ASK, (ask) => ask("hostValue")],
+  ["outside data by name", EVERY_ASK, (ask) => ask("hostValue"), () => OUTSIDE_PREFILL],
   [
     "an identity call",
     EVERY_ASK,
@@ -220,20 +237,35 @@ const ADMITTED_FORMS: readonly (readonly [
     ["askBoolean"],
     (ask) => ask("toBoolean(hostValue, default: false)"),
   ],
-  ["a conversion without `default:`", ["askText"], (ask) => ask("toString(hostValue)")],
-  ["a conversion without `default:`", ["askNumber"], (ask) => ask("toNumber(hostValue)")],
-  ["a conversion without `default:`", ["askBoolean"], (ask) => ask("toBoolean(hostValue)")],
+  ...(
+    [
+      ["askText", "toString"],
+      ["askNumber", "toNumber"],
+      ["askBoolean", "toBoolean"],
+    ] as const
+  ).map(
+    ([asked, conversion]) =>
+      [
+        "a conversion without `default:`",
+        [asked],
+        (ask: (operand: string) => string) => ask(`${conversion}(hostValue)`),
+        () => unconverted(conversion),
+      ] as const,
+  ),
   ["`randomInteger` of a written range", ["askNumber"], (ask) => ask("randomInteger(1..=3)")],
 ];
 
 test("each operand form the prefill rules admit plans as today on each ask it applies to, with today's runs", () => {
   prefillRows(
-    ADMITTED_FORMS.flatMap(([, asks, source]) =>
-      asks.map((ask): PrefillRow => [
-        source((operand) => `let r = ${ask}("q", prefill: ${operand})`, FITTING[ask]),
-        [],
-        [],
-      ]),
+    ADMITTED_FORMS.flatMap(([, asks, source, warned]) =>
+      asks.map((ask): PrefillRow => {
+        const warnings = warned === undefined ? [] : [warned(ask)];
+        return [
+          source((operand) => `let r = ${ask}("q", prefill: ${operand})`, FITTING[ask]),
+          warnings,
+          warnings,
+        ];
+      }),
     ),
   );
 });
@@ -291,6 +323,7 @@ test("known prefill misfits give TSV039 on both routes", () => {
         "toInteger(hostValue)",
         "The prefill of askText must be text, not a whole number (integer). Write it as text with interpolation: 'prefill: \"${...}\"'.",
       ),
+      unconverted("toInteger"),
     ]),
     erredRow('let r = askBoolean("q", prefill: randomInteger(1..=3))', [
       tsv039(
@@ -435,7 +468,7 @@ test("an askInteger prefill of a number, or of a value known to be null, is V30'
 
 test("a computed prefill that may fit its ask plans: outside data warned and checked when the input opens (V30 §20)", () => {
   // (outside data in a place that may hold `null`, an `otherwise` of outside data, a rounding, a conversion without
-  // `default:` and `randomInteger`; the warning at a prefill the compiler proves fits is #6625's)
+  // `default:`, whose value warns too, and `randomInteger`; the warning at a prefill the compiler proves fits is #6625's)
   const unchecked = (at: string, name = "this value"): Written => [
     "warning",
     "TSV078",
@@ -455,12 +488,22 @@ test("a computed prefill that may fit its ask plans: outside data warned and che
     ],
     [
       'let r = askNumber("q", prefill: hostValue otherwise 2)',
-      [unchecked('let r = askNumber("q", prefill: «hostValue otherwise 2»)')],
+      [
+        [
+          "warning",
+          "TSV078",
+          "prefill: «hostValue otherwise 2»",
+          "This value may be of another type here. If it is, the Tease stops with an error at this line. Keep this value in a new variable and check its type first. It comes from outside the script, so its type is known only when the script runs.",
+        ],
+      ],
     ],
     ...["floor(2.5)", "toInteger(hostValue)", "randomInteger(1..=3)"].map(
       (prefill): [string, Written[]] => [
         `let r = askInteger("q", prefill: ${prefill})`,
-        [unchecked(`let r = askInteger("q", prefill: «${prefill}»)`)],
+        [
+          unchecked(`let r = askInteger("q", prefill: «${prefill}»)`),
+          ...(prefill === "toInteger(hostValue)" ? [unconverted("toInteger")] : []),
+        ],
       ],
     ),
   ];
@@ -581,12 +624,10 @@ test("literal and computed prefills run with their stated warnings", () => {
     runAsk(source);
   // off the list, a computed prefill its position's rule judges (#3102): text with an interpolation, a negative number
   // (an operator, not a literal), a computed value however it is given
-  for (const source of [
-    'let r = askNumber("q", prefill: -2)\nexit\n',
-    'let r = askText "q", prefill: hostValue\nexit\n',
-    'let r = askBoolean "q", prefill: hostValue\nexit\n',
-  ])
-    runAsk(source);
+  runAsk('let r = askNumber("q", prefill: -2)\nexit\n');
+  // (outside data warns, V30 §13, #5754)
+  for (const ask of ["askText", "askBoolean"])
+    runAsk(`let r = ${ask} "q", prefill: hostValue\nexit\n`, ["warning TSV078"]);
   runAsk('let r = askText("q", prefill: "${hostValue}")\nexit\n', ["warning TSV042"]);
 });
 
@@ -794,9 +835,12 @@ test("choice button counts up to the limit run as today's for seven option origi
     for (const length of [0, max - 2, max - 1])
       runAsk(`${prelude}let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings);
   // (an option whose buttons the source does not show counts none: unknown, `null`, or a computed list)
-  for (const option of ["null", "hostValue"])
+  for (const [option, warnings] of [
+    ["null", []],
+    ["hostValue", ["warning TSV078"]],
+  ] as const)
     for (const length of [0, max - 2, max - 1, max])
-      runAsk(`let r = askChoice ${list(length)}, ${option}\nexit\n`);
+      runAsk(`let r = askChoice ${list(length)}, ${option}\nexit\n`, warnings);
   for (const length of [0, max]) runAsk(`let r = askChoice ${list(length)}, [1].take(0)\nexit\n`);
   // (a set holds each value once, V30 §16, so more members than the limit, all one value, give one button)
   runAsk(`let r = askChoice set[${Array.from({ length: max + 1 }, () => 1).join(", ")}]\nexit\n`);
