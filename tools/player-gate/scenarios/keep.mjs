@@ -14,7 +14,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { clearOrigin } from "../lib/cdp.mjs";
 import { adb, cdpSession } from "../lib/engines.mjs";
-import { nullable, span } from "../lib/evidence.mjs";
+import { nullable, span, strictRecord } from "../lib/evidence.mjs";
 import { gateProbe, probeConfig } from "../lib/probe.mjs";
 import { activate, ENABLED_CONTROL, readGate, waitForState } from "../lib/player.mjs";
 import { publishesAfter } from "../lib/measure.mjs";
@@ -138,12 +138,13 @@ export function hiddenCapture(gate, hiddenAt, scope, baselineMs) {
 }
 
 /**
- * A trial's outcome from its kept records alone, as the trial and the report both read it: `record` holds the
- * lifecycle and transaction records (the hiding is the lifecycle's `visibilitychange` to hidden), the scope and the
- * baseline scene time; for `keepDurable`, the stored and the baseline scene times. A missing baseline is missing
- * evidence (the strict reader throws), never a negative outcome; a stored time may truly be absent (nothing stored).
+ * A trial's outcome from its kept records alone, read strictly: `records` holds the lifecycle and transaction records
+ * (the hiding is the lifecycle's `visibilitychange` to hidden), the scope and the baseline scene time; for
+ * `keepDurable`, the stored and the baseline scene times. A missing baseline is missing evidence (it throws), never an
+ * outcome; a stored time may truly be absent (nothing stored).
  */
-export function keepOutcome(trial, record) {
+export function keepOutcome(trial, records) {
+  const record = strictRecord(records);
   if (trial === "keepDurable") {
     const baselineMs = record.baselineMs;
     const storedMs = nullable(record, "storedMs");

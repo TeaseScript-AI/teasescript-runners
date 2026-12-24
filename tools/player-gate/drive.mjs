@@ -11,7 +11,7 @@
 import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { classify } from "./cells.mjs";
+import { requireCell } from "./cells.mjs";
 import { adb, cannotRun, CannotRun, openEngine, phoneBattery } from "./lib/engines.mjs";
 import { startGateHost } from "./lib/host.mjs";
 import { clearOrigin } from "./lib/cdp.mjs";
@@ -64,7 +64,7 @@ const pixel = values.engine === "pixel";
 const route = "source";
 // Every row names a declared cell: an undeclared value fails here, before any sample.
 for (const build of builds)
-  classify({ scenario, script, route, backend: build.backend, engine: values.engine }, "r1");
+  requireCell({ scenario, script, route, backend: build.backend, engine: values.engine });
 
 const hosts = [];
 const reverses = [];
