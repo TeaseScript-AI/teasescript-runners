@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -277,6 +277,21 @@ const queueOf = (ctx) => (args, timeout) =>
     maxBuffer: 1 << 26,
     timeout,
   });
+/** The same beside other work: a promise of `{ status, stdout, stderr }`, ended after `timeout` ms where one is given. */
+const queueBeside = (ctx) => (args, timeout) =>
+  new Promise((done) => {
+    const ran = { status: null, stdout: "", stderr: "" };
+    const child = spawn(ctx.env.SX_JOB || "sx-job", args, {
+      cwd: ctx.cwd,
+      env: ctx.env,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout,
+    });
+    child.stdout.setEncoding("utf8").on("data", (text) => (ran.stdout += text));
+    child.stderr.setEncoding("utf8").on("data", (text) => (ran.stderr += text));
+    child.on("error", (error) => done({ ...ran, error }));
+    child.on("close", (status) => done({ ...ran, status }));
+  });
 const lastLine = (ran) =>
   `${ran.stdout ?? ""}${ran.stderr ?? ""}`.trim().split("\n").at(-1) ||
   ran.error?.message ||
@@ -295,7 +310,7 @@ function earlierJobs(queue, campaign) {
     "landing-check",
     "--json",
     "--fields",
-    "id,campaign,name,state,exit,checkouts,patch_from_commit,command",
+    "id,campaign,name,state,exit,checkouts,patch_from_commit,command,submitted,result_dir",
   ]);
   let earlier;
   try {
@@ -308,9 +323,8 @@ function earlierJobs(queue, campaign) {
   );
 }
 
-/** Submits a job with `args`: its id, or why the queue did not take it (`unable`). */
-function submitJob(queue, args) {
-  const submitted = queue(["submit", ...args]);
+/** The id of the job that `sx-job submit` answered with, or why the queue did not take it (`unable`). */
+function submittedJob(submitted) {
   const job = (submitted.stdout ?? "").trim().split("\n").at(-1);
   return submitted.status === 0 && JOB.test(job)
     ? { job }
@@ -355,142 +369,213 @@ export function queueCounters(ctx, campaign, before, landed) {
     "--",
     ...command,
   ];
-  const { job, unable } = submitJob(queue, args);
+  const { job, unable } = submittedJob(queue(["submit", ...args]));
   return unable === undefined
     ? { job, read: read(job) }
     : { unable, command: ["sx-job", "submit", ...args] };
 }
 
+/** A changed type-core test: a quick check runs them frozen within a bound, so `whole` may leave one out (#6084). */
+const FROZEN = /\0tests\/type-core\/[^\0]+\.test\.ts\0/u;
+
 /**
- * Per `{ name, commit, files }`, the campaign's job of its name, main, command and commit tree that passed, else one
- * not ended, or a new job of `check-changed --quick` on `main`; others of the name get a stop request. One wait of at
- * most `minutes`, for these and `beside` (`{ job, name }`), each named on `ctx.errors`; a job not ended stays queued.
- * Per request `{ job, status, stdout, said }` or `{ unable }`.
+ * The quick checks of a landing on `main` as queue jobs, or an earlier check's that answer (integration.mjs's USAGE,
+ * check): per `{ name, commit, files, span, counted }`, `commit` with the change of its last `span` commits, and `whole`
+ * where a carried one counts. `{ ended, results }`: when the counted and `beside` have ended or `minutes()`, asked once
+ * they are submitted, are over; and what each gave.
  */
-export function queueQuickChecks(ctx, main, campaign, requests, { minutes, beside }) {
+export function startQuickChecks(ctx, main, campaign, requests, { minutes, beside, whole }) {
   const queue = queueOf(ctx);
-  const treeOf = (commit) => {
-    const tree =
-      SHA.test(commit ?? "") && ctx.spawn(["rev-parse", "--verify", "-q", `${commit}^{tree}`]);
-    return tree?.status === 0 ? tree.stdout.trim() : undefined;
+  const read = (args) => {
+    const ran = ctx.spawn(args);
+    return ran.status === 0 ? ran.stdout.trimEnd() : undefined;
   };
-  const earlier = earlierJobs(queue, campaign);
-  const jobs = requests.map(({ name, commit, files }) => {
+  const treeOf = (commit) =>
+    SHA.test(commit ?? "") ? read(["rev-parse", "--verify", "-q", `${commit}^{tree}`]) : undefined;
+  const changeOf = (commit, span) =>
+    SHA.test(commit ?? "")
+      ? read(["diff-tree", "-r", "-z", "--no-renames", `${commit}~${span}`, commit])
+      : undefined;
+  const earlier = earlierJobs(queue, campaign).toSorted((a, b) => b.submitted - a.submitted);
+  // (a job that ended without a finding, as in a crash, is no answer)
+  const answered = (job) =>
+    (job.state === "done" && job.exit === 0) ||
+    (job.state === "failed" && job.exit === 1 && /^FAIL /mu.test(outcomeOf(job.id, job).stdout));
+  // (newest first, one of this main and content; else, `carried`, one whose change had the same content before and after
+  // it on another main or below other changes, where `whole` or, for one not counted, its stack's top judges the rest)
+  const plan = ({ name, commit, files, span, counted }) => {
     const named =
       files === undefined ? "" : ` ${files.map((file) => quote(`./${file}`)).join(" ")}`;
-    const command = [
+    const commandOn = (base) => [
       "bash",
       "-c",
-      `cd "$SX_CHECKOUT" && node tools/check-changed.mjs --quick --base ${main}${named}`,
+      `cd "$SX_CHECKOUT" && node tools/check-changed.mjs --quick --base ${base}${named}`,
     ];
-    const tree = treeOf(commit);
-    const same = (job) =>
-      job.checkouts?.[""] === main &&
-      JSON.stringify(job.command) === JSON.stringify(command) &&
-      tree !== undefined &&
-      treeOf(job.patch_from_commit?.[""]) === tree;
-    const ofName = earlier.filter((job) => job.name === name);
-    const open = ofName.filter((job) => !ENDED.includes(job.state));
-    const taken =
-      ofName.findLast((job) => job.state === "done" && job.exit === 0 && same(job)) ??
-      open.findLast(same);
-    for (const job of open) if (job !== taken) queue(["stop", job.id]);
-    if (taken !== undefined) return { job: taken.id, passed: taken.state === "done" };
-    return submitJob(queue, [
-      "--owner",
-      "landing-check",
-      "--campaign",
-      campaign,
-      "--name",
-      name,
-      "--checkout",
-      main,
-      "--patch-from-commit",
-      commit,
-      "--no-build",
-      "check-changed --quick reads no dist/",
-      "--",
-      ...command,
-    ]);
-  });
+    const ofName = earlier.filter(
+      (job) =>
+        job.name === name &&
+        JSON.stringify(job.command) === JSON.stringify(commandOn(job.checkouts?.[""])),
+    );
+    const usable = ofName.filter((job) => answered(job) || !ENDED.includes(job.state));
+    const tree = usable.length === 0 ? undefined : treeOf(commit);
+    const exact = usable.find(
+      (job) =>
+        job.checkouts[""] === main &&
+        tree !== undefined &&
+        treeOf(job.patch_from_commit?.[""]) === tree,
+    );
+    // (for `whole` itself, or without it, nothing else would judge the rest)
+    const judged = !counted || (whole !== undefined && name !== whole.name);
+    const change =
+      exact !== undefined || usable.length === 0 || !judged ? undefined : changeOf(commit, span);
+    const carried =
+      change === undefined
+        ? undefined
+        : usable.find(
+            (job) =>
+              (!counted || (job.exit === 0 && !FROZEN.test(change))) &&
+              changeOf(job.patch_from_commit?.[""], span) === change,
+          );
+    const taken = exact ?? carried;
+    for (const job of earlier)
+      if (job.name === name && job !== taken && !ENDED.includes(job.state)) queue(["stop", job.id]);
+    if (taken !== undefined)
+      return {
+        job: taken.id,
+        ended: ENDED.includes(taken.state),
+        earlier: taken.checkouts[""],
+        carried: exact === undefined,
+      };
+    return {
+      submit: [
+        "submit",
+        "--owner",
+        "landing-check",
+        "--campaign",
+        campaign,
+        "--name",
+        name,
+        "--checkout",
+        main,
+        "--patch-from-commit",
+        commit,
+        "--no-build",
+        "check-changed --quick reads no dist/",
+        "--",
+        ...commandOn(main),
+      ],
+    };
+  };
+  const jobs = requests.map(plan);
+  const counted = jobs.filter((_, at) => requests[at].counted);
+  if (counted.some((job) => job.carried)) {
+    requests = [...requests, whole];
+    counted.push(plan(whole));
+    jobs.push(counted.at(-1));
+  }
+  for (const job of counted)
+    if (job.submit !== undefined) Object.assign(job, submittedJob(queue(job.submit)));
   const waiting = [
     ...jobs
-      .map(({ job, passed }, at) => ({ job, passed, name: requests[at].name }))
-      .filter(({ job, passed }) => job !== undefined && !passed),
+      .map(({ job, ended }, at) => ({ job, ended, ...requests[at] }))
+      .filter((each) => each.counted && each.job !== undefined && !each.ended),
     ...beside,
   ];
-  if (waiting.length > 0)
+  let waited;
+  const wait = async () => {
+    if (waiting.length === 0) return;
+    const bound = minutes();
     ctx.errors.write(
-      `check waits at most ${minutes} min for its queue jobs: ${waiting.map(({ job, name }) => `${job} (${name})`).join(", ")}\n`,
+      `check waits at most ${bound} min for its queue jobs: ${waiting.map(({ job, name }) => `${job} (${name})`).join(", ")}\n`,
     );
-  const waited =
-    waiting.length > 0
-      ? queue(
-          ["wait", ...waiting.map(({ job }) => job), "--max", `${minutes}m`],
-          (minutes + 5) * 60_000,
-        )
-      : undefined;
+    waited = await queueBeside(ctx)(
+      ["wait", ...waiting.map(({ job }) => job), "--max", `${bound}m`],
+      (bound + 5) * 60_000,
+    );
+  };
+  // (beside the wait, one after another: no counted job waits for them)
+  const submitRest = async () => {
+    for (const job of jobs)
+      if (job.submit !== undefined && !counted.includes(job))
+        Object.assign(job, submittedJob(await queueBeside(ctx)(job.submit)));
+  };
+  const ended = Promise.all([wait(), submitRest()]);
+  return { ended, results: () => resultsOf(queue, jobs, waited) };
+}
+
+/** Per job of `startQuickChecks`, as it says, what `sx-job status` and its results folder say now. */
+function resultsOf(queue, jobs, waited) {
   // (only the queue's NOT ENDED, exit 3, is the deadline, with its reason: the bound, the cap or the command's spent
   // budget; any other failure of the wait is its own reason)
   const late =
     waited?.status === 3
       ? `not ended: ${NOT_ENDED.exec(waited.stdout ?? "")?.[1] ?? lastLine(waited)}`
       : `not ended, its wait failed (exit ${waited?.status}): ${waited && lastLine(waited)}`;
-  return jobs.map(({ job, unable }) => {
+  const ids = jobs.flatMap(({ job }) => job ?? []);
+  const read =
+    ids.length === 0
+      ? undefined
+      : queue(["status", ...ids, "--json", "--fields", "id,state,exit,result_dir"]);
+  let states;
+  try {
+    states = JSON.parse(read?.stdout ?? "[]");
+  } catch {
+    states = [];
+  }
+  return jobs.map(({ job, unable, earlier, carried }) => {
     if (job === undefined) return { unable };
-    const read = queue(["status", job, "--json", "--fields", "state,exit,result_dir"]);
-    let state;
-    try {
-      state = read.status === 0 ? JSON.parse(read.stdout)[0] : undefined;
-    } catch {
-      state = undefined;
-    }
+    const state = Array.isArray(states) ? states.find((each) => each?.id === job) : undefined;
     if (typeof state?.state !== "string")
       return { job, unable: `queue job ${job}'s status could not be read: ${lastLine(read)}` };
-    if (!ENDED.includes(state?.state)) {
+    if (!ENDED.includes(state.state))
       return {
         job,
+        waits: true,
         unable: `queue job ${job} ${late} (${state.state}); left queued for the next check to take`,
       };
-    }
-    const folder = typeof state.result_dir === "string" ? state.result_dir : "";
-    const text = (file) => {
-      try {
-        return readFileSync(join(folder, file), "utf8");
-      } catch {
-        return "";
-      }
-    };
-    let setup;
-    try {
-      setup = JSON.parse(text("setup.json"));
-    } catch {
-      setup = {};
-    }
-    const outcome =
-      typeof setup.outcome === "string"
-        ? `queue job ${job}: ${setup.outcome}${setup.detail ? `: ${setup.detail}` : ""}`
-        : undefined;
-    const lines = text("stderr")
-      .split("\n")
-      .filter((line) => line.trim() !== "");
-    let said = lines.filter((line) => !RUNNER_LINE.test(line));
-    // (a failed job with neither, nor output, gives the runner's last line, as a patch that did not apply)
-    if (
-      outcome === undefined &&
-      said.length === 0 &&
-      state.exit !== 0 &&
-      text("stdout").trim() === ""
-    )
-      said = lines.slice(-1).map((line) => line.replace(RUNNER_LINE, ""));
-    const status = Number.isInteger(state.exit) ? state.exit : null;
-    if (status === null && outcome === undefined)
-      return { job, unable: `queue job ${job} ended ${state.state} with no result of its command` };
-    return {
-      job,
-      status,
-      stdout: text("stdout"),
-      said: outcome === undefined ? said : [outcome, ...said],
-    };
+    return { ...outcomeOf(job, state), earlier, carried };
   });
+}
+
+/** What the ended queue job `job` gave: `{ job, status, stdout, said }`, or `{ job, unable }` without a result. */
+function outcomeOf(job, state) {
+  const folder = typeof state.result_dir === "string" ? state.result_dir : "";
+  const text = (file) => {
+    try {
+      return readFileSync(join(folder, file), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  let setup;
+  try {
+    setup = JSON.parse(text("setup.json"));
+  } catch {
+    setup = {};
+  }
+  const outcome =
+    typeof setup.outcome === "string"
+      ? `queue job ${job}: ${setup.outcome}${setup.detail ? `: ${setup.detail}` : ""}`
+      : undefined;
+  const lines = text("stderr")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  let said = lines.filter((line) => !RUNNER_LINE.test(line));
+  // (a failed job with neither, nor output, gives the runner's last line, as a patch that did not apply)
+  if (
+    outcome === undefined &&
+    said.length === 0 &&
+    state.exit !== 0 &&
+    text("stdout").trim() === ""
+  )
+    said = lines.slice(-1).map((line) => line.replace(RUNNER_LINE, ""));
+  const status = Number.isInteger(state.exit) ? state.exit : null;
+  if (status === null && outcome === undefined)
+    return { job, unable: `queue job ${job} ended ${state.state} with no result of its command` };
+  return {
+    job,
+    status,
+    stdout: text("stdout"),
+    said: outcome === undefined ? said : [outcome, ...said],
+  };
 }

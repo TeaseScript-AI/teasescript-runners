@@ -952,6 +952,21 @@ test("--baseline gives each kind of pair in the design round's matrix its verdic
         member,
       );
     }
+    // (several landed commits on one replayed: each one's lines in turn, and the worst status)
+    const byReplayed = Map.groupBy(Object.values(cases), ([replayed]) => replayed);
+    const [replayed, many] = [...byReplayed].toSorted(([, a], [, b]) => b.length - a.length)[0];
+    const several = sameCode(["--baseline", replayed, ...many.map(([, landed]) => landed)], {
+      cwd: dir,
+    });
+    assert.ok(many.length > 1);
+    assert.deepEqual(
+      several.lines,
+      results.filter(([member]) => cases[member][0] === replayed).flatMap(([, { lines }]) => lines),
+    );
+    assert.equal(
+      several.status,
+      [1, 2, 0].find((status) => many.some(([, , each]) => each === status)),
+    );
     assert.equal(sameCode(["--baseline", main], { cwd: dir }).status, 3);
     assert.equal(sameCode(["--baseline", main, `${main}:src`], { cwd: dir }).status, 3);
   } finally {

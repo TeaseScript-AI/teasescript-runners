@@ -123,7 +123,9 @@ if (command === "submit") {
     process.exitCode = 1;
   }
   console.log(JSON.stringify(listed));
-} else if (command === "status") console.log(JSON.stringify([stateOf(rest[0])]));
+} else if (command === "status")
+  // (one that names no job first, as cleanup asks an adopt campaign's, fails: that queue cannot be read)
+  console.log(JSON.stringify(rest.slice(0, Math.max(1, rest.indexOf("--json"))).map(stateOf)));
 else if (command === "stop") write(rest[0], { ...stateOf(rest[0]), state: "cancelled" });
 `,
 );
@@ -1408,7 +1410,7 @@ for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
         waiting.stdout,
       ) ?? [];
     assert.ok(first, waiting.stdout);
-    assert.equal(waiting.status, 2);
+    assert.equal(waiting.status, 3);
     assert.match(
       waiting.stderr,
       new RegExp(
@@ -1423,7 +1425,7 @@ for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
         "u",
       ).exec(failed.stdout) ?? [];
     assert.ok(second, failed.stdout);
-    assert.equal(failed.status, 2);
+    assert.equal(failed.status, 3);
     const judged = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "pictured") });
     assert.match(
       judged.stdout,
@@ -1877,7 +1879,7 @@ test("check says when a head has no run of its pull request, or only a draft's, 
   assert.match(result.stdout, /^adoption: not judged: LIST does not build \(above\)$/mu);
 });
 
-test("check runs each landing commit's quick checks as a queue job on main's tip, a later change's naming only its own files, fails a squash that fails a check its branch passed, runs a failed one again, and says why the checks cannot start", async () => {
+test("check runs each landing commit's quick checks as a queue job on main's tip, a later change's naming only its own files, fails a squash that fails a check its branch passed, and says why the checks cannot start; the next check runs those again, but takes findings as they stand", async () => {
   // a stand-in doc-link check: each path links.txt names is in the tree
   const docLinks =
     'import { existsSync, readFileSync } from "node:fs";\nconst gone = existsSync("links.txt") ? ' +
@@ -1909,6 +1911,17 @@ test("check runs each landing commit's quick checks as a queue job on main's tip
   git(repo.work, "rm", "-q", "gone.txt");
   git(repo.work, "commit", "-q", "-m", "Remove gone.txt");
   git(repo.work, "push", "-q", "origin", "main");
+  // (without an install the checks cannot run, which is no answer)
+  const install = realpathSync(join(repo.checkout, "node_modules"));
+  rmSync(join(repo.checkout, "node_modules"));
+  const unable = await check();
+  assert.equal(unable.status, 2, unable.stderr);
+  assert.match(
+    blockOf(unable.stdout, "#102"),
+    /^ {2}quick checks: could not run \(queue job fake0002\): check-changed: node_modules is not pnpm's install of pnpm-lock\.yaml: there is no node_modules folder/mu,
+  );
+  symlinkSync(install, join(repo.checkout, "node_modules"));
+  rmSync(`${placesOf(repo).SX_JOB}.queue`);
   const failed = await check();
   assert.equal(failed.status, 2, failed.stderr);
   const main = git(repo.bare, "rev-parse", "main");
@@ -1933,24 +1946,30 @@ test("check runs each landing commit's quick checks as a queue job on main's tip
   );
   assert.deepEqual(
     calls.filter(([command]) => command === "wait"),
-    [["wait", "fake0001", "fake0002", "--max", "15m"]],
+    [["wait", "fake0003", "fake0004", "--max", "15m"]],
   );
   assert.ok(blockOf(failed.stdout, "#101").includes("  quick checks: clean\n"), failed.stdout);
+  const findings =
+    ": doc links\n    FAIL doc links\n      links.txt: no gone.txt\n  since reviewed: no reviewed head given\n";
   assert.ok(
     blockOf(failed.stdout, "#102").includes(
-      "  quick checks: failed (queue job fake0002): doc links\n    FAIL doc links\n      links.txt: no gone.txt\n" +
-        "  since reviewed: no reviewed head given\n",
+      `  quick checks: failed (queue job fake0004)${findings}`,
     ),
     failed.stdout,
   );
-  rmSync(join(repo.checkout, "node_modules"));
-  const unable = await check();
-  assert.equal(unable.status, 2, unable.stderr);
-  // #101's passed job stands for its rebuilt commit of the same content; #102's failed one is submitted anew
-  assert.ok(blockOf(unable.stdout, "#101").includes("  quick checks: clean\n"), unable.stdout);
-  assert.match(
-    blockOf(unable.stdout, "#102"),
-    /^ {2}quick checks: could not run \(queue job fake0003\): check-changed: node_modules is not pnpm's install of pnpm-lock\.yaml: there is no node_modules folder/mu,
+  // each job answers for its rebuilt commit of the same content
+  const again = await check();
+  assert.equal(again.status, 2, again.stderr);
+  assert.ok(blockOf(again.stdout, "#101").includes("  quick checks: clean\n"), again.stdout);
+  assert.ok(
+    blockOf(again.stdout, "#102").includes(
+      `  quick checks: failed (queue job fake0004, an earlier check's: sx-job again fake0004 runs it afresh)${findings}`,
+    ),
+    again.stdout,
+  );
+  assert.equal(
+    readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8").match(/^\["submit"/gmu).length,
+    2,
   );
   assert.deepEqual(
     [git(repo.checkout, "worktree", "list").split("\n").length, leftovers(), writes(forge)],
@@ -1958,7 +1977,7 @@ test("check runs each landing commit's quick checks as a queue job on main's tip
   );
 });
 
-test("check runs a stack's quick checks at its top over the whole stack, a lower change's on its files that differ from main, and shows a lower change's findings without counting them", async () => {
+test("check runs a stack's quick checks at its top over the whole stack, which it asks for first and alone waits for, a lower change's on its files that differ from main, and shows a lower change's findings without counting them", async () => {
   const repo = setup({ stacked: "restoring" });
   // a stand-in check-changed that records each base it is given and fails a commit whose a.txt says "said"
   const standIn = join(repo.root, "quick-said.mjs");
@@ -1978,7 +1997,7 @@ test("check runs a stack's quick checks at its top over the whole stack, a lower
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
   assert.ok(
     blockOf(result.stdout, "#101").includes(
-      "  quick checks: failed (queue job fake0001): em dashes\n    FAIL em dashes\n      a.txt:1: said\n" +
+      "  quick checks: failed (queue job fake0002): em dashes\n    FAIL em dashes\n      a.txt:1: said\n" +
         "    not counted: #100 above it is checked over its stack\n",
     ),
     result.stdout,
@@ -1987,21 +2006,127 @@ test("check runs a stack's quick checks at its top over the whole stack, a lower
     blockOf(result.stdout, "#100").includes("  quick checks over its stack from #101: clean\n"),
     result.stdout,
   );
-  const [, middle, top] = readFileSync(calls, "utf8").trim().split("\n");
+  assert.ok(
+    result.stdout.includes(
+      "\nnot counted, as the top of its stack is checked over it: the quick checks of #101 (em dashes)\n",
+    ),
+    result.stdout,
+  );
+  assert.match(result.stderr, /for its queue jobs: fake0001 \(quick-100\)$/mu);
+  const [top, , middle] = readFileSync(calls, "utf8").trim().split("\n");
   // #102 restores a.txt to main's, which check-changed would refuse to be named
   assert.equal(middle.split(" ").slice(1).join(" "), "./b.txt");
   assert.equal(git(repo.checkout, "rev-parse", top), git(repo.bare, "rev-parse", "main"));
+  // (a lower change's that has not ended fails nothing; the top's holds the landing back)
+  const slow = setup({ stacked: "restoring" });
+  const never = await integration(slow, fakeForge(slow.forge), ["check", "LIST"], {
+    QUEUE_NEVER: "1",
+  });
+  assert.equal(never.status, 3, never.stdout);
+  await integration(slow, fakeForge(slow.forge), ["check", "LIST"], { QUEUE_ENDS: "1" });
+  const passed = await integration(slow, fakeForge(slow.forge), ["check", "LIST"]);
+  assert.equal(passed.status, 0, passed.stdout);
+  assert.match(
+    passed.stdout,
+    /^not counted, .+: the quick checks of #101 \(not ended\); #102 \(not ended\)$/mu,
+  );
 });
 
-test("check leaves a quick-checks job the queue has not ended in time queued, and fails the item as could not run, naming it and the wait's own reason; the next check waits on it; a failed wait or a lost job is not the deadline", async () => {
+test("after main or a change below moved, check takes the pass of a change that is the same and has one job judge all that lands, but runs a change of type-core tests, one main touched and a failed one again", async () => {
+  const lines = Array.from({ length: 20 }, (_, line) => `${line}\n`);
+  const start = { "d.txt": lines.join("") };
+  const repo = setup({ start, extra: { "d.txt": ["said\n", ...lines.slice(1)].join("") } });
+  // a stand-in check-changed: fails what \`fails\` says of the tree and of whether files are named
+  const standIn = join(repo.root, "quick.mjs");
+  const fails = (condition) =>
+    writeFileSync(
+      standIn,
+      'import { existsSync } from "node:fs";\nconst named = process.argv.length > 5;\n' +
+        `if (${condition}) {\n  console.log("FAIL imports\\n  m.mjs: gone");\n  process.exitCode = 1;\n}\n`,
+    );
+  const check = async () => {
+    const calls = `${placesOf(repo).SX_JOB}.queue`;
+    rmSync(calls, { force: true });
+    const result = await integration(repo, fakeForge(repo.forge), ["check", "LIST"], {
+      QUICK_TOOL: standIn,
+    });
+    const submits = readFileSync(calls, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter(([command]) => command === "submit");
+    return { ...result, ran: submits.map((words) => words[words.indexOf("--name") + 1]) };
+  };
+  const move = (file, text) => {
+    mkdirSync(join(repo.work, file, ".."), { recursive: true });
+    writeFileSync(join(repo.work, file), text);
+    git(repo.work, "add", ".");
+    git(repo.work, "commit", "-q", "-m", `Move main in ${file}`);
+    git(repo.work, "push", "-q", "origin", "main");
+  };
+  fails("named");
+  assert.deepEqual((await check()).ran, ["quick-101", "quick-102"]);
+  const before = git(repo.bare, "rev-parse", "main").slice(0, 10);
+  fails("false");
+  move("e.txt", "e\n");
+  const moved = await check();
+  assert.deepEqual([moved.status, moved.ran], [0, ["quick-102", "quick-list"]], moved.stdout);
+  assert.ok(
+    blockOf(moved.stdout, "#101").includes(
+      `  quick checks: clean on main ${before}, its change the same since\n`,
+    ),
+    moved.stdout,
+  );
+  const whole = "quick checks of the whole list: ";
+  assert.ok(moved.stdout.includes(`\n${whole}clean\n`), moved.stdout);
+  // (what main brought fails only over all that lands)
+  fails('existsSync("m.mjs") && !named');
+  move("m.mjs", "m\n");
+  const broken = await check();
+  assert.deepEqual([broken.status, broken.ran], [2, ["quick-list"]], broken.stdout);
+  assert.match(
+    broken.stdout,
+    /^quick checks of the whole list: failed \(queue job \w+\): imports$/mu,
+  );
+  // (main changes another line of a file that #102 changes)
+  fails("false");
+  move("d.txt", [...lines.slice(0, -1), "main\n"].join(""));
+  assert.deepEqual((await check()).ran, ["quick-102", "quick-list"]);
+  // (a job that ended without a finding, as in a crash, is no answer)
+  move("f.txt", "f\n");
+  writeFileSync(standIn, "process.exit(1);\n");
+  assert.deepEqual((await check()).ran, ["quick-list"]);
+  assert.deepEqual((await check()).ran, ["quick-list"]);
+  // (another head of #101 below it, on the same main)
+  const other = setup();
+  await integration(other, fakeForge(other.forge), ["check", "LIST"]);
+  git(other.work, "switch", "-q", "fix/a");
+  git(other.work, "rm", "-q", "a.txt");
+  git(other.work, "commit", "-q", "-m", "Remove a.txt");
+  other.list.changes[0].head = git(other.work, "rev-parse", "HEAD");
+  git(other.work, "push", "-q", "origin", "fix/a:refs/pull/101/head");
+  await integration(other, fakeForge(other.forge), ["check", "LIST"]);
+  const asked = readFileSync(`${placesOf(other).SX_JOB}.queue`, "utf8").match(/quick-\w+/gu);
+  assert.deepEqual(asked, ["quick-101", "quick-102", "quick-101", "quick-list"]);
+  // (a change of a type-core test, which the job over all may leave out)
+  const typed = setup({ extra: { "tests/type-core/x.test.ts": "\n" } });
+  const forge = fakeForge(typed.forge);
+  await integration(typed, forge, ["check", "LIST"]);
+  typed.advanceMain();
+  await integration(typed, forge, ["check", "LIST"]);
+  const names = readFileSync(`${placesOf(typed).SX_JOB}.queue`, "utf8").match(/quick-\w+/gu);
+  assert.deepEqual(names, ["quick-101", "quick-102", "quick-102", "quick-list"]);
+});
+
+test("check leaves a quick-checks job the queue has not ended in time queued, and ends 3, naming it and the wait's own reason; the next check waits on it; a failed wait is not the deadline, and a lost job fails the item", async () => {
   const repo = setup();
   repo.list.changes = [repo.list.changes[0]];
-  const quick = async (env, options = []) => {
+  const quick = async (env, options = [], status = 3) => {
     const result = await integration(repo, fakeForge(repo.forge), ["check", "LIST", ...options], {
       QUEUE_NEVER: "1",
       ...env,
     });
-    assert.equal(result.status, 2, `${result.stdout}${result.stderr}`);
+    assert.equal(result.status, status, `${result.stdout}${result.stderr}`);
     assert.match(
       result.stderr,
       /^check waits at most \d+ min for its queue jobs: fake\d{4} \(quick-101\)$/mu,
@@ -2044,7 +2169,7 @@ test("check leaves a quick-checks job the queue has not ended in time queued, an
   const calls = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8");
   assert.deepEqual([calls.match(/^\["submit"/gmu).length, calls.includes('["stop"')], [1, false]);
   assert.equal(
-    await quick({ QUEUE_LOST: "1" }),
+    await quick({ QUEUE_LOST: "1" }, [], 2),
     "  quick checks: could not run: queue job fake0002's status could not be read: []",
   );
 });

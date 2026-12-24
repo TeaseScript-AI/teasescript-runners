@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,7 @@ import {
   logDeleted,
   QUICK_MINUTES,
   queueCounters,
-  queueQuickChecks,
+  startQuickChecks,
   some,
   sxFill,
   worktreesOf,
@@ -105,6 +105,8 @@ const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.
 // A failed fetch is tried this often, this long apart: right after a merge the forge can refuse a fetch it takes later.
 const FETCH_TRIES = 3;
 const FETCH_PAUSE_MS = 3000;
+// (no maintenance: Git starts it after a fetch and waits for it, which took a minute and more in a clone of many refs)
+const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance"];
 // The numbers a change moves for its own new contract, each stored or exchanged format's by its name: two changes that
 // move one to the same value merge cleanly, as both write the same line, and `main` would keep one number for two
 // contracts (#6019, #8139).
@@ -162,16 +164,20 @@ check     before the approval, writing nothing; a change may list no "approval" 
           and land records its pictures for the owner to see), check-changed --quick's checks against
           the commit below it, as queue jobs (SX_JOB, default sx-job; owner landing-check, campaign landing-<branch>)
           submitted together and waited for once, named on standard error, with the pictures' job below, up to M
-          minutes (--wait, by default ${QUICK_MINUTES}, at most ${BUDGET_MINUTES}; an earlier check's job of the same
-          name, main tip, command and commit tree that passed or has not ended stands in for a new one, and the
-          change's other jobs not ended get a stop request): each checks out main's tip with
+          minutes from its start (--wait, by default ${QUICK_MINUTES}, at most ${BUDGET_MINUTES}): the ones that count,
+          submitted first; a lower change of a stack runs its own beside them, told and not waited for. An earlier
+          check's job stands in for a new one, passed, failed with findings (sx-job again ID runs it afresh) or not
+          ended, on the same main tip, command and commit tree; where main or the changes below moved also one whose
+          change is the same, file by file, where it passed or does not count: a job over the whole list on main's tip
+          (quick-list) then judges the rest, and a change of type-core tests runs its own again, as that job may leave
+          them out. The change's other jobs not ended get a stop request. Each checks out main's tip with
           that commit as its patch (--checkout, --patch-from-commit), unbuilt (--no-build: the quick checks read no
           dist/), and runs them --base main's tip, a later
           change's own files that differ from main named, so that a check over the whole range from main (diff
           --check, comment limits, imports, ...) can list an earlier change's finding under a later change too; with
           each failed one's output, or one line saying why they could not
-          run, naming the job (one not ended in time stays queued, and the line passes on the wait's NOT ENDED
-          reason: its bound, its 55-minute cap or the command's spent waits), a failure too (a stack's top runs
+          run, naming the job, a failure too (one not ended in time stays queued, and the line passes on the wait's
+          NOT ENDED reason: its bound, its 55-minute cap or the command's spent waits; a stack's top runs
           them over the whole stack, which lands as one, and a lower change's findings do not count, as its approval
           names what fails on its own head: docs/DEVELOPMENT-WORKFLOW.md#merge, point 3; a commit whose difference from
           main changes a package.json, pnpm-lock.yaml or pnpm-workspace.yaml leaves them to CI, as the worker has
@@ -200,7 +206,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           campaign's jobs (SX_JOB, default sx-job,
           status --campaign) hold the head store sx-fill adopt takes, how many that write one have not ended, or "no
           head store" where none does or will. Exit 2
-          when a reason refuses or an item fails
+          when a reason refuses or an item fails; 3 when only queue jobs that count have not ended: check again goes
+          on from what has
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds), push the branch, open the pull request
@@ -326,6 +333,20 @@ function gitIn(cwd, env) {
   return { git, spawn };
 }
 
+/** How many forge reads, or processes beside each other, a step asks for at once: the host is shared. */
+const AT_ONCE = 4;
+
+/** What `give` gives for each of `items`, in their order, `most` at a time. */
+async function atOnce(items, give, most = AT_ONCE) {
+  const results = [];
+  const waiting = items.entries();
+  const work = async () => {
+    for (const [at, item] of waiting) results[at] = await give(item, at);
+  };
+  await Promise.all(Array.from({ length: most }, work));
+  return results;
+}
+
 /**
  * The list file's changes, or the reasons it is no list. `check` takes a change without its approval yet, and a list
  * without its order while a change has none; `land` needs the order.
@@ -416,7 +437,7 @@ function fetchRef(ctx, ref) {
 /** Fetches `ref`: true, or false when the forge has no such ref (`ls-remote --exit-code`'s 2), which is not retried. */
 function fetched(ctx, ref) {
   for (let tries = 1; ; tries++) {
-    const run = ctx.spawn(["fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, ref]);
+    const run = ctx.spawn([...FETCH, ctx.remote, ref]);
     if (run.status === 0) return true;
     if (ctx.spawn(["ls-remote", "--exit-code", ctx.remote, ref]).status === 2) return false;
     if (tries === FETCH_TRIES) {
@@ -434,6 +455,19 @@ function fetched(ctx, ref) {
     }
     ctx.pause(FETCH_PAUSE_MS);
   }
+}
+
+/**
+ * Fetches the head of each of `changes` that is not here. One that is here needs none: a fetch takes Git seconds in a
+ * clone of many refs, also when it brings nothing.
+ */
+function fetchHeads(ctx, changes) {
+  const refs = changes
+    .filter(({ head }) => !present(ctx, head))
+    .map(({ pull }) => `refs/pull/${pull}/head`);
+  // (together, unless one of them fails or is not there)
+  if (refs.length > 1 && ctx.spawn([...FETCH, ctx.remote, ...refs]).status === 0) return;
+  for (const ref of refs) fetchRef(ctx, ref);
 }
 
 function fetchMain(ctx) {
@@ -468,15 +502,16 @@ async function readChange(ctx, change) {
   return undefined;
 }
 
-/** The NUMBERS below NUMBERED at the commit `rev`, each `{ path, name, value }`. */
-function numbersAt(ctx, rev) {
+/** The NUMBERS in the files `paths` at the commit `rev`, each `{ path, name, value }`. */
+function numbersAt(ctx, rev, paths) {
+  if (paths.length === 0) return [];
   // (what a person's Git settings can add to a line, off)
   const plain = ["--no-line-number", "--no-column", "--no-color"];
-  const args = ["grep", "-zE", ...plain, NUMBERS, rev, "--", ...NUMBERED];
+  const args = ["--literal-pathspecs", "grep", "-zE", ...plain, NUMBERS, rev, "--", ...paths];
   const found = ctx.spawn(args);
   // (1: none)
   if (found.status !== 0 && found.status !== 1)
-    throw new GitError(`git ${args.join(" ")}: ${(found.stderr ?? "").trim()}`);
+    throw new GitError(`git ${args.slice(1, 8).join(" ")}: ${(found.stderr ?? "").trim()}`);
   const line = /^[^:]+:([^\0]+)\0(?:export )?const (\w+) = (\d+);$/gmu;
   return [...found.stdout.matchAll(line)].map(([, path, name, value]) => ({
     path,
@@ -493,9 +528,20 @@ function numbersAt(ctx, rev) {
 async function inspect(ctx, changes, main) {
   const refusals = [];
   const owners = new Map();
+  const read = await atOnce(changes, async (change) => {
+    const error = await readChange(ctx, change);
+    // only check reads a change without an approval (readList), and names it
+    if (error !== undefined || change.approval === undefined) return { error };
+    const what = `${change.key}: the approval`;
+    return { approval: await commentAt(ctx, change.approval, what, change.head) };
+  });
+  fetchHeads(
+    ctx,
+    changes.filter((_, index) => read[index].error === undefined),
+  );
   for (const [index, change] of changes.entries()) {
     const { key, head } = change;
-    const error = await readChange(ctx, change);
+    const { error, approval } = read[index];
     if (error !== undefined) {
       refusals.push(`${key}: ${error}`);
       continue;
@@ -510,9 +556,7 @@ async function inspect(ctx, changes, main) {
       );
     if (data.head?.sha !== head)
       refusals.push(`${key}'s head is ${data.head?.sha}, not the listed ${head}`);
-    // only check reads a change without an approval (readList), and names it
-    if (change.approval !== undefined) {
-      const approval = await commentAt(ctx, change.approval, `${key}: the approval`, head);
+    if (approval !== undefined) {
       change.approvalUrl = approval.comment?.html_url;
       if (approval.refusal !== undefined) refusals.push(approval.refusal);
       else if (approval.on !== change.pull)
@@ -521,9 +565,8 @@ async function inspect(ctx, changes, main) {
         refusals.push(`${key}: the approval does not name the head ${head}`);
     }
     if (change.rounds === undefined) refusals.push(`${key}: its body has no "Rounds: N" line`);
-    const ref = `refs/pull/${change.pull}/head`;
-    fetchRef(ctx, ref);
-    if (ctx.spawn(["cat-file", "-e", `${head}^{commit}`]).status !== 0) {
+    if (!present(ctx, head)) {
+      const ref = `refs/pull/${change.pull}/head`;
       refusals.push(`${key}: no commit ${head} here or at ${ref} on the forge`);
       continue;
     }
@@ -533,12 +576,6 @@ async function inspect(ctx, changes, main) {
     }
     change.author = ctx.git(["log", "-1", "--format=%an%x00%ae", head]).split("\0");
     const base = ctx.git(["merge-base", main, head]);
-    const below = new Map();
-    const stackedOn = (earlier) => {
-      if (!below.has(earlier))
-        below.set(earlier, ctx.spawn(["merge-base", "--is-ancestor", earlier, head]).status === 0);
-      return below.get(earlier);
-    };
     const paths = ctx.git(["diff", "--name-only", "--no-renames", "-z", base, head]).split("\0");
     // (the change's own files, as `build` squashes it: from its stack's base, else from main; a stack base it
     // refuses is build's refusal)
@@ -551,15 +588,16 @@ async function inspect(ctx, changes, main) {
     change.overLimit = stack.refusal === undefined ? roundsOverLimit(data.body, own) : null;
     // (against the change's own base, as build squashes it: a stacked change builds on the number below it)
     const ownBase = stack.base ?? base;
-    const numbered = own.some((path) => NUMBERED.some((folder) => path.startsWith(`${folder}/`)));
-    const [before, atHead, onMain] = numbered
-      ? [ownBase, head, main].map((rev) => numbersAt(ctx, rev))
-      : [[], [], []];
+    const numbered = own.filter((path) => NUMBERED.some((folder) => path.startsWith(`${folder}/`)));
+    const atHead = numbersAt(ctx, head, numbered);
+    // (few changes hold such a number)
+    const holding = [...new Set(atHead.map(({ path }) => path))];
+    const [before, onMain] = [ownBase, main].map((rev) => numbersAt(ctx, rev, holding));
     for (const { path, name, value: to } of atHead) {
       const [from, now] = [before, onMain].map(
         (numbers) => numbers.find((each) => each.path === path && each.name === name)?.value,
       );
-      if (to === from || !own.includes(path)) continue;
+      if (to === from) continue;
       // a number only rises: past main's value, and past the one it builds on
       if ((now !== undefined && now >= to) || (from !== undefined && to < from))
         refusals.push(
@@ -573,7 +611,7 @@ async function inspect(ctx, changes, main) {
       if (path === "") continue;
       const other = owners.get(path);
       // A change stacked on another of the list was built and checked on top of it, so it may touch its files.
-      if (other !== undefined && !stackedOn(other.head))
+      if (other !== undefined && !isAncestor(ctx, other.head, head))
         refusals.push(`${other.key} and ${key} both touch ${path}`);
       else owners.set(path, { key, head });
     }
@@ -705,7 +743,12 @@ const oneLineOf = (text) => {
  * pictures, `coming` is the refusal that says only that, `parted` that of the pictures there that differ.
  */
 async function screensOf(ctx, list, changes, commits, main, submit) {
-  const git = (args, input) => ctx.git(args, {}, input);
+  // (each commit's approved set is some seventy files, nearly all the same as the one's before it: each read once)
+  const git = (args, input) => {
+    if (args[0] !== "cat-file" || args[1] !== "blob") return ctx.git(args, {}, input);
+    if (!ctx.blobs.has(args[2])) ctx.blobs.set(args[2], ctx.git(args));
+    return ctx.blobs.get(args[2]);
+  };
   const tip = commits.at(-1);
   const refusals = [];
   const lines = [];
@@ -951,10 +994,7 @@ function headBelow(ctx, changes, index) {
   return changes
     .slice(0, index)
     .map((change) => change.head)
-    .findLast(
-      (earlier) =>
-        ctx.spawn(["merge-base", "--is-ancestor", earlier, changes[index].head]).status === 0,
-    );
+    .findLast((earlier) => isAncestor(ctx, earlier, changes[index].head));
 }
 
 /** The tree `git merge-tree` makes of `ours` and `theirs` (from `base`, if given), and the paths that conflict, if any. */
@@ -1600,8 +1640,12 @@ const median = (values) => {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 const present = (ctx, sha) => ctx.spawn(["cat-file", "-e", `${sha}^{commit}`]).status === 0;
-const isAncestor = (ctx, ancestor, sha) =>
-  ctx.spawn(["merge-base", "--is-ancestor", ancestor, sha]).status === 0;
+/** Whether the commit `sha` holds `ancestor`, both full SHAs: a list asks it of each pair of heads, so Git once a head. */
+const isAncestor = (ctx, ancestor, sha) => {
+  if (!ctx.histories.has(sha))
+    ctx.histories.set(sha, new Set(ctx.git(["rev-list", sha, "--"]).split("\n")));
+  return ctx.histories.get(sha).has(ancestor);
+};
 
 /**
  * What differs between `change`'s commit `sha` and its "reviewed" head squashed onto the same parent: from `below`, the
@@ -1716,9 +1760,13 @@ async function ciOf(get, change, main) {
   return { line: `${own}, ${by}${rise > CI_RISE ? `: a clear rise, over ${CI_RISE * 100}%` : ""}` };
 }
 
+/** The line of `check` with the lower changes of a stack whose own quick checks its top answers for. */
+export const TOLD = "not counted, as the top of its stack is checked over it: the quick checks of ";
+
 /** Prints what assemble would refuse and each change's mechanical merge checklist items; returns the exit status. */
 async function check(ctx, list, changes) {
   const out = (line) => ctx.out.write(`${line}\n`);
+  const since = Date.now();
   const main = fetchMain(ctx);
   const refusals = await inspect(ctx, changes, main);
   const order = await readOrder(ctx, list, changes);
@@ -1738,35 +1786,70 @@ async function check(ctx, list, changes) {
     ...new Set(changes.map((change) => change.replayed).filter((sha) => sha !== undefined)),
   ];
   let failed = refusals.length > 0;
-  const files = new Set();
+  // (what fails only as a queue job has not ended: a rerun goes on from there)
+  let waits = false;
   const shas = built.commits.map(({ sha }) => sha);
   const pictured = () => screensOf(ctx, list, changes, shas, main, true);
   let screens = built.tip === undefined ? undefined : await pictured();
   const beside = screens?.job === undefined ? [] : [{ job: screens.job, name: "pictures" }];
-  const quick = quickRuns(ctx, changes, built.commits, main, list.branch, beside);
+  // (its own work and the submits so far come off the wait)
+  const left = () => Math.max(1, ctx.waitMinutes - Math.floor((Date.now() - since) / 60_000));
+  const checks = quickRuns(ctx, changes, built.commits, main, list.branch, beside, left);
+  const items = built.commits.map(({ change, sha }) => {
+    // (an input the change adds is listed at its head only; one it deletes, at main only)
+    const atHead = baselineInputs(ctx, change.head);
+    const inputs =
+      onMain === null && atHead === null ? null : new Set([...(onMain ?? []), ...(atHead ?? [])]);
+    return commitItems(ctx, `${sha}^`, sha, inputs);
+  });
+  const files = [...new Set(items.flatMap((each) => each.files))];
+  const folders = [...new Set(changes.flatMap((change) => change.evidence ?? []))];
+  const manifests = new Map();
+  // while the queue's jobs run: the forge's run of each listed head, whatever git or the trial merge make of it, the
+  // other pull requests, and the keys and the evidence (two at a time: the queue's wait and a submit run beside them)
+  const [ci, others] = await Promise.all([
+    atOnce(changes, (change) => ciOf(get, change, mainCi)),
+    othersTouching(ctx, changes, files),
+    // (where a replay stands for the top commit, it does for each below: then only the changes that name it are left)
+    atOnce(
+      [main, ...replays.filter((sha) => present(ctx, sha)), ...folders],
+      async (from) => {
+        if (folders.includes(from)) {
+          manifests.set(from, await manifest(from));
+          return;
+        }
+        const own = shas.filter((_, at) => at === shas.length - 1 || changes[at].replayed === from);
+        if (from !== main) await compare.ahead(from, own);
+        if (from === main || (own.length > 0 && compare(from, own.at(-1)).status !== 0))
+          await compare.ahead(from, shas);
+      },
+      AT_ONCE - 2,
+    ),
+    checks.ended,
+  ]);
+  // (after the wait, in which an owner's hold can come)
+  const later = await atOnce(changes, (change) =>
+    order.comment === undefined ? undefined : sinceOrder(ctx, change, order.comment),
+  );
+  const { runs: quick, whole } = checks.results();
   // (the wait for the quick checks was for the pictures' job too)
   if (beside.length > 0) screens = await pictured();
+  const told = [];
   for (const [index, change] of changes.entries()) {
     const title = change.title === undefined ? "" : ` "${change.title}"`;
-    // the forge's run of the listed head, whatever git or the trial merge make of it; what came since the order; its
-    // evidence folder
-    const headLines = async () => {
-      const ci = await ciOf(get, change, mainCi);
-      failed ||= ci.failed === true;
-      out(`  CI: ${ci.line}`);
-      if (order.comment !== undefined) {
-        const since = await sinceOrder(ctx, change, order.comment);
-        failed ||= since.failed;
-        for (const line of since.lines) out(`  ${line}`);
-      }
+    // what the forge has of the listed head, and its evidence folder
+    const headLines = () => {
+      failed ||= ci[index].failed === true || later[index]?.failed === true;
+      out(`  CI: ${ci[index].line}`);
+      for (const line of later[index]?.lines ?? []) out(`  ${line}`);
       if (change.evidence === undefined) return;
-      const evidence = manifest(change.evidence);
+      const evidence = manifests.get(change.evidence);
       failed ||= evidence.failed;
       out(`  evidence: ${evidence.line}`);
     };
     if (!present(ctx, change.head)) {
       out(`${change.key}${title}: head ${change.head} is not here`);
-      await headLines();
+      headLines();
       continue;
     }
     const base = ctx.git(["merge-base", main, change.head]);
@@ -1775,7 +1858,7 @@ async function check(ctx, list, changes) {
       `${change.key}${title}: head ${short(change.head)} into ${change.pullData?.base?.ref ?? "?"}, from main ` +
         `${short(base)} (${behind === 0 ? "main's tip" : `${count(behind, "commit")} behind main's tip`})`,
     );
-    await headLines();
+    headLines();
     const commit = built.commits[index];
     if (commit === undefined) {
       out(
@@ -1790,14 +1873,8 @@ async function check(ctx, list, changes) {
       `  merges: as ${short(commit.sha)} on ${index === 0 ? "main's tip" : "the change before"}` +
         (below === undefined ? "" : `, stacked on ${short(below)}`),
     );
-    // (an input the change adds is listed at its head only; one it deletes, at main only)
-    const atHead = baselineInputs(ctx, change.head);
-    const inputs =
-      onMain === null && atHead === null ? null : new Set([...(onMain ?? []), ...(atHead ?? [])]);
-    const items = commitItems(ctx, `${commit.sha}^`, commit.sha, inputs);
-    failed ||= items.failed;
-    for (const file of items.files) files.add(file);
-    for (const line of items.lines) out(`  ${line}`);
+    failed ||= items[index].failed;
+    for (const line of items[index].lines) out(`  ${line}`);
     // (its own replay first, whose comparison the replay's item below reuses; a commit above it holds its change)
     const key = keyKept(
       compare,
@@ -1806,6 +1883,7 @@ async function check(ctx, list, changes) {
       replays
         .filter((sha) => present(ctx, sha))
         .sort((x, y) => (y === change.replayed) - (x === change.replayed)),
+      change.replayed !== undefined,
     );
     failed ||= key.failed;
     for (const line of key.lines) out(`  ${line}`);
@@ -1817,8 +1895,12 @@ async function check(ctx, list, changes) {
     if (screens !== undefined) out(`  ${screens.lines[index]}`);
     const { top, label, result } = quick[index];
     const lines = quickLines(result, label);
-    if (lines.failed && top !== index && !lines.unable)
+    if (lines.failed && top !== index) {
       lines.lines.push(`  not counted: ${changes[top].key} above it is checked over its stack`);
+      told.push(
+        `${change.key} (${lines.names?.join(", ") ?? (lines.waits ? "not ended" : "could not run")})`,
+      );
+    } else if (lines.waits) waits = true;
     else failed ||= lines.failed;
     for (const line of lines.lines) out(`  ${line}`);
     const lower = changes.find((earlier) => earlier.head === below);
@@ -1833,10 +1915,20 @@ async function check(ctx, list, changes) {
   }
   if (screens === undefined) out("screens of what lands: not judged: LIST does not build (above)");
   else {
-    failed ||= screens.refusals.length > 0;
+    // (pictures that are only not there yet come with their job; where one differs already, no wait helps)
+    const coming = ({ coming, parted }, why) => why === coming && parted === undefined;
+    failed ||= screens.refusals.some((why) => !coming(screens, why));
+    waits ||= screens.refusals.some((why) => coming(screens, why));
     out(screens.landing);
     for (const refusal of screens.refusals) out(`  refused: ${refusal}`);
   }
+  if (whole !== undefined) {
+    const lines = quickLines(whole, "quick checks of the whole list");
+    if (lines.waits) waits = true;
+    else failed ||= lines.failed;
+    for (const line of lines.lines) out(line);
+  }
+  if (told.length > 0) out(`${TOLD}${told.join("; ")}`);
   out(`order: ${list.order ?? "none listed yet"}`);
   if (!Array.isArray(mainCi)) {
     failed = true;
@@ -1849,7 +1941,6 @@ async function check(ctx, list, changes) {
             ` (${minutes(Math.min(...mainCi))} to ${minutes(Math.max(...mainCi))}); a run over ${CI_RISE * 100}%` +
             " above it is marked",
     );
-  const others = await othersTouching(ctx, changes, [...files]);
   if (others.error !== undefined) {
     failed = true;
     out(`other open pull requests on these files: not read: ${others.error}`);
@@ -1903,20 +1994,26 @@ async function check(ctx, list, changes) {
         ? ""
         : `; the evidence manifest of ${unlisted.join(", ")} where its route has evidence beyond CI`),
   );
-  return { status: failed ? 2 : 0 };
+  return { status: failed ? 2 : waits ? 3 : 0 };
 }
 
 /**
  * Whether `folder`'s SHA256SUMS verifies there, every file it lists present and equal: `{ line, failed }`. One that
  * lists LOG is told to leave it out (#7523).
  */
-function manifest(folder) {
+async function manifest(folder) {
   if (!existsSync(folder)) return { line: `${folder}: no such folder`, failed: true };
-  const run = spawnSync("sha256sum", ["--strict", "-c", "SHA256SUMS"], {
-    cwd: folder,
-    encoding: "utf8",
-  });
-  if (run.error !== undefined)
+  const run = await new Promise((done) =>
+    execFile(
+      "sha256sum",
+      ["--strict", "-c", "SHA256SUMS"],
+      { cwd: folder, encoding: "utf8", maxBuffer: Infinity },
+      (error, stdout, stderr) =>
+        done({ error, status: error === null ? 0 : error.code, stdout, stderr }),
+    ),
+  );
+  // (an exit status is a number; any other code says that it did not run, or not to its end)
+  if (typeof run.status !== "number")
     return { line: `${folder}: not verified: ${run.error.message}`, failed: true };
   const lines = run.stdout.split("\n").filter(Boolean);
   const verified = lines.filter((line) => line.endsWith(": OK")).length;
@@ -1935,20 +2032,21 @@ function manifest(folder) {
   };
 }
 
+/** The counts that end what `same-code.mjs --baseline` says of one landed commit: how many differ, and are not compared. */
+const COMPARED = /^\d+ changed files .*, (\d+) differ, (\d+) not compared$/u;
+
 /**
  * `same-code.mjs --baseline` (SAME_CODE) as `compare(a, b)`: `{ status, lines }`, its exit status and output lines,
- * or `{ error }` where it could not compare. Each pair runs once.
+ * or `{ error }` where it could not compare. Each pair runs once in a step; `compare.ahead(a, all)` compares `a` with all of a
+ * list beside other work, in one process, since each comparison alone parses every file of the pile below it again.
  */
 function baselineComparison(ctx) {
-  const ran = new Map();
-  return (a, b) => {
+  const ran = ctx.compared;
+  const options = { cwd: ctx.cwd, env: { ...ctx.env, ...AS_STORED }, encoding: "utf8" };
+  const compare = (a, b) => {
     const pair = `${a} ${b}`;
     if (!ran.has(pair)) {
-      const result = spawnSync(process.execPath, [SAME_CODE, "--baseline", a, b], {
-        cwd: ctx.cwd,
-        env: { ...ctx.env, ...AS_STORED },
-        encoding: "utf8",
-      });
+      const result = spawnSync(process.execPath, [SAME_CODE, "--baseline", a, b], options);
       ran.set(
         pair,
         result.status === 0 || result.status === 1 || result.status === 2
@@ -1964,6 +2062,31 @@ function baselineComparison(ctx) {
     }
     return ran.get(pair);
   };
+  compare.ahead = async (a, all) => {
+    const left = all.filter((b) => !ran.has(`${a} ${b}`));
+    if (left.length === 0) return;
+    const said = await new Promise((done) =>
+      execFile(
+        process.execPath,
+        [SAME_CODE, "--baseline", a, ...left],
+        { ...options, maxBuffer: 1 << 28 },
+        (_, stdout) => done(stdout),
+      ),
+    );
+    // (what one that failed did not give is compared, or its error read, when it is asked for)
+    let lines = [];
+    let at = 0;
+    for (const line of said.split("\n").filter((each) => each !== "")) {
+      lines.push(line);
+      const counts = COMPARED.exec(line);
+      if (counts === null) continue;
+      const status = counts[1] !== "0" ? 1 : counts[2] !== "0" ? 2 : 0;
+      ran.set(`${a} ${left[at]}`, { status, lines });
+      at += 1;
+      lines = [];
+    }
+  };
+  return compare;
 }
 
 /** Whether a `compare` that ran lists no file, its one line the counts: the two commits' baseline keys are one. */
@@ -2011,10 +2134,10 @@ function unadoptable(ctx, list, main, tip) {
 /**
  * `{ lines, failed }`: whether the landing commit `landing[0].sha` keeps the baseline key of `main`, by `compare` (no
  * file of the key differs). A key that moves fails unless only spacing and plain comments move it, or the landing
- * replay on one of `replays` stands for that commit or one above it in `landing`, `{ sha, key }` in order: main's tip
- * after the landing holds the change.
+ * replay on one of `replays` stands for that commit or one above it in `landing`, `{ sha, key }` in order, the top one
+ * asked first after its own: main's tip after the landing holds the change.
  */
-function keyKept(compare, main, landing, replays) {
+function keyKept(compare, main, landing, replays, owned) {
   const moved = compare(main, landing[0].sha);
   if (moved.error !== undefined)
     return { lines: [`baseline key: could not compare with main's: ${moved.error}`], failed: true };
@@ -2028,10 +2151,11 @@ function keyKept(compare, main, landing, replays) {
       failed: false,
     };
   }
-  for (const [at, { sha, key }] of landing.entries())
+  const [own, ...above] = landing;
+  for (const { sha, key } of [...(owned ? [own] : []), ...above.toReversed(), own])
     for (const replayed of replays)
       if (compare(replayed, sha).status === 0) {
-        const which = at === 0 ? "it" : `${key}'s landing commit above it`;
+        const which = sha === own.sha ? "it" : `${key}'s landing commit above it`;
         return {
           lines: [
             `baseline key: moves from main's; the landing replay on ${short(replayed)} stands for ${which}`,
@@ -2075,28 +2199,24 @@ function replayStands(ctx, compare, replayed, commit) {
 }
 
 /**
- * Each built commit's quick checks (USAGE, check) as queue jobs on main's tip: per index `{ top, label, result }`. A
- * stack's top runs them over the whole stack (docs/DEVELOPMENT-WORKFLOW.md#merge, point 3); a later change names its
- * own files that differ from main. A commit that changes an install input (main's install) or has no own file runs
- * nothing. Their wait is also the one for the jobs `beside` (queueQuickChecks).
+ * Starts each built commit's quick checks (USAGE, check): a stack's top runs them over the whole stack and is what
+ * counts; one that changes an install input or has no file of its own runs none. `{ ended, results }` as
+ * startQuickChecks: per index `{ top, label, result }`, and `whole`, the job over all that lands, where one ran.
  */
-function quickRuns(ctx, changes, commits, main, branch, beside) {
-  const upper = (at) =>
-    changes.findIndex(
-      (_, later) => later > at && headBelow(ctx, changes, later) === changes[at].head,
-    );
+function quickRuns(ctx, changes, commits, main, branch, beside, minutes) {
+  const downOf = changes.map((_, index) => {
+    const down = headBelow(ctx, changes, index);
+    return changes.findIndex((earlier) => earlier.head === down);
+  });
+  const upper = (at) => downOf.findIndex((down, later) => later > at && down === at);
   const runs = [];
   const requests = [];
+  let whole;
   for (const [index, commit] of commits.entries()) {
     let top = index;
     while (upper(top) !== -1) top = upper(top);
     let bottom = index;
-    if (top === index)
-      for (let next = bottom; next !== -1;) {
-        bottom = next;
-        const down = headBelow(ctx, changes, bottom);
-        next = changes.findIndex((earlier) => earlier.head === down);
-      }
+    if (top === index) while (downOf[bottom] !== -1) bottom = downOf[bottom];
     const label =
       bottom === index ? "quick checks" : `quick checks over its stack from ${changes[bottom].key}`;
     const base = bottom === 0 ? main : commits[bottom - 1].sha;
@@ -2107,8 +2227,9 @@ function quickRuns(ctx, changes, commits, main, branch, beside) {
         .filter((file) => file !== "");
     const patch = changed(main);
     const touched = bottom === 0 ? patch : changed(base).filter((file) => patch.includes(file));
+    const installs = patch.some((file) => INSTALL_INPUT.test(file));
     runs[index] = { top, label };
-    if (patch.some((file) => INSTALL_INPUT.test(file)))
+    if (installs)
       runs[index].result = {
         notRun: changed(base).some((file) => INSTALL_INPUT.test(file)) ? "it" : "below",
       };
@@ -2119,26 +2240,33 @@ function quickRuns(ctx, changes, commits, main, branch, beside) {
         name: `quick-${changes[index].key.replace(/^#/u, "")}`,
         commit: commit.sha,
         files: bottom === 0 ? undefined : touched,
+        span: index - bottom + 1,
+        counted: top === index,
       });
+    // (what lands, as one: none where the last job is already over all of it)
+    if (index === changes.length - 1 && bottom !== 0 && !installs)
+      whole = { name: "quick-list", commit: commit.sha, span: index + 1, counted: true };
   }
-  const results =
-    requests.length + beside.length === 0
-      ? []
-      : queueQuickChecks(
-          { ...ctx, env: { ...ctx.env, ...AS_STORED } },
-          main,
-          landingCampaign(branch),
-          requests,
-          { minutes: ctx.waitMinutes, beside },
-        );
-  for (const [at, { index }] of requests.entries()) runs[index].result = results[at];
-  return runs;
+  const started = startQuickChecks(
+    { ...ctx, env: { ...ctx.env, ...AS_STORED } },
+    main,
+    landingCampaign(branch),
+    requests,
+    { minutes, beside, whole },
+  );
+  const results = () => {
+    const given = started.results();
+    for (const [at, { index }] of requests.entries()) runs[index].result = given[at];
+    return { runs, whole: given[requests.length] };
+  };
+  return { ended: started.ended, results };
 }
 
 /**
- * `{ lines, failed, unable }` of one quick-checks run (quickRuns), the first line `label`'s: `clean`; or the failed
- * checks' names, then each one's `FAIL` line and output; or one line saying why they could not run, naming its queue
- * job. `unable`: the run, or a check of it, could not run (no `FAIL` line, or check-changed did not exit 1).
+ * `{ lines, failed, unable, waits, names }` of one quick-checks run (quickRuns), the first line `label`'s: `clean`; or
+ * the failed checks' `names`, then each one's `FAIL` line and output; or one line saying why they could not run, naming
+ * its queue job. `unable`: the run, or a check of it, could not run (no `FAIL` line, or check-changed did not exit 1);
+ * `waits`: its job has not ended.
  */
 function quickLines(result, label) {
   if (result.notRun)
@@ -2151,9 +2279,15 @@ function quickLines(result, label) {
   if (result.nothing)
     return { lines: [`${label}: none: no file of its own differs from main's tip`], failed: false };
   if (result.status === undefined)
-    return { lines: [`${label}: could not run: ${result.unable}`], failed: true, unable: true };
-  const { job, status, stdout, said } = result;
-  if (status === 0) return { lines: [`${label}: clean`], failed: false };
+    return {
+      lines: [`${label}: could not run: ${result.unable}`],
+      failed: true,
+      unable: true,
+      waits: result.waits,
+    };
+  const { job, status, stdout, said, earlier, carried } = result;
+  const on = carried ? ` on main ${short(earlier)}, its change the same since` : "";
+  if (status === 0) return { lines: [`${label}: clean${on}`], failed: false };
   // a failed check's output follows its `FAIL` line, each line indented; the tool's own lines are not
   const failures = [];
   let block;
@@ -2168,9 +2302,12 @@ function quickLines(result, label) {
       unable: true,
     };
   const names = failures.map(([first]) => first.slice("FAIL ".length));
+  const again =
+    earlier === undefined ? "" : `, an earlier check's${on}: sx-job again ${job} runs it afresh`;
   return {
+    names,
     lines: [
-      `${label}: failed (queue job ${job}): ${names.join(", ")}`,
+      `${label}: failed (queue job ${job}${again}): ${names.join(", ")}`,
       ...[...failures.flat(), ...said].map((line) => `  ${line}`),
     ],
     failed: true,
@@ -2595,7 +2732,11 @@ export async function run({
     pause,
     screens: storeOf(env),
   };
-  Object.assign(ctx, gitIn(cwd, env));
+  Object.assign(ctx, gitIn(cwd, env), {
+    histories: new Map(),
+    blobs: new Map(),
+    compared: new Map(),
+  });
   const steps = {
     check: () => check(ctx, list, changes),
     assemble: () => assemble(ctx, list, changes),

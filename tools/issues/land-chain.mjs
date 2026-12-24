@@ -31,7 +31,7 @@ import {
   turnName,
   turnScript,
 } from "./turn.mjs";
-import { askedPictures, CHECK, run as integration, openPull } from "./integration.mjs";
+import { askedPictures, CHECK, run as integration, openPull, TOLD } from "./integration.mjs";
 import { QUICK_MINUTES } from "./landing-steps.mjs";
 
 const POLL_MS = 30_000;
@@ -66,9 +66,10 @@ LIST's branch ends in, so that NAME's wait for another pull request keeps a plac
      (turn.sh leave), with check's output. check waits for the queue jobs it asks for, naming them: its quick checks',
      and, where the landing changes what a Playroom picture shows and the store has no pictures of it, the pictures'
      (#7503). It waits as long as the command's 55 minutes allow beside the ${CHECK_RESERVE} kept for CI and the turn's release
-     (M and one, where that is less) and two for the turn, and at least ${QUICK_MINUTES} (#7677). A job not ended by then stays
-     queued, and a rerun on the same main tip takes the jobs of unchanged changes that passed or have not ended instead
-     of submitting new ones.
+     (M and one, where that is less) and two for the turn, and at least ${QUICK_MINUTES} (#7677). Where nothing fails but some of
+     those jobs have not ended by then, it exits 3 with the place in the line kept: run it again in a new command, which
+     takes what has ended, also where main moved meanwhile, as check says. What a lower change of a stack fails alone,
+     which does not count, it says on one line;
      With less of the command's 55 minutes left (step 2) than ${QUICK_MINUTES}, those kept for CI
      and a minute for the turn, it exits 3 before them: run it again in a new command;
   2. turn.sh wait NAME#N, which takes the kept place over: first come first, at most the 55 minutes less those kept for
@@ -105,7 +106,7 @@ The last line says what happened, the landed main whose baseline the cleanup's a
 command that adopts it, each item the cleanup left (kept, with why), the queue job of the landing's counters with the
 command that waits for it and prints its report, and the turn's line after it. Exit status: 0
 landed; 1 red, an error, landed with steps left to do by hand, or the turn NOT released (above); 2 refused;
-3 the turn not taken, or CI or the pictures not done in time; 130 SIGINT, 143 SIGTERM, when the signal stopped it.
+3 check's jobs, CI or the pictures not done in time, or the turn not taken; 130 SIGINT, 143 SIGTERM, when the signal stopped it.
 `;
 
 const OPTIONS = {
@@ -859,15 +860,17 @@ export async function run({
     );
     return 3;
   }
-  // (a minute each for the turn and the steps between)
-  const checkMinutes = Math.max(QUICK_MINUTES, Math.floor(free - kept - 2));
   const place = placeOf(readFile, listPath, name);
   let joined = { kept: false };
   for (const step of [
     ["assemble", listPath, "--dry-run"],
-    ["check", listPath, "--wait", String(checkMinutes)],
+    ["check", listPath],
   ]) {
     if (step[0] === "check") {
+      // (a minute each for the turn and the steps between)
+      const left = Math.floor(minutesLeft(since, now()) - kept - 2);
+      const checkMinutes = Math.max(QUICK_MINUTES, left);
+      step.push("--wait", String(checkMinutes));
       try {
         joined = joinLine(env, place, checkMinutes + 5);
       } catch (error) {
@@ -883,13 +886,18 @@ export async function run({
       argv: [...step, "--remote", ctx.remote],
     });
     if (checked !== 0) {
-      if (joined.kept) leaveLine(env, place);
+      const waits = step[0] === "check" && checked === 3;
+      if (joined.kept && !waits) leaveLine(env, place);
       out.write(said);
       ctx.last(
-        `${checked === 2 ? "refused" : "failed"} (above) before taking the turn; turn: ${turnNow(ctx)}`,
+        waits
+          ? `check's queue jobs have not all ended (above), and nothing else fails: ${NEW_COMMAND}, with the same ` +
+              `LIST, which goes on from what has ended; turn: ${turnNow(ctx)}`
+          : `${checked === 2 ? "refused" : "failed"} (above) before taking the turn; turn: ${turnNow(ctx)}`,
       );
       return checked;
     }
+    for (const line of said.split("\n")) if (line.startsWith(TOLD)) out.write(`${line}\n`);
   }
 
   // Held until the end, so that a signal while the turn is released or the log read cannot end the process.

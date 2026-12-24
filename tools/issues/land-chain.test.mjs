@@ -33,7 +33,7 @@ writeFileSync(
   '#!/bin/sh\nd="$0.out"\ncase "$*" in\n  submit*" landing-screens-"*) echo pics0001 ;;\n' +
     '  submit*) mkdir -p "$d"; printf %s "$QUICK_OUTPUT" > "$d/stdout"; echo job0001 ;;\n' +
     '  "wait pics0001 "*) echo "$*" >> "$PICTURES_COME.waits"; exec sh "$PICTURES_COME" ;;\n' +
-    '  status*) printf \'[{"state": "done", "exit": %s, "result_dir": "%s"}]\\n\' "${QUICK_EXIT:-0}" "$d" ;;\nesac\n',
+    '  status*) printf \'[{"id": "job0001", "state": "%s", "exit": %s, "result_dir": "%s"}]\\n\' "${QUICK_STATE:-done}" "${QUICK_EXIT:-0}" "$d" ;;\nesac\n',
 );
 chmodSync(QUEUE, 0o755);
 const QUICK_FAILS = {
@@ -457,6 +457,16 @@ test("a list refused before the turn leaves the turn alone, and one its check fa
   assert.match(
     failed.last,
     /^land-chain: refused \(above\) before taking the turn; turn: holder=none /u,
+  );
+  // where only its queue job has not ended, the place is kept for the run that goes on from there
+  const waits = await chain(repo, { env: { QUICK_STATE: "running", QUICK_EXIT: "null" } });
+  assert.deepEqual(
+    [waits.status, waits.calls.slice(failed.calls.length)],
+    [3, [`join ${PLACE} 32`]],
+  );
+  assert.match(
+    waits.last,
+    /^land-chain: check's queue jobs have not all ended \(above\), and nothing else fails: run it again in a new command, with the same LIST, .+; turn: holder=none /u,
   );
 });
 
@@ -928,12 +938,12 @@ test("a refusal of its wait as a duplicate, with no waiter of its name left when
 });
 
 test("the command's time since its start comes off the turn's wait, rounded down to its last whole minute; without check's 15 minutes, CI's 26 and one for the turn left the checks do not run, and with none left after them the turn is not waited for, the place kept (#6932, #7677)", async () => {
-  // (a command 1 ms old, each read of the clock 45 s on: 54.25 minutes left before the checks, 27.5 for the turn after
-  // them, whatever CI may take beyond its 26; --ci-minutes 38, the most that fits)
+  // (a command 1 ms old, each read of the clock 45 s on: 53.5 minutes left when check starts, 26.75 for the turn after
+  // it, whatever CI may take beyond its 26; --ci-minutes 38, the most that fits)
   const repo = setup();
   const result = await chain(repo, { argv: ["--ci-minutes", "38"], tick: 45_000, startedAt: -1 });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.calls.slice(0, 2), [`join ${PLACE} 31`, `wait ${PLACE} 27`]);
+  assert.deepEqual(result.calls.slice(0, 2), [`join ${PLACE} 30`, `wait ${PLACE} 26`]);
   // a command 13.5 minutes old, as a loop's second run: under check's 15, CI's 26 and a minute, so no check, no place
   const late = await chain(setup(), { startedAt: -13.5 * 60_000 });
   assert.deepEqual([late.status, late.calls], [3, []]);
@@ -942,12 +952,12 @@ test("the command's time since its start comes off the turn's wait, rounded down
   assert.match(over.stderr, /--ci-minutes a whole number up to 38\n/u);
   assert.equal(over.status, 2);
   // CI's wait gets what the turn's wait and assemble leave of the command's minutes, less one to release the turn in,
-  // not all 30 (each read 9 minutes on)
+  // not all 30 (each read 8 minutes on)
   const squeezed = setup();
-  const short = await chain(squeezed, { tick: 9 * 60_000 });
+  const short = await chain(squeezed, { tick: 8 * 60_000 });
   assert.deepEqual(
     [short.status, short.calls[1], squeezed.waits().map((wait) => wait.split(" ")[1])],
-    [0, `wait ${PLACE} 11`, ["18"]],
+    [0, `wait ${PLACE} 5`, ["14"]],
   );
   // with no minute left for CI once the turn is taken (each read 14 minutes on), its run goes on unwatched
   const unwatched = setup();
@@ -964,9 +974,9 @@ test("the command's time since its start comes off the turn's wait, rounded down
     late.last,
     /^land-chain: too few of the command's 55 minutes left for check's 15, CI's 26 and a minute for the turn: run it again in a new command; turn: /u,
   );
-  // checks that take their time and more (each read 27 minutes on): the place stays kept for the run in a new command
-  const spent = await chain(setup(), { argv: ["--ci-minutes", "2"], tick: 27 * 60_000 });
-  assert.deepEqual([spent.status, spent.calls], [3, [`join ${PLACE} 28`]]);
+  // checks that take their time and more (each read 18 minutes on): the place stays kept for the run in a new command
+  const spent = await chain(setup(), { argv: ["--ci-minutes", "2"], tick: 18 * 60_000 });
+  assert.deepEqual([spent.status, spent.calls], [3, [`join ${PLACE} 20`]]);
   assert.match(
     spent.stdout,
     /^land-chain: no minute left for the turn after the command's 54 and CI's 3 of 55$/mu,

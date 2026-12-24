@@ -5,7 +5,7 @@
 //   node tools/same-code.mjs BASE [HEAD]   (HEAD by default; commits only, not the worktree)
 //   node tools/same-code.mjs --pair A_BASE A_HEAD [--pair] B_BASE B_HEAD
 //   node tools/same-code.mjs --trees A B [PATH...]
-//   node tools/same-code.mjs --baseline REPLAYED LANDED
+//   node tools/same-code.mjs --baseline REPLAYED LANDED...
 //
 // For each file changed from the merge base of BASE and HEAD to HEAD it prints one line: `added` or `deleted` for a
 // file that runs (`.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.vue`), which counts as differing; for a modified `CODE` file,
@@ -37,7 +37,8 @@
 // the rules above; an install input that differs, a path listed or an oracle name at one commit only, an oracle name at
 // another path and the list in another order are `DIFFERS`; a listed path its commit lacks, and `src` trees that differ
 // with no list at either, are `not compared`. Exit 0 says LANDED's baseline inputs differ from REPLAYED's only in
-// spacing and plain comments: the landing replay stands (#4841).
+// spacing and plain comments: the landing replay stands (#4841). Several LANDED give each one's lines in turn, its
+// counts last, and the worst exit status: a file version is parsed once for all of them, as for a long landing list.
 //
 // `same` protects the replay's verdict alone (#5898): a comment is read where the replay's build or run can read it
 // (`READ`), plain otherwise. The build's TypeScript (`tsc` 7.0.2) reads a comment that holds `@` (a pragma, `@ts-…`, a
@@ -64,6 +65,7 @@
 // write).
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,7 +111,7 @@ const git = (...args) =>
 const USAGE =
   "usage: node tools/same-code.mjs BASE [HEAD], or --pair A_BASE A_HEAD B_BASE B_HEAD to compare two deltas, " +
   "or --trees A B [PATH...] to compare exactly two trees, as a landed head against the head that was replayed, " +
-  "or --baseline REPLAYED LANDED to compare what the baseline key of each holds. Exit 0: every changed file is the " +
+  "or --baseline REPLAYED LANDED... to compare what the baseline key of each holds. Exit 0: every changed file is the " +
   "same; 1: one differs; 2: none differs, but a file was not compared; 3: it could not run";
 
 /** A path as Git gave its bytes, or other `bytes`, quoted with `\xHH` escapes when not UTF-8 or where `unsafe` matches. */
@@ -124,6 +126,22 @@ function shown(bytes, unsafe = /[\p{Cc}\p{Cf}"\\]/u) {
   );
   return `"${escaped.join("")}"`;
 }
+
+/** What `read` gives for a blob, read once: `kept` holds it by `key`. */
+function once(kept, key, read) {
+  if (!kept.has(key)) kept.set(key, read());
+  return kept.get(key);
+}
+const [sides, texts] = [new Map(), new Map()];
+
+/** `readSide`'s answer for a stored blob, by its blob and name. */
+const sideOf = (side, fileName) =>
+  side.bytes === undefined
+    ? once(sides, `${side.blob} ${fileName}`, () => readSide(side, fileName))
+    : readSide(side, fileName);
+
+/** A text that is only compared whole, by its digest: a long list's file versions are all held at once. */
+const digest = (text) => createHash("sha256").update(text).digest("base64");
 
 /**
  * One side of a modified `CODE` file: its JavaScript (none for a declaration file, which TypeScript does not emit and
@@ -159,9 +177,10 @@ function readSide(side, fileName) {
   const read = tokensOf(source, text);
   if (read === undefined) return { why: "text that is no token, spacing or comment" };
   return {
-    javascript: declarations ? "" : outputText,
-    printed: ts.createPrinter({ removeComments: true }).printFile(source),
+    javascript: digest(declarations ? "" : outputText),
+    printed: digest(ts.createPrinter({ removeComments: true }).printFile(source)),
     ...read,
+    tokens: digest(read.tokens),
   };
 }
 
@@ -245,7 +264,7 @@ function outcome(before, after, path) {
     return "not compared (not a regular file)";
   if (!CODE.test(path)) return "not compared (not .ts or .js)";
   if (before.mode !== after.mode) return `DIFFERS (mode ${before.mode} to ${after.mode})`;
-  const [old, now] = [readSide(before, path), readSide(after, path)];
+  const [old, now] = [sideOf(before, path), sideOf(after, path)];
   if (old.why || now.why) return `not compared (${old.why ?? now.why})`;
   if (old.directive || now.directive) return "DIFFERS (a file with a TypeScript directive)";
   // (a read comment's place counts its tokens, so it is compared where the tokens are equal, elsewhere by its text)
@@ -541,7 +560,8 @@ function inventory(commit) {
   const unread = [];
   const text = (path) => {
     try {
-      return utf8.decode(git("cat-file", "blob", tree.get(path).blob));
+      const { blob } = tree.get(path);
+      return once(texts, blob, () => utf8.decode(git("cat-file", "blob", blob)));
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       unread.push(path);
@@ -647,9 +667,12 @@ function main(argv) {
     return write(trees(a, b, paths));
   }
   if (argv[0] === "--baseline") {
-    const [, a, b, ...rest] = argv;
-    if (!a || !b || a.startsWith("--") || b.startsWith("--") || rest.length) throw new Error(USAGE);
-    return write(baseline(a, b));
+    const [, a, ...landed] = argv;
+    if (!a || landed.length === 0 || [a, ...landed].some((each) => !each || each.startsWith("--")))
+      throw new Error(USAGE);
+    // (1, one differs, is worse than 2, one was not compared)
+    const statuses = landed.map((b) => write(baseline(a, b)));
+    return [1, 2, 0].find((status) => statuses.includes(status));
   }
   // (the second `--pair` may be left out: the four commits say the same)
   const pair = argv[3] === "--pair" ? argv.toSpliced(3, 1) : argv;
