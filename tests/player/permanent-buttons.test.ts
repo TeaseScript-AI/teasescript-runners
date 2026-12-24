@@ -168,7 +168,7 @@ test("clicks run their button's block while the script waits, also through a sav
       const button = buttons.find((candidate) => candidate.buttonId === clicks[index]);
       // The second click comes while the first block waits; the others once no block is queued or running.
       const view = runner.view();
-      const idle = view.queuedBlocks === 0 && view.suspendedAtMs === null;
+      const idle = view.queuedBlocks === 0 && view.interruptions.length === 0;
       return button !== undefined && !button.busy && (idle || index === 1) ? button.buttonId : null;
     },
   });
@@ -586,7 +586,7 @@ test("the Playroom shows a session's buttons, inactive while their block runs, a
   assert.equal(counted.outcome.kind, "pressed");
   session = counted.session;
   // The press also ran the session, which started the block.
-  assert.notEqual(session.state.suspendedAtMs, null);
+  assert.equal(session.state.interruptions.length, 1);
   assert.equal(playerRuntimePermanentButtons(session.state)[0]!.busy, true);
   assert.equal(pressPlayerRuntimePermanentButton(session, 1).outcome.kind, "busy");
   session = pressPlayerRuntimePermanentButton(session, 2).session;

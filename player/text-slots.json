@@ -2607,13 +2607,13 @@
           ]
         },
         {
-          "fields": ["session", "state", "suspendedAction", "display"],
+          "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["session", "state", "suspendedAction", "label"],
+          "fields": ["session", "state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]
@@ -3968,13 +3968,13 @@
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "display"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "label"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]
@@ -4370,13 +4370,13 @@
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "display"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "display"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#li"
           ]
         },
         {
-          "fields": ["state", "suspendedAction", "label"],
+          "fields": ["state", "interruptions", "[]", "suspendedAction", "label"],
           "destinations": [
             "player/vue/src/debug/DebugNow.vue#template"
           ]

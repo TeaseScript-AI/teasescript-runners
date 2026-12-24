@@ -105,7 +105,7 @@ export function buttonEntries(
           at.instruction,
           span,
           state.events,
-          state.timers.parkedAction(snapshot),
+          state.timers.parkedActions(snapshot),
         );
         return fromCanonical({ kind: "permanentButtonHandle", buttonId: action.button.buttonId });
       }),
