@@ -11,7 +11,6 @@ import { withoutEmpty } from "../exact-path.js";
 import { onStack, WAITING } from "../explicit-stack.js";
 import type { FlowNode } from "../flow-graph.js";
 import { inItsOrder, makeItem, REASON, type Item, type ItemTag } from "../items.js";
-import { kindsIn, OUTSIDE, SUMMED, UNKNOWN } from "../moments/values.js";
 import { siteKey } from "../program.js";
 import { baseStep, dictListOf, writtenName } from "../projection-steps.js";
 import { elementStep } from "../result.js";
@@ -530,21 +529,7 @@ export function unlistedObject(
 
 /** A value's items at a node, without `empty`. */
 export function kindsOf(walk: Consumers, value: PlaceId, node: FlowNode | null): Item[] {
-  return speakerKinds(walk, value) ?? withoutEmpty(walk.valueItems(value, node, []));
-}
-
-/** A speaker field's type also holds at an access through a second name. */
-export function speakerKinds(walk: Consumers, value: PlaceId): Item[] | undefined {
-  const { program } = walk.pass;
-  if (!program.speakerPlaces.has(value) && !program.projOf.has(value) && !program.occurrenceOf.has(value))
-    return undefined;
-  const moments = walk.speakerMoments();
-  if (moments === undefined) return undefined;
-  const { calls, views } = moments;
-  const held = calls.fields.held(value, views.shared);
-  if (held === undefined || held.kinds === 0 || (held.marks & (OUTSIDE | SUMMED | UNKNOWN)) !== 0) return undefined;
-  const kinds = kindsIn(held.kinds);
-  return kinds.map((tag) => makeItem(tag, null, { cert: kinds.length === 1 ? "def" : "pos" }));
+  return withoutEmpty(walk.valueItems(value, node, []));
 }
 
 /**

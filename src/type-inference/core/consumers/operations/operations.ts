@@ -1,20 +1,27 @@
 import { dictMethod } from "../../../../dict-operations.js";
+import { lazyDefaultOperation } from "../../../../lazy-defaults.js";
 import type { ValueKind } from "../../../../values/value-kinds.js";
 import type { SourceSite } from "../../../graph.js";
 import { isExternal, isOpaque } from "../../admission.js";
-import { joinParts } from "../../budget.js";
+import { joinParts, joinSteps } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
+import { defaultOf, termAt, typeTags } from "../../contract.js";
 import { operatorOf } from "../../contract.js";
 import { withoutEmpty } from "../../exact-path.js";
 import type { FlowNode } from "../../flow-graph.js";
-import { inItsOrder, type Item, type ItemTag } from "../../items.js";
+import { inItsOrder, makeItem, spelledBy, type Item, type ItemTag } from "../../items.js";
+import { builtinResult, conversionCategory } from "../../method-categories.js";
 import { OPERATOR_ROWS, operatorRow, takesOnSide, type Operator } from "../../operator-table.js";
 import type { CoreConstraint as Constraint, ValueConstraint } from "../../program.js";
 import type { DiagnosticRule, RequiredKind } from "../../result.js";
 import { choiceValues } from "../../checks/interactions.js";
 import { error } from "../reports/diagnostics.js";
-import { storageKeyIndex } from "../../storage/key-index.js";
+import { typedCallWritten } from "../../contract/value-kinds.js";
+import { isSpeakerText } from "../../contract/terms.js";
+import { keyDeclaration, storageKeyIndex } from "../../storage/key-index.js";
 import { jsonArgument, methodArguments, methodElements } from "./signatures.js";
+import { domainFamily, fallbackFits } from "./fallbacks.js";
+import { fallbackSource } from "./fallback-source.js";
 import { BOOLEAN, hasMethod, operandDomain, SHOWN, TEXT } from "../kinds.js";
 import { keyLabel, kindsOf, ownSpan, quietKinds, shownLabel } from "../names.js";
 import { consume, indexUse, integerOnly } from "./operands.js";
@@ -27,6 +34,7 @@ import { obligation, shownProperty, warning } from "../reports/warnings.js";
 /** The operation and projection consumers, in the walk's first stage. */
 export function operations(walk: Consumers): void {
   const { program } = walk.pass;
+  const { contract } = walk.pass;
   // (the storage keys' index, before a load's default meets its key's declaration; the check result reads it)
   storageKeyIndex(program);
   const finals = walk.order(
@@ -49,10 +57,93 @@ export function operations(walk: Consumers): void {
       // as any method's receiver
       methodReceiver(walk, c.site, node, c.receiver, "get");
       if (c.key !== null) indexUse(walk, c.receiver, c.key, node, c.site, "the index of get", true);
+      fallbackFits(
+        walk,
+        c,
+        node,
+        (rest) => withoutEmpty(walk.valueItems(c.receiver, node, joinSteps(["element"], rest))),
+        c.fallback,
+        false,
+        (rest, unknown) => domainFamily(walk, c.receiver, joinSteps(["element"], rest), unknown),
+        fallbackSource(walk, c, program.syntaxAt(c.site), c.site.file),
+      );
       continue;
     }
-    // (what stands in for a value that is not there is held to that value's place by `moments/verdict.ts`)
-    if (c.kind === "fallback" || c.kind === "load") continue;
+    if (c.kind === "fallback") {
+      fallbackFits(
+        walk,
+        c,
+        node,
+        (rest) => withoutEmpty(walk.valueItems(c.left, node, rest)),
+        c.right,
+        false,
+        (rest, unknown) => domainFamily(walk, c.left, rest, unknown),
+        fallbackSource(walk, c, program.syntaxAt(c.site), c.site.file),
+      );
+      continue;
+    }
+    const parses =
+      c.kind === "operation" &&
+      c.contract.family === "conversion" &&
+      conversionCategory(c.contract.name)?.kind === "parses";
+    if (c.kind === "load" || parses) {
+      // a typed load's or parse's default against the expected type (V30 §12): a load's against its key's declared
+      // type, its own receiver's or another load's (ADR 0021 rule 6.2); one by a computed key, which reads data of
+      // unknown type, against the written type of the place it lands in (rule 7.3)
+      const written =
+        typedCallWritten(contract, c) ??
+        (c.kind !== "load"
+          ? null
+          : c.key === null
+            ? contract.landsIn(c.result, [])
+            : keyDeclaration(program, c));
+      const fallback = c.kind === "load" ? c.fallback : defaultOf(c);
+      if (written !== null && fallback !== null && fallback !== undefined)
+        fallbackFits(
+          walk,
+          c,
+          node,
+          (rest) => {
+            const term = termAt(written, rest);
+            if (term === null) return [];
+            // (one item per kind the written type spells, with its spelling, #1398)
+            const { spelling } = spelledBy(typeTags(term));
+            return spelling.map((tag) => makeItem(tag, null, { spelling }));
+          },
+          fallback,
+          true,
+        );
+      if (c.kind === "load") continue;
+    }
+    if (c.kind === "operation" && c.contract.family === "conversion") {
+      const category = conversionCategory(c.contract.name);
+      const fallback = defaultOf(c);
+      if (category?.kind === "converts" && fallback !== undefined)
+        fallbackFits(
+          walk,
+          c,
+          node,
+          (rest) => (rest.length === 0 ? [makeItem(category.result)] : []),
+          fallback,
+        );
+    }
+    if (
+      c.kind === "operation" &&
+      c.contract.family === "builtin" &&
+      lazyDefaultOperation(c.contract.name, false) !== null
+    ) {
+      // the default `fileFromBase64`, `decryptText` and `decryptFile` select (ADR 0021 7.2) against their result
+      const fallback = defaultOf(c);
+      const result = builtinResult(c.contract.name);
+      if (fallback !== undefined && result !== undefined)
+        fallbackFits(
+          walk,
+          c,
+          node,
+          (rest) => (rest.length === 0 ? [makeItem(result)] : []),
+          fallback,
+        );
+    }
     if (c.kind === "operation") {
       operation(walk, c, node);
       continue;
@@ -149,6 +240,8 @@ function operation(
   if (family === "interpolation") {
     const value = c.arguments[0];
     if (value === undefined) return;
+    const binding = walk.pass.program.occurrenceOf.get(value);
+    if (binding !== undefined && isSpeakerText(walk.pass.program.place(binding).kind)) return;
     const kinds = kindsOf(walk, value, node);
     // (an object's first property, which its sentence shows instead)
     const property = kinds.some((item) => item.tag === "object")
@@ -205,7 +298,7 @@ function operatorUse(
       return;
     }
   }
-  const operands = c.arguments.map((argument) => kindsOf(walk, argument, node));
+  const operands = c.arguments.map((argument) => withoutEmpty(walk.valueItems(argument, node, [])));
   const matches = (row: (typeof rows)[number], index: number, tag: ItemTag): boolean =>
     row.operands[index] === tag;
   const domain = (index: number): RequiredKind[] => operandDomain(rows, operands, index);

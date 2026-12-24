@@ -21,7 +21,6 @@ import {
   quietItems,
   readRootOf,
   shownLabel,
-  speakerKinds,
   writtenNumber,
 } from "../names.js";
 import { obligation, warnGroups, warning } from "../reports/warnings.js";
@@ -99,8 +98,7 @@ export function consume(
     }
   }
   program.work.charge("checks");
-  const items = (rest.length === 0 ? speakerKinds(walk, value) : undefined) ??
-    withoutEmpty(walk.valueItems(value, node, rest));
+  const items = withoutEmpty(walk.valueItems(value, node, rest));
   if (
     policy.whole === true &&
     soft === false &&

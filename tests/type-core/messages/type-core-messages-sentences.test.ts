@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { jsonFieldMismatch, jsonKindMismatch } from "../../../src/runtime/values/value-types.js";
-import type { SourceFile } from "../../helpers/type-core-analysis.js";
+import { analyseCore } from "../../../src/type-inference/core/answers.js";
+import { reportedDiagnostics } from "../../../src/type-inference/core/check-result/check-result.js";
+import { coreRequest, type SourceFile } from "../../helpers/type-core-analysis.js";
 import { readFixture } from "../../helpers/type-core/type-core-fixture.js";
 import {
   reported,
@@ -33,12 +35,7 @@ test("each context word's cause says why the value may be of another type, on th
   const word = (name: string, expected: readonly string[]): void => {
     const record = records.find((found) => found.name === name);
     assert.ok(record !== undefined, name);
-    // The fixture tests the cause of each type warning. Unreachable statements have their own notice.
-    assert.deepEqual(
-      messages(record.files).filter((line) => !line.startsWith("W TSV065 ")),
-      expected,
-      name,
-    );
+    assert.deepEqual(messages(record.files), expected, name);
   };
   const count = `W TSV011 'n': ${COUNT}, but 'n' may be a number here. ${STOPS} ${ROUND}`;
   word("cp9-cells/X4/entered-label", [
@@ -332,9 +329,9 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let flagHost = askBoolean "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
     [
-      "W TSV043 'x.n': 'x' may not have property 'n' here. If it is an object without 'n', the Tease stops with an " +
-        "error at this line. A speaker takes the property. 'x' may be a speaker, whose properties are known only " +
-        "when the script runs.",
+      "W TSV043 'x.n': 'x' may not have property 'n' here. If it does not, the Tease stops with an error at this " +
+        "line. Only 'player' takes a new property. 'x' may be a speaker, whose properties are known only when the " +
+        "script runs.",
       `W TSV043 'x.n': 'x' may hold an object without property 'n' here. If it does, the Tease stops with an error ` +
         "at this line.",
     ],
@@ -673,9 +670,11 @@ test("an object or a program-control type beside a set or a dict suggests the un
 
 test("a warning whose expression never runs is not reported, as the line's TSV065 says it; an error there is (#1195)", () => {
   const shown = (source: string): string[] => {
-    return reported(main(source))
-      .filter(({ code }) => code !== "TSV065")
-      .map(({ error, code }) => `${error ? "E" : "W"} ${code}`);
+    const request = coreRequest(main(source));
+    assert.ok(request !== null, source);
+    return reportedDiagnostics(analyseCore(request)).map(
+      (diagnostic) => `${diagnostic.class === "compile-error" ? "E" : "W"} ${diagnostic.code}`,
+    );
   };
   const read = 'let key = "n"\n';
   // a branch, the right side of `and` and `or`, code after a function's `return`
@@ -804,7 +803,8 @@ test("a word that came with its value from another line names that value's origi
       .filter((found) => found.site !== "hostValue")
       .map((found) => found.message),
     [
-      `${member} Assign 'x.n' before this line. 'x' may be a speaker, whose properties are known only when the ` +
+      `${member} Every speaker it may be needs 'n' in its block. Only 'player' takes it from an assignment. ` +
+        "'x' may be a speaker, whose properties are known only when the " +
         "script runs.",
       `${member} 'x' may be a timer handle, whose properties are known only when the script runs.`,
       `${member} ${OUTSIDE("x")}`,

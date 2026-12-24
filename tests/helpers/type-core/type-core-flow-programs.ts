@@ -357,6 +357,10 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     files: `${m("A")}\nlet clip = playAudio async "clip.mp3" { finish { ${m("B")} } }\n${m("C")}\nwait 1 s\n${m("D")}\nexit`,
   },
   {
+    name: "media-assignment",
+    files: `${m("A")}\nlet clip = null\nclip = (playAudio async "clip.mp3" { ${m("B")} })\n${m("C")}\nwait 1 s\n${m("D")}\nexit`,
+  },
+  {
     name: "file-call-end",
     files: [
       { path: "main.tease", source: `${m("A")}\ncall "part.tease"\n${m("B")}\nexit` },
@@ -1098,6 +1102,11 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     name: "may-run-literal-comparison",
     files:
       'say "A"\nif 1 == 2 { say "B" }\nif "x" != "x" { say "C" } else { say "D" }\nwhile 2 == 3 { say "E" }\nif not (1 == 1) or false { say "F" }\nif -2 * 3 > 1 + 1 { say "H" }\nsay "G"\nexit\n',
+  },
+  {
+    name: "may-run-lazy-operand",
+    files:
+      'function one { say "B"\n return true }\nfunction two { say "C"\n return true }\nfunction three { say "D"\n return true }\nfunction four { say "E"\n return true }\nsay "A"\nlet a = 1 == 2 and one()\nlet b = 1 == 1 and two()\nlet c = 1 == 1 or three()\nlet d = 1 == 2 or four()\nsay "G"\nexit\n',
   },
   {
     name: "may-run-switch-statement",

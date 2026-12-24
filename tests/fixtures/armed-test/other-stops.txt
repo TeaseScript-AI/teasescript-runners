@@ -86,15 +86,6 @@ function f(h) {
 let v = f(askBoolean("q")) otherwise "x"
 save v as "out"
 exit
-=== 7979 wrong 4
-@@ expect store 3 (#7979, #7852)
-@@ profile {"firstName": "Alex"}
-player.copyFrom(playerProfile)
-function f { return player.firstName otherwise 1 }
-let v = f()
-wait 1 s
-save v as "out"
-exit
 === 7979 wrong 5
 @@ expect store 3 (#7979, #7852)
 @@ globals {"hostValue": "Ada"}

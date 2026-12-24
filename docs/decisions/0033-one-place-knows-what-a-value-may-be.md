@@ -86,14 +86,14 @@ answers until the last has moved. Measured on 209 real packages, the walk alone 
 
 | | The 149 with a plan | The 60 without a plan |
 | --- | --- | --- |
-| Share of the compile's time | 7.4%, median package 6.1% | 10.9%, median package 7.4% |
-| Longest walk | 1.1 s | 2.5 s |
+| Share of the compile's time | 7.0%, median package 5.7% | 10.3%, median package 6.5% |
+| Longest walk | 1.2 s | 3.8 s |
 | Values not known | 1.5% | 4.1% |
 
 The times come from busy machines and differ from run to run. In a few of the packages without a plan the walk takes up
-to four times as long as the compile, which ends early there. The walk's own work is 9 steps per node of the flow graph,
-19 at worst; for the largest package it is 0.9 million steps, beside the 16.1 million that its compile counts today. Of
-149 packages with a plan, 125 supplied 41,165 comparisons with real runs. None contradicted the table.
+to four times as long as the compile, which ends early there. The walk's own work is 8 steps per node of the flow graph,
+18 at worst; for the largest package it is 0.9 million steps, beside the 16.1 million that its compile counts today. Of
+149 packages with a plan, 125 supplied 41,164 comparisons with real runs. None contradicted the table.
 
 Twice the script gives about twice the work, which a test holds on every form that the checker's own work is held to. It
 grows faster for the few shapes that the walk's README names.

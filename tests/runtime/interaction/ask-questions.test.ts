@@ -89,6 +89,7 @@ function asksWithQuestion(mode: string): readonly string[] {
     `askBooleans ${before}"Question?", texts: ["A"], prefill: [true]`,
     `askImage ${before}("Question?", hint: "Help")`,
     `askImage ${before}(message: "Question?")`,
+    `askImage as mistress ${before}("Question?")`,
   ];
 }
 

@@ -12,7 +12,6 @@ export interface Region {
   readonly description: string;
   /** How many frame slots it has (`regionSlots`). */
   readonly slots: number;
-  readonly checkNumber?: string | undefined;
   /** The most expression slots one of its instructions uses. */
   readonly expressionSlots: number;
   /**
@@ -47,7 +46,6 @@ export function regionCode(region: Region): string[] {
     ...(region.dispatches ? ["    let p = fr.place;"] : []),
     ...(region.positions.entry === null ? [] : [`    ${region.positions.entry}`]),
     "    try {",
-    ...(region.checkNumber === undefined ? [] : [`      ${region.checkNumber};`]),
     `      switch (${region.dispatches ? "p" : "fr.place"}) {`,
     ...region.cases.flatMap(({ place, code }) => [
       `        case ${String(place)}:`,

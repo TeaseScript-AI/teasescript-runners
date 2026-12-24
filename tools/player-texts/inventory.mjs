@@ -508,7 +508,12 @@ export function inventory(root, ref, { includeDocs = true, explain = false } = {
         const beforeResidual = residuals.length;
         const { direct, expressions } = inspect(part, tracked, selection);
         if (direct.length || expressions.length || residuals.length > beforeResidual) {
-          reject(tracked, "unlisted text prop", `${basename(target, ".vue")}.${key}`);
+          reject(
+            tracked,
+            "unlisted text prop",
+            `${basename(target, ".vue")}.${key}: name it in player/text-slots.json, propRoles["${target}"], ` +
+              'as "text" where a player reads its words, as "control" where they only steer the component',
+          );
         } else if (problems.length > before) {
           reject(tracked, "cannot classify component input", `${basename(target, ".vue")}.${key}`);
         }

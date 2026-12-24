@@ -24,10 +24,12 @@ import TranscriptMessage from "./TranscriptMessage.vue";
 import ConversationScrollbar from "./ConversationScrollbar.vue";
 import { conversationKey, focusKind } from "./conversationKeys";
 import { displayedAt, displayedLength, displayedList, rowKey } from "./displayedList";
+import { provideLinkPreview } from "./linkPreview";
 import { recordSpeakerAvatarMessage, speakerAvatarPalette } from "./speakerAvatar";
 import { adjoins, isProse, shownEntryIndex, shownPosition } from "./transcriptPresentation";
 import { ConversationWindow } from "./conversationWindow";
 import { readerAfterMove, showsReturn, travelled, type Reader } from "./conversationFollow";
+import { playerPointerModality } from "@/shell/usePlayerKeyboardFocus";
 
 const props = defineProps<{
   entries: readonly PlayerTranscriptEntryPresentation[];
@@ -56,6 +58,7 @@ const props = defineProps<{
 }>();
 // `moved`: a conversation key moved the view, as the player's own scrolling.
 const emit = defineEmits<{ space: [event: KeyboardEvent]; returned: []; moved: [] }>();
+provideLinkPreview();
 type Entry = PlayerTranscriptEntryPresentation;
 // The rows the conversation shows: the entries, then the pending answer until its entry arrives (`displayedList`).
 const listed = displayedList();
@@ -288,6 +291,12 @@ const reader = ref<Reader>("following");
 let knownTop = 0;
 let room = 0;
 let end = 0;
+// How far above the end a follower's own scroll back within the latest region left the view, which stays there until
+// something new brings the end: put back at once, a slow scroll would never get out of the region. Something new that
+// comes in under way waits (`endOwed`) until the scroll has rested `SCROLLING_MS`, which its timer reports.
+let shortOfEnd = 0;
+let endOwed = false;
+let restTimer: number | undefined;
 let listTop = 0;
 let floor = 0;
 // The wheel's hold (`hold`): its frame request, or 0.
@@ -308,7 +317,7 @@ let insetChanged = false;
 // content of its text (`data-row-anchor`), or of its top where it was not drawn. The first still drawn keeps its text.
 let anchors: { readonly key: string; readonly top: number; readonly text: boolean }[] = [];
 // A scroll key's move under way: `step` px from row `position`'s top plus `within`, as far as the view reaches; `asked`
-// is the offset last asked of the browser's smooth scroll. With no row there, `key` is null and the origin the list's top.
+// is the offset last asked of the browser. With no row there, `key` is null and the origin the list's top.
 let keyMove: {
   position: number;
   key: string | null;
@@ -381,8 +390,10 @@ function keyDestination(move: NonNullable<typeof keyMove>) {
 }
 function askKeyMove(move: NonNullable<typeof keyMove>) {
   move.asked = keyDestination(move);
-  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser.
-  scrollElement.value?.scrollTo({ top: move.asked, behavior: "smooth" });
+  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser; at once for
+  // a player who asked for reduced motion (#8476).
+  const behavior = reducedMotion.value === "reduce" ? "instant" : "smooth";
+  scrollElement.value?.scrollTo({ top: move.asked, behavior });
 }
 /** Puts the view at `top` as the player's own travel, which the next report judges: Home, a key's move landed. */
 function travel(top: number) {
@@ -484,7 +495,14 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
   // The player's travel alone shows the thumb (owner, 2026-12-16).
   const from = knownTop;
   if (moved) {
-    reader.value = readerAfterMove(reader.value, knownTop, observed, wheelEnd ?? previousEnd);
+    const rangeEnd = wheelEnd ?? previousEnd;
+    reader.value = readerAfterMove(reader.value, knownTop, observed, rangeEnd);
+    shortOfEnd = observed < knownTop ? Math.max(0, rangeEnd - observed) : 0;
+    window.clearTimeout(restTimer);
+    restTimer = window.setTimeout(() => {
+      restTimer = undefined;
+      requestReport();
+    }, SCROLLING_MS);
     knownTop = observed;
     thumb.value?.scrolled();
     endHold();
@@ -506,18 +524,21 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
         : rowTop(keyReached.position) + keyReached.within) - base;
     keyMove = null;
   }
+  endOwed = shortOfEnd > 0 && (endOwed || updated || insetChanged || room !== previousRoom);
+  if (endOwed && restTimer === undefined) shortOfEnd = 0;
   updated = false;
   insetChanged = false;
   let target = base + shift;
   const point = laterPosition.value;
   const opening = point === null || !pointOpening ? null : pointEntry(point);
-  // Debug's point where it opens; else following keeps the end after every update (owner, 2026-12-16).
+  // Debug's point where it opens; else following keeps the end after every update (owner, 2026-12-16), or how far the
+  // player went back from it since.
   if (point !== null && pointOpening) {
     reader.value = "reading";
     if (opening !== null && Math.abs(clamp(opening) - base) < 1) pointOpening = false;
     target = opening ?? target;
   } else if (reader.value === "following" && !touching.value && keyMove === null) {
-    target = end;
+    target = end - shortOfEnd;
     // A follower's window holds all it may above the end, also once the room is known or a shorter row counted, so
     // those rows are measured before a first move back meets them: one first measured as a notch travels cuts it short.
     rowsWindow.atEnd();
@@ -583,7 +604,8 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
   recounted = false;
   // Following, the scroll moved with what the update brought: the conversation glides up to it.
   if (reader.value === "following" && gliding() && Math.abs(target - actual) >= 0.5) {
-    if (!glide.shift([history], target - actual - shift)) {
+    const messages = controlsStay && point === null ? listElement.value! : history;
+    if (!glide.shift([messages], target - actual - shift)) {
       liveUntil = 0;
       entrances.clear();
     }
@@ -614,6 +636,7 @@ onBeforeUnmount(() => {
   observer.disconnect();
   endHold();
   window.clearTimeout(scrollingTimer);
+  window.clearTimeout(restTimer);
   entrances.clear();
   glide.stop();
 });
@@ -734,17 +757,23 @@ watch(
     insetChanged = true;
   },
 );
-// The answer controls of a new interaction enter with the update that shows them; those of a mounted transcript do not.
+// The answer controls of a new interaction enter with the update that shows them; those of a mounted transcript do not,
+// and those that stand there already stay in their place while the messages above them glide.
 let shownControls: Element | null = null;
+let controlsStay = false;
 function showControls(live: boolean) {
   const controls = foregroundElement.value?.querySelector("[data-foreground-controls]") ?? null;
-  if (live && controls !== shownControls && controls instanceof HTMLElement)
-    entrances.enter(controls);
+  controlsStay = controls !== null && controls === shownControls;
+  if (live && !controlsStay && controls instanceof HTMLElement) entrances.enter(controls);
   shownControls = controls;
 }
 watch(
   [() => props.entries, () => props.revision, shownPendingKey],
-  () => showControls(performance.now() < liveUntil),
+  () => {
+    showControls(performance.now() < liveUntil);
+    // Until the frame, controls that stay would lie lower than they show, and a press on them land beside them (#8027).
+    if (updated && controlsStay && reader.value === "following") place();
+  },
   { flush: "post" },
 );
 onMounted(() => showControls(false));
@@ -971,7 +1000,8 @@ function onWheel({ deltaY, deltaMode }: WheelEvent) {
   if (travels && !deferring.value) endHold();
   hold(travels ? LATE_WHEEL_FRAMES : undefined);
 }
-// Keyboard focus moved into the conversation; a pointer's focus, as on an answer's choice, holds nothing.
+// Keyboard focus moved into the conversation. For a player who taps or clicks it holds nothing: neither a press on an
+// answer's choice nor the focus a form's field gives back, which `:focus-visible` takes for a key's (#8617).
 function onFocusIn(event: FocusEvent) {
   // Not the view or a message focus goes back to after an update, which keeps the view where it is.
   const target = event.target;
@@ -979,18 +1009,33 @@ function onFocusIn(event: FocusEvent) {
     !(target instanceof Element) ||
     target === scrollElement.value ||
     target.matches(".transcript-entry") ||
-    !target.matches(":focus-visible")
+    playerPointerModality()
   )
     return;
   focusHeld = target;
   hold();
 }
-function onTouchStart() {
-  touching.value = true;
+// Whether the last finger down presses an answer button of a follower.
+let pressesButton = false;
+function onTouchStart(event: TouchEvent) {
+  // Such a finger reads nothing: the conversation goes on following, so that the button keeps its place under it, until
+  // the browser takes the finger for a scroll (`pointercancel`).
+  pressesButton =
+    reader.value === "following" &&
+    event.target instanceof Element &&
+    event.target.closest("[data-foreground-controls] button") !== null;
+  if (!pressesButton) touching.value = true;
   interrupt();
+  // On what the finger touched, not here: what was taken away meanwhile, as a button whose time ran out, bubbles none.
+  for (const type of ["touchend", "touchcancel"] as const)
+    event.target?.addEventListener(type, onTouchEnd, { passive: true, once: true });
 }
+useEventListener(window, "pointercancel", () => {
+  if (pressesButton) touching.value = true;
+});
 // A touch's end, released or cancelled, settles the reader's own move, then the placement that waited.
 function onTouchEnd() {
+  pressesButton = false;
   touching.value = false;
   requestReport();
 }
@@ -1001,7 +1046,7 @@ function onHeld(held: boolean) {
 }
 // A page hidden or left while a finger is down ends that hold too, as no touch end may come.
 function endTouch() {
-  if (touching.value) onTouchEnd();
+  if (touching.value || pressesButton) onTouchEnd();
 }
 useEventListener(window, "blur", endTouch);
 useEventListener(document, "visibilitychange", () => {
@@ -1021,6 +1066,7 @@ function toLatest() {
   keyMove = null;
   liveUntil = 0;
   reader.value = "following";
+  shortOfEnd = 0;
   const from = knownTop;
   write(end);
   if (travelled(from, knownTop)) thumb.value?.scrolled();
@@ -1123,8 +1169,6 @@ defineExpose({ focusConversation });
       @focusin="onFocusIn"
       @pointerdown.capture="onPointerDown"
       @touchstart.passive="onTouchStart"
-      @touchend.passive="onTouchEnd"
-      @touchcancel.passive="onTouchEnd"
     >
       <div class="transcript-native-overlay">
         <ConversationScrollbar
@@ -1258,10 +1302,9 @@ defineExpose({ focusConversation });
   display: none;
 }
 /* On a phone the view is of whole pixels, as `place` counts it: a broken height leaves a sliver at the end that takes
-   each finger from a magnified page (#7997). Under two screen pixels to a CSS pixel one of them can count as the
-   player's own travel and stop the following (`STILL`, #8120), so a desktop or tablet of such a scale keeps 100%, as
-   does a browser whose `round()` takes no percentage beside a length (before Chrome 125, Safari 17.2, Firefox 118;
-   MDN's data). */
+   each finger from a magnified page (#7997). A screen of under two screen pixels to a CSS pixel, a desktop's or a
+   tablet's, keeps 100%, as does a browser whose `round()` takes no percentage beside a length (before Chrome 125,
+   Safari 17.2, Firefox 118; MDN's data). */
 @media (pointer: coarse) and (min-resolution: 2dppx) {
   .transcript-scroll {
     max-height: round(down, 100%, 1px);
@@ -1320,6 +1363,10 @@ defineExpose({ focusConversation });
   width: var(--conversation-width);
   margin-inline-start: var(--conversation-offset);
   z-index: 1;
+}
+/* Messages that glide up come from behind the controls that stay. */
+[data-foreground] {
+  position: relative;
 }
 .transcript-entry {
   position: relative;

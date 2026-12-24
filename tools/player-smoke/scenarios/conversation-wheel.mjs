@@ -94,9 +94,14 @@ export async function conversationWheelScenario(cdp, origin) {
     "The conversation's region scrolls in one element",
   );
   // From the end, as a player who has not scrolled yet meets it, then again once the rows there are measured: the
-  // message in view moves one notch (#6990's final review: rows first measured during the notch cut it short).
-  for (const moment of ["fresh", "measured"]) {
-    if (moment === "measured") {
+  // message in view moves one notch (#6990's final review: rows first measured during the notch cut it short). Last in
+  // steps of 4 px, as of a slow trackpad: each stays within the latest region, and together they get out of it.
+  for (const [moment, step] of [
+    ["fresh", NOTCH],
+    ["measured", NOTCH],
+    ["slow", 4],
+  ]) {
+    if (moment !== "fresh") {
       await evaluate(
         cdp,
         `${VIEW}.scrollTo({ top: ${VIEW}.scrollHeight, behavior: "instant" }); return true;`,
@@ -104,12 +109,15 @@ export async function conversationWheelScenario(cdp, origin) {
       await settle(cdp);
     }
     const before = await value(cdp, SHOWN);
-    await cdp.call("Input.dispatchMouseEvent", {
-      type: "mouseWheel",
-      ...points.column,
-      deltaX: 0,
-      deltaY: -NOTCH,
-    });
+    for (let turned = 0; turned < NOTCH; turned += step) {
+      await cdp.call("Input.dispatchMouseEvent", {
+        type: "mouseWheel",
+        ...points.column,
+        deltaX: 0,
+        deltaY: -step,
+      });
+      if (step < NOTCH) await delay(32);
+    }
     await settle(cdp);
     const after = await value(
       cdp,

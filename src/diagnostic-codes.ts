@@ -128,8 +128,7 @@ export const DIAGNOSTIC_CODES = {
       parts: [
         "a symbol of another language that is no token, as `;`, with the text of `FOREIGN_FORMS`",
         "the same rule with the same text for a symbol that is a token, such as `&&`, a word that starts a " +
-          "statement, such as `def`, an `f` that touches text, a loop head in parentheses, and a `:` that ends " +
-          "the line before a block, each where the source fails without it",
+          "statement, such as `var`, and a loop head in parentheses, each where the source fails without it",
         "the same rule with the same text for a name that no declaration takes, such as `None` or `print(...)`",
       ],
     },
@@ -289,7 +288,7 @@ export const DIAGNOSTIC_CODES = {
     shared: {
       parts: [
         "every value that does not fit its place, among them a handle property of another type " +
-          "(`assignedTypeMessage`)",
+          "(`assignedTypeMessage`), but for a camera view's placement (`TSV059`)",
         "the same rule with the same text for a handle property, where the handle is not known " +
           "when the script is compiled",
       ],
@@ -383,14 +382,19 @@ export const DIAGNOSTIC_CODES = {
   },
   TSV058: entry(["plan analysis"], "warning", "Loop with no way out", DOCS.values),
   TSV059: {
-    ...entry(["type checker", "runtime"], "error", "Invalid camera view member", DOCS.values),
+    ...entry(
+      ["type checker", "runtime"],
+      ["error", "warning"],
+      "Invalid camera view member",
+      DOCS.values,
+    ),
     shared: {
       parts: [
-        "a member that a camera view does not have, a property it cannot assign, and a value " +
-          "outside a property's domain (`handle-members.ts`)",
-        "the same rules with the same texts for a property it cannot assign and a value " +
-          "outside a property's domain, where the camera view is not known when the script is " +
-          "compiled",
+        "a member that a camera view does not have, a property it cannot assign, and every value " +
+          'but `"window"` and `"stage"` for its placement, of another type too ' +
+          "(`handle-members.ts`)",
+        "the same rules with the same texts for a property it cannot assign and a placement, " +
+          "where the compiler does not know the camera view or the value",
       ],
     },
   },
@@ -687,7 +691,6 @@ export const DIAGNOSTIC_CODES = {
     retired: true,
   },
   TSR101: entry(["runtime"], "error", "Invalid runtime snapshot", DOCS.runtime),
-  TSR102: entry(["runtime"], "error", "Invalid function state", DOCS.runtime),
 
   TSW001: entry(
     ["runtime"],

@@ -404,14 +404,23 @@ test("what a site takes is read through a long chain of untyped copies or calls,
     `let t = "x"\nlet v0 = t.size\n${lines(2048, (i) => `let v${i + 1} = v${i}`)}\nsay v2048.trim()\nexit\n`,
     `let t = "x"\n${lines(1024, (i) => `function f${i}(p) {\n  return ${call(i)}\n}`)}\nlet v: string = f0(t.size)\nsay v\nexit\n`,
   ]) {
-    const { diagnostics } = compileProject([{ path: "main.tease", source }]);
-    assert.ok(diagnostics.some(({ message }) => message.endsWith(" Use the length property.")));
+    const request = coreRequest([{ path: "main.tease", source }]);
+    assert.ok(request !== null);
+    const { diagnostics } = analyseCore(request);
+    const text = messageSource([source], diagnostics);
+    assert.ok(
+      diagnostics.some((diagnostic) =>
+        coreMessage(diagnostic, text).endsWith(" Use the length property."),
+      ),
+    );
   }
   // (a literal wide enough that one native call per element would exhaust the stack, where its presence is
   // walked)
   const wide = `let d: duration = [${"1, ".repeat(131071)}2].length\nexit\n`;
+  const request = coreRequest([{ path: "main.tease", source: wide }]);
+  assert.ok(request !== null);
   assert.deepEqual(
-    compileProject([{ path: "main.tease", source: wide }]).diagnostics.map(({ code }) => code),
+    analyseCore(request).diagnostics.map((diagnostic) => diagnostic.code),
     ["TSV041"],
   );
 });

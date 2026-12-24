@@ -78,13 +78,11 @@ import {
 import {
   normalizeUnaryExpression,
   compileExpression,
-  expressionCheck,
   withPartChecks,
   withConstantWrite,
   withTypeCheck,
   withPlaceType,
   withFallbackCheck,
-  readerOf,
   repairedBy,
   unitOf,
   planSpan,
@@ -151,7 +149,6 @@ export interface ProjectFunctions {
 
 /** A timer expiry block, media cue block, or permanent button block, compiled after the file's functions. */
 interface RegisteredHandler {
-  readonly callKinds: number | undefined;
   readonly block: Block;
   readonly owner: "timer" | "media" | "button";
   readonly selfHandle: string | null;
@@ -175,7 +172,6 @@ export class InstructionCompiler {
 
   /** Whether the code being compiled is in a global function or one of its timer and media blocks. */
   #global = false;
-  #callKinds: number | undefined;
 
   readonly #instructionEmissionByExpression = new WeakMap<Expression, boolean>();
 
@@ -311,7 +307,6 @@ export class InstructionCompiler {
   public compileFunctions(): void {
     for (const declaration of this.declarations) {
       this.#global = declaration.global;
-      this.#callKinds = this.coreChecks.calls?.kinds.get(declaration);
       this.#compileFunction(declaration);
       this.#global = false;
     }
@@ -343,8 +338,62 @@ export class InstructionCompiler {
 
   public *compileStatement(statement: Statement): CompileTask<void> {
     const start = this.instructions.length;
+    if (statement.kind === "assignmentStatement") this.#chooseCheck(statement);
     yield* compileChild(this.#compileStatementKind(statement));
     this.trace?.statements.set(statement, { start, end: this.instructions.length });
+  }
+
+  /**
+   * A store `old = fresh` whose check `old`'s value chooses (`CoreRuntimeChecks.chosenChecks`), before the store's
+   * own instructions: each family tested in turn, `fresh` checked against the first that `old` holds, and a stop
+   * where `old` holds none of them, so no value of another kind reaches the store unchecked.
+   */
+  #chooseCheck(statement: AssignmentStatement): void {
+    const chosen = this.coreChecks.chosenChecks?.get(statement);
+    if (chosen === undefined) return;
+    const { target } = statement;
+    const value = unwrap(statement.value);
+    if (target.kind !== "identifier" || value.kind !== "identifier")
+      throw new TypeError("A chosen check reached a store other than one of a name into a name.");
+    const span = planSpan(statement.span);
+    const read = (
+      name: { readonly name: string; readonly span: SourceSpan },
+      cellCheck?: TypeCheckPlan,
+    ): ExpressionPlan => ({
+      kind: "identifier",
+      name: name.name,
+      span: planSpan(name.span),
+      ...(cellCheck === undefined ? {} : { cellCheck }),
+    });
+    const store = this.instructions.length + 3 * chosen.kinds.length + 1;
+    for (const kind of chosen.kinds) {
+      const next = this.instructions.length + 3;
+      this.instructions.push(
+        {
+          kind: "jumpIfFalse",
+          condition: {
+            kind: "typeTest",
+            value: read(target),
+            type: { kind },
+            negated: false,
+            span,
+          },
+          target: next,
+          span,
+        },
+        {
+          kind: "evaluate",
+          expression: read(value, { type: { kind }, place: chosen.place }),
+          span,
+        },
+        { kind: "jump", target: store, span },
+      );
+    }
+    this.instructions.push({
+      kind: "evaluate",
+      expression: read(target, { type: { kind: "never" }, place: chosen.place }),
+      span,
+    });
   }
 
   *#compileStatementKind(statement: Statement): CompileTask<void> {
@@ -672,19 +721,12 @@ export class InstructionCompiler {
     selfHandle: string | null,
   ): number {
     const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
-    this.#handlers.push({
-      block,
-      owner,
-      selfHandle,
-      global: this.#global,
-      callKinds: this.#callKinds,
-    });
+    this.#handlers.push({ block, owner, selfHandle, global: this.#global });
     return id;
   }
 
   #compileHandler(registered: RegisteredHandler, id: number): void {
     this.#global = registered.global;
-    this.#callKinds = registered.callKinds;
     const handler = registered.block;
     const entryInstruction = this.instructions.length;
     this.instructions.push({
@@ -705,7 +747,6 @@ export class InstructionCompiler {
     this.functions.push({
       id,
       handler: registered.owner,
-      ...(this.#callKinds === undefined ? {} : { callKinds: this.#callKinds }),
       global: registered.global,
       selfHandle: registered.selfHandle,
       name:
@@ -781,7 +822,6 @@ export class InstructionCompiler {
     this.functions.push({
       id: registered.id,
       handler: null,
-      ...(this.#callKinds === undefined ? {} : { callKinds: this.#callKinds }),
       global: declaration.global,
       selfHandle: null,
       name: declaration.name.name,
@@ -808,7 +848,7 @@ export class InstructionCompiler {
 
   public *lowerExpressionTask(expression: Expression): CompileTask<LoweredExpression> {
     const lowered = yield* compileChild(this.lowerUncheckedExpressionTask(expression));
-    const cellCheck = expressionCheck(this.coreChecks, unwrap(expression));
+    const cellCheck = this.coreChecks.cellChecks?.get(unwrap(expression));
     return cellCheck === undefined ? lowered : { ...lowered, plan: { ...lowered.plan, cellCheck } };
   }
 
@@ -1068,7 +1108,7 @@ export class InstructionCompiler {
               defaultOf: lazy.operation,
               ...withTypeCheck(this.typeChecks.get(expression)),
               ...withFallbackCheck(this.coreChecks.fallbackChecks.get(expression)),
-              ...repairedBy(readerOf(this.coreChecks, expression)),
+              ...repairedBy(this.coreChecks.expected.get(expression)),
             },
             expression,
           ),
@@ -1206,9 +1246,6 @@ export class InstructionCompiler {
     return value.kind === "binaryExpression" &&
       value.operator === "+" &&
       this.emitsInstructions(value.right) &&
-      // The compound form would lose the checks on the sum and on the read it replaces.
-      expressionCheck(this.coreChecks, value) === undefined &&
-      expressionCheck(this.coreChecks, unwrap(value.left)) === undefined &&
       samePlace(unwrap(value.left), statement.target)
       ? value
       : null;

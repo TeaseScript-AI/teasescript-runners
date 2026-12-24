@@ -10,7 +10,7 @@ import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
 import { expressionPlanChildren } from "../../plan/expression-children.js";
 import { instructionExpressions } from "../../plan/instruction-expressions.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
-import { booleanCheck, copyCode, entryCode, readerArgument, releaseCode } from "./entries.js";
+import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
 import { owned } from "./expression-steps.js";
 import { slotName } from "./expressions.js";
 import { indexFacts, referencePath, type PathContext } from "./reference-paths.js";
@@ -207,10 +207,10 @@ export function targetCode(
 }
 
 /**
- * Whether something that may change the current value prepared at `at` into `id` in place stands between it and its join:
- * an author call, or an expression `mayChangeValue` finds. In a plan with a block, a stop counts too: a block may run at
- * a wait or once an instruction made one due. For a reference no call and no block changes
- * (`callFixedReferences`), only an expression that may change its variable's own list counts (`mayChangeHeld`).
+ * Whether something that may change the current value prepared at `at` into `id` stands between it and its join: an
+ * author call, a wait, where time moves a handle's property and a block may run, an instruction that may start a block,
+ * or an expression `mayChangeValue` finds. For a reference no call and no block changes (`callFixedReferences`), only
+ * an expression that may change its variable's own list counts (`mayChangeHeld`).
  */
 function changesBeforeJoin(generation: Generation, at: number, id: number): boolean {
   const { plan, waits } = generation;
@@ -221,11 +221,7 @@ function changesBeforeJoin(generation: Generation, at: number, id: number): bool
     const instruction = plan.instructions[index]!;
     if (instruction.kind === "assign" && readsTemporary(instruction.value, id)) return false;
     if (instruction.kind === "callFunction" && own === null) return true;
-    if (
-      own === null &&
-      generation.blocks &&
-      (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index))
-    )
+    if (own === null && (waits.waitsAt(index) || waits.mayStartBlockWithoutWaitingAt(index)))
       return true;
     if (instructionExpressions(instruction).some(changes)) return true;
   }
@@ -671,7 +667,7 @@ export function temporaryCode(
       ...(instruction.repair === undefined
         ? {}
         : {
-            ...("byCall" in instruction.repair ? {} : { repair: instruction.repair }),
+            repair: instruction.repair,
             call: openerPlace(
               generation,
               defaultOpener(generation, instruction.temporaryId, index),
@@ -685,7 +681,6 @@ export function temporaryCode(
       place(),
       slot,
       value.value,
-      ...readerArgument(generation, instruction.repair, place()),
     );
     return [
       "{",
@@ -705,8 +700,6 @@ export function temporaryCode(
     ];
   }
   if (instruction.repair !== undefined) {
-    if ("byCall" in instruction.repair)
-      throw new GenerationRefused("instruction:storeTemporary:repair", index);
     // The slot holds the load's value or `null`; the entry repairs the value from the default it checks, and warns
     // at the load, naming its key.
     const opener = defaultOpener(generation, instruction.temporaryId, index);

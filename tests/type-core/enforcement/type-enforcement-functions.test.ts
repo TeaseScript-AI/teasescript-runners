@@ -224,7 +224,10 @@ test("a host value joined into the list a parameter of a function called once ho
     ]),
     [["warning", "TSV041", "h"]],
   );
-  assert.match(diagnostics[0]!.message, /This check applies to the call on line 7\.$/);
+  assert.match(
+    diagnostics[0]!.message,
+    /The calls on line 7 are checked here when the script runs\.$/,
+  );
   const played = firstStop(plan!, { globals: { h: "fox" } });
   assert.equal(played.session.view().failure?.code, "TSR058");
   assert.deepEqual(saidTexts(played.events), []);

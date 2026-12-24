@@ -23,7 +23,6 @@ import {
   validateOptionalPartChecks,
   validateOptionalPlaceType,
   validateOptionalTypeCheck,
-  validateReader,
   validateTypePlan,
 } from "./type-plans.js";
 import { validateInteractionInstruction } from "./interaction.js";
@@ -104,14 +103,7 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ],
   ["clearTemporary", "temporaryId"],
   ["clearTemporaries", "temporaryIds"],
-  [
-    "callFunction",
-    "functionId",
-    "arguments",
-    "destinationTemporary",
-    "returnInstruction",
-    "callNumber",
-  ],
+  ["callFunction", "functionId", "arguments", "destinationTemporary", "returnInstruction"],
   ["bindSuppliedParameter", "functionId", "parameterIndex"],
   ["beginFunctionDefaults", "functionId"],
   ["prepareParameterDefault", "functionId", "parameterIndex", "target"],
@@ -299,11 +291,7 @@ export function validateInstruction(
       }
       validateOptionalTypeCheck(value, path, errors);
       validateOptionalTypeCheck(value, path, errors, "fallbackCheck");
-      if ("repair" in value) {
-        const pathOfRepair = `${path}.repair`;
-        if (value.defaultOf === "fromJson") validateReader(value.repair, pathOfRepair, errors);
-        else validateTypePlan(value.repair, pathOfRepair, errors);
-      }
+      if ("repair" in value) validateTypePlan(value.repair, `${path}.repair`, errors);
       if ("defaultTemporary" in value) {
         validateDefaultTemporary(
           value.defaultTemporary,

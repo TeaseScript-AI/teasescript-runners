@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 /*
  * long-comment -- which helpers keep what they make and why a kept one is charged first, which the helpers' names cannot show
@@ -18,7 +19,8 @@ import test from "node:test";
  * with the reason it needs no helper; a new one fails until it goes through the helpers or is listed.
  */
 
-const CORE = new URL("../../../src/type-inference/core/", import.meta.url);
+// (from the repository's root, and no import but of `node:` modules: `check-changed --quick` runs this file unbuilt)
+const CORE = pathToFileURL(`${process.cwd()}/src/type-inference/core/`);
 
 /** The core's names for a path, its steps or its text, by which the scan knows a spread of one. */
 const PATH_NAMES = new Set([
@@ -72,10 +74,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   "slice-answers.ts joinedObjects spread": [
     1,
     "a lookup of a join's element levels (#2924's refusal), its path then at most SLICE_DEPTH steps past a property",
-  ],
-  "check-result/slice-index.ts declarations step": [
-    1,
-    "a speaker field's name as a store's check labels it (`player.firstName`), once per store, after the analysis",
   ],
   "consumers/operations/uses.ts speakerField step": [
     1,
@@ -140,20 +138,16 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     "a store's destination's label, one per store with an owed check, read by its part checks",
   ],
   "check-result/invocation-checks.ts publishInvocations composite": [
-    6,
-    "a regional output's entry's key, charged by its length where it is made, held for one publication (#2768)",
+    4,
+    "a regional output's entry's key, a check's charged by its length where it is made, a message's without its words by one step, held for one publication (#2768)",
   ],
   "check-result/store-contracts.ts takesNull spread": [
     2,
     "lookups of a landing's levels, not kept",
   ],
-  "contract-descriptors.ts #contract composite": [
+  "contract-descriptors.ts #assembled composite": [
     1,
-    "a memo key: a store target's path (a charged definition key), cut below",
-  ],
-  "contract-descriptors.ts #contract join": [
-    1,
-    "a memo key: a store target's path (a charged definition key), cut below",
+    "a memo key: a store target's path and the shape of its literal, growing with the literal and the path",
   ],
   "contract-descriptors.ts #fill spread": [
     2,
@@ -162,6 +156,14 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   "contract-descriptors.ts levelWalk spread": [
     2,
     "a lookup of a place's element levels, not kept, cut at SLICE_DEPTH in total",
+  ],
+  "contract-descriptors.ts levelKey composite": [
+    1,
+    "a memo key: a store target's path (a charged definition key) and the steps below it, cut at SLICE_DEPTH in total",
+  ],
+  "contract-descriptors.ts levelKey join": [
+    1,
+    "a memo key: a store target's path (a charged definition key) and the steps below it, cut at SLICE_DEPTH in total",
   ],
   "contract/identity.ts carriedBy step": [1, "a method's name, two identifiers"],
   "contract/levels.ts foldGroups composite": [
@@ -435,13 +437,17 @@ const STORED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a changed place's words after the analysis, once a write through a constant and cut at `SHOWN_PATH`",
   ],
+  "check-result/per-call-stores.ts sharedStoreChecks slice": [
+    1,
+    "a cell's path without its last step, read to word its list's place, not kept; one per store that gets a check",
+  ],
   "check-result/settled-receivers.ts #from from": [
     1,
     "a warning's words after the analysis, once a region and file, its calls charged as message work",
   ],
-  "contract-descriptors.ts #contract key": [
+  "contract-descriptors.ts #assembled shapeKey": [
     1,
-    "the candidate's lowering after the analysis (no ledger): a memo key of a store target's path, cut below",
+    "the candidate's lowering after the analysis (no ledger): a memo key of a store target's path and the shape of its literal, growing with the literal and the path",
   ],
   "check-result/store-contracts.ts #provenanceOf steps": [
     2,

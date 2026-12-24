@@ -19,9 +19,10 @@ export function isCameraPlacement(value: unknown): value is "window" | "stage" {
   return value === "window" || value === "stage";
 }
 
-/** `shown` is `null` for a compound assignment, whose result the compiler cannot know but is never a placement. */
-export function cameraPlacementMessage(shown: string | null): string {
-  return `Camera placement must be "window" or "stage"${shown === null ? "" : `, but this is ${shown}`}.`;
+export const CAMERA_PLACEMENT_RULE = 'Camera placement must be "window" or "stage"';
+
+export function cameraPlacementMessage(shown: string): string {
+  return `${CAMERA_PLACEMENT_RULE}, but this is ${shown}.`;
 }
 
 export function isMediaVolume(value: unknown): value is number {

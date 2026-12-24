@@ -282,6 +282,6 @@ export async function followAtHeightsScenario(cdp, origin) {
   }
   if (lost.length > 0)
     throw new Error(
-      `The conversation left a player who had not scrolled, in px from its end at Start and after each message, in a window ${lost.join("; ")}. At another density than 1, read #8120 first: main loses such a player at some heights`,
+      `The conversation left a player who had not scrolled, in px from its end at Start and after each message, in a window ${lost.join("; ")}`,
     );
 }

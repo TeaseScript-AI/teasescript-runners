@@ -40,7 +40,6 @@ import {
   quietKinds,
   receiverKinds,
   shownLabel,
-  speakerKinds,
   unlistedObject,
 } from "../names.js";
 import { nullWarning, obligation, propertiesOf } from "../reports/warnings.js";
@@ -144,9 +143,9 @@ function argumentsProblem(tag: ItemTag, name: string, call: CallArguments): stri
 
 /**
  * A member access's receiver kinds at the whole access's span; `extra` are its further offending items (an object
- * without the property, an object's own selection). An `extra` one is the property's own answer at the access and
- * explains its unknown kind, which an unknown receiver is too: that receiver owes no second warning there, and its own
- * absence is its own access's (#1469).
+ * without the property, an object's own selection), the property's own answer there: with one, an unknown receiver owes
+ * no second warning, and its own absence is its own access's (#1469). `lacksField`: the receiver's speakers without the
+ * field, where the analysis names them all.
  */
 export function memberChecks(
   walk: Consumers,
@@ -163,6 +162,7 @@ export function memberChecks(
   elements?: readonly ItemTag[],
   argumentsOf: (tag: ItemTag) => string | undefined = () => undefined,
   handlesAlone = false,
+  lacksField: readonly string[] | null = null,
 ): void {
   // (the rule names the receiver's text, a label's where it is one: made where the error or a warning first names it)
   let named:
@@ -182,6 +182,7 @@ export function memberChecks(
         member,
         use,
         ...(elements === undefined ? {} : { elements }),
+        ...(lacksField === null || lacksField.length === 0 ? {} : { lacking: lacksField }),
         ...(shape !== undefined
           ? { arguments: shape }
           : use === "call" && sole !== undefined && isHandleKind(sole)
@@ -198,17 +199,14 @@ export function memberChecks(
   const nulls = kinds.filter((item) => item.tag === "null");
   const others = kinds.filter((item) => item.tag !== "null");
   // (a call on a handle is judged by its kind's methods; a handle's properties, but its own `ownMember` below, and a
-  // speaker's members are the runtime's)
+  // speaker's members are the runtime's, but for speakers the analysis names)
   const unmodelled = (tag: ItemTag): boolean =>
-    REFERENCE.has(tag) && !(use === "call" && isHandleKind(tag));
+    REFERENCE.has(tag) &&
+    !(use === "call" && isHandleKind(tag)) &&
+    !(tag === "speaker" && lacksField !== null);
   // (a handle's own member, `HANDLE_MEMBERS`: a read of its property of one type that is never `null`, a store into a
   // message's `text`, and a store that reaches handles alone, whose value is judged by the property's type, r4-549)
   const name = member.slice(1);
-  const speakerMember = (tag: ItemTag): boolean =>
-    tag === "speaker" && member.startsWith(".") && !member.endsWith("()") &&
-    (use === "store" ? walk.speakerMoments() !== undefined :
-      use === "read" && receiverPlace !== undefined &&
-      walk.speakerMoments()?.calls.fields.through(receiverPlace, name, walk.pass.program.exprAt(site)) === true);
   const ownMember = (tag: ItemTag): boolean =>
     use !== "call" &&
     member.startsWith(".") &&
@@ -236,7 +234,7 @@ export function memberChecks(
   const offending: Offending[] = [
     ...nulls.slice(0, 1).map((item): Offending => [item, `is not null before the ${use}`]),
     ...offendingKinds(lacking).map(({ item }): Offending => [item, has]),
-    ...offendingKinds(others.filter((item) => unmodelled(item.tag) && !ownMember(item.tag) && !speakerMember(item.tag))).map(
+    ...offendingKinds(others.filter((item) => unmodelled(item.tag) && !ownMember(item.tag))).map(
       ({ item }): Offending => [{ ...item, context: "unmodelled" }, has],
     ),
   ];
@@ -340,9 +338,8 @@ export function receivers(walk: Consumers): void {
     walk.reading = d.prep ?? d.node;
     const store = handleStoreOf(walk.admission, d);
     const own = store !== null && store.kind !== "messageHandle" ? store.receiver : null;
+    const receiver = own ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const owner = d.into === undefined ? undefined : program.projOf.get(d.into)?.owner;
-    const field = owner === undefined ? undefined : speakerKinds(walk, owner);
-    const receiver = own ?? field ?? withoutEmpty(walk.run(values.keyItems(d.recv!, d.prep ?? d.node)));
     const at = d.into !== undefined ? ownSpan(walk, d.into, d.site) : d.site;
     const recvPath = keyPath(d.recv!);
     const label = shownLabel(
@@ -402,11 +399,7 @@ export function receivers(walk: Consumers): void {
       property !== "element" &&
       receiver.some((item) => item.tag === "object")
     ) {
-      const presence = field === undefined ? propertyPresence(walk, d.recv!, property) : {
-        state: walk.speakerMoments()!.calls.fields.member(d, property),
-        literal: null,
-        unknown: false,
-      };
+      const presence = propertyPresence(walk, d.recv!, property);
       const alone = receiver.every((item) => item.tag === "object");
       if (presence.state === "none" && alone && !receiver.some((item) => item.guarded === true)) {
         error(

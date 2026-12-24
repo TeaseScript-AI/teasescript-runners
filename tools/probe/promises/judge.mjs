@@ -8,7 +8,6 @@
 //   P ok, P LOST         a sentence that promises a check, with its check or without one
 //   P WIDER              the checks at the part the sentence names let through a kind it keeps out
 //   P STRICTER           they stop a kind the sentence takes
-//   P WRONG CALL         the right kinds taken together, but exchanged between direct literal calls
 //   P OTHER PART         no check reaches the part the sentence names
 //                        (of a write through a constant: its check names another constant or path)
 //   C ok, C UNTOLD       a check, told by a warning that names its place and its kinds, there or at its value's call, or
@@ -34,7 +33,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { placeIn, promiseOf } from "./sentences.mjs";
 import { bare, cellsAt, holdsNothing, isLiteral, syntaxOf } from "./syntax.mjs";
-import { kindsAt, kindsNamed, passes, pathText, typeOfText, typesIn, within } from "./types.mjs";
+import { kindsInto, kindsNamed, passes, pathText, typeOfText, typesIn, within } from "./types.mjs";
 
 const NONE = new Map();
 const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
@@ -44,13 +43,8 @@ const statedKinds = (form, kinds) =>
   form === "fallback" && kinds.size > 1
     ? new Set([...kinds].filter((kind) => kind !== "null"))
     : kinds;
-/** What a promise can name across all the calls that need a check. */
-const chosenType = ({ byCall }) => ({
-  kind: "union",
-  members: byCall.flatMap(({ check }) =>
-    check === null ? [] : check.type.kind === "union" ? check.type.members : [check.type],
-  ),
-});
+/** What a chosen check lets through, each kind where the value before it held that kind. */
+const chosenType = (kinds) => ({ kind: "union", members: kinds.map((kind) => ({ kind })) });
 
 /** Holds one compiled script against the invariant: a list of `{ verdict, group, line, why }`. */
 export function judge({ result, request, checked, facts }) {
@@ -60,7 +54,7 @@ export function judge({ result, request, checked, facts }) {
     cell: core.cellChecks ?? NONE,
     part: core.partChecks ?? NONE,
     add: core.addChecks ?? NONE,
-    chosen: core.calls?.checks ?? NONE,
+    chosen: core.chosenChecks ?? NONE,
     fallback: core.fallbackChecks ?? NONE,
     expected: core.expected ?? NONE,
   };
@@ -78,28 +72,6 @@ export function judge({ result, request, checked, facts }) {
   };
   const syntax = syntaxOf(request, typeText);
   const { parent, fileOf, textOf, named, calledBy, functionAround, placeOf, wayOf } = syntax;
-  // V30 §11 gives a direct literal call's parameter its own kind. No inference of computed arguments here.
-  const literalCalls = (value) => {
-    const store = parent.get(value);
-    if (
-      store?.kind !== "assignmentStatement" ||
-      store.value !== value ||
-      store.target.kind !== "identifier"
-    )
-      return [];
-    const parameter = named(store.target);
-    if (parameter?.kind !== "functionParameter" || parameter.typeAnnotation !== null) return [];
-    return syntax.givenTo(parameter).map((argument) => {
-      const call = parent.get(parent.get(argument));
-      const literal = bare(argument);
-      const kind = {
-        stringLiteral: "string",
-        booleanLiteral: "boolean",
-        numberLiteral: literal.numericType,
-      }[literal.kind];
-      return { call, kind };
-    });
-  };
   const published = result.diagnostics
     .filter(({ span }) => span)
     .map((diagnostic) => ({
@@ -112,18 +84,12 @@ export function judge({ result, request, checked, facts }) {
       start: diagnostic.span.start.offset,
       end: diagnostic.span.end.offset,
     }));
-  // The trial's short warning gives no kinds. Direct literal calls supply an independent comparison.
-  for (const row of published) {
-    if (!row.promise?.target) continue;
-    const [value] = syntax.nodesAt(row.file, row.start, row.end);
-    const calls = literalCalls(value);
-    if (calls.length > 0 && calls.every(({ kind }) => kind !== undefined))
-      row.promise = {
-        form: "store",
-        chosen: true,
-        into: row.promise.target,
-        allowed: new Set(calls.map(({ kind }) => kind)),
-      };
+  // (a sentence about a variable's parts gives a stored list's elements, which only the store shows)
+  for (const { promise, file, start, end } of published) {
+    if (!promise?.into?.parts) continue;
+    let [at] = syntax.nodesAt(file, start, end);
+    while (at != null && at.kind !== "assignmentStatement") at = parent.get(at);
+    promise.into.list = at != null && bare(at.value).kind === "listLiteral";
   }
 
   const finds = [];
@@ -177,7 +143,7 @@ export function judge({ result, request, checked, facts }) {
       if (map === "part")
         for (const { type, path } of check)
           found.push({ map, type, at: at && { ...at, path: at.path + pathText(path) } });
-      else if (map === "chosen") found.push({ map, type: chosenType(check), at });
+      else if (map === "chosen") found.push({ map, type: chosenType(check.kinds), at });
       else if (map === "expected") found.push({ map, type: check, at });
       // (an add's comparison with the earlier items, `first`, tests more than its type says)
       else
@@ -191,16 +157,15 @@ export function judge({ result, request, checked, facts }) {
     // (a fallback's check tests the value it stands in for, not each value on its way)
     for (const node of way.chain)
       for (const each of new Set([node, bare(node)])) {
-        for (const map of ["whole", "part", "add"]) take(map, each, placeOf(each));
+        for (const map of ["whole", "part", "add", "chosen"]) take(map, each, placeOf(each));
         take("fallback", each, null);
-        for (const map of ["cell", "expected", "chosen"]) take(map, each, wayOf(each).at);
+        for (const map of ["cell", "expected"]) take(map, each, wayOf(each).at);
       }
     const inside = [bare(value)];
     for (let node = inside.pop(); node !== undefined; node = inside.pop()) {
       const { at } = wayOf(node);
       if (node !== bare(value)) {
         take("cell", node, at);
-        take("chosen", node, at);
         take("expected", node, at);
       }
       if (node.kind === "loadExpression") take("whole", node, at);
@@ -336,7 +301,7 @@ export function judge({ result, request, checked, facts }) {
     if (into === undefined || at === null)
       return typesIn(type).some((kinds) => same(statedKinds(form, kinds)));
     if (into.root !== at.root) return false;
-    const kinds = kindsAt(type, at.path, into.path);
+    const kinds = kindsInto(type, at.path, into);
     return kinds !== null && same(kinds);
   };
   /** The warnings that stand at a node, in it or around it. */
@@ -489,7 +454,7 @@ export function judge({ result, request, checked, facts }) {
     // there; a value passes where each of them lets it)
     const there = kept
       .filter(({ at }) => at !== null && at.root === into?.root)
-      .map(({ type, at }) => kindsAt(type, at.path, into.path));
+      .map(({ type, at }) => kindsInto(type, at.path, into));
     const looking = there.filter((kinds) => kinds !== null);
     const wider = (kinds) =>
       note(
@@ -729,32 +694,14 @@ export function judge({ result, request, checked, facts }) {
           syntax.nodesAt(file, start, end).some((node) => writerOf(node) === write),
       ),
     );
-  for (const [value, check] of maps.chosen) {
-    const { at } = wayOf(value);
-    const told = warnedAt(value, chosenType(check), at);
-    judgeTold("chosen check", value, told);
-    // A union alone misses a swap.
-    if (!told || neverRuns(value)) continue;
-    for (const { call, kind } of literalCalls(value)) {
-      if (call?.kind !== "callExpression") continue;
-      const number = core.calls.numbers.get(call);
-      if (Array.isArray(number)) continue;
-      const group = check.byCall.find((row) => row.numbers.includes(number));
-      if (group === undefined) {
-        note("P LOST", "no check group for a call", value);
-        break;
-      }
-      if (kind && group.check !== null && !passes({ kind }, group.check.type)) {
-        note(
-          "P WRONG CALL",
-          "chosen check: another call's kind",
-          value,
-          `call on line ${call.span.start.line + 1}`,
-        );
-        break;
-      }
-    }
-  }
+  for (const [store, { kinds }] of maps.chosen)
+    judgeTold(
+      "chosen check",
+      store,
+      warningsAt(store.value).some(
+        ({ promise }) => promise.chosen && speaksOf(promise, chosenType(kinds), placeOf(store)),
+      ),
+    );
   /**
    * The kinds an add's value, or each of its batch, may hold at each path that its literals write out; a parameter
    * without a written type holds what its calls give it.

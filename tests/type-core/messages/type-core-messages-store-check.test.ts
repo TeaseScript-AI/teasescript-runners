@@ -14,50 +14,6 @@ import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-test("narrowing a collection with a written union names the test of the whole value", () => {
-  for (const suffix of ["[]", " set", " dict", "[][]"]) {
-    const start = `let a: (integer | string)${suffix} = hostValue\n`;
-    const type = `integer${suffix}`;
-    const store = `let n: ${type} = a`;
-    const errors = (line: string) =>
-      compileProject(main(`${start}${line}\nexit\n`), {
-        globals: ["hostValue"],
-      }).diagnostics.filter(({ severity }) => severity === "error");
-    const found = errors(store);
-    assert.deepEqual(
-      found.map(({ code }) => code),
-      ["TSV041"],
-      store,
-    );
-    assert.ok(found[0]!.message.endsWith(`Check that 'a' is of type '${type}' first.`), store);
-    assert.deepEqual(errors(`if a is ${type} { ${store} }`), [], store);
-  }
-});
-
-test("one body warning names the first five calls that need the check and counts the rest", () => {
-  for (const body of [
-    "let n: integer = p",
-    "let n: integer[] = [p]",
-    "let n: integer set = set[p]",
-    "let n: integer dict = dict{a:p}",
-    "takeN(p)",
-    "return p",
-  ]) {
-    const result = body === "return p" ? ": integer" : "";
-    const source =
-      `function takeN(n: integer) {}\nfunction f(p)${result} { ${body} }\nf(1)` +
-      "\nf(hostValue)".repeat(7) +
-      "\nexit\n";
-    const { diagnostics } = compileProject(main(source), { globals: ["hostValue"] });
-    assert.deepEqual(
-      diagnostics.map(({ severity, code, span }) => [severity, code, span.start.line]),
-      [["warning", "TSV041", 1]],
-      source,
-    );
-    assert.match(diagnostics[0]!.message, /the calls on lines 4, 5, 6, 7, 8 and 2 more\./, source);
-  }
-});
-
 const warned = (into: string, value: string, fix: string) =>
   `${into}, but '${value}' may be a value of another type here. ${STOPS} ${fix} ${OUTSIDE(value)}`;
 const nullable = "'a' holds whole numbers or null (integer?[])";

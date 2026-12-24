@@ -17,14 +17,18 @@ import { TEMPORAL_KINDS } from "../../temporal-builtins.js";
 import { isTextMember } from "../../text-operations.js";
 import { isKnown, members, type StaticType } from "../../static-types.js";
 import { caseLiteral, impossibleCaseMessage } from "../../switch-cases.js";
-import type { PlaceId, SourceSite } from "../graph.js";
+import type { PlaceId } from "../graph.js";
 import type { FlowNode } from "./flow-graph.js";
 import type { AdmittedType, Answers } from "./answers.js";
 import { joinSteps, keptSteps } from "./budget.js";
 import { changedCopies } from "./check-result/changed-copies.js";
 import { diagnosticSites } from "./check-result/diagnostic-sites.js";
 import { formDecisions } from "./check-result/form-starts.js";
-import { temporaryAddRefusals } from "./check-result/insertions.js";
+import {
+  insertionRefusals,
+  type LiftedAdds,
+  temporaryAddRefusals,
+} from "./check-result/insertions.js";
 import {
   elementReadProofs,
   expressionTypes,
@@ -41,9 +45,7 @@ import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
 import { declaredProperty, selectsElement } from "./method-categories.js";
 import { tagBits } from "./narrowing/kind-bits.js";
-import { momentsOf } from "./moments/moments.js";
-import { COLLECTIONS, OBJECT, OUTSIDE, SPEAKER, UNKNOWN, SUMMED } from "./moments/values.js";
-import { placeAt, propertyStep, siteKey } from "./program.js";
+import { propertyStep, siteKey } from "./program.js";
 import { givesDefault, operandErrors } from "./check-result/operand-errors.js";
 import {
   conversionDefaulted,
@@ -74,7 +76,8 @@ import {
   speakerParts,
   speakerPositions,
 } from "./slice-syntax/speaker-positions.js";
-import { isRunChecked, type Outside, runChecked, speakerStore } from "./slice-syntax.js";
+import { isSpeakerText } from "./contract/terms.js";
+import { isRunChecked, type Outside, runChecked } from "./slice-syntax.js";
 
 /**
  * A gate's refusals, each yielded. Its return is `void`: a `return` of a refusal, as these functions once gave their
@@ -131,7 +134,7 @@ export const SPEAKER_FIELD_KINDS: ReadonlyMap<string, FieldKinds> = new Map([
 /**
  * The operand rules the route reports as the core gives them: C13's (a `for` loop's iterable, a method's argument,
  * what `toJson` writes), C3's (a condition, `and`, `or`, `not`), C4's (an arithmetic or comparison operand), C11's (a
- * `${…}` value), a field's domain at a `"field"` store of `speakerStore` (`speakerField`, #2819) and C12's at a dict
+ * `${…}` value), a built-in field's domain at a store (`speakerField`, #2819) and C12's at a dict
  * literal's key (`key`). An operand diagnostic of any other rule, or of the last two elsewhere, refuses its program.
  */
 const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
@@ -160,6 +163,12 @@ function readsMember(tag: string, name: string): boolean {
   if (tag === "dict") return dictProperty(name) !== undefined;
   if (declaredProperty(tag, name) !== undefined) return true;
   return tag === "string" && name === "length";
+}
+
+/** The speaker table's context over `index` (`SPEAKER_POSITIONS`): the stores whose fields the analysis names. */
+function speakerContext(answers: Answers, index: SliceIndex): SpeakerContext {
+  const { reachedFields } = answers.program();
+  return { index, fieldStore: (store) => reachedFields.has(siteKey(index.site(store.target))) };
 }
 
 /**
@@ -231,25 +240,17 @@ export function* outsideAnswers(
   answers: Answers,
   index: SliceIndex,
   speakers: ReadonlySet<string>,
+  lifted: LiftedAdds,
   nulls: NullOperands,
 ): Refused {
   const at = (site: { readonly file: number; readonly start: number; readonly end: number }) =>
     index.spanAt(site);
   for (const { site, what } of answers.fallbackRefusals)
     yield { file: site.file, span: at(site), what };
-  // (a field's diagnostic only of a store the slice's syntax takes as one, `speakerStore`)
-  const taken = (site: SourceSite): boolean => {
-    const store = index.storeAt(site);
-    return store?.kind === "assignmentStatement" && speakerStore(store, speakers) === "field";
-  };
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (
-      !ROUTE_OPERAND_RULES.has(rule) ||
-      (rule === "speakerField" && !taken(diagnostic.site)) ||
-      (rule === "key" && !index.isDictKey(diagnostic.site))
-    ) {
+    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -331,11 +332,9 @@ export function* outsideAnswers(
   // answer has no kind to check a written type's place by, as V30 §13 does (#5691)
   const admitted = selectionAdmitted(answers, index);
   const nullUse = nullUseReads(answers, index);
+  const { reachedFields } = answers.program();
   for (const read of index.properties) {
-    const program = answers.program();
-    const place = placeAt(program, index.fileOf(read), read.span);
-    if (place !== undefined && !program.regional && (program.speakerPlaces.size > 0 || program.fieldStores.size > 0) &&
-      momentsOf(program, answers.definitions()).calls.fields.prepared(place, program.exprAt(index.site(read)))) continue;
+    if (reachedFields.has(siteKey(index.site(read)))) continue;
     // (a member the receiver's kind lacks stops the run where it is read, TSR017)
     const memberRead = runChecked(
       { file: index.fileOf(read), span: read.span, what: "this member or element read" },
@@ -372,14 +371,14 @@ export function* outsideAnswers(
       };
   }
   // a value that may be a speaker outside the positions the route takes one at (`SPEAKER_POSITIONS`), in a project that
-  // reads a speaker's name or the contextual `speaker` as a value; a project that reads one only as a `field` store's
-  // receiver holds no speaker's value
+  // reads a speaker's name or the contextual `speaker` as a value; one that reads it only as the receiver of stores
+  // whose fields the analysis names holds no speaker's value
   const fieldReceiver = (read: Expression): boolean => {
     const store = index.storeOfReceiver(read);
     return (
       store?.target.kind === "propertyAccessExpression" &&
       store.target.object === read &&
-      speakerStore(store, speakers) === "field"
+      reachedFields.has(siteKey(index.site(store.target)))
     );
   };
   // (an expression the flow graph does not hold has no answer, so no value of its own)
@@ -391,7 +390,7 @@ export function* outsideAnswers(
   const readsSpeaker = index.reads.some(
     (read) => (speakers.has(read.name) || read.name === "speaker") && !fieldReceiver(read),
   );
-  const speakerAt = readsSpeaker ? { index } : null;
+  const speakerAt = readsSpeaker ? speakerContext(answers, index) : null;
   if (speakerAt !== null) {
     const taken = speakerPositions(speakerAt);
     for (const expression of index.expressions)
@@ -436,18 +435,6 @@ export function* outsideAnswers(
   // storage hand in no speaker), and a part below the walk's end
   const entered = speakerEnteredPart(speakerAt, heldKinds);
   const holdsSpeaker = (value: Expression): boolean => {
-    // A checked scalar or collection of scalars cannot contain a speaker, even if a separate list holds one.
-    const program = answers.program();
-    const place = placeAt(program, index.fileOf(value), unwrap(value).span);
-    if (place !== undefined && !program.regional) {
-      const { calls, views } = momentsOf(program, answers.definitions());
-      let held = calls.fields.held(place, views.shared);
-      while (held !== undefined && (held.marks & (OUTSIDE | UNKNOWN | SUMMED)) === 0 &&
-          (held.kinds & (SPEAKER | OBJECT)) === 0) {
-        if ((held.kinds & COLLECTIONS) === 0) return false;
-        held = held.element ?? undefined;
-      }
-    }
     const node = nodeOf(answers, index, value);
     const paths: (readonly string[])[] = [[]];
     for (let path = paths.pop(); path !== undefined; path = paths.pop()) {
@@ -481,16 +468,16 @@ export function* outsideAnswers(
       )
         yield { file: index.fileOf(value), span: value.span, what: "this use of a speaker" };
     }
-  // A declaration may use the contextual `speaker` only to read its own earlier properties (V30 §37).
-  // A built-in field's start value must fit its domain (`SPEAKER_FIELD_KINDS`).
+  // a built-in field's value of a speaker declaration that may not fit it (`SPEAKER_FIELD_KINDS`); a custom property's,
+  // only where it holds the contextual `speaker`, which a declaration may use only to read its own earlier properties
+  // (V30 §37, #4558): one the analysis reads as the speaker's field holds none
   const holdsContextual = (value: Expression): boolean => {
+    const file = index.fileOf(value);
     const pending: Expression[] = [value];
     for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
       if (at.kind === "identifier" && at.name === "speaker") return true;
-      if (at.kind === "propertyAccessExpression") {
-        const receiver = unwrap(at.object);
-        if (receiver.kind === "identifier" && receiver.name === "speaker") continue;
-      }
+      const { start, end } = at.span;
+      if (reachedFields.has(siteKey({ file, start: start.offset, end: end.offset }))) continue;
       for (const child of expressionChildren(at)) pending.push(child);
     }
     return false;
@@ -718,6 +705,8 @@ export function* outsideAnswers(
   for (const refused of copies.refused)
     yield { file: refused.site.file, span: at(refused.site), what: refused.what };
   yield* temporaryAddRefusals(answers, index, copies.errors);
+  // (#3706: an add whose list or argument the route does not follow)
+  yield* insertionRefusals(answers, index, lifted, copies.errors);
 }
 
 function switchSubjects(index: SliceIndex): ReadonlySet<Expression> {
@@ -1123,6 +1112,9 @@ function fromOutside(
     if (tested !== null && (tested & ~taken) === 0) return false;
     const read = answers.at(node)?.place ?? null;
     if (read === null) return true;
+    // (a store too: the setter checks it)
+    if (position === "interpolation" && isSpeakerText(answers.program().place(read.id).kind))
+      return false;
     const admitted = answers.admittedType(read.id, joinSteps(read.path, steps));
     return (
       admitted.by === "undecided" ||

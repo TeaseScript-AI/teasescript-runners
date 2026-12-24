@@ -1,7 +1,9 @@
+import { canonicalWebUrl } from "../../src/web-url.js";
 import type {
   MessageMarkup,
   MessageMarkupBlock,
   MessageMarkupLine,
+  MessageMarkupLinkSpan,
   MessageMarkupPlainSpan,
   MessageMarkupSpan,
 } from "../../src/message-markup.js";
@@ -11,6 +13,8 @@ export interface PlayerMarkupPiece {
   readonly classes: readonly string[];
   readonly style: Readonly<Record<string, string>>;
   readonly href: string | null;
+  /** The link's whole address where its label does not show it, else `null`: a bare address shows it itself. */
+  readonly address: string | null;
 }
 
 export interface PlayerMarkupLine {
@@ -74,6 +78,13 @@ function prepareLine(line: MessageMarkupLine): PlayerMarkupLine {
     boundaryAt(boundaries, span.end).ending.push(span);
   }
 
+  const bareLinks = new Set(
+    line.spans.filter(
+      (span) =>
+        span.kind === "link" &&
+        canonicalWebUrl(line.text.slice(span.start, span.end)) === span.target,
+    ),
+  );
   const positions = [...boundaries.keys()].sort((left, right) => left - right);
   const active = new Map<MessageMarkupSpan["kind"], MessageMarkupSpan[]>();
   const pieces: PlayerMarkupPiece[] = [];
@@ -95,7 +106,7 @@ function prepareLine(line: MessageMarkupLine): PlayerMarkupLine {
 
     const next = positions[index + 1]!;
     if (next === position) continue;
-    const piece = pieceFor(line.text.slice(position, next), active);
+    const piece = pieceFor(line.text.slice(position, next), active, bareLinks);
     pieces.push(piece);
   }
 
@@ -126,7 +137,7 @@ type Innermost = <Kind extends SpanKind>(
 interface PieceMarks {
   readonly classes: string[];
   readonly style: Record<string, string>;
-  href: string | null;
+  link: MessageMarkupLinkSpan | null;
 }
 
 function plainClass(kind: MessageMarkupPlainSpan["kind"]) {
@@ -167,23 +178,26 @@ const SPAN_MARKS: Readonly<Record<SpanKind, (marks: PieceMarks, innermost: Inner
     }
   },
   link: (marks, innermost) => {
-    marks.href = innermost("link")?.target ?? null;
+    marks.link = innermost("link") ?? null;
   },
 };
 
 function pieceFor(
   text: string,
   active: ReadonlyMap<SpanKind, readonly MessageMarkupSpan[]>,
+  bareLinks: ReadonlySet<MessageMarkupSpan>,
 ): PlayerMarkupPiece {
   // EVIDENCE: invariant: `prepareLine` files each span under its own kind.
   const innermost = ((kind) => active.get(kind)?.at(-1)) as Innermost;
-  const marks: PieceMarks = { classes: [], style: {}, href: null };
+  const marks: PieceMarks = { classes: [], style: {}, link: null };
   for (const mark of Object.values(SPAN_MARKS)) mark(marks, innermost);
+  const { link } = marks;
   return Object.freeze({
     text,
     classes: Object.freeze(marks.classes),
     style: Object.freeze(marks.style),
-    href: marks.href,
+    href: link?.target ?? null,
+    address: link === null || bareLinks.has(link) ? null : link.target,
   });
 }
 

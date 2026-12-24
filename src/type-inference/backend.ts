@@ -5,7 +5,6 @@ import type {
   CallExpression,
   Expression,
   FileTarget,
-  FunctionDeclaration,
   FunctionParameter,
   GlobalStatement,
   Identifier,
@@ -20,8 +19,6 @@ import type { ConstantWrite } from "../constant-rules.js";
 import type { Sharing } from "../operation-checks.js";
 import type {
   AddCheckPlan,
-  CallCheckPlan,
-  CallReaderPlan,
   PartCheckPlan,
   PlanImage,
   PlanTag,
@@ -186,15 +183,19 @@ export interface CoreRuntimeChecks {
   readonly partChecks: ReadonlyMap<LetStatement | AssignmentStatement, readonly PartCheckPlan[]>;
   /** The list adds whose receiver's items settle its element when the script runs, with their checks (#3706). */
   readonly addChecks?: ReadonlyMap<CallExpression, AddCheckPlan>;
-  /** The same numbering for an entire body, its outgoing calls and the expressions checked there. */
-  readonly calls?: CallChecks;
+  /** The stores `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768). */
+  readonly chosenChecks?: ReadonlyMap<AssignmentStatement, ChosenCheck>;
 }
 
-export interface CallChecks {
-  readonly kinds: ReadonlyMap<FunctionDeclaration, number>;
-  readonly numbers: ReadonlyMap<CallExpression, number | readonly number[]>;
-  readonly checks: ReadonlyMap<Expression, CallCheckPlan>;
-  readonly readers?: ReadonlyMap<CallExpression, CallReaderPlan>;
+/**
+ * The check of a store `old = fresh` that the parameter's value before it chooses (V30 §11; accepted record r4-540): the
+ * store runs where `old` holds one of `kinds` and `fresh` fits that one; any other value of `old` stops there.
+ */
+export interface ChosenCheck {
+  /** The families the parameter's calls and default bring, a whole number counted as a `number` where one widens. */
+  readonly kinds: readonly ("integer" | "number" | "string" | "boolean")[];
+  /** The receiving place as the message names it (`TypeCheckPlan.place`). */
+  readonly place: string;
 }
 
 /** No core checks, which lowering reads for a legacy result. */

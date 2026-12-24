@@ -3,8 +3,6 @@
 // packages named in `PACKAGES` and the sources in `FIXTURES`. A journey with `fixedTime` plays with its pages' `Date`
 // standing at that moment. See `pictures.mjs` for the contract.
 
-import { CONVERSATION_ENTRANCE_MS } from "../../player/presentation/conversation-entrance.ts";
-
 /** The sizes pictured by default, and those of the approved set: a phone's and a desktop's. */
 export const SIZES = ["360x667", "1280x600"];
 
@@ -51,13 +49,6 @@ const entry = (name) =>
 const saved = (action) =>
   `.hallway:not([hidden]) [data-hallway-saved="${action}"][data-hallway-room="normal"]`;
 const choice = (frame, label) => frame.getByRole("button", { name: label, exact: true });
-/** Presses the choice `label` once the controls have come in: the Playroom takes no press that began earlier (#7702). */
-async function press(frame, label) {
-  const button = choice(frame, label);
-  await button.waitFor();
-  await settle(CONVERSATION_ENTRANCE_MS);
-  await button.click();
-}
 const savedData = (page) =>
   page.locator('.hallway:not([hidden]) .hallway-saved[data-hallway-room="normal"] > summary');
 const field = (frame) =>
@@ -296,7 +287,7 @@ export const JOURNEYS = [
       await shot(page, "restart-question");
       await closeDialog(page);
       frame = await enter(page, "continue");
-      await press(frame, "One point");
+      await choice(frame, "One point").click();
       await frame.locator("[data-session-end-dialog]").waitFor();
       await shot(page, "the-end", frame);
       await frame.locator("[data-session-end-close]").click();
@@ -335,7 +326,7 @@ export const JOURNEYS = [
       // A session played to its end: the hallway's Start, Saved data open; Import refusing a text that is no export.
       const page = await open.hosted("kept-session");
       const frame = await enter(page, "start");
-      await press(frame, "One point");
+      await choice(frame, "One point").click();
       await frame.locator("[data-session-end-dialog]").waitFor();
       await frame.locator("[data-session-end-close]").click();
       await hallwayShown(page);
@@ -391,7 +382,7 @@ export const JOURNEYS = [
       await frame.evaluate(() => {
         globalThis.__hold = true;
       });
-      await press(frame, "One point");
+      await choice(frame, "One point").click();
       await frame.locator("[data-session-wait-keep]").waitFor({ timeout: 15_000 });
       await shot(page, "wait", frame);
     },
@@ -408,7 +399,7 @@ export const JOURNEYS = [
     async run({ open, shot }) {
       const page = await open.hosted("composer-area");
       const frame = await enter(page, "start");
-      await press(frame, label);
+      await choice(frame, label).click();
       await frame.locator('[role="dialog"]').waitFor();
       await shot(page, state, frame);
     },
@@ -485,7 +476,7 @@ export const JOURNEYS = [
       await page.locator("[data-session-start]", { hasText: "Continue" }).waitFor();
       await shot(page, "start-page-continue");
       await page.locator("[data-session-start]").click();
-      await press(page, "One point");
+      await choice(page, "One point").click();
       await page.locator("[data-session-end-dialog]").waitFor();
       await shot(page, "plain-the-end");
       // A script stop with Debug on offer.
@@ -707,18 +698,18 @@ export const JOURNEYS = [
       const page = await open.hosted("draws");
       const frame = await askedDraws(page);
       const picker = frame.locator("[data-random-draw-picker]");
-      await press(frame, "Draw");
+      await choice(frame, "Draw").click();
       await picker.waitFor();
       await shot(page, "debug-draw-listed", frame);
       await picker.getByRole("button", { name: "3", exact: true }).click();
       await uncover(page, frame);
-      await press(frame, "Typed");
+      await choice(frame, "Typed").click();
       await picker.waitFor();
       await shot(page, "debug-draw-value", frame);
       await frame.locator("[data-random-draw-value]").fill("7");
       await picker.locator("button", { hasText: "Use this value" }).click();
       await uncover(page, frame);
-      await press(frame, "Shuffle");
+      await choice(frame, "Shuffle").click();
       await picker.waitFor();
       await shot(page, "debug-draw-order", frame);
     },
@@ -803,13 +794,13 @@ export const JOURNEYS = [
       const page = await open.hosted("long-draws");
       const frame = await askedDraws(page);
       const picker = frame.locator("[data-random-draw-picker]");
-      await press(frame, "Draw");
+      await choice(frame, "Draw").click();
       await picker.waitFor();
       await shot(page, "debug-draw-long-value", frame);
       await frame.locator("[data-random-draw-value]").fill("7");
       await picker.locator("button", { hasText: "Use this value" }).click();
       await uncover(page, frame);
-      await press(frame, "Shuffle");
+      await choice(frame, "Shuffle").click();
       await picker.waitFor();
       await shot(page, "debug-draw-long-order", frame);
     },
@@ -820,7 +811,7 @@ export const JOURNEYS = [
     async run({ open, shot }) {
       const page = await open.hosted("long-outcomes");
       const frame = await askedDraws(page);
-      await press(frame, "Draw");
+      await choice(frame, "Draw").click();
       await frame.locator("[data-random-draw-outcome]").first().waitFor();
       await shot(page, "debug-draw-long-outcome", frame);
     },

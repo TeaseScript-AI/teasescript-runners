@@ -176,7 +176,10 @@ const cases: readonly (readonly [string, string])[] = [
     "let ss = [set[1]]\nsay ss.random.indexOf(1)\nexit\n",
     "Copy 'ss.random' into a list with the toList method first.",
   ],
-  ["let rack = [player]\nsay rack.random.rank\nexit\n", "Assign the property before this line."],
+  [
+    "let rack = [player, hostValue]\nsay rack.random.title\nexit\n",
+    "Assign the property before this line.",
+  ],
   [
     'speaker sage { title: "Sage" }\nlet value = sage\nsay value.get(0, default: 3)\nexit\n',
     "A speaker has no methods. Use one of its properties instead.",
@@ -490,9 +493,11 @@ const cases: readonly (readonly [string, string])[] = [
  */
 test("a fix whose subject is no stable path, or not on one line, keeps its advice without an example (#1195)", () => {
   for (const [source, fix] of cases) {
-    const messages = compileProject([{ path: "main.tease", source }], {
-      globals: ["hostValue"],
-    }).diagnostics.map(({ message }) => message);
+    const request = coreRequest([{ path: "main.tease", source }]);
+    assert.ok(request !== null, source);
+    const { diagnostics } = analyseCore(request);
+    const text = messageSource([source], diagnostics);
+    const messages = diagnostics.map((diagnostic) => coreMessage(diagnostic, text));
     assert.ok(
       messages.some((message) => message.includes(fix)),
       `${source}: ${messages.join(" | ")}`,

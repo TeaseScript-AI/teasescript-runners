@@ -164,7 +164,8 @@ holds**).
 **A block** runs in a frame of its own (`kind: "block"`), entered at its region's entry place with every slot unset
 but its region's record ("Shared variables") and a media block's own handle, `fr.activation` the activation of the
 code that started its timer, showed its button or played its media. At a `boundary` row `Q = 2(i + 1)` after an instruction that may start a block
-(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one, generated code runs
+(`mayStartBlockWithoutWaitingAt(i)`), or after the store of the handle of a timer that may start one or of a play with
+blocks, generated code runs
 `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and then `case Q:`. After an `if`'s or a `while`'s test, and after a
 `repeat`'s or a `for`'s head, the boundary is the chosen way's place (`wayPlaces`: `2(i + 1)`, the round taken, or the
 false way's `2 · target`, past a loop it leaves), whose due code and `case` stand
@@ -185,7 +186,8 @@ Any other parked action, and another media's wait, stays parked.
 (`catchUpThrough`) with `generatedExecution`; then, at an instruction boundary, the first queued block
 starts when it may (`blockMayStart`): `blocks.ts` parks the foreground action if present, one of `PARKED_KINDS` (any
 other is a defect), and pushes its frame; while the foreground action is pending the operation stops; otherwise the top frame
-re-enters at its place. On `rt.CALL` with the call
+re-enters at its place. A block of a play whose handle the top frame has still to store (`blockStartsAt`) starts at the
+boundary after that store instead. On `rt.CALL` with the call
 `rt.call` recorded the driver pushes the callee at its entry place, sharing its caller's activation record, its supplied
 arguments in their parameters' slots or, for one a block shares, its region record's fields; on a function's return it
 pops the frame, writes a copy of the value (`null` for `rt.VOID`) into the caller's destination slot and moves the caller to `2(i + 1)`; on a block's return it releases the
@@ -472,7 +474,12 @@ and a running block's interruption from it, and `generatedCallStack` reads its f
 button busy; `runnable` holds for a ready or running session, and for a waiting one when a queued block may start
 (`blockMayStart`), and never while a draw is pending. The
 view (`GeneratedSessionView`, `host-operations.ts`) holds `place` for its instruction; `suspendedAtMs` is the running
-block's start.
+block's start. `flowBreaks` counts how often the flow broke: at a `goto` of a label or a file, at an `end` that abandoned
+a block, at the return of a block that asked a question, and at each question of another statement than the last one's: the
+places of the chain's frames tell, so a function's statement is another one for each place that calls it. A host can so
+tell a statement that asks again, as in a loop, from another question, which the events alone do not always show. A fork
+takes the count along; no save holds it, so a restored session counts from 0 again, a block that runs at the restore counts
+as having asked, and a Debug recording's witness leaves the count out (`normalizedPublication`).
 `callStack` gives the active calls outermost first, the bottom root none: each function frame from its caller's `callFunction` at the caller's place `2i` and the plan's definition; a called file's root frame,
 or the one a `goto` in it put in its place, `kind: "file"` with no function, from the
 file `call` at the caller's place `2i`, its span the call's and its return instruction `i + 1`; a block frame as a timer's, a button's or a media block, from its handler's definition, with interruption `"timer"`, `"button"`

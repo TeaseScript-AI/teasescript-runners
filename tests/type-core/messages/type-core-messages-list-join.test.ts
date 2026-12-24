@@ -2,9 +2,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compileProject } from "../../../src/compiler.js";
+import { analyseCore } from "../../../src/type-inference/core/answers.js";
+import { reportedDiagnostics } from "../../../src/type-inference/core/check-result/check-result.js";
+import { coreMessage, messageSource } from "../../../src/type-inference/core/messages.js";
+import { coreRequest } from "../../helpers/type-core-analysis.js";
 import { MODES, inMode } from "../../helpers/type-core-oracles.js";
-import { main, reported as messages } from "../../helpers/type-core/type-core-messages-setup.js";
+import { main } from "../../helpers/type-core/type-core-messages-setup.js";
 
 /**
  * #1272 (V30 §4, §16, ADR 0021 1.3): a list's `+` and `+=` mix elements as a literal does: the current checker's
@@ -14,8 +17,13 @@ import { main, reported as messages } from "../../helpers/type-core/type-core-me
  */
 test("a list's '+' mixes element types as a literal does, with the current checker's sentence at the join (#1272)", () => {
   const sited = (source: string): string[] => {
-    return compileProject(main(source), { globals: ["hostValue"] }).diagnostics.map(
-      ({ code, span, message }) => `${code} [${span.start.offset},${span.end.offset}) ${message}`,
+    const request = coreRequest(main(source));
+    assert.ok(request !== null, source);
+    const answers = analyseCore(request);
+    const text = messageSource([source], answers.diagnostics);
+    return [...reportedDiagnostics(answers)].map(
+      (diagnostic) =>
+        `${diagnostic.code} [${diagnostic.site.start},${diagnostic.site.end}) ${coreMessage(diagnostic, text)}`,
     );
   };
   const mix = (operator: string, kinds: string, fix: string): string =>
@@ -147,11 +155,15 @@ test("a list's '+' mixes element types as a literal does, with the current check
  * sharing on and off.
  */
 function joinAnswers(source: string): string[] {
+  const request = coreRequest(main(source));
+  assert.ok(request !== null, source);
   const runs = MODES.map((mode) =>
-    inMode(mode, () => messages(main(source)))
-      .filter(({ error }) => error)
-      .map(({ code, message }) =>
-        code === "TSV044" ? `${code} ${message.split(". A list holds")[0]}` : code,
+    [...reportedDiagnostics(inMode(mode, () => analyseCore(request)))]
+      .filter((diagnostic) => diagnostic.class === "compile-error")
+      .map((diagnostic) =>
+        "rule" in diagnostic && diagnostic.rule.rule === "mixed"
+          ? `${diagnostic.code} ${JSON.stringify([diagnostic.rule.type, diagnostic.kinds])}`
+          : diagnostic.code,
       ),
   );
   for (const run of runs) assert.deepEqual(run, runs[0], source);
@@ -322,16 +334,18 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
   for (const store of ["d += [1]", "d = d + [1]"])
     assert.deepEqual(
       joinAnswers(`let d: null[] = [null]\n${store}\nsay d.length\nexit\n`),
-      [`TSV044 '${store.includes("+=") ? "+=" : "+"}' would mix null and a whole number (integer)`],
+      [`TSV044 ${JSON.stringify([["null"], ["integer"]])}`],
       store,
     );
   // a call's written result a join carries deeper than any written copy (in a literal's property or element, below
   // two): the decider reads it at every depth a stop stands at, the values' too (#1410's `stopDepths`), so a union keeps
   // out what it does not hold, warnings included, as V1 has them (an open one's copy decides nothing, V30 §12)
   const reported = (source: string): string[] => {
+    const request = coreRequest(main(source));
+    assert.ok(request !== null, source);
     const runs = MODES.map((mode) =>
-      inMode(mode, () => messages(main(source))).map(
-        ({ error, code }) => `${error ? "E" : "W"} ${code}`,
+      reportedDiagnostics(inMode(mode, () => analyseCore(request))).map(
+        (diagnostic) => `${diagnostic.class === "compile-error" ? "E" : "W"} ${diagnostic.code}`,
       ),
     );
     for (const run of runs) assert.deepEqual(run, runs[0], source);
@@ -364,7 +378,13 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
  */
 test("a list join's fix, pasted as the declaration it offers, holds every element the join brings (#1272)", () => {
   const reported = (source: string): string[] => {
-    return messages(main(source)).map(({ code, message }) => `${code} ${message}`);
+    const request = coreRequest(main(source));
+    assert.ok(request !== null, source);
+    const answers = analyseCore(request);
+    const text = messageSource([source], answers.diagnostics);
+    return [...reportedDiagnostics(answers)].map(
+      (diagnostic) => `${diagnostic.code} ${coreMessage(diagnostic, text)}`,
+    );
   };
   const elements = ["1", "1.5", '"x"', "true", "{n: 1}", "1, null", "null, 2.5", '"x", null'];
   const sources: string[] = [];

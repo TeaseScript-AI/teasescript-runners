@@ -202,6 +202,30 @@ test("adjusting remaining changes only the current round and zero expires it imm
   ]);
 });
 
+test("an answer added to a timer's remaining time adds to the time read before the question", async () => {
+  // V30 §5, in a script without a block: 60 s read, then 20 s of thinking and the answer 10.
+  for (const statement of [
+    't.remaining += askInteger("Extra?") * 1 s',
+    't.remaining = t.remaining + askInteger("Extra?") * 1 s',
+  ]) {
+    const trace = await timed(
+      `let t = timer(duration: 60 s, async: true)\n${statement}\nsay "\${t.remaining}", instant\nexit`,
+      [RUN, at(20_000), answer("10", "number"), RUN],
+      { fork: true },
+    );
+    assert.deepEqual(said(trace), ["Extra?", "1 minute 10 seconds"], statement);
+  }
+});
+
+test("a += adds to the value read before a zero timer in its right side starts its block", async () => {
+  // V30 §5: 1 read, then the block stores 100, then 1 + 1 is stored.
+  const trace = await timed(
+    'let o = { n: 1 }\no.n += [timer(duration: 0 s, async: true) { o.n = 100 }].length\nsay "${o.n}", instant\nexit',
+    [RUN],
+  );
+  assert.deepEqual(said(trace), ["2"]);
+});
+
 test("a paused repeating timer expiring at zero stays paused with a full next round", async () => {
   const trace = await timed(
     [

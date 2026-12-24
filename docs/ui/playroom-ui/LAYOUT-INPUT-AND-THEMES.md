@@ -223,7 +223,8 @@ browser scroll behavior with matching scrollbar colors.
 - actual interactive controls take precedence over viewport-wide pacing-skip gestures;
 - functional motion is allowed for carousel/snap movement, drawer/rail transitions, mystery-timer indeterminate motion,
   edge fades, fullscreen auto-hide chrome, content entering the transcript, and similarly meaningful state transitions;
-- `prefers-reduced-motion` reduces/removes non-essential animation while preserving understandable state changes.
+- `prefers-reduced-motion` reduces/removes non-essential animation while preserving understandable state changes: a
+  dialog, the drawer, the notification panel, a menu, a tooltip and their scrims then show and leave at once.
 
 ## Z-order, overlays, and click-through
 

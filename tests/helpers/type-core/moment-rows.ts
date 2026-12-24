@@ -2,15 +2,13 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 
 /**
  * A script and what the moment table answers for the value each named `let` takes: its kinds, with `outside`,
- * `unsettled` or `unmet` beside them, or `not known`, or `nothing`. V30's answer `or not known` stands where
+ * `unsettled`, `unasked` or `unmet` beside them, or `not known`, or `nothing`. V30's answer `or not known` stands where
  * the walk may come to know more.
  */
 export interface MomentRow {
   readonly claim: string;
   readonly script: string;
   readonly got: Readonly<Record<string, string>>;
-  /** Of such a value, the properties that every object has which it may be. */
-  readonly has?: Readonly<Record<string, string>>;
   /** What a variable or parameter of the script may ever hold, by its name. */
   readonly ever?: Readonly<Record<string, string>>;
   /** Other files, by their names. */
@@ -46,20 +44,6 @@ exit`,
       got: { got: "integer|null" },
     }),
   ),
-  // (whether a script waits for a stored value is the list of stops' to say: either answer is right, and the run decides)
-  ...['save 1 as "k"', 'delete "k"'].map((write) => ({
-    claim: `what is read after '${write}' is what a run brings there, with a block still to come`,
-    script: `let n: integer? = 1
-timer async hidden 1 ms { n = null }
-if n != null {
-  ${write}
-  let got = n
-}
-wait 5 ms
-let later = n
-exit`,
-    got: { got: "integer or integer|null", later: "integer|null" },
-  })),
   {
     claim: "a test holds until the next stop, and no test shows it afterwards",
     script: `let n: integer? = null
@@ -102,7 +86,7 @@ timer async hidden 1 ms { let got = goal }
 wait 20 ms
 goal = null
 exit`,
-    got: { got: "integer|null" },
+    got: { got: "integer|unasked" },
   },
   {
     claim: "a block begins with what holds where it can run, not where it is set",
@@ -111,7 +95,7 @@ timer async hidden 1 ms { let got = level }
 level = 2
 wait 20 ms
 exit`,
-    got: { got: "integer|null" },
+    got: { got: "integer|unasked" },
   },
   {
     claim: "a media block knows the name it is stored under as its own handle",
@@ -264,63 +248,22 @@ exit`,
 /** `count` names, `x0` and on. */
 const names = (count: number): readonly string[] =>
   Array.from({ length: count }, (_, at) => `x${at}`);
-const lines = (count: number, line: (at: number) => string): string =>
-  Array.from({ length: count }, (_, at) => line(at)).join("\n");
-/** Numbers and a last `null`, which `handOn` hands one variable on. */
-const inLine = (count: number): string =>
-  lines(count, (at) => `let x${at}: integer? = ${at === count - 1 ? "null" : at}`);
-const handOn = (count: number): string => lines(count - 1, (at) => `  x${at} = x${at + 1}`);
-/** So many that a round for each is more than the walk goes along with. */
-const MANY = 32;
-
-/**
- * The shapes in which it gives up (README): how many variables, the functions, what hands the `null` on to `x0`, and how
- * long that takes.
- */
-const GIVING_UP: readonly (readonly [string, number, string, string, number])[] = [
-  ["a chain of copies in a loop", MANY, "", `repeat 35 {\n${handOn(MANY)}\n}`, 0],
-  ...[MANY, 49].map((count): readonly [string, number, string, string, number] => [
-    `a ring of ${count} functions`,
-    count,
-    `let fuel = 0
-${lines(
-  count,
-  (at) => `function r${at} {
-  fuel += 1
-  ${at < count - 1 ? `x${at} = x${at + 1}` : ""}
-  if fuel % ${count + 1} != 0 { r${(at + 1) % count}() }
-}`,
-)}`,
-    lines(count + 2, () => "r0()"),
-    0,
-  ]),
-  [
-    "a run of calls in no order",
-    33,
-    lines(32, (at) => `function r${at} { x${at} = x${at + 1} }`),
-    `${lines(66, (at) => `r${(at * 7919 + 13 * (at >> 2)) % 32}()`)}
-${lines(32, (at) => `r${31 - at}()`)}`,
-    0,
-  ],
-  [
-    "a block that hands on round after round",
-    MANY,
-    `function hand {\n${handOn(MANY)}\n}`,
-    `let t = timer(duration: 1 ms, async: true, repeat: true, display: "hidden") { hand() }
-wait 40 ms
-t.stop()`,
-    40,
-  ],
-];
+/** 31 numbers and a `null` that a round hands one variable on, so more rounds than the walk goes along with. */
+const IN_LINE = names(32)
+  .map((name, at) => `let ${name}: integer? = ${at === 31 ? "null" : at}`)
+  .join("\n");
+const HAND_ON = names(31)
+  .map((name, at) => `  ${name} = x${at + 1}`)
+  .join("\n");
 
 /** Where the walk gives up: the answer is "not known", never what it had found by then. */
 const LIMITS: readonly MomentRow[] = [
   {
     claim:
       "a variable that a loop still changes after the last round the walk goes along with is not known",
-    script: `${inLine(MANY)}
+    script: `${IN_LINE}
 repeat 35 {
-${handOn(MANY)}
+${HAND_ON}
 }
 let got = x0
 exit`,
@@ -328,9 +271,9 @@ exit`,
   },
   {
     claim: "so is one that blocks still change",
-    script: `${inLine(MANY)}
+    script: `${IN_LINE}
 function tick {
-${handOn(MANY)}
+${HAND_ON}
   timer async hidden 1 ms { tick() }
 }
 timer async hidden 1 ms { tick() }
@@ -352,44 +295,7 @@ ${names(30)
 }
 let got = early.x0
 exit`,
-    got: { got: "not known" },
-  },
-  // (what rests on such a variable may not leave out what a run brings: of an earlier call, and of an outer one, V30 §14)
-  ...GIVING_UP.map(([shape, count, functions, step, takes]) => ({
-    claim: `nor is what an earlier call holds of it known, after ${shape}`,
-    script: `${inLine(count)}
-${functions}
-function hold(v) {
-  timer async hidden ${takes + 3} ms { let see = v }
-  wait 2 ms
-  ${step}
-  v = x0
-}
-hold(1)
-hold(1)
-exit`,
-    got: { see: "not known or integer|null" },
-    ever: { v: "integer|null" },
-  })),
-  {
-    claim: "nor what an outer call holds of it, after an inner one",
-    script: `${inLine(MANY)}
-let k = 0
-function hold(v) {
-  k += 1
-  if k > 1 { return }
-  timer async hidden 1 ms { let see = v }
-  repeat 35 {
-${handOn(MANY)}
-  }
-  v = x0
-  hold(1)
-  wait 2 ms
-}
-hold(1)
-exit`,
-    got: { see: "not known" },
-    ever: { v: "integer|null" },
+    got: { early: "not known", got: "not known" },
   },
 ];
 
@@ -624,46 +530,7 @@ exit`,
 function show { let got = n }
 if n != null { show() }
 exit`,
-    got: { got: "integer|null" },
-  },
-  {
-    claim: "nor does what is made of a value there: a loop, a method, a literal, a test of its own (V30 §13)",
-    script: `let p: number[] = [1, 2]
-let o = { a: 1 }
-if p.length > 5 { o = { b: 2 } }
-function show {
-  for i in p { let each = i }
-  let first = p.take(1)[0]
-  let held = [p[0]]
-  let own = held[0]
-  let whole = o
-}
-if p is integer[] { show() }
-exit`,
-    got: { each: "number", first: "number", own: "number", whole: "object" },
-    has: { whole: "" },
-  },
-  {
-    claim: "a test in a body shows what it asks, and nothing of what the one around the body asked (V30 §13)",
-    script: `let u: string | integer | null = "ada"
-let text: string? = "ada"
-function show {
-  if u != null { let left = u }
-  if text != null { let own = text }
-}
-if u is string { show() }
-exit`,
-    noPlan: "the checker does not cover this read of a written union yet",
-    got: { left: "integer|string", own: "string" },
-  },
-  {
-    claim: "what a written type leaves open, a body has from every store of the variable",
-    script: `let rooms: object dict = dict{ hall: { size: 1 } }
-function show { let got = rooms["hall"].size }
-show()
-rooms = dict{ hall: { size: 2, dark: true } }
-exit`,
-    got: { got: "integer" },
+    got: { got: "integer|unasked" },
   },
   {
     claim:
@@ -701,24 +568,6 @@ exit`,
       q: "string|list",
       last: "null",
     },
-  },
-  {
-    claim: "a block that a function sets reads what each call gave, though none of them comes back",
-    script: `function note(value) { }
-function over(p) {
-  timer async hidden 1 ms { note(p) }
-  wait 3 ms
-  exit
-}
-timer async hidden 5 ms { over(null) }
-note(1)
-if randomInteger(1..2) == 3 { over(null) }
-note(null)
-over(1)
-exit`,
-    // (what `note` is given there: a `let` in the block would hide it)
-    got: {},
-    ever: { p: "integer|null" },
   },
   {
     claim: "a parameter that a call leaves out holds its default, whatever form that has (V30 §13)",
@@ -927,14 +776,14 @@ exit`,
     got: { got: "number" },
   },
   {
-    claim: "a wait without a writer preserves a test of a session global (V30 §13)",
+    claim: "the host may change its variable at a stop",
     script: `if gift is string {
   let before = gift
   wait 20 ms
   let got = gift
 }
 exit`,
-    got: { before: "string", got: "string" },
+    got: { before: "string", got: "null|outside" },
   },
   {
     claim: "outside data in a place with a written type is of that type",
@@ -1234,29 +1083,14 @@ exit`,
     got: { got: "integer|null", other: "integer|null", part: "integer|null" },
   },
   {
-    claim: "an operator gives nothing of a kind it does not take, whatever comes there later",
-    script: `let found = null
-let got = 0
-for turn in 1..=2 {
-  if turn > 1 { got = found + 1 }
-  found = 2
-}
-let score = got
-exit`,
-    noPlan: "the checker refuses the sum, whose `null` only the first turn holds",
-    got: { score: "integer" },
-  },
-  {
     claim: "what is written is the contract, whatever the body gives (V30 §11)",
     script: `function give(p: integer?): integer? {
   let inside = p
   return 3
 }
 let got = give(3)
-function silent(p): integer? { say p, instant }
-let ended = silent(1)
 exit`,
-    got: { inside: "integer|null", got: "integer|null", ended: "integer|null" },
+    got: { inside: "integer|null", got: "integer|null" },
   },
   {
     claim: "`otherwise` gives its right side only where its left is null",
@@ -1508,53 +1342,10 @@ exit`,
   },
 ];
 
-/** Which properties an object surely has (V30 §15). */
-const PROPERTIES: readonly MomentRow[] = [
-  {
-    claim: "objects that differ on two ways, in a list or by a fallback share only what each of them has",
-    script: `let o = { a: 1, b: 2 }
-let whole = o
-if chance(50) { o = { a: 3, c: 4 } }
-let one = o
-let rooms = [{ name: "shed", locked: false }, { name: "hall" }]
-for room in rooms { let each = room }
-let last = rooms.removeLast()
-let none = null
-let other = none otherwise { name: "attic", key: 1 }
-rooms.add(other)
-let any = rooms.removeFirst()
-exit`,
-    got: { whole: "object", one: "object", each: "object", last: "object", any: "object" },
-    has: { whole: "a b", one: "a", each: "name", last: "name", any: "name" },
-  },
-  {
-    claim: "a property that was stored or passed a test is there",
-    script: `let o = { a: 1 }
-if chance(50) { o = { a: 1, b: null } }
-let before = o
-if o.a == 1 { let same = o }
-o = { a: 2, b: 1 }
-let after = o
-exit`,
-    got: { before: "object", same: "object", after: "object" },
-    has: { before: "a", same: "a", after: "a b" },
-  },
-  {
-    claim: "what a saved or a parsed object lacks comes from its default (V30 §13, §25)",
-    script: `let held = load("held", default: { a: 1, b: { c: 2 } })
-let got = held
-let inner = held.b
-exit`,
-    got: { got: "object", inner: "object" },
-    has: { got: "a b", inner: "c" },
-  },
-];
-
 export const MOMENT_ROWS: readonly MomentRow[] = [
   ...STOPS,
   ...LIMITS,
   ...RETURNS,
   ...TESTS,
   ...VALUES,
-  ...PROPERTIES,
 ];

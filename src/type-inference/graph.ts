@@ -28,7 +28,12 @@ export type DynamicWhy =
 /** A type as the source writes it or as a built-in fixes it: no inference inside. */
 export type TypeTerm =
   /** A kind of the registry: `integer`, `string`, `null`, `speaker`, `timer`, ... */
-  | { readonly kind: "atom"; readonly name: ValueKind }
+  | {
+      readonly kind: "atom";
+      readonly name: ValueKind;
+      /** The declared speaker whose name the source reads here. */
+      readonly speaker?: string;
+    }
   | { readonly kind: "never" }
   | { readonly kind: "dynamic"; readonly why: DynamicWhy }
   | { readonly kind: "list" | "set" | "dict"; readonly element: TypeTerm }
@@ -73,6 +78,12 @@ export type PlaceKind =
       readonly speaker: string;
       readonly name: string;
       readonly written: TypeTerm | null;
+    }
+  /** What a read of `name` through a receiver that may be any of `speakers` gives: their fields' values. */
+  | {
+      readonly kind: "speakerProperties";
+      readonly speakers: readonly string[];
+      readonly name: string;
     }
   /** The bound a call must meet: the written type or the default's type; the body's own view is derived. */
   | {
@@ -279,10 +290,27 @@ export type StoreKind =
 
 export type NamedPlace = { readonly name: string; readonly value: PlaceId };
 
+/**
+ * The fields that an access through speakers the analysis names reaches (`speaker-fields/bind.ts`), one object for the
+ * accesses of the same speakers to the same property; for a built-in field one for the reads and one for the stores.
+ */
+export interface ReachedFields {
+  /** The speakers it may be. */
+  readonly speakers: readonly string[];
+  /** Those of them whose blocks do not declare the field. */
+  readonly lacking: readonly string[];
+  /** The field of each other one; for a read of a built-in field, also the fields it falls back to, as `title`'s. */
+  readonly fields: readonly PlaceId[];
+  /** The place a read takes its value from; `null` where no one place gives it. */
+  readonly binding: PlaceId | null;
+  /** The own fields the block of the one speaker it may be declares, where that is not among them. */
+  readonly declared: readonly string[];
+}
+
 export type Constraint = Origin &
   /** Known evidence about a place: a literal, a fixed built-in result, a written type's own contribution. */
   (
-    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm; readonly speaker?: string }
+    | { readonly kind: "has"; readonly place: PlaceId; readonly type: TypeTerm }
     /**
      * The value flows into the place as a copy taken where the value stands (ADR 0014). A `call`'s arguments, a
      * `return`'s value and a `fallback`'s operands are copy boundaries too; a `read` and a `project` are not.
@@ -292,6 +320,8 @@ export type Constraint = Origin &
         readonly value: PlaceId;
         readonly into: PlaceId;
         readonly how: StoreKind;
+        /** One of several places the statement may write, whose value may stay as it was. */
+        readonly among?: true;
       }
     /** `into` is the owner's element, entry, or property, reached in place: written there, or read as the place itself. */
     | {
@@ -299,13 +329,18 @@ export type Constraint = Origin &
         readonly owner: PlaceId;
         readonly step: ProjectionStep;
         readonly into: PlaceId;
+        /** It stands in a speaker's block, whose fields are there only once their lines have run (V30 §37). */
+        readonly declaring?: true;
       }
     /** A variable read at a point: the occurrence takes the variable's type as narrowed there. */
     | {
         readonly kind: "read";
         readonly binding: PlaceId;
         readonly occurrence: PlaceId;
-        readonly point: PointRef;
+        /** `null`: what any store leaves in the variable, wherever it stands. */
+        readonly point: PointRef | null;
+        /** The message whose start, before its operands run, reads the variable: a `speaker` that no `as` names. */
+        readonly message?: SourceSite;
       }
     /** A root replacement of a variable's value. */
     | {
@@ -375,12 +410,26 @@ export type Constraint = Origin &
         readonly speaker: string | null;
         readonly property: string;
         readonly value: PlaceId;
+        /** The property access an assignment stores into; absent for a start value and the player profile's copy. */
+        readonly target?: SourceSite;
+        /** With `reached`, the place that holds the speaker; `null` where the source writes its name. */
+        readonly receiver?: PlaceId | null;
+        readonly reached?: ReachedFields;
+        /** The setter checks `value`, and `reached` holds what it lets through (`FieldBinder.#held`). */
+        readonly checked?: true;
       }
     | {
         readonly kind: "speakerRead";
         readonly speaker: string | null;
         readonly property: string;
         readonly occurrence: PlaceId;
+        /** A read in the speaker's own block of a property the block declares later or nowhere (V30 §37). */
+        readonly later?: true;
+        /** The speaker's block declares the property, whose value the analysis does not follow. */
+        readonly declared?: true;
+        /** With `reached`, the place that holds the speaker; `null` where the source writes its name. */
+        readonly receiver?: PlaceId | null;
+        readonly reached?: ReachedFields;
       }
     /** A read of an unwritten `let` or `global`. */
     | {
@@ -398,4 +447,6 @@ export interface ConstraintGraph {
   readonly constraints: readonly Constraint[];
   /** Each read of a switch, with the start its declaration writes (ADR 0021 rule 1.11). */
   readonly switchReads: ReadonlyMap<Identifier, Expression>;
+  /** Whether the source reads a speaker, by its name or `speaker`, other than to name a property's receiver. */
+  readonly speakerValues: boolean;
 }

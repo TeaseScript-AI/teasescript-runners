@@ -16,7 +16,6 @@ import {
   type PartCheckPlan,
   type TypeCheckPlan,
   type PlanSourceLocation,
-  type ReaderPlan,
   type TagQueryExpressionPlan,
   type TypePlan,
   type UnitPlan,
@@ -78,14 +77,6 @@ export function normalizeUnaryExpression(
   return { operand: current, operators: [negate ? "-" : "+"] };
 }
 
-export function expressionCheck(core: CoreRuntimeChecks, value: Expression) {
-  const choice = core.calls?.checks.get(value);
-  const fixed = core.cellChecks?.get(value);
-  if (choice !== undefined && fixed !== undefined)
-    throw new TypeError("One expression has both a fixed and a per-call check.");
-  return choice ?? fixed;
-}
-
 export function compileExpression(
   expression: Expression,
   typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
@@ -98,7 +89,7 @@ export function compileExpression(
     const current = unwrap(frame.expression);
     if (frame.expanded) {
       const plan = assembleExpression(current, child, typeChecks, core);
-      const cellCheck = expressionCheck(core, current);
+      const cellCheck = core.cellChecks?.get(current);
       plans.set(current, cellCheck === undefined ? plan : { ...plan, cellCheck });
       continue;
     }
@@ -145,13 +136,8 @@ export function withFallbackCheck(check: TypeCheckPlan | undefined): {
  * The `repair` of the instruction that selects the default of a typed load or `fromJson`: its type, whatever it is, as
  * the runtime's reader alone decides what it repairs (`StoreTemporaryInstruction.repair`, #5087); nothing without one.
  */
-export function repairedBy(type: ReaderPlan | null | undefined): { repair?: ReaderPlan } {
+export function repairedBy(type: TypePlan | null | undefined): { repair?: TypePlan } {
   return type !== null && type !== undefined ? { repair: type } : {};
-}
-
-/** Both the probe and its default use this call's reader, including a probe that can wait for files. */
-export function readerOf(core: CoreRuntimeChecks, call: CallExpression): ReaderPlan | undefined {
-  return core.calls?.readers?.get(call) ?? core.expected.get(call);
 }
 
 /**
@@ -164,10 +150,10 @@ export function coreCallContent(
 ): {
   indexCheck?: true;
   constantWrite?: ConstantWrite;
-  expected?: ReaderPlan;
+  expected?: TypePlan;
   typeCheck?: AddCheckPlan;
 } {
-  const expected = readerOf(core, expression);
+  const expected = core.expected.get(expression);
   const added = core.addChecks?.get(expression);
   return {
     ...(core.indexChecks.has(expression) ? { indexCheck: true as const } : {}),

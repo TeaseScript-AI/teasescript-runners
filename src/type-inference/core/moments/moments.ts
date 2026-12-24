@@ -1,5 +1,4 @@
 import type { ValueKind } from "../../../values/value-kinds.js";
-import type { TypePlan } from "../../../plan/model.js";
 import type { PlaceId } from "../../graph.js";
 import type { DefinitionIndex } from "../definitions.js";
 import { NULL } from "../narrowing/kind-bits.js";
@@ -12,6 +11,7 @@ import {
   OUTSIDE,
   PARTIAL,
   SUMMED,
+  UNASKED,
   UNKNOWN,
   UNMET,
   UNSETTLED,
@@ -19,9 +19,6 @@ import {
 } from "./values.js";
 import { find } from "./maps.js";
 import { type Found, walk } from "./walk.js";
-import { InCall } from "./in-call.js";
-import { AllCalls, type Takes } from "./takes.js";
-import { type CallNumbers, Views } from "./views.js";
 
 /**
  * What a value may be: a kind in it is one the walk could not rule out, never one that surely comes. `not known`: ask
@@ -38,10 +35,13 @@ type Answer =
       readonly outside: boolean;
       /** Whether it is a copy of a written union's value of several kinds, which decides none of them (V30 §12). */
       readonly unsettled: boolean;
+      /**
+       * Whether it is no `null` only by a test outside the body it is read in, which the body does not inherit (V30 §13):
+       * ask what the variable may hold.
+       */
+      readonly unasked: boolean;
       /** Whether no value passes the test before it: its kinds are the test's, for the code that is there. */
       readonly unmet: boolean;
-      /** The properties that every object has which it may be, by their steps: a use of another needs a word (V30 §15). */
-      readonly has: readonly string[];
     };
 
 const OUTSIDE_DATA: Answer = {
@@ -49,8 +49,8 @@ const OUTSIDE_DATA: Answer = {
   kinds: ["null"],
   outside: true,
   unsettled: false,
+  unasked: false,
   unmet: false,
-  has: [],
 };
 
 /** What a value may hold where it is read. */
@@ -60,26 +60,7 @@ export type MayHold = Answer & { readonly when: "ever" };
 
 /** What each expression may hold where it stands, and what each place may ever hold (README). */
 export class Moments {
-  /** Filled alongside the checks, including where a parse alone needs the call number. */
-  public readonly readers = new Map<
-    PlaceId,
-    {
-      numbers: CallNumbers;
-      /** Only an unreachable call has no entry. */
-      types: readonly (TypePlan | undefined)[];
-    }
-  >();
-
-  public constructor(
-    /** What the walk found (TRIAL: the verdict compares it whole). */
-    public readonly found: Found,
-    /** What type each place without a written type takes (TRIAL). */
-    public readonly takes: Takes,
-    /** What a value is in one call (TRIAL). */
-    public readonly calls: InCall,
-    /** Which calls a question is to be asked for (TRIAL). */
-    public readonly views: Views,
-  ) {}
+  public constructor(private readonly found: Found) {}
 
   /** What the part at `path` of the expression `value` may hold where it stands; not known where no way leads. */
   public now(value: PlaceId, path: readonly string[] = []): HoldsNow {
@@ -125,73 +106,17 @@ export class Moments {
       kinds: kindsIn(kinds),
       outside,
       unsettled: (marks & UNSETTLED) !== 0,
+      unasked: (marks & UNASKED) !== 0,
       unmet: (marks & UNMET) !== 0,
-      has: outside ? [] : this.#hasOf(at),
     };
   }
-
-  #hasOf(value: Value): readonly string[] {
-    const { values } = this.found;
-    return [...values.trees.entries(value.parts)]
-      .filter(([name]) => values.hasPart(value, name) === "yes")
-      .map(([name]) => values.nameOf(name));
-  }
 }
 
-const MOMENTS = retainedModule<DefinitionIndex, Moments>("moments.MOMENTS", "weakMap");
-/** What the first attempt of a route found, with the program it walked and who pays for what is asked of it. */
-const WALKED = retainedModule<object, Walked>("moments.WALKED", "weakMap");
+const MOMENTS = retainedModule<CoreProgram, Moments>("moments.MOMENTS", "weakMap");
 
-interface Walked {
-  readonly program: CoreProgram;
-  readonly found: Found;
-  readonly payTo: (program: CoreProgram) => void;
-}
-
-/** Each pass judges the same stores but reads only the changes it kept. */
+/** The table of `program`, made on its first question: a compile that asks none pays nothing. */
 export function momentsOf(program: CoreProgram, definitions: DefinitionIndex): Moments {
-  let made = MOMENTS().get(definitions);
-  if (made === undefined) {
-    const found = foundOf(program, definitions);
-    const calls = new InCall(program, definitions, found);
-    const takes = new AllCalls(program, definitions, found, calls);
-    MOMENTS().set(definitions, (made = new Moments(found, takes, calls, new Views(takes))));
-  }
+  let made = MOMENTS().get(program);
+  if (made === undefined) MOMENTS().set(program, (made = new Moments(walk(program, definitions))));
   return made;
-}
-
-/** What the walk finds; another attempt of the same route that reads the same script takes what the first one found. */
-function foundOf(program: CoreProgram, definitions: DefinitionIndex): Found {
-  const { attempts } = program;
-  if (attempts === undefined || definitions.rejected?.size) return walk(program, definitions);
-  const before = WALKED().get(attempts);
-  if (before !== undefined && isSameScript(before.program, program)) {
-    before.payTo(program);
-    return before.found;
-  }
-  let { work } = program;
-  const found = walk(program, definitions, (units = 1) => work.charge("momentSteps", units));
-  WALKED().set(attempts, { program, found, payTo: (next) => void ({ work } = next) });
-  return found;
-}
-
-/**
- * Whether two programs are one for the walk: made of the same files, options and owed parts, their graphs give the same
- * things the same numbers. Only how calls are answered may differ, which the walk does not ask.
- */
-function isSameScript(a: CoreProgram, b: CoreProgram): boolean {
-  const same = <T>(left: ReadonlySet<T>, right: ReadonlySet<T>): boolean =>
-    left.size === right.size && [...left].every((each) => right.has(each));
-  return (
-    !a.regional &&
-    !b.regional &&
-    a.outsideParts.owed === b.outsideParts.owed &&
-    a.files.length === b.files.length &&
-    a.files.every((file, at) => file.path === b.files[at]!.path && file.source === b.files[at]!.source) &&
-    same(a.globals, b.globals) &&
-    same(a.builtins, b.builtins) &&
-    a.places.length === b.places.length &&
-    a.constraints.length === b.constraints.length &&
-    a.flow.nodes.length === b.flow.nodes.length
-  );
 }

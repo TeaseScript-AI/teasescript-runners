@@ -247,7 +247,7 @@ const HOLD_TAPS = (control) => `{
   });
 }`;
 
-// The guard's cleanup after a release (`pacingClickCleanupMs`, `RuntimeInteraction.vue`): a later click is owed no stop.
+// The guard's cleanup after a release (`LATE_CLICK_MS`, `useFreshPress.ts`): a later click is owed no stop.
 const CLEANUP_MS = 2_500;
 
 /** A late click its case cannot judge (`__lateTaps`' `missed`): no observation, so it plays again (`untilJudged`). */

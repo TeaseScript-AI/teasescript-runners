@@ -845,7 +845,7 @@ export class Contract {
   }
 
   public landing(value: PlaceId, path: readonly string[]): Landing | null {
-    return landing(this.pass.definitions, value, path);
+    return landing(this, value, path);
   }
 
   public copiedKey(value: PlaceId): CanonicalKey | null {

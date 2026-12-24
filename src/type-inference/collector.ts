@@ -42,16 +42,12 @@ import { isNumericFunction } from "../numeric-functions.js";
 import { playerProfileCopy, sessionDeclarations, someNode } from "../project-globals.js";
 import { isRandomFunction } from "../random-functions.js";
 import type { SourceSpan } from "../source.js";
-import {
-  PERSON_FIELDS,
-  PLAYER,
-  SPEAKER_FIELD_DOMAINS,
-  SPEAKER_NAME_LISTS,
-} from "../speaker-terms.js";
+import { PERSON_FIELDS, PLAYER, SPEAKER_NAME_LISTS } from "../speaker-terms.js";
 import { isClockFunction } from "../temporal-builtins.js";
 import type { ValueKind } from "../values/value-kinds.js";
 import type { TypeAnalysisRequest } from "./backend.js";
 import { repeatedCollections } from "./core/written.js";
+import { hasOwnSpeaker } from "./message-speaker.js";
 import type {
   Constraint,
   ConstraintGraph,
@@ -181,15 +177,15 @@ class Collector {
   readonly #handlers: Handler[] = [];
   /** Each read of a switch (`Entry.switch`) with its start, in any code that sees it. */
   readonly #switchReads = new Map<Identifier, Expression>();
-  /** One place per speaker and property, also where another name can reach it (V30 §37). */
-  readonly #fieldPlaces = new Map<string, PlaceId>();
-  readonly #fieldStores: {
-    readonly origin: Origin;
-    readonly speaker: string;
-    readonly name: string;
-    readonly value: PlaceId;
-    readonly how: StoreKind;
-  }[] = [];
+  /** The speaker names that are only a property's or a copy's receiver, and whether another reads one as a value. */
+  readonly #speakerReceivers = new WeakSet<Expression>();
+  #speakerValues = false;
+  /** The variable of the default speaker, which `speaker` reads where no `as` names one (V30 §37), once asked for. */
+  #defaultSpeaker: PlaceId | null = null;
+  /** The message whose operands the walk is in. */
+  #message: Statement | Expression | null = null;
+  /** The speaker whose block the walk is in, with the properties it has declared so far. */
+  #declaring: { readonly name: string; readonly properties: Set<string> } | null = null;
   /** The code the walk is in, which every constraint names. */
   #region: RegionRef = { kind: "start" };
   /**
@@ -301,7 +297,6 @@ class Collector {
       }
       this.#handlers.length = 0;
     }
-    this.#speakerFields();
     return {
       files: this.#files.map((file) => file.path),
       places: this.#places,
@@ -309,29 +304,8 @@ class Collector {
       handlers: this.#handlerRegions,
       constraints: this.#constraints,
       switchReads: this.#switchReads,
+      speakerValues: this.#speakerValues,
     };
-  }
-
-  #speakerFields(): void {
-    for (const { origin, speaker, name, value, how } of this.#fieldStores) {
-      const label = `${speaker}.${name}`;
-      let place = this.#fieldPlaces.get(label);
-      if (place === undefined) {
-        const domain = SPEAKER_FIELD_DOMAINS.get(name);
-        const written: TypeTerm | null =
-          domain?.kind === "takes"
-            ? domain.kinds.length === 1
-              ? { kind: "atom", name: domain.kinds[0]! }
-              : {
-                  kind: "union",
-                  members: domain.kinds.map((kind) => ({ kind: "atom", name: kind })),
-                }
-            : null;
-        place = this.#place(null, label, { kind: "speakerProperty", speaker, name, written });
-        this.#fieldPlaces.set(label, place);
-      }
-      this.#add({ ...origin, kind: "store", value, into: place, how });
-    }
   }
 
   #site(node: Spanned): SourceSite {
@@ -362,6 +336,24 @@ class Collector {
 
   #add(constraint: Constraint): void {
     this.#constraints.push(constraint);
+  }
+
+  /** Walks the operands of `message` by `walk`: a `speaker` in them that no `as` names is the message's own. */
+  *#within<T>(message: Statement | Expression, walk: CompileTask<T>): CompileTask<T> {
+    const outer = this.#message;
+    this.#message = message;
+    const result = yield* compileChild(walk);
+    this.#message = outer;
+    return result;
+  }
+
+  #speakerPlace(): PlaceId {
+    return (this.#defaultSpeaker ??= this.#place(null, "speaker", {
+      kind: "binding",
+      declared: "global",
+      name: "speaker",
+      written: null,
+    }));
   }
 
   /** The place of an expression that was visited, which every operand of an interaction was. */
@@ -397,7 +389,14 @@ class Collector {
     node: Spanned,
     role: Role,
   ): void {
-    this.#add({ ...this.#origin(node, role), kind: "project", owner, step, into });
+    this.#add({
+      ...this.#origin(node, role),
+      kind: "project",
+      owner,
+      step,
+      into,
+      ...(this.#declaring === null ? {} : { declaring: true }),
+    });
   }
 
   #operation(
@@ -560,15 +559,10 @@ class Collector {
       this.#playerProfileFields(copy.call, "start value");
       this.#file = file;
     }
+    const declaring = { name, properties: new Set<string>() };
+    this.#declaring = declaring;
     for (const property of declaration.properties) {
       const value = yield* compileChild(this.#expression(property.value, this.#project));
-      this.#fieldStores.push({
-        origin: this.#origin(property.value, "start value"),
-        speaker: name,
-        name: property.name.name,
-        value,
-        how: "initializer",
-      });
       this.#add({
         ...this.#origin(property.value, "start value"),
         kind: "speakerStore",
@@ -576,7 +570,9 @@ class Collector {
         property: property.name.name,
         value,
       });
+      declaring.properties.add(property.name.name);
     }
+    this.#declaring = null;
   }
 
   /** The person fields that `player.copyFrom(playerProfile)` gives the player, each as text or a list of text. */
@@ -609,7 +605,12 @@ class Collector {
     yield* compileChild(this.#statements(block.statements, new Scope(scope)));
   }
 
-  *#statement(statement: Statement, scope: Scope): CompileTask<void> {
+  #statement(statement: Statement, scope: Scope): CompileTask<void> {
+    const walk = this.#parts(statement, scope);
+    return hasOwnSpeaker(statement) ? this.#within(statement, walk) : walk;
+  }
+
+  *#parts(statement: Statement, scope: Scope): CompileTask<void> {
     switch (statement.kind) {
       case "letStatement":
         yield* compileChild(this.#let(statement, scope));
@@ -619,8 +620,22 @@ class Collector {
         if (statement.assignment !== null)
           yield* compileChild(this.#assignment(statement.assignment, scope));
         return;
+      case "speakerSetterStatement": {
+        // (naming who speaks gives no other holder of the speaker)
+        this.#speakerReceivers.add(statement.speaker);
+        const value = this.#read(statement.speaker, scope);
+        const binding = this.#speakerPlace();
+        this.#store(value, binding, "assignment", statement.speaker, "assignment");
+        this.#add({
+          ...this.#origin(statement, "assignment"),
+          kind: "assign",
+          binding,
+          value,
+          point: { site: this.#site(statement) },
+        });
+        return;
+      }
       case "speakerDeclaration":
-      case "speakerSetterStatement":
       case "functionDeclaration":
       case "labelStatement":
       case "breakStatement":
@@ -826,7 +841,8 @@ class Collector {
       return;
     }
     const speaker = this.#speakerName(target.object, scope);
-    if (target.kind === "propertyAccessExpression" && speaker != null) {
+    if (target.kind === "propertyAccessExpression" && speaker !== undefined) {
+      this.#speakerReceivers.add(unwrap(target.object));
       yield* compileChild(this.#expression(target.object, scope));
       let value: PlaceId;
       if (compound) {
@@ -847,13 +863,7 @@ class Collector {
         speaker,
         property: target.property.name,
         value,
-      });
-      this.#fieldStores.push({
-        origin: this.#origin(statement.value, role),
-        speaker,
-        name: target.property.name,
-        value,
-        how: compound ? "compound" : "assignment",
+        target: this.#site(target),
       });
       return;
     }
@@ -906,14 +916,15 @@ class Collector {
 
   /**
    * The declared speaker an expression names: a speaker's name, `speaker` as the name pass resolved it under `as`, or
-   * `null` for a `speaker` that may be any.
+   * in a speaker's own block, or `null` for a `speaker` that may be any.
    */
   #speakerName(expression: Expression, scope: Scope): string | null | undefined {
     const node = unwrap(expression);
     if (node.kind !== "identifier") return undefined;
     const entry = scope.resolve(node.name);
     if (entry?.kind === "speaker") return entry.name;
-    if (entry === undefined && node.name === "speaker") return this.#speakers.get(node) ?? null;
+    if (entry === undefined && node.name === "speaker")
+      return this.#speakers.get(node) ?? this.#declaring?.name ?? null;
     return undefined;
   }
 
@@ -921,10 +932,19 @@ class Collector {
    * Walks an expression and returns its value place. `receiver` is the written type of the variable a load starts or
    * is assigned to, which declares the load's key (ADR 0021 §6.2); it reaches only a load that is the value itself.
    */
-  *#expression(
+  #expression(
     expression: Expression,
     scope: Scope,
     receiver: TypeTerm | null = null,
+  ): CompileTask<PlaceId> {
+    const walk = this.#operands(expression, scope, receiver);
+    return hasOwnSpeaker(expression) ? this.#within(expression, walk) : walk;
+  }
+
+  *#operands(
+    expression: Expression,
+    scope: Scope,
+    receiver: TypeTerm | null,
   ): CompileTask<PlaceId> {
     switch (expression.kind) {
       case "booleanLiteral":
@@ -1020,7 +1040,8 @@ class Collector {
       case "propertyAccessExpression": {
         const name = expression.property.name;
         const speaker = this.#speakerName(expression.object, scope);
-        if (speaker !== undefined) {
+        if (speaker != null) {
+          this.#speakerReceivers.add(unwrap(expression.object));
           yield* compileChild(this.#expression(expression.object, scope));
           const place = this.#value(expression, "target");
           this.#add({
@@ -1029,6 +1050,11 @@ class Collector {
             speaker,
             property: name,
             occurrence: place,
+            ...(this.#declaring === null ||
+            this.#declaring.name !== speaker ||
+            this.#declaring.properties.has(name)
+              ? {}
+              : { later: true }),
           });
           return place;
         }
@@ -1275,14 +1301,27 @@ class Collector {
       return place;
     }
     if (entry?.kind === "speaker" || (entry === undefined && expression.name === "speaker")) {
-      const speaker = this.#speakerName(expression, scope);
-      this.#add({
-        ...this.#origin(expression, "read"),
-        kind: "has",
+      if (!this.#speakerReceivers.has(expression)) this.#speakerValues = true;
+      const name = this.#speakerName(expression, scope);
+      if (name == null) {
+        // (a receiver too: which speakers it may be is the analysis's answer, as for any variable)
+        this.#speakerValues = true;
+        this.#add({
+          ...this.#origin(expression, "read"),
+          kind: "read",
+          binding: this.#speakerPlace(),
+          occurrence: place,
+          point: { site: this.#site(expression) },
+          ...(this.#message === null ? {} : { message: this.#site(this.#message) }),
+        });
+        return place;
+      }
+      this.#has(
         place,
-        type: { kind: "atom", name: "speaker" },
-        ...(speaker == null ? {} : { speaker }),
-      });
+        { kind: "atom", name: "speaker", ...(name == null ? {} : { speaker: name }) },
+        expression,
+        "read",
+      );
       return place;
     }
     if (entry?.kind === "function") return place;
@@ -1402,6 +1441,7 @@ class Collector {
     const method = callee.property.name;
     const speaker = this.#speakerName(callee.object, scope);
     if (method === "copyFrom" && speaker === PLAYER) {
+      this.#speakerReceivers.add(unwrap(callee.object));
       yield* compileChild(this.#expression(callee.object, scope));
       yield* compileChild(this.#arguments(expression, scope));
       const result = this.#value(expression);
