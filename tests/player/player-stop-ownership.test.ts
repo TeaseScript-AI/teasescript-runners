@@ -30,7 +30,6 @@ import { PageRecorder } from "../../player/persistence/debug-recording/page-reco
 import { hostIntroducedBuild, loadHostFacade } from "../helpers/player/host-sessions.js";
 import { reportsInto } from "../helpers/player/rewind-host.js";
 import { keptState } from "../helpers/player/state-values.js";
-import { holdClocks } from "../helpers/player/page-clocks.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -234,7 +233,7 @@ test("an observation in transit at a stop shows before the stop line, and nothin
   // The page's clock stands still from the Start on, so the late observation is due at once and goes in one go. It
   // stands on a whole millisecond, so that the second it moves on gives a scene time of exactly 1,000 ms.
   const clock = { now: Math.ceil(performance.now()) };
-  holdClocks(context, () => clock.now);
+  context.mock.method(performance, "now", () => clock.now);
   const witnessed: PlayerSession[] = [];
   const { bridge, player, afterPost } = await mount(context, 50, undefined, undefined, (shown) =>
     witnessed.push(shown),
@@ -852,7 +851,7 @@ test("a jump another publication overtook seeks media to what shows, not to the 
       }
     },
   });
-  holdClocks(context, () => 0);
+  context.mock.method(performance, "now", () => 0);
   player.prepare(await startOf(player, 'playAudio async "voice.mp3"\nwait 10 s\nexit'));
   await player.activate();
   await turn();

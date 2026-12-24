@@ -166,8 +166,8 @@ test("runtimeTimedWork lists the work that comes due by time, which is where a h
   button.run();
   assert.deepEqual(due(button), [work("interaction", 7_000)]);
 
-  // A media event comes due once reported progress reached it. A queued cue block hides neither the foreground wait's
-  // deadline nor the next cue the progress covers.
+  // A media event comes due once reported progress reached it. While a cue's block is queued, the foreground wait
+  // stands still and the next cue the progress covers waits for it.
   const media = (
     await opened(
       [
@@ -195,7 +195,7 @@ test("runtimeTimedWork lists the work that comes due by time, which is where a h
   const { mediaId, segment } = playing();
   media.observeTime(2_500, [{ mediaId, segment, progressMs: 2_500 }]);
   assert.equal(media.view().queuedBlocks, 1);
-  assert.deepEqual(due(media), [work("media", 2_000), work("delay", 10_000)]);
+  assert.deepEqual(due(media), [work("media", 2_000)]);
   media.run();
   assert.deepEqual(due(media), [work("delay", 10_000)]);
 

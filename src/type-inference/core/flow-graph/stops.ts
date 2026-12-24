@@ -10,7 +10,7 @@ import {
   durationLiteralValue,
   wholeDuration,
 } from "../../../duration.js";
-import { mediaHandlerBlocks, unwrap } from "../../../expression-children.js";
+import { unwrap } from "../../../expression-children.js";
 import { HANDLE_MEMBERS, type HandleContract } from "../../../handle-members.js";
 import type { FlowGraph, FlowNode } from "./model.js";
 
@@ -59,12 +59,6 @@ const HANDLE_METHODS: ReadonlySet<string> = new Set(
   HANDLES.flatMap(({ methods }) => Object.keys(methods)),
 );
 
-/** After a play's wait, its own blocks start only once its handle is stored (V30, Cues; `storeOfPlay`). */
-const storing = (value: Expression): Stop => {
-  const play = unwrap(value);
-  return play.kind === "playMediaExpression" && mediaHandlerBlocks(play).length > 0 ? "due" : null;
-};
-
 const STATEMENTS: StopRules<Statement> = {
   speakerDeclaration: null,
   speakerSetterStatement: null,
@@ -90,14 +84,12 @@ const STATEMENTS: StopRules<Statement> = {
   labelStatement: null,
   gotoStatement: null,
   callFileStatement: null,
-  letStatement: ({ initializer }) => storing(initializer),
+  letStatement: null,
   globalStatement: null,
-  assignmentStatement: ({ target, operator, value }) =>
+  assignmentStatement: ({ target }) =>
     target.kind === "propertyAccessExpression" && HANDLE_STORES.has(target.property.name)
       ? "due"
-      : operator === "="
-        ? storing(value)
-        : null,
+      : null,
   ifStatement: null,
   switchStatement: null,
   repeatStatement: null,

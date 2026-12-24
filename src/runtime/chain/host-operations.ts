@@ -22,6 +22,7 @@ import { type CatchUpExecution, runnable } from "../operations/observe-time.js";
 import type { RandomDrawView } from "../random/random-control.js";
 import type { DebugEventRow } from "../debug/event-holds.js";
 import type { DebugMarkRow } from "../debug/statement-stops.js";
+import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { fileOfInstruction } from "../scopes/activation-validation.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
 import {
@@ -38,7 +39,6 @@ import {
   runningBlock,
 } from "./chain.js";
 import type { GeneratedBuild } from "./build.js";
-import { blockStartsAt } from "./blocks.js";
 import type { DebugMarks } from "./debug-marks.js";
 
 // What a host reads of a session of generated code, over its state's fields and, where a read shows a position or a
@@ -150,7 +150,7 @@ export interface EventStopView {
 export function generatedEventStop(
   state: GeneratedState,
   chain: readonly ChainFrame[],
-  build: Pick<GeneratedBuild<unknown>, "plan" | "events" | "unstoredHandles">,
+  build: Pick<GeneratedBuild<unknown>, "plan" | "events">,
   execution: Pick<CatchUpExecution<GeneratedState>, "blockRunning">,
 ): EventStopView | null {
   const place = chain.at(-1)?.place;
@@ -172,7 +172,7 @@ export function generatedEventStop(
       instruction,
       span: { ...shown.span },
       path: plan.files[fileOfInstruction(plan, instruction)]!.path,
-      blockDue: blockStartsAt(build, state, execution.blockRunning, chain.at(-1)!, resume),
+      blockDue: blockMayStart(state, execution.blockRunning),
     },
     "publish",
   );

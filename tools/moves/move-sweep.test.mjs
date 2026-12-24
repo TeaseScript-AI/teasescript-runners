@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { isolateGit } from "../fixture-git.mjs";
-import { main, SweepError } from "./move-sweep.mjs";
 
 isolateGit();
 
@@ -35,23 +34,11 @@ function repository(t) {
     writeFileSync(join(fixture, `${name}.json`), JSON.stringify(value));
     return join(fixture, `${name}.json`);
   };
-  const command = (...args) => {
+  const run = (...args) => {
     const result = spawnSync(process.execPath, [TOOL, ...args], { cwd: root, encoding: "utf8" });
     return { status: result.status, out: result.stdout, err: result.stderr };
   };
-  // `command`'s result without its process
-  const run = (...args) => {
-    const printed = [];
-    const out = () => printed.map((line) => `${line}\n`).join("");
-    try {
-      const status = main(args, root, (line) => printed.push(line));
-      return { status, out: out(), err: "" };
-    } catch (error) {
-      if (!(error instanceof SweepError)) throw error;
-      return { status: 2, out: out(), err: `move-sweep: ${error.message}\n` };
-    }
-  };
-  return { root, git, write, commit, json, run, command };
+  return { root, git, write, commit, json, run };
 }
 
 /** The hit lines of form `form` in a sweep's output. */
@@ -78,7 +65,7 @@ test("a split's stale old path is found, and its rewritten, extension-less and f
   const map = r.json("split", {
     renames: { "src/big.ts": ["src/big/a.ts", "src/big/b.ts", "src/big/c.ts"] },
   });
-  const { status, out } = r.command("--renames", map);
+  const { status, out } = r.run("--renames", map);
   assert.equal(status, 1);
   assert.deepEqual(section(out, "1"), ['tools/refs.mjs:1: const stale = "src/big.ts";']);
   for (const form of ["4", "5"]) assert.deepEqual(section(out, form), []);
@@ -92,7 +79,7 @@ test("a split that keeps the original file: its old path is not stale, and its n
     "tools/refs.mjs": 'const kept = "src/big.ts";\n',
   });
   r.commit();
-  const { status, out } = r.command(
+  const { status, out } = r.run(
     "--renames",
     r.json("kept", { renames: { "src/big.ts": ["src/big.ts", "src/big/b.ts"] } }),
   );
@@ -249,7 +236,7 @@ test("the text semantics are Python's: its whitespace and strip, `.` across U+20
     '\u001C const four = "/a/util.js"; \u0085', // 5: a hit, printed stripped of U+001C and U+0085
     '\u00A0const four = "/a/util.js";\uFEFF', // 6: a hit; U+00A0 is stripped, U+FEFF kept
   ]);
-  const { out } = r.command(r.base);
+  const { out } = r.run(r.base);
   assert.deepEqual(section(out, "4"), [
     'tools/refs.mjs:1: \uFEFFimport "/a/util.js";',
     'tools/refs.mjs:5: const four = "/a/util.js";',
@@ -336,7 +323,7 @@ test("a map or declaration file that is not UTF-8 cannot be read: exit 2", (t) =
     ["--renames", map],
     [r.base, "--splits", map],
   ]) {
-    const { status, err } = r.command(...args);
+    const { status, err } = r.run(...args);
     assert.equal(status, 2, args.join(" "));
     assert.match(err, /cannot read the map/u);
   }
@@ -361,7 +348,7 @@ test("a map of the wrong shape cannot run: no renames object, an empty list of n
       /gives src\/a\/util\.ts no new path/u,
     ],
   ]) {
-    const { status, out, err } = r.command("--renames", r.json(name, value));
+    const { status, out, err } = r.run("--renames", r.json(name, value));
     assert.equal(status, 2, name);
     assert.match(err, message, name);
     assert.equal(out, "", name);
@@ -407,7 +394,7 @@ test("a declared hit passes by its whole line's text, an undeclared one fails, a
     { file: "tools/refs.mjs", text: line, reason },
     { file: "tools/refs.mjs", text: line, reason },
   ]);
-  const passed = r.command(r.base, "--declare", two);
+  const passed = r.run(r.base, "--declare", two);
   assert.equal(passed.status, 0, passed.err);
   assert.match(passed.out, /^declared: tools\/refs\.mjs:3: a fixture's invented path$/mu);
   assert.equal(r.run(r.base).status, 1);
@@ -418,7 +405,7 @@ test("a declared hit passes by its whole line's text, an undeclared one fails, a
       { file: "tools/refs.mjs", text: line, reason },
       { file: "tools/refs.mjs", text, reason },
     ]);
-    const refused = r.command(r.base, "--declare", stale);
+    const refused = r.run(r.base, "--declare", stale);
     assert.equal(refused.status, 2, text);
     assert.match(refused.err, /matches no hit/u);
   }
@@ -427,7 +414,7 @@ test("a declared hit passes by its whole line's text, an undeclared one fails, a
 test("a declaration by line instead of text is refused, pure-move-check's side by name, and a CR is the line's (#2564)", (t) => {
   const r = moved(t, ['const fixture = "/a/util.js";']);
   const reason = "a fixture's invented path";
-  const old = r.command(
+  const old = r.run(
     r.base,
     "--declare",
     r.json("old", [{ file: "tools/refs.mjs", line: 1, reason }]),
@@ -490,7 +477,7 @@ test("--help, no BASE and no map, or an unknown option print the usage and canno
   r.write({ "a.ts": "export {};\n" });
   r.commit();
   for (const args of [["--help"], ["-h"], [], ["HEAD", "--nope", "x"]]) {
-    const { status, err } = r.command(...args);
+    const { status, err } = r.run(...args);
     assert.equal(status, 2, args.join(" "));
     assert.match(err, /usage: node tools\/moves\/move-sweep\.mjs/u, args.join(" "));
   }

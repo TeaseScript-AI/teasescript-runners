@@ -22,7 +22,6 @@ import { isRecord } from "../../player/engine-bridge/argument-checks.js";
 import { decodeMessage } from "../../player/engine-bridge/transport.js";
 import { hostIntroducedBuild, loadHostFacade } from "../helpers/player/host-sessions.js";
 import { reportsInto } from "../helpers/player/rewind-host.js";
-import { holdClocks } from "../helpers/player/page-clocks.js";
 
 /*
  * long-comment -- The reference-run exceptions and the limits of the family's evidence need one overview.
@@ -583,7 +582,7 @@ async function run(context: TestContext, c: Case, mode: Mode): Promise<Seen> {
   const elements = browser(context);
   // The page's clock moves only where the case moves it, so that both runs observe the same times.
   const page = { now: 1_000 };
-  holdClocks(context, () => page.now);
+  context.mock.method(performance, "now", () => page.now);
   let viewPosts = 0;
   const bridge = facade.createInProcessBackend(BUILD, {
     packageBuild: SERVED.loader,
@@ -998,7 +997,7 @@ async function ledgerOf(context: TestContext, entry: Entry): Promise<string[]> {
   const reported: unknown[] = [];
   reportsInto(context, reported);
   const elements = browser(context);
-  holdClocks(context, () => 1_000);
+  context.mock.method(performance, "now", () => 1_000);
   const bridge = facade.createInProcessBackend(BUILD, { packageBuild: servedBuild });
   const listeners: ((error: ClientModule.BridgeLostError) => void)[] = [];
   bridge.client.onLoss = (listener) => void listeners.push(listener);

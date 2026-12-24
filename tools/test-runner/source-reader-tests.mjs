@@ -4,8 +4,7 @@
 // `/`), its own file aside, as read by every change, where a walk or a table decides at run time what it reads, or as
 // a function of the checkout's folder that gives the paths; a new one goes here, or its reading module in
 // `UNSELECTED_READERS` (#5250: `test-uses.test.mjs` finds each). A documentation path selects only a test
-// whose `documents` it is under (#4432). A listed file that does not exist fails the selection. `COMPARING_TESTS` are
-// selected the same way: they read no source, but hold one part of the compiler against another it does not import.
+// whose `documents` it is under (#4432). A listed file that does not exist fails the selection.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -339,98 +338,16 @@ export const UNSELECTED_READERS = {
   "tests/playground/playground-tls.test.ts": "the certificates it writes in a temporary folder",
 };
 
-/** What decides the order a script runs in: the lowering, the generator and the plan's analyses. */
-const ORDER = ["src/compiler/", "src/plan/"];
-
-/** What narrowing decides by: its own modules, the flow graph, and which call may clear a tested value. */
-const NARROWING = [
-  "src/type-inference/core/narrowing/",
-  "src/type-inference/core/flow-graph/",
-  "src/type-inference/core/definitions.ts",
-];
-
-/**
- * Each test file under `tests/` that holds one part of the compiler's answer against another part's, or a run's, on a
- * corpus: what it holds against what, and both parts' paths as `reads`. A change to the one fails it where the other
- * should have followed, though neither imports the other (#8500: a stop the plan gained and the flow graph lacked).
- * Every test that plays through `tests/helpers/flow-differential.ts` is one.
- */
-export const COMPARING_TESTS = {
-  "type-core/type-core-flow-graph.test.ts": {
-    what: "the type core's flow graph, its stops and ends, against the plan's of the same programs",
-    reads: [
-      ...ORDER,
-      "src/way-facts.ts",
-      "src/type-inference/core/check-result/ways.ts",
-      "src/type-inference/core/flow-graph.ts",
-      "src/type-inference/core/flow-graph/",
-    ],
-  },
-  "type-core/narrowing/narrowing-order-differential.test.ts": {
-    what: "narrowing against the order a run evaluates each construct's parts in",
-    reads: [...ORDER, ...NARROWING],
-  },
-  "type-core/narrowing/narrowing-line-order.test.ts": {
-    what: "narrowing against a run, where a line changes a list beside a tested read of it",
-    reads: [...ORDER, ...NARROWING],
-  },
-  "type-core/type-core-operator-table.test.ts": {
-    what: "the type core's operator table against the runtime's operators on every pair of kinds",
-    reads: [
-      "src/type-inference/core/operator-table.ts",
-      "src/values/value-kinds.ts",
-      "src/compiler/javascript/expression-steps.ts",
-      "src/runtime/values/",
-      "src/runtime/entries/",
-    ],
-  },
-  "compiler-javascript/names.test.ts": {
-    what: "the names `planNames` gives each program against its lowered plan",
-    reads: ORDER,
-  },
-  "compiler-javascript/names-emission.test.ts": {
-    what: "the names the generated code reads and the calls it makes against what `planNames` gives",
-    reads: ORDER,
-  },
-  "compiler-javascript/resume-dispatch.test.ts": {
-    what: "the generator's places to resume at against the plan's structure and resume rows",
-    reads: ORDER,
-  },
-  "semantic/reachability-differential.test.ts": {
-    what: "the statements reported as never running against every way a run takes",
-    reads: [
-      ...ORDER,
-      "src/way-facts.ts",
-      "src/type-inference/core/check-result/ways.ts",
-      "src/reachability.ts",
-      "src/reachability-warnings.ts",
-    ],
-  },
-  "semantic/speaker-flow-differential.test.ts": {
-    what: "the flow check of speaker properties against every way a run takes",
-    reads: [
-      ...ORDER,
-      "src/way-facts.ts",
-      "src/speaker-flow.ts",
-      "src/type-inference/core/check-result/speaker-flow-input.ts",
-      "src/runtime/native/operations/speakers.ts",
-    ],
-  },
-};
-
-/** Every test this module selects by the paths it reads. */
-const SELECTED = { ...SOURCE_READER_TESTS, ...COMPARING_TESTS };
-
 /** Whether `path` is `read`, a file, or under it, a folder. */
 const under = (path, read) => (read.endsWith("/") ? path.startsWith(read) : path === read);
 
 /**
- * The compiled files, `dist/tests/<name>.js` relative to `root`, of the `SELECTED` tests that read one of `paths`
+ * The compiled files, `dist/tests/<name>.js` relative to `root`, of the `SOURCE_READER_TESTS` that read one of `paths`
  * or are one of them, or whose `documents` hold one of `documentation`, sorted; none without a `tests/` folder. Throws for a listed file not under `<root>/tests/`. The caller leaves documentation out of `paths`.
  */
 export function sourceReaderTestFiles(paths, root = ".", documentation = []) {
   if (!existsSync(join(root, "tests"))) return [];
-  const names = Object.keys(SELECTED);
+  const names = Object.keys(SOURCE_READER_TESTS);
   const missing = names.filter((name) => !existsSync(join(root, "tests", name)));
   if (missing.length > 0)
     throw new Error(
@@ -438,7 +355,7 @@ export function sourceReaderTestFiles(paths, root = ".", documentation = []) {
     );
   const computed = new Map();
   const readsOf = (name) => {
-    const { reads: read } = SELECTED[name];
+    const { reads: read } = SOURCE_READER_TESTS[name];
     if (typeof read !== "function") return read;
     if (!computed.has(name)) computed.set(name, read(root));
     return computed.get(name);
@@ -447,7 +364,8 @@ export function sourceReaderTestFiles(paths, root = ".", documentation = []) {
     const read = readsOf(name);
     return read === "every" || path === `tests/${name}` || read.some((each) => under(path, each));
   };
-  const lists = (name, path) => (SELECTED[name].documents ?? []).some((each) => under(path, each));
+  const lists = (name, path) =>
+    (SOURCE_READER_TESTS[name].documents ?? []).some((each) => under(path, each));
   return names
     .filter(
       (name) =>

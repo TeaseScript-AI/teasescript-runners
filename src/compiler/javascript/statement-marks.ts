@@ -1,7 +1,6 @@
 import type { SemanticRandomDrawKind } from "../../language-facts.js";
 import { drawsByEffect, instructionDraws } from "../../plan/instruction-draws.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
-import { startOfStoredHandle } from "../../plan/resume-rows.js";
 import type { DebugMarkRow } from "../../runtime/debug/statement-stops.js";
 import type { StatementFact } from "../statement-facts.js";
 import { GenerationRefused } from "./refusal.js";
@@ -182,10 +181,9 @@ export function drawUnits(plan: InstructionPlan, marked: (index: number) => bool
     if (main !== undefined && index >= main.startInstruction && index < main.entryInstruction)
       continue;
     if (marked(index)) continue;
-    // The store of a handle just started ends no round, and a stop before it could stand where a block is due (#8388).
     if (
       instructionDraws(instruction).some(({ kind }) => UNIT_DRAWS[kind]) ||
-      (drawsByEffect(instruction) && startOfStoredHandle(plan.instructions, index) === null)
+      drawsByEffect(instruction)
     )
       units.push(index);
   }

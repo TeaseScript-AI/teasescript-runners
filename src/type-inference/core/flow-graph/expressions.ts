@@ -84,7 +84,7 @@ export function* expressionTask(
       const last = yield* compileChild(expressionTask(builder, lazy.value, context, null));
       builder.skippedInto.set(last, accepted);
       // (a default its literals rule out is not on rule 1.11's list: it may run)
-      builder.joinDead(first, out, "may-run");
+      builder.joinDead(first, out, true);
     }
     if (runs !== "always") builder.link(out, accepted);
     return accepted;
@@ -129,7 +129,7 @@ export function* expressionTask(
       const first = builder.nodes.length;
       const right = yield* compileChild(expressionTask(builder, expression.right, context, null));
       builder.skippedInto.set(right, node);
-      builder.joinDead(first, left, listedNever ? "cannot-run" : "may-run");
+      builder.joinDead(first, left, !listedNever);
     }
     // (the way past the right side, by both decisions; where liveness alone rules it out, a dead edge the list passes)
     if (runs !== "always" || !listedAlways) {

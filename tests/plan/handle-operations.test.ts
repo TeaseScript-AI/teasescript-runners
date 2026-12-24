@@ -292,9 +292,8 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   // reads; a removed button's queued blocks leave it (splice); names it among the fields the projection, the busy rule
   // (`busyButtons`, `buttonBusy`) and a removal read (types)
   "background/permanent-buttons.ts": 7,
-  // reads the first queued block: its timer, which a block's start takes, and its media, whose handle may still be to
-  // store
-  "chain/blocks.ts": 2,
+  // reads the first queued block's timer, which a block's start takes
+  "chain/blocks.ts": 1,
   // the generated state's queue, its entries without a creator (a type)
   "chain/chain.ts": 1,
   // the hook adds through queueTimerHandler, a path into the writer; reads, to keep a queued block's creator; a save
@@ -306,6 +305,8 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   "chain/driver.ts": 1,
   // reads its length, the view's queued blocks
   "chain/host-operations.ts": 1,
+  // reads its length, for the timed work `playOn` hands its host
+  "chain/play-on.ts": 1,
   // the hook hands it to queueMediaCue, a path into the writer
   "entries/media.ts": 1,
   // reads each queued block's timer, whose settled record stays while it is queued
@@ -317,6 +318,8 @@ const QUEUE_USES: Readonly<Record<string, number>> = {
   "operations/catch-up-state.ts": 2,
   // dropQueuedCues names it in its state's type, reads and removes (splice)
   "operations/media-lifecycle.ts": 4,
+  // reads its length
+  "operations/observe-time.ts": 1,
   // pressButton, a writer: push; names it in an entry's type
   "operations/press-permanent-button.ts": 2,
   // a block starts: reads the first entry, which leaves the queue (shift); names it among the fields a start reads (a

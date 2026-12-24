@@ -3,8 +3,7 @@
  * on it never scrolls and does what it does in the empty composer, a held key presses no new button, and Return to
  * latest gives focus back to the composer; a link's button whose tab the browser blocked has the default focus; the
  * composer has default focus after a key, never after a touch, and after a mouse only with a desktop's pointers (#6793).
- * A link in the conversation keeps focus while messages arrive past it, and Tab goes on from it (#6920). The composer
- * takes the focus that goes with its control, and no other (#8598).
+ * A link in the conversation keeps focus while messages arrive past it, and Tab goes on from it (#6920).
  * Each compared state is read in the page, in one evaluate, once the view settled; the waits between the moves read a
  * predicate there.
  */
@@ -458,79 +457,4 @@ export async function defaultFocusScenario(origin) {
     (cell) => cell.afterStart !== cell.expected[0] || cell.afterChoice !== cell.expected[1],
   );
   expect(wrong.length === 0, "default focus by the input pressed", wrong);
-}
-
-/** Stands on the button `label` (`selector` its kind), as a player's Tab does, and waits until it is gone. */
-async function standUntilGone(cdp, selector, label, meanwhile = async () => {}) {
-  const find = `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.textContent.trim() === ${JSON.stringify(label)})`;
-  await waitFor(cdp, `!!${find}`, 10_000, `Focus: no ${label}`);
-  const stood = await evaluate(
-    cdp,
-    `const one = ${find}; one.focus(); return document.activeElement === one;`,
-  );
-  expect(stood, `${label} takes the focus`, stood);
-  await meanwhile();
-  await waitFor(cdp, `!${find}`, 10_000, `Focus: ${label} stayed`);
-}
-
-/**
- * A control that goes with the focus on it (#8598): the composer takes the focus, so the answer typed next arrives, or
- * the first button of a choice that follows; but not after a touch, whose keyboard it would raise, nor where the player
- * left the focus on nothing.
- */
-export async function lostFocusScenario(origin) {
-  const TIMED = "[data-foreground-controls] button";
-  const PERMANENT = "[data-permanent-button]";
-  const heard = (text) =>
-    `[...document.querySelectorAll('.transcript-entry')].some((row) => row.textContent.includes(${JSON.stringify(text)}))`;
-  const answers = async (cdp, words) => {
-    await waitFor(
-      cdp,
-      `document.activeElement?.matches('[data-composer-input]') === true`,
-      8_000,
-      `Focus: the composer did not take it before "${words}"`,
-    );
-    await insertText(cdp, "yes");
-    await pressEnter(cdp);
-    await waitFor(cdp, heard(words), 8_000, `Focus: "${words}" was not said`);
-  };
-  const start = async (cdp, input) => {
-    await navigate(cdp, `${origin}/player/?package=focus-lost`);
-    await waitFor(cdp, `!!${START}`, 15_000, "Focus: no Start");
-    await press(cdp, input, START);
-  };
-  await withPointers(POINTERS.mouse, async (cdp) => {
-    await setViewport(cdp, 1280, 800, { touch: false });
-    await start(cdp, "key");
-    await standUntilGone(cdp, TIMED, "Obey");
-    await answers(cdp, "Heard yes first.");
-    await standUntilGone(cdp, PERMANENT, "Mercy", () => pressEnter(cdp));
-    await answers(cdp, "Heard yes second.");
-    await standUntilGone(cdp, PERMANENT, "Later", () =>
-      evaluate(cdp, "document.activeElement.blur(); return true;"),
-    );
-    await delay(300);
-    const left = await evaluate(cdp, "return document.activeElement === document.body;");
-    expect(left, "a focus left on nothing stays there as a button goes", left);
-    await focusSeen(cdp, field);
-    await insertText(cdp, "yes");
-    await pressEnter(cdp);
-    // A Tab, unlike the script's focus below, makes the next question's buttons the player's place.
-    await key(cdp, "Tab");
-    await standUntilGone(cdp, TIMED, "Kneel");
-    await waitFor(
-      cdp,
-      `document.activeElement === ${button("Red")}`,
-      8_000,
-      "Focus: the choice after a button that went did not take it",
-    );
-  });
-  await withPointers(POINTERS.touch, async (cdp) => {
-    await setViewport(cdp, 392, 745, { touch: false });
-    await start(cdp, "touch");
-    await standUntilGone(cdp, TIMED, "Obey");
-    await delay(300);
-    const taken = await evaluate(cdp, composerFocused);
-    expect(!taken, "after a touch the composer does not take the focus", taken);
-  });
 }

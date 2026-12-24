@@ -22,7 +22,6 @@ import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import { inProcessBackend } from "../helpers/player/worker-topology.js";
 import { generatedBuildOf, generatedSessionOf } from "../helpers/player/generated-builds.js";
 import { fixedStartSeeds } from "../helpers/player/start-seed.js";
-import { holdClocks } from "../helpers/player/page-clocks.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -156,11 +155,7 @@ async function mount(context: TestContext, source: string) {
   // The page's Start gives the engine's default seed, which the sessions built here to compare with start from.
   fixedStartSeeds(context);
   let nowMs = 0;
-  holdClocks(
-    context,
-    () => (nowMs += 1),
-    () => nowMs,
-  );
+  context.mock.method(performance, "now", () => (nowMs += 1));
   const posts: unknown[] = [];
   const bridge = inProcessBackend({
     wrapPort: (port) => ({

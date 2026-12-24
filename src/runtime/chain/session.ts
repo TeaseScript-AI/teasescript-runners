@@ -601,6 +601,7 @@ export class GeneratedRuntimeSession {
       timerSpan(this.#build.plan, due.action.owningInstruction),
       events,
       this.#state.timers,
+      this.#execution.blockRunning(current),
       // The operation's trace records the round's visit and its draw (#3027 step 7).
       this.#recording,
       control,

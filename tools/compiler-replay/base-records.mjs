@@ -157,21 +157,20 @@ const nameOf = (args) => args[args.indexOf("--name") + 1];
 export const BASE_RECORD = / --base-record "\$SX_IN\/record\/out\/\w+\.jsonl"/u;
 const OUT = / --out "\$SX_OUT\/(\w+\.jsonl)"/u;
 
-/** The `script` of a set or packages shard with the option by which it reads its base from its record; any other as it is. */
-export const readingRecord = (script) =>
-  script.replace(OUT, (out, file) => ` --base-record "$SX_IN/record/out/${file}"${out}`);
-
 /** The submission `args` with its shard's record of `found`, if any, as its input `record` and in its script. */
 export function withRecord(args, found = new Map()) {
   const record = found.get(nameOf(args));
   if (record === undefined) return args;
   const at = args.indexOf("--");
+  const script = args
+    .at(-1)
+    .replace(OUT, (out, file) => ` --base-record "$SX_IN/record/out/${file}"${out}`);
   return [
     ...args.slice(0, at),
     "--in-result",
     `record=${record.id}`,
     ...args.slice(at, -1),
-    readingRecord(args.at(-1)),
+    script,
   ];
 }
 

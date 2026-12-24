@@ -8,7 +8,7 @@ import { typeTags, writtenOf } from "../../contract.js";
 import { keyPath, keyPlace } from "../../definitions.js";
 import type { ItemTag } from "../../items.js";
 import { sharing } from "../../sharing.js";
-import { liveValue, snapshotOf } from "../links.js";
+import { live, snapshotOf } from "../links.js";
 import type { Expansion, Inheriting } from "../model.js";
 import { joinedDomain, permittedAt } from "../permitted.js";
 import { inheritedInto } from "../../inherited/waiting.js";
@@ -338,7 +338,7 @@ export function* writtenDecider(
       const key = contract.resultKey(entry.task.value);
       const result = key === null ? null : writtenOf(program.place(keyPlace(key)).kind);
       term =
-        result === null || !member.chosen || !liveValue(admission, entry.task.value)
+        result === null || !member.chosen || !live(admission, entry.task.value)
           ? null
           : permittedAt(
               result,
@@ -362,7 +362,7 @@ export function* writtenDecider(
       term !== null &&
       entry.call !== true &&
       f.linked[entry.member]! &&
-      !(member.chosen && liveValue(admission, entry.task.value))
+      !(member.chosen && live(admission, entry.task.value))
     )
       term = null;
     if (term === null) continue;

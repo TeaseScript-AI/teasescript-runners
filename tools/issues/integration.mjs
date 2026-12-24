@@ -183,8 +183,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
           main changes a package.json, pnpm-lock.yaml or pnpm-workspace.yaml leaves them to CI, as the worker has
           main's install;
           one with no file of its own that differs from main runs none), what differs
-          from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, each issue its body
-          names after a closing keyword inside a line and no change of LIST closes, and,
+          from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, and,
           whether or not it merges, the duration
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
@@ -308,20 +307,6 @@ const closes = (text) =>
       /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu.test(line),
     )
     .flatMap((line) => [...line.matchAll(CLOSING)].map((match) => Number(match[1])));
-/**
- * The issues `text` names after a closing keyword inside a line, which `closes` leaves open, each once with the words up
- * to it: only a reader can tell one meant to close from one a sentence mentions or denies.
- */
-function unclosed(text) {
-  const found = new Map(closes(text).map((issue) => [issue, null]));
-  for (const line of text.split("\n"))
-    for (const match of line.matchAll(CLOSING)) {
-      const end = match.index + match[0].length;
-      const words = `${end > 80 ? "…" : ""}${line.slice(Math.max(0, end - 80), end).trim()}`;
-      if (!found.has(Number(match[1]))) found.set(Number(match[1]), words);
-    }
-  return [...found].filter(([, words]) => words !== null);
-}
 // A closed pull request's head ref is refs/pull/N/head once its branch is deleted; the label keeps the name.
 const headName = (pull) =>
   pull.head?.ref?.startsWith("refs/") ? pull.head?.label : pull.head?.ref;
@@ -1927,11 +1912,6 @@ async function check(ctx, list, changes) {
         (headings.join("|") === HEADINGS.join("|") ? "" : ` (not ${HEADINGS.join(", ")})`) +
         `; Rounds: ${change.rounds ?? "none"}`,
     );
-    for (const [issue, words] of unclosed(change.pullData?.body ?? ""))
-      if (!changes.some((each) => each.closes?.includes(issue)))
-        out(
-          `  leaves #${issue} open, as its closing keyword does not begin a line (right where it is only mentioned): "${words}"`,
-        );
   }
   if (screens === undefined) out("screens of what lands: not judged: LIST does not build (above)");
   else {
