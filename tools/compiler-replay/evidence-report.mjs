@@ -341,6 +341,8 @@ export function evidenceReport({
   besideSet = [],
   parts: given,
   checks,
+  replaced = [],
+  again = [],
 }) {
   const notRun = [...unavailable];
   const setNotRun = unavailable.filter((reason) => !besideSet.includes(reason));
@@ -453,6 +455,8 @@ export function evidenceReport({
     work,
     status,
     verdict,
+    replaced,
+    again,
   };
 }
 
@@ -478,7 +482,13 @@ export function reportLines(r) {
     out.push(
       `bound: ${manifest.bound.timeout} s and ${manifest.bound.memory} MB a package; ${r.parts.packages?.reached ?? 0} reached the time bound`,
     );
+  for (const { name, id, by, why } of r.replaced)
+    out.push(`replaced: ${name}: ${by}, the same job submitted again, for ${id}, ${why}`);
   for (const entry of r.notRun) out.push(`not run: ${entry}`);
+  if (r.again.length > 0)
+    out.push(
+      `to run those that were stopped or lost, not those still in the queue, as they were: sx-job again ${r.again.join(" ")}; then this report once more`,
+    );
   for (const [name, p] of Object.entries(r.parts)) {
     const row = (tree) => CLASSES.map((c) => `${p.counts[tree][c]} ${CLASS[c].name}`).join(", ");
     out.push(`${name}: ${p.sources} sources; base ${row("base")}; head ${row("head")}`);
