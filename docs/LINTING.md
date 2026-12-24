@@ -104,7 +104,7 @@ range's short second end (`45` in `r4.44–45` or `r4.44-45`; a spaced dash make
 pages and the check's test, one with no such heading is refused, in every file Git lists; the check proves the entry
 exists, not that it carries the sentence's claim, and other spellings (`R4.1`, an anchor `#r4-N`) are not its. On the
 record's pages, a second `r4-N` heading of one number, and an entry's second line that begins `**Rule.**`,
-`**Reason.**` or `**Source.**`, is refused where it stands. A
+`**Reason.**`, `**Source.**` or `**Bounded by`, is refused where it stands (`check-changed --quick` runs this alone). A
 comment's pointer at the record (`…/type-inference-accepted-record/<page>.md#<anchor>`, a nested page or `.markdown`
 included) names an anchor of a record page Git lists, read and slugged as the doc-links check reads them
 (`headingAnchors`); another mention of the record (its folder, a page without an anchor) is not its, and the check

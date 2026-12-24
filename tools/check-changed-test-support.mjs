@@ -84,6 +84,7 @@ export function repository({
   if (passing) {
     for (const path of [
       "tools/repository-checks/doc-links.mjs",
+      "tools/accepted-record/entries.mjs",
       "tools/repository-checks/readme-paths.mjs",
       "tools/repository-checks/tools-readme.mjs",
     ])

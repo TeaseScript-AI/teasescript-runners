@@ -203,6 +203,8 @@ const PLAYER_PATH = /^(?:player|tests\/fixtures\/packages)\//u;
 
 /** The core, a change to which prints the suites that pin its work. */
 const CORE = "src/type-inference/core/";
+/** The accepted record's pages, which merge by union. */
+const ACCEPTED_RECORD = "docs/specifications/type-inference-accepted-record/";
 /**
  * The paths whose change runs the pin-suite mapper, in both modes: the core; every `.ts` file under `tests/`, which it
  * reads for its marks and its net; and the mapper itself.
@@ -900,6 +902,7 @@ const DOCUMENT_CHECKS = new Set([
   "readme paths",
   "entries readme",
   "tools readme",
+  "accepted record",
 ]);
 
 /** `--quick`'s verdicts so far and what it leaves to the full run, for its last line; `done` once all have printed. */
@@ -1464,6 +1467,12 @@ async function quickPlan({ mergeBase, touched, changed, texts, named: onlyThese 
       touches(TOOLS_README_READS)
         ? node("tools/repository-checks/tools-readme.mjs")
         : "no file of tools/ or the top .gitignore changed",
+    ],
+    [
+      "accepted record",
+      touches((path) => path.startsWith(ACCEPTED_RECORD))
+        ? node("tools/accepted-record/entries.mjs")
+        : "no page of the accepted record changed",
     ],
     [
       "workflows",
