@@ -144,6 +144,33 @@ test("rejects invalid constant colours and presentation options at compile time"
     ['speaker vera { prose: { background: "not-a-color" } }', "TSC008", '"not-a-color"'],
     ['say "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
     ['let text = "[color=not-a-color]x[/color]"\nsay text', "TSC008", "text"],
+    ['let a = askText "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
+    ['let a = askBoolean(message: "[bg=not-a-color]x[/bg]")', "TSC008", '"[bg=not-a-color]x[/bg]"'],
+    [
+      'let a = askImage("[color=not-a-color]x[/color]")',
+      "TSC008",
+      '"[color=not-a-color]x[/color]"',
+    ],
+    [
+      'let a = askForm "Q", fields: { f: { type: "text", description: "[bg=not-a-color]x[/bg]" } }',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
+    [
+      'let a = askForm "Q", fields: { f: false }, outro: "[bg=not-a-color]x[/bg]"',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
+    [
+      'let k = "k"\nlet a = askForm "Q", fields: dict { [k]: { value: true }, "f": { value: true, description: "[bg=not-a-color]x[/bg]" }, "g": { value: true } }',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
+    [
+      'let k = "k"\nlet a = askForm "Q", fields: dict { [k]: { value: true, description: "[bg=not-a-color]x[/bg]" } }',
+      "TSC008",
+      '"[bg=not-a-color]x[/bg]"',
+    ],
     [
       'let line = say "x"\nline.text = "[color=not-a-color]x[/color]"',
       "TSC008",
@@ -241,6 +268,21 @@ test("a colour error names the rejected value and why, and each example it offer
     compileSource('let c: string? = null\nsay bubble(color: c) "x"\nexit').plan,
     null,
   );
+  // A setting that its own test keeps out of the question is no fault (V30 §13).
+  assert.deepEqual(
+    colourErrors(
+      'let accent = "none"\nif accent != "none" {\n  let a = askText "[color=${accent}]x[/color]"\n}',
+    ),
+    [],
+  );
+  // A field that a later equal key replaces is never said (V30 §40).
+  for (const keys of [
+    ['"size"', "[k]"],
+    ["[k]", '"size"'],
+  ]) {
+    const source = `let k = "size"\nlet a = askForm "Q", fields: dict { ${keys[0]}: { value: false, description: "[bg=nope]x[/bg]" }, ${keys[1]}: { value: true } }`;
+    assert.ok(compiles(source), source);
+  }
 });
 
 test("a presentation option without a value is reported instead of dropped", () => {

@@ -102,7 +102,7 @@ import { knownLengthProblems, type TodayValues } from "./lengths.js";
 import { operandErrors } from "./operand-errors.js";
 import { emptyLiteralPrefill } from "../slice-syntax/operand-rules.js";
 import { liveNodes, reachedNodes } from "./reached.js";
-import { PARKED_SENTENCE, parkedFault } from "./parked-faults.js";
+import { parkedFault, parkedOf } from "./parked-faults.js";
 import { reservedCells } from "./reserved-cells.js";
 import { emptyListWays, ruledOutSelections } from "./ruled-out-selections.js";
 
@@ -126,15 +126,6 @@ function diagnosticOf(diagnostic: CheckedDiagnostic, source: MessageSource): Dia
       positionAt(source, diagnostic.site.file, diagnostic.site.end),
     ),
   );
-}
-
-/** An error that rule 1.11 parks (`parkedFault`), as the warning the compiler reports. */
-function parkedOf(error: Diagnostic): Diagnostic {
-  return {
-    ...error,
-    severity: DiagnosticSeverity.Warning,
-    message: `${error.message} ${PARKED_SENTENCE}`,
-  };
 }
 
 /** A source position at an offset of a file, its line and column from the source's line index (each file's once). */
