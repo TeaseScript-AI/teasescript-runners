@@ -11,6 +11,7 @@ import {
   PARENT_CLOSED,
   PARENT_BEGIN,
   PARENT_GRANT,
+  PARENT_MAGNIFIED,
   PARENT_WELCOME,
   type Payload,
   type RoomPrepared,
@@ -327,6 +328,8 @@ export interface FramePort {
    * retirement.
    */
   grant(focus: boolean): boolean;
+  /** Tells the welcomed document whether a pinch magnifies the parent's page (`PARENT_MAGNIFIED`). */
+  magnified(magnified: boolean): void;
   /** Retires the lifetime: requests not yet begun are refused (`aborted`), and the port closes with its notice. */
   retire(): void;
   /** Signals once the lifetime retires, at once, before its writes drained. */
@@ -669,6 +672,9 @@ export function admitFrame(
       granted = handoffs += 1;
       port.postMessage({ kind: PARENT_GRANT, after: arrived, focus, handoff: granted });
       return true;
+    },
+    magnified(magnified) {
+      if (!retired) port?.postMessage({ kind: PARENT_MAGNIFIED, magnified });
     },
     retired: ended.signal,
     settled,
