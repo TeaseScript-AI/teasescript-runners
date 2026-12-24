@@ -12,7 +12,6 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { playGenerated } from "../../helpers/generated-play/generated-play.js";
 import { MODES, inMode, publishedRoute, typeCheckPlaces } from "../../helpers/type-core-oracles.js";
 import { emittedSession } from "../../helpers/type-core/emitted-build.js";
-import type { Mode } from "../../helpers/type-core-oracles-modes.js";
 import { type FamilyRow, familyRows, walkRows } from "../../helpers/type-core/insertions-family.js";
 
 const GLOBALS = ["hostValue", "hostFlag", "hostOther"];
@@ -1291,17 +1290,14 @@ test("a value no name holds: its receiver's error names the call, as a named met
   }
 });
 
-/** Each generated row's route answer in the modes `modesOf` gives, as its judge states it; a plan played as its runs say. */
-async function judged(
-  rows: readonly FamilyRow[],
-  modesOf: (at: number) => readonly Mode[] = () => MODES,
-): Promise<void> {
-  for (const [at, { name, source, answer }] of rows.entries()) {
+/** Each generated row's route answer in the four modes, as its judge states it; a plan played as its runs say. */
+async function judged(rows: readonly FamilyRow[]): Promise<void> {
+  for (const { name, source, answer } of rows) {
     const files = [{ path: "main.tease", source }];
-    const each = modesOf(at).map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
+    const each = MODES.map((mode) => inMode(mode, () => publishedRoute(files, GLOBALS)));
     assert.ok(
       each.every((one) => one.text === each[0]!.text),
-      `${name}: its modes publish apart`,
+      `${name}: the four modes publish apart`,
     );
     const { plan, diagnostics, outside } = each[0]!;
     if ("refused" in answer) {
@@ -1335,13 +1331,9 @@ test("the family: a list's method × operand × state × placement, whole, and a
   await judged(rows);
 });
 
-test("the walk's family: method × producer × step × leaf × depth, whole, each row in two modes by turns as its judge states", async () => {
+test("the walk's family: method × producer × step × leaf × depth, whole, each row as its judge states", async () => {
   const rows = walkRows();
   // 2 methods × 11 producer placings (directly, 5 below one literal, 5 below two) × 15 steps × 3 leaves
   assert.equal(new Set(rows.map((r) => r.name)).size, 2 * 11 * 15 * 3);
-  // (each row in the compiler's own mode and one other, turning over the leaves, the steps and the producers)
-  await judged(rows, (at) => [
-    MODES[0]!,
-    MODES[1 + ((at + Math.floor(at / 3) + Math.floor(at / 45)) % 3)]!,
-  ]);
+  await judged(rows);
 });

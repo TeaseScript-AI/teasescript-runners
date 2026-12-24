@@ -174,7 +174,6 @@ import {
   photoFadeBackgroundScenario,
   photoFormatsScenario,
   photoVignetteScenario,
-  soundWithoutNetworkScenario,
   viewfinderScenario,
 } from "./scenarios/media.mjs";
 import {
@@ -465,7 +464,6 @@ async function main() {
         ["debugHistoryStorage", () => debugHistoryStorageScenario(cdp, origin)],
         ["photoColour", () => photoColourScenario(cdp, origin, profile)],
         ["photoFormats", () => photoFormatsScenario(cdp, origin)],
-        ["soundWithoutNetwork", () => soundWithoutNetworkScenario(cdp, origin)],
         ["destructiveText", () => destructiveTextScenario(cdp, origin, profile)],
         ["photoVignette", () => photoVignetteScenario(cdp, origin)],
         ["photoFadeBackground", () => photoFadeBackgroundScenario(cdp, origin)],

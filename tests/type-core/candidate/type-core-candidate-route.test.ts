@@ -295,11 +295,11 @@ test("the analysis stops with TSC012 where its capture meets the value depth, at
     stopped.diagnostics.map(({ code, span }) => `${code}@${span.start.offset}`),
     [`TSC012@${source.indexOf("a=b}") + 2}`],
   );
-  // (no refusal at a work count: the deep control, a type 64 lists deep, plans far past any proportional cap of its
-  // size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
+  // (no refusal at a work count: the deep control, 169 syntax nodes, plans at about 1.4 million units, far past any
+  // proportional cap of its size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
   // stops a read, which in reverse order had stopped the analysis at its work allowance)
-  const deep = `if hostValue is integer {}\nlet typed:integer${"[]".repeat(64)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
-  const written = deep.replace("let out=", `let out:integer${"[]".repeat(64)}=`);
+  const deep = `if hostValue is integer {}\nlet typed:integer${"[]".repeat(128)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
+  const written = deep.replace("let out=", `let out:integer${"[]".repeat(128)}=`);
   for (const mode of MODES)
     for (const source of [deep, written])
       assert.notEqual(inMode(mode, () => candidate(source)).plan, null, JSON.stringify(mode));

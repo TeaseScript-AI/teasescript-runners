@@ -22,7 +22,7 @@ import {
   restoredFrom,
   saveOf,
 } from "../helpers/player/generated-builds.js";
-import { FakeElement, harness, NO_WAITS } from "../helpers/player/media/player-media.js";
+import { FakeElement, harness } from "../helpers/player/media/player-media.js";
 import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -1280,7 +1280,6 @@ test("short of the range end, rounding never reports the pass end early (#6016)"
   // Values where the mapping's last step rounds up to the pass end at a position still before the range end.
   const element = new FakeElement();
   const device = new MediaDevice({
-    ...NO_WAITS,
     createElement: () => element,
     resolveSource: (source) => source,
     reportLoad: () => {},
@@ -1318,7 +1317,6 @@ test("short of the range end, rounding never reports the pass end early (#6016)"
 function deviceOf(element: FakeElement) {
   const state = { blocked: false };
   const device = new MediaDevice({
-    ...NO_WAITS,
     createElement: () => element,
     resolveSource: (source) => source,
     reportLoad: () => {},
@@ -1383,142 +1381,4 @@ test("a jump to a held state withdraws the refused-playback retry at once, befor
   assert.deepEqual({ host: state.blocked, device: device.blocked }, { host: false, device: false });
   element.completeSeek();
   assert.deepEqual({ host: state.blocked, device: device.blocked }, { host: false, device: false });
-});
-
-const NOT_LOADED = { kind: "failed", message: "The Playroom could not load this media source." };
-const NOT_PLAYED = { kind: "failed", message: "The Playroom could not play this media source." };
-
-test("a sound that never comes is given up after ten seconds; its next play fails at once, and once it has rested it is asked for anew (#8567)", async () => {
-  const play = 'playAudio async "a.mp3"\nsay "on", instant\nwait 1 s\n';
-  const player = await harness(`${play}${play}${play}exit`);
-  player.start();
-  player.seconds(9);
-  assert.deepEqual([player.loads, player.texts()], [[], []]);
-  player.seconds(1);
-  assert.deepEqual([player.loads, player.texts()], [[[1, NOT_LOADED]], ["on"]]);
-  player.tick(1000);
-  assert.deepEqual(
-    [player.loads[1], player.elements.length, player.texts()],
-    [[2, NOT_LOADED], 1, ["on", "on"]],
-  );
-  player.expireDeadlines();
-  player.tick(1000);
-  player.elements.at(-1)!.metadata(3);
-  assert.deepEqual([player.elements.at(-1)!.plays, player.texts()], [1, ["on", "on", "on"]]);
-});
-
-test("a sound the script waits for is given up ten seconds after it last played on (#8567)", async () => {
-  const player = await harness('playAudio "a.mp3"\nsay "after", instant\nexit');
-  player.start();
-  player.elements[0]!.metadata(60);
-  player.seconds(9);
-  // The runtime need not ask for progress while a sound plays on.
-  player.elements[0]!.advance(0.5);
-  // The second in which it played on, and nine more.
-  player.seconds(10);
-  assert.deepEqual([player.loads.length, player.texts()], [1, []]);
-  player.seconds(1);
-  assert.deepEqual([player.loads[1], player.texts()], [[1, NOT_PLAYED], ["after"]]);
-});
-
-test("a sound that nobody waits for, or that the browser refuses to start, is not given up (#8567)", async () => {
-  for (const [source, refuse] of [
-    ['playAudio async "a.mp3"\nwait 60 s\nexit', false],
-    ['playAudio "a.mp3"\nexit', true],
-  ] as const) {
-    const player = await harness(source);
-    player.start();
-    player.elements[0]!.refuse = refuse;
-    player.elements[0]!.metadata(3);
-    await settle();
-    // An observation reconciles, which would begin a count.
-    player.tick(100, 0);
-    player.seconds(30);
-    assert.equal(player.loads.length, 1, source);
-  }
-});
-
-test("a retry of refused playback gives the sound ten fresh seconds, also where the browser leaves it unanswered (#8567)", async () => {
-  const player = await harness('playAudio "a.mp3"\nexit');
-  player.start();
-  const [element] = player.elements;
-  player.seconds(6);
-  element!.refuse = true;
-  element!.metadata(3);
-  await settle();
-  player.device.retryBlocked();
-  player.seconds(6);
-  await settle();
-  assert.equal(player.blocked, true);
-  element!.refuse = false;
-  element!.deferPlays = true;
-  player.device.retryBlocked();
-  player.seconds(9);
-  assert.equal(player.loads.length, 1);
-  player.seconds(1);
-  assert.deepEqual(player.loads[1], [1, NOT_PLAYED]);
-});
-
-test("a missing file is given up as it fails, and one the host has is loaded once more first (#8191)", async () => {
-  const source = 'playAudio "a.mp3"\nsay "after", instant\nexit';
-  for (const hasFile of [false, true]) {
-    const player = await harness(source, undefined, { hasFile });
-    player.start();
-    const [element] = player.elements;
-    if (hasFile) {
-      element!.emit("error");
-      element!.src = "";
-      await settle();
-      assert.deepEqual([element!.src, player.texts()], ["asset:a.mp3", []]);
-    }
-    element!.emit("error");
-    await settle();
-    assert.deepEqual([player.loads, player.texts()], [[[1, NOT_LOADED]], ["after"]]);
-  }
-});
-
-test("a short sound that repeats is not given up when it stands at its start at every second (#8567)", async () => {
-  const player = await harness('playAudio(file: "tick.mp3", repeat: 200 times)\nexit');
-  player.start();
-  const [element] = player.elements;
-  element!.metadata(0.1);
-  for (let second = 0; second < 12; second++) {
-    player.tick(100);
-    assert.equal(element!.position, 0);
-    player.seconds(1);
-  }
-  assert.equal(player.loads.length, 1);
-});
-
-test("a sound the network lost is asked for again within the same ten seconds, and after one given up only once a sound has loaded (#8191)", async () => {
-  const names = ["a", "b", "c", "d"];
-  const player = await harness(
-    names.map((name) => `playAudio "${name}.mp3"\nsay "${name}", instant\n`).join("") + "exit",
-    undefined,
-    { hasFile: null },
-  );
-  player.start();
-  const last = () => player.elements.at(-1)!;
-  const lost = async () => {
-    last().emit("error");
-    await settle();
-    last().src = "";
-  };
-  await lost();
-  player.seconds(6);
-  player.askAgain();
-  assert.equal(last().src, "asset:a.mp3");
-  await lost();
-  player.seconds(3);
-  assert.deepEqual(player.texts(), []);
-  player.seconds(1);
-  assert.deepEqual(player.texts(), ["a"]);
-  await lost();
-  assert.deepEqual(player.texts(), ["a", "b"]);
-  last().metadata(1);
-  player.tick(1000);
-  assert.deepEqual(player.texts(), ["a", "b", "c"]);
-  await lost();
-  player.askAgain();
-  assert.deepEqual([last().src, player.texts()], ["asset:d.mp3", ["a", "b", "c"]]);
 });

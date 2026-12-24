@@ -29,75 +29,6 @@ export function mergeTree(ctx, ours, theirs, base) {
 }
 
 /**
- * The lines that differ from `from` to `to` in `paths` (none given: anywhere), as `to` has them, each
- * `{ path, line, text, was }`: `was` is the line of `from` it replaces with other numbers alone, if it does.
- */
-function linesSince(ctx, from, to, paths) {
-  const found = [];
-  const diff = [
-    "--no-renames",
-    "--no-ext-diff",
-    "--no-color",
-    "-U0",
-    "--src-prefix=a/",
-    "--dst-prefix=b/",
-  ];
-  const said = ctx.git(["--literal-pathspecs", "diff", ...diff, from, to, "--", ...paths]);
-  const unnumbered = (text) => text.replace(/\d+/gu, "0");
-  let path;
-  let line = 0;
-  let [removed, added] = [0, 0];
-  let old = [];
-  for (const each of said.split("\n")) {
-    const text = each.slice(1);
-    if (removed > 0 && each.startsWith("-")) {
-      removed -= 1;
-      old.push(text);
-    } else if (added > 0 && each.startsWith("+")) {
-      added -= 1;
-      const at = old.findIndex((was) => unnumbered(was) === unnumbered(text));
-      const [was] = at === -1 ? [] : old.splice(at, 1);
-      found.push({ path, line, text, was });
-      line += 1;
-    } else if (each.startsWith("+++ ")) path = each.slice("+++ b/".length);
-    else {
-      const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u.exec(each);
-      if (hunk === null) continue;
-      [removed, line, added] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
-      old = [];
-    }
-  }
-  return found;
-}
-
-/**
- * The lines in `paths` that `from`..`head` gives another number and that `tip` gives the same, as `linesSince` has them:
- * `tree`, the merge of `head` into `tip`, takes each once, without a word, also beside a conflict. A stored count that
- * both raise then stands one too low (Q-764).
- */
-export function sameNumbers(ctx, { from, head, tip, tree }, paths) {
-  const own = linesSince(ctx, from, head, paths).filter(({ was }) => was !== undefined);
-  if (own.length === 0) return [];
-  const key = ({ path, text }) => `${path}\0${text}`;
-  const taken = linesSince(ctx, tip, tree, [...new Set(own.map(({ path }) => path))]).map(key);
-  return own.filter((each) => {
-    const at = taken.indexOf(key(each));
-    if (at !== -1) taken.splice(at, 1);
-    return at === -1;
-  });
-}
-
-/** `lines` of `sameNumbers` as `PATH:LINE (OLD → NEW)`, the first number that differs in each, the first three lines. */
-export const numbersText = (lines) => {
-  const shown = lines.slice(0, 3).map(({ path, line, text, was }) => {
-    const [old, now] = [was, text].map((each) => each.match(/\d+/gu));
-    const at = now.findIndex((each, place) => each !== old[place]);
-    return `${path}:${line} (${old[at]} → ${now[at]})`;
-  });
-  return shown.join(", ") + (lines.length > 3 ? ` and ${lines.length - 3} more` : "");
-};
-
-/**
  * What a head stacked on `below` is squashed from: `below`, or, where the head's own commits hold one merge of `main`
  * and the head one best common ancestor with `main` that `below` does not, `below` merged with it, so main's part is
  * not the head's own (#5199). Any other history, or a conflict in that merge, is refused, a narrowed claim (#5214).
@@ -279,12 +210,6 @@ export function stackOrder(ctx, changes, main) {
     node.onMain = onto.conflicts ?? [];
   }
   const unknownAt = (pair, path) => pair.some((at) => nodes[at].onMain.includes(path));
-  // (two branches that each hold a copy of one commit, as of the change both began on, set nothing twice: a rebase and
-  // a cherry-pick keep its author's date)
-  const setBy = ({ head }, { path, text }) =>
-    ctx.git(["log", "-1", "--format=%an %at %s", `-S${text}`, `${main}..${head}`, "--", path]);
-  const copied = (one, two, line) =>
-    setBy(one, line) !== "" && setBy(one, line) === setBy(two, line);
   const shared = nodes.flatMap((node, at) =>
     nodes.slice(0, at).flatMap((other, before) => {
       const paths = [...node.paths].filter((path) => other.paths.has(path));
@@ -292,17 +217,12 @@ export function stackOrder(ctx, changes, main) {
       // (from the change that both stand on, whose lines are neither's)
       const both = highest([...node.after].filter((each) => other.after.has(each)));
       const base = both === undefined ? main : nodes[both].tree;
-      const { tree, conflicts: met = [] } = mergeTree(ctx, other.tree, node.tree, base);
+      const met = mergeTree(ctx, other.tree, node.tree, base).conflicts ?? [];
       return [
         {
           pair: [before, at],
           paths,
           conflicts: met.filter((path) => !unknownAt([at, before], path)),
-          numbers: sameNumbers(
-            ctx,
-            { from: base, head: node.tree, tip: other.tree, tree },
-            paths,
-          ).filter((each) => !copied(node, other, each)),
         },
       ];
     }),
@@ -328,21 +248,14 @@ export function stackOrder(ctx, changes, main) {
   }
   const atPath = (a, b, path) => {
     const [one, two] = [a, b].map((key) => nodes.findIndex((node) => node.key === key));
-    const { paths, conflicts, numbers } = between(one, two) ?? {};
+    const { paths, conflicts } = between(one, two) ?? {};
     if (paths === undefined) return "";
     if (unknownAt([one, two], path))
       return "; whether they conflict there is not known, as one conflicts with main there";
-    const same = numbers.filter((each) => each.path === path);
-    const twice =
-      same.length === 0
-        ? ""
-        : `; both set ${numbersText(same)}, which a merge keeps once: a count that both raise must count both`;
-    if (conflicts.includes(path)) return ` and conflict there${twice}`;
+    if (conflicts.includes(path)) return " and conflict there";
     // (a file that one of them moves: Git names the conflict at its new place)
     const elsewhere = conflicts.filter((each) => !paths.includes(each));
-    return (
-      (elsewhere.length > 0 ? ` and conflict in ${elsewhere.join(", ")}` : ", which merges") + twice
-    );
+    return elsewhere.length > 0 ? ` and conflict in ${elsewhere.join(", ")}` : ", which merges";
   };
   if (shared.length === 0) return { lines, atPath };
   for (const { key, onMain } of nodes)

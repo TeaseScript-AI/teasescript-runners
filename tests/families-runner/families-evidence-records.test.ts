@@ -305,8 +305,7 @@ const packageModules = (head: boolean): Record<string, string> => ({
   "src/type-inference/core/budget.js": LEDGER,
   "src/compiler.js": `export function compileProjectWithBackend(files, options, backend) {
   const outcome = backend.analyze({ files });
-  // (the head's plans of a raised version, which no row counts, #8593)
-  return { plan: { version: ${head ? 2 : 1}, instructions: [] }, diagnostics: outcome.checked.diagnostics };
+  return { plan: { instructions: [] }, diagnostics: outcome.checked.diagnostics };
 }
 `,
   "src/type-inference/core/backend.js": `${OUTSIDE}

@@ -44,8 +44,7 @@
 // `want` is `null`, at any difference from the base's play. Listed, not failing: a case only the head builds; each
 // diagnostic lost or added between two builds (severity, code, place and message); a play of the base that misses the
 // answer, threw or ended early; and each field of the plays that differs between the trees: of a list its first
-// differing entry, of the save its first differing character. Not compared: timing; the browser; and, where the change
-// moves the generator's number, that number in a save and the checksum taken over it, which one first line says.
+// differing entry, of the save its first differing character. Not compared: timing; the browser.
 //
 // Exit status: 0 when no case fails (`check`: every case builds; `submit`: queued); 1 when one fails (`check`,
 // `submit`: one does not build, and nothing is queued); 2 a usage error, a case file of another form, a tree whose

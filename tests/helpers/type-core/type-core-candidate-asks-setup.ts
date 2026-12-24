@@ -2,7 +2,6 @@
 // mode, and the comparisons of the two.
 
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { compileProject, compileProjectWithBackend } from "../../../src/compiler.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
@@ -18,6 +17,7 @@ import { HELD_MODES } from "../type-core-held-host.js";
 import { MODES, inMode, publishedRoute } from "../type-core-oracles.js";
 import type { ImmediatePacingRuntimeOptions } from "../immediate-pacing-runtime.js";
 import { emittedBuild, firstStop } from "./emitted-build.js";
+import { checksOf } from "./type-core-candidate-setup.js";
 
 export const OPTIONS = { globals: ["hostValue"] };
 // (blank text too: every prefill takes it as none, V30 §20)
@@ -211,67 +211,37 @@ export function route(
   }
 }
 
-/** What a row states beside its plan; left out, it has no warning and each run ends halted. */
-export interface Stated {
-  /** Its warnings, each `CODE «text»`; `null` where the caller judges them. */
-  readonly warns?: readonly string[] | null;
-  /** How each run ends: `halted`, or the code it fails with. */
-  readonly ends?: readonly string[];
-  /** What each run says. */
-  readonly says?: readonly string[];
-}
-
-/** A diagnostic as a row states it. */
-const told = (source: string, { code, span }: ReturnType<typeof today>["diagnostics"][number]) =>
-  `${code} «${source.slice(span.start.offset, span.end.offset)}»`;
-
 /**
- * A source the route publishes alike in every mode, with the warnings and the ends of its answered runs over `domain`
- * that `stated` gives, its forms also cancelled where `cancel`.
+ * A source the route publishes in every mode with today's checks, its answered runs equal to today's over `domain`, its
+ * forms also cancelled where `cancel`.
  */
 export function asToday(
   source: string,
   domain = DOMAIN,
   cancel = false,
-  stated: Stated = {},
-): {
-  readonly current: InstructionPlan;
-  readonly modes: readonly InstructionPlan[];
-  readonly diagnostics: ReturnType<typeof today>["diagnostics"];
-} {
-  // (the compiler's own route is the first held mode)
+): { readonly current: InstructionPlan; readonly modes: readonly InstructionPlan[] } {
   const current = today(source);
   assert.ok(current.plan !== null, `${source}: today ${current.errors.join(" ")}`);
-  const modes: InstructionPlan[] = [current.plan];
-  for (const mode of HELD_MODES.slice(1)) {
+  const modes: InstructionPlan[] = [];
+  for (const mode of HELD_MODES) {
     const own = route(source, mode);
     const at = `${source} [${mode.name}]`;
     assert.ok("plan" in own && own.plan !== null, `${at}: ${JSON.stringify(own)}`);
     modes.push(own.plan);
-    assert.ok(isDeepStrictEqual(own.plan, current.plan), `${at}: another plan`);
+    const carried = new Set(checksOf(own.plan));
+    assert.deepEqual(
+      checksOf(current.plan).filter((check) => !carried.has(check)),
+      [],
+      `${at}: today's checks`,
+    );
+    for (const cancelled of cancel ? [false, true] : [false])
+      assert.deepEqual(
+        domain.map((hostValue): string => answered(own.plan!, hostValue, cancelled)),
+        domain.map((hostValue): string => answered(current.plan!, hostValue, cancelled)),
+        `${at}: runs${cancelled ? ", cancelled" : ""}`,
+      );
   }
-  // (each run ends, its asks answered; one plan runs one way, so no mode plays it again)
-  if (stated.warns !== null)
-    assert.deepEqual(
-      current.diagnostics.map((each) => told(source, each)),
-      stated.warns ?? [],
-      source,
-    );
-  const runs = (cancel ? [false, true] : [false]).flatMap((cancelled) =>
-    domain.map((hostValue) => answered(current.plan!, hostValue, cancelled)),
-  );
-  assert.deepEqual(
-    runs.map((run) => /^failed (\w+)|^\w+/u.exec(run)!).map((end) => end[1] ?? end[0]),
-    stated.ends ?? runs.map(() => "halted"),
-    source,
-  );
-  if (stated.says !== undefined)
-    assert.deepEqual(
-      runs.map((run) => /\[(.*)\]/u.exec(run)![1]),
-      stated.says,
-      source,
-    );
-  return { current: current.plan, modes, diagnostics: current.diagnostics };
+  return { current: current.plan, modes };
 }
 
 /** A source today's checker refuses with `code` and the route refuses in every mode with `refused`. */
@@ -287,10 +257,7 @@ export function refusedAsToday(source: string, code: string, refused: string): v
  * A source today's checker rejects with errors that the route gives in every mode, each with today's code, site and
  * sentence, publishing nothing (#3971).
  */
-export function errorsAsToday(
-  source: string,
-  stated?: readonly string[],
-): ReturnType<typeof today>["diagnostics"] {
+export function errorsAsToday(source: string): void {
   const errors = (diagnostics: ReturnType<typeof publishedRoute>["diagnostics"]): string[] =>
     diagnostics
       .filter((diagnostic) => diagnostic.severity === "error")
@@ -299,21 +266,14 @@ export function errorsAsToday(
           `${code}@${span.start.offset}:${span.end.offset} «${source.slice(span.start.offset, span.end.offset)}» ${message}`,
       );
   const current = today(source);
-  assert.ok(current.plan === null, source);
-  if (stated !== undefined)
-    assert.deepEqual(
-      current.diagnostics.map((each) => `${each.severity} ${told(source, each)}`),
-      stated,
-      source,
-    );
-  for (const mode of MODES.slice(1)) {
+  assert.equal(current.plan, null, source);
+  for (const mode of MODES) {
     const own = inMode(mode, () =>
       publishedRoute([{ path: "main.tease", source }], OPTIONS.globals),
     );
-    assert.ok(own.plan === null, `${source} ${JSON.stringify(mode)}: ${own.outside ?? ""}`);
+    assert.equal(own.plan, null, `${source} ${JSON.stringify(mode)}: ${own.outside ?? ""}`);
     assert.deepEqual(errors(own.diagnostics), errors(current.diagnostics), source);
   }
-  return current.diagnostics;
 }
 
 /** A source today's checker plans and the route refuses in every mode with `refused`: an under-offer. */
@@ -351,9 +311,8 @@ export function formAsToday(
   source: string,
   domain: readonly SerializableRuntimeValue[] = [null],
   shown = '"object"',
-  stated: Stated = {},
 ): void {
-  const { current, modes } = asToday(source, domain, false, stated);
+  const { current, modes } = asToday(source, domain);
   const shapes = formShapesOf(current);
   assert.ok(
     shapes.some((shape) => shape.includes(shown)),
@@ -372,8 +331,7 @@ export function erredAsToday(body: string, code: string, sameMessage = false): v
   const current = today(source);
   assert.ok(current.errors.includes(code), `${source}: today`);
   const message = current.diagnostics.find((found) => found.code === code)?.message;
-  assert.equal(current.plan, null, source);
-  for (const mode of HELD_MODES.slice(1)) {
+  for (const mode of HELD_MODES) {
     const files = [{ path: "main.tease", source }];
     const own = mode.run(() => compileProjectWithBackend(files, OPTIONS, CORE_BACKEND));
     assert.equal(own.plan, null, `${source} [${mode.name}]`);
