@@ -29,7 +29,8 @@
 // the same way, into the folder, and writes `reading.txt`, which it prints, and `reading.json`, the files of another
 // replay's earlier reading moved to a folder of its prefix there; its second line names a
 // capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
-// then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282). A change given a
+// then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282), and a line where a
+// change raises the plan's version, which no comparison counts (`planVersionText`, #8593). A change given a
 // `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
 // one given a `--packages-ledger` of `<owner>/<prefix>` and no `--ledger` has its set read from that prefix as a ledger
 // for the set alone, as the `evidence` command queues both there (#7801): only where that run's evidence report finds
@@ -1036,6 +1037,7 @@ export function readOut({
         .map((part) => `; no ${part} ledger read for ${unread[part].join(", ")}`)
         .join(""),
     ...(batch.capped == null ? [] : [cappedText(batch.capped), ...dailyLines(batch.capped)]),
+    ...(batch.planVersion == null ? [] : [batch.planVersion]),
     ...(evidence === null ? [] : [PACKAGES_LACK]),
     "",
     "Remainder:",

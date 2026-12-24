@@ -990,7 +990,10 @@ function modeAnswer(tree, own, options, { settled, request }) {
     ...(answer === "plan"
       ? {
           plan: {
-            hash: createHash("sha256").update(own.jsonText(plan)).digest("hex"),
+            // (without its version, which a change raises in every plan alike, #8593)
+            hash: createHash("sha256")
+              .update(own.jsonText({ ...plan, version: undefined }))
+              .digest("hex"),
             checks: own.planCheckList(plan),
           },
         }

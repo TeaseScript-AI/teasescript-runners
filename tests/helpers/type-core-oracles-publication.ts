@@ -140,7 +140,8 @@ export function jsonText(value: unknown): string | undefined {
 
 /**
  * The candidate route's part: its plan and diagnostics of `files`, or the construct it rejects them at (`outside`), and
- * their text; `limit`, a work allowance other than the natural one.
+ * their text; `limit`, a work allowance other than the natural one. The text, which replays compare, leaves out the
+ * plan's `version`, which a change raises in every plan alike (#8593).
  */
 export function publishedRoute(
   files: readonly SourceFile[],
@@ -161,7 +162,7 @@ export function publishedRoute(
       CORE_BACKEND,
     );
     // (a plan may nest deeper than `JSON.stringify` can follow: `jsonText`)
-    const text = jsonText({ plan, diagnostics });
+    const text = jsonText({ plan: plan && { ...plan, version: undefined }, diagnostics });
     if (text === undefined) throw new Error("A route's plan and diagnostics have no JSON text.");
     return { plan, diagnostics, text };
   } catch (error) {
