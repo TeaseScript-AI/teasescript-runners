@@ -106,6 +106,7 @@ type Modules = {
     readonly stoppedSession: () => PlayerSession | null;
     readonly chat: () => number;
     readonly epoch: () => number;
+    readonly held: () => boolean;
     readonly inputEpoch: () => number;
     readonly onEpoch: (work: () => void) => () => void;
     readonly terminal: () => SessionTerminal;
@@ -244,6 +245,7 @@ async function page(context: TestContext, topology: Topology, script: string) {
       stoppedSession: () => (player.stopped.value ? player.session.value : null),
       chat: () => player.chat.value,
       epoch: player.epoch,
+      held: () => false,
       inputEpoch: player.inputEpoch,
       onEpoch: player.onEpoch,
       terminal: () => player.terminal.value,
@@ -386,6 +388,7 @@ const CASES = {
   "N5 form submit": TOPOLOGIES,
   "N5 unchecked form submit": TOPOLOGIES,
   "N5 choice": TOPOLOGIES,
+  "N5 a block that waits unseen": TOPOLOGIES,
   "N5 password": TOPOLOGIES,
   "N5 popup": TOPOLOGIES,
   "N6 local and runtime agree": TOPOLOGIES,
@@ -990,6 +993,45 @@ RERUN.rows(
     // Its foreground is the one before the refusal, and its dialog is not held back as consumed.
     assert.deepEqual(playerRuntimeForeground(p.player.session.value!), popup);
     assert.notEqual(p.submission.consumed.value, original);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N5 a block that waits unseen",
+  "an answer that a block's photo overtakes is given after it, but not a form's, nor past a line but for a button's",
+  async (context, topology, end) => {
+    const photo = "let shot = takePhoto()";
+    const line = 'say "Now a rule.", instant';
+    for (const [block, question, taken] of [
+      [photo, 'askText "Name?"', true],
+      [`${photo}\n${line}`, 'askText "Name?"', false],
+      [`${photo}\n${line}`, 'showButton "Go on"', true],
+      // A field's edit that the same block overtook would be missing from it.
+      [photo, "askForm fields: { ready: false }", false],
+    ] as const) {
+      const p = await page(
+        context,
+        topology,
+        script(`timer async 60 s {\n${block}\n}`, `let given = ${question}`),
+      );
+      const original = action(p)!.actionId;
+      const text = question.startsWith("askText");
+      if (text) type(p.composer, "Ada");
+      due(context);
+      if (text) p.submission.send("input");
+      else if (question.startsWith("askForm")) p.submission.submitForm();
+      else p.submission.choose(null);
+      const record = p.submission.pending.value!;
+      await until(() => record.stage === "settled", "the answer settled", "host");
+      await until(() => action(p) !== null, "a question after the block", "host");
+      await settled();
+      assert.equal(action(p)!.actionId !== original, taken, `${question} after ${block}`);
+      assert.equal(p.composer.chatText.value, text && !taken ? "Ada" : "");
+      assert.equal(p.submission.notice.value, "");
+      p.scope.stop();
+      context.mock.restoreAll();
+    }
     return end();
   },
 );

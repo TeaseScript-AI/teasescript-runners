@@ -102,6 +102,7 @@ import {
 } from "./scenarios/soft-keyboard.mjs";
 import { composerStatesScenario, instantAnswersScenario } from "./scenarios/answers.mjs";
 import { freshPressScenario } from "./scenarios/fresh-press.mjs";
+import { questionStaysScenario } from "./scenarios/question-stays.mjs";
 import { readExtra } from "./extra.mjs";
 import { leftOutText, listedEntries, runListed } from "./core-refusals.mjs";
 import { NOT_PLAYED, notPlayed } from "./changed-build.mjs";
@@ -269,6 +270,7 @@ async function main() {
         ["pacingSkipScroll", () => pacingSkipScrollScenario(cdp, origin)],
         ["pacingSkipCamera", () => pacingSkipCameraScenario(cdp, origin)],
         ["freshPress", () => freshPressScenario(cdp, origin)],
+        ["questionStays", () => questionStaysScenario(cdp, origin)],
         ["smartFollow", () => smartFollowScenario(cdp, origin)],
         ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(cdp, origin)],
