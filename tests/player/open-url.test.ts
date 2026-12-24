@@ -266,7 +266,7 @@ test("openUrl is a reserved statement whose web address the compiler checks", ()
   assert.deepEqual(diagnostics("let openUrl = 1"), ["TSV001"]);
 });
 
-test("openUrlTab opens a blank tab, cuts its opener, and only then sends it to the address", () => {
+test("openUrlTab opens a blank tab, cuts its opener, and only then sends it to the address, without a referrer", () => {
   const calls: string[] = [];
   const tab: UrlTab = {
     set opener(value: unknown) {
@@ -275,7 +275,15 @@ test("openUrlTab opens a blank tab, cuts its opener, and only then sends it to t
     get opener() {
       return null;
     },
-    location: { replace: (url) => calls.push(`replace ${url}`) },
+    document: {
+      createElement: (name) => ({
+        href: "",
+        rel: "",
+        click() {
+          calls.push(`${name} ${this.rel} ${this.href}`);
+        },
+      }),
+    },
   };
   const browser = (isActive: boolean | undefined, result: UrlTab | null) => ({
     open: (url: string, target: string) => {
@@ -285,11 +293,7 @@ test("openUrlTab opens a blank tab, cuts its opener, and only then sends it to t
     userActivation: isActive === undefined ? undefined : { isActive },
   });
   assert.equal(openUrlTab("https://example.com/", browser(true, tab)), true);
-  assert.deepEqual(calls, [
-    "open about:blank _blank",
-    "opener null",
-    "replace https://example.com/",
-  ]);
+  assert.deepEqual(calls, ["open  _blank", "opener null", "a noreferrer https://example.com/"]);
   // Without the player's recent activation it tries nothing, so the browser shows no blocked popup.
   calls.length = 0;
   assert.equal(openUrlTab("https://example.com/", browser(false, tab)), false);
@@ -297,5 +301,5 @@ test("openUrlTab opens a blank tab, cuts its opener, and only then sends it to t
   // A browser that blocks the tab, or does not report activation and blocks it, opens nothing.
   assert.equal(openUrlTab("https://example.com/", browser(true, null)), false);
   assert.equal(openUrlTab("https://example.com/", browser(undefined, null)), false);
-  assert.deepEqual(calls, ["open about:blank _blank", "open about:blank _blank"]);
+  assert.deepEqual(calls, ["open  _blank", "open  _blank"]);
 });
