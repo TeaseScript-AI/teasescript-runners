@@ -574,12 +574,12 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: a default's literal `null` (`literalNull`), a typeless parse's, load's or get's and a rejected load's",
   ],
   "core/flow-graph.ts": [
-    3,
-    "a value: a snapshot's literal data; kinds: parentheses decide no test of their own (`testAt`), and are no step of a path (`#moments`)",
+    2,
+    "a value: a snapshot's literal data; a kind: parentheses decide no test of their own (`testAt`)",
   ],
   "core/flow-graph/expressions.ts": [
-    9,
-    "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count; a kind: a path goes on through its parentheses (V30 §5)",
+    8,
+    "values: a callee, literals, an index, a key, the range a `randomInteger` draws from and its bounds, a play value's count",
   ],
   "core/flow-graph/may-run.ts": [
     1,
