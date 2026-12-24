@@ -40,7 +40,7 @@ const ASKED: readonly (readonly [
   [
     "a label, before how to add one, also beside a variable of exactly the name",
     'let finsih = false\ngoto finsih\nlabel finish\nsay "there"\nexit',
-    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. A script reference in a variable is written in parentheses, as in 'goto (next)'. The path of a file as text is written in 'script', as in 'goto script(path)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
+    "TSV051 This file has no label 'finsih'. Did you mean the label 'finish'? 'finsih' is a variable. If it holds the path of a file, write it in 'script', as in 'goto script(path)'. If it holds a script reference, write it in parentheses, as in 'goto (next)'. A label cannot be kept in a variable. To choose between labels, write an 'if' with a 'goto' for each.",
     'let finsih = false\ngoto finish\nlabel finish\nsay "there"\nexit',
     "there",
   ],

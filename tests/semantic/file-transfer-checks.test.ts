@@ -25,7 +25,7 @@ test("a call starts another file, so a label or a call that can start the runnin
     [
       "main.tease",
       "TSV057",
-      "A call only starts a file, at its top, so 'call greeting' cannot go to a label or function of this file. Write 'goto greeting' to continue at a label, or 'greeting()' to run a function.",
+      "A call only starts a file, at its top, so 'call greeting' cannot go to label 'greeting' of this file. Write 'goto greeting' to continue at the label, which does not come back. For a part that comes back, use a function.",
     ],
   ]);
   const ownFile =

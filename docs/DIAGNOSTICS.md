@@ -69,6 +69,12 @@ the sentence would give no error but another result, such as `null` from a funct
 the sentence says so. Where the use it names is refused or would change the order of reads, as in a start value or for a
 tag beside other tests, the message leaves the sentence out.
 
+Once the name check reports a variable's protected name (`TSV001`), it skips the unknown-variable error and the error for
+a built-in used as a value (`TSV028`) on reads that can see that refusal, including reads through properties and indexes
+(#7815). These can include earlier function and handler bodies, which are checked later. A refusal stays in its scope and
+its file, even for a global. The declarations of globals and speakers, a call of a name in parentheses, and the engine's
+own checks keep their errors. What else is wrong with such a read is told once the variable has another name.
+
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
 use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,

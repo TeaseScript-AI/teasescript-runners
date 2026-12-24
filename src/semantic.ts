@@ -319,6 +319,8 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
+  /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
+  readonly #groupedCallees = new WeakSet<Expression>();
 
   /** The `script(...)` call that a transfer statement being checked names directly, as in `goto script("a.tease")`. */
   #directTarget: {
@@ -482,6 +484,7 @@ export class SemanticValidator {
     for (let current: SemanticScope | null = scope; current !== null && current !== outer;) {
       for (const [name, binding] of current.bindings)
         if (!captures.bindings.has(name)) captures.bindings.set(name, binding);
+      for (const name of current.refusedVariables) captures.refusedVariables.add(name);
       current = current.parent;
     }
     return captures;
@@ -1270,6 +1273,11 @@ export class SemanticValidator {
         const binding = scope.resolve(expression.name);
         this.#recordRootAccess(expression.name, binding, expression.span);
         if (binding === undefined) {
+          // The declaration that was refused the name has the error.
+          const refused =
+            scope.isRefused(expression.name) &&
+            !this.#groupedCallees.has(expression) &&
+            !this.#inSessionDeclaration;
           if (
             this.#builtins.has(expression.name) ||
             expression.name === "takePhoto" ||
@@ -1278,14 +1286,16 @@ export class SemanticValidator {
             expression.name === "openUrl" ||
             expression.name === "exportText"
           ) {
-            this.report(
-              semanticCode.functionValue,
-              builtinValueMessage(this, expression.name, this.#inSessionDeclaration),
-              expression.span,
-            );
+            if (!refused)
+              this.report(
+                semanticCode.functionValue,
+                builtinValueMessage(this, expression.name, this.#inSessionDeclaration),
+                expression.span,
+              );
           } else if (
             !this.#reportFileName(expression.name, expression.span) &&
-            !this.#reportForeignName(expression.name, expression.span)
+            !this.#reportForeignName(expression.name, expression.span) &&
+            !refused
           ) {
             const renamed = RENAMED_VALUES.get(expression.name);
             this.report(
@@ -1537,6 +1547,7 @@ export class SemanticValidator {
               method.property.span,
             );
         } else {
+          if (method.kind === "identifier") this.#groupedCallees.add(method);
           yield* compileChild(
             this.#validateExpressionTask(expression.callee, scope, contextualSpeaker),
           );
@@ -1729,6 +1740,7 @@ export class SemanticValidator {
   ): boolean {
     if (this.#protectedNames.has(name)) {
       this.report(PROTECTED_NAME_CODE, protectedNameMessage(name, "other"), span);
+      if (kind === "variable") scope.refusedVariables.add(name);
       return false;
     }
     if (scope.declare(name, declaration === undefined ? { kind } : { kind, declaration }))

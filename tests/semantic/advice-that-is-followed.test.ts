@@ -67,13 +67,14 @@ test("a global that cannot start with its value is told what its start value mus
   const suits =
     "Give 'g' a start value that suits every place that reads it before its new value comes.";
   const later =
-    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. Null suits only where the type allows it and those places handle null.";
+    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   for (const [source, way] of [
     [
       "let v = 1\nglobal g = v",
       "Do that with 'default:', as in 'global score = points, default: 0', or declare",
     ],
     ['global g = askBoolean "Ready?"', "Declare"],
+    ["function f { return 1 }\nglobal g = f()", "Declare"],
   ] as const) {
     const [message, ...rest] = messages(`${source}\nexit`, "TSV055");
     assert.deepEqual(rest, [], source);

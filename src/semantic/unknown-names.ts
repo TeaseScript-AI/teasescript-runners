@@ -119,7 +119,7 @@ export function functionValueMessage(name: string, startValue: boolean): string 
     : `'${name}' is a function, not a value, so nothing can hold the function to run later. To run the function at this place and use what it returns, write parentheses directly after its name, with the values it takes between them. If the function ends without returning a value, the call gives null. To run it only for what it does, write the call on a line of its own.`;
 }
 
-/** Where the file declares the name itself, which is refused, the use means that and not the built-in. */
+/** A refused declaration makes advice to call the built-in ambiguous (#8114). */
 export function builtinValueMessage(
   validator: SemanticValidator,
   name: string,
@@ -140,10 +140,12 @@ export function newVariableHelp(name: string, isProtected: boolean): string {
   } For a new variable, write 'let' before its name once, with a start value after '=', on a line that runs before every use. Each time that line runs, the variable gets its start value again. Declared with 'global' instead, the variable keeps its value. A variable declared with 'let' inside a block or function is known only there.`;
 }
 
+export const PART_THAT_COMES_BACK = "For a part that comes back, use a function.";
+
 /** What a name is where the file has a label of it: no transfer reaches a label from a global function. */
 export function labelHelp(validator: SemanticValidator, name: string): string {
   return validator.globalFunction === null && validator.labels.has(name)
-    ? ` '${name}' is a label of this file. A 'goto' with only the name of the label, without quotes or parentheses, continues there and does not come back. For a part that comes back, use a function.`
+    ? ` '${name}' is a label of this file. A 'goto' with only the name of the label, without quotes or parentheses, continues there and does not come back. ${PART_THAT_COMES_BACK}`
     : "";
 }
 
@@ -155,8 +157,8 @@ export function fileNameHelp(
   const path = validator.project.otherFileWith(kind, name, validator.file);
   if (path === null) return "";
   return kind === "function"
-    ? ` '${path}' has a function '${name}' of its own, which no other file can call. To call that function here, declare it there as a 'global function', which cannot use the variables and functions that only its own file has.`
-    : ` '${path}' has a variable '${name}' of its own, which no other file can use. To use that variable here, declare it there with 'global'. A 'global' gets its start value once, when the session starts. A value that '${path}' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.`;
+    ? ` '${path}' has a function '${name}' of its own, which no other file can call. To call that function here, declare it there as a 'global function' with a name that no other variable, parameter, function or speaker in the project uses. It cannot use the variables and functions that only its own file has.`
+    : ` '${path}' has a variable '${name}' of its own, which no other file can use. To use that variable here, declare it there with 'global' and a name that no other variable, parameter, function or speaker in the project uses. A 'global' gets its start value once, when the session starts. A value that '${path}' sets each time it runs needs an assignment there, and other files read that value only after the assignment has run.`;
 }
 
 /**
@@ -180,7 +182,7 @@ export function otherTargetMessage(
   const what =
     kind === "function"
       ? ` '${name}' is a function. To run the function, write its name and parentheses without '${keyword}', with the values it takes between them. When the function returns, the script goes on after that call. To use a script reference that the function returns as the target, put the call in parentheses, as in '${keyword} (pick())'.`
-      : ` '${name}' is a variable. A script reference in a variable is written in parentheses, as in '${keyword} (next)'. The path of a file as text is written in 'script', as in '${keyword} script(path)'. A label cannot be kept in a variable.${labels ? " To choose between labels, write an 'if' with a 'goto' for each." : ""}`;
+      : ` '${name}' is a variable. If it holds the path of a file, write it in 'script', as in '${keyword} script(path)'. If it holds a script reference, write it in parentheses, as in '${keyword} (next)'. A label cannot be kept in a variable.${labels ? " To choose between labels, write an 'if' with a 'goto' for each." : ""}`;
   return `${problem}${labels ? labelQuestion(validator, name) : ""}${what}`;
 }
 

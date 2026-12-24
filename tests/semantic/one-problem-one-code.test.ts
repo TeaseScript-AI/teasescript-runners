@@ -392,10 +392,12 @@ test("a start value problem has one text in both passes", () => {
   const setUp = "a speaker is set up at the start of the session, before the story runs.";
   const plain =
     "Use literals, globals declared before it, operators, and 'load' with a 'default:'.";
+  const assigned =
+    "Give 'g' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   const pick = "Pick the element in the story instead.";
   for (const [source, message] of [
     // A call, by the name pass; a random selection, which needs the value's type, by the type checker.
-    [`${H}global g = h()`, `${global} call a function: ${set} ${plain}`],
+    [`${H}global g = h()`, `${global} call a function: ${set} ${assigned}`],
     [
       "global g = [1, 2].random",
       `${global} select a random element with '.random': ${set} ${pick}`,
