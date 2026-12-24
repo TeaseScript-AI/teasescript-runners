@@ -51,15 +51,13 @@ import {
   UNGUARDED,
 } from "./messages/site.js";
 import { type CompactAsk, compactAsks } from "./messages/asks.js";
-import { type NameUses, nameUses } from "./messages/name-uses.js";
 import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/words.js";
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
 import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
-import { nullDefaultFix, warningFix, warningSentence } from "./messages/warnings.js";
+import { warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
-import { storeSubject } from "./messages/stores.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
 import { startValueMessage } from "../../start-value-rules.js";
 import { unusedFallbackMessage } from "./check-result/otherwise.js";
@@ -277,12 +275,6 @@ export function messageSource(
     if (found === undefined) asks.set(site.file, (found = compactAsks(programOf(site.file))));
     return found.get(`${site.start}:${site.end}`) ?? null;
   };
-  const uses = new Map<number, NameUses>();
-  const usesOf = (file: number): NameUses => {
-    let found = uses.get(file);
-    if (found === undefined) uses.set(file, (found = nameUses(programOf(file))));
-    return found;
-  };
   return {
     freeName,
     charge: (units) => {
@@ -293,8 +285,6 @@ export function messageSource(
     callableLanding,
     owner,
     ask,
-    takesUnion: (name, file) => !usesOf(file).refusing.has(name),
-    declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
     declared,
     target: (site) =>
       statementsOf(site.file)
@@ -725,12 +715,6 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
   // (the route rule's error: its first sentence, and the fix of the warning it stands in for)
   if (diagnostic.class === "compile-error" && diagnostic.requiredCheck !== undefined) {
     const { fits, provenance } = diagnostic.requiredCheck;
-    const nullDefault = nullDefaultFix(rule, kinds, text, diagnostic.site, source, diagnosed);
-    if (nullDefault !== null && rule.rule === "store")
-      return (
-        `${storeSubject(rule, source, diagnostic.site)}, but 'default: null' gives null when nothing is saved under ` +
-        `the key. ${nullDefault}`
-      ).trimEnd();
     return [
       requiredSentence(kinds, diagnostic.requiredCheck, source),
       warningFix(

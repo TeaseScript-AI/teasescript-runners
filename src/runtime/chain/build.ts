@@ -181,6 +181,8 @@ export interface GeneratedBuild<Library> {
   readonly calls: ReadonlyMap<ResumePlace, CallSlot>;
   /** The plan's resume rows. */
   readonly rows: ResumeRows;
+  /** The slot of the play's handle by each place of `rows.unstored`. */
+  readonly unstoredHandles: ReadonlyMap<ResumePlace, number>;
   /**
    * The variables each block shares, by its handler's plan function ID: one per name of its `startTimer`'s,
    * `showPermanentButton`'s or `playMedia`'s `captures`, in that order, each its creator's (`sharedBy`); every block of
@@ -404,6 +406,15 @@ export function loadBuild<Library>(
         self: selfLocation(names.selfHandle(definition.id), slots),
       });
     }
+  const unstoredHandles = new Map<ResumePlace, number>();
+  if (rows.unstored.size > 0) {
+    // Every region's slots are listed by now.
+    const slotOf = new Map<number, number>();
+    for (const slots of regions.values())
+      slots.forEach((slot, at) => slot.kind === "temporary" && slotOf.set(slot.id, at));
+    for (const [place, temporary] of rows.unstored)
+      unstoredHandles.set(place, slotOf.get(temporary)!);
+  }
   return {
     plan,
     code: { plan: `sha256:${planHash}`, generator, runtimeAbi },
@@ -433,6 +444,7 @@ export function loadBuild<Library>(
     blocks,
     calls,
     rows,
+    unstoredHandles,
     captured,
     regionSlots: slotsOf,
   };

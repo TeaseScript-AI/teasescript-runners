@@ -247,7 +247,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a receiver and its property as the fix's code",
   ],
-  "messages/warnings.ts nullDefaultFix step": [1, "a sentence's period before its fix, no path"],
   "messages/errors.ts shownFix step": [
     1,
     "an object's code and its first property as the fix's code",

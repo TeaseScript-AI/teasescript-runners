@@ -235,8 +235,6 @@ export type DiagnosticRule =
       readonly pair: readonly ItemTag[];
       /** An error's list operand of `+`: its elements' type's kinds, which a fix's list must hold. */
       readonly elements?: readonly ItemTag[];
-      /** An error's other operand's kinds, where the two could stand in the other order: none in a compound assignment. */
-      readonly beside?: readonly ItemTag[];
       /**
        * An error that one operand's own kinds prove, which no row takes on its side (#4455): whether the operation is a
        * compound assignment's, whose error stands at its value (TSV041).

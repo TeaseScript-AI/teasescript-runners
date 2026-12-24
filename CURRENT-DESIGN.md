@@ -2,12 +2,12 @@
 
 ## System map
 
-TeaseScript AI is a browser-first community platform with accounts, forum, catalog, authoring tools, and an
-interactive Playroom. PHP 8 with Laravel is the only public backend and PostgreSQL is the database. Laravel owns
-accounts, forum, catalog, publishing, moderation, persistent state, media metadata, and public platform APIs. A local
-Node/TypeScript CLI may support development or Laravel-invoked tooling, but there is no second public Node server.
-Playing or loading a compiled script needs neither a backend nor a publication flow
-([accepted boundary](docs/ARCHITECTURE.md#accepted-boundaries)).
+TeaseScript AI is a browser-first community platform with accounts, forum, catalog, authoring tools, and an interactive
+Playroom. Laravel, in Rust or in Go and never in PHP, is the only public backend and PostgreSQL is the database. Laravel
+owns accounts, forum, catalog, publishing, moderation, persistent state, media metadata, and public platform APIs. A
+local Node/TypeScript CLI may support development or Laravel-invoked tooling, but there is no second public Node server.
+Playing or loading a compiled script needs neither a backend nor a publication flow ([accepted
+boundary](docs/ARCHITECTURE.md#accepted-boundaries)).
 
 The parser and deterministic runtime core are written in TypeScript and compiled to JavaScript. `main.tease` is the
 fixed package entry point. Regular executable content uses `.tease`; advanced reusable programming logic uses real

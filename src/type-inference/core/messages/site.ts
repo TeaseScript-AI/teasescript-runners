@@ -75,10 +75,6 @@ export interface MessageSource {
   readonly owner: (site: SourceSite, steps: readonly StoreStep[]) => SourceSite;
   /** The ask without parentheses that stands at `site`, or whose `and` or `or` begins there (`compactAsks`). */
   readonly ask: (site: SourceSite) => CompactAsk | null;
-  /** Whether the file's code around a variable or a parameter named `name` takes a written union there (`NameUses`). */
-  readonly takesUnion: (name: string, file: number) => boolean;
-  /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
-  readonly declaredKey: (key: string) => boolean;
   /**
    * Whether no diagnostic of the analysis but `self` lies in the author's text at `held`: none at a
    * site in it, nor a "not checked (budget)" mark whose region reaches into it, where the checks the stop moved to the

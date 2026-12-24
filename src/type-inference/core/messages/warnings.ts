@@ -1,5 +1,5 @@
 import type { TypeAnnotation } from "../../../ast.js";
-import { expressionChildren, unwrap } from "../../../expression-children.js";
+import { expressionChildren } from "../../../expression-children.js";
 import { parse } from "../../../parser.js";
 import { oneType } from "../written.js";
 import { testedTypeOutside } from "../slice-syntax.js";
@@ -11,8 +11,7 @@ import { listMethod } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import { PERSON_FIELDS, PLAYER } from "../../../speaker-terms.js";
-import { isTemporalKind } from "../../../temporal-builtins.js";
-import { hasIdentity, VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
+import { hasIdentity, VALUE_KINDS } from "../../../values/value-kinds.js";
 import { EMPTY_DEFAULT, originOf } from "../consumers/reports/origins.js";
 import { REFERENCE } from "../contract.js";
 import type { ContextWord, ItemTag } from "../items.js";
@@ -20,7 +19,6 @@ import type { ContextDetail, DiagnosticRule, SiteExpectation, StoreStep } from "
 import { changingMethod, type Landing, type LandingStep, type MessageSource } from "./site.js";
 import {
   argumentFixOf,
-  capitalized,
   choiceSubject,
   described,
   isLiteral,
@@ -31,7 +29,6 @@ import {
   operandRule,
   operandText,
   ownText,
-  parsedExpression,
   pathPhrase,
   plural,
   setsProperty,
@@ -41,15 +38,12 @@ import {
   variable,
 } from "./words.js";
 import { codeAt, type Diagnosed, UNPROVED } from "./code-forms.js";
-import { defaultsToNull } from "./name-uses.js";
 import {
-  declaration,
   declaredBy,
   stepsBelow,
   storeFix,
   type StoreRule,
   storeSubject,
-  textOf,
   typeAt,
 } from "./stores.js";
 import {
@@ -592,58 +586,6 @@ function annotationText(type: TypeAnnotation): string {
   return text;
 }
 
-const WRITTEN_DEFAULTS: Partial<Record<ItemTag, string>> = {
-  string: '""',
-  integer: "0",
-  number: "0",
-  boolean: "false",
-};
-
-/**
- * The fix of a load whose own `default: null` does not fit its place's written type: that type with `null`, but not
- * where another load may declare the key without it, or another default; `""` where neither is sure to compile. No
- * check and no `otherwise`: beside most loads they leave `default: null` without the declared type it needs (V30 §28).
- * For any other value or place, `null`.
- */
-export function nullDefaultFix(
-  rule: DiagnosticRule,
-  kinds: readonly ItemTag[],
-  text: string,
-  site: SourceSite,
-  source: MessageSource,
-  diagnosed: Diagnosed,
-): string | null {
-  if (rule.rule !== "store" || rule.steps.length > 0 || kinds.some((kind) => kind !== "null"))
-    return null;
-  const { root } = rule;
-  const written = root === null || root.site === null ? null : source.declared(root.site);
-  const parsed = parsedExpression(text);
-  if (root === null || root.site === null || written === null || parsed === null) return null;
-  const load = unwrap(parsed.expression);
-  if (load.kind !== "loadExpression" || !defaultsToNull(load)) return null;
-  const key = textOf(unwrap(load.key));
-  const type = annotationText(written);
-  const nullable = written.kind === "unionType" ? `${type} | null` : `${type}?`;
-  const declared =
-    (key === null || !source.declaredKey(key)) && screenTakes(`value is ${nullable}`)
-      ? declaration(root, nullable, source, diagnosed, `'${root.name}'`)
-      : null;
-  const example = rule.type.length === 1 ? WRITTEN_DEFAULTS[rule.type[0]!] : undefined;
-  // (none for a speaker or a handle, which no key holds, for a date or a time in a `global`, whose start value calls
-  // no function, nor beside another error at the load, as where another load declares the key with null)
-  const unwritten =
-    (root.kind === "global" && rule.type.some((kind) => kind !== "null" && isTemporalKind(kind))) ||
-    VALUE_KIND_NAMES.some(
-      (kind) => hasIdentity(kind) && new RegExp(`\\b${kind}\\b`, "u").test(type),
-    );
-  const other =
-    !unwritten && diagnosed.alone(site, (kind) => kind === "unknown")
-      ? `give the load a default that is ${described(rule.type)}${example === undefined ? "" : `, such as 'default: ${example}'`}.`
-      : "";
-  if (declared === null) return capitalized(other);
-  return `To allow null, ${declared}.${other === "" ? "" : ` Otherwise, ${other}`}`;
-}
-
 /**
  * #1468: the fix of a store's place that is a property below the warned value, in words alone (`docs/DIAGNOSTICS.md`).
  * `""`, no fix, by `EMPTY_DEFAULT`; `null` where the value's own check is the fix: the place is the value or its
@@ -729,8 +671,6 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   const union = rule.rule === "store" && rule.union !== undefined ? typeText(rule.union) : null;
   if (union !== null && rule.rule === "store" && rule.root?.kind === "let")
     return `To allow either, declare the union: '${declaredBy(rule.root, source)} ${rule.root.name}: ${union} = ${text}'.`;
-  const nullDefault = nullDefaultFix(rule, kinds, text, site, source, diagnosed);
-  if (nullDefault !== null) return nullDefault;
   const subject = rule.rule === "member" ? rule.receiver : text;
   // (the elements a call reads, and what toJson writes below its argument: no test of the value read fixes them; join's
   // elements of a known type are selected from)

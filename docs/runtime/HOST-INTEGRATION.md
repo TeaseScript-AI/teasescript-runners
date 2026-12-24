@@ -181,10 +181,17 @@ only after a capture it recorded. Restore itself records nothing.
 - `getAbsoluteDateTime()` is the capture's wall clock plus the scene time since its boundary, rounded to whole
   milliseconds; it never goes backwards within one capture. `getDate()`, `getTime()`, and `getDateTime()` read that moment through the
   capture's zone. Without a clock they fail with `TSR064`.
+- `recordContinueCapture({ sleptMs })` records that the wall clock ran on by so many whole milliseconds while scene time
+  stood still, as while the device sleeps: a capture at the observed time, `sleptMs` later than the one in force gives
+  and in its context, so the moment never goes backwards. A session without a clock records nothing.
 - Interaction buttons keep the presentation they were shown with, the capture in force at the interaction's
   `createdAtMs` among those recorded before its request event.
 - A capture replaces the previous one only when nothing happened in between. Recording a capture drops captures no
   open interaction, current execution, or saved catch-up can use any more.
 
 The Playroom resolves the host's account setting, else the browser's zone and language, and then reads `Date.now()`,
-when Start creates a session and again at Continue.
+when Start creates a session and again at Continue. In between it compares, at each observation, how far `Date.now()`
+is ahead of `performance.now()` with how far it was when the session's moment last followed. From one second, the
+smallest part of a time that a Tease shows, it sends the difference with the observation as `sleptMs`, which counts as
+followed once the engine recorded it. A device clock set ahead is followed in the same way; one set back is not, as
+the moment never goes backwards, and the next sleep first makes up for it.

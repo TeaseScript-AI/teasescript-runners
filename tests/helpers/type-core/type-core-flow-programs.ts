@@ -357,6 +357,10 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     files: `${m("A")}\nlet clip = playAudio async "clip.mp3" { finish { ${m("B")} } }\n${m("C")}\nwait 1 s\n${m("D")}\nexit`,
   },
   {
+    name: "media-assignment",
+    files: `${m("A")}\nlet clip = null\nclip = (playAudio async "clip.mp3" { ${m("B")} })\n${m("C")}\nwait 1 s\n${m("D")}\nexit`,
+  },
+  {
     name: "file-call-end",
     files: [
       { path: "main.tease", source: `${m("A")}\ncall "part.tease"\n${m("B")}\nexit` },
