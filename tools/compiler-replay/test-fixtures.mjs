@@ -561,9 +561,8 @@ export const mode = (index, head = same) => ({
 });
 
 /**
- * A stand-in `sx-job` in `bin` that runs a submitted job's command at once, as the queue does, on the trees `base` and
- * `head` of `home`, or the one named as the commit of a job on one tree alone, and keeps its result under `home`; `wait`
- * ends at once. Its calls, one a line, in `calls`.
+ * A stand-in `sx-job` in `bin` that runs a submitted job's command at once, as the queue does, on the two trees of
+ * `home`, and keeps its result under `home`; `wait` ends at once. Its calls, one a line, in `calls`.
  */
 export function queueThatRuns(bin, home) {
   writeFileSync(
@@ -584,8 +583,7 @@ for (const args of step === "submit-batch" ? batch : [[step, ...rest]]) {
   fs.mkdirSync(at + "/out");
   for (const file of of("--in")) fs.copyFileSync(file, at + "/in/" + file.split("/").at(-1));
   const env = { ...process.env, SX_IN: at + "/in", SX_OUT: at + "/out" };
-  for (const [tree, commit] of of("--commit").map((pair) => pair.split("=")))
-    env["SX_TREE_" + tree] = "${home}/" + (tree === "cut" ? commit : tree);
+  for (const tree of ["base", "head"]) env["SX_TREE_" + tree] = "${home}/" + tree;
   const { status } = spawnSync("bash", ["-c", args.at(-1)], { env, stdio: "ignore" });
   const record = { ...${JSON.stringify(ran("apart"))}, name: of("--name")[0], id, exit: status };
   record.commits = Object.fromEntries(of("--commit").map((pair) => pair.split("=")));

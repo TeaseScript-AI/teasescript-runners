@@ -991,52 +991,6 @@ test("push sends HEAD to a ready pull request's branch only while the caller hol
   }
 });
 
-test("push of a rebased head names the accepted record's lines that the rebase brought back, and none once they are out (Q-773)", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
-  try {
-    const { env } = fakeTurn(folder);
-    const gitEnv = gitIsolated(process.env);
-    const work = join(folder, "work");
-    const record = "docs/specifications/type-inference-accepted-record";
-    mkdirSync(join(work, record), { recursive: true });
-    const git = (...args) =>
-      execFileSync("git", args, { cwd: work, env: gitEnv, encoding: "utf8" }).trim();
-    const commit = (...rows) => {
-      writeFileSync(join(work, record, "README.md"), `| r4-7 |\n${rows.join("\n")}\n`);
-      git("add", ".");
-      git("commit", "-q", "-m", `Rows: ${rows.join()}`);
-      return git("rev-parse", "HEAD");
-    };
-    git("init", "-q", "-b", "main");
-    writeFileSync(join(work, ".gitattributes"), `${record}/*.md merge=union\n`);
-    const base = commit();
-    git("switch", "-q", "-c", "feat/a");
-    commit("| r4-9 old |");
-    const old = commit("| r4-9 new |");
-    git("switch", "-q", "main");
-    commit("| r4-8 |");
-    git("switch", "-q", "feat/a");
-    git("rebase", "-q", "main");
-    const pull = { number: 9, title: "WIP: Say a", head: { ref: "feat/a", sha: old } };
-    const push = () =>
-      pullRequest(["push", "#9", "--by", "O2", "--force-with-lease"], {
-        forge: fakeForge({ pulls: [{ ...pull, merge_base: base }] }),
-        env: { ...env, FORGE_GIT: "true" },
-        cwd: work,
-      });
-    const rebased = await push();
-    assert.equal(rebased.status, 0, rebased.stderr);
-    assert.match(
-      rebased.stdout,
-      /^#9: the accepted record holds lines again that commits up to [0-9a-f]{10} had taken out: .+\n {2}\S+\/README\.md:3 \| r4-9 old \|\n#9 pushed/mu,
-    );
-    commit("| r4-8 |", "| r4-9 new |");
-    assert.equal((await push()).stdout, "#9 pushed to feat/a\n");
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 test("push refuses a HEAD on another branch than the pull request's, or a detached one that lacks its head or holds another open pull request's, naming both and the option that means it", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {

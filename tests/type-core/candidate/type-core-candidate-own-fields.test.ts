@@ -16,7 +16,6 @@ import {
   MODES,
   type Mode,
 } from "../../helpers/type-core-oracles.js";
-import { SWEEP } from "../../helpers/sweep.js";
 
 /** A name of each spelling class: a selection that holds a position, one that draws, a dict's list, a declared member, a length, an internal step. */
 const NAMES: readonly (readonly [spelling: string, name: string])[] = [
@@ -205,13 +204,11 @@ function refusal(error: unknown): string {
 /**
  * V30 §§12, 13, ADR 0021 rules 1.3, 1.4, 5.4 (r4-483): a local object literal's field of any name owes what a plain
  * name of its length owes, at the core and, unless the base dispatch refuses it, played (each spelling in one context, by
- * turns); another receiver or an unadmitted use keeps the base dispatch for the request (#5346). Each combination, but
- * 23 costly ones only under `SWEEP`.
+ * turns); another receiver or an unadmitted use keeps the base dispatch for the request (#5346). Each combination.
  */
 test("an object's own field named like a member or an internal step owes what a plain name owes, and another receiver keeps the base dispatch (#3979, #2009)", (t) => {
   const wrong: string[] = [];
   const covered = new Set<string>();
-  const left = new Set<string>();
   let screened = 0;
   let plays = 0;
   NAMES.forEach(([spelling, name], turn) => {
@@ -223,13 +220,6 @@ test("an object's own field named like a member or an internal step owes what a 
           const twins = source(declare, receiver, plain, at, read);
           named.forEach((text, index) => {
             const where = `${spelling} | ${kind} | ${CONTEXTS[index]![0]} | ${order} | ${sibling}`;
-            // (an object that holds itself, invalidated, takes some 20 s a cell, a thousand times any other, #7071: one
-            // of its 24 cells, which cost alike, and all of them under `SWEEP`)
-            const costly = kind === "cyclic object" && CONTEXTS[index]![0] === "invalidation";
-            if (costly && !SWEEP && (turn !== 0 || at !== 0 || sibling !== "loop")) {
-              left.add(where);
-              return;
-            }
             if (literal && local && CONTEXTS[index]![3]) {
               const files = (each: string) => [{ path: "main.tease", source: each }];
               const core = analysisByLine(files(text), mode);
@@ -270,12 +260,11 @@ test("an object's own field named like a member or an internal step owes what a 
       CONTEXTS.flatMap(([context]) =>
         ORDERS.flatMap(([order]) =>
           SIBLINGS.map(([sibling]) => `${spelling} | ${kind} | ${context} | ${order} | ${sibling}`),
-        ).filter((where) => !covered.has(where) && !left.has(where)),
+        ).filter((where) => !covered.has(where)),
       ),
     ),
   );
   assert.deepEqual(missing, []);
-  assert.equal(left.size, SWEEP ? 0 : 23);
 });
 
 /**

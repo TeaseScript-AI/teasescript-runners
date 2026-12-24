@@ -26,10 +26,6 @@ const EXEMPT = new Map([
     "tests/player/player-test-modules.test.ts",
     "Markdown files it writes into a temporary checkout",
   ],
-  [
-    "tests/helpers/expected-play/expected-play.ts",
-    "docs/runtime/FORMATS.md, which its failure's text points to and it does not read",
-  ],
 ]);
 
 /** A literal's text that names a document. */

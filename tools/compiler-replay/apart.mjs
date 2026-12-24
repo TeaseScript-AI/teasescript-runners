@@ -1,11 +1,9 @@
 // `apart <prefix> --owner <owner> [--part <part>] [--class <classes> | --place <place>] [--results <folder>]
-// [--jobs <id,id,…>] [--by-change] [--json <file>] [--dry]` (#8680): what differs, base beside head, in each source a
-// replay's records
+// [--jobs <id,id,…>] [--json <file>] [--dry]` (#8680): what differs, base beside head, in each source a replay's records
 // name as differing, part by part: the plan, the published errors and warnings, the checks, and an area's answers,
 // record and occurrences. Without `--part` it takes every part, without `--class` or `--place` (as `sources` takes them)
 // every source. A set source apart in its work or its questions alone has no answer that differs: it is counted and left
 // out, but where `--place` asks for it. `--results` names another owner's replay; the jobs are `--owner`'s own.
-// `--by-change`: at which change of a landing's stack each source moves, in place of what differs (`by-change.mjs`).
 //
 // The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with both
 // built trees of the replay's plan job, which run `apart-compile.mjs` (its header: how a run is made and what its line
@@ -34,7 +32,6 @@ import { fileURLToPath } from "node:url";
 import { coverageText, ranWhole } from "../../tests/families/coverage.mjs";
 import { unitResolver } from "../../tests/families/units.mjs";
 import { queueBatch } from "./base-records.mjs";
-import { changesOf, linesByChange, madeIn, movesOf, queuedByChange } from "./by-change.mjs";
 import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
 import { ROOT, Usage, inTemporaryFolder, jsonWriter, printDry, quoted, usage } from "./common.mjs";
 import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mjs";
@@ -121,13 +118,12 @@ async function sourcesOf(campaign, { part, class: wanted, place }) {
 }
 
 /**
- * The submissions of campaign `campaign` that make the `sources` of `file` on the two commits of `commits`, or its one:
- * `perJob` to a job, `atOnce` to a process.
+ * The submissions of campaign `campaign` that make the `sources` of `file` on `base` and `head`: `perJob` to a job,
+ * `atOnce` to a process.
  */
-function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
+function submissions(campaign, owner, { base, head }, sources, file, perJob, atOnce) {
   const count = Math.min(MOST_JOBS, Math.ceil(sources.length / perJob));
   const [heap, memory] = ROOM[sources.some(({ part }) => part === "copies") ? "copies" : "other"];
-  const trees = Object.keys(commits).map((name) => `"$SX_TREE_${name}"`);
   return Array.from({ length: count }, (_, i) => [
     "--name",
     `${campaign.split("-", 1)[0]}-${i}of${count}`,
@@ -135,7 +131,10 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     owner,
     "--campaign",
     campaign,
-    ...Object.entries(commits).flatMap(([name, commit]) => ["--commit", `${name}=${commit}`]),
+    "--commit",
+    `base=${base}`,
+    "--commit",
+    `head=${head}`,
     "--in",
     file,
     "--in",
@@ -147,7 +146,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     "--",
     "bash",
     "-c",
-    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" ${trees[0]} ${trees[1] ?? "-"} ` +
+    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" "$SX_TREE_base" "$SX_TREE_head" ` +
       `"$SX_IN/${path.basename(file)}" ${i}/${count} ${atOnce} > "$SX_OUT/apart.jsonl"`,
   ]);
 }
@@ -170,10 +169,12 @@ export function queued(campaign, owner, commits, sources, { dry, perJob = PER_JO
 }
 
 /**
- * Waits for the jobs `ids` of `campaign`, which make `sources`: `ended`, each one's record and folder or undefined where
- * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later.
+ * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
+ * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
+ * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
+ * that ran on others than `base` and `head`, or on other sources than all of these, is a usage error.
  */
-function endedOf(campaign, owner, ids, sources, again) {
+export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
   process.stderr.write(
     `${sources.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
   );
@@ -187,38 +188,20 @@ function endedOf(campaign, owner, ids, sources, again) {
     .map((id) => own.find((job) => job.id === id))
     .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
   const short = ids.filter((_, i) => ended[i] === undefined);
-  if (short.length > 0)
-    process.stderr.write(
-      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
-    );
-  return { ended, short };
-}
-
-/** Refuses a job of `ended` that ran on others than `commits` or on other sources than `sources`. */
-function ranOn(ended, commits, sources) {
-  const own = createHash("sha256").update(linesFile(sources)).digest("hex");
-  for (const { id, record } of ended.filter(Boolean)) {
-    const other = Object.keys(commits).find((name) => record.commits?.[name] !== commits[name]);
-    if (other !== undefined)
-      throw new Usage(
-        `job ${id} ran with the ${other} ${record.commits?.[other]}, not ${commits[other]}`,
-      );
-    if (record.inputs?.["sources.jsonl"] !== own)
-      throw new Usage(
-        `job ${id} ran other scripts than this checkout and the corpus hold now: read it in a checkout as it was then, or run the step again without --jobs`,
-      );
+  if (given && commits !== undefined) {
+    const own = createHash("sha256").update(linesFile(sources)).digest("hex");
+    for (const { id, record } of ended.filter(Boolean)) {
+      const other = Object.keys(commits).find((name) => record.commits?.[name] !== commits[name]);
+      if (other !== undefined)
+        throw new Usage(
+          `job ${id} ran with the ${other} ${record.commits?.[other]}, not ${commits[other]}`,
+        );
+      if (record.inputs?.["sources.jsonl"] !== own)
+        throw new Usage(
+          `job ${id} ran other scripts than this checkout and the corpus hold now: read it in a checkout as it was then, or run the step again without --jobs`,
+        );
+    }
   }
-}
-
-/**
- * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
- * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
- * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
- * that ran on others than `base` and `head`, or on other sources than all of these, is a usage error.
- */
-export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
-  const { ended, short } = endedOf(campaign, owner, ids, sources, again);
-  if (given && commits !== undefined) ranOn(ended, commits, sources);
   const made = new Map(
     ended.flatMap((job) =>
       job === undefined
@@ -229,6 +212,10 @@ export function rowsOf(campaign, owner, ids, sources, { again, given, commits })
           ]),
     ),
   );
+  if (short.length > 0)
+    process.stderr.write(
+      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
+    );
   // (source k is in job k modulo their count, `apart-compile.mjs`' i/N)
   const rows = sources.map(({ part, place }, k) => {
     const job = ids[k % ids.length];
@@ -315,46 +302,13 @@ function linesOf({ part, place, runs, failed }) {
   });
 }
 
-/** The step's `--by-change` (`by-change.mjs`), over what `sourcesOf` gave. */
-function changesStep(
-  prefix,
-  owner,
-  commits,
-  { chosen, notes, oneSided, whole },
-  { options, again, json, print },
-) {
-  const [changes, campaign] = [changesOf(commits), `changes-${prefix}`];
-  const cuts = [commits.base, ...changes.map(({ commit }) => commit)];
-  const ids =
-    options.jobs?.split(",") ??
-    queuedByChange(campaign, cuts, chosen, linesFile(chosen), {
-      dry: options.dry,
-      submissions: (of, ...rest) => submissions(of, owner, ...rest),
-    });
-  if (ids === null) return 0;
-  if (ids.length !== cuts.length)
-    throw new Usage(`--jobs: ${ids.length} jobs for the base and ${changes.length} changes`);
-  const { ended, short } = endedOf(campaign, owner, ids, chosen, again(ids));
-  for (const [k, job] of ended.entries()) ranOn([job], { cut: cuts[k] }, chosen);
-  const rows = movesOf(changes, chosen, ended.map(madeIn));
-  const names = ["base", ...changes.map(({ name }) => name)];
-  const absent = names.filter((_, k) => ended[k] === undefined);
-  print([...linesByChange(prefix, changes, rows, absent), ...notes]);
-  json(rows);
-  if (short.length > 0 || !whole) return 3;
-  const sure = ({ moves, missing, unasked: left }) =>
-    moves.length > 0 && missing.length + left.length === 0;
-  return rows.every(sure) && !oneSided ? 0 : 1;
-}
-
 export async function apart({ positional: [prefix], options }) {
   const { owner, class: wanted, place } = options;
   if (prefix === undefined || owner === undefined || (wanted !== undefined && place !== undefined))
     throw usage("apart");
   const json = jsonWriter(options.json);
   const campaign = campaignCoverage(prefix, resultsOf(prefix, options), options.replace);
-  const sources = await sourcesOf(campaign, options);
-  const { chosen, notes, oneSided, whole } = sources;
+  const { chosen, notes, oneSided, whole } = await sourcesOf(campaign, options);
   // (what was asked by name and is not there is no agreement, as `sources` says it)
   const named = wanted ?? place;
   const print = (list) => process.stdout.write(list.map((line) => `${line}\n`).join(""));
@@ -368,26 +322,24 @@ export async function apart({ positional: [prefix], options }) {
     json([]);
     return whole ? (named === undefined && !oneSided ? 0 : 1) : 3;
   }
+  let ids = options.jobs?.split(",");
+  if (ids === undefined) {
+    const { commits } = campaign;
+    if (commits.base === undefined || commits.head === undefined)
+      throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
+    ids = queued(`apart-${prefix}`, owner, commits, chosen, options);
+    if (ids === null) return 0;
+  }
   const asked = [
     ...["part", "class", "place", "results", "json"].flatMap((name) =>
       options[name] === undefined ? [] : [`--${name}`, quoted(options[name])],
     ),
-    ...(options["by-change"] ? ["--by-change"] : []),
     ...options.replace.flatMap((pair) => ["--replace", pair.join("=")]),
   ];
   const cases = process.env.CASES_JSON;
-  const again = (jobs) =>
-    `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs apart ${[prefix, "--owner", owner, ...asked, "--jobs", jobs.join(",")].join(" ")}`;
-  const { commits } = campaign;
-  let ids = options.jobs?.split(",");
-  if ((ids === undefined || options["by-change"]) && !(commits.base && commits.head))
-    throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
-  if (options["by-change"])
-    return changesStep(prefix, owner, commits, sources, { options, again, json, print });
-  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
-  if (ids === null) return 0;
+  const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs apart ${[prefix, "--owner", owner, ...asked, "--jobs", ids.join(",")].join(" ")}`;
   const { rows, short } = rowsOf(`apart-${prefix}`, owner, ids, chosen, {
-    again: again(ids),
+    again,
     given: options.jobs !== undefined,
   });
   const lacking = rows.filter(({ failed, runs }) => failed !== undefined || runs.some(lacks));

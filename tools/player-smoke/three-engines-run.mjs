@@ -11,7 +11,7 @@ import { readExtra } from "./extra.mjs";
 import { openScreen } from "./real-keys.mjs";
 import { packageErrors } from "./script-refusal.mjs";
 import { FIXTURE_PACKAGES, startSmokeServer } from "./server.mjs";
-import { chosen, PLAYS, STOPPED } from "./three-engines.mjs";
+import { PLAYS } from "./three-engines.mjs";
 
 const START = "[data-session-start]";
 const HOSTED_START =
@@ -157,7 +157,8 @@ function reason(error) {
   return text
     .split(/\n(?:Call log:|=+ logs =+)/u, 1)[0]
     .replaceAll(/\s+/gu, " ")
-    .trim();
+    .trim()
+    .slice(0, 600);
 }
 
 /** Plays `scenarios` in `engine`, `together` at once, and gives `tell` what each answered. */
@@ -220,12 +221,16 @@ async function main(argv) {
     { PLAYER_SMOKE_EXTRA: positionals[0], PLAYER_SMOKE_EXTRA_PACKAGES: values.packages },
     FIXTURE_PACKAGES,
   );
-  const scenarios = chosen(extra, values.only);
+  const only = values.only?.split(",");
+  const unknown = only?.filter((name) => !extra.scenarios.some(([known]) => known === name)) ?? [];
+  if (unknown.length > 0) {
+    console.error(`three-engines: ${extra.module} has no scenario ${unknown.join(", ")}`);
+    return 2;
+  }
+  const scenarios = extra.scenarios.filter(([name]) => only?.includes(name) ?? true);
   const engines = values.engines.split(",");
   const out = resolve(values.out);
-  let stopped = false;
   const tell = (told) => {
-    stopped ||= told.stopped !== undefined;
     const line = JSON.stringify({ tree: values.tree, ...told });
     console.log(line);
     appendFileSync(join(out, PLAYS), `${line}\n`);
@@ -252,7 +257,7 @@ async function main(argv) {
   );
   const failed = ended.find(({ status }) => status === "rejected");
   if (failed !== undefined) throw failed.reason;
-  return stopped ? STOPPED : 0;
+  return 0;
 }
 
 if (import.meta.main) {
