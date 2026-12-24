@@ -154,8 +154,8 @@ test("the first option that a compact ask does not have is named as in the form 
 
 test("what is no option of the ask is not called one", () => {
   for (const [source, codes] of [
-    // The `:` starts a block, as in Python.
-    ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP037 2:23"]],
+    // The `:` ends the line of a block's head.
+    ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP018 2:23"]],
     ['if askChoice "Yes", "No":\n    say "Go"', ["TSP031 1:25", "TSP018 2:5"]],
     // The error is in the fields, which leaves the next one unread.
     ['let s = askForm "Settings", fields: { rope: false gag: false }', ["TSP017 1:51"]],
@@ -195,6 +195,43 @@ test("a name after a compact ask that belongs to what surrounds the ask is left 
     'global code: string = askPassword "Code?", default: "none"',
   ])
     assert.deepEqual(errors(source), [], source);
+});
+
+test("a `default:` that an ask took from what stands around it hears where it is written", () => {
+  const around = `Use 'prefill:'. If the default is for what stands around the question, such as a conversion, a 'load' or a 'global', write it after the question's own parentheses, as in 'toInteger(askText("Age?"), default: 18)'. A 'load' or another question in between needs parentheses of its own too.`;
+  assertTold([
+    [
+      'let a = toInteger(askText "Age?", hint: "In years", default: 18)',
+      [`TSP032 1:53 askText has no 'default:'. ${around}`],
+      'let a = toInteger(askText("Age?", hint: "In years"), default: 18)',
+    ],
+    [
+      'let a = toInteger(askText("Age?", default: 18))',
+      [`TSP032 1:35 askText has no 'default:'. ${around}`],
+      'let a = toInteger(askText("Age?"), default: 18)',
+    ],
+    [
+      'let a = load askText "Key?", default: "x"',
+      [`TSP032 1:30 askText has no 'default:'. ${around}`],
+      'let a = load askText("Key?"), default: "x"',
+    ],
+    [
+      'let a = load(askText "Key?", default: "x")',
+      [`TSP032 1:30 askText has no 'default:'. ${around}`],
+      'let a = load(askText("Key?"), default: "x")',
+    ],
+    [
+      'global a = askText "Name?", default: "Bo"',
+      [`TSP032 1:29 askText has no 'default:'. ${around}`],
+      'global a = askText("Name?"), default: "Bo"',
+    ],
+    // Nothing around the ask takes a default.
+    [
+      'let a = ""\na = askText "Name?", default: "Bo"',
+      ["TSP032 2:22 askText has no 'default:'. Use 'prefill:'."],
+      'let a = ""\na = askText "Name?", prefill: "Bo"',
+    ],
+  ]);
 });
 
 test("a `load` whose askChoice took the `default:` as a button is told to group the askChoice", () => {
