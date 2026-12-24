@@ -78,9 +78,9 @@ writes code.
 
 ## What reads the source
 
-Some tests read source text, so a change can fail a test it does not name; `check-changed` runs those of them that
-`tools/test-runner/source-reader-tests.mjs` lists and the change can fail (`--quick` only names
-them with the command that runs them), and `test-uses.test.mjs` beside it fails a
+Some tests read source text, and some hold one part of the compiler against another (`COMPARING_TESTS`), so a change can
+fail a test it does not name; `check-changed` runs those of them that `tools/test-runner/source-reader-tests.mjs` lists
+and the change can fail (`--quick` names those it leaves out, with the command that runs them), and `test-uses.test.mjs` beside it fails a
 new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s header names. Read each of these, with the helpers it calls, before relying on it:
 
 - `tests/plan/handle-operations.test.ts` and `tests/compiler-javascript/names.test.ts`;
