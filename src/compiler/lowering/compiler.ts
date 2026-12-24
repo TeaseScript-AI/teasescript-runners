@@ -53,7 +53,6 @@ import {
 import {
   lowerShowButtonTask,
   lowerShowPopupTask,
-  lowerOpenUrlTask,
   lowerExportTextTask,
   lowerImportTextTask,
   consumeInteractionResult,
@@ -466,9 +465,6 @@ export class InstructionCompiler {
         return;
       case "showPopupStatement":
         yield* compileChild(lowerShowPopupTask(this, statement, false));
-        return;
-      case "openUrlStatement":
-        yield* compileChild(lowerOpenUrlTask(this, statement));
         return;
       case "exportTextStatement":
         yield* compileChild(lowerExportTextTask(this, statement));

@@ -269,7 +269,6 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -460,7 +459,6 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -641,7 +639,6 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -907,7 +904,6 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1085,7 +1081,6 @@
       "accessibleName": "Number",
       "hint": "Type your response…"
      },
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1371,7 +1366,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1549,7 +1543,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null
@@ -1921,7 +1914,6 @@
     },
     "read": {
      "foreground": null,
-     "url": null,
      "timers": [],
      "buttons": [],
      "calls": null

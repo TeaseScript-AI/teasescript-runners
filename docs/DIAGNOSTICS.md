@@ -432,7 +432,7 @@ list index that is not a whole number. Two problems need a code each.
   - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
-  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `openUrl`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
+  - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
   - type checker: the same rules with the same texts for method calls, `script(...)`, the functions of the current date and time, and the other built-ins
 - `TSV022`
   - name pass: calls of the script's functions and of the commands it knows by name (`unknownNamedArgumentMessage`)

@@ -824,7 +824,6 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   showCameraStatement: { open: ["^showCamera stage"] },
   hideCameraStatement: { open: ["^hideCamera"] },
   showPopupStatement: { open: ["^showPopup(@, @)"] },
-  openUrlStatement: { open: ["^openUrl(@, buttonText: @)"] },
   exportTextStatement: { open: ["^exportText(@, title: @, fileName: @)"] },
   showPermanentButtonStatement: { open: ["^showPermanentButton @ #"] },
   playMediaStatement: {

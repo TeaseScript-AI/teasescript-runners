@@ -200,7 +200,6 @@ export const HANDLE_POSITIONS: PositionTable<SliceIndex> = {
   playMediaStatement: EVERY_STATEMENT_OPERAND,
   showImageStatement: EVERY_STATEMENT_OPERAND,
   showPopupStatement: EVERY_STATEMENT_OPERAND,
-  openUrlStatement: EVERY_STATEMENT_OPERAND,
   exportTextStatement: EVERY_STATEMENT_OPERAND,
   saveStatement: { value: takes((node) => [node.value]), key: refuses((node) => [node.key]) },
   deleteStatement: EVERY_STATEMENT_OPERAND,

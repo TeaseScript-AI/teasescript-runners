@@ -173,6 +173,7 @@ src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
 src/semantic/nearest-file.ts
+src/semantic/open-url.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts

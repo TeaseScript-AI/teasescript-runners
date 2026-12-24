@@ -480,7 +480,6 @@ export const ADMITTED_FOR_GENERATED: ReadonlySet<string> = new Set([
   "selectChoice",
   "activateButton",
   "closePopup",
-  "openUrl",
   "closeExport",
   "importText",
   "cancelImport",

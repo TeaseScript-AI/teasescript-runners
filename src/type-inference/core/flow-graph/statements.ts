@@ -232,7 +232,6 @@ function* statementTask(
     case "showCameraStatement":
     case "hideCameraStatement":
     case "showPopupStatement":
-    case "openUrlStatement":
     case "exportTextStatement":
     case "showPermanentButtonStatement":
     case "playMediaStatement":

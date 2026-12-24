@@ -230,7 +230,7 @@ export const DIAGNOSTIC_CODES = {
     shared: {
       parts: [
         "calls of the script's functions and of the commands it knows by name, such as `load` " +
-          "without `default:`, `askImage`, `showPopup`, `openUrl`, `exportText`, and " +
+          "without `default:`, `askImage`, `showPopup`, `exportText`, and " +
           "`takePhoto`, with the messages of `argument-rules.ts`",
         "the same rules with the same texts for method calls, `script(...)`, the functions of " +
           "the current date and time, and the other built-ins",

@@ -64,7 +64,6 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
       "hideImage",
       'let waited = showButton "Go"',
       'showPopup("Look")',
-      'openUrl("https://example.com")',
       'exportText("x", title: "Notes", fileName: "notes.txt")',
       'if askBoolean("Ready?") and askInteger("How many?") > 1 { say "A" }',
       "u.stop()",
@@ -455,10 +454,6 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
   },
   { name: "camera-show-hide", files: 'say "A"\nshowCamera\nsay "B"\nhideCamera\nsay "Z"\nexit\n' },
   { name: "popup", files: 'say "A"\nshowPopup "B"\nsay "Z"\nexit\n' },
-  {
-    name: "open-url",
-    files: 'say "A"\nopenUrl("https://example.com", buttonText: "B")\nsay "Z"\nexit\n',
-  },
   {
     name: "export-text",
     files: 'say "A"\nexportText("B", title: "Report", fileName: "report.txt")\nsay "Z"\nexit\n',
