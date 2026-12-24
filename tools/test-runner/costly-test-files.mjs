@@ -47,6 +47,7 @@ export const costlyTestSeconds = {
   "language-tooling/deep-literal-scale.test.js": 31,
   "type-core/candidate/type-core-candidate-storage-saves.test.js": 30,
   "type-core/candidate/type-core-candidate-get-results.test.js": 29,
+  "type-core/discharge/type-core-discharge.test.js": 28,
   "type-core/candidate/type-core-candidate-written-proof.test.js": 28,
   "families-runner/families-stalls.test.js": 25,
   "player/player-session-import-observation.test.js": 25,

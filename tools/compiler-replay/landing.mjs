@@ -46,8 +46,7 @@
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680), and with
-// `--by-change` the change where each moves. Of several
+// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
@@ -1048,7 +1047,7 @@ export function readOut({
   if (unheld.some(answers) || beyond.length > 0)
     lines.push(
       "",
-      "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
+      "What differs in each source, base beside head (a background command, which queues jobs and waits for them):",
       `CASES_JSON=${replay.cases} node tools/compiler-replay.mjs apart ${replay.prefix} --owner ${owner}`,
     );
 
