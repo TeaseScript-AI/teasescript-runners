@@ -1,4 +1,5 @@
 import type { Expression } from "../../../ast.js";
+import { isHandleKind } from "../../../handle-members.js";
 import type { PlaceId, SourceSite, TypeTerm } from "../../graph.js";
 import { isExternal, isOpaque } from "../admission.js";
 import { joinSteps } from "../budget.js";
@@ -536,15 +537,19 @@ export function kindsOf(walk: Consumers, value: PlaceId, node: FlowNode | null):
  * A member's or a method's receiver: its kinds at the node and, where they hold no reference kind, the receiver's
  * reference test (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44): where the shared
  * decision on the receiver's contract holds a reference the exact value lacks, its reference kinds too, whose members
- * the consumer's member obligations cover, the two in their one order (`inItsOrder`, #1398).
+ * the consumer's member obligations cover, the two in their one order (`inItsOrder`, #1398). A handle's among them is
+ * `barred`: the value at the node lacks it.
  */
 export function receiverKinds(walk: Consumers, value: PlaceId, node: FlowNode | null): Item[] {
   const kinds = kindsOf(walk, value, node);
   if (kinds.some((item) => REFERENCE.has(item.tag))) return kinds;
   const contract = walk.run(walk.pass.contract.valueReceiver(value));
-  return heldReference(contract)
-    ? inItsOrder([...kinds, ...contract.filter((item) => REFERENCE.has(item.tag))])
-    : kinds;
+  if (!heldReference(contract)) return kinds;
+  const held = contract.filter((item) => REFERENCE.has(item.tag));
+  return inItsOrder([
+    ...kinds,
+    ...held.map((item): Item => (isHandleKind(item.tag) ? { ...item, barred: true } : item)),
+  ]);
 }
 
 /** The owner of the index projection at a span. */

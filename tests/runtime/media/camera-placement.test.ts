@@ -7,7 +7,6 @@ import { playValid } from "../../helpers/runtime/emitted-play.js";
 // V30 §22, "Camera view": the placement is "window" or "stage", and another value fails with TSV059, also at runtime.
 
 const RULE = 'Camera placement must be "window" or "stage"';
-const PICK = "function pick(value) {\n    return value\n}\n";
 
 function diagnostics(source: string, globals: readonly string[] = []) {
   return compileSource(source, { globals }).diagnostics.map(
@@ -31,9 +30,10 @@ test("a placement of another type fails with TSV059 and one text when compiled a
   ] as const) {
     const message = `${RULE}, but this is ${shown}.`;
     assert.deepEqual(diagnostics(`${source}\nexit`), [["error", "TSV059", message]], source);
-    // (an untyped result hides the view from the compiler)
+    // (an object with a placement reaches the parameter too, so the compiler only warns)
     const { failure } = playValid(
-      `${PICK}let view = showCamera\npick(view).placement = ${value}\nexit`,
+      `function place(v) {\n    v.placement = ${value}\n}\nplace({ placement: ${value} })\nplace(showCamera)\nexit`,
+      { warnings: ["TSV043"] },
     );
     assert.deepEqual([failure?.code, failure?.message], ["TSV059", message]);
   }
