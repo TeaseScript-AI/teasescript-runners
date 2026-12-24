@@ -332,16 +332,9 @@ test("a queue job is a run to compare only where it pictured one commit: its che
     merged_with: {},
   });
   assert.deepEqual([jobOf("j1", env).main, jobOf("j1", env).commit], [main, commit]);
-  for (const own of [
-    { patches: { "": "mine.diff" } },
-    { merged_with: { "": commit } },
-    { worktree_onto: { "": { worktree: "/w/x", head: commit } } },
-  ]) {
+  for (const own of [{ patches: { "": "mine.diff" } }, { merged_with: { "": commit } }]) {
     status(own);
-    assert.throws(
-      () => jobOf("j1", env),
-      /pictured a patch, a merge or a worktree's changes \(--worktree-onto\)/u,
-    );
+    assert.throws(() => jobOf("j1", env), /pictured a patch or a merge of its own/u);
   }
 });
 

@@ -133,55 +133,6 @@ export function unquotedStorageKeyMessage(speaker: string, name: string): string
   return `This storage key has no quotes, so it reads the property '${name}' of speaker '${speaker}', which has no value here. A key is text. A fixed name stands in quotes, as in 'save points as "score"'. For a key that changes, use a value that holds text before this line.`;
 }
 
-/** The error for a read of the term `name` of `speaker`, whose gender on the ways to it gives no term a default. */
-export function genderGivesNoTermMessage(speaker: string, name: string): string {
-  return (
-    `Speaker '${speaker}' has no '${name}' here: only a gender of "male" or "female" gives one, and '${speaker}' has ` +
-    `neither at this line. Assign '${speaker}.${name}' before this line.`
-  );
-}
-
-/** The error for a read of the built-in field `name` of `receiver`, which no way to it gives any of `speakers`. */
-export function noSpeakerHasMessage(
-  receiver: string,
-  speakers: readonly string[],
-  name: string,
-): string {
-  const none = speakers.length === 2 ? "neither" : "none of them";
-  return `'${receiver}' may be ${alternatives(speakers)} here, and ${none} has a '${name}' yet. ${speakerFieldFix(speakers[0]!, name)}`;
-}
-
-/**
- * The warning for a read of the built-in field `name` of `receiver`, which some way to it does not give `lacking`, one of
- * the `speakers` it may be.
- */
-export function speakerFieldMayLackMessage(
-  receiver: string,
-  lacking: string,
-  name: string,
-  speakers: readonly string[],
-): string {
-  // (a store through a value that may be one of several is certain for none of them; `player` has no block)
-  const player = speakers.includes(PLAYER)
-    ? `; for player, which has no block, assign 'player.${name}' before this line`
-    : "";
-  const fix =
-    speakers.length > 1
-      ? `Give '${name}' a start value in the block of each speaker it may be${player}.`
-      : speakerFieldFix(lacking, name);
-  return (
-    `'${receiver}' may not have property '${name}' here. If it does not, the Tease stops with an error at this line. ` +
-    fix
-  );
-}
-
-/** How to give `speaker` the built-in field `name` before a read of it. */
-function speakerFieldFix(speaker: string, name: string): string {
-  return speaker === PLAYER && PERSON_FIELDS.has(name)
-    ? `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.${name}' first.`
-    : `Assign '${speaker}.${name}' before this line.`;
-}
-
 /** How to give the speaker of `read` the property before the read. */
 function speakerPropertyFix({ speaker, name, sources, example }: SpeakerPropertyRead): string {
   if (speaker === PLAYER)
@@ -189,20 +140,13 @@ function speakerPropertyFix({ speaker, name, sources, example }: SpeakerProperty
       ? `Assign 'player.${name}' before this line.`
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
-  if (sources.includes("gender"))
-    return `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`;
-  // (only the block declares a custom property, V30 §37; a built-in field may be assigned anywhere)
-  const start = speakerStartValue(speaker, name);
-  return sources.length === 0 ? `${start}.` : `${start}, or assign it before this line.`;
-}
-
-/** Where a property `name` of `speaker`, or of any speaker for `null`, is given its start value. */
-export function speakerStartValue(speaker: string | null, name: string): string {
-  return `Give '${name}' a start value in ${speaker === null ? "a 'global speaker' block" : `the 'global speaker ${speaker}' block`}`;
+  return sources.includes("gender")
+    ? `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`
+    : `Give '${name}' a start value in ${speaker === null ? "a 'global speaker' block" : `the 'global speaker ${speaker}' block`}, or assign it before this line.`;
 }
 
 /** Names in quotes as alternatives, as in `'a' or 'b'` and `'a', 'b', or 'c'`. */
-export function alternatives(names: readonly string[]): string {
+function alternatives(names: readonly string[]): string {
   const quoted = names.map((name) => `'${name}'`);
   return quoted.length <= 2
     ? quoted.join(" or ")

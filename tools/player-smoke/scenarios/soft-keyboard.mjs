@@ -221,7 +221,7 @@ export async function softKeyboardTallQuestionScenario(cdp, origin) {
 /**
  * How high the conversation stands in a room of a broken height, and how high it counts. A higher count leaves a sliver
  * to scroll at the end, which takes each finger from a phone's magnified page (#7997). Under two screen pixels to a CSS
- * pixel it keeps its height.
+ * pixel it keeps its height, as the rounding could stop the following there (#8120).
  */
 const heightInBrokenRoom = (cdp) =>
   evaluate(

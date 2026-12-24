@@ -19,14 +19,14 @@ import type {
   SwitchTypeTest,
   WhileStatement,
 } from "../ast.js";
-import { FOREIGN_FORMS, type ReservedIdentifier, type ReservedWord } from "../language-facts.js";
+import { FOREIGN_FORMS, type ReservedIdentifier } from "../language-facts.js";
 import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
 import { RANGE_CASE_BOUNDS } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
-import { blockAhead, findBlock, reportOpenAtEnd, type AtFollower } from "./blocks.js";
+import { blockAhead, findBlock, openAtEnd, type AtFollower } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "./tokens.js";
+import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 import { notAType, parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
@@ -159,10 +159,8 @@ export function* parseIfStatement(parser: Parser): ParseTask<IfStatement | null>
   const beforePotentialElse = parser.current;
   parser.skipNewlines();
   let elseBlock: Block | IfStatement | null = null;
-  readCapitalElse(parser, parser.current === beforePotentialElse);
   if (parser.match(TokenKind.KeywordElse)) {
     parser.skipContinuationNewlines();
-    parser.readCapitalWord(IF, parserDiagnosticCode.expectedBlock);
     elseBlock = parser.check(TokenKind.KeywordIf)
       ? yield* parseChild(parseIfStatement(parser))
       : yield* parseChild(parser.parseBlock());
@@ -184,27 +182,6 @@ export function* parseIfStatement(parser: Parser): ParseTask<IfStatement | null>
     elseBlock,
     span: spanFrom(keyword.span, (elseBlock ?? thenBlock).span),
   });
-}
-
-const IF: ReadonlySet<ReservedWord> = new Set(["if"]);
-const ELSE: ReadonlySet<ReservedWord> = new Set(["else"]);
-const SWITCH_CLAUSES: ReadonlySet<ReservedWord> = new Set(["case", "default"]);
-
-/** Reads the `Else` of `Else {`, `Else:` and `Else if` after the block of an `if`: no statement starts so with a name. */
-function readCapitalElse(parser: Parser, onLineOfBlock: boolean): void {
-  const next = parser.tokens[parser.shared.newlineRuns.ends[parser.current + 1] ?? parser.current]!;
-  if (
-    next.kind === TokenKind.LeftBrace ||
-    next.kind === TokenKind.Colon ||
-    next.kind === TokenKind.KeywordIf ||
-    withSmallLetter(next)?.kind === TokenKind.KeywordIf
-  )
-    parser.readCapitalWord(
-      ELSE,
-      onLineOfBlock
-        ? parserDiagnosticCode.expectedStatementEnd
-        : parserDiagnosticCode.expectedStatement,
-    );
 }
 
 export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement | null> {
@@ -240,7 +217,6 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
   let recovering = false;
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightBrace) && !parser.check(TokenKind.EndOfFile)) {
-    parser.readCapitalWord(SWITCH_CLAUSES, parserDiagnosticCode.invalidSwitchForm);
     const clause = parser.peek();
     const wasRecovering = recovering;
     recovering = false;
@@ -311,7 +287,10 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
     parser.skipNewlines();
   }
   if (!parser.match(TokenKind.RightBrace)) {
-    reportOpenAtEnd(parser, "switch", keyword, leftBrace);
+    parser.reportInsertion(
+      parserDiagnosticCode.expectedRightBrace,
+      openAtEnd(parser, "switch", keyword, leftBrace),
+    );
     return null;
   }
   if (subject === null) return null;

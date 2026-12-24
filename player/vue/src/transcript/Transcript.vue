@@ -291,12 +291,6 @@ const reader = ref<Reader>("following");
 let knownTop = 0;
 let room = 0;
 let end = 0;
-// How far above the end a follower's own scroll back within the latest region left the view, which stays there until
-// something new brings the end: put back at once, a slow scroll would never get out of the region. Something new that
-// comes in under way waits (`endOwed`) until the scroll has rested `SCROLLING_MS`, which its timer reports.
-let shortOfEnd = 0;
-let endOwed = false;
-let restTimer: number | undefined;
 let listTop = 0;
 let floor = 0;
 // The wheel's hold (`hold`): its frame request, or 0.
@@ -495,14 +489,7 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
   // The player's travel alone shows the thumb (owner, 2026-12-16).
   const from = knownTop;
   if (moved) {
-    const rangeEnd = wheelEnd ?? previousEnd;
-    reader.value = readerAfterMove(reader.value, knownTop, observed, rangeEnd);
-    shortOfEnd = observed < knownTop ? Math.max(0, rangeEnd - observed) : 0;
-    window.clearTimeout(restTimer);
-    restTimer = window.setTimeout(() => {
-      restTimer = undefined;
-      requestReport();
-    }, SCROLLING_MS);
+    reader.value = readerAfterMove(reader.value, knownTop, observed, wheelEnd ?? previousEnd);
     knownTop = observed;
     thumb.value?.scrolled();
     endHold();
@@ -524,21 +511,18 @@ function place(changes: readonly ResizeObserverEntry[] = []) {
         : rowTop(keyReached.position) + keyReached.within) - base;
     keyMove = null;
   }
-  endOwed = shortOfEnd > 0 && (endOwed || updated || insetChanged || room !== previousRoom);
-  if (endOwed && restTimer === undefined) shortOfEnd = 0;
   updated = false;
   insetChanged = false;
   let target = base + shift;
   const point = laterPosition.value;
   const opening = point === null || !pointOpening ? null : pointEntry(point);
-  // Debug's point where it opens; else following keeps the end after every update (owner, 2026-12-16), or how far the
-  // player went back from it since.
+  // Debug's point where it opens; else following keeps the end after every update (owner, 2026-12-16).
   if (point !== null && pointOpening) {
     reader.value = "reading";
     if (opening !== null && Math.abs(clamp(opening) - base) < 1) pointOpening = false;
     target = opening ?? target;
   } else if (reader.value === "following" && !touching.value && keyMove === null) {
-    target = end - shortOfEnd;
+    target = end;
     // A follower's window holds all it may above the end, also once the room is known or a shorter row counted, so
     // those rows are measured before a first move back meets them: one first measured as a notch travels cuts it short.
     rowsWindow.atEnd();
@@ -636,7 +620,6 @@ onBeforeUnmount(() => {
   observer.disconnect();
   endHold();
   window.clearTimeout(scrollingTimer);
-  window.clearTimeout(restTimer);
   entrances.clear();
   glide.stop();
 });
@@ -1066,7 +1049,6 @@ function toLatest() {
   keyMove = null;
   liveUntil = 0;
   reader.value = "following";
-  shortOfEnd = 0;
   const from = knownTop;
   write(end);
   if (travelled(from, knownTop)) thumb.value?.scrolled();
@@ -1302,9 +1284,10 @@ defineExpose({ focusConversation });
   display: none;
 }
 /* On a phone the view is of whole pixels, as `place` counts it: a broken height leaves a sliver at the end that takes
-   each finger from a magnified page (#7997). A screen of under two screen pixels to a CSS pixel, a desktop's or a
-   tablet's, keeps 100%, as does a browser whose `round()` takes no percentage beside a length (before Chrome 125,
-   Safari 17.2, Firefox 118; MDN's data). */
+   each finger from a magnified page (#7997). Under two screen pixels to a CSS pixel one of them can count as the
+   player's own travel and stop the following (`STILL`, #8120), so a desktop or tablet of such a scale keeps 100%, as
+   does a browser whose `round()` takes no percentage beside a length (before Chrome 125, Safari 17.2, Firefox 118;
+   MDN's data). */
 @media (pointer: coarse) and (min-resolution: 2dppx) {
   .transcript-scroll {
     max-height: round(down, 100%, 1px);

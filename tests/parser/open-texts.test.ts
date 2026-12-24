@@ -156,7 +156,7 @@ test("a text over several lines has one error, which names the block form", () =
 });
 
 test("a quote that no text begins with is reported, and the lines below it stay readable", () => {
-  const unclear = /^Check the quotes on this line\./mu;
+  const unclear = /^Unterminated string literal\.$/mu;
   const noPartner = /no partner/u;
   const cases = [
     ['say "Hello""\nsay "b"\nexit', ["TSL003 1:12"], unclear],
@@ -181,7 +181,7 @@ test("a quote that no text begins with is reported, and the lines below it stay 
     ['say"\nsay "b"\nexit', ["TSL003 1:4"], /stands on one line/u],
     // Another sign at the end of the line stands for the closing quote.
     ['say "Hello”\r\nsay "b"\nexit', ["TSL003 1:5"], /^A '”' does not close a text/u],
-    ['showImage "images\\"\nsay "b"\nexit', ["TSL003 1:11"], /each backslash as '\\\\'/u],
+    ['showImage "images\\"\nsay "b"\nexit', ["TSL003 1:11"], /'\\\\' for a backslash/u],
   ] as const;
   for (const [source, places, sentence] of cases) {
     const heard = errorsOf(source);

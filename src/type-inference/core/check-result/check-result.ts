@@ -84,6 +84,7 @@ import { ownHandlesRefused } from "./own-handles.js";
 import { runtimeChecks, settledOwed } from "./runtime-plan.js";
 import { literalCellChecks } from "./literal-cell-checks.js";
 import { literalCellRule, wholeRead } from "./literal-cell-rule.js";
+import { provesAtLeastAsStrict } from "./kept-checks.js";
 import { analysisRefusal } from "../stop-diagnostics.js";
 import { changedCopies } from "./changed-copies.js";
 import { constantWrites } from "./constant-writes.js";
@@ -192,7 +193,10 @@ export function coreCheckResult(
     index,
     request.options.written,
     cells.checks,
-    (store) => checks.get(store)?.type ?? null,
+    (store, type) => {
+      const check = checks.get(store);
+      return check !== undefined && provesAtLeastAsStrict(check.type, type);
+    },
     reserved,
   );
   // (on known values of its own, so the known-value work its walk spends is not the checks')
@@ -234,7 +238,7 @@ export function coreCheckResult(
     false,
     refuse,
   );
-  // (#5758: a checked cell's own warning where the analysis gives no `ofAnotherType` inside the cell nor, for a cell not
+  // (#5758: a checked cell's own warning where the analysis gives no TSV041 inside the cell nor, for a cell not
   // reserved, at an expression that holds it, no error at such an expression or inside its literal; a cell whose warning
   // the route would refuse, its value taken from a function's transfers, keeps the base's answer, its check dropped
   // with it, but for a reserved one)
@@ -243,7 +247,7 @@ export function coreCheckResult(
   const siteKey = (file: number, start: number, end: number): string => `${file}:${start}:${end}`;
   const sites = new Set(
     said.flatMap((diagnostic) =>
-      ofAnotherType(diagnostic) || diagnostic.class === "compile-error"
+      diagnostic.code === "TSV041" || diagnostic.class === "compile-error"
         ? [siteKey(diagnostic.site.file, diagnostic.site.start, diagnostic.site.end)]
         : [],
     ),
@@ -264,7 +268,7 @@ export function coreCheckResult(
     return starts;
   };
   const errorStarts = startsOf((diagnostic) => diagnostic.class === "compile-error");
-  const warningStarts = startsOf(ofAnotherType);
+  const warningStarts = startsOf((diagnostic) => diagnostic.code === "TSV041");
   /** Whether one of `starts` lies inside `expression`. */
   const inside = (starts: readonly number[], expression: Expression): boolean => {
     let low = 0;
@@ -277,7 +281,7 @@ export function coreCheckResult(
     return low < starts.length && starts[low]! < expression.span.end.offset;
   };
   // (a value read whole that this rule warns of at an earlier read against one type, in source order, or a store's
-  // own warning names anywhere against the same kinds, below, has its warning: one per value and receiving type; a
+  // TSV041 warns of anywhere against the same kinds, below, has its warning: one per value and receiving type; a
   // warning or a store's in code that never runs, which is not reported, takes no value's place)
   const warned = new Set<string>();
   const ruleValues = new Map<CheckedDiagnostic, string | null>();
@@ -309,7 +313,7 @@ export function coreCheckResult(
         ruleValues.set(warning, kinds === null ? null : `${value} ${kinds}`);
       }
       const { file } = warning.site;
-      // (a holder's `ofAnotherType` stands for an unreserved cell's warning, the store's check covering it; a reserved
+      // (a holder's TSV041 stands for an unreserved cell's warning, the store's check covering the cell; a reserved
       // cell's check is its own, beside the holder's store, so only an error there silences it: ruling 138648)
       const silencing = reserved.has(cell) ? errorSites : sites;
       return same.some((other) =>
@@ -344,7 +348,10 @@ export function coreCheckResult(
   // (only a reported store's warning stands for a value's: one in code that never runs is not shown, #4551)
   const storeWarnings = result.diagnostics.filter(
     (diagnostic) =>
-      "rule" in diagnostic && diagnostic.rule.rule === "store" && !ruleValues.has(diagnostic),
+      diagnostic.code === "TSV041" &&
+      "rule" in diagnostic &&
+      diagnostic.rule.rule === "store" &&
+      !ruleValues.has(diagnostic),
   );
   for (const diagnostic of reportedDiagnostics(answers, storeWarnings))
     if ("rule" in diagnostic && diagnostic.rule.rule === "store") {
@@ -604,7 +611,7 @@ function errorsAlone(
     formShapes: new Map(),
     ways: { paths: new Map(), operands: new Map(), cannotRun: new Set() },
     unreachable: new Set(),
-    speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
+    speakerFlow: { reads: new Map(), stores: new Map() },
     storageTypes: [],
     known: NO_KNOWN,
   };
@@ -616,7 +623,7 @@ const NO_KNOWN = (): undefined => undefined;
 /**
  * The known values of a program, shared with the answers. The compiler asks them after the outcome too (a presentation
  * value's checks, V30 §37), within the same limit: a question past it refuses the analysis (`TypeAnalysisRefused`, #2801);
- * on the candidate route they ask it nothing then (`ReadKinds`).
+ * under an ownership table they ask it nothing then (`ReadKinds`).
  */
 function knownValues(
   answers: Answers,
@@ -763,7 +770,7 @@ function knownValuesOf(
 
 /**
  * Each read's admitted kinds, the known values' only question that charges the analysis (r4-483, clause 3): asked of the
- * analysis until `settle` stores every read's, before the candidate route publishes its answer, and drops the
+ * analysis until `settle` stores every read's, inside the route's decision under an ownership table, and drops the
  * answers; from then on a known value's callbacks reach the stored kinds, initializers (`initializerOf`) and expected
  * types (`lookup`), each made where no other closure's variables are, so the published known values hold no ledger.
  */
@@ -821,8 +828,8 @@ function readKindsOf(answers: Answers): ReadKinds {
 }
 
 /**
- * Settles the analysis's `ReadKinds`, before the candidate route publishes its answer, so that the compiler's later
- * known values ask it nothing; a work refusal here refuses the script (r4-483, clause 3; #7643).
+ * Settles the analysis's `ReadKinds`, inside the route's decision under an ownership table, so that the compiler's later
+ * known values ask it nothing; a work refusal here is the decision's (r4-483, clause 3).
  */
 export function settleKnownReads(answers: Answers, index: SliceIndex): void {
   readKindsOf(answers).settle(index);
@@ -922,12 +929,10 @@ function checkedOf(
   cellWarnings: readonly StaticDiagnostic[],
   /** Those the screen made in place of its refusals (`nullOperands`, slice-answers.ts). */
   nullOperands: readonly CoreDiagnostic[] = [],
-  /** `checkedResult`'s, as `sessionDefaults` takes it. */
-  outside = false,
 ): CoreResult {
   const own = [
     ...storage,
-    ...sessionDefaults(answers, index, outside),
+    ...sessionDefaults(answers, index),
     ...startUses,
     ...cellWarnings,
     ...constantWrites(answers, index, files).diagnostics,
@@ -1018,10 +1023,10 @@ export function asked<T>(answers: Answers, ask: (answers: Answers) => T): T {
 }
 
 /**
- * Test-only: the core's result for a request, as the compiler reads it (`checkedOf`, `asked`), also outside the slice
- * (a typed parse not followed there has no expected type, a load's default no session-value error), but without the
- * literal cells' warnings and the calls' shape errors (`callShapeResult`), and with a parked fault (`parkedFault`) as
- * its error. `request` is not read: the answers keep the identity view the analysis read (#2493).
+ * Test-only: the core's result for a request, as the compiler reads it (`checkedOf`, `asked`), also outside the
+ * candidate's slice (a typed parse not followed there has no expected type), but without the literal cells' warnings
+ * and the calls' shape errors (`callShapeResult`), and with a parked fault (`parkedFault`) as its error.
+ * `request` is not read: the answers keep the identity view the analysis read (#2493).
  */
 export function checkedResult(answers: Answers, request: CoreAnalysisRequest): CoreResult {
   void request;
@@ -1058,8 +1063,6 @@ export function checkedResult(answers: Answers, request: CoreAnalysisRequest): C
       startValueUses(answers, index),
       knownArgumentErrors(index, knownValuesOf(answers, index, expected)),
       [],
-      [],
-      true,
     );
   });
 }
@@ -1643,11 +1646,6 @@ export function coreFacts(
     uncheckedProperties: [],
     storage: [],
   };
-}
-
-/** Whether a diagnostic is a value of another type than its place takes: `TSV041`, or a store under a handle's own code. */
-function ofAnotherType(diagnostic: CheckedDiagnostic): boolean {
-  return diagnostic.code === "TSV041" || ("rule" in diagnostic && diagnostic.rule.rule === "store");
 }
 
 /**

@@ -632,7 +632,7 @@ such scalar literals, written numbers and outside data. The literals' and writte
 path's type, read by no flow: a whole number widens to a number, `null` makes a path optional, outside data decides
 nothing. Only an occurrence whose path is decided and scalar gets that type as its check, a record copy that of its
 decided fields holding outside data, each with a `TSV041` under the warning rules above, all of the place's or none: one
-that a check at the value proves no weaker, or the store's check at the value's own place in the literal, is
+that a check at the value proves no weaker, or the store's check where its proof of the whole stored value succeeds, is
 left to the base; a weaker check at the value, or a value that can carry none, leaves the whole place to the base. Any
 other write or value (a compound store, another call, a read of another place, any other operation, a selection, a
 duration or other literal, two kinds at one path, records with other fields) keeps the base's answer for the whole

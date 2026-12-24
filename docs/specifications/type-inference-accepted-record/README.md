@@ -366,6 +366,3 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-558](contract.md#r4-558) | contract | An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check. |
 | [r4-561](contract.md#r4-561) | contract | An empty part of a typed load's or parse's default takes any value where the place's own type there is one kind's. |
 | [r4-565](contract.md#r4-565) | contract | A field that some objects of a default give as `null` and others leave out is not known yet. |
-| [r4-547](contract.md#r4-547) | contract | An add's element settles over several calls where every call that may run gives it one known kind, with no outside data beside it. |
-| [r4-541](contract.md#r4-541) | contract | A store into a shared place whose value a parameter without a written type brings is checked at the store where a call brings outside data. |
-| [r4-554](contract.md#r4-554) | contract | A read of a speaker's built-in field gives the field's type where the analysis names every speaker the receiver may be. |

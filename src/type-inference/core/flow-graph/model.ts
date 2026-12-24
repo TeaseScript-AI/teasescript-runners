@@ -303,10 +303,4 @@ export interface FlowGraph {
   placeOf(site: SourceSite): FlowNode | null | undefined;
   /** The binding node of the `for` loop whose statement or iterable is at `site`. */
   loopBindingAt(site: SourceSite): FlowNode | undefined;
-  /** The value ADR 0021 rule 1.11's list gives a condition (`listedTruth`, `flow-graph/may-run.ts`), or `null`. */
-  listedTruth(condition: Expression): boolean | null;
-  /** Where the element or property target of a store at `site` is prepared, before the stored value runs. */
-  targetAt(site: SourceSite): FlowNode | undefined;
-  /** The first node of the message at `site`: a literal's or a name's, before anything in the message runs. */
-  messageAt(site: SourceSite): FlowNode | undefined;
 }

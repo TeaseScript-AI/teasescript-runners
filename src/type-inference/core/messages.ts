@@ -17,7 +17,7 @@ import { someNode } from "../../project-globals.js";
 import type { SourceSpan } from "../../source.js";
 import type { SourceSite } from "../graph.js";
 import { CONVERSIONS } from "../../conversions.js";
-import { assignedTypeCode, HANDLE_MEMBERS } from "../../handle-members.js";
+import { HANDLE_MEMBERS } from "../../handle-members.js";
 import { localCalendarOffsetMessage } from "../../duration.js";
 import { repeatCountFix, repeatCountMessage } from "../../loop-rules.js";
 import { negativeListIndexMessage } from "../../operand-rules.js";
@@ -522,9 +522,6 @@ function aloneIn(
 export function codeOf(rule: DiagnosticRule): CoreCode {
   switch (rule.rule) {
     case "store":
-      return rule.handleStore === undefined
-        ? "TSV041"
-        : assignedTypeCode(rule.handleStore.kind, rule.handleStore.name);
     case "fallback":
       return "TSV041";
     case "count":

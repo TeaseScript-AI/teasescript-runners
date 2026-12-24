@@ -847,28 +847,6 @@ const ROWS: readonly Row[] = [
     "function put(v) { | let xs = [] | xs.addAll([v, v]) | say xs.length, instant | } | put(null) | put(null)",
     plays(NONE, ["2", "2"]),
   ),
-  // (r4-547: several calls that pass a parameter one known kind settle the element as one call does; not where they
-  // differ, `null` included, nor beside outside data, which decides nothing in the call that brings it, V30 §§11-12)
-  row(
-    "SC1 calls that agree, beside an element store (#3706)",
-    'let marks = [] | function keep(mark) { | marks.add(mark) | marks[0] = mark | } | keep("red") | keep("blue") | say marks.join(), instant',
-    plays(NONE, ["blue, blue"]),
-  ),
-  row(
-    "SC2 a list a helper's result replaces twice (#3706)",
-    'function without(items, gone) { | let kept = [] | for item in items { | if item != gone { kept.add(item) } | } | return kept | } | let bag = ["rope", "key", "hat"] | bag = without(bag, "key") | bag.add("lamp") | bag = without(bag, "hat") | say bag.join(), instant',
-    plays(NONE, ["rope, lamp"]),
-  ),
-  row(
-    "SC3 an empty list at one call, whose result takes another kind (#3706)",
-    'function copy(items) { | let kept = [] | for item in items { kept.add(item) } | return kept | } | let texts = copy(["a"]) | let bag = copy([]) | bag.add(5) | say bag[0], instant',
-    refused(RECEIVER),
-  ),
-  row(
-    "SC4 a stored value in one call's list (#3706)",
-    'function put(items) { | let xs = [] | xs.add(items[0]) | xs[0] = items[0] | } | let key = "kept" | let kept = load(key, default: 0) | put([kept]) | put([1])',
-    refused(RECEIVER),
-  ),
   row(
     "F1 a batch returned from a non-list argument carries the nested item into the list (#6475)",
     "function part(p) { | if p is list { return p } | return [p] | } | let xs = [] | xs.addAll(part({v: [1]})) | say toJson(xs), instant",

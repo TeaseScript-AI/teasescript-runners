@@ -52,6 +52,7 @@ test("a speaker's gender gives the default of every term, and a term set explici
   ] as const) {
     const result = playValid(
       `speaker vera {\n    displayName: "Vera"\n    gender: "${gender}"\n}\nsay "${all}"\nexit`,
+      { warnings: TERMS.flatMap(() => ["TSV042", "TSV043"]) },
     );
     assert.equal(result.failure, null);
     assert.deepEqual(result.said, [TERMS.map((term) => term[column]).join("|")], gender);
@@ -70,7 +71,10 @@ test("a speaker's gender gives the default of every term, and a term set explici
     'say as vera "${speaker.boyGirl}"',
     "exit",
   ].join("\n");
-  const played = playValid(source);
+  const played = playValid(source, {
+    // Each read in a say gives the pair.
+    warnings: Array.from({ length: 7 }, () => ["TSV042", "TSV043"]).flat(),
+  });
   assert.equal(played.status, "halted");
   assert.deepEqual(played.said, ["they her clit", "they him clit", "boy"]);
   // The state holds only what the script set: a default is read from the gender.
@@ -143,55 +147,12 @@ test("a receiver on a speaker's property is read where its path leads after its 
 
 test("a gender other than male or female gives no term defaults", () => {
   const result = playValid(
-    'speaker vera {\n    displayName: "Vera"\n    gender: "nonbinary"\n    hisHer: "their"\n}\nif load("male", default: false) { vera.gender = "male" }\nsay vera.hisHer\nsay vera.heShe\nexit',
-    { warnings: ["TSV043"] },
+    'speaker vera {\n    displayName: "Vera"\n    gender: "nonbinary"\n    hisHer: "their"\n}\nsay vera.hisHer\nsay vera.heShe\nexit',
+    { warnings: ["TSV043", "TSV043"] },
   );
   assert.deepEqual(result.said, ["their"]);
   assert.equal(result.failure?.code, "TSR017");
   assert.equal(result.failure?.message, "Speaker 'vera' has no property 'heShe'.");
-  assert.deepEqual(mismatches('speaker vera {}\nvera.gender = "robot"\nsay vera.heShe\nexit'), [
-    [
-      "TSV043",
-      "Speaker 'vera' has no 'heShe' here: only a gender of \"male\" or \"female\" gives one, and 'vera' has neither at this line. Assign 'vera.heShe' before this line.",
-      "heShe",
-    ],
-  ]);
-  // After a copy of the player profile too, which gives a term only where the profile sets it.
-  assert.deepEqual(
-    compileSource(
-      'player.copyFrom(playerProfile)\nsay player.heShe\nplayer.gender = askChoice "male", "other"\nsay player.heShe\nexit',
-    ).diagnostics.map(({ code, span }) => [code, span.start.line]),
-    [["TSV043", 3]],
-  );
-});
-
-test("a copy of the player profile takes away a term given before it (V30 §37)", () => {
-  const given = 'player.heShe = "xe"\n';
-  const copy = "player.copyFrom(playerProfile)\n";
-  const other = 'player.gender = "robot"\n';
-  const read = "say player.heShe, instant\n";
-  const maybe = `if load("copy", default: false) { ${copy.trim()} }\n`;
-  for (const [source, warned] of [
-    [`${given}${copy}${other}${read}`, true],
-    [`${given}${maybe}${other}${read}`, true],
-    // (on every way to the read the term is given again)
-    [`${copy}${given}${other}${read}`, false],
-    [`${given}if load("copy", default: false) {\n${copy}${given}}\n${other}${read}`, false],
-    // In a function, before a block that was created earlier runs, and in a block that interrupts.
-    [
-      `function give {\n${given}return 1\n}\nfunction reset(n = give()) { ${copy.trim()} }\nreset()\n${other}${read}`,
-      true,
-    ],
-    [`function reset { ${copy.trim()} }\n${given}reset()\n${other}${read}`, true],
-    [`${given}timer async 1 s { ${read.trim()} }\n${copy}${other}wait 2 s\n`, true],
-    [`timer async 1 s { ${copy.trim()} }\n${given}wait 2 s\n${other}${read}`, true],
-    [`${given}timer async 1 s { ${read.trim()} }\n${other}wait 2 s\n`, false],
-  ] as const)
-    assert.deepEqual(
-      mismatches(`${source}exit`).map(([code, , place]) => [code, place]),
-      warned ? [["TSV043", "player.heShe"]] : [],
-      source,
-    );
 });
 
 test("reading a field, term, or name list that no declaration or assignment gives a speaker is a compile error", () => {
@@ -335,8 +296,7 @@ test("a speaker without a displayName of its own reads the name its messages sho
       "say vera.displayName",
       "exit",
     ].join("\n"),
-    // (a parameter's speaker is known only when the script runs)
-    { warnings: ["TSV043"] },
+    { warnings: ["TSV043", "TSV043", "TSV042", "TSV043", "TSV043", "TSV043"] },
   );
   assert.deepEqual(result.said, [
     "Mistress Vera",
@@ -353,8 +313,8 @@ test("a speaker without a displayName of its own reads the name its messages sho
   );
   // A speaker that only some paths give a field is checked when the script reads the name.
   const unnamed = playValid(
-    'speaker vera {\n    color: "red"\n}\nspeaker anna {\n    firstName: "Anna"\n}\nlet current = anna\nsay current.displayName\nif load("vera", default: true) { current = vera }\nsay current.displayName\nexit',
-    { warnings: ["TSV043"] },
+    'speaker vera {\n    color: "red"\n}\nspeaker anna {\n    firstName: "Anna"\n}\nlet current = anna\nsay current.displayName\ncurrent = vera\nsay current.displayName\nexit',
+    { warnings: ["TSV043", "TSV043"] },
   );
   assert.deepEqual(unnamed.said, ["Anna"]);
   assert.equal(unnamed.failure?.message, "Speaker 'vera' has no property 'displayName'.");

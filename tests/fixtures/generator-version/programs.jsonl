@@ -20,7 +20,6 @@
 {"files":[{"path":"main.tease","source":"say 90 deg, instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let c = true\nif c {\n  if true {\n    say \"y\", instant\n  }\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"global gx = 1\nexit"}],"options":{}}
-{"files":[{"path":"main.tease","source":"let t = timer(duration: 60 s, async: true)\nt.remaining += askInteger(\"Extra?\") * 1 s\nsay \"${t.remaining}\", instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"say { a: 1 } != [1, 2], instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let n = 3\nif n == 1 {\n  say \"one\", instant\n} else if n == 2 {\n  say \"two\", instant\n} else if n == 3 {\n  say \"three\", instant\n} else {\n  say \"other\", instant\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"call \"room.tease\"\nwait 250 ms\ncall \"room.tease\"\ncall \"hall.tease\"\ncall \"room.tease\"\nwait 250 ms\ngoto again\nlabel again\nwait 1000 ms\nexit\n"},{"path":"hall.tease","source":"wait 250 ms\nend\n"},{"path":"room.tease","source":"function make {\n    timer(duration: 150 ms, async: true, persist: true) {\n        timer(duration: 800 ms, async: true, persist: true)\n        timer async 800 ms\n        wait 10 ms\n    }\n}\nlet x = timer async 0 ms\nmake()\nend\n"}],"options":{"builtins":["hostThing"]}}

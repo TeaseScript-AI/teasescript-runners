@@ -276,7 +276,7 @@ export class NarrowingRoutes extends RouteEntries {
       const body = this.inBody(node);
       const from = body ? this.chainOf(d!.node) : null;
       const point = body ? this.pointOf(node) : null;
-      const name = body ? rootName(program, key, expression) : null;
+      const name = body ? rootName(expression, program.work) : null;
       if (
         body
           ? from !== null &&

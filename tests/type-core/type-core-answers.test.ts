@@ -165,8 +165,11 @@ test("a read's route is the path its answer took", () => {
   };
   // the exact path's definition answers
   assert.equal(route("let box = {left: 1}\nsay box.left\nexit", "box.left"), "exact");
-  // F19a: a member of a reference the analysis does not name is opaque before the exact path
-  assert.equal(route("let alias = player\nsay alias.mood\nexit", "alias.mood"), "contract");
+  // F19a: a reference's member is opaque before the exact path
+  assert.equal(
+    route('speaker vera { mood: "calm" }\nlet alias = vera\nsay alias.mood\nexit', "alias.mood"),
+    "contract",
+  );
   // F5a: a loop add over an iterable that may hold no element takes the contract
   assert.equal(
     route(
@@ -254,11 +257,11 @@ test("a handle's own length is the runtime's member, its consumer's check kept (
     "contract: unknown; integer-use warning-runtime-check, member-read warning-runtime-check; integer-check, null-check";
   assert.deepEqual(
     [
-      read("let alias = player", "alias.length"),
+      read("speaker vera { length: 2 }\nlet alias = vera", "alias.length"),
       read("let alias = timer async hidden 1 s {}", "alias.length"),
       read('let alias = say "hi"', "alias.length"),
       // the ordinary member: the same
-      read("let alias = player", "alias.custom"),
+      read("speaker vera { custom: 2 }\nlet alias = vera", "alias.custom"),
     ],
     [opaque, opaque, opaque, opaque],
   );
@@ -298,7 +301,7 @@ test("a receiver that may be a reference answers by F19a before its exact value"
       // a function's result that may be the speaker or a list: no integer beside the member
       read(`${vera}${maybeVera}repeat h().length {}\nexit`, "h().length"),
       // the pure reference, and a method of a written union
-      read("let alias = player\nrepeat alias.length {}\nexit", "alias.length"),
+      read(`${vera}let alias = vera\nrepeat alias.length {}\nexit`, "alias.length"),
       read(
         `${vera}let alias: string|speaker = "abc"\nsay alias.uppercase()\nexit`,
         "alias.uppercase()",

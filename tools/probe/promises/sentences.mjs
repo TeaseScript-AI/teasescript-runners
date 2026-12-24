@@ -41,9 +41,8 @@ export function placeIn(words) {
 
 /**
  * What a published diagnostic promises, by its code and its sentence's form; `null` where it promises no check. `into`
- * is the place its sentence names, with `parts` where it says "the parts of" that place and not which, or `list` where
- * it gives the elements of a list stored there, and `allowed` the kinds it says that place takes, each only where it
- * names them; a sentence whose place or kinds these words no longer give is `unread`.
+ * is the place its sentence names and `allowed` the kinds it says that place takes, each only where it names them; a
+ * sentence whose place or kinds these words no longer give is `unread`.
  */
 export function promiseOf(d) {
   if (d.severity !== "warning") return null;
@@ -93,20 +92,12 @@ export function promiseOf(d) {
       m,
     );
   if (found && (d.code === "TSV041" || d.code === "TSV044")) {
-    const [, holder] = /^the parts of (.*)$/s.exec(found[1]) ?? [];
-    const into = placeIn(holder ?? found[1]);
-    if (into !== null && holder !== undefined) into.parts = true;
+    const into = placeIn(found[1]);
     // (`'xs' holds whole numbers (integer[])`: the collection stands for its elements)
     if (into !== null && /(?:\[\]| set| dict)\)/.test(found[2])) into.path += "[]";
-    // (`'xs' holds a list of whole numbers`, with no type in parentheses: a store of a list written with its elements)
-    const [, elements] = /^a list of ([^()]*)$/.exec(found[2]) ?? [];
-    if (into !== null && elements !== undefined) into.list = true;
-    const allowed = kindsIn(elements ?? found[2].replace(/ (?:since|because)\b.*$/s, ""));
+    const allowed = kindsIn(found[2].replace(/ (?:since|because)\b.*$/s, ""));
     return naming({ form: "store", into, allowed });
   }
-  // (a camera view's placement, whose sentence names the texts it takes and not the place)
-  if (m.startsWith("Camera placement must be "))
-    return { form: "store", allowed: new Set(["string"]) };
   if (m.startsWith("A list index must be ")) return { form: "index" };
   found =
     /^'([^']+)' was declared with 'const' on line (\d+)(?: of (.+?))?, so only .* If '(.+)' (?:is|belongs to) other data here,/s.exec(

@@ -35,7 +35,6 @@ import {
 import { programSyntax } from "./program-syntax.js";
 import type { AnalysisInput } from "./region/input.js";
 import { Retained } from "./retained/retained.js";
-import { SpeakerSets } from "./speaker-fields/speaker-set.js";
 
 export { propertyName, propertyStep } from "./projection-steps.js";
 
@@ -372,11 +371,8 @@ export class CoreProgram implements AnalysisInput {
   readonly hasOf = new Map<PlaceId, HasConstraint[]>();
   readonly opOf = new Map<PlaceId, ValueConstraint>();
   readonly speakerPlaces = new Set<PlaceId>();
-  /**
-   * The fields each access whose speakers the analysis names reaches (`ReachedFields`), by the access's site; none where
-   * no block declares the field, or one does and the analysis does not follow its value.
-   */
-  readonly reachedFields = new Map<string, readonly PlaceId[]>();
+  /** The place of the built-in field a store through a speaker's name writes, by the store's site (V30 §37). */
+  readonly fieldStores = new Map<string, PlaceId>();
   /** Each `add`'s and `addAll`'s store into its receiver's element, the collector's call target, in the collector's order. */
   readonly addStores: Extract<Constraint, { readonly kind: "store" }>[] = [];
   readonly cellOwner = new Map<PlaceId, CellOwner>();
@@ -398,16 +394,9 @@ export class CoreProgram implements AnalysisInput {
   readonly #accessPlaces = new Map<PropertyAccessExpression, PlaceId>();
   readonly #sources: readonly string[];
 
-  /**
-   * The input's graphs, built uncharged; `index` charges them and indexes the rest, so a stop there keeps them. `from`:
-   * the program whose graphs, ledger and scope it takes, with another constraint graph (`resolved`).
-   */
-  public constructor(
-    readonly asked: CoreAnalysisRequest,
-    readonly from?: { readonly program: CoreProgram; readonly graph: ConstraintGraph },
-  ) {
-    const base = from?.program;
-    this.identity = base?.identity ?? identityView(asked);
+  /** The input's graphs, built uncharged; `index` charges them and indexes the rest, so a stop there keeps them. */
+  public constructor(asked: CoreAnalysisRequest) {
+    this.identity = identityView(asked);
     // (the allowance and the nesting are the source's, as its author wrote it)
     const syntax = measureSyntax(this.identity.source.files.map((file) => file.program));
     this.syntaxNodes = syntax.nodes;
@@ -417,18 +406,12 @@ export class CoreProgram implements AnalysisInput {
     const callMode = asked.callMode ?? { kind: "environments" };
     this.environments = callMode.kind === "environments";
     this.regional = callMode.kind === "regional";
-    this.work =
-      base?.work ??
-      ledgerFor(
-        this.syntaxNodes,
-        asked.options.typeAnalysisWorkLimit,
-        callMode.kind === "regional" ? callMode.debit : null,
-      );
-    this.scope = base?.scope ?? {
-      work: this.work,
-      ingress: new IngressGraph(),
-      speakers: new SpeakerSets(),
-    };
+    this.work = ledgerFor(
+      this.syntaxNodes,
+      asked.options.typeAnalysisWorkLimit,
+      callMode.kind === "regional" ? callMode.debit : null,
+    );
+    this.scope = { work: this.work, ingress: new IngressGraph() };
     const request = this.identity.request;
     this.#sources = request.files.map((file) => file.source);
     this.files = request.files;
@@ -453,26 +436,13 @@ export class CoreProgram implements AnalysisInput {
       },
       wasMet: () => nullPartMet,
     };
-    this.#graph = from?.graph ?? collectGraph(request);
-    this.flow =
-      base?.flow ??
-      buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
-        this.identity.sourceOf(node),
-      );
-    this.dom = base?.dom ?? dominators(this.flow);
+    this.#graph = collectGraph(request);
+    this.flow = buildFlowGraph(request.files, this.#graph.switchReads, (node) =>
+      this.identity.sourceOf(node),
+    );
+    this.dom = dominators(this.flow);
     this.places = this.#graph.places;
     this.constraints = this.#graph.constraints.map(projectView);
-  }
-
-  /** This program with the constraint graph `resolve` makes of its own, not yet indexed. */
-  public resolved(resolve: (graph: ConstraintGraph) => ConstraintGraph): CoreProgram {
-    const graph = resolve(this.#graph);
-    return graph === this.#graph ? this : new CoreProgram(this.asked, { program: this, graph });
-  }
-
-  /** Whether the source reads a speaker as a value (`ConstraintGraph.speakerValues`). */
-  public get speakerValues(): boolean {
-    return this.#graph.speakerValues;
   }
 
   /**
@@ -481,19 +451,14 @@ export class CoreProgram implements AnalysisInput {
    */
   public index(reserve?: ReserveRequest): void {
     if (this.#indexed) return;
-    if (this.from === undefined || !this.from.program.#indexed) {
-      this.work.charge("syntaxNodes", this.syntaxNodes);
-      if (this.identity.steps > 0) this.work.charge("identitySteps", this.identity.steps);
-      // the graph and its dominators are setup work too: their nodes, their edges, and a step per node and edge of the
-      // dominator search
-      const edges = this.flow.nodes.reduce(
-        (sum, node) => sum + this.flow.successors(node).length,
-        0,
-      );
-      this.work.charge("graphNodes", this.flow.nodes.length);
-      this.work.charge("graphEdges", edges);
-      this.work.charge("domSteps", this.flow.nodes.length + edges);
-    }
+    this.work.charge("syntaxNodes", this.syntaxNodes);
+    if (this.identity.steps > 0) this.work.charge("identitySteps", this.identity.steps);
+    // the graph and its dominators are setup work too: their nodes, their edges, and a step per node and edge of the
+    // dominator search
+    const edges = this.flow.nodes.reduce((sum, node) => sum + this.flow.successors(node).length, 0);
+    this.work.charge("graphNodes", this.flow.nodes.length);
+    this.work.charge("graphEdges", edges);
+    this.work.charge("domSteps", this.flow.nodes.length + edges);
     const regions = new Map<string, FunctionRegion>();
     for (const region of this.flow.regions)
       if (region.kind === "function")
@@ -517,13 +482,7 @@ export class CoreProgram implements AnalysisInput {
       switch (constraint.kind) {
         case "read":
           this.occurrenceOf.set(constraint.occurrence, constraint.binding);
-          this.occNode.set(
-            constraint.occurrence,
-            constraint.point === null
-              ? null
-              : ((constraint.message && this.flow.messageAt(constraint.message)) ??
-                  this.readAt(constraint.point.site)),
-          );
+          this.occNode.set(constraint.occurrence, this.readAt(constraint.point.site));
           break;
         case "project": {
           // EVIDENCE: invariant: `constraints` maps the collected constraints one to one, so this one is a projection.
@@ -561,23 +520,7 @@ export class CoreProgram implements AnalysisInput {
           break;
         }
         case "speakerRead":
-          if (constraint.reached !== undefined)
-            this.reachedFields.set(siteKey(constraint.site), constraint.reached.fields);
-          else if (constraint.declared === true)
-            this.reachedFields.set(siteKey(constraint.site), []);
-          if (constraint.reached?.binding == null) this.speakerPlaces.add(constraint.occurrence);
-          else {
-            this.occurrenceOf.set(constraint.occurrence, constraint.reached.binding);
-            // (a compound store reads its target where that is prepared, before the value beside it runs)
-            this.occNode.set(
-              constraint.occurrence,
-              this.readAt(constraint.site) ?? this.flow.targetAt(constraint.site) ?? null,
-            );
-          }
-          break;
-        case "speakerStore":
-          if (constraint.reached !== undefined && constraint.target !== undefined)
-            this.reachedFields.set(siteKey(constraint.target), constraint.reached.fields);
+          this.speakerPlaces.add(constraint.occurrence);
           break;
         case "assign":
         case "mutate": {
@@ -588,7 +531,9 @@ export class CoreProgram implements AnalysisInput {
         }
         case "store": {
           const into = this.places[constraint.into]?.kind;
-          if (into?.kind === "target" && into.node === "callExpression")
+          if (into?.kind === "speakerProperty")
+            this.fieldStores.set(siteKey(constraint.site), constraint.into);
+          else if (into?.kind === "target" && into.node === "callExpression")
             this.addStores.push(constraint);
           if (constraint.how === "parameter default")
             this.parameterDefaults.set(constraint.into, constraint.value);
@@ -781,13 +726,6 @@ export class CoreProgram implements AnalysisInput {
       case "read":
         this.#consumed(constraint.binding, { kind: "read", occurrence: constraint.occurrence });
         break;
-      case "speakerRead":
-        if (constraint.reached?.binding != null)
-          this.#consumed(constraint.reached.binding, {
-            kind: "read",
-            occurrence: constraint.occurrence,
-          });
-        break;
       case "store":
         this.#consumed(constraint.value, { kind: "store", into: constraint.into });
         break;
@@ -847,15 +785,8 @@ export class CoreProgram implements AnalysisInput {
         break;
       }
       case "save":
-        this.#consumed(constraint.value, other);
-        break;
       case "speakerStore":
-        // (the stores into the fields it reaches stand for it, but where these hold what the setter lets through)
-        if (constraint.reached === undefined || constraint.reached.fields.length === 0)
-          this.#consumed(constraint.value, other);
-        else if (constraint.checked === true)
-          for (const into of constraint.reached.fields)
-            this.#consumed(constraint.value, { kind: "store", into });
+        this.#consumed(constraint.value, other);
         break;
       default:
         break;

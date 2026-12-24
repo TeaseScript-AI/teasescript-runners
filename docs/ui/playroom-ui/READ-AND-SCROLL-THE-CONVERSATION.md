@@ -45,9 +45,7 @@ one wheel notch does move the same wherever the pointer is
 
 Smart follow is active while the user is following the newest content. New transcript entries and composer growth keep
 the newest content readable in that state. When the user intentionally scrolls upward, smart follow suspends and new
-content/composer growth must not drag the reading position back to the bottom. Within 24 px of the end the user is still
-at the end: only a scroll back beyond that suspends it, and one within it stays where it is until it has ended and
-something new comes in (owner, 2026-12-24, #8120).
+content/composer growth must not drag the reading position back to the bottom.
 
 While the user follows, the transcript keeps its end after every update, whatever its height or number of entries, also
 for what development time jumps add; only the user's own scroll suspends smart follow, and a user who wants to read back

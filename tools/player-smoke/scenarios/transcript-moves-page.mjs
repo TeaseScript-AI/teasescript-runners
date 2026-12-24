@@ -1098,18 +1098,12 @@ window.fixture = {
     }
     return Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
   },
-  // A reader who scrolls 40 px up from the end in slow steps, so out of the latest region, though a message comes in
-  // under way (#8120); a row below then grows by 40 px: the row read stays where it was (#6591).
+  // A reader 16 px up from the end, whose last row then grows by 40 px: the row read stays where it was (#6591).
   async awayNearEndGrows() {
     const view = document.querySelector(".transcript-scroll");
     const read = () => ({ row: Math.round(view.querySelector('[data-message-id="row-35"]').getBoundingClientRect().top - view.getBoundingClientRect().top), distance: Math.round(view.scrollHeight - view.clientHeight - view.scrollTop), visibility: document.visibilityState });
     await frames(3);
-    for (let step = 0; step < 5; step += 1) {
-      view.scrollTop -= 8;
-      await frames(2);
-      if (step === 1) await append("A message under way.");
-      await frames(2);
-    }
+    view.scrollTop -= 16;
     await frames(30);
     const away = read();
     const grow = document.createElement("style");

@@ -1,6 +1,5 @@
 import type { TypeAnnotation } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
-import { SPEAKER_TEXT_PROPERTIES } from "../../../speaker-terms.js";
 import { VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, PlaceKind, TypeTerm } from "../../graph.js";
 import type { ItemTag } from "../items.js";
@@ -190,14 +189,6 @@ export function writtenOf(kind: PlaceKind): TypeTerm | null {
     kind.kind === "speakerProperty"
     ? kind.written
     : null;
-}
-
-/** Whether a place holds a speaker's name or title, whose setter takes only what `${...}` shows (V30 §16). */
-export function isSpeakerText(kind: PlaceKind): boolean {
-  return (
-    (kind.kind === "speakerProperty" || kind.kind === "speakerProperties") &&
-    SPEAKER_TEXT_PROPERTIES.has(kind.name)
-  );
 }
 
 /**

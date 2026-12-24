@@ -1,17 +1,11 @@
 import { isMessagePresentationOption } from "./message-presentation.js";
-import type {
-  AssignmentStatement,
-  Expression,
-  ObjectLiteral,
-  Program,
-  PropertyAccessExpression,
-  Statement,
-} from "./ast.js";
+import type { AssignmentStatement, Expression, ObjectLiteral, Program, Statement } from "./ast.js";
 import { markupColorProblem, messageColorProblem, normalizeColor } from "./color.js";
 import { knownVisibleText, staticVisibleText, type KnownValue } from "./static-evaluation.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import { rejectedColorTag } from "./message-markup.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
+import { speakerStoreTarget } from "./project-globals.js";
 import { messageText } from "./runtime/values/text-length.js";
 import { quotedText } from "./runtime/values/value-text.js";
 import { shownChoice } from "./runtime/values/value-types.js";
@@ -28,8 +22,6 @@ const SPEAKER_PRESENTATION_PROPERTIES: ReadonlySet<string> = new Set([
 type Shown = (expression: Expression) => string | undefined;
 /** The value a check knows of an expression, else `undefined`. */
 type Known = (expression: Expression) => KnownValue | undefined;
-/** Whether a store into the property may only reach speakers the type check names. */
-type Reaches = (target: PropertyAccessExpression) => boolean;
 
 function presentationPropertyDiagnostics(
   name: string,
@@ -95,14 +87,14 @@ export function messageColorDiagnostics(
 
 /**
  * The problems above at every authored place of `program` whose value `known` gives, such as a colour held in a variable
- * or joined from texts (V30 §37): a speaker's presentation properties, a colour stored into one where `reaches` says
- * that the target is a property of speakers the type check names (`storedColors`), the options of a message's or a
- * question's mode, and the text of a `say`, in source order.
+ * or joined from texts (V30 §37): a speaker's presentation properties, a colour stored into one through the name of a
+ * speaker of `speakers` (`storedColors`), the options of a message's or a question's mode, and the text of a `say`, in
+ * source order.
  */
 export function knownPresentationDiagnostics(
   program: Program,
   known: Known,
-  reaches: Reaches,
+  speakers: ReadonlySet<string>,
 ): readonly Diagnostic[] {
   // (a message's text: the visible text of a known scalar, where a known `null` shows no markup)
   const shown = (expression: Expression) => {
@@ -135,7 +127,7 @@ export function knownPresentationDiagnostics(
         options(command.presentation);
         break;
       case "assignmentStatement":
-        found.push(...storedColors(command, reaches, known));
+        found.push(...storedColors(command, speakers, known));
         break;
     }
   }
@@ -143,18 +135,18 @@ export function knownPresentationDiagnostics(
 }
 
 /**
- * A colour stored into a speaker, judged as its declaration's is ("Authored colours", V30 §37): its `color`,
+ * A colour stored through a speaker's name, judged as its declaration's is ("Authored colours", V30 §37): its `color`,
  * and the `color` and `background` of an option object written into its `bubble` or `prose`. Their other options are
  * checked at each message that uses them (V30 §37), not here.
  */
 function storedColors(
   store: AssignmentStatement,
-  reaches: Reaches,
+  speakers: ReadonlySet<string>,
   known: Known,
 ): readonly Diagnostic[] {
-  const { target, value } = store;
-  if (store.operator !== "=" || target.kind !== "propertyAccessExpression" || !reaches(target))
-    return [];
+  const { value } = store;
+  const target = speakerStoreTarget(store, speakers);
+  if (store.operator !== "=" || target === null) return [];
   const field = target.property.name;
   if (field === "color") return presentationPropertyDiagnostics(field, value, known);
   let options = value;

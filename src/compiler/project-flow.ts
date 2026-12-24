@@ -246,7 +246,6 @@ export function fileCalls(
       calls.set(index, {
         form,
         files,
-        written: target.paths !== null,
         starts:
           form === "computed"
             ? () => null

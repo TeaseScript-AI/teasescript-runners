@@ -555,7 +555,7 @@ export function jobOf(id, env, cwd = root) {
   );
   if (patched.length > 0 || Object.keys(job.merged_with ?? {}).length > 0 || job.worktree_onto)
     throw new Error(
-      `queue job ${id} pictured a patch, a merge or a worktree's changes (--worktree-onto), not one commit: only run's jobs (or one commit's) compare`,
+      `queue job ${id} pictured a patch or a merge of its own, not one commit: only run's jobs (or one commit's) compare`,
     );
   return {
     id,

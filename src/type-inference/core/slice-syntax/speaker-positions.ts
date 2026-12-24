@@ -24,7 +24,7 @@ import {
 /** What a speaker arm reads beside a node: the slice's index, and which property stores it takes. */
 export interface SpeakerContext {
   readonly index: SliceIndex;
-  /** Whether a property store writes fields of speakers the analysis names (`CoreProgram.reachedFields`). */
+  /** Whether a property store is a `field` store with its place (`speakerStore`, `Program.fieldStores`). */
   readonly fieldStore: (store: AssignmentStatement) => boolean;
 }
 

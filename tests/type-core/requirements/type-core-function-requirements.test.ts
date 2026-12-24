@@ -8,7 +8,6 @@ import baseTest from "node:test";
 
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileSource } from "../../../src/compiler.js";
-import { analyseCore } from "../../../src/type-inference/core/answers.js";
 import { functionRequirements } from "../../../src/type-inference/core/function-requirements/derive.js";
 import {
   type FormalRequirements,
@@ -309,8 +308,8 @@ function requirementsOf(source: string): {
 } {
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null, source);
-  // (as the analysis binds the speakers' fields a store reaches)
-  const program = analyseCore(request).program();
+  const program = new CoreProgram(request);
+  program.index();
   return { formals: functionRequirements(program), label: (id) => program.place(id).label };
 }
 

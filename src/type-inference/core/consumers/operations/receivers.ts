@@ -143,9 +143,9 @@ function argumentsProblem(tag: ItemTag, name: string, call: CallArguments): stri
 
 /**
  * A member access's receiver kinds at the whole access's span; `extra` are its further offending items (an object
- * without the property, an object's own selection), the property's own answer there: with one, an unknown receiver owes
- * no second warning, and its own absence is its own access's (#1469). `lacksField`: the receiver's speakers without the
- * field, where the analysis names them all.
+ * without the property, an object's own selection). An `extra` one is the property's own answer at the access and
+ * explains its unknown kind, which an unknown receiver is too: that receiver owes no second warning there, and its own
+ * absence is its own access's (#1469).
  */
 export function memberChecks(
   walk: Consumers,
@@ -162,7 +162,6 @@ export function memberChecks(
   elements?: readonly ItemTag[],
   argumentsOf: (tag: ItemTag) => string | undefined = () => undefined,
   handlesAlone = false,
-  lacksField: readonly string[] | null = null,
 ): void {
   // (the rule names the receiver's text, a label's where it is one: made where the error or a warning first names it)
   let named:
@@ -182,7 +181,6 @@ export function memberChecks(
         member,
         use,
         ...(elements === undefined ? {} : { elements }),
-        ...(lacksField === null || lacksField.length === 0 ? {} : { lacking: lacksField }),
         ...(shape !== undefined
           ? { arguments: shape }
           : use === "call" && sole !== undefined && isHandleKind(sole)
@@ -199,11 +197,9 @@ export function memberChecks(
   const nulls = kinds.filter((item) => item.tag === "null");
   const others = kinds.filter((item) => item.tag !== "null");
   // (a call on a handle is judged by its kind's methods; a handle's properties, but its own `ownMember` below, and a
-  // speaker's members are the runtime's, but for speakers the analysis names)
+  // speaker's members are the runtime's)
   const unmodelled = (tag: ItemTag): boolean =>
-    REFERENCE.has(tag) &&
-    !(use === "call" && isHandleKind(tag)) &&
-    !(tag === "speaker" && lacksField !== null);
+    REFERENCE.has(tag) && !(use === "call" && isHandleKind(tag));
   // (a handle's own member, `HANDLE_MEMBERS`: a read of its property of one type that is never `null`, a store into a
   // message's `text`, and a store that reaches handles alone, whose value is judged by the property's type, r4-549)
   const name = member.slice(1);

@@ -591,7 +591,20 @@ if names != null {
     say "${names.contains(drop())}", instant
 }
 exit
+=== 8094 untold 1
+@@ expect untold 4 (#8094, #7958)
+let scores: integer[] = [1]
+function f(p) {
+  timer async hidden 5 ms {
+    scores[0] = p
+  }
+}
+f("x")
+wait 1 s
+say "scores ${scores}", instant
+exit
 === 8094 untold 2
+@@ expect untold 4 (#8094, #7958)
 global total = 0
 function f(p) {
   timer async hidden 5 ms {
@@ -604,6 +617,7 @@ wait 1 s
 say "n ${total}", instant
 exit
 === 8094 untold 3
+@@ expect untold 6 (#8094, #7958)
 let box = {n: 1}
 function f(p) {
   let c = p + p

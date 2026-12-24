@@ -535,7 +535,7 @@ exit`,
 label rest
 say "Rest"
 exit`,
-    hears: "Write 'goto rest' to continue at the label",
+    hears: "Write 'goto rest' to continue at a label",
     line: 1,
     errors: 1,
     from: "call rest",
