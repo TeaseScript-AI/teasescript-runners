@@ -1,5 +1,6 @@
 import {
   decodeGrant,
+  decodeMagnified,
   decodeReply,
   decodeWelcome,
   type Entry,
@@ -68,6 +69,11 @@ export interface ParentPort {
   /** Sets what the parent's acceptance of `ready` does (`PARENT_BEGIN`); one that came before is given now. */
   onBegin(handler: () => void): void;
   /**
+   * Sets what the parent's word on a pinch of its page does (`PARENT_MAGNIFIED`); one that came before is given now, and
+   * until the first the page counts as not magnified.
+   */
+  onMagnified(handler: (magnified: boolean) => void): void;
+  /**
    * Sets what a grant of input does (`PARENT_GRANT`), with its `after` and `focus`. A grant that came before is given
    * now; one that comes after the port closed is not given.
    */
@@ -132,6 +138,9 @@ function portOf(
   // What the parent's begin does, and whether it came before that was set.
   let begin: (() => void) | null = null;
   let begunBefore = false;
+  // The parent's last word on a pinch of its page, and what one does.
+  let magnified: boolean | null = null;
+  let showMagnified: ((magnified: boolean) => void) | null = null;
   // What a grant does, and a grant that came before that was set.
   let grant: ((after: number, focus: boolean) => void) | null = null;
   let grantBefore: {
@@ -151,6 +160,11 @@ function portOf(
     if (isParentBegin(event.data)) {
       if (begin === null) begunBefore = true;
       return begin?.();
+    }
+    const told = decodeMagnified(event.data);
+    if (told !== null) {
+      magnified = told;
+      return showMagnified?.(told);
     }
     const granting = decodeGrant(event.data);
     if (granting !== null) {
@@ -278,6 +292,10 @@ function portOf(
       if (!begunBefore) return;
       begunBefore = false;
       handler();
+    },
+    onMagnified(handler) {
+      showMagnified = handler;
+      if (magnified !== null) handler(magnified);
     },
     onGrant(handler) {
       grant = handler;

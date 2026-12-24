@@ -7,38 +7,29 @@ import {
 } from "../../../argument-kind-rules.js";
 import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
 import { normalizeOpaqueColor } from "../../../color.js";
-import {
-  type Conversion,
-  CONVERSIONS,
-  conversionTo,
-  numberFromText,
-} from "../../../conversions.js";
 import { isTimeoutLength, timeoutLengthMessage } from "../../../delay-rules.js";
 import {
   isBlankTextAnswer,
   numberAnswerText,
   temporalAnswer,
-  temporalAnswerText,
 } from "../../../interaction-answers.js";
 import {
   interactionStringFits,
   MAX_INTERACTION_OPTION_ENTRIES,
   MAX_INTERACTION_STRING_UTF8_BYTES,
 } from "../../../interaction-limits.js";
-import { nearestName } from "../../../nearest-name.js";
 import type {
   FormField,
   FormFieldKind,
   FormScalarField,
   FormUi,
   InteractionAccessibleName,
-  InteractionChoiceOption,
   PlanSourceLocation,
   PreparedFormShape,
   TypePlan,
 } from "../../../plan/model.js";
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
-import { formatIsoTimestamp, type TemporalContext } from "../../../temporal.js";
+import { type TemporalContext } from "../../../temporal.js";
 import { expandChoiceOptions } from "../choice-options.js";
 import { internalFault, RuntimeFault } from "../../errors.js";
 import { getSerializableProperty, serializableEquals } from "../../values/serializable-values.js";
@@ -47,7 +38,6 @@ import type {
   SerializableRuntimeValue,
 } from "../../../values/value-shapes.js";
 import {
-  isAbsoluteDateTime,
   isAnyDuration,
   isDate,
   isDateTime,
@@ -58,19 +48,14 @@ import {
 } from "../../../values/value-predicates.js";
 import { fieldText } from "../../values/value-text.js";
 import { exactDurationMilliseconds } from "../../values/temporal-operations.js";
-import {
-  describeShownValue,
-  describeType,
-  matchesValueType,
-  shownChoice,
-} from "../../values/value-types.js";
+import { describeShownValue, describeType, matchesValueType } from "../../values/value-types.js";
 import { escapedMarkupLength, escapeMarkup } from "../../../message-markup.js";
 import { checkTextLength, MAX_TEXT_LENGTH, messageText } from "../../values/text-length.js";
 import {
-  FORM_FIELD_KINDS,
   FORM_FIELD_PROPERTIES,
   FORM_FIELD_PROPERTIES_TEXT,
   isFormFieldKind,
+  unknownFormTypeMessage,
 } from "../../../form-fields.js";
 import type { RuntimeFormStateSnapshot, RuntimeFormValue } from "../model.js";
 import { describeValue, valueKindOf } from "../../../values/value-kinds.js";
@@ -80,21 +65,9 @@ import { cycleValueKind, withinBounds, boundsText } from "./shared-helpers.js";
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
 const DEFAULT_SUBMIT_TEXT = "OK";
-const BACKGROUND_RULE = 'must be an opaque CSS colour, such as "#336699"';
-const LISTED_OPTIONS = 10;
 
 function fault(message: string, span: SourceSpan): RuntimeFault {
   return new RuntimeFault("TSR052", message, copySpan(span));
-}
-
-/** How a message names a field, whose id may be a dict key of any length. */
-function fieldName(id: string): string {
-  return `askForm field '${messageText(id)}'`;
-}
-
-/** A typed field of `kind`, as a message names it: `an integer field`. */
-function typedField(kind: FormFieldKind): string {
-  return `${kind === "integer" ? "an" : "a"} ${kind} field`;
 }
 
 /** `value` as the text `rule` takes (V30 §20), shown as a field shows it; a value of another kind fails (#5749). */
@@ -262,7 +235,7 @@ export function materializeForm(
   if (mismatch !== null)
     throw new RuntimeFault(
       "TSR058",
-      `${fieldName(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
+      `askForm field '${messageText(mismatch.field.id)}' was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
       copySpan(span),
     );
   const timeout = formTimeout(timeoutValue, onTimeout, span);
@@ -271,7 +244,7 @@ export function materializeForm(
     const unset = fields.find((_field, index) => values[index] === null);
     if (unset !== undefined)
       throw fault(
-        `${fieldName(unset.id)}: onTimeout: "submit" needs a value in every field, but it has none.`,
+        `askForm field '${unset.id}': onTimeout: "submit" needs a value in every field, but it has none.`,
         span,
       );
   }
@@ -355,7 +328,7 @@ function formTimeout(
   if (value === undefined && onTimeout === undefined) return null;
   if (onTimeout !== "submit" && onTimeout !== "cancel")
     throw fault(
-      `askForm onTimeout: takes "submit" or "cancel", ${onTimeout === undefined ? "and timeout: needs it" : `but this is ${describeShownValue(onTimeout)}`}.`,
+      `askForm onTimeout: takes "submit" or "cancel"${value === undefined ? "" : ", and timeout: needs it"}.`,
       span,
     );
   if (value === undefined)
@@ -379,7 +352,7 @@ function fieldWithContext<T>(id: string, build: () => T): T {
   try {
     return build();
   } catch (error) {
-    const prefix = `${fieldName(id)}: `;
+    const prefix = `askForm field '${id}': `;
     if (!(error instanceof RuntimeFault) || error.message.startsWith(prefix)) throw error;
     throw new RuntimeFault(error.code, `${prefix}${error.message}`, error.span);
   }
@@ -396,13 +369,13 @@ function materializeField(
   readonly value: RuntimeFormValue;
   readonly description: string | null;
 } {
-  const problem = (message: string) => fault(`${fieldName(id)}: ${message}`, span);
+  const problem = (message: string) => fault(`askForm field '${id}': ${message}`, span);
   const descriptor: SerializableRuntimeObject | null = isObject(raw) ? raw : null;
   const unknown = descriptor?.properties.find(
     (property) => !FORM_FIELD_PROPERTIES.includes(property.name),
   );
   if (unknown !== undefined)
-    throw problem(`unknown property '${messageText(unknown.name)}'. ${FORM_FIELD_PROPERTIES_TEXT}`);
+    throw problem(`unknown property '${unknown.name}'. ${FORM_FIELD_PROPERTIES_TEXT}`);
   const read = (name: string): SerializableRuntimeValue | undefined =>
     descriptor === null ? undefined : getSerializableProperty(descriptor, name);
   const start = descriptor !== null ? read("value") : isList(raw) ? undefined : raw;
@@ -415,7 +388,7 @@ function materializeField(
       throw problem(
         typeof typeValue === "string"
           ? unknownFormTypeMessage(typeValue)
-          : `type: must be text such as "integer", not ${describeShownValue(typeValue)}.`,
+          : `type: must be text such as "integer", not ${describeValue(typeValue)}.`,
       );
     kind = typeValue;
   } else if (options !== undefined) kind = typeof start === "boolean" ? "boolean" : "cycle";
@@ -438,10 +411,7 @@ function materializeField(
   let background: string | undefined;
   if (backgroundValue !== undefined) {
     const normalized = normalizeOpaqueColor(backgroundValue);
-    if (normalized === null)
-      throw problem(
-        `background: ${BACKGROUND_RULE}, but this is ${describeShownValue(backgroundValue)}.`,
-      );
+    if (normalized === null) throw problem("background: must be an opaque CSS colour.");
     background = normalized;
   }
   const base = { id, text, ...(background === undefined ? {} : { background }) };
@@ -462,12 +432,10 @@ function materializeField(
           ? expandChoiceOptions([options], [null], context, span)
           : null;
     if (options !== undefined && buttons === null)
-      throw problem(
-        `options: must be a list with at least one option, not ${isList(options) ? "an empty list" : describeShownValue(options)}.`,
-      );
+      throw problem("options: must be a list with at least one option.");
     if (kind === "boolean") {
       if (start !== undefined && typeof start !== "boolean")
-        throw problem(`a toggle starts true or false, not ${describeShownValue(start)}.`);
+        throw problem(`a toggle starts true or false, not ${describeValue(start)}.`);
       if (
         buttons !== null &&
         !(
@@ -483,38 +451,30 @@ function materializeField(
     const valueKind = cycleValueKind(buttons[0]!.value);
     if (buttons.some((option) => option.value === null))
       throw problem("each cycle option needs a value other than null.");
-    const other = buttons.find((option) => cycleValueKind(option.value) !== valueKind);
-    if (other !== undefined)
-      throw problem(
-        `the options of a cycle must all have the same type, but these hold ${describeValue(buttons[0]!.value)} and ${describeValue(other.value)}.`,
-      );
+    if (buttons.some((option) => cycleValueKind(option.value) !== valueKind))
+      throw problem("the options of a cycle must all have the same type.");
     const index =
       start === undefined
         ? 0
         : buttons.findIndex((option) => serializableEquals(option.value, start));
-    if (index === -1) throw problem(notAnOptionMessage(start!, buttons));
+    if (index === -1) throw problem(`its value is not one of its options.`);
     return { field: { ...base, kind, options: buttons }, value: index, description };
   }
 
-  if (options !== undefined)
-    throw problem(`options: is for a toggle or a cycle, not ${typedField(kind)}.`);
+  if (options !== undefined) throw problem(`options: is for a toggle or a cycle, not a ${kind}.`);
   const optionalValue = read("optional");
   if (optionalValue !== undefined && typeof optionalValue !== "boolean")
-    throw problem(`optional: takes true or false, not ${describeShownValue(optionalValue)}.`);
+    throw problem("optional: takes true or false.");
   const hintValue = read("hint");
   const bound = (name: "min" | "max"): number | null => {
     const value = read(name);
     if (value === undefined) return null;
     if (kind !== "integer" && kind !== "number")
-      throw problem(`${name}: is for integer and number fields, not ${typedField(kind)}.`);
+      throw problem(`${name}: is for integer and number fields, not a ${kind}.`);
     if (typeof value !== "number" || !Number.isFinite(value))
-      throw problem(`${name}: must be a number, not ${describeShownValue(value)}.`);
-    if (kind === "integer" && !Number.isSafeInteger(value)) {
-      const fix = wholeNumberFix(value);
-      throw problem(
-        `${name}: must be ${wholeNumberRule(value)} for an integer field, not ${describeShownValue(value)}.${fix === null ? "" : ` ${fix}.`}`,
-      );
-    }
+      throw problem(`${name}: must be a number, not ${describeValue(value)}.`);
+    if (kind === "integer" && !Number.isSafeInteger(value))
+      throw problem(`${name}: must be a whole number for an integer field.`);
     return Object.is(value, -0) ? 0 : value;
   };
   const min = bound("min");
@@ -534,85 +494,11 @@ function materializeField(
     throw problem(
       kind === "text" && typeof start === "string"
         ? `its text is longer than an answer may be (${MAX_INTERACTION_STRING_UTF8_BYTES} UTF-8 bytes).`
-        : wrongStartMessage(kind, start!),
+        : `a ${kind} field cannot start as ${describeValue(start!)}.`,
     );
   if (typeof value === "number" && !withinBounds(field, value))
     throw problem(`its value ${numberAnswerText(value)} is outside ${boundsText(field)}.`);
   return { field, value, description };
-}
-
-/** The message for a `type:` that is no field kind, which names the one kind it was likely meant as, else them all. */
-function unknownFormTypeMessage(type: string): string {
-  const meant = meantFieldKind(type);
-  const kinds = meant === undefined ? FORM_FIELD_KINDS : [meant];
-  return `unknown type '${messageText(type)}' (use ${kinds.map((kind) => `'${kind}'`).join(", ")}).`;
-}
-
-/** The kind that `type` shortens, as `int`, or misspells, or `text` for `string`, the type of a text field's answer. */
-function meantFieldKind(type: string): string | undefined {
-  const word = type.trim().toLowerCase();
-  if (isFormFieldKind(word)) return word;
-  if (word === "string") return "text";
-  const shortened = word.length < 3 ? [] : FORM_FIELD_KINDS.filter((kind) => kind.startsWith(word));
-  if (shortened.length === 1) return shortened[0];
-  return nearestName(word, FORM_FIELD_KINDS, word.length < 6 ? 1 : 2) ?? undefined;
-}
-
-/** A cycle's value in a message: a date or time as its ISO text, where `shownChoice` names only its type. */
-function shownOption(value: SerializableRuntimeValue): string {
-  if (isDate(value) || isTime(value) || isDateTime(value)) return temporalAnswerText(value);
-  return isAbsoluteDateTime(value)
-    ? formatIsoTimestamp(value.epochMilliseconds)
-    : shownChoice(value);
-}
-
-function notAnOptionMessage(
-  start: SerializableRuntimeValue,
-  options: readonly InteractionChoiceOption[],
-): string {
-  const listed = options.slice(0, LISTED_OPTIONS).map((option) => shownOption(option.value));
-  const more = options.length - listed.length;
-  const textFix = options.some((option) => option.text === start)
-    ? " 'value:' gives an option's value, not its text."
-    : "";
-  return `its value is ${shownOption(start)}, which is not one of its options: ${listed.join(", ")}${more > 0 ? `, and ${more} more` : ""}.${textFix}`;
-}
-
-/** What a message says a value must be where a whole number is needed: with its range for one that is too large. */
-export function wholeNumberRule(value: SerializableRuntimeValue): string {
-  return typeof value === "number" && Number.isInteger(value)
-    ? `a whole number from ${Number.MIN_SAFE_INTEGER} through ${Number.MAX_SAFE_INTEGER}`
-    : "a whole number";
-}
-
-/** How to make a number, or text that holds one, whole, without the sentence's end; `null` where neither works. */
-export function wholeNumberFix(value: SerializableRuntimeValue): string | null {
-  const held = typeof value === "string" ? numberFromText(value) : value;
-  if (typeof held !== "number") return null;
-  if (Number.isInteger(held))
-    return typeof value === "string" && Number.isSafeInteger(held)
-      ? "Convert the text with the toInteger function"
-      : null;
-  return typeof value === "string"
-    ? "Convert the text with the toNumber function and round it with the floor, round or ceil function"
-    : "Round the number with the floor, round or ceil function";
-}
-
-/** Why a typed field of `kind` cannot start as `start`, and how to make it fit where that is known. */
-function wrongStartMessage(kind: FormScalarField["kind"], start: SerializableRuntimeValue): string {
-  const wrong = `${typedField(kind)} cannot start as ${describeShownValue(start)}.`;
-  if (kind === "integer") {
-    if (typeof start === "number" && Number.isInteger(start))
-      return `${wrong} It takes ${wholeNumberRule(start)}.`;
-    const fix = wholeNumberFix(start);
-    return fix === null ? wrong : `${wrong} ${fix}.`;
-  }
-  const name = kind === "text" ? undefined : conversionTo(kind);
-  if (typeof start !== "string" || name === undefined) return wrong;
-  const conversion: Conversion = CONVERSIONS[name];
-  return conversion.takes === "value" && conversion.textProblem(start) === undefined
-    ? `${wrong} Convert the text with the ${name} function.`
-    : wrong;
 }
 
 /** A typed field's starting value, `null` when it starts without one, or `undefined` when it does not fit. */
@@ -659,14 +545,10 @@ function formButton(
   if (!argumentKindFits(rule, valueKindOf(value)))
     throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
   if (!isObject(value)) return { text: fieldText(value, span, context) };
-  const unknown = value.properties.find(
-    (property) => property.name !== "text" && property.name !== "background",
-  );
-  if (unknown !== undefined)
-    throw fault(
-      `askForm ${name}: takes text or a button object { text, background? }, which has no property '${messageText(unknown.name)}'.`,
-      span,
-    );
+  if (
+    value.properties.some((property) => property.name !== "text" && property.name !== "background")
+  )
+    throw fault(`askForm ${name}: takes text or a button object { text, background? }.`, span);
   const text = getSerializableProperty(value, "text");
   if (text === undefined) throw fault(`askForm ${name}: needs text.`, span);
   const label = argumentText(rule, text, context, span, "text");
@@ -674,9 +556,6 @@ function formButton(
   if (background === undefined) return { text: label };
   const normalized = normalizeOpaqueColor(background);
   if (normalized === null)
-    throw fault(
-      `askForm ${name}: background ${BACKGROUND_RULE}, but this is ${describeShownValue(background)}.`,
-      span,
-    );
+    throw fault(`askForm ${name}: background must be an opaque CSS colour.`, span);
   return { text: label, background: normalized };
 }
