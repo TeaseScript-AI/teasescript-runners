@@ -88,13 +88,6 @@ argument's requirement is proved even for an unannotated parameter.
 Values the script already computes and the fix only names correctly keep the script's runtime behavior, as does a stored
 value divided on a later line (2026-10-28, #1296).
 
-A message names the cause the checker already has, and its words never change the work the analysis is charged for
-(#8079). A condition's value that may be null and is never true or false is compared with null, not given a fallback. A
-null that a method gave which changes its list names that call, where the message can quote it; one stored in a variable,
-only where the variable has at most one store after its start value and that store is the last in the source, which
-proves that no other brought it. Options of two types that stand in a form field itself are not told to declare a type.
-A property read from outside data says that its type is open too, where no other warning touches the read.
-
 After an error, or when a form adds a read at a new site or evaluates a receiver again, presence is proved or the advice
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
 (2026-10-28, #1296).

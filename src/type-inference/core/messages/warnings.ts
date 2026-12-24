@@ -37,7 +37,7 @@ import {
   typeText,
   variable,
 } from "./words.js";
-import { codeAt, type Diagnosed, unlike, UNPROVED } from "./code-forms.js";
+import { codeAt, type Diagnosed, UNPROVED } from "./code-forms.js";
 import {
   declaredBy,
   stepsBelow,
@@ -743,8 +743,7 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
     if (placed !== null) return placed;
     // (a receiver no variable holds that the use changes: a kept one would take the change, #2752)
     if (variable(subject) === null && changesKept(rule, known(fits), source, site)) return "";
-    // (made first whatever is said: a kept value's name is charged work, which a message may not save)
-    const check = checkFix(
+    return checkFix(
       subject,
       test ?? NOT_NULL,
       fallback === null
@@ -761,10 +760,6 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
             diagnosed,
           },
       test === null ? null : { source, site, diagnosed },
-    );
-    return (
-      (rule.rule === "boolean" ? nullComparison(rule, text, site, source, diagnosed) : null) ??
-      check
     );
   }
   switch (rule.rule) {
@@ -844,51 +839,6 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   if (test !== null)
     return inPlace(test) ?? checkFix(subject, test, null, { source, site, diagnosed });
   return errorFix(rule, text, kinds, site, source, diagnosed).trimStart();
-}
-
-/**
- * The fix of a condition's value that may be null and is never true or false, whose null check or fallback would leave it
- * no condition: compared with null in its place. `null` where a type of it is unknown, may be true or false, or the value
- * is an ask without parentheses that took more than its question.
- */
-function nullComparison(
-  rule: Extract<DiagnosticRule, { rule: "boolean" }>,
-  text: string,
-  site: SourceSite,
-  source: MessageSource,
-  diagnosed: Diagnosed,
-): string | null {
-  const holds = rule.holds ?? [];
-  if (
-    known(holds).every((kind) => kind === "null") ||
-    known(holds).length < new Set(holds).size ||
-    holds.includes("boolean") ||
-    (source.ask(site)?.took ?? null) !== null
-  )
-    return null;
-  const code = codeAt(
-    {
-      code: `${operandText(text)} != null`,
-      takes: [],
-      diagnosed,
-      reads: "own",
-      holds: [site],
-      rulesOut: unlike(["boolean"]),
-      gives: ["boolean"],
-      elements: [],
-      writes: false,
-    },
-    {
-      takes: ["boolean"],
-      binds: rule.operator === null ? "whole" : "operand",
-      elements: null,
-      divides: false,
-    },
-  );
-  return (
-    `'${text}' can be ${described(holds)} here, but never true or false (boolean). Compare it with null ` +
-    `${rule.operator === "not" ? "after the 'not'" : "instead"}${code === null ? "" : `, as in '${code}'`}.`
-  );
 }
 
 /** The fix of the error a value of `kinds` would be, for a warning whose value has no kind that fits. */

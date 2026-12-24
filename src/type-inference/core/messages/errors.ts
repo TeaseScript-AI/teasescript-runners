@@ -3,7 +3,7 @@ import type { SourceSite } from "../../graph.js";
 import { ANGLE_ARITHMETIC_ROUTE, angleUnit } from "../../../angle.js";
 import { choiceValueFix } from "../../../choice-values.js";
 import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.js";
-import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
+import { DICT_METHODS, DICT_PROPERTIES } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
 import { listMethod } from "../../../list-methods.js";
@@ -31,7 +31,6 @@ import {
 } from "../../../text-operations.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import { propertyName } from "../program.js";
-import { ungroupedCall } from "../program-syntax.js";
 import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, WrittenTypeError } from "../result.js";
 import type { MessageSource } from "./site.js";
@@ -552,17 +551,7 @@ function mixedSentence(
       `${collection === "dict" ? "value" : "element"}.`
     );
   }
-  const sides = `${mixes} ${nested(rule.type, rule.optional?.type, rule.shown?.type)} and ${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)}`;
-  // (what a descriptor's options may be hangs on its `value:` and `type:`, which are not known here)
-  if (rule.options !== undefined && path.length === 0)
-    return (
-      `${sides}, but the options of a form field share one type. ` +
-      (rule.options === "descriptor"
-        ? "Use values of one type in it."
-        : "If the answer should be text, write them all as text, or write each as an object with its own text and a " +
-          "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
-    );
-  const first = `${sides}. ${holds}`;
+  const first = `${mixes} ${nested(rule.type, rule.optional?.type, rule.shown?.type)} and ${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)}. ${holds}`;
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;
@@ -1003,29 +992,6 @@ function textListFix(
   );
 }
 
-/**
- * Why a value is null, where a method gave it that changes what it is called on (V30 §16): `from`, the value stored, else
- * the null value's own `text`. `null` for any other null. Dicts have some of these methods too, which name no list then.
- */
-function changedInPlace(
-  from: SourceSite | undefined,
-  text: string,
-  site: SourceSite,
-  source: MessageSource,
-): string | null {
-  const code = from === undefined ? text : source.text(from);
-  const parsed = ownText(code) ? parsedExpression(code) : null;
-  if (parsed?.expression.kind !== "callExpression") return null;
-  const { callee } = ungroupedCall(parsed.expression);
-  if (callee.kind !== "propertyAccessExpression") return null;
-  const name = callee.property.name;
-  const method = listMethod(name);
-  if (method?.changes === undefined || method.result !== "null") return null;
-  const changed = dictMethod(name) === undefined ? `the ${either(method.receivers)}` : "what";
-  const line = from === undefined ? "" : ` on ${source.lineFrom(from, site.file)}`;
-  return ` '${code}'${line} gives null, as the ${name} method changes ${changed} it is called on.`;
-}
-
 /** Which operand types an operation that offends as a whole cannot combine. */
 function combined(
   rule: Extract<DiagnosticRule, { rule: "operator" }>,
@@ -1105,13 +1071,8 @@ export function errorSentence(
       )
         return regexMemberMessage(method, "method");
       const noun = memberNoun(rule.member);
-      if (kinds.length > 0 && kinds.every((kind) => kind === "null")) {
-        const changed = changedInPlace(rule.nullFrom, rule.receiver, site, source);
-        return (
-          `'${rule.receiver}' is null here, so it has no ${noun}.` +
-          (changed ?? ` Give '${rule.receiver}' a value first.`)
-        );
-      }
+      if (kinds.length > 0 && kinds.every((kind) => kind === "null"))
+        return `'${rule.receiver}' is null here, so it has no ${noun}. Give '${rule.receiver}' a value first.`;
       if (kinds.includes("unknown"))
         return `'${rule.receiver}' has no ${noun}. Add it to the object first.`;
       return `${capitalized(described(kinds))} has no ${missingMember(rule, kinds)}, so '${text}' cannot be ${setsOwnProperty(rule, kinds) ? "set" : "used"}.${memberFix(rule, kinds, text, site, expects ?? UNPROVED, kinds, diagnosed)}`;
@@ -1203,12 +1164,8 @@ export function errorSentence(
       const field = `the speaker's ${rule.field}`;
       return rule.list ? listInTextMessage(field) : unshownInTextMessage(field, value);
     }
-    case "iterable": {
-      const changed = kinds.every((kind) => kind === "null")
-        ? changedInPlace(rule.nullFrom, text, site, source)
-        : null;
-      return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.` + (changed ?? "");
-    }
+    case "iterable":
+      return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.`;
   }
 }
 

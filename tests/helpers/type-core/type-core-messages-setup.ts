@@ -27,8 +27,3 @@ export const main = (source: string): SourceFile[] => [{ path: "main.tease", sou
 export const STOPS = "If it is, the Tease stops with an error at this line.";
 export const OUTSIDE = (name: string): string =>
   `'${name}' comes from outside the script, so its type is known only when the script runs.`;
-/** The last sentence of a warning at the read of `receiver`'s `property`, where `receiver` holds outside data. */
-export const OUTSIDE_PROPERTY = (receiver: string, property: string): string =>
-  `'${receiver}' comes from outside the script, so whether it brings '${property}', and of which type, is known only ` +
-  `when the script runs. Where a use of '${receiver}.${property}' needs one type, keep it in a variable and test that ` +
-  "first, as in 'if value is number { say value + 1 }'.";

@@ -53,18 +53,6 @@ export function originSentence(word: ContextWord, name: string): string {
   }
 }
 
-/**
- * The cause of a warning at a property of outside data, where no other warning there speaks of the property's type, with
- * the way out where a type is needed: which use needs one is not known here.
- */
-export function outsideProperty(receiver: string, property: string, read: string): string {
-  return (
-    `'${receiver}' comes from outside the script, so whether it brings '${property}', and of which type, is known only ` +
-    `when the script runs. Where a use of '${read}' needs one type, keep it in a variable and test that first, as in ` +
-    "'if value is number { say value + 1 }'."
-  );
-}
-
 /** A warning's cause: why the value may be of another type at this line, its word the read's own. */
 export function contextSentence(
   word: ContextWord,

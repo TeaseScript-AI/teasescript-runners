@@ -56,12 +56,7 @@ import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
 import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
 import { warningFix, warningSentence } from "./messages/warnings.js";
-import {
-  contextSentence,
-  originSentence,
-  outsideProperty,
-  requiredSentence,
-} from "./messages/causes.js";
+import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
 import { startValueMessage } from "../../start-value-rules.js";
@@ -784,16 +779,10 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
   )
     // a word that came with a value from another line speaks of that value's origin, never of this line's names
     sentences.push(
-      context === "unknown" &&
-        rule.rule === "member" &&
-        rule.use === "read" &&
-        rule.member.startsWith(".") &&
-        source.alone(diagnostic, diagnostic.site, null)
-        ? outsideProperty(rule.receiver, rule.member.slice(1), text)
-        : detail.direct
-          ? contextSentence(context, name, detail, rule.rule === "selection" ? ["empty"] : kinds)
-          : // (a member's `missing` is the member's own value, from a property read elsewhere)
-            originSentence(context, context === "missing" ? text : name),
+      detail.direct
+        ? contextSentence(context, name, detail, rule.rule === "selection" ? ["empty"] : kinds)
+        : // (a member's `missing` is the member's own value, from a property read elsewhere)
+          originSentence(context, context === "missing" ? text : name),
     );
   return sentences.filter((sentence) => sentence !== "").join(" ");
 }

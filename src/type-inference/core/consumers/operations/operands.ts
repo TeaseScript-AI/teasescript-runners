@@ -11,7 +11,7 @@ import {
   type DiagnosticRule,
   type ObligationKind,
 } from "../../result.js";
-import { error, nullSource } from "../reports/diagnostics.js";
+import { error } from "../reports/diagnostics.js";
 import { provedFits } from "../reports/proved.js";
 import { TEXT } from "../kinds.js";
 import {
@@ -130,9 +130,7 @@ export function consume(
       walk,
       kind,
       at,
-      rule.rule === "iterable" && items.length === 1
-        ? { ...rule, ...nullSource(walk, items[0], value) }
-        : rule,
+      rule,
       items.map((item) => item.tag),
     );
     return;
@@ -145,7 +143,7 @@ export function consume(
         ? `check that ${text} is not null at ${what}`
         : `check the operand ${text} at ${what} when it runs`;
   const required = against.map((tag) => requiredKind(tag));
-  const owe = (item: Item, obliged: ObligationKind, said: DiagnosticRule = rule): boolean => {
+  const owe = (item: Item, obliged: ObligationKind): boolean => {
     const text = label();
     return warning(
       walk,
@@ -159,17 +157,12 @@ export function consume(
         required,
         on(obliged, text),
       ),
-      said,
+      rule,
       items.filter((item) => need.has(item.tag)),
     );
   };
   const nullItem = bad.find((item) => item.tag === "null");
-  if (nullItem !== undefined)
-    owe(
-      nullItem,
-      "null-check",
-      rule.rule === "boolean" ? { ...rule, holds: items.map((item) => item.tag) } : rule,
-    );
+  if (nullItem !== undefined) owe(nullItem, "null-check");
   // (built-in arguments, keys and iterables: beside a known misfit, an unknown owes no second warning at the site, its
   // check the same one)
   const offending = bad.filter((item) => item.tag !== "null");
