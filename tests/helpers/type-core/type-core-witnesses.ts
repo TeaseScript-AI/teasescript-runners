@@ -74,7 +74,10 @@ export const CARRIER_WITNESSES: readonly (readonly [string, string, string])[] =
     [
       "an otherwise's host operand",
       'let out = hostValue otherwise 1\nsay "AFTER"\n',
-      "outcome valid\nB copy-type out [integer] 10:19",
+      `outcome warning-runtime-check
+      D written-target warning 10:19 unknown
+      C copy-type out [integer] 10:19
+      B copy-type out [integer] 10:19`,
     ],
     [
       "a choice's host option",
