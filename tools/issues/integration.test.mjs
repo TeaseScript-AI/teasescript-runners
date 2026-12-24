@@ -440,6 +440,47 @@ test("assemble --dry-run says of a path two changes touch whether they conflict 
   );
 });
 
+test("a number that two changes, or a change and main, set the same is named, as a merge keeps it once, also above a conflict (Q-764)", async () => {
+  const lines = (count, words) => `rows\n${count},\n${words}\n`;
+  const repo = setup({
+    start: { "count.txt": lines(23, "words"), "copied.txt": "7,\n" },
+    extra: { "count.txt": lines(24, "words of b"), "b.txt": "b 2\n" },
+  });
+  const { work, list, forge } = repo;
+  // (as #8482 and #8533: the words beside the count conflict, the count does not)
+  const set = (branch, file, text) => {
+    git(work, "switch", "-q", branch);
+    writeFileSync(join(work, file), text);
+    git(work, "commit", "-q", "-am", "Count");
+    git(work, "push", "-q", "origin", branch);
+  };
+  set("fix/a", "count.txt", lines(24, "words of a"));
+  // (and one that #102 copied from #101)
+  set("fix/a", "copied.txt", "8,\n");
+  git(work, "switch", "-q", "move/b");
+  git(work, "cherry-pick", "fix/a");
+  for (const [index, branch] of ["fix/a", "move/b"].entries()) {
+    const head = git(work, "rev-parse", branch);
+    git(work, "push", "-q", "origin", `${head}:refs/pull/${101 + index}/head`);
+    list.changes[index].head = head;
+    forge.pulls[index].head.sha = head;
+  }
+  const dry = await integration(repo, fakeForge(forge), ["assemble", "LIST", "--dry-run"]);
+  assert.match(
+    dry.stderr,
+    /^#101 and #102 both touch count\.txt and conflict there; both set count\.txt:2 \(23 → 24\), which a merge keeps once: a count that both raise must count both$/mu,
+  );
+  assert.match(dry.stderr, /^#101 and #102 both touch copied\.txt, which merges$/mu);
+  // #102 alone, which main has met since: the same words too, so that nothing conflicts
+  set("main", "count.txt", lines(24, "words of b"));
+  list.changes = [list.changes[1]];
+  const met = await integration(repo, fakeForge(forge), ["check", "LIST"]);
+  assert.match(
+    met.stdout,
+    /^set the same twice, .+: #102 and "Count": count\.txt:2 \(23 → 24\)$/mu,
+  );
+});
+
 test("assemble --local builds here, as one chain on main, the commits assemble lands, and writes nothing", async () => {
   const repo = setup();
   const forge = fakeForge(repo.forge);
@@ -2573,8 +2614,9 @@ test("cleanup keeps, and says why, a branch whose tip moved, one a pull request 
   });
   const result = await integration(repo, forge, LAND(listFile), env);
   assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const merge = git(repo.bare, "rev-parse", "main");
   for (const line of [
-    "left: the landing moves main's baseline key (1 file), and LIST names no \"adopt\" campaign: sx-fill adopt --campaign '<the landing replay's>'",
+    `left: the landing moves main's baseline key (1 file), and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing replay sx-fill adopt --campaign '<the replay's>'`,
     "left: branch fix/a (open pull request #130 is based on it)",
     `left: worktree ${onBased} on fix/a (worktrees are their owners', not the landing's)`,
     `left: branch fix/a in the clone at ${short(repo.a)}: delete it once no builder works in the clone`,
@@ -2888,9 +2930,9 @@ test("assemble and land refuse a landing that moves the baseline key where no jo
   repo.list.changes.at(-1).replayed = git(repo.bare, "rev-parse", "main");
   const another = await integration(repo, forge, LAND("LIST", "--dry-run"), env);
   assert.deepEqual([another.status, another.stderr.match(refusal) !== null], [2, true]);
-  const misplaced = await integration(repo, forge, ["check", "LIST", "--fill-after"]);
+  const misplaced = await integration(repo, forge, ["cleanup", "LIST", "--fill-after"]);
   assert.equal(misplaced.status, 2);
-  assert.match(misplaced.stderr, /^--fill-after goes with assemble and land$/mu);
+  assert.match(misplaced.stderr, /^--fill-after goes with check, assemble and land$/mu);
   // a landing that keeps the key: nothing to adopt, so a campaign without a store refuses nothing
   const kept = await landable();
   kept.repo.list.adopt = "replay-1-*";

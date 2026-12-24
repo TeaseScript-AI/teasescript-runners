@@ -64,7 +64,16 @@ import {
   worktreesOf,
 } from "./landing-steps.mjs";
 import { run as pullRequest } from "./pull-request.mjs";
-import { GitError, isAncestor, mergeTree, short, stackBase, stackOrder } from "./stacks.mjs";
+import {
+  GitError,
+  isAncestor,
+  mergeTree,
+  numbersText,
+  sameNumbers,
+  short,
+  stackBase,
+  stackOrder,
+} from "./stacks.mjs";
 import { BUDGET_MINUTES, quote, turnScript } from "./turn.mjs";
 
 // Several approved changes land through one integration pull request, those that share a path as a stack: one CI
@@ -114,7 +123,7 @@ const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-m
 const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
 const NUMBERED = ["src", "player", "playground"];
 const USAGE = `usage:
-  node tools/issues/integration.mjs check LIST [--wait M]
+  node tools/issues/integration.mjs check LIST [--wait M] [--fill-after]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
   … integration.mjs drop LIST '#N' [--dry-run]
   … integration.mjs land LIST --holder none|O2|O4|tooling --by NAME [--dry-run] [--fill-after]
@@ -186,7 +195,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           main's install;
           one with no file of its own that differs from main runs none), what differs
           from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, each issue its body
-          names after a closing keyword that closes nothing and no change of LIST closes, and,
+          names after a closing keyword that closes nothing and no change of LIST closes, each number it sets that main
+          has set the same since it left main (the merge keeps such a line once, so a count that both raise stands one
+          too low; told, no failure, as both may mean the same), and,
           whether or not it merges, the duration
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
@@ -267,7 +278,8 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
 --dry-run assemble, drop and land: check and print what would be done; write nothing to the forge or LIST (check is
           cleanup's preview)
           Where two changes share a path and neither stands on the other, assemble's names whether they conflict
-          there and prints an order to stack the list in with the fewest conflicts, each with its two changes and
+          there and each number both set the same there, which a merge keeps once, also beside a conflict,
+          and prints an order to stack the list in with the fewest conflicts, each with its two changes and
           paths; and a change that another has merged below it, with the merge to list it at (#8711). It reads the
           heads that are here, on the forge or not.
 --local   assemble's checks and commits, here only: print the head and push and open nothing, also when the branch
@@ -277,7 +289,8 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
           assemble (but --local) and land refuse a landing that moves main's baseline key while no job of LIST's
           "adopt" campaign holds or will write a head store (cleanup cannot adopt one, and the landed baseline may
           need a full fill after the merge, #5958; check only names it), unless only spacing and plain comments move
-          it; this lands it anyway, where a fill is intended.
+          it; this lands it anyway, where a fill is intended. With check, a key that moves without a landing replay
+          fails nothing.
 
 Git runs in the current repository: it fetches and writes objects, never the checkout or a branch; a merge reads
 the attributes (.gitattributes) of the tree merged into, not the checkout's. On a refusal
@@ -1725,6 +1738,9 @@ async function ciOf(get, change, main) {
 
 /** The line of `check` with the lower changes of a stack whose own quick checks found something its top answers for. */
 export const TOLD = "not counted, as the top of its stack is checked over it: the quick checks of ";
+/** The line of `check` with the numbers a change and `main` set the same. */
+export const TWICE =
+  "set the same twice, and kept once (a count that both raise must count both): ";
 
 /** Prints what assemble would refuse and each change's mechanical merge checklist items; returns the exit status. */
 async function check(ctx, list, changes) {
@@ -1798,6 +1814,7 @@ async function check(ctx, list, changes) {
   // (the wait for the quick checks was for the pictures' job too)
   if (beside.length > 0) screens = await pictured();
   const told = [];
+  const twice = [];
   for (const [index, change] of changes.entries()) {
     const title = change.title === undefined ? "" : ` "${change.title}"`;
     // what the forge has of the listed head, and its evidence folder
@@ -1838,6 +1855,23 @@ async function check(ctx, list, changes) {
     );
     failed ||= items[index].failed;
     for (const line of items[index].lines) out(`  ${line}`);
+    const tip = built.commits[index - 1]?.sha ?? main;
+    const from = below === undefined ? base : stackBase(ctx, tip, change.head, below).base;
+    const same = sameNumbers(ctx, { from, head: change.head, tip, tree: commit.sha }, []);
+    if (same.length > 0) {
+      const [{ path, text }] = same;
+      const other = ctx.git([
+        "log",
+        "-1",
+        "--format=%s",
+        `-S${text}`,
+        tip,
+        `^${change.head}`,
+        "--",
+        path,
+      ]);
+      twice.push(`${change.key} and ${other === "" ? "main" : `"${other}"`}: ${numbersText(same)}`);
+    }
     // (its own replay first, whose comparison the replay's item below reuses; a commit above it holds its change)
     const key = keyKept(
       compare,
@@ -1846,7 +1880,7 @@ async function check(ctx, list, changes) {
       replays
         .filter((sha) => present(ctx, sha))
         .sort((x, y) => (y === change.replayed) - (x === change.replayed)),
-      change.replayed !== undefined,
+      { owned: change.replayed !== undefined, fillAfter: ctx.fillAfter },
     );
     failed ||= key.failed;
     for (const line of key.lines) out(`  ${line}`);
@@ -1904,6 +1938,7 @@ async function check(ctx, list, changes) {
     for (const line of lines.lines) out(line);
   }
   if (told.length > 0) out(`${TOLD}${told.join("; ")}`);
+  if (twice.length > 0) out(`${TWICE}${twice.join("; ")}`);
   out(`order: ${list.order ?? "none listed yet"}`);
   if (!Array.isArray(mainCi)) {
     failed = true;
@@ -2110,9 +2145,9 @@ function unadoptable(ctx, list, main, tip) {
  * `{ lines, failed }`: whether the landing commit `landing[0].sha` keeps the baseline key of `main`, by `compare` (no
  * file of the key differs). A key that moves fails unless only spacing and plain comments move it, or the landing
  * replay on one of `replays` stands for that commit or one above it in `landing`, `{ sha, key }` in order, the top one
- * asked first after its own: main's tip after the landing holds the change.
+ * asked first after its own: main's tip after the landing holds the change. With `fillAfter` no moved key fails.
  */
-function keyKept(compare, main, landing, replays, owned) {
+function keyKept(compare, main, landing, replays, { owned, fillAfter }) {
   const moved = compare(main, landing[0].sha);
   if (moved.error !== undefined)
     return { lines: [`baseline key: could not compare with main's: ${moved.error}`], failed: true };
@@ -2138,6 +2173,13 @@ function keyKept(compare, main, landing, replays, owned) {
           failed: false,
         };
       }
+  if (fillAfter)
+    return {
+      lines: [
+        `baseline key: moves from main's (${count(moved.lines.length - 1, "file")}); no landing replay, as --fill-after says`,
+      ],
+      failed: false,
+    };
   return {
     lines: [
       'baseline key: moves from main\'s, and no "replayed" of LIST stands for it or a commit above it: run the ' +
@@ -2425,7 +2467,8 @@ async function cleanup(ctx, list, changes) {
     else if (list.adopt === undefined && !carries)
       say(
         "left",
-        `${what}, and LIST names no "adopt" campaign: sx-fill adopt --campaign '<the landing replay's>'`,
+        `${what}, and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing ` +
+          "replay sx-fill adopt --campaign '<the replay's>'",
       );
     else {
       // runs sx-fill with `words`, its start and end printed; its command and the landed baseline's status after it
@@ -2665,8 +2708,8 @@ export async function run({
     stderr.write(`${step} takes no --dry-run: check is the preview, and writes nothing\n${USAGE}`);
     return 2;
   }
-  if (values["fill-after"] && step !== "assemble" && step !== "land") {
-    stderr.write(`--fill-after goes with assemble and land\n${USAGE}`);
+  if (values["fill-after"] && !["check", "assemble", "land"].includes(step)) {
+    stderr.write(`--fill-after goes with check, assemble and land\n${USAGE}`);
     return 2;
   }
   const waitMinutes = Number(values.wait ?? QUICK_MINUTES);
