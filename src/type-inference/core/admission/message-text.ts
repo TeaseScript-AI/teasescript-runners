@@ -9,13 +9,17 @@ import {
   type HandleValueType,
   handleProperty,
   isAssignableHandleProperty,
+  isHandleKind,
   propertyTypeOn,
 } from "../../../handle-members.js";
 import type { Admission } from "../admission.js";
 import type { Definition } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
+import type { SourceSite } from "../../graph.js";
 import type { FlowNode } from "../flow-graph.js";
+import { marked } from "../indexes/guards.js";
 import { type Item, makeItem, onlyHandles } from "../items.js";
+import { locationOf, removes, stablePath } from "../narrowing/narrowings.js";
 import { operatorRow } from "../operator-table.js";
 import { siteKey } from "../program.js";
 import {
@@ -39,36 +43,70 @@ export interface JudgedStore extends HandleStore {
   readonly value?: readonly Item[];
 }
 
-/** An expression's value at its own node, as `Answers.at` gives it to the route's screen. */
-function itemsAt(admission: Admission, file: number, expression: Expression): readonly Item[] {
+/** The value of the expression at `site` at its own node, as `Answers.at` gives it to the route's screen. */
+function itemsAtSite(admission: Admission, site: SourceSite): readonly Item[] {
   const { program, values } = admission.pass;
-  const inner = unwrap(expression);
-  const site = { file, start: inner.span.start.offset, end: inner.span.end.offset };
   const node = program.exprAt(site);
   const value = program.placeBySite.get(siteKey(site));
   if (node === null || value === undefined) return [];
   return withoutEmpty(admission.run(values.valueItems(value, node, [])));
 }
 
+function itemsAt(admission: Admission, file: number, expression: Expression): readonly Item[] {
+  const { start, end } = unwrap(expression).span;
+  return itemsAtSite(admission, { file, start: start.offset, end: end.offset });
+}
+
 /**
- * A store's receiver by its key, where no type test before it counts: its kinds as its path is resolved and, where they
- * are handles alone, other than messages, those it leads to after the right side has run too (V30 §5).
+ * A store's receiver at `node` by its key, where no type test counts: guarded under an `if`'s test, and past a `while` a
+ * handle's kind alone that the test removes, so that a kind the loop leaves keeps its error.
  */
-function pathKinds(admission: Admission, d: Definition): readonly Item[] {
-  const { values } = admission.pass;
-  const read = (node: FlowNode): readonly Item[] =>
-    withoutEmpty(admission.run(values.keyItems(d.recv!, node)));
-  const resolved = read(d.prep ?? d.node);
-  const handles = onlyHandles(resolved);
-  if (
-    d.kind !== "whole" ||
-    d.prep === null ||
-    handles === null ||
-    handles.includes("messageHandle")
-  )
-    return resolved;
+function keyed(admission: Admission, d: Definition, node: FlowNode): readonly Item[] {
+  const { guards, program, values } = admission.pass;
+  const items = withoutEmpty(admission.run(values.keyItems(d.recv!, node, false, false)));
+  if (d.into === undefined || guards.testless || !items.some((item) => isHandleKind(item.tag)))
+    return items;
+  const owner = program.projOf.get(d.into)?.owner;
+  const site = owner === undefined ? null : program.place(owner).site;
+  const expression = site === null ? undefined : program.exprAt(site)?.expression;
+  const path = expression === undefined ? null : stablePath(program, site!.file, expression);
+  if (path === null || !guards.narrowing.typeTests(path.root)) return items;
+  const around = guards.narrowing.enclosing(locationOf(path, program.work), node, -1);
+  return items.flatMap((item) =>
+    isHandleKind(item.tag) && around.some(({ form }) => removes(form, item.tag, program.work))
+      ? marked([item])
+      : [item],
+  );
+}
+
+/**
+ * A store's receiver as its path is resolved, by its key (`keyed`). No variable's key tells a call's result, a value
+ * written in place or a play's own handle in its blocks: its expression does, where it gives one kind of handle and
+ * nothing else but `null`.
+ */
+export function storeReceiver(admission: Admission, d: Definition): readonly Item[] {
+  const { program } = admission.pass;
+  const items = keyed(admission, d, d.prep ?? d.node);
+  if (d.kind !== "whole" || d.into === undefined) return items;
+  if (program.place(d.place).kind.kind !== "value" && !program.hasOf.has(d.place)) return items;
+  const owner = program.projOf.get(d.into)?.owner;
+  const site = owner === undefined ? null : program.place(owner).site;
+  const given = site === null ? [] : itemsAtSite(admission, site);
+  return new Set(onlyHandles(given)).size === 1 ? given : items;
+}
+
+/**
+ * A store's receiver (`resolved`, its `storeReceiver`) with, where it is handles alone, the kinds its path leads to
+ * after the right side has run too (V30 §5).
+ */
+export function pathKinds(
+  admission: Admission,
+  d: Definition,
+  resolved = storeReceiver(admission, d),
+): readonly Item[] {
+  if (d.kind !== "whole" || d.prep === null || onlyHandles(resolved) === null) return resolved;
   const tags = new Set(resolved.map((item) => item.tag));
-  return [...resolved, ...read(d.node).filter((item) => !tags.has(item.tag))];
+  return [...resolved, ...keyed(admission, d, d.node).filter((item) => !tags.has(item.tag))];
 }
 
 /**

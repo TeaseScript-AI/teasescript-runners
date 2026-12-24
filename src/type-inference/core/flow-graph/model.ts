@@ -194,8 +194,8 @@ export interface GuardUse extends OperandUse {
   /** A `switch`'s cases, whose walk (`switchForms`) gives the branches it guards. */
   readonly cases?: readonly SwitchCase[];
   /**
-   * A `while`'s use: its second branch, the way out past a false condition, is no guarded region (`GuardIndex`), since
-   * a compound condition's falsity may prove nothing of a key it tests; it marks no read guarded.
+   * A `while`'s use: its second branch, the way out past a false condition, is a guarded region (`GuardIndex`) only of
+   * the keys of the type tests that falsity proves, since a compound condition's may prove nothing of a key it tests.
    */
   readonly falseExit?: true;
 }

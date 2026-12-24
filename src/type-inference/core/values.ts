@@ -295,13 +295,21 @@ export class Values {
     return spelling;
   }
 
-  /** A read of `key` at `node`; `before`: a definition at `node` itself does not count. */
-  public *keyItems(asked: Key, node: FlowNode | null, before = false): Work<readonly Item[]> {
+  /**
+   * A read of `key` at `node`; `before`: a definition at `node` itself does not count; `past`: whether a `while`'s way
+   * out marks it (`GuardIndex.narrowed`).
+   */
+  public *keyItems(
+    asked: Key,
+    node: FlowNode | null,
+    before = false,
+    past = true,
+  ): Work<readonly Item[]> {
     // (a key in its identity: a wrapper family's text read as its cursor, whose stop it then meets)
     const key = this.pass.contract.canonicalKey(asked);
     const read = yield* this.#keyRead(key, node, before);
     // under a test of its variable a read's kinds are possible and marked, and no consumer errs on them
-    return read.guardable && this.pass.guards.narrowed(key, node!)
+    return read.guardable && this.pass.guards.narrowed(key, node!, past)
       ? marked(read.items)
       : read.items;
   }

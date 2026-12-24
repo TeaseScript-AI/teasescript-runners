@@ -19,7 +19,7 @@ import {
 import type { Callable, FlowNode } from "../flow-graph.js";
 import type { Item } from "../items.js";
 import type { CorePass } from "../answers.js";
-import { NarrowingIndex, switchForms } from "../narrowing/narrowings.js";
+import { NarrowingIndex, provedTypeTests, switchForms } from "../narrowing/narrowings.js";
 import { NarrowingEvents } from "../narrowing/events.js";
 import { NarrowingRoutes } from "../narrowing/routes.js";
 import { ProofTransport } from "../narrowing/transport.js";
@@ -85,6 +85,8 @@ export class GuardIndex {
   readonly #branches = Retained.map<Key, Map<Callable | null, Regions<FlowNode>>>(
     "GuardIndex.#branches",
   );
+  /** `#branches` without a `while`'s ways out, per key that guards one (`narrowed`). */
+  readonly #arms = Retained.map<Key, Map<Callable | null, Regions<FlowNode>>>("GuardIndex.#arms");
   /** Per tested key and file, the right-operand regions its tests guard. */
   readonly #operands = Retained.map<Key, Map<number, Regions<OperandRegion>>>(
     "GuardIndex.#operands",
@@ -146,6 +148,7 @@ export class GuardIndex {
       ),
     );
     const branches = new Map<Key, Map<Callable | null, FlowNode[]>>();
+    const waysOut = new Map<Key, Set<FlowNode>>();
     for (const [uses, conditions] of [
       [flow.conditionUses, true],
       [flow.switchUses, false],
@@ -164,14 +167,27 @@ export class GuardIndex {
           ? this.#testedIn(use.file, test)
           : new Set([this.#testedKey(use.file, test)].filter((key) => key !== undefined));
         // (a `switch` guards the branches its conjunctions' tests would: `SwitchForms.guards`; a `while`'s way out past
-        // its false condition is no guarded region: `GuardUse.falseExit`)
+        // its false condition, only the keys of the type tests that falsity proves: `GuardUse.falseExit`)
         const guarded = use.cases === undefined ? null : switchForms(use.cases, work).guards;
-        const guards = (index: number): boolean =>
-          (use.falseExit !== true || index === 0) &&
+        const past =
+          use.falseExit === true
+            ? new Set(
+                provedTypeTests(test, false, work).map((proved) =>
+                  this.#testedKey(use.file, proved),
+                ),
+              )
+            : null;
+        const guards = (index: number, key: Key): boolean =>
+          (past === null || index === 0 || past.has(key)) &&
           (guarded === null || guarded[Math.min(index, guarded.length - 1)]!);
         for (const key of tested)
           for (const [index, branch] of use.branches.entries())
-            if (program.reached(branch) && guards(index)) {
+            if (program.reached(branch) && guards(index, key)) {
+              if (past !== null && index > 0) {
+                const ways = waysOut.get(key);
+                if (ways === undefined) waysOut.set(key, new Set([branch]));
+                else ways.add(branch);
+              }
               let byCallable = branches.get(key);
               if (byCallable === undefined) branches.set(key, (byCallable = new Map()));
               const callable = program.callableAt(branch);
@@ -180,18 +196,24 @@ export class GuardIndex {
               else list.push(branch);
             }
       }
+    const regionsOf = (list: readonly FlowNode[]): Regions<FlowNode> => {
+      let last = -1;
+      return { list, ends: list.map((node) => (last = Math.max(last, program.positionEnd(node)))) };
+    };
     for (const [key, byCallable] of branches) {
       const sorted = Retained.map<Callable | null, Regions<FlowNode>>("GuardIndex.#branches[]");
+      const ways = waysOut.get(key);
+      const arms = Retained.map<Callable | null, Regions<FlowNode>>("GuardIndex.#arms[]");
       for (const [callable, list] of byCallable) {
         work.charge("indexSteps", sortCost(list.length));
         list.sort((a, b) => program.position(a) - program.position(b));
-        let last = -1;
-        sorted.set(callable, {
-          list,
-          ends: list.map((node) => (last = Math.max(last, program.positionEnd(node)))),
-        });
+        sorted.set(callable, regionsOf(list));
+        if (ways === undefined) continue;
+        work.charge("indexSteps", list.length);
+        arms.set(callable, regionsOf(list.filter((node) => !ways.has(node))));
       }
       this.#branches.set(key, sorted);
+      if (ways !== undefined) this.#arms.set(key, arms);
     }
     this.#operandRegions();
     const listed = new Set<Key>();
@@ -634,9 +656,9 @@ export class GuardIndex {
    * Whether a test's guard region of `key` or of a prefix holds the read at `node`: a branch the test guards in the
    * node's own callable, or an operand region (the right operands of the `and`/`or` whose left the test stands in), a
    * choice's selection step read as its record key. `false` for an unreached node or an untested binding's cursor, an
-   * error for a tested binding's cursor. It reads no narrowing.
+   * error for a tested binding's cursor. It reads no narrowing. `past`: whether a `while`'s way out counts.
    */
-  public narrowed(key: Key, node: FlowNode): boolean {
+  public narrowed(key: Key, node: FlowNode, past = true): boolean {
     const program = this.program;
     if (!program.reached(node)) return false;
     // (a wrapper's key is its cursor, and no test names a key of a wrapper's binding: `wrapperShape`)
@@ -648,7 +670,8 @@ export class GuardIndex {
     const asked = recordKey(key);
     for (const tested of this.#tested.above(asked, true)) {
       program.work.charge("eventSteps");
-      const branches = this.#branches.get(tested)?.get(program.callableAt(node));
+      const taken = (past ? undefined : this.#arms.get(tested)) ?? this.#branches.get(tested);
+      const branches = taken?.get(program.callableAt(node));
       if (
         branches !== undefined &&
         this.encloses(branches, (entry) => program.position(entry), program.position(node))
