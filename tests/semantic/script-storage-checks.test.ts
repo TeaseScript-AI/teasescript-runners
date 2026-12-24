@@ -280,14 +280,21 @@ test("load takes its fallback as ', default:', and the earlier form names the fi
   assert.equal(missing.program.statements.length, 2);
 });
 
-test("a ', default:' belongs to the nearest load before it", () => {
+test("a ', default:' belongs to the nearest load before it, and is an error after a compact ask", () => {
   const initializer = (source: string) => {
     const [statement] = parse(source).program.statements;
     assert.ok(statement?.kind === "letStatement");
     return statement.initializer;
   };
 
-  // A compact ask in a load key takes the `default:` for its own; grouping gives it to load.
+  // An ask's starting answer is its `prefill:`; its earlier `default:` is an error that names the fix, also in a load
+  // key, where grouping gives the fallback to load.
+  assert.deepEqual(
+    parse('let v = load askText "Key?", default: "x"').diagnostics.map(
+      (diagnostic) => diagnostic.message,
+    ),
+    ["askText has no 'default:'. Use 'prefill:'."],
+  );
   const askKey = initializer('let v = load((askText "Key?"), default: "x")');
   assert.ok(askKey.kind === "loadExpression" && askKey.defaultValue !== null);
 
