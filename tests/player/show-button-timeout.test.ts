@@ -180,15 +180,11 @@ test("a button works as a value inside interpolation", async () => {
 
 test("the compiler rejects a timeout it can see is invalid and names the fix", () => {
   for (const { source, code, fix } of [
-    { source: 'showButton "Go", timeout: 0 s', code: "TSV011", fix: "Remove the timeout" },
-    { source: 'showButton "Go", timeout: -1 s', code: "TSV011", fix: "Remove the timeout" },
-    { source: 'let e = showButton "Go", timeout: 0 ms', code: "TSV011", fix: "Remove the timeout" },
-    { source: 'showButton "Go", timeout: -2 s', code: "TSV011", fix: "Remove the timeout" },
-    {
-      source: 'showButton "Go", timeout: 2 min - 150 s',
-      code: "TSV011",
-      fix: "Remove the timeout",
-    },
+    { source: 'showButton "Go", timeout: 0 s', code: "TSV011", fix: "Remove 'timeout:'" },
+    { source: 'showButton "Go", timeout: -1 s', code: "TSV011", fix: "Remove 'timeout:'" },
+    { source: 'let e = showButton "Go", timeout: 0 ms', code: "TSV011", fix: "Remove 'timeout:'" },
+    { source: 'showButton "Go", timeout: -2 s', code: "TSV011", fix: "Remove 'timeout:'" },
+    { source: 'showButton "Go", timeout: 2 min - 150 s', code: "TSV011", fix: "Remove 'timeout:'" },
     { source: 'showButton "Go", timeout: 1e15 s', code: "TSV011", fix: "shorter timeout" },
     // An overflowing step is the language-wide overflow error, even when later arithmetic would bring the value back.
     { source: 'showButton "Go", timeout: 1e300 s * 1e10', code: "TSV050", fix: "shorter duration" },
@@ -227,7 +223,8 @@ test("the compiler rejects a timeout it can see is invalid and names the fix", (
       fix: "A calendar day or month has no fixed length",
     },
     { source: 'showButton "Go", timeout: 1 s, timeout: 2 s', code: "TSP032", fix: "one timeout:" },
-    { source: 'showButton "Go", 5', code: "TSP032", fix: "'background:' and 'timeout:'" },
+    { source: 'showButton "Go", 5', code: "TSP032", fix: "background: and timeout:" },
+    { source: 'showButton("Go", 5)', code: "TSP032", fix: "Parenthesized" },
     {
       source: 'showButton "Go", timeout:',
       code: "TSP028",

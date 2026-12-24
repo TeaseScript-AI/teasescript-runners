@@ -154,8 +154,8 @@ test("the first option that a compact ask does not have is named as in the form 
 
 test("what is no option of the ask is not called one", () => {
   for (const [source, codes] of [
-    // The `:` ends the line of a block's head.
-    ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP018 2:23"]],
+    // The `:` starts a block, as in Python.
+    ['let question = "Ready?"\nif askBoolean question:\n    say "Go"', ["TSP037 2:23"]],
     ['if askChoice "Yes", "No":\n    say "Go"', ["TSP031 1:25", "TSP018 2:5"]],
     // The error is in the fields, which leaves the next one unread.
     ['let s = askForm "Settings", fields: { rope: false gag: false }', ["TSP017 1:51"]],
