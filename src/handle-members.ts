@@ -15,6 +15,7 @@ import {
   isMediaVolume,
   isTimerDisplay,
   mediaVolumeMessage,
+  TIMER_DISPLAY_RULE,
   timerDisplayMessage,
 } from "./handle-rules.js";
 import type { SerializableRuntimeValue } from "./values/value-shapes.js";
@@ -123,6 +124,8 @@ export interface HandleContract {
   readonly noun: string;
   /** What a script that calls a method this kind does not have may do instead, besides its methods. */
   readonly instead?: string;
+  /** Properties V30 gives this kind that are not built: the run refuses them, but the compiler calls none a mistake. */
+  readonly unbuilt?: readonly string[];
   readonly properties: { readonly [name: string]: HandleProperty };
   readonly methods: { readonly [name: string]: HandleMethod };
 }
@@ -152,6 +155,7 @@ export const HANDLE_MEMBERS = {
             message: timerDisplayMessage,
             shows: "choice",
             known: "text",
+            appended: `${TIMER_DISPLAY_RULE}.`,
           },
         },
       },
@@ -270,6 +274,8 @@ export const HANDLE_MEMBERS = {
   permanentButton: {
     code: "TSV043",
     noun: "permanent button",
+    // (V30 §20, #1111)
+    unbuilt: ["disabled"],
     properties: {},
     methods: {
       remove: {

@@ -326,8 +326,10 @@ export type DiagnosticRule =
       readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */
       readonly elements?: readonly ItemTag[];
-      /** A call's receiver kinds without the method, where they are one kind of handle: its code and its sentence. */
+      /** The one kind of handle a receiver holds that has no such method or property: its code and its sentence. */
       readonly handle?: HandleKind;
+      /** The kinds of handle that have the property `handle` lacks and that a type test of `receiver` may still find. */
+      readonly tests?: readonly HandleKind[];
       /** Where they are one kind with the method that does not take the call's arguments: its contract's sentence. */
       readonly arguments?: string;
     }

@@ -639,6 +639,17 @@ function facts(condition: Expression, outcome: boolean, into: Fact[], work: Work
   }
 }
 
+/** The expressions whose type or `null` test a condition's outcome proves (`facts`). */
+export function provedTests(
+  condition: Expression,
+  outcome: boolean,
+  work: WorkLedger,
+): readonly Expression[] {
+  const proved: Fact[] = [];
+  facts(condition, outcome, proved, work);
+  return proved.map((fact) => fact.tested);
+}
+
 /** A narrowing definition G: its refined location, its form, where it is defined and where its input is read. */
 export interface Narrowing {
   /** The refined location: the stable path's text, followed by `[*]` per element step a collection test names. */
