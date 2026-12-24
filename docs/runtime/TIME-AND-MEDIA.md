@@ -119,19 +119,13 @@ and retries with the same action ID; if a block ended or replaced that action, t
 active. A failed session accepts no host input: such a request is `invalidPayload`, and Playrooms schedule no further
 observation for it.
 
-Expiry blocks compile to parameterless handler regions. A handler of the plan with `higherLevel` is a block of the
-higher level, every other one basic (#8508); no script form gives a block that level. A runtime entry starts a queued
-block before executing the next instruction, including from `waiting`: while no block runs, the oldest of the higher
-level, else the oldest; while a basic one runs, the oldest of the higher level. None starts while one of the higher
-level runs, a single-instruction commit window is open (an interaction result handoff or a settled terminal action), or
-a host step is pending: a storage write, capture, file store, or lock `work` step. Two blocks of different levels due
-at the same moment have two orders (#8781). The cues of one point of a sound are queued together, so the higher one goes
-first. Any other due work is settled one piece at a time, in the order below, and a queued block starts before the next
-piece: a basic timer due first runs to its first wait before a higher timer, `finish` block or cue of a sound that is
-due with it, and can still stop that one. Within a level the due order stands. The block runs in an interrupt call
-frame that saves the interrupted position, temporaries, scope and loop depth, the scene time the block started
-(`startedAtMs`), and the interrupted foreground delay, interaction, reading time, media wait, or lock `ask` step. An
-interrupt frame is not an author call, so `maxCallDepth` does not hold it back.
+Expiry blocks compile to parameterless handler regions. A runtime entry starts the first queued block before executing
+the next instruction, including from `waiting`, unless a block is already running, a single-instruction commit window is
+open (an interaction result handoff or a settled terminal action), or a host step is pending: a storage write, capture,
+file store, or lock `work` step. The block runs in an interrupt call frame that saves the interrupted position,
+temporaries, scope and loop depth, the scene time the block started (`startedAtMs`), and the interrupted foreground
+delay, interaction, reading time, media wait, or lock `ask` step. The interrupt frame may exceed `maxCallDepth` by one
+because it is not an author call.
 
 The suspended foreground action is inert: a completion for it returns `suspendedAction` without mutation. It also stands
 still (preempt and resume, owner decision on #829, 2026-10-11): it is no due work while the block runs. Its request's
@@ -145,15 +139,14 @@ watching its media: when the media ends or loads during the block, the wait sett
 `actionCompleted` without replacing `lastSettlement`, and its continuation runs once the block returns. Asynchronous
 timers and media keep running throughout.
 
-Blocks of one level never interrupt each other, so a repeating timer whose block takes at least as long as its period
-has its next round due whenever the block returns, and while that repeats the interrupted path cannot continue (owner
-decision, 2026-10-12). Developer warning `TSW018` reports this once per timer: when a still-active timer's block returns
-normally after a whole round of that timer ran out at its deadline inside the block. Its message names the timer
-statement and that round's length. A round is inside the block when it began at a round end during the block, or, for
-the round running as the block starts, when the expiry that queued the block began it. Rounds that another block held
-back, the round running as a held-back block starts, a round that the script ends through `remaining` or `pause()`, and
-a block left by `goto`, `end`, or `exit` do not count, nor does a round in which a block of the higher level ran over
-this one for any time. Engine order and stored times decide this, without arithmetic on lengths.
+Blocks never interrupt each other, so a repeating timer whose block takes at least as long as its period has its next
+round due whenever the block returns, and while that repeats the interrupted path cannot continue (owner decision,
+2026-10-12). Developer warning `TSW018` reports this once per timer: when a still-active timer's block returns normally
+after a whole round of that timer ran out at its deadline inside the block. Its message names the timer statement and
+that round's length. A round is inside the block when it began at a round end during the block, or, for the round
+running as the block starts, when the expiry that queued the block began it. Rounds that another block held back, the
+round running as a held-back block starts, a round that the script ends through `remaining` or `pause()`, and a block
+left by `goto`, `end`, or `exit` do not count. Engine order and stored times decide this, without arithmetic on lengths.
 The interrupt frame keeps whether its timer's current round is inside it (`currentRoundInBlock`) and the length of the
 last whole round (`endedRoundMs`), and the active timer record whether the warning was reported (`overrunReported`), so
 a restored session reports it at the same return, once.

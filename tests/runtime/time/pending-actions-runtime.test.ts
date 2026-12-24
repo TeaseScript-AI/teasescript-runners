@@ -160,7 +160,7 @@ test("runtimeTimedWork lists the work that comes due by time, which is where a h
   assert.deepEqual(due(button), [work("timer", 1_000), work("interaction", 5_000)]);
   button.observeTime(1_000, []);
   button.run();
-  assert.equal(button.view().interruptions[0]?.suspendedAction?.kind, "interaction");
+  assert.equal(button.view().suspendedAction?.kind, "interaction");
   assert.deepEqual(due(button), [work("delay", 3_000)]);
   button.observeTime(3_000, []);
   button.run();

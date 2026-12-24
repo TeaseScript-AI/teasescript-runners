@@ -46,22 +46,19 @@ import {
   type GeneratedState,
   type PlaceOwner,
   heldReferences,
-  innermostBlock,
-  parkedActions,
   rootFrame,
-  runningBlocks,
+  runningBlock,
   type SlotValue,
 } from "./chain.js";
 import { tablePlace } from "./places.js";
 import {
   blockStartsAt,
-  nextBlock,
-  noteBlockGone,
   releaseParkedMedia,
   returnFromChainBlock,
   startChainBlock,
 } from "./blocks.js";
 import { type Creators, pruneCreators } from "./creators.js";
+import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { coreClick, shownPermanentButton } from "../background/permanent-buttons.js";
 import { type ActivationRecord, createScopeRecord } from "../snapshot/save-records.js";
 import type { SessionStops } from "./stepping.js";
@@ -82,7 +79,7 @@ export type GeneratedExecution = CatchUpExecution<GeneratedState> & {
  * timer's due round by `settleTimer` and settles media's events.
  */
 export function generatedExecution(
-  build: Pick<GeneratedBuild<unknown>, "awaits" | "plan" | "higherBlocks">,
+  build: Pick<GeneratedBuild<unknown>, "awaits" | "plan">,
   speakers: readonly NativeSpeaker[],
   chain: readonly ChainFrame[],
   trace: () => EntryTrace | null,
@@ -114,20 +111,15 @@ export function generatedExecution(
         settlement.completedAtMs,
       ),
     settlementOwner: (action) => ({ place: action.place }),
-    nextBlock: (state) => nextBlock(state, chain, build),
-    parkedActions: () => parkedActions(chain),
+    blockRunning: () => runningBlock(chain) !== undefined,
+    parkedAction: () => runningBlock(chain)?.interruption.suspendedAction ?? null,
     requestOwner: (_state, resume) => {
       awaitAt(resume);
       return { place: resume };
     },
     settleOtherWork: (due, current, events) => {
       if (due.kind === "interaction")
-        timeOutWaiting(due, current, events, {
-          awaits,
-          parked: parkedActions(chain),
-          speakers,
-          trace: trace(),
-        });
+        timeOutWaiting(due, current, events, { awaits, parked: null, speakers, trace: trace() });
       else if (due.kind === "timer") settleTimer(due, current, events);
       else settleDueMedia(build.plan, current, due, events, media);
     },
@@ -181,8 +173,8 @@ export interface DrivenSession {
  */
 export interface FlowBreaks {
   count: number;
-  /** Per running block, outermost first, whether it asked a question; of a restored one it is not known, so it did. */
-  asked: boolean[];
+  /** Whether the running block asked a question; of a restored one it is not known, so it did. */
+  asked: boolean;
   /** The last question, or `null` before the first and where a restore does not know it. */
   question: LastQuestion | null;
 }
@@ -215,8 +207,7 @@ function countQuestion({ flow, state, chain }: DrivenSession): void {
   )
     flow.count += 1;
   flow.question = next;
-  const blocks = runningBlocks(chain).length;
-  if (blocks > 0) flow.asked[blocks - 1] = true;
+  if (runningBlock(chain) !== undefined) flow.asked = true;
 }
 
 /** What the driver does for a session's author units around each region entry. */
@@ -261,18 +252,10 @@ export function drive(session: DrivenSession): void {
     if (session.stops?.endsTurn(chain.at(-1)!) === true) return;
     // Every turn is an instruction boundary where a queued block may start: after catch-up, at a
     // callee's entry, at a completed call, after a goto, a block's return or `rt.due`'s or a release's yield.
-    const queued = session.execution.nextBlock(snapshot);
-    if (queued !== null && blockStartsAt(session.build, queued, chain.at(-1)!)) {
+    if (blockStartsAt(session.build, snapshot, session.execution.blockRunning, chain.at(-1)!)) {
       // The frame below keeps its handles, as a caller does.
       below += heldCount(session, chain.at(-1)!);
-      startChainBlock(
-        snapshot,
-        queued,
-        chain,
-        session.build,
-        session.creators,
-        session.state.trace,
-      );
+      startChainBlock(snapshot, chain, session.build, session.creators, session.state.trace);
       session.stops?.bind([chain.at(-1)!]);
       continue;
     }
@@ -317,7 +300,7 @@ export function drive(session: DrivenSession): void {
         error.toInfo(),
         path,
         state.events,
-        state.execution.parkedActions(snapshot),
+        state.execution.parkedAction(snapshot),
       );
       snapshot.contextualSpeaker = null;
       // A failed session runs nothing: its frames keep their handles as data, and the session holds none.
@@ -391,7 +374,7 @@ export function drive(session: DrivenSession): void {
       // Nothing can start a block between a boundary's `rt.due` and the mark after it, so a stop is taken running.
       if (
         state.snapshot.status !== "running" ||
-        session.execution.nextBlock(state.snapshot) !== null
+        blockMayStart(state.snapshot, session.execution.blockRunning)
       )
         throw new Error(
           `A region stopped at place ${frame.place} with the session ${state.snapshot.status}, or where a block may start.`,
@@ -415,7 +398,7 @@ export function drive(session: DrivenSession): void {
       // `rt.due` or `rt.releaseHandoff` answered that a block may start, and nothing ran since.
       if (
         state.snapshot.status !== "waiting" &&
-        session.execution.nextBlock(state.snapshot) === null
+        !blockMayStart(state.snapshot, session.execution.blockRunning)
       )
         throw new Error(`A region yielded at place ${frame.place} with nothing to wait on.`);
       countQuestion(session);
@@ -437,16 +420,12 @@ export function drive(session: DrivenSession): void {
       let removed = 0;
       for (let index = root; index < chain.length - 1; index += 1)
         removed += heldCount(session, chain[index]!);
-      const block = innermostBlock(chain);
-      const staying = runningBlocks(chain.slice(0, root)).length;
-      const abandons = staying < runningBlocks(chain).length;
-      session.flow.asked.splice(staying);
+      const abandons = chain.some(({ kind }, index) => kind === "block" && index > root);
+      if (abandons) session.flow.asked = false;
       if (abandons || !("end" in transfer)) session.flow.count += 1;
       if ("goto" in transfer) replaceInnermostRoot(session, transfer.goto);
       else if ("label" in transfer) resetToLabel(session, frame.activation, transfer.label);
       else endActivation(session);
-      if (block !== undefined && !chain.includes(block))
-        noteBlockGone(chain, block, state.snapshot.currentSessionTimeMs);
       pruneCreators(session.creators, state.snapshot, chain);
       references.length = below - removed;
       // A goto's fresh root and a label's reset one hold none; at an end the caller holds its own, saved at its call.
@@ -472,8 +451,8 @@ export function drive(session: DrivenSession): void {
     } else if (blockReturning) {
       // As at a function's return, the block's handles go with it.
       references.splice(below);
-      const [asked = false] = session.flow.asked.splice(runningBlocks(chain).length - 1);
-      if (asked) session.flow.count += 1;
+      if (session.flow.asked) session.flow.count += 1;
+      session.flow.asked = false;
       if (!returnFromChainBlock(state, chain, session.build, session.creators)) {
         references.length = 0;
         continue;

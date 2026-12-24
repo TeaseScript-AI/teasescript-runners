@@ -1,5 +1,6 @@
 import { beforePlace, heldAt, instructionOfPlace, placeIn } from "../../plan/instruction-places.js";
 import type { PlanDestination } from "../../plan/model.js";
+import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { type GeneratedBuild, inRegion, regionOf, instructionRegionOf } from "../chain/build.js";
 import { tablePlace } from "../chain/places.js";
 import type { ChainFrame, GeneratedState, SlotValue } from "../chain/chain.js";
@@ -86,8 +87,8 @@ export interface AwaitEntries {
   /**
    * `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` at a boundary `Q` after an instruction that may start a block
    * without waiting, where `blockStartAfter` puts it, or at the way a head chose (`wayPlaces`); its defects a
-   * place no boundary row of the plan, then one not of the running region (`inRegion`): it gives whether a queued block
-   * may start now (`state.execution.nextBlock`), and changes nothing.
+   * place no boundary row of the plan, then one not of the running region (`inRegion`): it gives `blockMayStart`'s
+   * answer at that instruction boundary, and changes nothing.
    */
   due(place: number): boolean;
   /**
@@ -158,7 +159,7 @@ export function awaitEntries(
       if (heldAt(build.rows.places, place)?.some((row) => row.role === "boundary") !== true)
         throw new Error(`The place ${place} is no boundary of the plan.`);
       ownResume(place);
-      return state.execution.nextBlock(state.snapshot) !== null;
+      return blockMayStart(state.snapshot, state.execution.blockRunning);
     },
     save: (frame, place, values) => {
       running(frame);

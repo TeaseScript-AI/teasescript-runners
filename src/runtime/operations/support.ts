@@ -73,9 +73,6 @@ export function assertEventSequenceCapacity(
 /** An action as its owed completion events count it: by its kind alone, whatever owner fields it carries. */
 export type ActionKind = { readonly kind: RuntimePendingActionSnapshot["kind"] } | null;
 
-/** The actions the running blocks interrupted, whose completion events stay reserved. */
-export type ParkedActions = readonly NonNullable<ActionKind>[];
-
 /** The actions of a state whose completion events stay reserved, by kind. */
 export interface OwingState {
   readonly foregroundAction: ActionKind;
@@ -83,11 +80,11 @@ export interface OwingState {
 }
 
 /**
- * The completion events a session's state owes: its foreground and background actions, and `parked`, the actions the
- * running blocks interrupted.
+ * The completion events a session's state owes: its foreground and background actions, and `parked`, the action a
+ * running block interrupted.
  */
-export function owedCompletionEvents(state: OwingState, parked: ParkedActions): number {
-  const actions = [state.foregroundAction, ...state.backgroundActions, ...parked];
+export function owedCompletionEvents(state: OwingState, parked: ActionKind): number {
+  const actions = [state.foregroundAction, ...state.backgroundActions, parked];
   return actions.reduce((count, action) => count + requiredActionCompletionEvents(action), 0);
 }
 
@@ -95,7 +92,7 @@ export function owedCompletionEvents(state: OwingState, parked: ParkedActions): 
 export function settlementSequence(
   current: OwingState & Pick<RuntimeSnapshot, "nextEventSequence">,
   action: NonNullable<ActionKind>,
-  parked: ParkedActions,
+  parked: ActionKind,
 ): number {
   return takeSequenceOwing(
     current,
