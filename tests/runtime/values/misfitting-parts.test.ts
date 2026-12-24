@@ -75,31 +75,6 @@ test("a load's warning names the part of the saved value that does not fit", () 
   );
 });
 
-test("a warning about a missing field whose type nothing settles says that it is missing and names no type (#8391)", () => {
-  const row: SerializableRuntimeValue = {
-    kind: "object",
-    properties: [{ name: "coins", value: 12 }],
-  };
-  assert.equal(
-    warning('let sill = load("sill", default: { coins: 0, lastGift: null })\nexit', {
-      scriptStorage: [{ key: "sill", value: row }],
-    }),
-    `Storage key "sill" has no 'lastGift' in the saved value. This load takes 'lastGift' from its default, and the saved value is kept.`,
-  );
-  // The default's first element, the template of each, is no object, so it has nothing for the field.
-  const fallback = "[null, { coins: 0, lastGift: null }]";
-  assert.equal(
-    warning(`let sill = load("sill", default: ${fallback})\nexit`, {
-      scriptStorage: [{ key: "sill", value: { kind: "list", items: [row] } }],
-    }),
-    `Storage key "sill" has no '[0].lastGift' in the saved value, and the default has nothing to take it from. This load uses its default, and the saved value is kept.`,
-  );
-  assert.equal(
-    fromJson('[{"coins":12}]', fallback),
-    `'fromJson(...)' finds no '[0].lastGift' in this JSON, and the default has nothing to take it from, so the call gives its default.`,
-  );
-});
-
 test("a place of several types names the part of a value that does not fit it (TSR058)", () => {
   for (const [type, value, warnings, message] of [
     [

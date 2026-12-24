@@ -15,8 +15,8 @@ import {
   jsonFieldMismatch,
   jsonKindMismatch,
   matchesValueType,
-  takesEveryValue,
 } from "./value-types.js";
+import { VALUE_KIND_NAMES } from "../../values/value-kinds.js";
 
 /*
  * Reading a value as the type a script expects of it, field by field (ADR 0021 rules 2.6 and 6.5): what `fromJson`
@@ -73,6 +73,28 @@ export type ExpectedReading =
   | { readonly kind: "whole"; readonly value: SerializableRuntimeValue }
   | { readonly kind: "fields"; readonly fields: readonly MissingField[] }
   | { readonly kind: "none"; readonly at: JsonMisfit & { readonly type: TypePlan } };
+
+/**
+ * Whether `type` takes every value: the type of a property that nothing settles, a `null` in an object default (F18),
+ * which JSON may leave out without a warning (ADR 0021 rule 2.6).
+ */
+function takesEveryValue(type: TypePlan): boolean {
+  if (type.kind !== "union") return false;
+  const open = new Set(
+    type.members.flatMap((member) =>
+      member.kind === "object"
+        ? member.properties.length === 0
+          ? ["object"]
+          : []
+        : "element" in member
+          ? member.element === null
+            ? [member.kind]
+            : []
+          : [member.kind],
+    ),
+  );
+  return VALUE_KIND_NAMES.every((kind) => open.has(kind));
+}
 
 /** A record's fields by name: an object's properties, indexed once, or for JSON a dict's entries, which are. */
 function fieldsOf(
