@@ -548,6 +548,7 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "json":
     case "absent":
     case "selection":
+    case "run-checked":
       return "TSV043";
   }
 }

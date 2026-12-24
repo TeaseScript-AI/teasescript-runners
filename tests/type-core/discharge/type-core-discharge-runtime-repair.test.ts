@@ -638,6 +638,74 @@ test("a field that fits, `null` included, survives a sibling's repair: fromJson 
   );
 });
 
+test("a saved value stays through a load and the next save where the default writes its field `null` in one object and leaves it out of another (V30 §15 and §25, #8305)", () => {
+  const list = stored([{ a: 7, n: 4 }, { a: 8 }]);
+  const replaced = "let d = {a: 1, n: null}\nif hostValue == 1 { d = {a: 2} }\n";
+  const parse =
+    'let p = fromJson("[{\\"a\\": 7, \\"n\\": 4}, {\\"a\\": 8}]", default: [{a: 1, n: null}, {a: 2}])';
+  const filled = 'let d = dict{}\nd["x"] = {a: 1, n: null}\nd["y"] = {a: 2}\n';
+  const dict = dictOf({ x: object({ a: 7, n: 4 }), y: object({ a: 8 }) });
+  for (const [load, value] of [
+    ['let v = load("k", default: [{a: 1, n: null}, {a: 2}])', list],
+    ['let v = load("k", default: [{a: 2}, {a: 1, n: null}])', list],
+    [`${parse}\nsave p as "k"\nlet v = load("k", default: [{a: 1, n: null}, {a: 2}])`, list],
+    [`${replaced}let v = load("k", default: d)`, object({ a: 7, n: "x" })],
+    [`${replaced}let v: object = load("k", default: d)`, object({ a: 7, n: "x" })],
+    [`${filled}let v = load("k", default: d)`, dict],
+    [
+      `${filled}let v = fromJson("{\\"x\\": {\\"a\\": 7, \\"n\\": 4}}", default: d)`,
+      dictOf({ x: object({ a: 7, n: 4 }) }),
+    ],
+  ] as const) {
+    const source = `${load}\nsave v as "k"\nexit\n`;
+    const entry = { key: "k", value };
+    const { status, warnings, snapshot } = runWith(candidatePlan(source), 0, [entry]);
+    assert.deepEqual([status, warnings, snapshot.scriptStorage], ["halted", [], [entry]], source);
+  }
+});
+
+test("a line that cannot take a value not known yet leaves a script its plan, the field then typed `null` (#8305, #2768)", () => {
+  for (const [read, field] of [
+    ['let v = load("k", default: [{a: 1, n: null}, {a: 2}])', "v[0].n"],
+    [
+      'let d = dict{}\nd["x"] = {a: 1, n: null}\nd["y"] = {a: 2}\nlet v = fromJson("{\\"x\\": {\\"a\\": 7, \\"n\\": null}}", default: d)',
+      'v["x"].n',
+    ],
+  ] as const) {
+    const source = `${read}\nlet t = 0\nt += ${field} otherwise 0\nsay t\nexit\n`;
+    assert.deepEqual(ran(runWith(candidatePlan(source), 0)), halted(["0"]), source);
+  }
+});
+
+test("a load whose default comes from a default's open field stops no player at a value its variable cannot take (V30 §25, #8305)", () => {
+  const players = { key: "p", value: stored([{ a: 7, n: 2.5 }, { a: 8 }]) };
+  const first = 'let v = load("p", default: [{a: 1, n: null}, {a: 2}])\n';
+  const direct = 'load("r", default: v[0].n otherwise 0)';
+  for (const [lines, entries, said] of [
+    [`let r = ${direct}`, [{ key: "r", value: 3.5 }], "0"],
+    [`let r = ${direct}`, [], "0"],
+    [
+      'let top = v[0].n otherwise 0\nlet r = load("r", default: top)',
+      [{ key: "r", value: 3.5 }],
+      "0",
+    ],
+    [`let r: number = ${direct}`, [{ key: "r", value: 3.5 }], "3.5"],
+    [`let rs = [1]\nrs.add(${direct})\nlet r = rs[1]`, [{ key: "r", value: 3.5 }], "0"],
+    [
+      `let r = 1\nfunction keep(q: integer) { r = q }\nkeep(${direct})`,
+      [{ key: "r", value: 3.5 }],
+      "0",
+    ],
+  ] as const) {
+    const source = `${first}${lines}\nsay r\nexit\n`;
+    const { status, said: texts } = runWith(candidatePlan(source), 0, [players, ...entries]);
+    assert.deepEqual([status, texts], ["halted", [said]], source);
+  }
+  // no field `null` in the default: the call keeps its plan
+  const outside = `let v = load("p", default: [{a: 1, n: hostValue}, {a: 2}])\nlet r = ${direct}\nsay r\nexit\n`;
+  assert.deepEqual(runWith(candidatePlan(outside), 5).said, ["5"]);
+});
+
 test("a field that fits, `null` included, survives a sibling's repair in a load, in three layers, and where the load's default runs as instructions (#1058)", () => {
   // a load repairs a stored record the same way and keeps the stored value, each field it repairs named by TSW016
   const stored = compiled(

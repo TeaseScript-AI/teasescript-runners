@@ -211,7 +211,7 @@ export const isMissing = (item: Item): boolean =>
   item.tag === "unknown" && (item.reasons & REASON.missing) !== 0;
 
 /** Items without their missing alternative: an unknown only missing goes, one with another reason keeps that reason. */
-function withoutMissing(items: readonly Item[]): Item[] {
+export function withoutMissing(items: readonly Item[]): Item[] {
   return items.flatMap((item) =>
     !isMissing(item)
       ? [item]

@@ -1,4 +1,4 @@
-import type { PlaceId } from "../../graph.js";
+import type { ContractFamily, PlaceId } from "../../graph.js";
 import type { CorePass } from "../answers.js";
 import { joinSteps } from "../budget.js";
 import type { Contract } from "../contract.js";
@@ -15,24 +15,15 @@ import {
   type ItemTag,
 } from "../items.js";
 import {
-  builtinResult,
-  clockResult,
-  contractKind,
-  conversionCategory,
   declaredResult,
   declaredMethod,
   declaredElement,
   fixedDeclaredResult,
-  interactionCategory,
   kindElement,
-  mediaRequest,
-  memberResult,
   methodCategory,
-  shownResult,
-  tagQueryElement,
-  tagQueryPick,
 } from "../method-categories.js";
-import { callItems, operationItems, type Operator } from "../operator-table.js";
+import { callItems, operationItems } from "../operator-table.js";
+import { givesOf, type MethodConstraint } from "../operation-rows/gives.js";
 import { indexedPlus } from "../indexes/plus-index.js";
 import { joinOperands, type ValueConstraint } from "../program.js";
 import type { AnalysisInput } from "../region/input.js";
@@ -52,36 +43,66 @@ import {
   emptyAt,
   heldReference,
   hostAt,
-  importItems,
+  isPlain,
   ingressNull,
-  mediaItems,
-  handlePropertyKind,
-  personFieldItems,
+  OPAQUE_MEMBER,
+  plainItems,
   selectedFallback,
   toggleItems,
   undecided,
   unknownItem,
 } from "./kinds.js";
 import { formAnswerItems } from "./form-answers.js";
-import { conversionKind, defaultOf, literalNull, unitKind } from "./terms.js";
+import { conversionKind, defaultOf, literalNull } from "./terms.js";
 
 // The kinds an operation's result can have, mirroring the value side's dispatch, and the operators' table.
 
-/** The operators the runtime's table has rows for, by the collector's operation names. */
-const OPERATORS: ReadonlyMap<string, Operator> = new Map(
-  (["+", "-", "*", "/", "%", "<", "<=", ">", ">="] as const).map((name) => [name, name]),
-);
-
 /** The kinds whose `union` makes a new collection of their own kind (V30 §16). */
-export const UNITED: ReadonlySet<ItemTag> = new Set(["list", "set"]);
+const UNITED: ReadonlySet<ItemTag> = new Set(["list", "set"]);
 
-export function operatorOf(constraint: ValueConstraint): Operator | null {
-  if (constraint.kind !== "operation") return null;
-  const { family, name } = constraint.contract;
-  if (family === "unary") return name === "-" ? "neg" : name === "+" ? "pos" : null;
-  if (family !== "operator" && family !== "comparison") return null;
-  return OPERATORS.get(name) ?? null;
+/**
+ * A new collection of its receiver's own kind (V30 §16), by the receiver's items: its unknowns as they are; the runtime's
+ * opaque answer on a kind without the method, `null` among them.
+ */
+export function ownCollection(receiver: readonly Item[], side: "contract" | "value"): Item[] {
+  return withoutEmpty(receiver).map((item) =>
+    heldAsIs(item)
+      ? item
+      : UNITED.has(item.tag)
+        ? carried(
+            {
+              ...makeItem(item.tag, item.writer),
+              ...(side === "value" ? { cert: item.cert } : {}),
+            },
+            [item],
+          )
+        : side === "value"
+          ? OPAQUE_MEMBER
+          : unknownItem(REASON.opaque),
+  );
 }
+
+/**
+ * The families below whose result this side calls everything unknown, but for a list's `+` and the weighted and line
+ * calls: a value has nothing there, and a handle its own property. To say so waits for #7492 and #7927 (#8080, comment
+ * 164014): decisions made over all calls read the unknown.
+ */
+const BELOW_UNKNOWN: ReadonlySet<ContractFamily> = new Set<ContractFamily>([
+  "operator",
+  "unary",
+  "comparison",
+  "logic",
+  "typeTest",
+  "numeric",
+  "random",
+  "listFunction",
+  "timer",
+  "media",
+  "camera",
+  "showButton",
+  "popup",
+  "range",
+]);
 
 /**
  * The shape (`kindedCall`) of the collector's operation of a call whose result's kind its arguments decide; `null` for
@@ -185,58 +206,157 @@ export function* contractOfOp(
       return [...(yield* contract.defaultKinds(c.fallback, rest, flow)), ...emptyAt(rest)];
   }
   if (c.kind !== "operation") return [unknownItem(REASON.external)];
-  const { family, name } = c.contract;
-  // a method whose contract fixes its result: a value of that kind made anew, as the value side gives it
-  const fixed = family === "method" && c.receiver !== null ? fixedDeclaredResult(name) : undefined;
-  if (fixed !== undefined) return rest.length === 0 ? [makeItem(fixed)] : [];
-  // a reference's method is opaque, a decision of its component
-  if (
-    family === "method" &&
-    c.receiver !== null &&
-    // #1668: a receiver decision
-    heldReference(yield* contract.valueReceiver(c.receiver))
-  )
+  const row = givesOf(c);
+  // (a list's `+` and the weighted and line calls answer below their root themselves)
+  const elements =
+    (row.kind === "operator" && row.operator === "+") || row.kind === "weighted or line";
+  if (rest.length > 0 && !elements && BELOW_UNKNOWN.has(c.contract.family))
     return [unknownItem(REASON.opaque)];
-  if (family === "interpolation") return rest.length === 0 ? [makeItem("string")] : [];
-  const person = family === "speakerField" ? personFieldItems(name, rest) : null;
-  if (person !== null) return person;
-  // a tag query's list of its matches, which may hold none (V30 §41); nothing below its element
-  const listed = family === "tagQuery" ? tagQueryElement(name) : undefined;
-  if (listed !== undefined)
-    return rest.length === 0
-      ? [makeItem("list", null, { declaredList: listed })]
-      : rest.length === 1 && rest[0] === "element"
-        ? [makeItem(listed), DECLARED_EMPTY]
-        : [];
-  // a tag query's pick, one match (V30 §41)
-  const picked = family === "tagQuery" ? tagQueryPick(name) : undefined;
-  if (picked !== undefined) return rest.length === 0 ? [makeItem(picked)] : [];
-  if (family === "say") {
-    // a say value's own `text` (docs/specifications/type-inference-accepted-record/contract.md#r4-467)
-    if (rest.length === 0) return [makeItem("messageHandle")];
-    const text = rest.length === 1 ? handlePropertyKind(["messageHandle"], rest[0]!) : undefined;
-    return text === undefined ? [unknownItem(REASON.opaque)] : [makeItem(text)];
-  }
-  // `2 s`, `1 calendar day`, `20 deg`
-  if (family === "unit" || family === "angle")
-    return rest.length > 0 ? [] : [makeItem(unitKind(family, name))];
-  // the builtins' declared results; a host function's is outside data
-  if (family === "builtin") {
-    const result = builtinResult(name);
-    if (result === undefined) return [unknownItem(REASON.external)];
+  if (isPlain(row)) return plainItems(row, rest, "contract");
+  if (row.kind === "method") return yield* methodItems(contract, row.call, rest, flow);
+  if (row.kind === "builtin") {
     if (rest.length > 0) return [];
     const fallback = defaultOf(c);
     return mergeItems(
       [
-        makeItem(result),
+        makeItem(row.result),
         ...(fallback === undefined ? [] : yield* contract.contractOfValue(fallback, flow)),
       ],
       scope,
     );
   }
-  const method = family === "method" && c.receiver !== null ? methodCategory(name) : undefined;
-  if (method !== undefined && c.receiver !== null && method.gives.kind !== "copy") {
-    const gives = method.gives;
+  if (row.kind === "operator") {
+    if (rest.length === 0) {
+      const operands: (readonly Item[])[] = [];
+      for (const argument of c.arguments)
+        // #1668: the operator table makes a new result
+        operands.push(withoutEmpty(yield* contract.contractOfValue(argument)));
+      const items = operationItems(row.operator, operands, scope, c.site);
+      return row.operator === "+"
+        ? declaredPlus(c.arguments, operands, items, contract.pass)
+        : items;
+    }
+    // #1384: an indexed run's terms holding the property, and those between them
+    // #1668: each term's read takes the flow
+    const indexed = yield* indexedPlus(contract.pass, c.result, rest, false, (term) =>
+      contract.contractOfValueAt(term, rest, flow),
+    );
+    if (indexed !== null) return indexed;
+    // (docs/specifications/type-inference-accepted-record/sharing.md#r4-87): a `+` fourth or later in a run of terms
+    // answers below its root as the run's third
+    const repeated = contract.plusRepeatOf(c.result, false);
+    if (repeated !== c.result) return yield* contract.contractOfValueAt(repeated, rest, flow);
+    return yield* joinedElements(contract, c.arguments, rest, flow);
+  }
+  if (row.kind === "rows") {
+    // a call whose result's kind its arguments decide, as an operator's: of one list, by its compared values
+    const kinded = kindedCallOf(c, program);
+    if (kinded === null) return plainItems({ kind: "open" }, rest, "contract");
+    const operands: (readonly Item[])[] = [];
+    if (kinded.compared !== null)
+      // #1668: one list's compared values: the call's rows make a new result, as the operator table does
+      operands.push(
+        withoutEmpty([
+          ...(yield* contract.contractOfValue(c.arguments[0]!)).filter(
+            (item) => item.tag === "unknown",
+          ),
+          ...(yield* contract.contractOfValueAt(c.arguments[0]!, kinded.compared, null)),
+        ]),
+      );
+    else
+      for (const argument of c.arguments)
+        // #1668: the call's rows make a new result, as the operator table does
+        operands.push(withoutEmpty(yield* contract.contractOfValue(argument)));
+    return callItems(kinded.name, operands, scope, c.site);
+  }
+  if (row.kind === "weighted or line") {
+    const chosen = weightedOrLineOf(c, program);
+    if (chosen === null) return plainItems({ kind: "open" }, rest, "contract");
+    return yield* weightedOrLineItems(
+      chosen,
+      c.arguments,
+      rest,
+      (value, path, sink) =>
+        path.length === 0
+          ? contract.contractOfValue(value, sink)
+          : contract.contractOfValueAt(value, path, sink),
+      scope,
+      c.site,
+      flow,
+    );
+  }
+  if (row.kind === "conversion") {
+    if (rest.length > 0) return [];
+    const conversion = row.to;
+    const fallback = defaultOf(c);
+    return mergeItems(
+      [
+        makeItem(conversionKind(conversion.result)),
+        ...(fallback !== undefined
+          ? convertedDefault(conversion, yield* contract.contractOfValue(fallback, flow))
+          : conversion.optional
+            ? [makeItem("null")]
+            : []),
+      ],
+      scope,
+    );
+  }
+  if (row.kind === "parse") {
+    const fallback = defaultOf(c);
+    const expected = yield* contract.expectedOf(c, rest, flow);
+    if (expected !== null) return expected;
+    if (fallback === undefined) return [unknownItem(REASON.external), ...emptyAt(rest)];
+    const items = yield* contract.defaultKinds(fallback, rest, flow);
+    // #1668: a predicate on the text's settled type: it decides eligibility, never the answer's items
+    const known =
+      items.some((item) => item.eligible === true) &&
+      (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
+    return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
+  }
+  if (row.kind === "toggles") return toggleItems(c, rest);
+  // (#1668: a form's reads decide its answer from its fields' types: no flow of their own yet)
+  if (row.kind === "form") {
+    flow?.opaque("form");
+    // #1668: a form's reads: its includer records `opaque`
+    return yield* formAnswerItems(contract, c, rest);
+  }
+  if (row.kind === "options") {
+    // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
+    // (#1668: a choice's reads decide presence as well as supply items: no flow of its own yet)
+    flow?.opaque("choice");
+    return mergeItems(
+      // #1668: a choice's options: its includer records `opaque`
+      yield* choiceItems(
+        c,
+        rest,
+        // #1668: a choice's reads: its includer records `opaque`
+        (value, path) => contract.contractOfValueAt(value, path),
+        contract.choiceKeysStored(),
+        contract.choiceOptions(c, false),
+      ),
+      scope,
+    );
+  }
+  return row satisfies never;
+}
+
+/** A method's items at `rest`, by its receiver's kinds and its category. */
+function* methodItems(
+  contract: Contract,
+  c: MethodConstraint,
+  rest: readonly string[],
+  flow: FlowSink | null,
+): Work<readonly Item[]> {
+  const { name } = c.contract;
+  const { scope } = contract.pass.program;
+  // a method whose contract fixes its result: a value of that kind made anew, as the value side gives it
+  const fixed = fixedDeclaredResult(name);
+  if (fixed !== undefined) return rest.length === 0 ? [makeItem(fixed)] : [];
+  // a reference's method is opaque, a decision of its component
+  // #1668: a receiver decision
+  if (heldReference(yield* contract.valueReceiver(c.receiver))) return [unknownItem(REASON.opaque)];
+  const gives = methodCategory(name)?.gives;
+  if (gives?.kind === "declared" || gives?.kind === "removed") {
     const out: Item[] = [];
     // (#1668: a declared result per receiver kind is made anew; the receiver's unknowns the answer holds as they are)
     const kinds = flow?.child() ?? null;
@@ -274,8 +394,8 @@ export function* contractOfOp(
   }
   // a copy of the elements, which may hold none where it takes a count: a receiver's own elements, or those its
   // kind declares (a range's whole numbers)
-  if (method !== undefined && c.receiver !== null && method.gives.kind === "copy") {
-    const copy = method.gives;
+  if (gives?.kind === "copy") {
+    const copy = gives;
     // #1668: the receiver's kinds decide the copy's
     const receiver = yield* contract.contractOfValue(c.receiver);
     if (rest.length === 0) return [carried(makeItem(copy.into), receiver)];
@@ -297,130 +417,22 @@ export function* contractOfOp(
       ...(copy.mayHoldNone && rest.length === 1 ? [EMPTY] : []),
     ]);
   }
-  if (family === "operator" && name === "+" && rest.length > 0) {
-    // #1384: an indexed run's terms holding the property, and those between them
-    // #1668: each term's read takes the flow
-    const indexed = yield* indexedPlus(contract.pass, c.result, rest, false, (term) =>
-      contract.contractOfValueAt(term, rest, flow),
-    );
-    if (indexed !== null) return indexed;
-    // (docs/specifications/type-inference-accepted-record/sharing.md#r4-87): a `+` fourth or later in a run of terms
-    // answers below its root as the run's third
-    const repeated = contract.plusRepeatOf(c.result, false);
-    if (repeated !== c.result) return yield* contract.contractOfValueAt(repeated, rest, flow);
-    const operands: (readonly Item[])[] = [];
-    // (#1668: each operand staged, kept under the join's filter where it drops `empty`, `plusDropsEmpty`)
-    const sides: FlowSink[] = [];
-    // (an operand admission rejected from the join gives it nothing: `joinElements`)
-    for (const argument of c.arguments)
-      if (contract.pass.lists.joined(argument)) {
-        const side = flow?.child() ?? null;
-        operands.push(yield* contract.contractOfValueAt(argument, rest, side));
-        if (side !== null) sides.push(side);
-      }
-    const drops = plusDropsEmpty(operands, rest);
-    for (const side of sides) flow!.attach(side, ...(drops ? (["withoutEmpty"] as const) : []));
-    return plusElements(operands, rest, contract.pass);
-  }
   // a collection's `union`: a new collection of the receiver's kind, its elements joined as `+` joins them
   // (docs/specifications/type-inference-accepted-record/contract.md#r4-479)
-  const united = family === "method" ? joinOperands(c) : null;
+  const united = gives?.kind === "joined" ? joinOperands(c) : null;
   if (united !== null) {
     if (rest.length === 0) {
       // (#1668: a new result made from the receiver's kinds; its unknowns the answer holds as they are)
       const kinds = flow?.child() ?? null;
-      const receiver = withoutEmpty(yield* contract.contractOfValue(united[0], kinds));
+      const receiver = yield* contract.contractOfValue(united[0], kinds);
       if (kinds !== null && receiver.some(heldAsIs)) flow!.attach(kinds, "unknown");
-      return mergeItems(
-        receiver.map((item) =>
-          heldAsIs(item)
-            ? item
-            : UNITED.has(item.tag)
-              ? carried(makeItem(item.tag, item.writer), [item])
-              : unknownItem(REASON.opaque),
-        ),
-        scope,
-      );
+      return mergeItems(ownCollection(receiver, "contract"), scope);
     }
     if (rest[0] !== "element") return [unknownItem(REASON.opaque)];
-    const operands: (readonly Item[])[] = [];
-    const sides: FlowSink[] = [];
-    for (const operand of united)
-      if (contract.pass.lists.joined(operand)) {
-        const side = flow?.child() ?? null;
-        operands.push(yield* contract.contractOfValueAt(operand, rest, side));
-        if (side !== null) sides.push(side);
-      }
-    const drops = plusDropsEmpty(operands, rest);
-    for (const side of sides) flow!.attach(side, ...(drops ? (["withoutEmpty"] as const) : []));
-    return plusElements(operands, rest, contract.pass);
+    return yield* joinedElements(contract, united, rest, flow);
   }
-  const conversion = family === "conversion" ? conversionCategory(name) : undefined;
-  if (conversion?.kind === "converts") {
-    if (rest.length > 0) return [];
-    const fallback = defaultOf(c);
-    return mergeItems(
-      [
-        makeItem(conversionKind(conversion.result)),
-        ...(fallback !== undefined
-          ? convertedDefault(conversion, yield* contract.contractOfValue(fallback, flow))
-          : conversion.optional
-            ? [makeItem("null")]
-            : []),
-      ],
-      scope,
-    );
-  }
-  if (conversion?.kind === "parses") {
-    const fallback = defaultOf(c);
-    const expected = yield* contract.expectedOf(c, rest, flow);
-    if (expected !== null) return expected;
-    if (fallback === undefined) return [unknownItem(REASON.external), ...emptyAt(rest)];
-    const items = yield* contract.defaultKinds(fallback, rest, flow);
-    // #1668: a predicate on the text's settled type: it decides eligibility, never the answer's items
-    const known =
-      items.some((item) => item.eligible === true) &&
-      (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
-    return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
-  }
-  const interaction = family === "interaction" ? interactionCategory(name) : undefined;
-  if (interaction?.kind === "asks") return rest.length === 0 ? [makeItem(interaction.result)] : [];
-  if (interaction?.kind === "toggles") return toggleItems(c, rest);
-  if (interaction?.kind === "import") return importItems(rest);
-  // (#1668: a form's reads decide its answer from its fields' types: no flow of their own yet)
-  if (interaction?.kind === "form") {
-    flow?.opaque("form");
-    // #1668: a form's reads: its includer records `opaque`
-    return yield* formAnswerItems(contract, c, rest);
-  }
-  const media = mediaRequest(family, name, c.evidence);
-  if (media !== undefined) return mediaItems(media, rest);
-  // a clock read gives its declared kind, as an ask does
-  const clock = family === "clock" ? clockResult(name) : undefined;
-  if (clock !== undefined) return rest.length === 0 ? [makeItem(clock)] : [];
-  // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
-  // (#1668: a choice's reads decide presence as well as supply items: no flow of its own yet)
-  if (interaction?.kind === "options") flow?.opaque("choice");
-  if (interaction?.kind === "options")
-    return mergeItems(
-      // #1668: a choice's options: its includer records `opaque`
-      yield* choiceItems(
-        c,
-        rest,
-        // #1668: a choice's reads: its includer records `opaque`
-        (value, path) => contract.contractOfValueAt(value, path),
-        contract.choiceKeysStored(),
-        contract.choiceOptions(c, false),
-      ),
-      scope,
-    );
   // a list of text's element (`declaredElement`), with none where it may hold none; nothing below it
-  if (
-    rest.length > 0 &&
-    family === "method" &&
-    c.receiver !== null &&
-    declaredElement("string", name) !== undefined
-  ) {
+  if (rest.length > 0 && declaredElement("string", name) !== undefined) {
     // (#1668: as a declared result below, the receiver's unknowns the answer holds as they are)
     const kinds = flow?.child() ?? null;
     const receiver = withoutEmpty(yield* contract.contractOfValue(c.receiver, kinds));
@@ -439,90 +451,47 @@ export function* contractOfOp(
       scope,
     );
   }
-  const chosen = weightedOrLineOf(c, program);
-  if (chosen !== null && c.kind === "operation")
-    return yield* weightedOrLineItems(
-      chosen,
-      c.arguments,
-      rest,
-      (value, path, sink) =>
-        path.length === 0
-          ? contract.contractOfValue(value, sink)
-          : contract.contractOfValueAt(value, path, sink),
-      scope,
-      c.site,
-      flow,
-    );
   if (rest.length > 0) return [unknownItem(REASON.opaque)];
-  const operator = operatorOf(c);
-  if (operator !== null) {
-    const operands: (readonly Item[])[] = [];
-    for (const argument of c.arguments)
-      // #1668: the operator table makes a new result
-      operands.push(withoutEmpty(yield* contract.contractOfValue(argument)));
-    const items = operationItems(operator, operands, scope, c.site);
-    return operator === "+" ? declaredPlus(c.arguments, operands, items, contract.pass) : items;
-  }
-  if (family === "logic" || family === "comparison" || family === "typeTest")
-    return [makeItem("boolean")];
-  const kinded = kindedCallOf(c, program);
-  if (kinded !== null) {
-    const operands: (readonly Item[])[] = [];
-    if (kinded.compared !== null)
-      // #1668: one list's compared values: the call's rows make a new result, as the operator table does
-      operands.push(
-        withoutEmpty([
-          ...(yield* contract.contractOfValue(c.arguments[0]!)).filter(
-            (item) => item.tag === "unknown",
-          ),
-          ...(yield* contract.contractOfValueAt(c.arguments[0]!, kinded.compared, null)),
-        ]),
+  // any other method, per receiver alternative: its declared result, made anew, else the runtime's opaque answer; the
+  // receiver's unknowns stay as they are (#1668). A receiver without items yet is a provisional bottom, and so
+  // is the result (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44)
+  const kinds = flow?.child() ?? null;
+  const receiver = withoutEmpty(yield* contract.contractOfValue(c.receiver, kinds));
+  if (kinds !== null && receiver.some(heldAsIs)) flow!.attach(kinds, "unknown");
+  return mergeItems(
+    receiver.flatMap((item) => {
+      if (heldAsIs(item)) return [item];
+      const declared = declaredMethod(item.tag, name);
+      if (declared === undefined) return [unknownItem(REASON.opaque)];
+      const field = declaredListField(item.tag, name);
+      return declared.map((tag) =>
+        carried(makeItem(tag, item.writer, tag === "list" ? field : {}), [item]),
       );
-    else
-      for (const argument of c.arguments)
-        // #1668: the call's rows make a new result, as the operator table does
-        operands.push(withoutEmpty(yield* contract.contractOfValue(argument)));
-    return callItems(kinded.name, operands, scope, c.site);
-  }
-  // a function of numbers or a random draw whose contract gives one kind for any arguments
-  const kind =
-    family === "numeric" || family === "random"
-      ? contractKind(
-          name,
-          c.arguments.length,
-          c.named.map((argument) => argument.name),
-        )
-      : undefined;
-  if (kind !== undefined) return [makeItem(kind)];
-  const member = family === "member" ? memberResult(name) : undefined;
-  if (member !== undefined) return member.map((kind) => makeItem(kind));
-  if (family === "timer" || family === "media") return [makeItem(family)];
-  const shown = shownResult(name);
-  if (shown !== undefined) return [makeItem(shown)];
-  if (family === "range") return [makeItem("range")];
-  // a method without a category, per receiver alternative: its declared result per receiver kind, else the
-  // runtime's opaque answer on a known kind; what the core cannot know keeps its own reasons. A receiver without items
-  // yet is a provisional bottom: the result stays the bottom
-  // (docs/specifications/type-inference-accepted-record/solver-and-work.md#r4-44)
-  if (family === "method" && c.receiver !== null) {
-    // (#1668: a declared result per receiver kind is made anew; the receiver's unknowns the answer holds as they are)
-    const kinds = flow?.child() ?? null;
-    const receiver = withoutEmpty(yield* contract.contractOfValue(c.receiver, kinds));
-    if (kinds !== null && receiver.some(heldAsIs)) flow!.attach(kinds, "unknown");
-    return mergeItems(
-      receiver.flatMap((item) => {
-        if (heldAsIs(item)) return [item];
-        const declared = declaredMethod(item.tag, name);
-        if (declared === undefined) return [unknownItem(REASON.opaque)];
-        const field = declaredListField(item.tag, name);
-        return declared.map((tag) =>
-          carried(makeItem(tag, item.writer, tag === "list" ? field : {}), [item]),
-        );
-      }),
-      scope,
-    );
-  }
-  return [unknownItem(REASON.external)];
+    }),
+    scope,
+  );
+}
+
+/** The elements of a join of `operands` at `rest` (`plusElements`). */
+function* joinedElements(
+  contract: Contract,
+  joined: readonly PlaceId[],
+  rest: readonly string[],
+  flow: FlowSink | null,
+): Work<readonly Item[]> {
+  const operands: (readonly Item[])[] = [];
+  // (#1668: each operand staged, kept under the join's filter where it drops `empty`, `plusDropsEmpty`)
+  const sides: FlowSink[] = [];
+  // (an operand admission rejected from the join gives it nothing: `joinElements`)
+  for (const operand of joined)
+    if (contract.pass.lists.joined(operand)) {
+      const side = flow?.child() ?? null;
+      operands.push(yield* contract.contractOfValueAt(operand, rest, side));
+      if (side !== null) sides.push(side);
+    }
+  const drops = plusDropsEmpty(operands, rest);
+  for (const side of sides) flow!.attach(side, ...(drops ? (["withoutEmpty"] as const) : []));
+  return plusElements(operands, rest, contract.pass);
 }
 
 /** The whole list kind promised by the same descriptor that answers its element step. */

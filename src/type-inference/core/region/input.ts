@@ -36,6 +36,15 @@ export interface AnalysisInput {
   readonly work: WorkLedger;
   /** Whether to check parts of whole outside values and how to report one to the route (#6463). */
   readonly outsideParts: { readonly owed: boolean; readonly made: (store?: FlowNode) => void };
+  /**
+   * Whether a field a default gives as `null` or leaves out is a value not known yet where the base types it `null`
+   * (`typedDefault`), how to report one to the route, and whether one was reported (#8305).
+   */
+  readonly nullParts: {
+    readonly open: boolean;
+    readonly met: () => void;
+    readonly wasMet: () => boolean;
+  };
   readonly scope: ItemScope;
   /** The view of the request the pass reads: each call of an identity function read as its argument (#2493). */
   readonly identity: IdentityView;

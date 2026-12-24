@@ -108,6 +108,38 @@ test("a load repairs by any type it reads, and never without one (#5087)", () =>
   ]);
 });
 
+test("a duration, a calendar duration and a load take a cell's check, and need each of their own fields (#8056)", () => {
+  for (const source of ["5 s", "2 calendar mo", 'load("k", default: 1)']) {
+    const compiled = plan(`let v = ${source}\nexit`);
+    const declared = at(compiled, "declareBinding");
+    const withValue = (change: (value: ExpressionPlan) => object) =>
+      edited(compiled, declared, (instruction) => {
+        assert.ok(instruction.kind === "declareBinding");
+        return { ...instruction, value: change(instruction.value) };
+      });
+    const checked = (kind: string) =>
+      withValue((value) => ({
+        ...value,
+        cellCheck: { type: { kind }, place: "this literal cell" },
+      }));
+    assert.deepEqual(errors(checked("integer")), [], source);
+    assert.deepEqual(
+      errors(checked("nothing")).map(([, path]) => path),
+      [`$.instructions[${declared}].value.cellCheck.type.kind`],
+      source,
+    );
+    const built = compiled.instructions[declared]!;
+    assert.ok(built.kind === "declareBinding");
+    // (without a load's `repair`, whose own rule would refuse a missing `type`)
+    const own = Object.entries(built.value).filter(([name]) => name !== "repair");
+    assert.deepEqual(errors(withValue(() => Object.fromEntries(own))), [], source);
+    for (const [field] of own) {
+      const lacking = Object.fromEntries(own.filter(([name]) => name !== field));
+      assert.notDeepEqual(errors(withValue(() => lacking)), [], `${source} without ${field}`);
+    }
+  }
+});
+
 test("a property of an object type has a presence of maybeAbsent or unproved alone (#5087)", () => {
   const compiled = plan('let v = load("k", default: 1)\nexit');
   const declared = at(compiled, "declareBinding");

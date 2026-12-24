@@ -33,6 +33,7 @@ import { Consumers, sameStores } from "./consumers.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
+import { nullAtOperand } from "./consumers/reports/warnings.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -723,6 +724,16 @@ export interface Answers {
   /** The binding a read at `node` reads, or `null` where it is no read of one. */
   bindingAt(node: FlowNode): PlaceId | null;
   /**
+   * What a possible `null` (`item`) owes at `node`, an operand of kinds `domain` that the run checks itself, beside the
+   * items that fit there: the error or warning any consumer's `null` gets (`nullAtOperand`); `null` for no value's node.
+   */
+  nullAtOperand(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    fits: readonly Item[],
+  ): CoreDiagnostic | null;
+  /**
    * #2768: the function whose body holds `node`, where it has one live call site, answered in one and the same
    * environment wherever it runs (`Environments.reached`); a read there of a value other than its own parameters' is
    * still the answer over all calls (`FunctionPlaces.#eachCall` passes only its own).
@@ -919,12 +930,12 @@ function analysedCore(
   if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
   if (
     request.callMode?.kind === "retryWithoutEnvironments" &&
-    (ownershipWork === 0 || request.withoutOutsideParts === undefined)
+    (ownershipWork === 0 || request.later === undefined)
   )
     program.work.record("environmentAttempt", request.callMode.previousWork);
-  // Only the first dispatch carries the other route. Retries already include it in their sum.
-  else if (request.withoutOutsideParts !== undefined && dispatches?.size === 0)
-    program.work.record("outsidePartsAttempt", request.withoutOutsideParts);
+  // Only the first dispatch carries the earlier analyses. Retries already include them in their sum.
+  else if (request.later !== undefined && dispatches?.size === 0)
+    program.work.record("earlierAnalyses", request.later.earlierWork);
   dispatches?.set(program.work, program.work.whole);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
   let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
@@ -1190,6 +1201,13 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
     case "vdn": {
       const node = parts[1] === "-" ? null : (program.flow.nodes[Number(parts[1])] ?? null);
       return values.onlyNull(Number(parts[0]), node);
+    }
+    case "lih": {
+      const facts = [...pass.definitions.loopAdds.values()]
+        .flat()
+        .find((d) => d.loop?.loop.head.id === Number(parts[1]))?.loop;
+      if (facts === undefined) throw new Error(`No loop is written '${key}'.`);
+      return values.heldBy(facts, parts[0] === "contract" ? "contract" : "exact");
     }
     case "lp": {
       // (`Contract.gathered`: its kind, literal, range, node, flags, path and rest)
@@ -1653,6 +1671,25 @@ class CoreAnswers implements Answers {
   public bindingAt(node: FlowNode): PlaceId | null {
     const value = this.#valueOf(node);
     return value === null ? null : (this.#pass.program.occurrenceOf.get(value) ?? null);
+  }
+
+  public nullAtOperand(
+    node: FlowNode,
+    item: Item,
+    domain: readonly ItemTag[],
+    fits: readonly Item[],
+  ): CoreDiagnostic | null {
+    const value = this.#valueOf(node);
+    const site = value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
+    if (site === null) return null;
+    const own = this.at(node)?.items ?? [];
+    // (a read of outside data holds its written type's `null` as part of its unknown, ADR 0021 rule 1.7)
+    const arriving =
+      own.find(({ tag }) => tag === "null") ??
+      own.find(({ tag, reasons }) => tag === "unknown" && (reasons & REASON.external) !== 0);
+    return this.#consumers.withFacts(
+      nullAtOperand(this.#consumers, site, item, arriving, domain, fits),
+    );
   }
 
   public oneEnvironment(node: FlowNode): number | null {
