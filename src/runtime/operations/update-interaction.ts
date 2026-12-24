@@ -33,13 +33,13 @@ export type InteractionUpdateOutcome =
 
 /**
  * An edit of a form or an import on any session's state: its outcome, and the foreground action given the form's new
- * answers or the import's new draft when it is `updated`. `positions` finds the action a running block parked and
+ * answers or the import's new draft when it is `updated`. `positions` finds the actions the running blocks parked and
  * whether a queued block may start, which the edit then waits for.
  */
 export function updatePendingInteraction<Owner extends object>(
   current: CatchUpState<Owner> & Pick<RuntimeSnapshot, "nextActionId">,
   request: unknown,
-  positions: Pick<CompletionPositions<Owner>, "parkedAction" | "blockMayStart">,
+  positions: Pick<CompletionPositions<Owner>, "parkedActions" | "blockMayStart">,
 ): InteractionUpdateOutcome {
   const external = captureExternalData(request);
   if (!external.ok || !isPlainRecord(external.value))
@@ -58,7 +58,7 @@ export function updatePendingInteraction<Owner extends object>(
   const actionId = value.actionId;
   const action = current.foregroundAction;
   if (action === null || action.actionId !== actionId) {
-    if (positions.parkedAction()?.actionId === actionId)
+    if (positions.parkedActions().some((parked) => parked.actionId === actionId))
       return { kind: "suspendedAction", actionId };
     const known =
       actionId < current.nextActionId ||

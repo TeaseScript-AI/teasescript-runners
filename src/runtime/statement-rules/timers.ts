@@ -13,7 +13,7 @@ import { isTimerDisplay, timerDisplayMessage } from "../../handle-rules.js";
 import type { RangeDraw } from "../expression-rules/draws.js";
 import { fault, internalFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertCounterCanAdvance,
   assertEventSequenceCapacity,
   type OwingState,
@@ -47,7 +47,7 @@ import type { RandomControl } from "../random/random-control.js";
 /**
  * The fields of a `wait` or a blocking timer that do not name its owner, from its evaluated duration (a range drawn once
  * through `random`), its display and its label: its deadline checked, and its action number and request sequence taken
- * while the completions of the state's actions and of the action a running block interrupted stay reserved, which
+ * while the completions of the state's actions and of the actions the running blocks interrupted stay reserved, which
  * `positions` finds only once a request is made. `null` for one of no time, which takes neither.
  */
 export function delayRequest<
@@ -55,7 +55,7 @@ export function delayRequest<
     Pick<RuntimeSnapshot, "nextEventSequence" | "nextActionId" | "currentSessionTimeMs">,
 >(
   snapshot: S,
-  positions: { parkedAction(state: S): ActionKind },
+  positions: { parkedActions(state: S): ParkedActions },
   random: RangeDraw,
   duration: SerializableRuntimeValue,
   unit: DurationUnitPlan | null,
@@ -78,7 +78,7 @@ export function delayRequest<
   assertEventSequenceCapacity(snapshot, 1 + ACTION_COMPLETION_EVENTS.delay, span);
   const requestEventSequence = takeSequenceOwing(
     snapshot,
-    owedCompletionEvents(snapshot, positions.parkedAction(snapshot)),
+    owedCompletionEvents(snapshot, positions.parkedActions(snapshot)),
   );
   const actionId = snapshot.nextActionId;
   snapshot.nextActionId += 1;
@@ -228,7 +228,7 @@ export function timerRequest<
     throw fault("TSR051", internalFault("The session has used up its action numbers."), span);
   }
   assertCounterCanAdvance(snapshot.nextTimerId, "nextTimerId");
-  const owed = (): number => owedCompletionEvents(snapshot, hooks.parkedAction(snapshot));
+  const owed = (): number => owedCompletionEvents(snapshot, hooks.parkedActions(snapshot));
   // The request, its eventual settlement, and the other active actions' completions must stay representable.
   assertEventSequenceCapacity(snapshot, 1 + ACTION_COMPLETION_EVENTS.timer + owed(), span);
   const timerId = snapshot.nextTimerId;

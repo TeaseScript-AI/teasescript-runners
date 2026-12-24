@@ -145,13 +145,13 @@ export async function loadPlay(
   return loadBuild(
     plan,
     table,
-    (rt) => {
+    (rt, d) => {
       const missing = missingFrom(names, new Map(Object.entries(rt)));
       if (missing.length > 0)
         throw new TypeError(
           `A generated module of ${files} reads what the runtime library does not have: ${missing.join(", ")}.`,
         );
-      return programFunction(rt);
+      return programFunction(rt, d);
     },
     Object.hasOwn(table, "unadmitted") ? { unadmitted: "stop" } : {},
   );

@@ -10,7 +10,7 @@ import type { RuntimeSnapshot } from "../snapshot/state.js";
 import { createCapturedSerializableList } from "../values/serializable-values.js";
 import type { CatchUpState, HandoffOf } from "./catch-up-state.js";
 import type { Completed } from "./model.js";
-import { type ActionKind, assertEventSequenceCapacity, settlementSequence } from "./support.js";
+import { type ParkedActions, assertEventSequenceCapacity, settlementSequence } from "./support.js";
 
 /** The fields a file store's completion reads and writes of a session's state. */
 export type FileStoreCompletionState<Owner extends object> = CatchUpState<Owner> &
@@ -30,7 +30,7 @@ export function settleFileStore<Owner extends object>(
   position: {
     readonly owner: Owner;
     readonly span: SourceSpan | PlanSourceLocation;
-    readonly parked: ActionKind;
+    readonly parked: ParkedActions;
   },
   continueAfter: () => void,
 ): Completed<Owner> {

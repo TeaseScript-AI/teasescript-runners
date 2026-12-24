@@ -26,7 +26,7 @@ import {
 import { timeoutLengthMessage, timeoutSceneTimeMessage } from "../../delay-rules.js";
 import { fault, internalFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertEventSequenceCapacity,
   owedCompletionEvents,
   type OwingState,
@@ -106,7 +106,7 @@ const PROSE_PRESENTATION: SerializableRuntimeValue = Object.freeze({
  */
 export function sayFormProse(
   state: OwingState & Pick<RuntimeSnapshot, "nextEventSequence">,
-  parked: ActionKind,
+  parked: ParkedActions,
   events: { push(event: SayEvent | DeveloperWarningEvent): number },
   span: SourceSpan,
   speaker: RuntimeSpeakerSnapshot | null,
@@ -187,7 +187,7 @@ export function requestInteraction<Owner extends object>(
   state: InteractionRequestState,
   instruction: Pick<InteractionActionCore, "interactionKind" | "expectedResult" | "target">,
   owner: Owner,
-  parked: ActionKind,
+  parked: ParkedActions,
   span: SourceSpan,
   open: () => OpenedInteraction,
 ): InteractionActionCore & Owner {

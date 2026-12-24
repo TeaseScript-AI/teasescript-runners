@@ -37,12 +37,15 @@ import {
 /** A state whose position and records name their instructions, as the oracle below reads it. */
 type TodayState = Omit<
   PlayerRuntimeState,
-  "foregroundAction" | "backgroundActions" | "suspendedAction"
+  "foregroundAction" | "backgroundActions" | "interruptions"
 > & {
   readonly nextInstruction: number;
   readonly foregroundAction: RuntimeForegroundActionSnapshot | null;
   readonly backgroundActions: readonly RuntimePendingActionSnapshot[];
-  readonly suspendedAction: RuntimeInterruptibleActionSnapshot | null;
+  readonly interruptions: readonly {
+    readonly suspendedAction: RuntimeInterruptibleActionSnapshot | null;
+    readonly startedAtMs: number;
+  }[];
 };
 
 /**
@@ -66,7 +69,10 @@ function today(session: Pick<PlayerRuntimeSession, "plan" | "state">): TodayStat
               ? plan.files[0]!.startInstruction
               : instructionOfPlace(state.place),
           foregroundAction: state.foregroundAction === null ? null : named(state.foregroundAction),
-          suspendedAction: state.suspendedAction === null ? null : named(state.suspendedAction),
+          interruptions: state.interruptions.map(({ suspendedAction, startedAtMs }) => ({
+            suspendedAction: suspendedAction === null ? null : named(suspendedAction),
+            startedAtMs,
+          })),
           backgroundActions: state.backgroundActions.map(named),
         };
   assert.ok(
@@ -137,7 +143,7 @@ export function viewed(session: PlayerSession) {
   const critical = [
     ...state.backgroundActions.filter((a) => a.kind === "media"),
     ...(state.foregroundAction === null ? [] : [state.foregroundAction]),
-    ...(state.suspendedAction === null ? [] : [state.suspendedAction]),
+    ...state.interruptions.flatMap(({ suspendedAction }) => suspendedAction ?? []),
   ].map((action) => action.actionId);
   if (session.callView === null) {
     assert.equal(result.calls, null);
@@ -155,7 +161,7 @@ export function viewed(session: PlayerSession) {
       const actions = [
         ...own.backgroundActions,
         ...(own.foregroundAction === null ? [] : [own.foregroundAction]),
-        ...(own.suspendedAction === null ? [] : [own.suspendedAction]),
+        ...own.interruptions.flatMap(({ suspendedAction }) => suspendedAction ?? []),
       ];
       for (const [id, fact] of Object.entries(session.facts.owners)) {
         const action = actions.find((each) => each.actionId === Number(id));
@@ -366,12 +372,14 @@ function planDebugNow(
 
   const timers: PlayerDebugTimer[] = [];
   const delays = [
-    ...(foreground === null ? [] : [{ action: foreground, suspended: false }]),
-    ...(snapshot.suspendedAction === null
-      ? []
-      : [{ action: snapshot.suspendedAction, suspended: true }]),
+    ...(foreground === null ? [] : [{ action: foreground, suspended: false, at: now }]),
+    ...snapshot.interruptions.flatMap(({ suspendedAction, startedAtMs }) =>
+      suspendedAction === null
+        ? []
+        : [{ action: suspendedAction, suspended: true, at: startedAtMs }],
+    ),
   ];
-  for (const { action, suspended } of delays) {
+  for (const { action, suspended, at } of delays) {
     if (action.kind !== "delay" || debugWaitKind(plan, action) !== "timer") continue;
     timers.push({
       actionId: action.actionId,
@@ -380,10 +388,7 @@ function planDebugNow(
       label: action.label,
       repeat: false,
       state: suspended ? "suspended" : "running",
-      remainingMs: Math.max(
-        0,
-        action.deadlineMs - (suspended ? (snapshot.suspendedAtMs ?? now) : now),
-      ),
+      remainingMs: Math.max(0, action.deadlineMs - at),
       startedAt: debugLocation(plan, action.owningInstruction),
     });
   }
