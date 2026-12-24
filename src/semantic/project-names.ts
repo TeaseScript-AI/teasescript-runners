@@ -1,14 +1,7 @@
 import type {
-  Expression,
-  ForStatement,
   FunctionDeclaration,
-  FunctionParameter,
   GlobalStatement,
   Identifier,
-  InteractionExpression,
-  LabelStatement,
-  LetStatement,
-  Program,
   SpeakerDeclaration,
 } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
@@ -18,7 +11,6 @@ import {
   runsOnItsOwn,
   sessionDeclarations,
   setsDefaultSpeaker,
-  someNode,
 } from "../project-globals.js";
 import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../project-paths.js";
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
@@ -27,47 +19,6 @@ import { PLAYER } from "../speaker-terms.js";
 import { LEAVES_TYPES_CHECKABLE, semanticCode, type NamePassCode } from "./diagnostics.js";
 import { ProjectFiles } from "./nearest-file.js";
 import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js";
-
-/** What a file can declare at its top level for itself alone. */
-export type FileNameKind = "variable" | "function";
-
-/** The names that a file declares, in its blocks and functions too, with its labels and the declarations refused. */
-function declaredNames(program: Program): ReadonlySet<string> {
-  const names = new Set<string>();
-  const roots = new Set<Program | Expression>([program]);
-  const visit = (node: { readonly kind?: unknown }): boolean => {
-    // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
-    const declaration = node as
-      | ForStatement
-      | FunctionDeclaration
-      | FunctionParameter
-      | GlobalStatement
-      | InteractionExpression
-      | LabelStatement
-      | LetStatement
-      | SpeakerDeclaration;
-    switch (declaration.kind) {
-      case "forStatement":
-        names.add(declaration.variable.name);
-        if (declaration.valueVariable !== null) names.add(declaration.valueVariable.name);
-        break;
-      case "functionDeclaration":
-      case "functionParameter":
-      case "globalStatement":
-      case "labelStatement":
-      case "letStatement":
-      case "speakerDeclaration":
-        names.add(declaration.name.name);
-        break;
-      // `someNode` stops at an ask's named arguments, whose values can hold a block, as a timer's (#5689).
-      case "interactionExpression":
-        for (const argument of declaration.formArguments) roots.add(argument.value);
-    }
-    return false;
-  };
-  for (const root of roots) someNode(root, visit);
-  return names;
-}
 
 /** The project scope: host globals, then the globals, speakers, and global functions of every file. */
 export class ProjectNames {
@@ -236,42 +187,6 @@ export class ProjectNames {
 
   public get projectFiles(): ProjectFiles {
     return (this.#projectFiles ??= new ProjectFiles(this.labels.keys()));
-  }
-
-  /** The names that a file declares, found for a file at the first question about it. */
-  readonly #declaredNames = new Map<number, ReadonlySet<string>>();
-
-  /** Whether `file` declares `name` anywhere, also after its use, out of its reach, or where that is refused. */
-  public declares(file: number, name: string): boolean {
-    let names = this.#declaredNames.get(file);
-    if (names === undefined) {
-      names = declaredNames(this.files[file]!.program);
-      this.#declaredNames.set(file, names);
-    }
-    return names.has(name);
-  }
-
-  /** The first file whose top level declares each name. */
-  #ownNames: Record<FileNameKind, Map<string, number>> | null = null;
-
-  /**
-   * The path of the first other file that declares the variable or function `name`, which is out of reach in `file`, or
-   * `null`, also where `file` declares the name itself. A name out of reach is no global of the project, so that
-   * declaration is that file's own.
-   */
-  public otherFileWith(kind: FileNameKind, name: string, file: number): string | null {
-    if (this.#ownNames === null) {
-      this.#ownNames = { variable: new Map(), function: new Map() };
-      for (const [index, { program }] of this.files.entries())
-        for (const statement of program.statements) {
-          if (statement.kind !== "letStatement" && statement.kind !== "functionDeclaration")
-            continue;
-          const names = this.#ownNames[statement.kind === "letStatement" ? "variable" : "function"];
-          if (!names.has(statement.name.name)) names.set(statement.name.name, index);
-        }
-    }
-    const other = this.#ownNames[kind].get(name);
-    return other === undefined || this.declares(file, name) ? null : this.files[other]!.path;
   }
 
   /** Whether a file sets the default speaker anywhere, which a message without `as` needs for its `speaker`. */

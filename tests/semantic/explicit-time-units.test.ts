@@ -408,7 +408,7 @@ test("a number added to a duration in a wait has its own code", () => {
     [
       [
         "TSV035",
-        "'+' cannot combine a whole number (integer) and a duration. The unit 's' belongs to 'randomInteger(0..35)' alone. A number counts as a time only with a unit after it, as in '5 s' or '(5 + 10) s'.",
+        "A duration and a number cannot be combined with '+'. Put the expression in parentheses with the unit after them, such as 'wait (15 + randomInteger(0..35)) s'.",
       ],
     ],
   );

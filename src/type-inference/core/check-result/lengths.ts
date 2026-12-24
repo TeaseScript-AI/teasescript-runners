@@ -23,7 +23,6 @@ import {
   emptyRangeProblem,
   rangeStartProblem,
   rangeText,
-  threeDotsFix,
   wholeRangeMessage,
 } from "../../../range-checks.js";
 import { describeShownValue } from "../../../runtime/values/value-types.js";
@@ -46,12 +45,11 @@ import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 
 /**
  * A range bound's kinds by the core's answer at it, and those its place is written or decided by where it reads one
- * (`null` where it has none); and the advice for three dots, where it is right after the range's two (`threeDotsFix`).
+ * (`null` where it has none).
  */
 interface BoundKinds {
   readonly kinds: readonly string[];
   readonly place: readonly string[] | null;
-  readonly threeDots: string | null;
 }
 
 /**
@@ -94,15 +92,9 @@ export function knownLengthProblems(
     const answer = answers.at(nodeOf(answers, index, bound));
     const read = answer?.place ?? null;
     const admitted = read === null ? null : answers.place(read.id, read.path).admitted;
-    const { source } = answers.identity.source.files[index.fileOf(bound)]!;
-    const start = bound.span.start.offset;
     return {
       kinds: withoutEmpty(answer?.items ?? []).map((item) => item.tag),
       place: admitted === null || admitted.by === "undecided" ? null : admitted.kinds,
-      threeDots:
-        source.slice(start - 2, start) === ".."
-          ? threeDotsFix(source.slice(start, bound.span.end.offset))
-          : null,
     };
   };
   for (const statement of index.statements)
@@ -294,12 +286,7 @@ function rangeProblems(
           problem(
             bound,
             "TSV010",
-            wholeRangeMessage(
-              subject,
-              `its ${side} is ${describeValue(NUMBER_TYPE)}`,
-              "",
-              kinds(bound).threeDots ?? undefined,
-            ),
+            wholeRangeMessage(subject, `its ${side} is ${describeValue(NUMBER_TYPE)}`),
           ),
         )
       : [];

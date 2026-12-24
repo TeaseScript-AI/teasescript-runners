@@ -69,13 +69,15 @@ diagnostic	TSV011	2768	a warning over all calls that each call's own answer does
 diagnostic	TSV011	6848	a repeating timer's round or an askForm timeout the compiler knows, which plans and stops when the script runs
 diagnostic	TSV012	6642	a loop over an optional list a let narrowed, which warns that it is set inside an 'if'
 diagnostic	TSV020	6431	min or max of one value the compiler sees is no list, or with by: beside it, which compiles and stops when the script runs
-diagnostic	TSV049	6416	a code the registry gives the type checker, which does not report it (it answers TSV078)
+diagnostic	TSV035	6416	a code the registry gives the type checker, which reports neither it nor TSV049 (it answers TSV043 and TSV078)
+diagnostic	TSV035	6850	a number combined with a duration, which gets TSV043 and another text
 diagnostic	TSV036	6848	a cue's position the compiler knows, which plans and stops when the script runs
 diagnostic	TSV038	6847	a key the compiler sees is no text, at a load or behind a sign, which plans and stops with TSR054
 diagnostic	TSV038	2768	a key a call of an untyped function gives as a number or true, which plans where V30 gives the error
 diagnostic	TSV039	3810	a computed askInteger prefill V30 calls wrong: a number, or a value known to be null
 diagnostic	TSV041	2768	a value a call's own answer types (V30 §11), which warns or passes where V30 gives its error
 diagnostic	TSV041	6398	one outside value warned twice at the place it is stored into
+diagnostic	TSV041	6410	a compile message that names a line of another file without the file
 diagnostic	TSV041	6536	a timer's property read into or stored from a typed place, which warns where V30 types it by the handle
 diagnostic	TSV041	6493	a get default of another type than the elements or values that a later add or store to the list or dict decides
 diagnostic	TSV041	6493	a get default of another type than the dict's values, which the compile lets through
