@@ -4,7 +4,7 @@ import { type MessageMarkup } from "../../message-markup.js";
 import { isDelayLength, pacingMessage } from "../../delay-rules.js";
 import { fault, internalFault, RuntimeFault } from "../errors.js";
 import {
-  type ActionKind,
+  type ParkedActions,
   assertCounterCanAdvance,
   assertEventSequenceCapacity,
   owedCompletionEvents,
@@ -206,11 +206,11 @@ export function effectiveSaySkippable(
 
 /**
  * Appends a say's event to `events`, its sequence taken from `state` while the completions of its actions and of
- * `parked`, the action a running block interrupted, stay reserved.
+ * `parked`, the actions the running blocks interrupted, stay reserved.
  */
 export function emitSay(
   state: OwingState & Pick<RuntimeSnapshot, "nextEventSequence">,
-  parked: ActionKind,
+  parked: ParkedActions,
   events: { push(event: SayEvent): number },
   span: SourceSpan,
   speaker: OutputSpeaker | null,
@@ -241,7 +241,7 @@ export function emitSay(
 export function readingTimeRequest(
   state: OwingState &
     Pick<RuntimeSnapshot, "nextEventSequence" | "nextActionId" | "currentSessionTimeMs">,
-  parked: ActionKind,
+  parked: ParkedActions,
   span: SourceSpan,
   durationMs: number,
   skippable: boolean,

@@ -96,10 +96,6 @@ export function stopIs(
     { state: { ...before.state, ...changes }, globals: before.globals },
     { state, globals },
   );
-  assert.deepEqual(
-    [session.view().suspendedAction, session.view().suspendedAtMs],
-    [null, null],
-    label,
-  );
+  assert.deepEqual(session.view().interruptions, [], label);
   return { state, globals };
 }

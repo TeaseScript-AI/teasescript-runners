@@ -9,14 +9,16 @@ import { failSession } from "../operations/session-end.js";
 import { checkResumed, resumeParkedAction, startBlock } from "../operations/timer-handlers.js";
 import { createScopeRecord, type ScopeRecord } from "../snapshot/save-records.js";
 import type { NativeValue } from "../native/values/native-value.js";
-import { blockMayStart, reportBlockOverrun } from "../operations/timer-lifecycle.js";
+import { noteBlockAbove, reportBlockOverrun } from "../operations/timer-lifecycle.js";
 import { type GeneratedBuild, regionRecordSlot } from "./build.js";
 import {
   type BlockFrame,
   type ChainFrame,
   type GeneratedState,
+  innermostBlock,
+  parkedActions,
   type PlaceOwner,
-  runningBlock,
+  runningBlocks,
   type SlotValue,
 } from "./chain.js";
 import { type Creators, pruneCreators } from "./creators.js";
@@ -25,21 +27,47 @@ import { PARKED_KINDS } from "./waiting-kinds.js";
 // A timer's, a button's or media's block on the chain: the start and return of `../operations/timer-handlers.ts`
 // share the queue's and the interruption's part; the frame's part is here.
 
+/** A queued block of a session of generated code. */
+type Queued = GeneratedState["pendingTimerHandlers"][number];
+
 /**
- * Whether the first queued block starts at the resume place `place` of the top frame `frame`: a block may start in the
- * state (`blockMayStart`), and it is none of a play whose handle that frame has still to store. Such a one, due while
- * another block ran over the play's wait, starts at the boundary after the store (V30, Cues; #8388).
+ * The queued block that may start now (#8508): while no block runs, the oldest of the higher level, else the oldest;
+ * while a basic one runs, the oldest of the higher level; `null` for none, and for every other state no block starts
+ * in: an ended session, an answer its consumer has still to take, a foreground step that cannot be interrupted.
+ */
+export function nextBlock(
+  state: GeneratedState,
+  chain: readonly ChainFrame[],
+  { higherBlocks }: Pick<GeneratedBuild<unknown>, "higherBlocks">,
+): Queued | null {
+  const queue = state.pendingTimerHandlers;
+  const foreground = state.foregroundAction;
+  if (
+    queue.length === 0 ||
+    (state.status !== "ready" && state.status !== "running" && state.status !== "waiting") ||
+    state.interactionResultHandoff !== null ||
+    (foreground !== null && interruptibleAction(foreground) === null)
+  )
+    return null;
+  const running = innermostBlock(chain);
+  if (running !== undefined && (higherBlocks.size === 0 || higherBlocks.has(running.functionId)))
+    return null;
+  const higher = queue.find((queued) => higherBlocks.has(queued.handlerFunctionId));
+  return higher ?? (running === undefined ? queue[0]! : null);
+}
+
+/**
+ * Whether `queued`, which may start now (`nextBlock`), starts at the resume place `place` of the top frame `frame`:
+ * not where it is of a play whose handle that frame has still to store. Such a one, due while another block ran over
+ * the play's wait, starts at the boundary after the store (V30, Cues; #8388).
  */
 export function blockStartsAt(
   build: Pick<GeneratedBuild<unknown>, "unstoredHandles">,
-  state: GeneratedState,
-  blockRunning: (state: GeneratedState) => boolean,
+  queued: Queued,
   frame: ChainFrame,
   place: number = frame.place,
 ): boolean {
-  if (!blockMayStart(state, blockRunning)) return false;
   const slot = heldAt(build.unstoredHandles, place);
-  const queued = state.pendingTimerHandlers[0]!;
   if (slot === undefined || !("mediaId" in queued)) return true;
   const handle = frame.slots[slot];
   return !(
@@ -51,19 +79,19 @@ export function blockStartsAt(
 }
 
 /**
- * Starts the first queued block: its expiry, cue or click is taken, the foreground action parked and the session
+ * Starts the queued block `queued`: its expiry, cue or click is taken, the foreground action parked and the session
  * runs. Its frame stands on `chain` at its region's entry, every slot unset but its region
  * record, opened now, and a media block's own handle (`BlockRegion.self`), in its creator's activation, with the
  * records that creator shares.
  */
 export function startChainBlock(
   state: GeneratedState,
+  queued: Queued,
   chain: ChainFrame[],
   build: Pick<GeneratedBuild<unknown>, "blocks">,
   creators: Creators,
   trace: EntryTrace | null,
 ): void {
-  const queued = state.pendingTimerHandlers[0]!;
   const { handlerFunctionId } = queued;
   const creator =
     "timerId" in queued
@@ -76,7 +104,7 @@ export function startChainBlock(
   const region = build.blocks.get(handlerFunctionId);
   if (activation === undefined || activation === null || region === undefined)
     throw new Error(`The queued block of function ${handlerFunctionId} has no creator or region.`);
-  const interruption = startBlock(state, (action) =>
+  const interruption = startBlock(state, queued, (action) =>
     PARKED_KINDS.includes(action.kind) ? interruptibleAction(action) : null,
   );
   const slots = new Array<SlotValue>(region.slots.size).fill(undefined);
@@ -120,6 +148,13 @@ export function returnFromChainBlock(
   // EVIDENCE: invariant: the driver returns from a block only when its frame is the top one.
   const frame = chain.pop() as BlockFrame;
   const snapshot = state.snapshot;
+  const below = innermostBlock(chain);
+  if (below !== undefined)
+    noteBlockAbove(
+      below.interruption,
+      frame.interruption.startedAtMs,
+      snapshot.currentSessionTimeMs,
+    );
   const { awaits, reentries, plan } = build;
   const instructionOf = ({ place }: PlaceOwner): number => {
     const known = awaits.get(place) ?? reentries.get(place);
@@ -142,28 +177,30 @@ export function returnFromChainBlock(
     chain.at(-1)!.place = beforePlace(instruction);
     pruneCreators(creators, snapshot, chain);
     const path = error.path ?? instructionSourcePath(plan, instruction);
-    failSession(snapshot, error.toInfo(), path, state.events, null);
+    failSession(snapshot, error.toInfo(), path, state.events, parkedActions(chain));
     return false;
   }
-  reportBlockOverrun(plan, snapshot, frame.interruption, state.events);
+  reportBlockOverrun(plan, snapshot, frame.interruption, state.events, parkedActions(chain));
   pruneCreators(creators, snapshot, chain);
   return true;
 }
 
 /**
- * The release of the media wait the running block on `chain` parked: `settle`'s settlement, the wait then gone from the
- * block's interruption, so the block's return continues after the play; `null`,
- * the interruption kept, while no block runs, its parked action is no media wait, or `settle` does not release it.
+ * The release of a media wait a running block on `chain` parked: `settle`'s settlement, the wait then gone from that
+ * block's interruption, so its return continues after the play; `null`, the interruptions kept, where no block parked a
+ * media wait that `settle` releases.
  */
 export function releaseParkedMedia(
   chain: readonly ChainFrame[],
 ): MediaHooks<GeneratedState>["releaseParked"] {
   return (_state, settle) => {
-    const block = runningBlock(chain);
-    const parked = block?.interruption.suspendedAction;
-    if (block === undefined || parked?.kind !== "mediaPlayback") return null;
-    const settlement = settle(parked);
-    if (settlement !== null) block.interruption = { ...block.interruption, suspendedAction: null };
-    return settlement;
+    for (const block of runningBlocks(chain)) {
+      const parked = block.interruption.suspendedAction;
+      const settlement = parked?.kind === "mediaPlayback" ? settle(parked) : null;
+      if (settlement === null) continue;
+      block.interruption = { ...block.interruption, suspendedAction: null };
+      return settlement;
+    }
+    return null;
   };
 }

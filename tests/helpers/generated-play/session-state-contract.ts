@@ -110,10 +110,8 @@ export function checkSayStaging<S extends EntryState<S>>(
   }
   if (parked === undefined) return;
   const state = planned(parked(), true);
-  const action = state.execution.parkedAction(state.snapshot);
-  assert.ok(action !== null, "the state has a parked action");
-  const owed = owedCompletionEvents(state.snapshot, action);
-  assert.ok(owed > owedCompletionEvents(state.snapshot, null));
+  const owed = owedCompletionEvents(state.snapshot, state.execution.parkedActions(state.snapshot));
+  assert.ok(owed > owedCompletionEvents(state.snapshot, []), "the state has a parked action");
   // Room for every reserved completion but not the say's event as well: counting the parked action's completion fails
   // it, and one number more lets it through.
   const ping: SayConstant = {

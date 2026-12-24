@@ -6,7 +6,6 @@ import type {
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
-import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { copySpan } from "../../plan/source-location.js";
 import { preparedInteractionOperands } from "../../plan/temporary-uses.js";
 import { type GeneratedBuild, inRegion, instructionRegionOf } from "../chain/build.js";
@@ -71,7 +70,7 @@ export interface InteractionEntries {
   /**
    * The handoff released at the boundary `place`: `2(i + 2)` of the ask or capture `i` whose answer it holds, after its
    * consumer, or `2(i + 1)` of a file conversion or lock `i`, its own answer cleared if it holds one, none held being
-   * no defect there (as where it asked for no step). It gives whether a block may start there now (`blockMayStart`, as
+   * no defect there (as where it asked for no step). It gives whether a block may start there now (`nextBlock`, as
    * `rt.due`'s). Any other handoff or place is a defect.
    */
   releaseHandoff(place: number): boolean;
@@ -138,7 +137,7 @@ export function interactionEntries(
       snapshot,
       constant,
       owner,
-      state.execution.parkedAction(snapshot),
+      state.execution.parkedActions(snapshot),
       span,
       () => open(snapshot, span),
     );
@@ -222,7 +221,7 @@ export function interactionEntries(
             (id) => speakerView(speakerWithId(state.speakers, id, span)),
             span,
           );
-          const parked = state.execution.parkedAction(snapshot);
+          const parked = state.execution.parkedActions(snapshot);
           const opened = openPreparedInteraction(
             snapshot,
             prepared,
@@ -276,7 +275,7 @@ export function interactionEntries(
             `The answer held is the ${held.actionKind}'s at ${held.place}, released at ${place}, not at its boundary.`,
           );
         state.snapshot.interactionResultHandoff = null;
-        return blockMayStart(state.snapshot, state.execution.blockRunning);
+        return state.execution.nextBlock(state.snapshot) !== null;
       }
       const handoff = handoffAt(place);
       // The ask's await is `2i + 1`, the boundary after its consumer `2(i + 2)`.
@@ -285,7 +284,7 @@ export function interactionEntries(
           `The answer held is the ask's at ${handoff.place}, released at ${place}, not at its boundary.`,
         );
       state.snapshot.interactionResultHandoff = null;
-      return blockMayStart(state.snapshot, state.execution.blockRunning);
+      return state.execution.nextBlock(state.snapshot) !== null;
     },
   };
 }

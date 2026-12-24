@@ -46,6 +46,27 @@ function objectOf(value: ExpressionPlan): Extract<ExpressionPlan, { kind: "objec
   return value;
 }
 
+test("only a handler has a level, and only the higher one is written", () => {
+  const compiled = plan("function f { }\nf()\ntimer async 1 s { }\nwait 2 s\nexit");
+  for (const [handler, higherLevel, valid] of [
+    ["timer", true, true],
+    ["timer", false, false],
+    [null, true, false],
+  ] as const) {
+    const index = compiled.functions.findIndex((each) => each.handler === handler);
+    const functions = compiled.functions.map((each, at) =>
+      at === index ? { ...each, higherLevel } : each,
+    );
+    // EVIDENCE: test fixture: a level no compilation gives, which validation is to refuse.
+    assert.deepEqual(
+      errors({ ...compiled, functions } as InstructionPlan),
+      valid
+        ? []
+        : [["TSC002", `$.functions[${index}]`, "Only a handler gives higherLevel, as true."]],
+    );
+  }
+});
+
 test("an object and a speaker give each property name once", () => {
   const object = plan("let o = { a: 1, b: 2 }\nexit");
   const twice = edited(object, 0, (instruction) => {
