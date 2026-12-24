@@ -177,8 +177,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
           change's own files that differ from main named, so that a check over the whole range from main (diff
           --check, comment limits, imports, ...) can list an earlier change's finding under a later change too; with
           each failed one's output, or one line saying why they could not
-          run, naming the job, a failure too (but a lower change's, "not needed", as its stack's top is checked over
-          it; one not ended in time stays queued, and the line passes on the wait's
+          run, naming the job, a failure too (one not ended in time stays queued, and the line passes on the wait's
           NOT ENDED reason: its bound, its 55-minute cap or the command's spent waits; a stack's top runs
           them over the whole stack, which lands as one, and a lower change's findings do not count, as its approval
           names what fails on its own head: docs/DEVELOPMENT-WORKFLOW.md#merge, point 3; a commit whose difference from
@@ -186,7 +185,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
           main's install;
           one with no file of its own that differs from main runs none), what differs
           from "reviewed" squashed onto the same parent, its body's ## headings and Rounds line, each issue its body
-          names after a closing keyword that closes nothing and no change of LIST closes, and,
+          names after a closing keyword inside a line and no change of LIST closes, and,
           whether or not it merges, the duration
           of its pull request's newest CI run on its head that is no draft's (a manual or another pull request's run
           is none) against the median of main's latest ${CI_REFERENCE_RUNS} passed runs (a rise over
@@ -304,24 +303,17 @@ const oneLine = (value) =>
   typeof value === "string" && value.trim() !== "" && !/[\r\n]/u.test(value);
 const namesHead = (text, head) =>
   (text.match(/\b[0-9a-f]{8,40}\b/giu) ?? []).some((token) => head.startsWith(token.toLowerCase()));
-const CLOSING_LINE = /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu;
-const CLOSING_CLAUSE =
-  /(?<=[.;]\s+|\b(?:refs?|closes|fixes|resolves)\s+#\d+,\s+)(?:closes|fixes|resolves)\s+#(\d+)\b/giu;
+// (only a line that begins with a closing keyword closes, so prose about another change's closing does not: #5380)
+const closes = (text) =>
+  text
+    .split("\n")
+    .filter((line) =>
+      /^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d/iu.test(line),
+    )
+    .flatMap((line) => [...line.matchAll(CLOSING)].map((match) => Number(match[1])));
 /**
- * The issues `text` closes: each a closing keyword names in a line that begins with one, or where it begins a sentence,
- * whatever the one before is about, or follows on a reference ("Refs #1; closes #2", "Refs #1, closes #2"); not in a
- * line's `…` or "…" or a quoted line (`>`). One further in a sentence ("the next, #3, closes #4") closes nothing (#5380).
- */
-export const closes = (text) =>
-  text.split("\n").flatMap((line) => {
-    const found = CLOSING_LINE.test(line)
-      ? line.matchAll(CLOSING)
-      : line.replace(/`[^`]*`|"[^"]*"|^\s*>.*/gu, "_").matchAll(CLOSING_CLAUSE);
-    return [...found].map((match) => Number(match[1]));
-  });
-/**
- * The issues `text` names after a closing keyword that `closes` leaves open, each once with the words up to it: only a
- * reader can tell one meant to close from one a sentence mentions or denies.
+ * The issues `text` names after a closing keyword inside a line, which `closes` leaves open, each once with the words up
+ * to it: only a reader can tell one meant to close from one a sentence mentions or denies.
  */
 function unclosed(text) {
   const found = new Map(closes(text).map((issue) => [issue, null]));
@@ -1723,7 +1715,7 @@ async function ciOf(get, change, main) {
   return { line: `${own}, ${by}${rise > CI_RISE ? `: a clear rise, over ${CI_RISE * 100}%` : ""}` };
 }
 
-/** The line of `check` with the lower changes of a stack whose own quick checks found something its top answers for. */
+/** The line of `check` with the lower changes of a stack whose own quick checks its top answers for. */
 export const TOLD = "not counted, as the top of its stack is checked over it: the quick checks of ";
 
 /** Prints what assemble would refuse and each change's mechanical merge checklist items; returns the exit status. */
@@ -1859,17 +1851,10 @@ async function check(ctx, list, changes) {
     const { top, label, result } = quick[index];
     const lines = quickLines(result, label);
     if (lines.failed && top !== index) {
-      const over = `${changes[top].key} above it is checked over its stack`;
-      if (lines.names === undefined)
-        lines.lines = [
-          quick[top].result.notRun
-            ? `${label}: left to CI, as for ${changes[top].key} above it`
-            : `${label}: not needed: ${over}`,
-        ];
-      else {
-        lines.lines.push(`  not counted: ${over}`);
-        told.push(`${change.key} (${lines.names.join(", ")})`);
-      }
+      lines.lines.push(`  not counted: ${changes[top].key} above it is checked over its stack`);
+      told.push(
+        `${change.key} (${lines.names?.join(", ") ?? (lines.waits ? "not ended" : "could not run")})`,
+      );
     } else if (lines.waits) waits = true;
     else failed ||= lines.failed;
     for (const line of lines.lines) out(`  ${line}`);
@@ -1885,7 +1870,7 @@ async function check(ctx, list, changes) {
     for (const [issue, words] of unclosed(change.pullData?.body ?? ""))
       if (!changes.some((each) => each.closes?.includes(issue)))
         out(
-          `  leaves #${issue} open, as its closing keyword begins no line or sentence (right where it is only mentioned): "${words}"`,
+          `  leaves #${issue} open, as its closing keyword does not begin a line (right where it is only mentioned): "${words}"`,
         );
   }
   if (screens === undefined) out("screens of what lands: not judged: LIST does not build (above)");

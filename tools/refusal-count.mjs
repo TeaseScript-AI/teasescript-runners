@@ -6,20 +6,15 @@
 // `probe.mjs --route --cases` takes and by its reader (`probe-route.mjs`' header), compiled as the probe compiles it: a
 // lone `source`, and the host names its `globals`, `hostFunctions` and `inputs` give, or else those `--domain FILE`'s do.
 //
-//   node tools/refusal-count.mjs count (--packages DIR | --cases FILE [--domain FILE]) [--matching REGEX] [--shard I/N]
-//     [--tree DIR] [--deadline SECONDS] [--names | --hash-names] [--modes] [--gates [--uses]]
+//   node tools/refusal-count.mjs count (--packages DIR | --cases FILE [--domain FILE]) [--shard I/N] [--tree DIR]
+//     [--deadline SECONDS] [--names | --hash-names] [--modes] [--gates [--uses]]
 //   node tools/refusal-count.mjs summary [--names] [--function NAMES] ROWS...
 //   node tools/refusal-count.mjs compare [--names] [--modes (--packages DIR | --cases FILE [--domain FILE])
 //     [--work-factor F]] [--function NAMES] BASE_ROWS HEAD_ROWS
 //   node tools/refusal-count.mjs run --owner O --campaign C --base SHA --head SHA [--head-patch FILE] --packages DIR
-//     [--matching REGEX] [--shards N] [--timeout DURATION] [--deadline SECONDS] [--modes [--work-factor F]] [--gates [--uses]]
+//     [--shards N] [--timeout DURATION] [--deadline SECONDS] [--modes [--work-factor F]] [--gates [--uses]]
 //     [--function NAMES] [--fresh-base]
 //   node tools/refusal-count.mjs report --owner O MERGE_ID
-//
-// `--matching REGEX` counts only the packages with a file whose text it matches, as the forms a change is about
-// (`--matching 'askForm|prefill:'`), chosen before they are divided into shards (Q-755). Each row holds it: `summary`
-// and `compare` say it, and `compare` refuses rows of two parts, or of a part and a whole. In `run` the head must have
-// this option, as its tool counts both sides.
 //
 // `run` counts the base's and the head's tree over DIR's packages through the queue, in N shard jobs and one merge
 // job, and prints `compare`'s output over both sides' rows (with `--modes`, `compare --modes --packages DIR`): what one
@@ -370,9 +365,9 @@ function casePackages(file, domain, withNames) {
 
 /**
  * The packages `--packages DIR`, or `--cases FILE` with `--domain FILE` where given, gives, one of them in `args` (`mode`
- * names the mode for a usage error), or those of them that `matching` matches, where given.
+ * names the mode for a usage error).
  */
-function packagesOf(args, withNames, mode, matching) {
+function packagesOf(args, withNames, mode) {
   const folder = option(args, "--packages", null);
   const cases = option(args, "--cases", null);
   const domain = option(args, "--domain", null);
@@ -380,25 +375,9 @@ function packagesOf(args, withNames, mode, matching) {
     usage(`${mode} takes one of --packages DIR and --cases FILE`);
   if (domain !== null && cases === null)
     usage(`${mode} takes --domain with --cases, whose cases it gives host values`);
-  const packages =
-    folder === null
-      ? casePackages(cases, domain, withNames)
-      : folderPackages(folder, withNames, "refusal-count");
-  if (matching === undefined) return packages;
-  const pattern = patternOf(matching) ?? usage(MATCHING_USAGE);
-  const chosen = packages.filter(({ files }) => files().some(({ source }) => pattern.test(source)));
-  if (chosen.length === 0) usage(`none of the ${packages.length} packages matches ${pattern}`);
-  return chosen;
-}
-
-const MATCHING_USAGE = "--matching takes a regular expression, as 'askForm|prefill:'";
-/** The regular expression `text`, `^` and `$` at each line's ends, or `null` where it is none. */
-function patternOf(text) {
-  try {
-    return new RegExp(text, "m");
-  } catch {
-    return null;
-  }
+  return folder === null
+    ? casePackages(cases, domain, withNames)
+    : folderPackages(folder, withNames, "refusal-count");
 }
 
 /** What the syntax screen reads of a compile's `options`: the host globals' names and the host functions'. */
@@ -1049,15 +1028,7 @@ const walkCrashed = (row) => row.screenCut?.startsWith("exit") === true;
 
 /** `count`'s flags, and its options with a value. */
 const COUNT_FLAGS = ["--names", "--hash-names", "--modes", "--gates", "--uses"];
-const COUNT_VALUED = [
-  "--packages",
-  "--cases",
-  "--domain",
-  "--matching",
-  "--shard",
-  "--tree",
-  "--deadline",
-];
+const COUNT_VALUED = ["--packages", "--cases", "--domain", "--shard", "--tree", "--deadline"];
 
 async function count(input) {
   for (let at = 0; at < input.length; at += 1)
@@ -1078,8 +1049,7 @@ async function count(input) {
   // (a timer takes at most 2^31 - 1 ms; past it Node fires at once)
   if (!(deadline > 0 && deadline <= 2 ** 31 - 1))
     usage("--deadline is seconds above 0, at most 2147483");
-  const matching = option(args, "--matching", undefined);
-  const packages = packagesOf(args, withNames, "count", matching);
+  const packages = packagesOf(args, withNames, "count");
   let tree;
   try {
     tree = await treeOf(treeRoot);
@@ -1126,7 +1096,7 @@ async function count(input) {
       Object.assign(line, await childModes(treeRoot, name, sent, deadline, withNames));
       if (line.modesCut !== undefined) cut += 1;
     }
-    const whole = { ...line, deadline: seconds, matching };
+    const whole = { ...line, deadline: seconds };
     const paths = () => files().map(({ path }) => path);
     console.log(JSON.stringify(withHashes ? hashedRow(whole, paths()) : whole));
   }
@@ -1412,12 +1382,6 @@ const deadlinesText = (deadlines) =>
     .map(([key, n]) => `${key} ${n}`)
     .join(", ") || "no package";
 
-/** The rows' parts, as `--matching` chose them, each with its packages. */
-const partsText = (rows) =>
-  [...Map.groupBy(rows, (row) => row.matching ?? "every package")]
-    .map(([part, of]) => `${part} ${of.length}`)
-    .join(", ");
-
 /** A count as printed: `≥ n` where it is the analysis's, a lower bound (a trace ends at its first refusal there). */
 const counted = (part, key, n) =>
   (part === "trace" || key.endsWith("(answers)") ? `≥ ${n}` : String(n)).padStart(6);
@@ -1454,8 +1418,6 @@ function summary(input) {
   console.log(
     `traces cut off (a deadline or a crash past the route): ${list(cut.map((row) => row.name))}`,
   );
-  if (rows.some((row) => row.matching !== undefined))
-    console.log(`packages per --matching: ${partsText(rows)}`);
   const deadlines = deadlinesOf(rows);
   console.log(`packages per deadline (a package child's CPU time): ${deadlinesText(deadlines)}`);
   console.log(
@@ -1651,14 +1613,8 @@ async function compare(input) {
   if (factorText !== null && !withModes)
     usage("compare takes --work-factor with --modes, whose rows hold the work");
   if (factor === null) usage("--work-factor is a number above 1");
+  const packages = withModes ? packagesOf(given, withNames, "compare --modes") : [];
   const [base, head] = args.map((path) => rowsOf([path], withNames));
-  const parts = new Set([...base, ...head].map((row) => row.matching));
-  if (parts.size > 1)
-    usage(
-      `the rows are of several parts (${partsText([...base, ...head])}): count both sides alike`,
-    );
-  const [matching] = parts;
-  const packages = withModes ? packagesOf(given, withNames, "compare --modes", matching) : [];
   const hashed = hashedRows([...base, ...head]);
   if (hashed === null)
     usage("some rows are of count --hash-names and some are not: count both sides alike");
@@ -1667,7 +1623,6 @@ async function compare(input) {
   console.log(
     `packages: base ${base.length}, head ${head.length}; no refusal: base ${b.clean.length}, head ${h.clean.length}`,
   );
-  if (matching !== undefined) console.log(`only the packages with a text that matches ${matching}`);
   console.log("a count at the analysis stage is a lower bound (marked ≥)");
   console.log(
     `packages per deadline (a package child's CPU time): base ${deadlinesText(deadlinesOf(base))}; head ${deadlinesText(deadlinesOf(head))}`,
@@ -1803,11 +1758,9 @@ if (!import.meta.main) {
     name: "refusal-count",
     file: "tools/refusal-count.mjs",
     flags: ["--modes", "--gates", "--uses"],
-    valued: ["--deadline", "--matching"],
+    valued: ["--deadline"],
     compareValued: ["--work-factor", "--function"],
-    compare: (flags, { "work-factor": factor, function: names, matching }) => {
-      if (matching !== undefined && patternOf(matching) === null)
-        throw new RunUsage(MATCHING_USAGE);
+    compare: (flags, { "work-factor": factor, function: names }) => {
       if (flags.includes("--uses") && !flags.includes("--gates"))
         throw new RunUsage("run takes --uses with --gates, whose gates it describes");
       if (factor !== undefined && !flags.includes("--modes"))
