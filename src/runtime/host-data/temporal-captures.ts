@@ -13,8 +13,8 @@ import { clockReading } from "../values/temporal-operations.js";
 
 /**
  * What the host recorded about the player for part of a session (V30 §35): the zone and presentation, and the wall
- * clock. Session start records the first capture and every Continue another; each is in force from its boundary scene
- * time until the next one's, so saved catch-up before a Continue keeps the earlier capture.
+ * clock. Session start records the first capture, every Continue another, and so does a sleep of the device; each is in
+ * force from its boundary scene time until the next one's, so saved catch-up before it keeps the earlier capture.
  */
 export interface RuntimeTemporalCapture {
   /** The scene time from which this capture is in force. */

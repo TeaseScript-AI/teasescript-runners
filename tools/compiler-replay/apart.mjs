@@ -1,0 +1,317 @@
+// `apart <prefix> --owner <owner> [--part <part>] [--class <classes> | --place <place>] [--results <folder>]
+// [--jobs <id,id,…>] [--json <file>] [--dry]` (#8680): what differs, base beside head, in each source a replay's records
+// name as differing, part by part: the plan, the published errors and warnings, the checks, and an area's answers,
+// record and occurrences. Without `--part` it takes every part, without `--class` or `--place` (as `sources` takes them)
+// every source. A set source apart in its work or its questions alone has no answer that differs: it is counted and left
+// out, but where `--place` asks for it. `--results` names another owner's replay; the jobs are `--owner`'s own.
+//
+// The records hold hashes alone, so it makes the differing runs again: it queues jobs of `apart-<prefix>`, each with both
+// built trees of the replay's plan job, which run `apart-compile.mjs` (its header: how a run is made and what its line
+// holds), waits for them, and prints. One run stands for a source's others of the same check and the same two recorded
+// hashes (an area's four modes), and names their modes. Run it as a background command: it waits up to 55 minutes, the
+// queue's most for one wait. Cut off, or at NOT ENDED, its jobs go on: the `--jobs` command it prints first reads them.
+//
+// First it prints in how many sources each part differs. Per source it prints `<part> <place>: <outcome>` (`base
+// <outcome> | head <outcome>` where they differ) with its run and what the replay recorded, then each part: a line of
+// errors and warnings with `-` on the base alone, `+` on the head alone, and so a check; any other place as `<path>:
+// <base> | <head>`. What it cannot show it says, and counts against the exit status: a source whose runs come out alike
+// now (`ALIKE`), one that shows other parts than the replay recorded (`NOT SHOWN`), and one whose oracle left nodes
+// unanswered (`NOT COMPARED WHOLE`). A part of the replay that did not run whole is named; the sources of its standing
+// shards are read. The sources that the replay itself did not compare are no differing ones: it counts them by why, and
+// names those that threw on one tree alone, as a throw can be what changed.
+//
+// Exit 0 when every source asked was made again and shows what differs, or none differs in an answer; 1 where one could
+// not be shown or made, one threw on one tree alone in the replay (of any class), or `--class` or `--place` matches none; 2 on a usage
+// error or a refused submit; 3 where a job did not end, or not well (the other jobs' sources are printed), or a part of
+// the replay did not run whole.
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { coverageText, ranWhole } from "../../tests/families/coverage.mjs";
+import { unitResolver } from "../../tests/families/units.mjs";
+import { queueBatch } from "./base-records.mjs";
+import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
+import { ROOT, Usage, inTemporaryFolder, jsonWriter, printDry, quoted, usage } from "./common.mjs";
+import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mjs";
+
+const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
+/** The sources of one job, and the most jobs: 20 took 41 s, and a job can wait an hour for its place (2026-12-24). */
+const [PER_JOB, MOST_JOBS] = [100, 16];
+/** The wait's bound, the queue's most for one wait. */
+const WAIT = "55m";
+/** What the set records where no answer differs (`setDifference`). */
+const WORK_ALONE = new Set(["work", "questions"]);
+
+/** The heap in MB a source's process gets, the replay's (`copies` at 6144, `submit.mjs`), and its job's memory. */
+const ROOM = { copies: [6144, "7G"], other: [2048, "3G"] };
+
+/** Their stack in KB: about what a Worker has, in which the set's replay compiles; Node's main thread has a quarter. */
+const STACK = 3900;
+
+/** The runs that stand for a source's, each with the `modes` it stands for: the first of each check and its hashes. */
+function standing(runs) {
+  const by = new Map();
+  for (const { hashes, ...run } of runs) {
+    const key = JSON.stringify([run.check, hashes]);
+    if (!by.has(key)) by.set(key, { ...run, modes: [] });
+    by.get(key).modes.push(run.mode);
+  }
+  return [...by.values()];
+}
+
+/**
+ * The sources asked, each `{ part, place, files, globals, runs }`, with notes on what is left out, whether one threw on
+ * one tree alone (`oneSided`), and whether each part ran whole.
+ */
+async function sourcesOf(campaign, { part, class: wanted, place }) {
+  const parts = Object.keys(campaign.coverage);
+  if (part !== undefined && !parts.includes(part))
+    throw new Usage(`apart: no part ${part}; the replay's parts: ${parts.join(", ")}`);
+  const [chosen, notes] = [[], []];
+  let oneSided = false;
+  const resolve = unitResolver(ROOT);
+  const read = part === undefined ? parts : [part];
+  for (const name of read) {
+    if (!ranWhole(campaign.coverage[name]))
+      notes.push(`not whole: ${name}: ${coverageText(campaign.coverage[name])}`);
+    const uncompared = [...uncomparedIn(campaign, name)]
+      .map(([why, places]) => [
+        why,
+        [...places].filter((at) => place === undefined || at === place),
+      ])
+      .filter(([, places]) => places.length > 0);
+    if (uncompared.length > 0)
+      notes.push(
+        `${name}: sources not compared: ${uncompared.map(([why, places]) => `${why} ${places.length}`).join(", ")}`,
+      );
+    for (const [why, places] of uncompared)
+      if (why.endsWith(" alone")) {
+        oneSided = true;
+        notes.push(...places.map((at) => `${name} ${at}: ${why}`));
+      }
+    let [alone, unclassed] = [0, 0];
+    for (const source of differingIn(campaign, name)) {
+      if (place !== undefined && source.place !== place) continue;
+      if (wanted !== undefined && source.classes === null) unclassed += 1;
+      if (wanted !== undefined && source.classes !== wanted) continue;
+      const apart = source.runs.filter(
+        ({ check, recorded }) => check !== null || !WORK_ALONE.has(recorded),
+      );
+      if (apart.length === 0) alone += 1;
+      if (apart.length === 0 && place === undefined) continue;
+      const { files, globals } =
+        source.unit === undefined ? source : await unitFiles(resolve, source);
+      const runs = standing(apart.length === 0 ? source.runs : apart);
+      chosen.push({ part: name, place: source.place, files, globals, runs });
+    }
+    if (alone > 0) notes.push(`${name}: ${alone} sources apart in their work or questions alone`);
+    if (unclassed > 0) notes.push(`${name}: ${unclassed} sources without facts, so of no class`);
+  }
+  return {
+    chosen,
+    notes,
+    oneSided,
+    whole: read.every((name) => ranWhole(campaign.coverage[name])),
+  };
+}
+
+/** The submissions that make `sources` again on the commits of the replay's plan job. */
+function submissions(prefix, owner, { base, head }, sources, file) {
+  const count = Math.min(MOST_JOBS, Math.ceil(sources.length / PER_JOB));
+  const [heap, memory] = ROOM[sources.some(({ part }) => part === "copies") ? "copies" : "other"];
+  return Array.from({ length: count }, (_, i) => [
+    "--name",
+    `apart-${i}of${count}`,
+    "--owner",
+    owner,
+    "--campaign",
+    `apart-${prefix}`,
+    "--commit",
+    `base=${base}`,
+    "--commit",
+    `head=${head}`,
+    "--in",
+    file,
+    "--in",
+    COMPILE,
+    "--mem",
+    memory,
+    "--timeout",
+    "2h",
+    "--",
+    "bash",
+    "-c",
+    `node --max-old-space-size=${heap} --stack-size=${STACK} --expose-gc "$SX_IN/${path.basename(COMPILE)}" "$SX_TREE_base" "$SX_TREE_head" ` +
+      `"$SX_IN/${path.basename(file)}" ${i}/${count} > "$SX_OUT/apart.jsonl"`,
+  ]);
+}
+
+const outcomes = ({ base, head }) => (base === head ? base : `base ${base} | head ${head}`);
+const isAlike = ({ base, head, apart }) => base === head && Object.keys(apart).length === 0;
+
+/**
+ * Whether a run shows a difference in the part the replay recorded, by each value `differingIn` gives. A run that threw
+ * on a tree where it did not in the replay, or the other way round, shows something else.
+ */
+function showsRecorded({ check, recorded, base, head, ended, threw, apart }) {
+  const some = (...names) => names.some((name) => Object.hasOwn(apart, name));
+  const otherwise = base !== head;
+  const throws = ended.map((word) => word === "threw" || word === "refused");
+  if (throws.some((now, tree) => now !== threw[tree])) return false;
+  const unparsed = ended.filter((word) => word === "unparsed").length;
+  if (check === null) {
+    if (WORK_ALONE.has(recorded)) return true;
+    return recorded === "plan"
+      ? otherwise || some("plan", "checks")
+      : some("errors and warnings", "diagnostics");
+  }
+  if (recorded === "a refusal at a limit") return otherwise && ended.includes("refused");
+  if (recorded === "whether it parses") return unparsed === 1;
+  if (check !== "publication") return some("stops") || unparsed === 1;
+  if (recorded === "answers" || recorded === "record") return some(recorded);
+  if (recorded === "route")
+    return (
+      (otherwise && unparsed === 0) || some("plan", "checks", "errors and warnings", "diagnostics")
+    );
+  // (an occurrence: the first place that differs is the one recorded, but in lists of two lengths, `itemsApart`)
+  const [first] = apart.occurrences?.places[0] ?? [];
+  const number = /^occurrence (\d+)$/u.exec(recorded)?.[1];
+  return (
+    first === ".length" || (number !== undefined && first?.startsWith(`[${number - 1}]`) === true)
+  );
+}
+/** Whether a run made again leaves something of what the replay recorded unsaid. */
+const lacks = (run) => isAlike(run) || run.unasked !== undefined || !showsRecorded(run);
+
+const unasked = ({ unasked: left }) =>
+  left === undefined ? [] : [`  NOT COMPARED WHOLE: base ${left[0]} | head ${left[1]}`];
+
+/** The lines of one source made again. */
+function linesOf({ part, place, runs, failed }) {
+  if (failed !== undefined) return [`${part} ${place}: not made again: ${failed}`];
+  return runs.flatMap((run) => {
+    const which = `${run.modes.join(" and ")}${run.check === null ? "" : ` ${run.check}`}, recorded: ${run.recorded}`;
+    const first = `${part} ${place}: ${outcomes(run)} (${which})`;
+    if (isAlike(run))
+      return [
+        first,
+        ...unasked(run),
+        "  ALIKE when made again: the difference the replay recorded is not shown",
+      ];
+    return [
+      first,
+      ...unasked(run),
+      ...(showsRecorded(run)
+        ? []
+        : [
+            `  NOT SHOWN: the replay recorded ${run.recorded}, and what differs here is no part of that`,
+          ]),
+      ...Object.entries(run.apart).flatMap(
+        ([name, { lost = [], gained = [], places = [], more }]) => [
+          `  ${name}:`,
+          ...lost.map((text) => `    - ${text}`),
+          ...gained.map((text) => `    + ${text}`),
+          ...places.map(([at, base, head]) => `    ${at}: ${base} | ${head}`),
+          ...(more > 0 ? [`    and ${more} more places`] : []),
+        ],
+      ),
+    ];
+  });
+}
+
+export async function apart({ positional: [prefix], options }) {
+  const { owner, class: wanted, place } = options;
+  if (prefix === undefined || owner === undefined || (wanted !== undefined && place !== undefined))
+    throw usage("apart");
+  const json = jsonWriter(options.json);
+  const campaign = campaignCoverage(prefix, resultsOf(prefix, options), options.replace);
+  const { chosen, notes, oneSided, whole } = await sourcesOf(campaign, options);
+  // (what was asked by name and is not there is no agreement, as `sources` says it)
+  const named = wanted ?? place;
+  const print = (list) => process.stdout.write(list.map((line) => `${line}\n`).join(""));
+  if (chosen.length === 0) {
+    print([
+      named === undefined
+        ? `no source asked of ${prefix} differs in an answer`
+        : `no differing source of ${prefix} ${place === undefined ? "of class" : "at"} ${named}`,
+      ...notes,
+    ]);
+    json([]);
+    return whole ? (named === undefined && !oneSided ? 0 : 1) : 3;
+  }
+  let ids = options.jobs?.split(",");
+  if (ids === undefined) {
+    const { commits } = campaign;
+    if (commits.base === undefined || commits.head === undefined)
+      throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
+    ids = inTemporaryFolder((folder) => {
+      const file = path.join(folder, "sources.jsonl");
+      writeFileSync(file, chosen.map((source) => `${JSON.stringify(source)}\n`).join(""));
+      const jobs = submissions(prefix, owner, commits, chosen, file);
+      if (options.dry) return printDry(jobs);
+      return queueBatch(jobs, (text) => process.stderr.write(text));
+    });
+    if (options.dry) return 0;
+  }
+  const asked = [
+    ...["part", "class", "place", "results", "json"].flatMap((name) =>
+      options[name] === undefined ? [] : [`--${name}`, quoted(options[name])],
+    ),
+    ...options.replace.flatMap((pair) => ["--replace", pair.join("=")]),
+  ];
+  const cases = process.env.CASES_JSON;
+  const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs apart ${[prefix, "--owner", owner, ...asked, "--jobs", ids.join(",")].join(" ")}`;
+  process.stderr.write(
+    `${chosen.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
+  );
+  const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
+  const own = jobsOf(resultsOf(prefix, { owner }), `apart-${prefix}`);
+  const ended = ids
+    .map((id) => own.find((job) => job.id === id))
+    .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
+  const short = ids.filter((_, i) => ended[i] === undefined);
+  const made = new Map(
+    ended.flatMap((job) =>
+      job === undefined
+        ? []
+        : lines(path.join(job.out, "apart.jsonl")).map((row) => [
+            JSON.stringify([row.part, row.place]),
+            row,
+          ]),
+    ),
+  );
+  // (source k is in job k modulo their count, `apart-compile.mjs`' i/N; `--jobs` can have run for another selection)
+  const rows = chosen.map(({ part, place: at }, k) => {
+    const job = ids[k % ids.length];
+    const failed =
+      options.jobs !== undefined
+        ? "in no job of these that ended well"
+        : short.includes(job)
+          ? `job ${job} not ended well`
+          : "no line in its job";
+    return made.get(JSON.stringify([part, at])) ?? { part, place: at, failed };
+  });
+  const lacking = rows.filter(({ failed, runs }) => failed !== undefined || runs.some(lacks));
+  const differ = new Map();
+  for (const { runs = [] } of rows)
+    for (const name of new Set(runs.flatMap((run) => Object.keys(run.apart))))
+      differ.set(name, (differ.get(name) ?? 0) + 1);
+  print([
+    `${rows.length} sources of ${prefix}, ${lacking.length} without the difference recorded, or not shown whole`,
+    `sources by part that differs: ${[...differ].map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`,
+    ...notes,
+    ...rows.flatMap(linesOf),
+  ]);
+  json(rows);
+  if (short.length > 0)
+    process.stderr.write(
+      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
+    );
+  if (short.length > 0 || !whole) return 3;
+  return lacking.length === 0 && !oneSided ? 0 : 1;
+}

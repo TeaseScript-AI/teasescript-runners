@@ -808,7 +808,8 @@ test("the full suite runs every file once, each in its own process, with the cos
   const { costlyTestFiles } = (await import(
     pathToFileURL(resolve(process.cwd(), "tools/test-runner/costly-test-files.mjs")).href
   )) as { costlyTestFiles: string[] };
-  const files = [...costlyTestFiles, "a.test.js", "z.test.js"];
+  // (two of one base name: each is a file of its own)
+  const files = [...costlyTestFiles.slice(0, 8), "a.test.js", "folder/a.test.js", "z.test.js"];
   const directory = mkdtempSync(resolve(tmpdir(), "test-output-filter-"));
   const environment = { ...process.env };
   delete environment.NODE_TEST_CONTEXT;
@@ -841,6 +842,37 @@ test("the full suite runs every file once, each in its own process, with the cos
       [...results.matchAll(/^([✔✖] \S+) \(/gmu)].map((match) => match[1]),
       files.map((file) => `${file === "z.test.js" ? "✖" : "✔"} ${file}`),
     );
+    // (the whole table, given to a `node:test` that starts no file and prints what it was given)
+    const all = [...costlyTestFiles, "a.test.js", "folder/a.test.js", "z.test.js"];
+    for (const file of all) {
+      mkdirSync(dirname(resolve(directory, "dist/tests", file)), { recursive: true });
+      writeFileSync(resolve(directory, "dist/tests", file), "");
+    }
+    const recorder =
+      'import { Readable } from "node:stream"; export const run = ({ files, isolation }) => ' +
+      '{ console.log("given " + JSON.stringify([isolation, ...files])); return Readable.from([]); };';
+    const preload = resolve(directory, "recorder.mjs");
+    writeFileSync(
+      preload,
+      `import { registerHooks } from "node:module";
+       registerHooks({ resolve: (name, context, next) =>
+         name === "node:test" && context.parentURL?.endsWith("/run-test-files.mjs")
+           ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(recorder)}`)}, shortCircuit: true }
+           : next(name, context) });`,
+    );
+    const given = spawnSync(process.execPath, [filterPath, "--full-output"], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...environment,
+        NODE_OPTIONS:
+          `${environment.NODE_OPTIONS ?? ""} --import=${pathToFileURL(preload).href}`.trim(),
+      },
+    });
+    assert.deepEqual(JSON.parse(/^given (.*)$/mu.exec(given.stdout)?.[1] ?? "null"), [
+      "process",
+      ...all.map((file) => `dist/tests/${file}`),
+    ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

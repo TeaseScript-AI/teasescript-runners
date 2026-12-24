@@ -139,6 +139,8 @@ const GIT_ENV = {
   GIT_COMMITTER_NAME: "Coordinator",
   GIT_COMMITTER_EMAIL: "coordinator@test",
 };
+const A_BODY =
+  "## Scope\n\nCloses #90\nSays a. Closes #93, as this closes #90 too.\nThis does not close #94; the next closes #91.\n> Closes #95\n\n## Verification\n\nRounds: 2";
 const BODY =
   "## Problem\n\nb is long.\n\n## Change\n\nMove it, before the next pull request, which closes #92.\n\n## Scope\n\nCloses #91\n\n## Verification\n\nRead.\n\nRounds: 1\n";
 
@@ -267,7 +269,7 @@ function setup({
       { number: 91, labels: [] },
     ],
     pulls: [
-      pull(101, "Say a", "fix/a", a, "## Scope\n\nCloses #90\n\n## Verification\n\nRounds: 2"),
+      pull(101, "Say a", "fix/a", a, A_BODY),
       pull(102, "Move b", "move/b", b, BODY, stacked ? "fix/a" : "main"),
       ...(stacked ? [pull(100, "More a", "more/a", c, BODY, "move/b")] : []),
     ],
@@ -395,7 +397,7 @@ test("assemble squashes each change onto main in order and opens the pull reques
         `${index}\\. \\*\\*#${number}\\*\\* "[^"]+": commit \`${sha}\`, head \`${change}\`, approved in \\S+#issuecomment-${id}`,
       ),
     );
-  // (#102's prose about the next pull request closing #92 closes nothing: #5380)
+  // (a closing keyword inside a line closes nothing, as #102's prose about the next pull request: #5380)
   assert.match(body, /## Scope\n\n.*"Landed in" this one\.\n\nCloses #90\nCloses #91\n(?!Closes)/u);
   // its own count, the most of its changes' (2 and 1), as the body's last Rounds line
   assert.equal([...body.matchAll(/^Rounds: (\d+)/gmu)].at(-1)[1], "2");
@@ -1396,47 +1398,56 @@ function taken(repo, outcome) {
   return folder;
 }
 
-// the newest job decides, whichever order the queue lists them in (#7589)
-for (const order of [{}, { QUEUE_OLDEST_FIRST: "1" }])
-  test(`check asks the queue once for the pictures of what lands, again where a state was not pictured, and waits for them beside its quick checks, naming the job, before it judges them (#7677); a job not ended by then is refused${order.QUEUE_OLDEST_FIRST ? " (the queue lists oldest first)" : ""}`, async () => {
-    const screen = await screened({ before: 10 });
-    const { repo, forge, listFile } = screen;
-    rmSync(join(repo.root, "screens"), { recursive: true });
-    const check = (env) =>
-      integration(repo, forge, ["check", listFile], { ...screen.env, ...order, ...env });
-    const waiting = await check({ QUEUE_NEVER: "1" });
-    const [, first] =
-      /refused: what lands: its pictures, queue job (fake\d+), have not ended: check again once they have/u.exec(
-        waiting.stdout,
-      ) ?? [];
-    assert.ok(first, waiting.stdout);
-    assert.equal(waiting.status, 3);
-    assert.match(
-      waiting.stderr,
-      new RegExp(
-        `^check waits at most 15 min for its queue jobs: .+, ${first} \\(pictures\\)$`,
-        "mu",
-      ),
-    );
-    const failed = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "failed") });
-    const [, second] =
-      new RegExp(
-        `queue job ${first} did not picture start-page-360x667; queue job (fake\\d+) takes them; check again once`,
-        "u",
-      ).exec(failed.stdout) ?? [];
-    assert.ok(second, failed.stdout);
-    assert.equal(failed.status, 3);
-    const judged = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "pictured") });
+test("check asks the queue once for the pictures of what lands, again where a state was not pictured, and waits for them beside its quick checks, naming the job, before it judges them (#7677); a job not ended by then is refused", async () => {
+  const screen = await screened({ before: 10 });
+  const { repo, forge, listFile } = screen;
+  rmSync(join(repo.root, "screens"), { recursive: true });
+  const check = (env) => integration(repo, forge, ["check", listFile], { ...screen.env, ...env });
+  const waiting = await check({ QUEUE_NEVER: "1" });
+  const [, first] =
+    /refused: what lands: its pictures, queue job (fake\d+), have not ended: check again once they have/u.exec(
+      waiting.stdout,
+    ) ?? [];
+  assert.ok(first, waiting.stdout);
+  assert.equal(waiting.status, 3);
+  assert.match(
+    waiting.stderr,
+    new RegExp(
+      `^check waits at most 15 min for its queue jobs: .+, ${first} \\(pictures\\)$`,
+      "mu",
+    ),
+  );
+  const failed = await check({ QUEUE_ENDS: "1", QUEUE_PICTURES: taken(repo, "failed") });
+  const [, second] =
+    new RegExp(
+      `queue job ${first} did not picture start-page-360x667; queue job (fake\\d+) takes them; check again once`,
+      "u",
+    ).exec(failed.stdout) ?? [];
+  assert.ok(second, failed.stdout);
+  assert.equal(failed.status, 3);
+  // the newest job decides, whichever order the queue lists them in (#7589): the second job is put back to running
+  // before each order
+  const state = join(`${placesOf(repo).SX_JOB}.jobs`, second, "state.json");
+  const running = readFileSync(state, "utf8");
+  for (const order of [{ QUEUE_OLDEST_FIRST: "1" }, {}]) {
+    writeFileSync(state, running);
+    rmSync(join(repo.root, "screens"), { recursive: true, force: true });
+    const judged = await check({
+      ...order,
+      QUEUE_ENDS: "1",
+      QUEUE_PICTURES: taken(repo, "pictured"),
+    });
     assert.match(
       judged.stdout,
       new RegExp(`^screens of what lands: pictured by queue job ${second}, `, "mu"),
     );
     assert.doesNotMatch(judged.stdout, /refused: what lands/u);
-    const submits = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
-      .split("\n")
-      .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
-    assert.equal(submits.length, 2);
-  });
+  }
+  const submits = readFileSync(`${placesOf(repo).SX_JOB}.queue`, "utf8")
+    .split("\n")
+    .filter((line) => line.includes('"submit"') && line.includes("landing-screens-"));
+  assert.equal(submits.length, 2);
+});
 
 test("check judges the newest whole set of pictures where a newer job of the same inputs pictured fewer (a timeout), and asks the queue for none (#7589)", async () => {
   const { repo, forge, env, listFile } = await screened({ before: 10 });
@@ -1663,12 +1674,24 @@ test("check prints each change's checklist items and the other pull requests on 
     "  over 2000 lines: none grown",
     "  since reviewed: none, the head is the reviewed head",
     "  body: Scope, Verification (not Problem, Change, Scope, Verification); Rounds: 2",
+    // (each issue a closing keyword names inside a line alone, once: meant, denied or quoted, for whoever lands to judge)
+    ...[
+      [93, "Says a. Closes #93"],
+      [94, "This does not close #94"],
+      [95, "> Closes #95"],
+    ].map(
+      ([issue, words]) =>
+        `  leaves #${issue} open, as its closing keyword does not begin a line (right where it is only mentioned): "${words}"`,
+    ),
     `#102 "Move b": head ${short(rebased)} into main, from main ${short(main)} (main's tip)`,
     `  since reviewed ${short(repo.b)}: the same content`,
     "  body: Problem, Change, Scope, Verification; Rounds: 1",
+    '  leaves #92 open, as its closing keyword does not begin a line (right where it is only mentioned): "Move it, before the next pull request, which closes #92"',
     'other open pull requests on these files: \n  #120 other/b "Elsewhere": b.txt',
   ])
     assert.ok(result.stdout.includes(`${line}\n`), `${line}\nnot in:\n${result.stdout}`);
+  // (an issue that a line of this body, or of another change of the list, closes is not named for a mention of it)
+  assert.equal([...result.stdout.matchAll(/^ {2}leaves #/gmu)].length, 4);
   for (const [key, line] of [
     ["#101", "  CI: 10:01 success (run 6), 43.1% over main's median: a clear rise, over 40%"],
     ["#102", "  CI: 7:30 success (run 7), 7.2% over main's median"],

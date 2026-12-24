@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 /*
  * long-comment -- which helpers keep what they make and why a kept one is charged first, which the helpers' names cannot show
@@ -18,7 +19,8 @@ import test from "node:test";
  * with the reason it needs no helper; a new one fails until it goes through the helpers or is listed.
  */
 
-const CORE = new URL("../../../src/type-inference/core/", import.meta.url);
+// (from the repository's root, and no import but of `node:` modules: `check-changed --quick` runs this file unbuilt)
+const CORE = pathToFileURL(`${process.cwd()}/src/type-inference/core/`);
 
 /** The core's names for a path, its steps or its text, by which the scan knows a spread of one. */
 const PATH_NAMES = new Set([
@@ -225,19 +227,6 @@ const LISTED: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "messages/errors.ts errorSentence step": [9, "a sentence's period before its fix, no path"],
   "messages/transfers.ts transferMessage step": [1, "a sentence's period before its fix, no path"],
-  "moments/expressions.ts #operator join": [
-    1,
-    "a memo key: an operator and the kinds of its one or two operands, no path",
-  ],
-  "moments/expressions.ts #operator step": [
-    1,
-    "a memo key: an operator and the kinds of its one or two operands, no path",
-  ],
-  "moments/values.ts of step": [
-    5,
-    "the key a value is made once by: six numbers, no path, its value charged where it is made",
-  ],
-  "moments/work-queue.ts asTheyRun spread": [1, "the graph's nodes that no way reaches, no path"],
   "check-result/operand-errors.ts givesDefault step": [
     1,
     "a conversion's value position as the operand table names it, `callee.parameter`, compared, no path",

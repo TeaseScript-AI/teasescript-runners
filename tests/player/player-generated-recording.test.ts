@@ -1221,6 +1221,7 @@ function everyKind(builds: Builds): GeneratedPlayerRunner {
   release.pressPermanentButton(999);
   release.applyExternalStorageEdit({ kind: "changed" });
   release.recordContinueCapture({ wallClockMs: 60_000, temporalContext: DEFAULT_TEMPORAL_CONTEXT });
+  release.recordContinueCapture({ sleptMs: 60_000 });
   release.setDebugMode(false);
   const runner = builds.debug.forkFrom(release);
   runner.setRandomControl({

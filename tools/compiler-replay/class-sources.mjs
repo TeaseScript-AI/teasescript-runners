@@ -17,20 +17,37 @@
 import { coverageText, ranWhole, rowPlace } from "../../tests/families/coverage.mjs";
 import { sourceKey } from "../../tests/families/sources.mjs";
 import { corpusRead, unitResolver } from "../../tests/families/units.mjs";
-import { classesOf, factsBeside } from "./collect.mjs";
+import { classesOf, factsBeside, setDifference } from "./collect.mjs";
 import { CORPUS_CASES, ROOT, Usage, jsonWriter, usage } from "./common.mjs";
 import { campaignCoverage, resultsOf } from "./results.mjs";
 
 /**
- * `part`'s differing sources in a campaign (`campaignCoverage`'s), each once in its records' order with its classes
- * (`classesOf`, null without facts): an area's `{ place, classes, files, globals }`, a set's with `unit` and `cases`
- * (the sha256 of the corpus its record read, where it read one) for its files.
+ * The part an area's difference is recorded at (`run-results.mjs`' `firstPart`), by its name in a publication, whose
+ * route comes last: where one tree has more occurrences, the other's route can stand where its next one does.
  */
-function differingIn(campaign, part) {
+function recordedPart({ check, part, parts, refused }) {
+  if (check !== "publication") return check;
+  if (refused !== undefined) return "a refusal at a limit";
+  if (part === undefined) return "whether it parses";
+  if (part === "route") return part;
+  if (part < 2) return ["answers", "record"][part];
+  const occurrence = `occurrence ${part - 1}`;
+  if (part < Math.min(...parts) - 1) return occurrence;
+  return parts[0] === parts[1] ? "route" : `${occurrence} or route`;
+}
+
+/**
+ * `part`'s differing sources, each once in its records' order: its `place`, `classes` (null without facts), and `files`
+ * and `globals`, or a set's `unit` and `cases` (the sha256 of its corpus) for them. `runs`: its differing runs, each
+ * `{ mode, check, recorded, hashes, threw }` (a set's check null), those of one check and `hashes` differing alike;
+ * `threw`: whether it threw on each tree, an area's only where the analysis was refused at a limit.
+ */
+export function differingIn(campaign, part) {
   const facts = new Map();
   const sources = new Map();
-  const add = (place, fields) => {
-    if (!sources.has(place)) sources.set(place, { place, ...fields });
+  const add = (place, fields, runs) => {
+    if (!sources.has(place)) sources.set(place, { place, ...fields, runs: [] });
+    sources.get(place).runs.push(...runs);
   };
   for (const { id, file, read } of campaign.attempts.get(part) ?? []) {
     if (!campaign.coverage[part].slots.standing.includes(id)) continue;
@@ -38,10 +55,26 @@ function differingIn(campaign, part) {
     if (part === "set") {
       for (const row of read.rows)
         if ((row.modes ?? []).some((m) => !m.same))
-          add(rowPlace("set", row), {
-            unit: { set: read.header.set, name: row.name, key: row.key },
-            cases: read.header.cases,
-          });
+          add(
+            rowPlace("set", row),
+            {
+              unit: { set: read.header.set, name: row.name, key: row.key },
+              cases: read.header.cases,
+            },
+            row.modes
+              .filter((m) => !m.same)
+              .map((m) => ({
+                mode: m.mode,
+                check: null,
+                recorded: setDifference(m),
+                hashes: [m.base, m.head].map(({ plan, error, diagnostics }) => [
+                  plan,
+                  error,
+                  diagnostics,
+                ]),
+                threw: [m.base, m.head].map(({ thrown }) => thrown !== null),
+              })),
+          );
       continue;
     }
     if (read.sidecar === null)
@@ -49,14 +82,52 @@ function differingIn(campaign, part) {
     // (`SIDE`'s difference alone holds `base`, as `collect` reads it)
     for (const d of read.sidecar)
       if (d.base !== undefined)
-        add(rowPlace(part, { ...d, key: sourceKey(d) }), { files: d.files, globals: d.globals });
+        add(rowPlace(part, { ...d, key: sourceKey(d) }), { files: d.files, globals: d.globals }, [
+          {
+            mode: d.mode,
+            check: d.check,
+            recorded: recordedPart(d),
+            hashes: [d.base, d.head],
+            threw: ["base", "head"].map((tree) => (d.refused?.[tree] ?? null) !== null),
+          },
+        ]);
   }
   const placed = facts.get(part)?.places;
   return [...sources.values()].map((s) => ({ ...s, classes: classesOf(placed?.get(s.place)) }));
 }
 
+/**
+ * The sources of `part` that the replay did not compare whole, by why: each reason's places. A throw on one tree alone
+ * is told from one on both; the set's are among its differing sources.
+ */
+export function uncomparedIn(campaign, part) {
+  const by = new Map();
+  const add = (why, place) => by.set(why, (by.get(why) ?? new Set()).add(place));
+  const { unresolved, slots } = campaign.coverage[part];
+  for (const { id, read } of campaign.attempts.get(part) ?? []) {
+    if (part === "set" || !slots.standing.includes(id)) continue;
+    for (const d of read.sidecar ?? []) {
+      const place = rowPlace(part, { ...d, key: sourceKey(d) });
+      if (d.unanswered !== undefined && d.base === undefined) add("left unanswered", place);
+      if (d.thrown === undefined) continue;
+      const trees = ["base", "head"].filter((tree) => d.thrown[tree] !== undefined);
+      add(
+        trees.length === 1
+          ? `threw on the ${trees[0]} alone`
+          : trees.length === 2
+            ? "threw on both trees"
+            : "threw in the runner",
+        place,
+      );
+    }
+  }
+  // (an area's exceptions are its lines above, each by its trees)
+  for (const { place, why } of unresolved) if (why !== "exceptions") add(why, place);
+  return by;
+}
+
 /** A set source's files and globals: the unit of its name and key in the set its record read. */
-async function unitFiles(resolve, { unit, cases }) {
+export async function unitFiles(resolve, { unit, cases }) {
   if (typeof cases === "string") {
     if (!process.env.CASES_JSON)
       throw new Usage(

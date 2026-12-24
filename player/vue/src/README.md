@@ -122,8 +122,9 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   acting meanwhile. Where rewind runs, in the chat
   `transcript/TranscriptMessage.vue` offers Back to here through `debug/history/rewindPresentation.ts`, `transcript/Transcript.vue` shows the grey future
   `shell/PlayerApp.vue` appends while a state is inspected, and `debug/history/RewindInspection.vue` is the bar above the composer.
-  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play changes in place to
-  `player/presentation/message-update-announcer.ts`, whose text `shell/PlayerApp.vue` puts in a polite status region.
+  `transcript/useMessageUpdateAnnouncements.ts` feeds the messages that live play brings, changes and removes, as
+  `player/runtime/new-rows.ts` finds them, to `player/presentation/message-update-announcer.ts`, whose text
+  `shell/PlayerApp.vue` puts in a polite status region.
 - `shell/PlayerToolsShell.vue` receives its tool list from the root and owns tool selection, pinning, order, resizing, retained content and dock/drawer focus.
   `shell/PlayerApp.vue` adds the Debug panel and `shell/AbTestsPanel.vue`, the A/B tests, while their Settings switches are on.
   Its tool slot supplies content; its default slot supplies the Playroom. Closing a visited panel retains its content.
@@ -157,8 +158,9 @@ rule in `AGENTS.md`. The copied code may need changes for the Playroom's TypeScr
   inside the scroller and ending above the composer. It shows the pending answer as the last row of its one list
   (`transcript/displayedList.ts`), under the row key (`renderKey`) its runtime entry then takes over. The trailing slot's
   controls follow the rows in the same scroll. Message rendering and contrast are split into `transcript/TranscriptMessage.vue` (a row's plain
-  markup), `transcript/TranscriptMarkup.vue`, `transcript/TranscriptLine.vue`, `transcript/transcriptPresentation.ts` and
-  `transcript/messageContrast.ts`. `transcript/transcriptContrast.ts` is the one home of the conversation's colour roles:
+  markup), `transcript/TranscriptMarkup.vue`, `transcript/TranscriptLine.vue`, `transcript/TranscriptLink.vue`, `transcript/transcriptPresentation.ts` and
+  `transcript/messageContrast.ts`. `transcript/linkPreview.ts` chooses the one link whose address shows.
+  `transcript/transcriptContrast.ts` is the one home of the conversation's colour roles:
   `shell/usePlayerTheme.ts` sets them for CSS on the root, the theme's; it hands the rows the shown palette's roles, the
   photo's, read lazily.
 - `interaction/RuntimeInteraction.vue` composes `interaction/Composer.vue` and `interaction/ForegroundControls.vue` and

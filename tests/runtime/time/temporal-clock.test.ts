@@ -383,16 +383,61 @@ test("without a clock the getters fail, and a Continue capture is checked before
   assert.equal(failed.outcome.kind, "invalidCapture");
   assert.equal(noClock.session.exportSave(), before);
   assert.deepEqual(failed.events, []);
+  assert.equal(
+    noClock.session.recordContinueCapture({ sleptMs: 1.5 }).outcome.kind,
+    "invalidCapture",
+  );
 
   const waiting = runSession(await session("wait 1 s\nexit"));
+  const saved = waiting.session.exportSave();
   for (const capture of [
     null,
     {},
     { wallClockMs: 1.5 },
     { wallClockMs: START, extra: true },
     { wallClockMs: START, temporalContext: { zone: AMSTERDAM.zone } },
+    { sleptMs: -1 },
+    { sleptMs: 1.5 },
+    { sleptMs: 1_000.00001 },
+    { sleptMs: "1" },
+    { sleptMs: Number.MAX_SAFE_INTEGER },
+    { sleptMs: 1, wallClockMs: START },
   ]) {
     const outcome = waiting.session.recordContinueCapture(capture).outcome;
     assert.equal(outcome.kind, "invalidCapture", JSON.stringify(capture));
   }
+  assert.equal(waiting.session.exportSave(), saved);
+});
+
+const HOUR_MS = 3_600_000;
+const NOW = "getAbsoluteDateTime().toISO()";
+
+/** Records that the device slept for `sleptMs` since the last observation. */
+function sleep(current: Session, sleptMs: number): Session {
+  const recorded = apply(current, (session) => session.recordContinueCapture({ sleptMs }));
+  assert.equal(recorded.outcome.kind, "recorded");
+  return current;
+}
+
+test("the time a device slept moves the moment on and no wait; work due before it was observed keeps its moment (#8560)", async () => {
+  const waiting = runSession(await session(`wait 10 s\nsay ${NOW}\nexit`));
+  observe(waiting, 4_000);
+  sleep(sleep(waiting, 8 * HOUR_MS), HOUR_MS);
+  assert.deepEqual(says(observe(waiting, 9_999)), [], "the wait stands where it stood");
+  assert.deepEqual(says(observe(waiting, 10_000)), ["2026-10-05T01:00:10Z"]);
+
+  const late = runSession(await session(`wait 1 s\nsay ${NOW}\nwait 10 s\nsay ${NOW}\nexit`));
+  apply(late, (session) => session.observeTime(5_000, []));
+  observe(runSession(sleep(late, 8 * HOUR_MS)), 11_000);
+  assert.deepEqual(says(late), ["2026-10-04T16:00:01Z", "2026-10-05T00:00:11Z"]);
+});
+
+test("a session without a clock, or one that failed, records a sleep as nothing", async () => {
+  const noClock = runSession(await session(`wait 1 s\nsay ${NOW}\nexit`, { wallClockMs: null }));
+  observe(sleep(noClock, HOUR_MS), 1_000);
+  assert.equal(noClock.session.view().failure?.code, "TSR064");
+  assert.equal(
+    noClock.session.recordContinueCapture({ sleptMs: HOUR_MS }).outcome.kind,
+    "recorded",
+  );
 });

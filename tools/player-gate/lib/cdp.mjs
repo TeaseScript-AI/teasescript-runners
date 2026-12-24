@@ -9,7 +9,7 @@ const ENGINE_WORKER = /engine/u;
 /**
  * Sets up the reads on `cdp`, a page CDP session, before the page navigates: `network` records each
  * request of the page and its Workers, `inject` gives the engine Worker the gate's log before its
- * script runs; either pauses each Worker at its start until set up, so is no headline sample.
+ * script runs; either pauses each Worker at its start until set up, so its times are no plain session's.
  * Returns `heap(gc)`, `requests()`, `workers()`, `workerLog()` and `dispose()`.
  */
 export async function cdpReads(

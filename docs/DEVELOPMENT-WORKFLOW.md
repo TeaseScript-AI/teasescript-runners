@@ -222,7 +222,8 @@ The pull request is the implementation handoff record.
 
 Every pull request that fully completes an assigned issue must include the closing reference: `Closes #123`
 Write one keyword per issue (`Closes #123, closes #124`): the forge and the landing tool close only the issue a keyword
-names, and the landing tool reads keywords only on a line that begins with one.
+names, and the landing tool reads keywords only on a line that begins with one; its `check` names each issue that a
+keyword inside a line leaves open.
 
 Use `Refs #123` only when the pull request is related to the issue but intentionally does not complete it.
 
@@ -385,7 +386,7 @@ repair whose failing script and deciding place are known: the first reader repor
   answer was tried, where it stops being valid, and two cases that force the distinction with what each gives, so that
   no second computation grows beside one that exists; where a rule ranges over many forms, the command that lists the
   members ([Rules over an open set](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#rules-over-an-open-set)); and the
-  files other open work touches (`node tools/issues/pull-request.mjs touching PATH…` with the change's files and
+  files other open work touches (`node tools/issues/pull-request.mjs touching PATH [PATH …]` with the change's files and
   folders). The prototype maker posts the page as a comment on the issue its start names, or on the draft pull request
   where the change has no issue, and does not edit it after the prototype review.
 - **Prototype review:** a builder plays the prototype with cases of its own and checks whether its result holds for
@@ -701,7 +702,8 @@ The merge checklist:
    the prototype review's and the design rounds' reports stand beside the page.
 5. The evidence manifest verifies, where the route has evidence beyond CI, and READY of a change to
    `src/type-inference/core/**` carries the whole frozen survey, unless `tools/same-code.mjs` shows each of its files
-   there changed in spacing and plain comments only ([`TESTING.md`](TESTING.md#frozen-retained-state)).
+   there changed in spacing and plain comments only, or it touches only `core/messages/` and its list's top carries the
+   survey ([`TESTING.md`](TESTING.md#frozen-retained-state)).
 6. The complete-diff review and the pattern scan pass.
 7. No owner hold is open: no `owner: blocking` label on the issue or the pull request, and no owner comment on the
    pull request asking to hold.
@@ -783,6 +785,12 @@ pnpm install --frozen-lockfile
 pnpm run check
 git diff --check
 ```
+
+`pnpm run check` is the whole suite. It runs once for a change, in the CI run of the landing the change is part of
+([Merge](#merge), point 3). Before READY a builder runs `check-changed --quick` and the tests it names for what the
+change touches. A whole suite before the landing is for a change whose risk those tests cannot show; it then runs once,
+at the head READY names, and READY says why. The reason is the owner's: computing is not spent on a run that tells
+nothing new (2026-12-24).
 
 The repository installs with pnpm, at the version `package.json`'s `packageManager` names, from `pnpm-lock.yaml`
 (#2638): one store holds each package once for every worktree (`pnpm-workspace.yaml` turns on its global virtual store),

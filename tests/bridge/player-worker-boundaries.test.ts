@@ -30,6 +30,7 @@ import { buildStart, preparedBuild, servedBuilds } from "../helpers/player/gener
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { reportsInto } from "../helpers/player/host-error-reports.js";
 import { headGenerations } from "../helpers/player/import-storage.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 import {
   loadTopology,
   rerunRegistry,
@@ -646,7 +647,11 @@ RERUN.rows(
   async (context, topology, end) => {
     stubBrowser(context);
     let nowMs = 0;
-    context.mock.method(performance, "now", () => (nowMs += 1));
+    holdClocks(
+      context,
+      () => (nowMs += 1),
+      () => nowMs,
+    );
     const transport = await served(context, topology);
     const { host } = await mount(context, transport);
     await start(host, ROUNDS);
@@ -703,7 +708,11 @@ RERUN.rows(
   async (context, topology, end) => {
     stubBrowser(context);
     let nowMs = 0;
-    context.mock.method(performance, "now", () => (nowMs += 1));
+    holdClocks(
+      context,
+      () => (nowMs += 1),
+      () => nowMs,
+    );
     const transport = await served(context, topology);
     const { host } = await mount(context, transport);
     const refusals: unknown[] = [];

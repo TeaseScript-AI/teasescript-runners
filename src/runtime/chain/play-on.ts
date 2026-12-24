@@ -6,7 +6,7 @@ import { recordObservation } from "../operations/observe-time.js";
 import { type RuntimeTimedWork, runtimeTimedWork } from "../operations/timed-work.js";
 import { MAX_RUNTIME_SESSION_TIME_MS } from "../snapshot/state.js";
 import { copyPlainData } from "../values/plain-data.js";
-import { type GeneratedState, runningBlock } from "./chain.js";
+import type { GeneratedState } from "./chain.js";
 import { generatedButtonProjection, type GeneratedSessionView } from "./host-operations.js";
 import type {
   GeneratedCompletion,
@@ -77,13 +77,7 @@ function pointOf(state: GeneratedState, chain: PlayedSession["chain"]): Generate
       { status, failure, currentSessionTimeMs, foregroundAction, forcedRandomChoices },
       "publish",
     ),
-    timedWork: runtimeTimedWork({
-      status,
-      foregroundAction,
-      backgroundActions,
-      queuedBlocks: state.pendingTimerHandlers.length,
-      suspendedAtMs: runningBlock(chain)?.interruption.startedAtMs ?? null,
-    }),
+    timedWork: runtimeTimedWork({ status, foregroundAction, backgroundActions }),
     sounds: backgroundActions.flatMap((action) =>
       action.kind === "media"
         ? [

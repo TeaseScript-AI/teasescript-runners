@@ -209,7 +209,8 @@ that may make a block due at its boundary (`blockStartAfter` gives `"boundary"`,
 boundary `Q = 2(i + 1)` is `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and `case Q:`, in a default's body or a
 `while`'s head too, which then dispatch. Where the statement binds or assigns the handle of the timer it starts, the
 boundary stands after that store instead, past the clears of the timer's operands, so the timer's block reads the new
-timer by its name, field or element (#7873). After an author call, a value return or a computed file `call` or `goto` there
+timer by its name, field or element (#7873). The store of a play with blocks has a boundary too (#8388); a play of
+video keeps its own before it, for the video it replaced. After an author call, a value return or a computed file `call` or `goto` there
 is no boundary, only the instruction's own code: where the driver runs the queue after the transition, the block starts
 above the destination it installs, before the next instruction there (the callee's entry, the caller's completed call,
 the file's root); a running block delays it, and a `goto` that leaves the file entry drops

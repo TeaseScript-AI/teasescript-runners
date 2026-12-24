@@ -27,6 +27,7 @@ import {
   until,
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
+import { holdClocks } from "../helpers/player/page-clocks.js";
 
 /*
  * A media play's cue and finish blocks on generated code through the Playroom (#3035): the generator's code for sources
@@ -179,8 +180,7 @@ function browser(context: TestContext) {
       else Reflect.deleteProperty(globalThis, name);
     });
   }
-  Object.defineProperty(performance, "now", { configurable: true, value: () => nowMs });
-  context.after(() => Reflect.deleteProperty(performance, "now"));
+  holdClocks(context, () => nowMs);
   return {
     /** Sets the scene clock to `atMs`. */
     time: (atMs: number) => void (nowMs = atMs),

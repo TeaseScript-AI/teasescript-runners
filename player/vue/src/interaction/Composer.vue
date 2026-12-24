@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePlayerConditions } from "./usePlayerConditions";
 import { playerKeys } from "./playerKeys";
 import { answerSpace } from "./answerSpace";
-import { keepOneLine, passwordAttributes } from "./passwordText";
+import { keepOneLine, maskedListeners, passwordAttributes } from "./passwordText";
 import { focusMark } from "./scheduledFocus";
 
 const props = withDefaults(
@@ -531,6 +531,7 @@ defineExpose({ focusInput, selectInput, openPicker, finishComposition });
               :inputmode="effectiveInputMode"
               :disabled="disabled"
               v-bind="password ? passwordAttributes : {}"
+              v-on="password && !shown ? maskedListeners : {}"
               variant="embedded"
               :class="[
                 'composer-input',

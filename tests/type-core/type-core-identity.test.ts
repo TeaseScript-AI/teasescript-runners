@@ -583,8 +583,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a condition, a count (a `repeat`'s and a play's), a range, an index, a subject's value",
   ],
   "core/flow-graph/stops.ts": [
-    2,
-    "values: a timer's length; a call's callee, whose name alone is read (`EXPRESSIONS`)",
+    3,
+    "values: a timer's length; a play a `let` or an `=` stores; a call's callee, whose name alone is read (`EXPRESSIONS`)",
   ],
   "core/identity-view.ts": [
     5,
@@ -607,11 +607,6 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: what a message names and where, a changing call's callee (`changedBy`)",
   ],
   "core/messages/words.ts": [1, "a kind a message names"],
-  "core/moments/script.ts": [
-    4,
-    "values: a tested operand (`#test`), an index' literal position; on the source, the call that the view has parentheses for, and the argument it gives back (`#placeRelays`)",
-  ],
-  "core/moments/walk.ts": [1, "a kind: parentheses hand a condition's two outcomes on (`passes`)"],
   "core/named-forms.ts": [
     1,
     "a value, on the source: an `askForm`'s `fields:` through its parentheses (`namesSelectionField`)",

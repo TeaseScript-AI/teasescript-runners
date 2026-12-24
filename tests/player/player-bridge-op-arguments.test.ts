@@ -131,8 +131,13 @@ const OBSERVATION = record(
   { atMs: 0, media: [] },
   { atMs: N, media: A },
   {
-    also: [{ atMs: 1.5, media: [{ mediaId: 1, segment: 0, progressMs: 0 }] }],
+    also: [
+      { atMs: 1.5, media: [{ mediaId: 1, segment: 0, progressMs: 0 }] },
+      { atMs: 0, media: [], sleptMs: 28_800_000 },
+    ],
     rejected: {
+      "a fractional sleep": { atMs: 0, media: [], sleptMs: 1.5 },
+      "a negative sleep": { atMs: 0, media: [], sleptMs: -1 },
       "a negative time": { atMs: -1, media: [] },
       "an infinite time": { atMs: Number.POSITIVE_INFINITY, media: [] },
       "a report without its progress": { atMs: 0, media: [{ mediaId: 1, segment: 0 }] },
@@ -899,6 +904,10 @@ function casesOf(row: Row): Case[] {
     if (row.carries === true) {
       admit(`${name} with an observation`, observed);
       refuse(`${name} with a malformed observation`, { ...observed, observe: { atMs: -1 } });
+      refuse(`${name} with a sleep, whose recording its reply would not tell`, {
+        ...observed,
+        observe: { atMs: 0, media: [], sleptMs: 1_000 },
+      });
     } else refuse(`${name} with an observation`, observed);
   });
   for (const [kind, value] of OTHER_KIND)

@@ -24,10 +24,12 @@ import TranscriptMessage from "./TranscriptMessage.vue";
 import ConversationScrollbar from "./ConversationScrollbar.vue";
 import { conversationKey, focusKind } from "./conversationKeys";
 import { displayedAt, displayedLength, displayedList, rowKey } from "./displayedList";
+import { provideLinkPreview } from "./linkPreview";
 import { recordSpeakerAvatarMessage, speakerAvatarPalette } from "./speakerAvatar";
 import { adjoins, isProse, shownEntryIndex, shownPosition } from "./transcriptPresentation";
 import { ConversationWindow } from "./conversationWindow";
 import { readerAfterMove, showsReturn, travelled, type Reader } from "./conversationFollow";
+import { playerPointerModality } from "@/shell/usePlayerKeyboardFocus";
 
 const props = defineProps<{
   entries: readonly PlayerTranscriptEntryPresentation[];
@@ -56,6 +58,7 @@ const props = defineProps<{
 }>();
 // `moved`: a conversation key moved the view, as the player's own scrolling.
 const emit = defineEmits<{ space: [event: KeyboardEvent]; returned: []; moved: [] }>();
+provideLinkPreview();
 type Entry = PlayerTranscriptEntryPresentation;
 // The rows the conversation shows: the entries, then the pending answer until its entry arrives (`displayedList`).
 const listed = displayedList();
@@ -308,7 +311,7 @@ let insetChanged = false;
 // content of its text (`data-row-anchor`), or of its top where it was not drawn. The first still drawn keeps its text.
 let anchors: { readonly key: string; readonly top: number; readonly text: boolean }[] = [];
 // A scroll key's move under way: `step` px from row `position`'s top plus `within`, as far as the view reaches; `asked`
-// is the offset last asked of the browser's smooth scroll. With no row there, `key` is null and the origin the list's top.
+// is the offset last asked of the browser. With no row there, `key` is null and the origin the list's top.
 let keyMove: {
   position: number;
   key: string | null;
@@ -381,8 +384,10 @@ function keyDestination(move: NonNullable<typeof keyMove>) {
 }
 function askKeyMove(move: NonNullable<typeof keyMove>) {
   move.asked = keyDestination(move);
-  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser.
-  scrollElement.value?.scrollTo({ top: move.asked, behavior: "smooth" });
+  // The browser's own smooth scroll, as a key's move is where the conversation leaves keys to the browser; at once for
+  // a player who asked for reduced motion (#8476).
+  const behavior = reducedMotion.value === "reduce" ? "instant" : "smooth";
+  scrollElement.value?.scrollTo({ top: move.asked, behavior });
 }
 /** Puts the view at `top` as the player's own travel, which the next report judges: Home, a key's move landed. */
 function travel(top: number) {
@@ -971,7 +976,8 @@ function onWheel({ deltaY, deltaMode }: WheelEvent) {
   if (travels && !deferring.value) endHold();
   hold(travels ? LATE_WHEEL_FRAMES : undefined);
 }
-// Keyboard focus moved into the conversation; a pointer's focus, as on an answer's choice, holds nothing.
+// Keyboard focus moved into the conversation. For a player who taps or clicks it holds nothing: neither a press on an
+// answer's choice nor the focus a form's field gives back, which `:focus-visible` takes for a key's (#8617).
 function onFocusIn(event: FocusEvent) {
   // Not the view or a message focus goes back to after an update, which keeps the view where it is.
   const target = event.target;
@@ -979,7 +985,7 @@ function onFocusIn(event: FocusEvent) {
     !(target instanceof Element) ||
     target === scrollElement.value ||
     target.matches(".transcript-entry") ||
-    !target.matches(":focus-visible")
+    playerPointerModality()
   )
     return;
   focusHeld = target;
