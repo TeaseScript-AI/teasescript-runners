@@ -403,12 +403,9 @@ test("a deep literal's decision grows with its depth, never with its square (#14
  * too, and so are copies separated by calls storing their source and the dormant meetings a
  * fitting ring makes owed again (#1338).
  */
-test("every admission family's work and each of its counters grow with the program, the reversed order on every fourth family and on A4's closed and cyclic ones, its member visits bounded by its output", () => {
+test("every admission family's work and each of its counters grow with the program in either order, its member visits bounded by its output", () => {
   const seen: { over: string[]; checked: number } = { over: [], checked: 0 };
-  assert.deepEqual(
-    steepCounters(ADMISSION_FAMILIES, false, boundedVisits(seen, 64), [64, 128], 4),
-    [],
-  );
+  assert.deepEqual(steepCounters(ADMISSION_FAMILIES, false, boundedVisits(seen, 64)), []);
   assert.deepEqual(seen.over, [], "member visits past the output and the decided paths");
   assert.equal(seen.checked, ADMISSION_FAMILIES.length, "member visits checked once per family");
   const steep: string[] = [];
@@ -478,20 +475,15 @@ test("a written decider in nested selections is answered once per level, each pa
 });
 
 /**
- * S6c: the value side's inherited products, gated as W34 is, in their totals and each counter of at least 200 units:
- * same-source adds, choices and a literal's `get`s (S6-CARRIERS: `ADMISSION_SAME_SOURCES`), product (c) of W34's class,
- * k literals of typed ingresses of one default (`ADMISSION_INGRESS_PRESETS`), and each discovery site's class
- * (`VALUE_CLASS_SITES`).
+ * S6c: the value side's inherited products, gated as W34 is: same-source adds, choices
+ * and a literal's `get`s (S6-CARRIERS: `ADMISSION_SAME_SOURCES`), product (c) of W34's class, k literals of
+ * typed ingresses of one default (`ADMISSION_INGRESS_PRESETS`), and each discovery site's class (`VALUE_CLASS_SITES`),
+ * their totals and each counter of at least 200 units in either order (they were gated at their measured doublings,
+ * 2.04 to 3.65, while the value side read each copy at each field).
  */
-test("the value side's work on same sources and typed presets grows with the program, the reversed order on every fourth family", () => {
+test("the value side's work on same sources and typed presets grows with the program in either order", () => {
   assert.deepEqual(
-    steepCounters(
-      [...ADMISSION_SAME_SOURCES, ...ADMISSION_INGRESS_PRESETS, ...VALUE_CLASS_SITES],
-      false,
-      undefined,
-      [64, 128],
-      4,
-    ),
+    steepCounters([...ADMISSION_SAME_SOURCES, ...ADMISSION_INGRESS_PRESETS, ...VALUE_CLASS_SITES]),
     [],
   );
 });

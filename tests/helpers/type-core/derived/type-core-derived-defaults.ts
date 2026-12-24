@@ -108,9 +108,6 @@ export function literalType(
       const next = new Set([...seen, key]);
       return admittedShape(returned.map((value) => literalType(value, statements, next, resolve)));
     }
-    case "interactionExpression":
-      // (an ask's answer is the player's: no structure, whatever its operands read)
-      return null;
     default:
       return refuseVariableRead(at, statements, "a default that computes from a variable");
   }

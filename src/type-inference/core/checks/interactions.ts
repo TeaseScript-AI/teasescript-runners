@@ -26,10 +26,12 @@ const OPTIONS: readonly ItemTag[] = [...CHOICE_VALUES, "object", "list", "set"];
 const ELEMENTS: readonly ItemTag[] = [...CHOICE_VALUES, "object"];
 
 /**
- * TSV029 (V30 §19): what each button of an `askChoice` returns, by its known kinds. All choice values, quiet; none, all
- * definite and the button certain to exist and return that part, an error; else, an unknown value included, a warning
- * whose check the runtime makes as the choice opens (TSR052). Beside an unknown, the known misfit alone is told. A
- * labelled option's buttons return the label.
+ * TSV029 (V30 §19): what every button of an `askChoice` returns is a choice value: a written choice object's `value`,
+ * or its `text` without one; a value option or element itself; a choice object the options hold without writing it, its
+ * `value` or its `text` as the answer reads it (`choiceItems`). Each is decided over its known kinds: every one a
+ * choice value, quiet; none and all definite, an error; else a warning whose check is the runtime's own check of the
+ * buttons (TSR052) when the choice opens, a button's value the script cannot know among them, the known misfit alone
+ * beside one. A labelled option's buttons return the label.
  */
 export function choiceValues(
   walk: Consumers,
@@ -44,8 +46,8 @@ export function choiceValues(
     part: Extract<DiagnosticRule, { rule: "choice" }>["part"],
     rest: readonly string[] = [],
     possible = false,
-    member: { readonly member?: "value" | "text"; readonly within: boolean } | null = null,
-    optional = false,
+    member: { readonly member: "value" | "text"; readonly within: boolean } | null = null,
+    otherwise: readonly string[] | null = null,
   ): void => {
     if (value === null) return;
     const quiet = quietKinds(walk, value, rest);
@@ -55,7 +57,11 @@ export function choiceValues(
     }
     program.work.charge("checks");
     const read = domainItems(walk, value, node, rest);
-    const items = optional ? withoutMissing(read) : read;
+    // (a missing part is no misfit where what the button returns in its place, at `otherwise`, is always there)
+    const items =
+      otherwise !== null && !walk.valueItems(value, node, otherwise).some(isMissing)
+        ? withoutMissing(read)
+        : read;
     const misfits = items.filter((item) =>
       item.tag === "unknown"
         ? part === "value" && (isOpaque(item) || isExternal(item))
@@ -95,44 +101,44 @@ export function choiceValues(
           need.map(requiredKind),
           `check that ${text} is a choice ${part} when the choice opens`,
         ),
-        member !== null && withoutMissing([item]).length === 0 ? { ...rule, missing: true } : rule,
-        // (no fits for what the option holds: the advice would test its holder for that type)
-        member === null ? items.filter((found) => need.includes(found.tag)) : [],
+        rule,
+        items.filter((found) => need.includes(found.tag)),
       );
   };
   const selected = (object: ChoiceObjectEvidence): void =>
     check(object.value ?? object.text, CHOICE_VALUES, "value");
   // a choice object the options hold without writing it, below `at`, as `choiceItems` reads its buttons: per record
-  // alternative its `value`, else its `text`; a key with a store below it by its key. A misfit is certain only where
-  // every button returns that part: none where some record has the other, or where `mixed` says that the option may hold
-  // another kind or no button
-  const held = (value: PlaceId, at: readonly string[], mixed: boolean): void => {
+  // alternative its `value`, else its `text`; a key with a store below it by its key, the `text` where some record
+  // lacks the `value`, possible where some has one
+  const held = (value: PlaceId, at: readonly string[]): void => {
     const stored = walk.pass.contract.choiceKeysStored();
     const within = at.length > 0;
-    const values = withoutEmpty(walk.valueItems(value, node, joinSteps(at, ["value"])));
-    const lacking = values.some(isMissing);
-    const having = mixed || values.some((item) => !isMissing(item));
-    if (!stored.text || lacking)
-      check(
-        value,
-        CHOICE_VALUES,
-        "value",
-        joinSteps(at, [stored.text ? "text" : SELECTED_TEXT]),
-        having,
-        { member: "text", within },
-      );
-    // (a missing `value` is no misfit where the button has a `text`; one that may lack that too keeps its refusal, #8484)
-    const textless = (): boolean =>
-      lacking && walk.valueItems(value, node, joinSteps(at, ["text"])).some(isMissing);
     check(
       value,
       CHOICE_VALUES,
       "value",
       joinSteps(at, [stored.value ? "value" : SELECTED_VALUE]),
-      mixed || lacking,
+      false,
       { member: "value", within },
-      stored.value && !textless(),
+      stored.value ? joinSteps(at, ["text"]) : null,
     );
+    if (!stored.text) {
+      check(value, CHOICE_VALUES, "value", joinSteps(at, [SELECTED_TEXT]), false, {
+        member: "text",
+        within,
+      });
+      return;
+    }
+    const values = withoutEmpty(walk.valueItems(value, node, joinSteps(at, ["value"])));
+    if (values.some(isMissing))
+      check(
+        value,
+        CHOICE_VALUES,
+        "value",
+        joinSteps(at, ["text"]),
+        values.some((item) => !isMissing(item)),
+        { member: "text", within },
+      );
   };
   c.arguments.forEach((argument, index) => {
     const option = options[index];
@@ -147,9 +153,8 @@ export function choiceValues(
         if (element.object !== null) selected(element.object);
         else {
           check(element.place, ELEMENTS, "element");
-          const kinds = domainItems(walk, element.place, node, []);
-          if (kinds.some((item) => item.tag === "object"))
-            held(element.place, [], !kinds.every((item) => item.tag === "object"));
+          if (domainItems(walk, element.place, node, []).some((item) => item.tag === "object"))
+            held(element.place, []);
         }
       return;
     }
@@ -157,14 +162,11 @@ export function choiceValues(
     // which the runtime makes of its buttons too)
     check(argument, OPTIONS, "option");
     const kinds = domainItems(walk, argument, node, []);
-    if (kinds.some((item) => item.tag === "object"))
-      held(argument, [], !kinds.every((item) => item.tag === "object"));
+    if (kinds.some((item) => item.tag === "object")) held(argument, []);
     if (kinds.some((item) => item.tag === "list" || item.tag === "set")) {
-      // (never a certain misfit: an element's kind is no proof that there is one, and an empty list gives no buttons,
-      // #8549)
-      check(argument, ELEMENTS, "element", ["element"], true, { within: true });
-      if (domainItems(walk, argument, node, ["element"]).some((item) => item.tag === "object"))
-        held(argument, ["element"], true);
+      check(argument, ELEMENTS, "element", ["element"]);
+      const elements = domainItems(walk, argument, node, ["element"]);
+      if (elements.some((item) => item.tag === "object")) held(argument, ["element"]);
     }
   });
 }

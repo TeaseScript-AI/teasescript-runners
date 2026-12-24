@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import test from "node:test";
 
@@ -85,25 +84,4 @@ export function nodeChild(
     child.stdin.on("error", () => undefined);
     child.stdin.end(input ?? "");
   });
-}
-
-/** `url` as a module text for `childAnswer` writes it after `from`. */
-export const importable = (url: URL): string => JSON.stringify(url.href);
-
-/**
- * What the module text `script` prints in a child, run by `node args` with `input` on its standard input, such as
- * `--stack-size=100` for a tenth of Node's own stack; a child that fails fails the test with its error.
- */
-export async function childAnswer(
-  args: readonly string[],
-  script: string,
-  input = "",
-): Promise<string> {
-  const child = await nodeChild([...args, "--input-type=module", "--eval", script], {
-    input,
-    maxBuffer: 64 * 1024,
-  });
-  assert.equal(child.error, undefined, child.error?.message);
-  assert.equal(child.status, 0, `${child.signal ?? ""} ${child.stderr.slice(-2_000)}`);
-  return child.stdout.trim();
 }

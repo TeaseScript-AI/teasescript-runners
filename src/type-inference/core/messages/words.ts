@@ -302,14 +302,13 @@ export function listCopyFix(text: string): string {
 
 /**
  * Whom a TSV029 sentence names: the operand, or the property a choice object it holds returns (`'w.value'`, the text
- * of an element of `'ws'`), never the object; an element of a list or set the operand holds.
+ * of an element of `'ws'`), never the object.
  */
 export function choiceSubject(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   text: string,
 ): string {
-  if (rule.member === undefined)
-    return rule.within === true ? `an element of '${text}'` : `'${text}'`;
+  if (rule.member === undefined) return `'${text}'`;
   return rule.within === true
     ? `the ${rule.member} of an element of '${text}'`
     : `'${text}.${rule.member}'`;

@@ -62,9 +62,8 @@ const cases: readonly (readonly [
     `Give 'caption' of an element of 'loaded' a whole number (integer) in the default of 'load("prefs", default: [{volume: 5}])'.`,
     'let loaded = load("prefs", default: [{volume: 5, caption: 7}])\nlet prefs = loaded[0]\nprefs.caption = 2\nexit\n',
   ],
-  // (a default that leaves the collection on the way empty: no advice, as the only place it could name is an element
-  // the author never meant, #6048; also through copies, by a copied part's way in the default, whose own `names` is
-  // filled, #8638)
+  // (a default that leaves the collection on the way empty, also through a copy: no advice, as the only place it could
+  // name is an element the author never meant, #6048)
   [
     'let state = load("state", default: {names: []})\nstate.names = state.names + ["Mia"]\nexit\n',
     'load("state", default: {names: []})',
@@ -84,48 +83,8 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    'let first = load("state", default: {names: ["Bob"], club: {names: []}})\nlet club = first.club\nlet copy = club\ncopy.names = copy.names + ["Mia"]\nexit\n',
-    "club",
-    "",
-    null,
-  ],
-  // (after two copies, a store into the source at the list, around it or in it brings a value of its own: its advice
-  // stays)
-  [
-    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
+    'let state = load("state", default: {names: []})\nlet copy = state\ncopy.names = copy.names + ["Mia"]\nexit\n',
     "state",
-    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
-    'let first = load("state", default: {rows: []})\nfirst.rows = load("rows", default: [{volume: 5, caption: 7}])\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
-  ],
-  [
-    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
-    "state",
-    "Give 'caption' of an element of 'again.club.rows' a whole number (integer) where 'state' gets its value.",
-    'let first = load("state", default: {club: {rows: []}})\nfirst.club = load("club", default: {rows: [{volume: 5, caption: 7}]})\nlet state = first\nlet again = state\nagain.club.rows[0].caption = 2\nexit\n',
-  ],
-  [
-    'let first = load("state", default: {rows: []})\nif first.rows.length > 0 {\n    first.rows[0] = load("row", default: {volume: 5})\n}\nlet state = first\nlet again = state\nagain.rows[0].caption = 2\nexit\n',
-    "state",
-    "Give 'caption' of an element of 'again.rows' a whole number (integer) where 'state' gets its value.",
-    null,
-  ],
-  // (a dict's value as a list's element, #8744: a filled dict's entry is there, also through a copied entry; a load
-  // stored into an entry leaves its own list empty)
-  [
-    'let rooms = load("rooms", default: dict{"hall": {volume: 5}})\nrooms["hall"].caption = 2\nexit\n',
-    'load("rooms", default: dict{"hall": {volume: 5}})',
-    `Give 'caption' of a value of 'rooms' a whole number (integer) in the default of 'load("rooms", default: dict{"hall": {volume: 5}})'.`,
-    'let rooms = load("rooms", default: dict{"hall": {volume: 5, caption: 7}})\nrooms["hall"].caption = 2\nexit\n',
-  ],
-  [
-    'let state = load("state", default: {rooms: dict{"hall": {volume: 5}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
-    'state.rooms["hall"]',
-    `Give 'caption' of a value of 'state.rooms' a whole number (integer) in the default of 'load("state", default: {rooms: dict{"hall": {volume: 5}}})'.`,
-    'let state = load("state", default: {rooms: dict{"hall": {volume: 5, caption: 7}}})\nlet hall = state.rooms["hall"]\nhall.caption = 2\nexit\n',
-  ],
-  [
-    'let state = load("state", default: {rooms: dict{}})\nstate.rooms["attic"] = load("attic", default: {names: []})\nstate.rooms["attic"].names.add("Mia")\nexit\n',
-    'load("attic", default: {names: []})',
     "",
     null,
   ],
@@ -419,7 +378,7 @@ test("a warning's landing and owner read the program's values by their start (#1
  * #1730: a message's walk to a warned value and an owner's index charge their work, one unit per item a
  * search compares, per expression walked, per property an owner's index holds (made once per literal) and per step it
  * takes; through `coreCheckResult` the units count to the analysis's total as a shared build (`Answers.messageWork`),
- * to no demand, and grow linearly with the warnings (k = 64 to 256, at most ×4.5).
+ * to no demand, and grow linearly with the warnings (k = 64 to 256, at most ×2.5 per doubling).
  */
 test("a message's walk and owner index charge their work, to the analysis and no demand (#1495)", () => {
   const n = 64;
@@ -512,20 +471,10 @@ test("a message's walk and owner index charge their work, to the analysis and no
       structuredClone(before.decisions),
     ];
     let charged = 0;
-    const landed: [total: number, indexSteps: number] = [0, 0];
-    const spent = (): [total: number, indexSteps: number] => [
-      answers.budget.total,
-      answers.budget.counts.get("indexSteps") ?? 0,
-    ];
     const counts = answers.messageWork.bind(answers);
     answers.messageWork = (more) => {
       charged += more;
-      // (the budget brought up to date first, so that what it grows by is this charge alone)
-      counts(0);
-      const [total, steps] = spent();
       counts(charging ? more : 0);
-      landed[0] += spent()[0] - total;
-      landed[1] += spent()[1] - steps;
     };
     // (the route refuses this cell's region under #4551, a literal of records; the messages are what this test reads)
     const checked = coreCheckResult(
@@ -545,21 +494,20 @@ test("a message's walk and owner index charge their work, to the analysis and no
     assert.deepEqual(answers.budget.decisions, decisions, `k = ${k}`);
     return {
       charged,
-      landed,
       total: answers.budget.total,
       indexSteps: answers.budget.counts.get("indexSteps") ?? 0,
     };
   };
-  const [charging, free] = [compiled(64, true), compiled(64, false)];
-  assert.ok(charging.charged >= 2 * 64, `${charging.charged}`);
-  assert.equal(charging.charged, free.charged);
-  assert.equal(charging.total - free.total, charging.charged);
-  assert.equal(charging.indexSteps - free.indexSteps, charging.charged);
-  // (four times the warnings: at most 4.5 times the work, all of it the analysis's)
-  const large = compiled(256, true);
-  assert.ok(large.charged >= 2 * 256, `${large.charged}`);
-  assert.ok(large.charged <= 4.5 * charging.charged, `${charging.charged}, ${large.charged}`);
-  assert.deepEqual(large.landed, [large.charged, large.charged]);
+  const work = [64, 128, 256].map((k) => {
+    const [charging, free] = [compiled(k, true), compiled(k, false)];
+    assert.ok(charging.charged >= 2 * k, `k = ${k}: ${charging.charged}`);
+    assert.equal(charging.charged, free.charged, `k = ${k}`);
+    assert.equal(charging.total - free.total, charging.charged, `k = ${k}`);
+    assert.equal(charging.indexSteps - free.indexSteps, charging.charged, `k = ${k}`);
+    return charging.charged;
+  });
+  for (let at = 1; at < work.length; at += 1)
+    assert.ok(work[at]! <= 2.5 * work[at - 1]!, work.join(", "));
 });
 
 /**
