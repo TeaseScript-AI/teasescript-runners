@@ -111,11 +111,6 @@ async function ownStores() {
 const capturedMediaRepository = stores.capturedMedia;
 // A hosted Playroom takes input only on its parent's grant, from before its shell mounts.
 const input = stores.hosted ? parentInput(stores.input) : undefined;
-// For the styles alone (`index.html`, `style.css`).
-if (stores.hosted)
-  stores.room.onMagnified((magnified) =>
-    document.documentElement.toggleAttribute("data-parent-magnified", magnified),
-  );
 // The direct page's script storage, with the session imports of its kept sessions.
 const directStorage =
   stores.hosted || packageId === null
