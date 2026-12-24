@@ -15,8 +15,6 @@ import { CandidateOutsideSlice, CORE_BACKEND } from "../../src/type-inference/co
 import {
   DISPOSITIONS,
   outsideSyntax,
-  speakerNames,
-  speakerStore,
   syntaxRefusals,
   type SyntaxKind,
   type SyntaxRefusal,
@@ -862,12 +860,8 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
     open: ["^global & = @, default: @", "^global & = @"],
   },
   assignmentStatement: {
-    refused: ["speaker s~ {\n  mood: 1\n}¦^s~.own = @"],
-    open: [
-      "^(@)[@] = @",
-      "speaker r~ {\n  mood: 1\n}¦^r~.alias = @",
-      "speaker u~ {\n  mood: 1\n}¦^u~.alias += @",
-    ],
+    refused: ['let s~ = playAudio async "a.mp3" {\n  at 1 s {\n    ^s~ = @\n    @\n  }\n}'],
+    open: ["^(@)[@] = @", "^(@).alias = @", "^(@).alias += @"],
   },
   ifStatement: { open: ["^if @ #\nelse if @ #\nelse #"] },
   switchStatement: {
@@ -1054,8 +1048,7 @@ function holdings(
 }
 
 // (the positions no row walks: a name a construct declares or reads by, a call's named callee, a duration's amount,
-// a presentation's mode, which the parser writes as a property of its word alone, and a store's target that is a
-// global's own or a speaker's)
+// a presentation's mode, which the parser writes as a property of its word alone, and a store's target that is a name)
 const NAMES =
   /(^|\.)(name|property|speaker|variable|valueVariable)$|^target\.label$|^options\[\d+\]\.value$/;
 
@@ -1064,14 +1057,11 @@ const NAMES =
  */
 function shortfalls(
   node: AnyNode,
-  owner: string | null,
   markers: ReadonlySet<number>,
-  speakers: ReadonlySet<string>,
   found: { readonly gaps: string[] },
 ): void {
   const lists: string[] = [];
-  const store =
-    isAssignment(node) && (owner === "globalStatement" || speakerStore(node, speakers) !== null);
+  const store = isAssignment(node) && node.target.kind === "identifier";
   for (const [path, held] of holdings(node, "", lists)) {
     const where = `${node.kind} at ${node.span.start.offset}, ${path}`;
     if (
@@ -1098,7 +1088,7 @@ function shortfalls(
       continue;
     }
     if (holdings(held, "", []).length === 0) found.gaps.push(`${where}: ${held.kind}`);
-    else shortfalls(held, node.kind, markers, speakers, found);
+    else shortfalls(held, markers, found);
   }
   for (const list of lists)
     found.gaps.push(`${node.kind} at ${node.span.start.offset}, ${list}: a list of one`);
@@ -1193,12 +1183,11 @@ test("past a refusal the walk refuses each position a construct holds once, file
     return { path: `part${index}.tease`, program: parsed.program, source, picks: new Map() };
   });
   // every position of each form's node holds a marker, at any depth
-  const speakers = speakerNames(files);
   for (const [file, start, kind, refused] of nodes) {
     const node = nodeAt(files[file]!.program, kind, start);
     assert.ok(node !== null, `${kind} at ${start} in file ${file}`);
     const found: { readonly gaps: string[] } = { gaps: [] };
-    shortfalls(node, null, markerStarts[file]!, speakers, found);
+    shortfalls(node, markerStarts[file]!, found);
     assert.deepEqual(found.gaps, [], `${kind}${refused ? ", refused" : ""}`);
   }
   const refusals = [...syntaxRefusals(files, globals)];

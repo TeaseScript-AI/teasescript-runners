@@ -479,3 +479,25 @@ test("the result the evidence tools count from gives each error the compile give
     assert.deepEqual(checked, expected, `the evidence tools' result: ${line}`);
   }
 });
+
+test("the evidence tools' result holds each error beside a load whose default nests 256 deep (#8530)", () => {
+  const deep = `${"{branch: ".repeat(256)}7${"}".repeat(256)}`;
+  const source = [
+    'let t = timer async 5 s { say "x" }',
+    'let a = load("a", default: t)',
+    `let b = load("b", default: ${deep})`,
+    'let c = load("c", default: t)',
+    "say sqrt(-4)",
+    "exit\n",
+  ].join("\n");
+  const request = coreRequest(main(source));
+  assert.ok(request !== null);
+  const checked = checkedResult(analyseCore(request), request).diagnostics.map(
+    ({ class: kind, code, site }) => `${kind} ${code} ${source.slice(site.start, site.end)}`,
+  );
+  assert.deepEqual(checked, [
+    "compile-error TSV043 t",
+    "compile-error TSV043 t",
+    "compile-error TSV043 -4",
+  ]);
+});

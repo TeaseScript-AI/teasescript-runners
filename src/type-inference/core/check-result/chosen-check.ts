@@ -432,8 +432,8 @@ export function chosenCheck(
     ),
     value.span,
   );
-  // (one family: `fresh`'s one check, the cells' map copied with it)
-  work.charge(STEPS, core.cellChecks?.size ?? 0);
+  // (one family: `fresh`'s one check; the map it joins copied with it)
+  work.charge(STEPS, (ordered.length === 1 ? core.cellChecks : core.chosenChecks)?.size ?? 0);
   const chosen: Partial<NonNullable<TypeCheckResult["coreChecks"]>> =
     ordered.length === 1
       ? {
@@ -442,7 +442,7 @@ export function chosenCheck(
             place,
           }),
         }
-      : { chosenChecks: new Map([[store, { kinds: ordered, place }]]) };
+      : { chosenChecks: new Map(core.chosenChecks ?? []).set(store, { kinds: ordered, place }) };
   return {
     ...outcome,
     checked: {
@@ -454,7 +454,7 @@ export function chosenCheck(
 }
 
 /** One definite family of a value's kinds, a whole number among numbers a `number`; `null` for anything else. */
-function definite(items: readonly Item[]): Family | null {
+export function definite(items: readonly Item[]): Family | null {
   let family: Family | null = null;
   for (const item of items) {
     if (item.cert !== "def" || item.extOnly === true) return null;

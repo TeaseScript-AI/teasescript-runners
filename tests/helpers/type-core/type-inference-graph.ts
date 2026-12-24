@@ -310,6 +310,8 @@ function placeKindText(graph: ConstraintGraph, place: Place): string {
       return `property ${kind.name} of ${placeName(graph, kind.owner)}${at}`;
     case "speakerProperty":
       return `speaker ${kind.speaker}.${kind.name}${at}`;
+    case "speakerProperties":
+      return `speakers ${kind.speakers.join("|")}.${kind.name}${at}`;
     case "parameter":
       return `parameter ${kind.index} ${kind.name} of fn#${kind.fn}${kind.written === null ? "" : `: ${typeTermText(kind.written, graph)}`}${at}`;
     case "result":
@@ -334,7 +336,7 @@ function constraintText(graph: ConstraintGraph, constraint: Constraint): string 
     case "project":
       return `project ${name(constraint.owner)}${typeof constraint.step === "string" ? `[${constraint.step}]` : `.${constraint.step.property}`} -> ${name(constraint.into)}${where}`;
     case "read":
-      return `read ${name(constraint.binding)} -> ${name(constraint.occurrence)} at ${siteText(constraint.point.site)}${where}`;
+      return `read ${name(constraint.binding)} -> ${name(constraint.occurrence)} at ${constraint.point === null ? "no place" : siteText(constraint.point.site)}${where}`;
     case "assign":
       return `assign ${name(constraint.value)} -> ${name(constraint.binding)} at ${siteText(constraint.point.site)}${where}`;
     case "mutate":

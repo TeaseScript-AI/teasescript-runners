@@ -399,7 +399,7 @@ test("a file target names no label, and a global function goes to no label of it
       [
         [
           "TSV051",
-          "A global function can run in any file, so it cannot go to label 'later' of 'lib.tease'. Put the part after the label in a file of its own and 'goto' that file, or in a global function that does the work and returns.",
+          "A global function can run in any file, so it cannot go to label 'later' of 'lib.tease'. A 'goto' to a file starts it at the top and does not come back. For work that comes back, call a global function that returns.",
         ],
       ],
       main,

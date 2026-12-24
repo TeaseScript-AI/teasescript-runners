@@ -30,7 +30,7 @@ export const pathText = (path) =>
   path.map((step) => ("property" in step ? `.${step.property}` : "[]")).join("");
 
 /** The kinds a check of `type` at `above` lets through at the place `path`; `null` where it does not look there. */
-export function kindsAt(type, above, path) {
+function kindsAt(type, above, path) {
   if (!path.startsWith(above) || !/^([.[]|$)/.test(path.slice(above.length))) return null;
   let level = [type];
   for (const step of [...(path.slice(above.length).match(/\[\]|\.[^.[]+/g) ?? []), null]) {
@@ -48,6 +48,21 @@ export function kindsAt(type, above, path) {
     );
   }
   return level.length === 0 ? null : new Set(level.map((each) => plain(each.kind)));
+}
+
+/**
+ * The kinds a check of `type` at `above` lets through where a sentence says it: at `path`, or with `parts` (it does not
+ * name which) at the part checked; `null` where it does not look there. Where the store writes a `list` with its
+ * elements, the sentence gives theirs: a check of anything but a list there has kinds no sentence takes.
+ */
+export function kindsInto(type, above, { path, parts = false, list = false }) {
+  if (parts && above === "") return null;
+  const at = parts ? above : path;
+  const outer = kindsAt(type, above, at);
+  if (!list || outer === null) return outer;
+  return [...outer].every((kind) => kind === "list")
+    ? kindsAt(type, above, `${at}[]`)
+    : new Set([...outer].map((kind) => `${kind} in place of a list`));
 }
 
 /** A published type's text (`typeKey` with its detail) as a type; `unknown` for what it leaves open. */

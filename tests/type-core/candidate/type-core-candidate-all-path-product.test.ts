@@ -52,7 +52,7 @@ function reserves(source: string): boolean {
   if (request === null) return false;
   // (with the index the candidate route gives the analysis, where literal cells may be reserved)
   const index = new SliceIndex(request.files.map((file) => file.program));
-  return analyseCore(request, true, 0, undefined, true, index).reservesCells;
+  return analyseCore(request, true, undefined, true, index).reservesCells;
 }
 
 const verdictOf = (c: ProductCase): Verdict =>

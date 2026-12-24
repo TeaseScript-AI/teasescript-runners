@@ -111,7 +111,6 @@ test("a method on a property of the contextual speaker runs as on the speaker's 
       'showButton as vera "${speaker.title.uppercase()}"',
       "exit",
     ].join("\n"),
-    { warnings: [...Array(13).fill("TSV043"), "TSV042", ...Array(6).fill("TSV043")] },
   );
   assert.equal(result.failure, null);
   assert.deepEqual(result.said, [
@@ -141,7 +140,6 @@ test("the contextual speaker is a method receiver in timer and button blocks and
       'say "Done.", instant',
       "exit",
     ].join("\n"),
-    { warnings: ["TSV043", "TSV043", "TSV043", "TSV043", "TSV043", "TSV043"] },
   );
   story.at(1_000);
   assert.equal(story.press(1), "pressed");

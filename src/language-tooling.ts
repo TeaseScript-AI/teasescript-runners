@@ -71,6 +71,7 @@ import {
 } from "./expression-children.js";
 import type { Diagnostic } from "./diagnostics.js";
 import { SKIP_WORDS } from "./parser/tokens.js";
+import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
 import type { ProjectImageFile } from "./image-catalog.js";
 import { lex, type LexResult } from "./lexer.js";
 import { MESSAGE_PRESENTATION_OPTIONS } from "./message-presentation.js";
@@ -504,7 +505,7 @@ export function languageCompletions(
     );
   }
 
-  const compact = compactCommandContext(lineTokens);
+  const compact = askImageContext(document.text, tokens) ?? compactCommandContext(lineTokens);
   if (compact !== null) {
     if (compact.stage === "afterCommand") {
       items.push(keyword("as", "Optional speaker clause"));
@@ -649,6 +650,35 @@ function isExpressionCompletionContext(
 }
 
 type CompactStage = "afterCommand" | "afterAs" | "afterComma" | "other";
+
+/**
+ * `askImage` or `askImage as` before the cursor, as the first word of a statement or directly after a `return` or the `=`
+ * of a declaration or an assignment, where the parser misses a speaker after its `as`.
+ */
+function askImageContext(
+  text: string,
+  tokens: readonly Token[],
+): { command: "askImage"; stage: CompactStage } | null {
+  const afterAs = tokens.at(-1)?.kind === TokenKind.KeywordAs;
+  const at = tokens.length - (afterAs ? 2 : 1);
+  const named = tokens[at];
+  if (named?.kind !== TokenKind.Identifier || named.lexeme !== "askImage") return null;
+  const { start, end } = named.span;
+  const first = statementStartAt(parseDocument(text).statementRanges, start.offset);
+  const before = tokens[at - 1]?.kind;
+  if (
+    first !== start.offset &&
+    before !== TokenKind.KeywordReturn &&
+    (before !== TokenKind.Equal ||
+      tokens.find((token) => token.span.start.offset === first)?.kind === TokenKind.KeywordFunction)
+  )
+    return null;
+  const takesSpeaker = parseDocument(`${text.slice(0, end.offset)} as`).diagnostics.some(
+    ({ code, span }) =>
+      code === parserDiagnosticCode.expectedSpeakerAfterAs && span.start.offset > end.offset,
+  );
+  return takesSpeaker ? { command: "askImage", stage: afterAs ? "afterAs" : "afterCommand" } : null;
+}
 
 function compactCommandContext(
   tokens: readonly Token[],
@@ -1389,16 +1419,16 @@ function nearestOpenCompactCommand(
 }
 
 /**
- * The position of the `(` that opens an ask's own arguments, as the parser reads it: at `after`, the token right after
- * the ask, or after its `as speaker` and the question's mode with its parentheses, as in `askText prose() (`. It is -1
- * for another command or an ask without parentheses.
+ * The position of the `(` that opens an ask's or a button's own arguments, as the parser reads it: at `after`, the
+ * token right after the ask, or after its `as speaker` and the question's mode with its parentheses, as in
+ * `askText prose() (`. It is -1 for another command or an ask without parentheses.
  */
 function askArgumentsOpener(
   command: CompactCommand,
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say" || command === "showButton" || command === "askChoice") return -1;
+  if (command === "say" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1560,6 +1590,10 @@ function activeParameterFor(
       else if (CLOSING_DELIMITERS.has(token.kind)) {
         if (depth === 0) break;
         depth -= 1;
+      } else if (depth === 0 && token.kind === TokenKind.Comma) {
+        // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
+        if (command === "showButton" && argumentsStart > 0 && active === 1)
+          active = namedOptionParameter(command, "timeout") ?? active;
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&
