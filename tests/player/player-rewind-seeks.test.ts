@@ -120,8 +120,8 @@ test(
   "a page past its budget puts each stub over its payload, holds no more text, and seeks its first point",
   BOUNDED,
   async () => {
-    // No save tells of the jump.
-    const script = `goto play\nlabel play\nlet xs = []\nlet n = 0\nwhile n < 20 {\n    let answer = askChoice "Next", "Again"\n    for i in 1..=50 {\n        xs.add("${"x".repeat(40)}")\n    }\n    n = n + 1\n}\nexit`;
+    // Each answer adds to the state, so that its saves take most of the recording.
+    const script = `let xs = []\nlet n = 0\nwhile n < 20 {\n    let answer = askChoice "Next", "Again"\n    for i in 1..=50 {\n        xs.add("${"x".repeat(40)}")\n    }\n    n = n + 1\n}\nexit`;
     const build = served(script);
     const play = async (budget?: number) => {
       const { page, snapshot } = recorder(budget);

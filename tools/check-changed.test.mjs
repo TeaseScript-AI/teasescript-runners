@@ -26,7 +26,6 @@ import {
 import { BOUND_SECONDS, bounded, runSync, slowReader, waitFor } from "./runner-test-support.mjs";
 import {
   cli,
-  compiledCommand,
   environment,
   leftovers,
   repository,
@@ -621,7 +620,7 @@ test("--quick starts its checks in order, no more at once than the shared step g
       assert.match(
         refused.stdout.trimEnd().split("\n").at(-1),
         args.length > 0
-          ? /^check-changed --quick: not finished: 0 ok, failed: none; 0 skipped \([\d.]+ s\)$/u
+          ? /^check-changed --quick: not finished: 0 ok, 0 skipped, failed: none \([\d.]+ s\)$/u
           : /^check-changed: ran: none; failed: none; not run: every check$/u,
       );
       assert.equal(existsSync(events), false);
@@ -665,7 +664,8 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     assert.equal(
       notRun[4],
-      `not run the compiled test suite (CI runs it only at the landing): ${compiledCommand(directory, [])}`,
+      "not run the compiled test suite (CI runs it only at the landing): pnpm run --silent build:focused && " +
+        "node tools/test-output-filter.mjs",
     );
     assert.equal(notRun.length, 5, passing.stdout);
     assert.ok(
@@ -681,7 +681,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     assert.match(
       lines.at(-1),
       new RegExp(
-        `^check-changed --quick: ${count("ok")} ok, failed: none; STILL NEEDED for this change, not run: test:verification; ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\); left by every quick run: test:lint, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
+        `^check-changed --quick: ${count("ok")} ok, ${count("skipped")} skipped \\([^)]*\\bdesign lint\\b[^)]*\\), failed: none; not run: test:lint, test:verification, test:build:typescript, comment forecasts' cross-file rules, the compiled test suite \\(CI runs it only at the landing\\) \\(`,
         "u",
       ),
     );

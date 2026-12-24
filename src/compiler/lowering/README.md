@@ -11,7 +11,7 @@ temporaries, loops and pending jump targets, and compiles functions and blocks.
   only, which no runtime state holds).
   - `say.ts`: messages.
   - `asks.ts`: asks.
-  - `interactions.ts`: buttons, popups, exports, and what every interaction shares.
+  - `interactions.ts`: buttons, popups, web addresses, exports, and what every interaction shares.
   - `background.ts`: timers, media and permanent buttons, and the variables their blocks share.
   - `calls.ts`: calls and `load`, with a `default:` that runs only when it is needed.
   - `control-flow.ts`: `if`, `switch`, loops, and an `and`/`or`/`otherwise` whose right side runs instructions.

@@ -106,7 +106,6 @@ type Modules = {
     readonly stoppedSession: () => PlayerSession | null;
     readonly chat: () => number;
     readonly epoch: () => number;
-    readonly held: () => boolean;
     readonly inputEpoch: () => number;
     readonly onEpoch: (work: () => void) => () => void;
     readonly terminal: () => SessionTerminal;
@@ -245,7 +244,6 @@ async function page(context: TestContext, topology: Topology, script: string) {
       stoppedSession: () => (player.stopped.value ? player.session.value : null),
       chat: () => player.chat.value,
       epoch: player.epoch,
-      held: () => false,
       inputEpoch: player.inputEpoch,
       onEpoch: player.onEpoch,
       terminal: () => player.terminal.value,
@@ -388,7 +386,6 @@ const CASES = {
   "N5 form submit": TOPOLOGIES,
   "N5 unchecked form submit": TOPOLOGIES,
   "N5 choice": TOPOLOGIES,
-  "N5 a block that waits unseen": TOPOLOGIES,
   "N5 password": TOPOLOGIES,
   "N5 popup": TOPOLOGIES,
   "N6 local and runtime agree": TOPOLOGIES,
@@ -399,6 +396,12 @@ const CASES = {
   "N7 a block that returns at once": TOPOLOGIES,
   "N7 a lock inside the window": TOPOLOGIES,
   "N8 rowless, then an answer": TOPOLOGIES,
+  "N8 automatic URL after an answer": TOPOLOGIES,
+  "N8 blocked automatic tab": TOPOLOGIES,
+  "N8 a waiting URL crosses a Start": TOPOLOGIES,
+  "N8 an unmount while a URL waits": TOPOLOGIES,
+  "N8 a URL behind a refused answer": TOPOLOGIES,
+  "N8 a URL behind a lost answer": TOPOLOGIES,
   "N9 year 0000": TOPOLOGIES,
   "N11 two quick toggles": TOPOLOGIES,
   "N12 a toggle, then Submit": TOPOLOGIES,
@@ -991,45 +994,6 @@ RERUN.rows(
   },
 );
 
-RERUN.rows(
-  "N5 a block that waits unseen",
-  "an answer that a block's photo overtakes is given after it, but not a form's, nor past a line but for a button's",
-  async (context, topology, end) => {
-    const photo = "let shot = takePhoto()";
-    const line = 'say "Now a rule.", instant';
-    for (const [block, question, taken] of [
-      [photo, 'askText "Name?"', true],
-      [`${photo}\n${line}`, 'askText "Name?"', false],
-      [`${photo}\n${line}`, 'showButton "Go on"', true],
-      // A field's edit that the same block overtook would be missing from it.
-      [photo, "askForm fields: { ready: false }", false],
-    ] as const) {
-      const p = await page(
-        context,
-        topology,
-        script(`timer async 60 s {\n${block}\n}`, `let given = ${question}`),
-      );
-      const original = action(p)!.actionId;
-      const text = question.startsWith("askText");
-      if (text) type(p.composer, "Ada");
-      due(context);
-      if (text) p.submission.send("input");
-      else if (question.startsWith("askForm")) p.submission.submitForm();
-      else p.submission.choose(null);
-      const record = p.submission.pending.value!;
-      await until(() => record.stage === "settled", "the answer settled", "host");
-      await until(() => action(p) !== null, "a question after the block", "host");
-      await settled();
-      assert.equal(action(p)!.actionId !== original, taken, `${question} after ${block}`);
-      assert.equal(p.composer.chatText.value, text && !taken ? "Ada" : "");
-      assert.equal(p.submission.notice.value, "");
-      p.scope.stop();
-      context.mock.restoreAll();
-    }
-    return end();
-  },
-);
-
 // N6: the local check and the runtime agree, and the predicted line is the runtime's.
 
 const AGREEMENT: readonly {
@@ -1321,7 +1285,7 @@ RERUN.rows(
 
 RERUN.rows(
   "N8 rowless, then an answer",
-  "a password, a popup, an export and an import each settle without a line, and the next question takes its answer",
+  "a password, a popup, an export, an import and a URL each settle without a line, and the next question takes its answer",
   async (context, topology, end) => {
     const p = await page(
       context,
@@ -1335,13 +1299,17 @@ RERUN.rows(
         'let c = askText "C?"',
         'let i = importText(title: "I")',
         'let e = askText "E?"',
+        'openUrl("https://example.com")',
+        'let d = askText "D?"',
       ),
     );
+    const opened: string[] = [];
     for (const [origin, answer] of [
       ["password", () => (type(p.composer, "secret"), p.submission.send("input"))],
       ["popup", () => p.submission.closePopup()],
       ["export", () => p.submission.closeExport()],
       ["import", () => p.submission.importText("notes")],
+      ["url", () => p.submission.openUrl(() => (opened.push("tab"), true), false)],
     ] as const) {
       await until(() => action(p)?.ui.kind === origin, `the ${origin}`, "host");
       await settled();
@@ -1357,6 +1325,174 @@ RERUN.rows(
       assert.equal(next?.row?.text, origin);
       assert.equal(said(p).at(-1), origin);
     }
+    assert.deepEqual(opened, ["tab"]);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N8 automatic URL after an answer",
+  "an automatic URL presented while the answer that led to it is pending waits for it, then opens once",
+  async (context, topology, end) => {
+    const p = await page(
+      context,
+      topology,
+      script('let a = askText "A?"', 'openUrl("https://example.com")', 'let b = askText "B?"'),
+    );
+    const opened: string[] = [];
+    const open = () => (opened.push("tab"), true);
+    p.submission.urlOpener(open);
+    // As `RuntimeInteraction`'s watcher: the publication presents the URL before the answer's promise returns.
+    let pendingAtRequest: boolean | null = null;
+    p.scope.run(() =>
+      watch(
+        () => p.player.session.value && playerRuntimeForeground(p.player.session.value)?.kind,
+        (kind) => {
+          if (kind !== "open-url" || pendingAtRequest !== null) return;
+          pendingAtRequest = p.submission.pending.value !== null;
+          p.submission.openUrl(open, true);
+        },
+        { flush: "sync" },
+      ),
+    );
+    type(p.composer, "a");
+    await sendSettled(p);
+    await until(
+      () => action(p)?.ui.kind === "text" && said(p).at(-1) === "B?",
+      "the next question",
+      "host",
+    );
+    assert.equal(pendingAtRequest, true, "the URL came while the answer was pending");
+    assert.deepEqual(opened, ["tab"], "opened once, after the answer settled");
+    assert.equal(ops(p, "openUrl").length, 1);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N8 blocked automatic tab",
+  "a blocked automatic tab keeps the URL's button, and is not tried again by itself",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script('openUrl("https://example.com")'));
+    let tries = 0;
+    const blocked = () => (tries++, false);
+    p.submission.openUrl(blocked, true);
+    const record = p.submission.pending.value!;
+    await until(() => record.stage === "settled", "settled", "host");
+    assert.equal(p.submission.consumed.value, null, "its button shows again");
+    assert.equal(action(p)?.ui.kind, "url");
+    p.submission.openUrl(blocked, true);
+    assert.equal(p.submission.pending.value, null, "not tried again by itself");
+    assert.equal(tries, 1);
+    return end();
+  },
+);
+
+const URL_BLOCK = 'timer async 60 s {\n  openUrl("https://example.com/block")\n}';
+
+/**
+ * Sends `SENT` with its preparation held, then lets the block's URL take the screen and asks for it at once, as
+ * `RuntimeInteraction`'s watcher does: it waits behind the pending answer. Returns that answer and the tabs opened.
+ */
+async function waitBehindAnswer(context: TestContext, p: Page) {
+  const opened: string[] = [];
+  const open = () => (opened.push("tab"), true);
+  p.submission.urlOpener(open);
+  p.preparation.hold();
+  type(p.composer, "SENT");
+  p.submission.send("input");
+  const answer = p.submission.pending.value!;
+  due(context);
+  await p.player.observe();
+  assert.equal(action(p)?.ui.kind, "url");
+  p.submission.openUrl(open, true);
+  assert.equal(p.submission.pending.value, answer, "the URL waits");
+  return { answer, opened };
+}
+
+RERUN.rows(
+  "N8 a waiting URL crosses a Start",
+  "a URL waiting behind an answer is not admitted in the next chat, even for an action with its number",
+  async (context, topology, end) => {
+    // Another Start whose own URL has the same number as the waiting one, one the Playroom never opens by itself; it is
+    // served before the Worker is constructed, so the number is the one this script's URL takes (checked below).
+    const WAITED = 3;
+    const timers = Array.from(
+      { length: WAITED - 1 },
+      () => 'timer async 600 s {\n  say "later", instant\n}',
+    );
+    const otherScript = [
+      ...timers,
+      'openUrl("https://example.com/new", alwaysButton: true)',
+      "exit",
+    ].join("\n");
+    serveScripts(otherScript);
+    const p = await page(context, topology, script(URL_BLOCK, 'let a = askText "A?"'));
+    const { answer, opened } = await waitBehindAnswer(context, p);
+    const waited = action(p)!.actionId;
+    assert.equal(waited, WAITED, "the waiting URL's number");
+    const other = await sourceStart(p.player.bridge, otherScript, () => ({ wallClockMs: 0 }));
+    p.player.prepare(other);
+    await p.player.activate();
+    await until(() => answer.stage === "settled", "the answer dropped", "host");
+    assert.equal(action(p)?.actionId, waited, "the same number");
+    p.submission.openUrl(() => (opened.push("own"), true), true);
+    assert.equal(p.submission.pending.value, null, "its own URL is never opened by itself");
+    p.preparation.release();
+    await settled();
+    assert.equal(p.submission.pending.value, null);
+    assert.deepEqual(opened, []);
+    assert.equal(ops(p, "openUrl").length, 0);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N8 an unmount while a URL waits",
+  "an unmount drops the answer and the URL waiting behind it, and admits nothing",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script(URL_BLOCK, 'let a = askText "A?"'));
+    const { answer, opened } = await waitBehindAnswer(context, p);
+    p.scope.stop();
+    assert.equal(answer.stage, "settled");
+    assert.equal(p.submission.pending.value, null, "nothing admitted");
+    p.preparation.release();
+    await settled();
+    assert.equal(p.submission.pending.value, null);
+    assert.deepEqual(opened, []);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N8 a URL behind a refused answer",
+  "a URL that took the screen from the answer it waited behind opens once by its own right when that answer is refused",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script(URL_BLOCK, 'let a = askText "A?"'));
+    const { answer, opened } = await waitBehindAnswer(context, p);
+    p.preparation.release();
+    await until(() => answer.stage === "settled", "the answer refused", "host");
+    assert.equal(p.composer.chatText.value, "SENT", "undone");
+    await until(() => p.submission.pending.value === null, "the URL settled", "host");
+    assert.deepEqual(opened, ["tab"]);
+    assert.equal(ops(p, "openUrl").length, 1);
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N8 a URL behind a lost answer",
+  "a URL waiting behind an answer the connection's loss undid is not admitted",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script(URL_BLOCK, 'let a = askText "A?"'));
+    const { answer, opened } = await waitBehindAnswer(context, p);
+    await p.connection.lose();
+    await until(() => answer.stage === "settled", "the answer undone", "host");
+    assert.equal(p.composer.chatText.value, "SENT");
+    assert.equal(p.submission.pending.value, null, "nothing admitted");
+    p.preparation.release();
+    await settled();
+    assert.deepEqual(opened, []);
     return end();
   },
 );

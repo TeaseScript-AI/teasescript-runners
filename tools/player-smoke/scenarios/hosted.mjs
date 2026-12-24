@@ -387,9 +387,6 @@ export async function hostedPlayroomScenario(cdp) {
       "auto",
       "The hallway lost the browser's pull to refresh",
     );
-    // The browser goes back to the hallway magnified as it was left there; `physicalClickOn` presses by the page at its
-    // own size (#8745).
-    await cdp.call("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     frame = await enter(cdp, "continue");
     await waitInFrame(
       cdp,

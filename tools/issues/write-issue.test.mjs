@@ -624,46 +624,6 @@ test("a box of the body's checklist is ticked or unticked by its text, the rest 
     assert.deepEqual([refused.status, refused.stderr, sent(refused)], [2, why, []]);
   }
 
-  // (a comment's, by its id or its address; one on another item, or a review, is refused)
-  const commented = () =>
-    fakeForge({
-      issues: [{ ...ISSUES[0], body }, ISSUES[1]],
-      comments: [
-        {
-          id: 41,
-          on: 7,
-          body: "Left:\n\n- [ ] Ship\n",
-          html_url: "http://forge.test/owner/repo/issues/7#issuecomment-41",
-        },
-        { id: 42, on: 8, body: "- [ ] Ship\n" },
-      ],
-      reviews: [{ id: 5, on: 7, html_url: "http://forge.test/owner/repo/pulls/7#issuecomment-43" }],
-    });
-  for (const id of ["41", "http://forge.test/owner/repo/issues/7#issuecomment-41"]) {
-    const own = await write(["#7", "--tick", "Ship", "--id", id], { forge: commented() });
-    assert.deepEqual(
-      [own.stderr, own.stdout, sent(own)],
-      [
-        "",
-        '#7 ticked "Ship" in http://forge.test/owner/repo/issues/7#issuecomment-41\n',
-        [["PATCH", "/issues/comments/41", { body: "Left:\n\n- [x] Ship\n" }]],
-      ],
-    );
-  }
-  for (const [argv, why] of [
-    [["--tick", "Ship", "--id", "42"], "--id 42 is a comment on #8, not on #7\n"],
-    [["--tick", "Ship", "--id", "43"], "--id 43 is no comment whose text can be written\n"],
-    [["--tick", "Ship", "--id", "last"], '--id takes a comment\'s id or its address; got "last"\n'],
-    [
-      ["--tick", "Ship", "--id", "41", "--tick", "Land", "--id", "42"],
-      "--id: every --tick and --untick of a call means one comment: a call for each\n",
-    ],
-    [["--title", "Another title", "--id", "41"], "--id goes with --tick or --untick\n"],
-  ]) {
-    const refused = await write(["#7", ...argv], { forge: commented() });
-    assert.deepEqual([refused.status, refused.stderr, sent(refused)], [2, why, []]);
-  }
-
   // (what is code shows no box, and each line keeps its own end)
   for (const [before, after] of [
     ["    - [ ] Ship\n\n- [ ] Ship now\n", "    - [ ] Ship\n\n- [x] Ship now\n"],

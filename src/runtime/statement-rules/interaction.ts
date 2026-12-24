@@ -10,6 +10,7 @@ import {
   DEFAULT_EXPORT_FILE_NAME,
   DEFAULT_EXPORT_TITLE,
   DEFAULT_IMPORT_TITLE,
+  DEFAULT_OPEN_URL_BUTTON_TEXT,
   DEFAULT_POPUP_BUTTON_TEXT,
 } from "../../plan/model.js";
 import { parseMessageMarkupWithRejections } from "../../message-markup.js";
@@ -76,6 +77,7 @@ import {
   isTime,
 } from "../../values/value-predicates.js";
 import { fieldText } from "../values/value-text.js";
+import { canonicalWebUrl, OPEN_URL_FIX, OPEN_URL_RULE } from "../../web-url.js";
 import {
   backgroundColor,
   expandChoiceOptions,
@@ -349,6 +351,38 @@ function materializeInteractionUi(
         prepared.buttonTextTemporary === undefined
           ? DEFAULT_POPUP_BUTTON_TEXT
           : readText(prepared.buttonTextTemporary),
+      accessibleName: prepared.accessibleName,
+    };
+  } else if (prepared.kind === "url") {
+    // A web address is checked and made canonical as the request opens; the temporary keeps the canonical form.
+    const temporary = read(prepared.urlTemporary);
+    const url = typeof temporary.value === "string" ? canonicalWebUrl(temporary.value) : null;
+    if (url === null)
+      throw fault(
+        "TSR050",
+        `${OPEN_URL_RULE}, but this is ${describeShownValue(temporary.value)}. ${OPEN_URL_FIX}`,
+        span,
+      );
+    stagedWrites.push({ temporaryId: temporary.id, value: url });
+    const buttonText =
+      prepared.buttonTextTemporary === undefined
+        ? DEFAULT_OPEN_URL_BUTTON_TEXT
+        : readText(prepared.buttonTextTemporary);
+    const always =
+      prepared.alwaysButtonTemporary === undefined
+        ? false
+        : read(prepared.alwaysButtonTemporary).value;
+    if (typeof always !== "boolean")
+      throw fault(
+        "TSR050",
+        `'alwaysButton:' of openUrl takes true or false, but this is ${describeShownValue(always)}. Write true or false.`,
+        span,
+      );
+    ui = {
+      kind: "url",
+      url,
+      buttonText,
+      alwaysButton: always,
       accessibleName: prepared.accessibleName,
     };
   } else if (prepared.kind === "export") {
@@ -682,6 +716,7 @@ function assertInteractionUiLimits(ui: InteractionUiPayload, span: SourceSpan): 
   if (ui.accessibleName.kind === "text") strings.push(ui.accessibleName.text);
   if (ui.kind === "button") strings.push(ui.buttonLabel);
   else if (ui.kind === "popup") strings.push(ui.message, ui.buttonText);
+  else if (ui.kind === "url") strings.push(ui.url, ui.buttonText);
   // The exported text, and the text an import starts with, may be as long as any text.
   else if (ui.kind === "export") strings.push(ui.title, ui.fileName);
   else if (ui.kind === "import") strings.push(ui.title);
@@ -715,7 +750,7 @@ function assertInteractionUiLimits(ui: InteractionUiPayload, span: SourceSpan): 
     if (bytes === null)
       throw fault(
         "TSR052",
-        `The text in this interaction adds up to more than ${MAX_INTERACTION_AGGREGATE_UTF8_BYTES.toLocaleString("en-US")} bytes of UTF-8. Shorten its message, title, labels, hints, prefill or choice values, file filters, or file name.`,
+        `The text in this interaction adds up to more than ${MAX_INTERACTION_AGGREGATE_UTF8_BYTES.toLocaleString("en-US")} bytes of UTF-8. Shorten its message, title, labels, hints, prefill or choice values, file filters, file name, or web address.`,
         span,
       );
     aggregate += bytes;
@@ -744,6 +779,14 @@ function cloneInteractionUi(
   }
   if (ui.kind === "popup")
     return { kind: "popup", message: ui.message, buttonText: ui.buttonText, accessibleName };
+  if (ui.kind === "url")
+    return {
+      kind: "url",
+      url: ui.url,
+      buttonText: ui.buttonText,
+      alwaysButton: ui.alwaysButton,
+      accessibleName,
+    };
   if (ui.kind === "export")
     return {
       kind: "export",

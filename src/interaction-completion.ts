@@ -29,7 +29,7 @@ export type ResolvedInteraction =
   | {
       readonly ok: true;
       readonly result: InteractionResultValue;
-      /** `null` for a popup, `exportText`, `importText`, or `askPassword`, which add nothing to the transcript. */
+      /** `null` for a popup, `openUrl`, `exportText`, `importText`, or `askPassword`, which add nothing to the transcript. */
       readonly transcriptText: string | null;
       /** Only a form's: the options its cycles showed, `null` when it returns `null`. */
       readonly shownOptions?: readonly (number | null)[] | null;
@@ -82,6 +82,12 @@ export function resolveAnswer(
     return payload.kind === "activate" && Object.keys(payload).length === 1
       ? { ok: true, result: null, transcriptText: null }
       : { ok: false, message: "Popup completion requires { kind: 'activate' } only." };
+  }
+  // The Playroom reports that it opened the address in a new tab.
+  if (action.interactionKind === "url") {
+    return payload.kind === "opened" && Object.keys(payload).length === 1
+      ? { ok: true, result: null, transcriptText: null }
+      : { ok: false, message: "openUrl completion requires { kind: 'opened' } only." };
   }
   // Copying and downloading are the player's own actions; only closing the dialog completes it.
   if (action.interactionKind === "export") {

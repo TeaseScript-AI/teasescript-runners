@@ -162,8 +162,8 @@ const FIRST_ERRORS: readonly (readonly [
   ],
   [
     "a command that gives no value",
-    project("let page = exportText\nexit"),
-    "TSV028 'exportText' is a command, not a value. It gives no value, so it stands on a line of its own.",
+    project("let page = openUrl\nexit"),
+    "TSV028 'openUrl' is a command, not a value. It gives no value, so it stands on a line of its own.",
   ],
   [
     "a function in a start value, which can call none",

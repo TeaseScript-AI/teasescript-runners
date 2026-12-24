@@ -204,6 +204,10 @@ const POSITIONS: readonly {
   { at: "loadExpression.defaultValue", source: 'let n = load "k", default: TEST' },
   { at: "loadExpression.key", source: "let n = load(TEST, default: 1)" },
   { at: "objectLiteral.properties[].value", source: "let o = {n: TEST}" },
+  {
+    at: "openUrlStatement.arguments[].value",
+    source: 'openUrl("https://example.com", buttonText: TEST)',
+  },
   { at: "parenthesizedExpression.expression", source: "let b = (TEST)" },
   { at: "playMediaStatement.file", source: "playAudio(file: TEST)" },
   { at: "playMediaStatement.startAt", source: 'playAudio(file: "a.mp3", startAt: TEST)' },

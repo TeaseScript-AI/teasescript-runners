@@ -493,6 +493,8 @@ export class Play {
     switch (action.interactionKind) {
       case "password":
         return complete({ kind: "submittedPassword", hash: sha256(TEXT) });
+      case "url":
+        return complete({ kind: "opened" });
       case "export":
         return complete({ kind: "close" });
       case "import":

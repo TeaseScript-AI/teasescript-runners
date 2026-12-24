@@ -4,8 +4,8 @@ import type {
   PlayerForegroundPresentation,
 } from "../../../presentation/model.js";
 import {
+  activePlayerRuntimeInteraction,
   playerRuntimeInteractionActionIds,
-  playerShownInteraction,
   type PlayerSession,
 } from "../../../runtime/runtime-view.js";
 
@@ -35,7 +35,7 @@ export interface ComposerDescriptor {
   /** The chat the session belongs to (`usePlayerSession`'s `chat`): another chat starts an empty composer. */
   readonly chat: number;
   readonly tenant: ComposerTenant;
-  /** The action of the question in view (`playerShownInteraction`), or `null`. */
+  /** The foreground interaction's action, or `null`. */
   readonly actionId: number | null;
   /** Whether that action's answer is under way: its form field or date control waits, kept, for the outcome. */
   readonly answered: boolean;
@@ -56,12 +56,13 @@ const NONE: ComposerTenant = { kind: "none" };
 /**
  * The slot each foreground kind gives the field, unless the lock's password, an answer under way or an open form field
  * takes it (`composerDescriptor`). A closed table over the kinds: a new kind does not compile until it is placed here.
- * The chat takes the text of a question typed, of a button or field label, and of an image's skip; a popup and
- * an `exportText` or `importText` dialog take no typing (`none`).
+ * The chat takes the text of a question typed, of a button or field label, and of an image's skip; a popup, an
+ * `exportText` or `importText` dialog and an `openUrl` button take no typing (`none`).
  */
 const FIELD_OF = {
   "show-button": "chat",
   choose: "chat",
+  "open-url": "none",
   popup: "none",
   "export-text": "none",
   "import-text": "none",
@@ -97,7 +98,7 @@ export function composerDescriptor(shown: {
   readonly consumed: number | null;
 }): ComposerDescriptor {
   const { session, foreground, form, lock, consumed } = shown;
-  const action = session ? playerShownInteraction(session.state) : null;
+  const action = session ? activePlayerRuntimeInteraction(session.state) : null;
   const id = action?.actionId ?? null;
   const editor = form?.editor ?? null;
   const editorField =
@@ -210,7 +211,7 @@ function tenantKey(tenant: ComposerTenant): string {
  */
 export function useComposerState(host: {
   readonly draft: (draft: FormDraft) => Promise<boolean>;
-  /** While true, form drafts stay local, as while a block interrupts the form or for a state Debug's rewind restored. */
+  /** While true, form drafts stay local, as for a state Debug's rewind restored. */
   readonly holdDrafts: () => boolean;
   /** The draft timer's pause, in milliseconds. */
   readonly draftDelayMs?: number;

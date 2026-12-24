@@ -515,6 +515,11 @@ export const OPERAND_TEMPLATES: Readonly<
   Partial<Record<SyntaxKind, Readonly<Record<string, readonly string[]>>>>
 > = {
   showImageStatement: { image: ["showImage hostValue"] },
+  openUrlStatement: {
+    url: ["openUrl(hostValue)"],
+    buttonText: ['openUrl("https://example.com", buttonText: hostValue)'],
+    alwaysButton: ['openUrl("https://example.com", alwaysButton: hostValue)'],
+  },
   exportTextStatement: {
     text: ["exportText(hostValue)"],
     title: ['exportText("t", title: hostValue)'],

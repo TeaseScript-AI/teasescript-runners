@@ -17,8 +17,8 @@ import { computed, nextTick, onUnmounted, ref, watch, type Ref } from "vue";
 import { useEventListener } from "@vueuse/core";
 import {
   activePlayerRuntimeInteraction,
-  playerShownInteraction,
   playerRuntimeForm,
+  playerRuntimeUrlRequest,
   playerRuntimeForeground,
   playerRuntimePacingGate,
   type PlayerSession,
@@ -32,6 +32,7 @@ import type {
   PlayerSpeakerPresentation,
 } from "../../../presentation/model.js";
 import { imagePickerAccept, type ImageFileFilters } from "../../../media/image-file.js";
+import { openUrlTab } from "../../../url-tab.js";
 import type { InputSectionHost } from "../session/runtime-input";
 import type { LockDraft } from "../session/lockDraft";
 import {
@@ -50,8 +51,7 @@ import { useFormUpdates } from "./useFormUpdates";
 import { useImportDraft } from "./useImportDraft";
 import { focusMark, releasedFocusMark } from "./scheduledFocus";
 import { answerSpace } from "./answerSpace";
-import { LATE_CLICK_MS, useFreshPress } from "./useFreshPress";
-import { useStandingButton } from "./useStandingButton";
+import { useFreshPress } from "./useFreshPress";
 import type { ImageCapture } from "../stage/useImageCapture";
 
 /** How the host stores an image file the player chose for `askImage`. */
@@ -136,13 +136,12 @@ const props = defineProps<{
     readonly withdraw: (key: string) => void;
   };
 }>();
-// A lock step waits for the Playroom or its dialog; the composer takes no answer meanwhile, except to a question that
-// stays in view and in the password field of `password: askPassword(...)`, which the composer itself shows.
+// A lock step waits for the Playroom or its dialog; the composer takes no answer meanwhile, except in the password field
+// of `password: askPassword(...)`, which the composer itself shows.
 const locking = computed(
   () =>
     props.session?.state.status === "waiting" &&
-    props.session.state.foregroundAction?.kind === "lock" &&
-    actionId.value === undefined,
+    props.session.state.foregroundAction?.kind === "lock",
 );
 const lockField = computed(() => {
   const shown = props.lock?.dialog.value;
@@ -153,13 +152,8 @@ const lockDialog = computed(() => {
   return shown && shown.dialog.kind !== "password" ? { ...shown, dialog: shown.dialog } : null;
 });
 const emit = defineEmits<{ "update:session": [session: PlayerSession] }>();
-// The question in view, also while the block that interrupted it only waits unseen.
 const actionId = computed(() =>
-  props.session ? playerShownInteraction(props.session.state)?.actionId : undefined,
-);
-/** Whether that question can be answered now. */
-const answerable = computed(
-  () => !!props.session && activePlayerRuntimeInteraction(props.session.state) !== null,
+  props.session ? activePlayerRuntimeInteraction(props.session.state)?.actionId : undefined,
 );
 // A password field that a block interrupted is presented anew, without what was typed, also after a block that returned
 // at once.
@@ -175,8 +169,6 @@ let presented: {
   readonly actionId: number;
   readonly value: ReturnType<typeof playerRuntimeForeground>;
 } | null = null;
-/** The last interaction shown, which a button that stands between two beats still shows (`useStandingButton`). */
-let lastShown: ReturnType<typeof playerRuntimeForeground> = null;
 const foreground = computed(() => {
   const session = props.session;
   if (!session) return null;
@@ -188,16 +180,13 @@ const foreground = computed(() => {
   )
     return presented.value;
   const value = playerRuntimeForeground(session);
-  if (value !== null) lastShown = value;
   presented =
     id === undefined ? null : { plan: session.planToken, reset: props.reset, actionId: id, value };
   return value;
 });
 // A form's answers change with each edit, unlike the rest of its presentation.
 const form = computed(() => (props.session ? playerRuntimeForm(props.session) : null));
-const controls = computed(() =>
-  foregroundAt(standingButton.between.value ? lastShown : foreground.value, "controls"),
-);
+const controls = computed(() => foregroundAt(foreground.value, "controls"));
 const dialog = computed(() => foregroundAt(foreground.value, "dialog"));
 const pacing = computed(() => {
   const gate = props.session ? playerRuntimePacingGate(props.session) : null;
@@ -209,25 +198,13 @@ const pacing = computed(() => {
  */
 const preselected = computed((): string | null | undefined => {
   const presented = fieldForeground.value;
-  if (presented?.kind === "show-button" || standingButton.between.value) return null;
+  if (presented?.kind === "show-button") return null;
   if (presented?.kind !== "choose") return undefined;
   return presented.options.find((option) => option.preselected)?.id;
 });
-// `presentedAt`: when the presented interaction appeared: a key pressed earlier, or held down, does not answer it.
-const standingButton = useStandingButton({
-  session: () => props.session,
-  reset: () => props.reset,
-  held: () => props.held,
-  epoch: () => props.epoch?.() ?? 0,
-  resumes: () => passwordResumes.value,
-  press: (input) => submission.choose(null, input),
-});
-const { presentedAt, controlsKey } = standingButton;
+/** When the presented interaction appeared: a key pressed earlier, or held down, does not answer it. */
+const presentedAt = ref(0);
 let pacedAt = 0;
-function press(optionId: string | null, input: "button" | "preselectedKey" = "button") {
-  if (optionId === null) standingButton.press(input);
-  else submission.choose(optionId, input);
-}
 // The interaction's controls in the conversation, a form's included, stand in this fieldset: a pointer presses one only
 // from a fresh press. Dialogs stand apart.
 const answerControls = ref<HTMLFieldSetElement | null>(null);
@@ -238,7 +215,7 @@ useFreshPress(
 function activatePreselected() {
   const target = preselected.value;
   if (target === undefined) return;
-  press(target, "preselectedKey");
+  submission.choose(target, "preselectedKey");
 }
 // An image request accepts a file through the paperclip or a drop only while it allows files.
 const imageRequest = computed(() =>
@@ -301,7 +278,7 @@ function presents(request: ImageRequestIdentity): boolean {
     imageRequest.value !== null &&
     props.session?.planToken === request.plan &&
     props.reset === request.reset &&
-    actionId.value === request.actionId
+    activePlayerRuntimeInteraction(props.session.state)?.actionId === request.actionId
   );
 }
 const readingImage = ref(false);
@@ -329,13 +306,9 @@ function unansweredMessage() {
 // player's edits and these controllers (useComposerState), and an answer is checked at once and settled by the runtime
 // (useAnswerSubmission). The composer's state comes first because the other two take it at setup; the rest of their
 // references to each other are callbacks, called only once all three exist.
-/** Whether text typed for a form field or an import stays in the page: its question could not take it now. */
-const draftsHeld = computed(
-  () => !!props.holdFormDrafts || !props.inputSection || !answerable.value,
-);
 const composerState = useComposerState({
   draft: (draft) => formUpdates.draft(draft),
-  holdDrafts: () => draftsHeld.value,
+  holdDrafts: () => !!props.holdFormDrafts || !props.inputSection,
   fieldChanged: () => submission.clearNotice(),
 });
 const submission = useAnswerSubmission({
@@ -349,7 +322,6 @@ const submission = useAnswerSubmission({
   stoppedSession: () => props.stoppedSession ?? null,
   chat: () => props.chat ?? 0,
   epoch: () => props.epoch?.() ?? 0,
-  held: () => !!props.held,
   inputEpoch: () => props.inputEpoch?.() ?? 0,
   onEpoch: (work) => props.onEpoch?.(work) ?? (() => {}),
   terminal: () => props.terminal ?? null,
@@ -358,10 +330,11 @@ const submission = useAnswerSubmission({
   publish: (session) => emit("update:session", session),
   unansweredMessage: () => unansweredMessage(),
   submitLock: (password) => props.lock?.submit({ password, timeLockMs: null }),
-  // The question of an answer that was put back takes the focus that nothing has, unless Send gave the answer.
-  undone: (record, late) => {
-    if (record !== sentBySend) void focusShownAgain(record);
-    standingButton.refused(late && record.origin === "button");
+  // A refused answer that came from the field gives it the focus back, unless Send gave it; one from a control shows
+  // its control again.
+  undone: (record) => {
+    if ((record.origin === "chat" || record.origin === "temporal") && record !== sentBySend)
+      focusInput();
   },
 });
 const formUpdates = useFormUpdates({
@@ -387,7 +360,7 @@ const importDraft = useImportDraft({
   answering: () => consumed.value !== null && consumed.value === actionId.value,
   epoch: () => props.epoch?.() ?? 0,
   inputSection: () => props.inputSection,
-  holdDrafts: () => draftsHeld.value,
+  holdDrafts: () => !!props.holdFormDrafts || !props.inputSection,
   publish: (session) => emit("update:session", session),
 });
 /**
@@ -426,9 +399,12 @@ const inertSpace = computed(
 const feedback = computed(() => submission.notice.value);
 onUnmounted(composerState.attach(() => composer.value?.finishComposition()));
 onUnmounted(composerState.dispose);
-watch(draftsHeld, (held) => {
-  if (!held) composerState.resumeDrafts();
-});
+watch(
+  () => props.holdFormDrafts,
+  (held) => {
+    if (!held) composerState.resumeDrafts();
+  },
+);
 
 /** What the shown session presents to the composer, which decides the slot its field shows. */
 const descriptor = computed(() =>
@@ -530,6 +506,34 @@ useEventListener(
   { capture: true },
 );
 
+/**
+ * `openUrl` (V30 §33): when this session's own run requested it and the player's recent click lets the browser open a
+ * tab, the Playroom opens the address at once and settles the request, so its button never shows. It is admitted like
+ * every answer (`useAnswerSubmission`), after the answer still pending settles, and tried once, counted at its
+ * admission: one that a block interrupted after that, or that Debug's Return or turning Debug off reinstates with its
+ * session, is not tried again. A request a restore, rewind, or reload brought back is
+ * never opened by itself, and neither is one written with `alwaysButton: true` or one whose tab the browser did not
+ * open: its button opens it.
+ */
+submission.urlOpener(openRequestedUrl);
+watch(
+  [actionId, () => props.reset],
+  () => {
+    const session = props.session;
+    if (!session || actionId.value === undefined || foreground.value?.kind !== "open-url") return;
+    // Typically an answer the player just gave presents it, within the activation of that answer's click. Host input
+    // happens at the observed time; the tab opens only for the request still presented there, and the request is
+    // settled only once its tab opened. The submission admits only a request the session's own run asked to open at
+    // once, and one that comes while an answer is pending waits for it to settle.
+    submission.openUrl(openRequestedUrl, true);
+  },
+  { immediate: true },
+);
+/** Opens the address of the `openUrl` request `session` presents in a new tab; whether one opened. */
+function openRequestedUrl(session: PlayerSession) {
+  const request = playerRuntimeUrlRequest(session);
+  return request !== null && openUrlTab(request.url);
+}
 function focusInput() {
   composer.value?.focusInput();
 }
@@ -547,9 +551,13 @@ async function takeReleasedFocus() {
   if (released() && foreground.value && !dialog.value && defaultFocus()) focusByDefault();
 }
 defineExpose({ takeReleasedFocus });
+// The default focus an `openUrl`'s button is owed, with its focus mark, for when the Playroom's own attempt hides it.
+let urlButtonOwed: (() => boolean) | null = null;
 watch(
   [actionId, () => props.reset, passwordResumes],
   async () => {
+    presentedAt.value = performance.now();
+    urlButtonOwed = null;
     const active = document.activeElement;
     const ownedFocus = !!active && !!root.value?.contains(active);
     // Default composer focus when nothing else owns it, where it raises no software keyboard.
@@ -585,7 +593,13 @@ watch(
       (foreground.value || pacing.value) &&
       !dialog.value
     ) {
-      if (wasEditing) focusInput();
+      // An `openUrl`'s button stands in for the composer, which takes no answer meanwhile. Where the composer has default
+      // focus, the focus is owed again where the Playroom's own attempt hides it, even just after this (`urlButtonOwed`).
+      if (foreground.value?.kind === "open-url") {
+        if (!keyboardNavigation) document.documentElement.dataset.playerKeyboardFocus = "false";
+        if (defaultFocus()) urlButtonOwed = free;
+        root.value?.querySelector<HTMLElement>("[data-open-url]")?.focus({ preventScroll: true });
+      } else if (wasEditing) focusInput();
       // A date or time control and the text field replace each other; the editing focus Send kept moves to the new one.
       else if (composerFocused && !root.value?.contains(document.activeElement)) focusInput();
       else if (nextControl) nextControl.focus({ preventScroll: true });
@@ -604,35 +618,36 @@ watch(
       active.blur();
   },
 );
-/** The last answer given with one of the question's controls by key, and that control's place among them. */
-let pressed: { readonly record: PendingAnswer | null; readonly control: number } | null = null;
+// The button shown again takes the focus owed, unless another control or a dialog took the focus meanwhile. The mark
+// does not protect a move into the composer while the button is hidden: the button then takes the focus from it.
+watch(
+  () => consumed.value !== actionId.value && foreground.value?.kind === "open-url",
+  async (shown) => {
+    const owed = urlButtonOwed;
+    if (!shown || owed === null) return;
+    urlButtonOwed = null;
+    await nextTick();
+    if (owed() && !dialog.value)
+      root.value?.querySelector<HTMLElement>("[data-open-url]")?.focus({ preventScroll: true });
+  },
+);
+
 /**
  * Records where focus belongs once an answer from a control is settled: a choice pressed from the keyboard keeps its
  * place in the next controls.
  */
 function fromControls(answer: () => void) {
-  const control =
-    document.documentElement.dataset.playerKeyboardFocus === "true"
-      ? questionButtons().findIndex((button) => button === document.activeElement)
-      : -1;
-  restoreChoiceFocus = control !== -1;
+  restoreChoiceFocus =
+    document.documentElement.dataset.playerKeyboardFocus === "true" &&
+    !!document.activeElement?.closest("[data-foreground-controls]");
   answer();
-  pressed = { record: submission.pending.value, control };
-  if (pressed.record === null) restoreChoiceFocus = false;
+  if (submission.pending.value === null) restoreChoiceFocus = false;
 }
-const questionButtons = () => [
-  ...(root.value?.querySelectorAll<HTMLElement>("[data-foreground-controls] button") ?? []),
-];
-/** The question of `record`, put back, shows again: focus on nothing goes to the control it was given with by key. */
-async function focusShownAgain(record: PendingAnswer) {
-  await nextTick();
-  if (document.activeElement !== null && document.activeElement !== document.body) return;
-  if (!foreground.value || dialog.value) return;
-  const control = pressed?.record === record ? questionButtons()[pressed.control] : undefined;
-  if (control) control.focus({ preventScroll: true });
-  else if (defaultFocus()) focusByDefault();
+/** The link's button: the player's own open, after which no focus the Playroom's attempt owed is given back. */
+function openFromButton() {
+  urlButtonOwed = null;
+  fromControls(() => submission.openUrl(openRequestedUrl, false));
 }
-watch(submission.pending, (record) => record && standingButton.answering(), { flush: "sync" });
 // The focus watch of the next action reads the flags first; a settled answer clears them after it.
 watch(submission.pending, (record) => {
   if (record === null)
@@ -693,6 +708,8 @@ let pacingGesture: {
 // click late, once the gate's end has put a control there (#3089). Until that pointer's next down, its cancel, its click
 // or the cleanup, a click identifying it presses no control; only that pointer's events change its entry.
 const pacingPresses = new Map<number, number | null>();
+// Over eight times the longest late click recorded on the Pixel (308 ms); this guard's choice, not a browser's bound.
+const pacingClickCleanupMs = 2500;
 function forgetPacingPress(pointerId: number) {
   const timer = pacingPresses.get(pointerId);
   if (timer != null) window.clearTimeout(timer);
@@ -711,7 +728,7 @@ useEventListener(
     if (pacingPresses.get(pointerId) === null)
       pacingPresses.set(
         pointerId,
-        window.setTimeout(() => forgetPacingPress(pointerId), LATE_CLICK_MS),
+        window.setTimeout(() => forgetPacingPress(pointerId), pacingClickCleanupMs),
       );
   },
   { capture: true },
@@ -898,11 +915,7 @@ async function submitImage(files: readonly File[], target: ImageRequestIdentity)
       if (presents(target)) submission.showNotice(stored.message);
       return;
     }
-    // Behind a block the request's steps are closed, so the file is its preview once it can be answered.
-    const ready =
-      presents(target) &&
-      (await submission.answerable()) &&
-      (await (props.prepareInput?.() ?? true));
+    const ready = presents(target) && (await (props.prepareInput?.() ?? true));
     if (!ready || !presents(target) || !capture.choose(stored.reference))
       images.discard(stored.reference);
   } finally {
@@ -919,10 +932,6 @@ async function imageControl(control: ImageControl) {
   if (!capture || !props.session || submission.pending.value || readingImage.value) return;
   if (control === "file") return composer.value?.openPicker();
   if (control === "use") return fromControls(() => submission.useImage(capture.answer("button")));
-  const answerable = submission.answerable();
-  if (answerable !== true && !(await answerable)) return;
-  // Another control may have answered the request meanwhile, as Skip.
-  if (submission.pending.value || readingImage.value) return;
   const ready = props.prepareInput?.() ?? true;
   if (ready !== true && !(await ready)) return;
   if (control === "camera") capture.openCamera();
@@ -1006,12 +1015,13 @@ function escape() {
               />
               <ForegroundControls
                 v-else
-                :key="controlsKey"
+                :key="actionId ?? 0"
                 :foreground="controls"
                 :disabled="readingImage"
                 :image="imageControls"
-                @activate="(optionId) => fromControls(() => press(optionId))"
+                @activate="(optionId) => fromControls(() => submission.choose(optionId))"
                 @skip="fromControls(() => submission.skipImage())"
+                @open="openFromButton"
                 @image="imageControl"
               />
             </fieldset>
@@ -1092,7 +1102,8 @@ function escape() {
             (locking && !lockField) ||
             fieldForeground?.kind === 'popup' ||
             fieldForeground?.kind === 'export-text' ||
-            fieldForeground?.kind === 'import-text'
+            fieldForeground?.kind === 'import-text' ||
+            fieldForeground?.kind === 'open-url'
           "
           :pacing="!fieldForeground && !!pacing"
           :preselected="preselected !== undefined"
@@ -1109,7 +1120,8 @@ function escape() {
               : locking ||
                   fieldForeground?.kind === 'popup' ||
                   fieldForeground?.kind === 'export-text' ||
-                  fieldForeground?.kind === 'import-text'
+                  fieldForeground?.kind === 'import-text' ||
+                  fieldForeground?.kind === 'open-url'
                 ? ''
                 : fieldEditor
                   ? fieldEditor.hint

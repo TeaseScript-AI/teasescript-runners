@@ -10,6 +10,7 @@ import type {
   ShowPermanentButtonParts,
   ShowPopupParts,
   ShowPopupStatement,
+  OpenUrlStatement,
   ExportTextStatement,
   ImportTextExpression,
 } from "../ast.js";
@@ -28,6 +29,8 @@ export const SHOW_BUTTON_OPTIONS: readonly string[] = ["background", "timeout"];
 /** The named arguments of `showPopup` besides its message, which it takes first or as `message:` (V30 §31). */
 export const SHOW_POPUP_OPTIONS: readonly string[] = ["buttonText"];
 const SHOW_POPUP_ARGUMENTS: readonly string[] = ["message", ...SHOW_POPUP_OPTIONS];
+/** The named arguments of `openUrl` after its web address (V30 §33). */
+export const OPEN_URL_OPTIONS: readonly string[] = ["buttonText", "alwaysButton"];
 /** The named arguments of `exportText` after its text (V30 §31). */
 export const EXPORT_TEXT_OPTIONS: readonly string[] = ["title", "fileName"];
 /** The named arguments of `importText` (V30 §31). */
@@ -117,6 +120,16 @@ function reportShowPopupCommandComma(parser: Parser, comma: Token): void {
     comma,
   );
   parser.synchronizeStatement();
+}
+
+/** `openUrl(<url>)` (V30 §33), which has only the call form. */
+export function parseOpenUrlStatement(parser: Parser): ParseTask<OpenUrlStatement | null> {
+  return parseCallOnlyCommand(
+    parser,
+    "openUrlStatement",
+    "openUrl takes its web address in parentheses, as in 'openUrl(\"https://example.com\")'.",
+    true,
+  );
 }
 
 /** `exportText(<text>, title: ..., fileName: ...)` (V30 §31), which has only the call form. */

@@ -59,6 +59,7 @@ import {
   playerRuntimeForeground,
   playerRuntimePacingGate,
   playerRuntimePermanentButtons,
+  playerRuntimeUrlRequest,
   pendingPlayerRuntimeStorageWrite,
 } from "../../player/runtime/runtime-view.js";
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
@@ -261,11 +262,6 @@ const EXCLUSIONS = [
     reason: "generated code's position, which today's engine has none of",
   },
   {
-    role: "state",
-    field: "flowBreaks",
-    reason: "how often the flow broke, which today's engine does not count",
-  },
-  {
     role: "facts",
     field: "steps",
     reason: "Debug's statement steps, which today's engine has none of",
@@ -306,12 +302,13 @@ function heldOf(session: PlayerSession): Held {
 }
 
 /**
- * What the Playroom's readers give of a session: its foreground, timers, permanent buttons and, with the
+ * What the Playroom's readers give of a session: its foreground, URL request, timers, permanent buttons and, with the
  * call view, calls.
  */
 function readers(session: PlayerSession) {
   return structuredClone({
     foreground: playerRuntimeForeground(session),
+    url: playerRuntimeUrlRequest(session),
     // Without `deadlineMs`: the records were certified before the field existed (#7531, ruling 136020).
     timers: playerRuntimeTimers(session.state, session.state.currentSessionTimeMs).map(
       ({ deadlineMs: _deadlineMs, ...timer }) => timer,
@@ -859,9 +856,9 @@ const ASK_PLAY: readonly (readonly [kind: string, answer: Answer])[] = [
       recorder.request(session, "closePopup", { actionId, input: "button" }),
   ],
   [
-    "popup",
+    "url",
     (recorder, session, actionId) =>
-      recorder.request(session, "closePopup", { actionId, input: "button" }),
+      recorder.request(session, "openUrl", { actionId, input: "button" }),
   ],
   ["text", typed("Ada")],
   ["number", typed("7")],
@@ -1003,7 +1000,7 @@ for (const [backend, open] of [
         "show-button",
         "popup",
         "popup",
-        "popup",
+        "open-url",
         "ask-text",
         "ask-number",
         // Presented, restored, and continued.

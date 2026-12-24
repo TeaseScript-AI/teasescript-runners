@@ -183,6 +183,7 @@ const STATEMENT_KINDS: Record<Statement["kind"], true> = {
   showCameraStatement: true,
   hideCameraStatement: true,
   showPopupStatement: true,
+  openUrlStatement: true,
   exportTextStatement: true,
   showPermanentButtonStatement: true,
   playMediaStatement: true,

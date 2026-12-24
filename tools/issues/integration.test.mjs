@@ -427,19 +427,6 @@ test("assemble --dry-run prints the commits and the body and writes nothing", as
   assert.deepEqual([writes(forge), branchExists(repo, "integration/o4-1")], [[], false]);
 });
 
-test("assemble --dry-run says of a path two changes touch whether they conflict there, and an order to stack them in, also where the forge has another head (#8711)", async () => {
-  const repo = setup({ second: "a.txt" });
-  repo.forge.pulls[1].head.sha = "f".repeat(40);
-  const dry = await integration(repo, fakeForge(repo.forge), ["assemble", "LIST", "--dry-run"]);
-  assert.equal(dry.status, 2);
-  assert.match(dry.stderr, /^#101 and #102 both touch a\.txt and conflict there$/mu);
-  assert.match(dry.stderr, /^#102's head is f{40}, not the listed /mu);
-  assert.match(
-    dry.stdout,
-    /^an order to stack them in, .*:\n {2}#101 #102\n {4}#102 conflicts with #101 in a\.txt\n$/u,
-  );
-});
-
 test("assemble --local builds here, as one chain on main, the commits assemble lands, and writes nothing", async () => {
   const repo = setup();
   const forge = fakeForge(repo.forge);

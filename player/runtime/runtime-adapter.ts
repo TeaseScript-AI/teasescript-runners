@@ -971,6 +971,15 @@ export function skipPlayerRuntimeImage(
   return completePlayerAction(session, action, { kind: "skip" });
 }
 
+/** Reports that the Playroom opened the presented `openUrl`'s address in a new tab, which continues the script. */
+export function openPlayerRuntimeUrl(
+  session: PlayerRuntimeSession,
+): PlayerRuntimeControlResult<PlayerCompletionOutcome> | null {
+  const action = activeInteraction(session.state);
+  if (action?.interactionKind !== "url") return null;
+  return completePlayerAction(session, action, { kind: "opened" });
+}
+
 /** Closes the presented popup, which continues the script. */
 export function closePlayerRuntimePopup(
   session: PlayerRuntimeSession,

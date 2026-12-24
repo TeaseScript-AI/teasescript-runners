@@ -28,6 +28,7 @@ import {
 } from "../../player/persistence/debug-recording/recording-reader.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
+import { playerRuntimeUrlRequest } from "../../player/runtime/runtime-view.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
 import { buildId, generatedBuildOf, preparedBuild } from "../helpers/player/generated-builds.js";
 import {
@@ -1385,6 +1386,24 @@ test("each kind of Variables group key is sent as what its number names, or as w
     recorded.witnesses.at(-1)!,
     loader,
   );
+});
+
+test("a link pending at the target asks for a click, whichever save anchors it", async () => {
+  const script = 'say "start", instant\nwait 2 s\nopenUrl("https://example.com/")\nexit';
+  const { loader } = served(script);
+  const recorded = await record(
+    script,
+    async ({ live, started, shown }) => {
+      await observe(live, started, 2_000);
+      shown();
+    },
+    { everySave: true, loader },
+  );
+  const target = recorded.witnesses.at(-1)!;
+  for (const anchor of [recorded.saves[0]!, saveAfter(recorded, "observeTime")]) {
+    const { candidate } = await replayTo(recorded.snapshot, anchor, target, loader);
+    assert.equal(playerRuntimeUrlRequest(candidate.runner)?.atOnce, false, `from row ${anchor}`);
+  }
 });
 
 test("a witness whose receipt names a reply after the span is not the span's: as its target, or of its lineage", async () => {

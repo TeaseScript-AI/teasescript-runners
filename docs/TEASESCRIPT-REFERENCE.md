@@ -47,7 +47,7 @@ between steps, or while the script waits for a message, an ask, `wait`, a timer 
 - [Collections](#collections): objects, copies, lists, sets, dicts, statistics
 - [Media and camera](#media-and-camera)
 - [Storage and data](#storage-and-data): `save`, `load`, JSON, encryption, stored files
-- [Popups and dialogs](#popups-and-dialogs): `showPopup`, `exportText`, `importText`, `notify`
+- [Popups and links](#popups-and-links): `showPopup`, `openUrl`, `exportText`, `importText`, `notify`
 - [Debugging](#debugging)
 - [Not TeaseScript](#not-teasescript): habits from other languages, and what to write instead
 
@@ -715,8 +715,7 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 `let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
-  ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
+  ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
@@ -752,7 +751,7 @@ button.remove()
 `askFiles`, `askFolder`](specifications/accepted-syntaxes-v30.md#file-input) ·
 [`askVideo`](specifications/accepted-syntaxes-v30.md#video-input) ·
 [`askAudio`](specifications/accepted-syntaxes-v30.md#audio-input) · [`chooseFile()`,
-`chooseFolder()`](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-and-camera-references) ·
+`chooseFolder()`](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references) ·
 [`invalidMessage:`, `invalidLlmInstruction:`](specifications/accepted-syntaxes-v30.md#invalid-input-handling) on asks.
 **Status:** Not built: #7572 (`askTyping`), #7571 (files, folders, video, audio, `chooseFile()`, `chooseFolder()`),
 #7573 (`invalidMessage:`, `invalidLlmInstruction:`)
@@ -1128,15 +1127,11 @@ say "2026-10-14".replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1")
 
 - **Takes:** the text after interpolation; a span stays on one line.
 - **Gives:** formatted chat text; markers do not count toward reading time.
-- **A website** is a link in a message, `[label](https://…)`, also with an address the script works out,
-  `[label](${address})`; only `http` and `https` addresses become links. The script does not wait for a link: where it
-  must, a `showButton` after it does.
 - **Fails:** malformed markup stays plain text; a literal invalid colour is a compile error.
 - **Status:** Implemented · [message markup](specifications/message-markup.md)
 
 ```tease
 say "# Rules\n- **Kneel**\n- [color=red]Do not move[/color]"
-say "[Watch this](https://example.com/video)"
 ```
 
 ### Literal text in markup: `escapeMarkup`
@@ -1368,7 +1363,7 @@ let music = playAudio async "music.mp3" {
 - **Gives:** a live camera view; `takePhoto` captures without asking, from the camera the Playroom opened at the start,
   and gives a stored image reference, or `null` without a camera.
 - **Status:** Implemented · [camera view](specifications/accepted-syntaxes-v30.md#camera-view),
-  [takePhoto](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-and-camera-references)
+  [takePhoto](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references)
 
 ```tease
 let view = showCamera stage
@@ -1488,19 +1483,26 @@ players), #7578 (the profile's data, its changes and the player's history) ·
 [shared data](specifications/accepted-syntaxes-v30.md#script-global-and-cross-script-data),
 [profile changes](specifications/accepted-syntaxes-v30.md#profile-changes)
 
-## Popups and dialogs
+## Popups and links
 
-### `showPopup`, `exportText`
+### `showPopup`, `openUrl`, `exportText`
 
-**Syntax:** `showPopup message` · `showPopup(message, buttonText: t)` · `exportText(text, title: t, fileName: t)`
+**Syntax:** `showPopup message` · `showPopup(message, buttonText: t)` · `openUrl(url, buttonText: t, alwaysButton: b)`
+· `exportText(text, title: t, fileName: t)`
 
 - **Gives:** each waits until its action completes. `showPopup` shows a dialog outside the chat and gives the time
-  waited; `exportText` offers the text to copy or download.
+  waited; `openUrl` opens the page in a new tab, with a button when the browser needs a click; `exportText` offers the
+  text to copy or download.
+- **Fails:** a URL that is not `http` or `https`.
+- [ADR 0034](decisions/0034-a-website-is-a-link-in-a-message.md) removes `openUrl` from this entry when #8610 builds
+  it: a website is a [link in a message](#message-markup).
 - **Status:** Implemented; `notify "message"` (a system notification) is not built (#7579) ·
-  [§31](specifications/accepted-syntaxes-v30.md#31-popups-and-system-notifications)
+  [§31](specifications/accepted-syntaxes-v30.md#31-popups-and-system-notifications),
+  [§33](specifications/accepted-syntaxes-v30.md#33-browser-api-file-folder-camera-and-url-references)
 
 ```tease
 showPopup "Task completed"
+openUrl("https://example.com", buttonText: "Claim your reward")
 exportText(toJson({ rounds: 3 }), title: "Your preset", fileName: "preset.txt")
 ```
 

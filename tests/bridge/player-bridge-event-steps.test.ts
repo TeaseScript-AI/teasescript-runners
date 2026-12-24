@@ -553,6 +553,7 @@ const OPS: Readonly<Record<string, OpRow>> = {
   cancelForm: { args: interaction() },
   skipImage: { args: interaction() },
   answerImage: { args: interaction({ reference: "r", held: [] }) },
+  openUrl: { args: interaction() },
   closePopup: { args: interaction() },
   closeExport: { args: interaction() },
   importText: { args: interaction({ text: "notes" }) },

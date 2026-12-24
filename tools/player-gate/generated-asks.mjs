@@ -5,6 +5,7 @@
 // hiding, from the keep at a newly presented ask; Continue; every later ask answered, to the end dialog. The same in
 // the development preview (`/player/?package=<name>&dev`), which plays the same build; it passes when both routes show
 // the same asks and the same transcript.
+// Each route's record says how its link settled and which tabs it opened.
 //   PLAYWRIGHT_PACKAGE=<package.json> node tools/player-gate/generated-asks.mjs --engine chromium|firefox|webkit|pixel
 //     [--package ask-play|ask-form-play] --tree TREE --player-app DIR --packages DIR --out FILE
 // The build at `--player-app` gives the driver the host object: a gate variant (`variants/vite.config.mjs`). On the
@@ -26,9 +27,9 @@ const TAP_GAP_MS = 600;
 
 /**
  * Each package's actions in order: what the session waits for and how the player answers it: `space` (the composer's
- * skip key), `press` a control by selector (and text), or `type` into the composer and Enter; `fill` types first. A
- * step with `form` answers nothing: it waits for the form's values and edited field. The page reloads before the step
- * whose keep holds `reload`.
+ * skip key), `press` a control by selector (and text), `type` into the composer and Enter, or `url` (the link opens by
+ * itself, else its button); `fill` types first. A step with `form` answers nothing: it waits for the form's values and
+ * edited field. The page reloads before the step whose keep holds `reload`.
  */
 const ASK_PLAY = [
   { waits: "chatPacingGate", space: true },
@@ -36,7 +37,7 @@ const ASK_PLAY = [
   { waits: "button", press: "[data-foreground-controls] button", text: "Go" },
   { waits: "popup", press: "[data-popup-button]", text: "OK" },
   { waits: "popup", press: "[data-popup-button]", text: "OK" },
-  { waits: "popup", press: "[data-popup-button]", text: "OK" },
+  { waits: "url", url: true },
   { waits: "text", type: "Ada" },
   { waits: "number", type: "7" },
   {
@@ -173,8 +174,8 @@ async function pressText(opened, page, selector, text) {
   await press(opened, page, selector, index);
 }
 
-/** Answers `step` on `page`, or makes its edit, the session waiting at `state`. */
-async function answer(opened, page, step, state) {
+/** Answers `step` on `page`, or makes its edit, the session waiting at `state`; a link's answer is noted in `link`. */
+async function answer(opened, page, step, state, link) {
   if (step.fill) await page.locator("[data-composer-input]").fill(step.fill);
   if (pixel && (step.space || step.press)) await page.waitForTimeout(TAP_GAP_MS);
   if (step.space && pixel) {
@@ -193,6 +194,14 @@ async function answer(opened, page, step, state) {
     const input = page.locator("[data-composer-input]");
     await input.fill(step.type);
     await input.press("Enter");
+  } else if (step.url) {
+    // A link the session asked for just now opens by itself; where the browser blocks that, its button opens it.
+    const settled = await until(page, (now) => now.actionId !== state.actionId, "", 3_000).then(
+      () => true,
+      () => false,
+    );
+    link.settledBy = settled ? "itself" : "button";
+    if (!settled) await press(opened, page, "[data-open-url]");
   }
   if (step.form)
     await until(
@@ -208,9 +217,24 @@ async function answer(opened, page, step, state) {
 async function trial(opened, origin, route) {
   const generated = route === "generated";
   const scope = `development-package:${PACKAGE}`;
-  const { page, close } = await opened.page();
+  const { page, context, close } = await opened.page();
   const errors = [];
   const waited = [];
+  const link = { settledBy: null, tabs: [], shownAfter: null, lifecycle: null };
+  // A link's tab, which the Playroom opens, is noted after 2 s, with whether the Playroom's page was visible then, and
+  // closed: nothing of this play happens there.
+  const tabOpened = (tab) => {
+    if (tab === page) return;
+    void (async () => {
+      await new Promise((done) => setTimeout(done, 2_000));
+      const playroom = await page
+        .evaluate(() => globalThis.document.visibilityState)
+        .catch(() => "unread");
+      link.tabs.push({ url: tab.url(), playroom });
+      await tab.close().catch(() => {});
+    })();
+  };
+  context.on("page", tabOpened);
   try {
     if (pixel) await clearOrigin(await cdpSession(opened, page), new URL(origin).origin);
     await page.addInitScript(gateProbe, probeConfig({}));
@@ -227,6 +251,13 @@ async function trial(opened, origin, route) {
         (now) => now.waits !== null,
         `Nothing to answer for ${step.waits}`,
       );
+      // A link the session asked for just now may have opened, and settled, before the driver saw it.
+      if (step.url && state.waits !== "url" && state.settled.includes("url")) {
+        waited.push("url");
+        link.settledBy = "itself";
+        link.shownAfter = await shownAfterLink(page, link);
+        continue;
+      }
       if (step.reload) {
         const by = Date.now() + STEP_MS;
         while (!(await keptHolding(page, scope, step.reload))) {
@@ -240,28 +271,43 @@ async function trial(opened, origin, route) {
       waited.push(step.form ? `${state.waits} edit` : state.waits);
       if (state.waits !== step.waits)
         throw new Error(`Waits for ${state.waits}, not ${step.waits}`);
-      await answer(opened, page, step, state);
+      await answer(opened, page, step, state, link);
+      if (step.url) link.shownAfter = await shownAfterLink(page, link);
     }
     const ended = await until(page, (now) => now.status === "halted", "No end");
     await page.locator("[data-session-end-dialog]").waitFor({ timeout: STEP_MS });
     const gate = await readGate(page);
     errors.push(...gate.errors.map((error) => error.text));
     const { transcript, settled } = ended;
-    return { ok: errors.length === 0, waited, transcript, settled, errors };
+    return { ok: errors.length === 0, waited, transcript, settled, link, errors };
   } catch (error) {
     // The last inputs the page received, to tell a press that never arrived from one the Playroom did not take.
     const inputs = await readGate(page).then(
       (gate) => gate.inputs.slice(-12),
       () => null,
     );
-    return { ok: false, error: String(error?.stack ?? error), waited, inputs, errors };
+    return { ok: false, error: String(error?.stack ?? error), waited, link, inputs, errors };
   } finally {
+    context.off("page", tabOpened);
     if (pixel)
       await cdpSession(opened, page)
         .then((cdp) => clearOrigin(cdp, new URL(origin).origin))
         .catch(() => {});
     await close();
   }
+}
+
+/**
+ * After the link: the Playroom's tab brought to the front once the link's tab closed, and whether its page is visible
+ * there; and its visibility changes so far.
+ */
+async function shownAfterLink(page, link) {
+  await page.waitForTimeout(3_000);
+  await page.bringToFront();
+  link.lifecycle = (await readGate(page)).lifecycle.map(
+    ({ type, visibility }) => `${type}:${visibility}`,
+  );
+  return page.evaluate(() => globalThis.document.visibilityState);
 }
 
 let host = null;

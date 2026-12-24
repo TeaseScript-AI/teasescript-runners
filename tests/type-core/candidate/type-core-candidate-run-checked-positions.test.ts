@@ -627,6 +627,11 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     "showPopup",
     () => [],
   ),
+  "openUrlStatement buttonText": fieldText(
+    'openUrl("https://example.com", buttonText: (_))',
+    "openUrl",
+    () => [],
+  ),
   "exportTextStatement title": fieldText('exportText("x", title: (_))', "exportText", () => []),
   "importTextExpression title": fieldText("let t = importText(title: (_))", "importText", () => []),
   // (V30 §20: `outro:` takes text, a button text or `{ text, background? }` with text, `texts:` a list of texts; any
@@ -884,6 +889,23 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     runs: [
       ["report.txt", []],
       [3, "TSR050"],
+      [null, "TSR050"],
+    ],
+  },
+  // (V30 §33: `alwaysButton:` is true or false)
+  "openUrlStatement alwaysButton": {
+    domain: "true or false",
+    source: `openUrl("https://example.com", alwaysButton: ${UNSETTLED})\nexit\n`,
+    valid: "true",
+    outside: '"yes"',
+    gate: INSTRUCTION,
+    faultAt: "openUrl",
+    opens: true,
+    written: "boolean",
+    runs: [
+      [true, []],
+      [false, []],
+      ["yes", "TSR050"],
       [null, "TSR050"],
     ],
   },

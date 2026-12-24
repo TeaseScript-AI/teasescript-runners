@@ -170,6 +170,7 @@ export const SPEAKER_POSITIONS: PositionTable<SpeakerContext, Mark> = {
   playMediaStatement: EVERY_STATEMENT_OPERAND,
   showImageStatement: EVERY_STATEMENT_OPERAND,
   showPopupStatement: EVERY_STATEMENT_OPERAND,
+  openUrlStatement: EVERY_STATEMENT_OPERAND,
   exportTextStatement: EVERY_STATEMENT_OPERAND,
   saveStatement: EVERY_STATEMENT_OPERAND,
   deleteStatement: EVERY_STATEMENT_OPERAND,

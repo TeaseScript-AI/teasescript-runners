@@ -141,8 +141,8 @@ const TEMPORAL = { date: "2026-07-13", time: "09:30", datetime: "2026-07-13T09:3
 /**
  * The step of a host that answers each ask by its control, as the comparison's play did (`first`): a choice's first
  * option; a text `test`, a number `1`, a date, time or both `TEMPORAL`'s; a password `test`'s SHA-256; an image a fresh
- * reference; a form each of its fields' first option, one edit each in `edited`, then its submit; an export closed, an
- * import given `test`, a button or a popup activated.
+ * reference; a form each of its fields' first option, one edit each in `edited`, then its submit; a link opened, an
+ * export closed, an import given `test`, a button or a popup activated.
  */
 function asked(
   action: RuntimeInteractionActionSnapshot,
@@ -191,6 +191,8 @@ function asked(
         kind: "submittedPassword",
         hash: createHash("sha256").update(TEXT, "utf8").digest("hex"),
       });
+    case "url":
+      return complete({ kind: "opened" });
     case "export":
       return complete({ kind: "close" });
     case "import":
