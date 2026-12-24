@@ -15,7 +15,6 @@ import { emptyRangeProblem, rangeStartProblem } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
-import { WAIT_OPTION } from "./name-and-value.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { knownAmount, requireExactDuration } from "./units.js";
 import { parseStringLiteral } from "./literals.js";
@@ -60,8 +59,6 @@ export function parseWaitStatement(parser: Parser): WaitStatement | null {
     return null;
   }
   parser.recordCommand(keyword, duration.span.end.offset, false);
-  parser.noteOptionWithEquals([], WAIT_OPTION, WAIT_OPTION);
-  if (parser.isNameWithEquals(duration)) parser.noteAtEnd(WAIT_OPTION);
   requireExactDuration(parser, duration, "A wait");
   const { duration: delay, unit } = timerDuration(parser, duration, "wait");
   return Object.freeze({

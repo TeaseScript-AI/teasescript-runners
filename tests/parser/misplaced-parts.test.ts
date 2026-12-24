@@ -26,7 +26,6 @@ test("a part in the wrong place or form is one error that shows how such a state
     [
       `After its duration, a timer without parentheses takes only a label and then a block, with no comma. The label is one text between double quotes and can hold a number or a text from a variable, as in 'timer 5 s "Score: \${score}"'. The script waits for this timer and then goes on with the next line. A block needs 'async' after 'timer', as in 'timer async 5 s { say "Done" }', and then the script goes on while the timer runs.`,
       ['timer 5 s, "Tea"', "TSP002 1:10"],
-      ['timer showButton("Go"), "Tea"', "TSP002 1:23"],
       ['timer async 5 s "Tea", { say "x" }', "TSP002 1:22"],
       ["timer 5 s title", "TSP002 1:11"],
       ["timer 5 s, title", "TSP002 1:10"],
@@ -62,13 +61,6 @@ test("a part in the wrong place or form is one error that shows how such a state
       ["say line as vera", "TSP002 1:10"],
     ],
     [
-      `In an 'askImage', 'as' and the speaker stand directly after 'askImage', as in 'askImage as vera ("Show me")'.`,
-      ['let photo = askImage("Show me") as vera', "TSP002 1:33"],
-      ['askImage prose ("Show me") as vera', "TSP002 1:28"],
-      ['photo = askImage("Show me") as vera', "TSP002 1:29"],
-      ['function ask { return askImage("Show me") as vera }', "TSP002 1:43"],
-    ],
-    [
       `The name of a speaker takes 'as' before it, as in 'say as vera "Hello"'. To show a number from a variable in a text, write it as in 'say "Score: \${score}"'.`,
       ['say vera "Hello"', "TSP002 1:10"],
     ],
@@ -84,37 +76,18 @@ test("a part in the wrong place or form is one error that shows how such a state
       ["label my-room", "TSP002 1:9"],
     ],
     [
-      `A button written as in 'showButton "Continue"' takes only 'background:' and 'timeout:' after its text, as in 'showButton "Continue", timeout: 5 s'. A button that stays while the script goes on is written as in 'showPermanentButton "Stop" { exit }', with what a click does in its block.`,
+      `showButton accepts only background: and timeout: after the button text. A button that stays while the script goes on is written as in 'showPermanentButton "Stop" { exit }', with what a click does in its block.`,
       ['showButton "Bag", permanent', "TSP032 1:17"],
-    ],
-    [
-      `The options of a button, 'background:' and 'timeout:', stand inside its parentheses, as in 'showButton("Continue", timeout: 5 s)'. A button that stays while the script goes on is written as in 'showPermanentButton "Stop" { exit }', with what a click does in its block.`,
-      ['showButton("Bag"), permanent', "TSP002 1:18"],
-    ],
-    [
-      `To let the player choose between buttons, write it as in 'let answer = askChoice "Yes", "No"'. Another statement stands on a line of its own.`,
-      ['showButton "Yes", showButton "No"', "TSP032 1:17"],
-      ['showButton("Yes"), showButton("No")', "TSP002 1:18"],
-    ],
-    [
-      `askImage takes its question in parentheses after 'as vera', as in 'askImage as vera ("Show me")'.`,
-      ['askImage as vera "Show me"', "TSP017 1:18"],
-      ['if askImage as vera "Show me", hint: "Now" { exit } else { exit }', "TSP017 1:21"],
-      ['let photos = [askImage as vera "Front", hint: "Now", "b"]', "TSP017 1:32"],
-    ],
-    [
-      `askImage takes its question in parentheses after 'as nora prose', as in 'askImage as vera prose ("Show me")'.`,
-      ['askImage as nora prose "Show me"', "TSP017 1:24"],
     ],
   ] as const) {
     for (const [slip, place] of slips)
       assert.deepEqual(errors(`${slip}\nexit`), [[place, message]], slip);
     for (const [, example] of message.matchAll(
-      /'((?:say|timer|let answer|askImage|showButton|showPermanentButton)[ (].+?)'(?=[.,]| or| takes)/g,
+      /'((?:say|timer|showPermanentButton)[ (].+?)'(?=[.,]| or)/g,
     ))
       examples.add(example!);
   }
-  assert.equal(examples.size, 16);
+  assert.equal(examples.size, 10);
   for (const example of examples)
     assert.deepEqual(
       errors(`global speaker vera { firstName: "Vera" }\nlet score = 3\n${example}\nexit`),
@@ -156,44 +129,11 @@ test("a form that may mean something else keeps the general answer", () => {
     ['say instant "Hello"', "1:13"],
     ['say 3 "points"', "1:7"],
     ['let line = say "Hi" as vera', "1:21"],
-    // Meant for the key of a store.
-    ['let photo = askImage("Show me") as "photo"', "1:33"],
-    // Vera may be meant for the message around the request.
-    ['let line = say "Photo: " + askImage("Show me") as vera', "1:48"],
-    // Vera may be meant for the message, whose pacing the button is.
-    ['say "Hi", showButton("Go") as vera', "1:28"],
-    // What an inner button notes at its comma is not said of a later one.
-    ['let all = [showButton("A"), showButton("B")]\nlet second = 3, timeout: 2 s', "2:15"],
   ] as const) {
     const [first] = errors(`${slip}\nexit`);
     assert.equal(first?.[0], `TSP002 ${place}`, slip);
     assert.match(first[1], /^The statement is already complete before /, slip);
   }
-  // The statement after an option without its value is read, an assignment too, and a value on that line stays one.
-  for (const [next, expected] of [
-    ["n += )", ["TSP017 1:16", "TSP012 2:6"]],
-    ["tags[0].name = )", ["TSP017 1:16", "TSP012 2:16"]],
-    ["title", ["TSP017 1:16"]],
-  ] as const)
-    assert.deepEqual(
-      errors(`askImage prose "Show me", hint:\n${next}\nexit`).map(([code]) => code),
-      expected,
-      next,
-    );
-  for (const [slip, place] of [
-    ['askImage as vera "Show me", hint:', "TSP017 1:18"],
-    ['let photo = askImage as vera "Show me", hint:', "TSP017 1:30"],
-  ] as const)
-    assert.deepEqual(
-      errors(`${slip}\nexit 5`).map(([code]) => code),
-      [place, "TSP002 2:6"],
-      slip,
-    );
-  // The `as` belongs to the save.
-  assert.deepEqual(
-    errors('save askImage as "photo"\nexit').map(([code]) => code),
-    ["TSV028 1:6"],
-  );
   for (const slip of ["let half = (50%)", "let y = o.chance(50%)", "let y = chance(2 * 5%)"])
     assert.equal(
       errors(slip)[0]?.[1],

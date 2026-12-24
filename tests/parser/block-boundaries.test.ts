@@ -148,8 +148,8 @@ test("the search for a block's '{' takes no other one", () => {
   // `==` alone would not do: after a value with an error of its own, beside an `otherwise` or a second comparison, and
   // in the assignment below a condition that was not finished.
   for (const head of [
-    "5 m = 5 {}",
-    "5 = 5 m {}",
+    'f"a" = "a" {}',
+    '"a" = f"a" {}',
     "y otherwise 0 = 0 {}",
     "0 = y otherwise 0 {}",
     "true = y > 0 {}",
