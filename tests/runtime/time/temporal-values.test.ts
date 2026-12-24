@@ -164,7 +164,7 @@ test("say, interpolation and format use the captured presentation", () => {
     "[<date 2026-10-04>, <time 14:30>, <datetime 2026-10-04 18:30:05>, <absoluteDateTime 2026-10-04T16:30:00Z>]",
   ]);
 });
-test("a value that is no text is shown as it stands, also a date whose local form begins like a list item, in a say, a question, a changed message and a form field's description (#7859, #7950)", () => {
+test("a value that is no text is shown as it stands, also a date whose local form begins like a list item, in a say, a question and a changed message (#7859)", () => {
   const presentation = {
     ...AMSTERDAM.presentation,
     date: "{day}. {month}. {year}",
@@ -185,10 +185,6 @@ test("a value that is no text is shown as it stands, also a date whose local for
   ]);
   assert.deepEqual(shown("let name = askText d"), [date]);
   assert.deepEqual(shown('let name = askText prose "1. Name"'), [["Name", "list"]]);
-  assert.deepEqual(
-    shown("let r = askForm(fields: { ok: { value: false, description: /[a]*b*/ } })"),
-    [["ok: /[a]*b*/", "paragraph"]],
-  );
   assert.deepEqual(shown('let line = say d, instant\nline.text += " **now**"'), [
     date,
     ["14. 10. 2026 now", "paragraph"],

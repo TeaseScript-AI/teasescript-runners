@@ -359,7 +359,7 @@ async function mount(
   // rewind's. In the normal room, the rewind's alone.
   if (room === "debug") host.setDebugMode(true);
   host.rewind.owner.debugOn();
-  for (let turn = 0; turn < 5; turn++) await pause(0);
+  await pause(20);
   return { host, lose, start, scope, storage, bridge };
 }
 

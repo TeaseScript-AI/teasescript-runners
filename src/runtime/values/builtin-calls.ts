@@ -31,7 +31,7 @@ import type {
   SerializableScriptReference,
 } from "../../values/value-shapes.js";
 import { textSha256 } from "./sha256.js";
-import { checkTextLength, messageText, textLengthLimit } from "./text-length.js";
+import { checkTextLength, MAX_TEXT_LENGTH, messageText } from "./text-length.js";
 import { isDict, isList, isSet } from "../../values/value-predicates.js";
 import { isVisibleScalar, quotedText } from "./value-text.js";
 import { cannotConvert, describeShownValue } from "./value-types.js";
@@ -262,7 +262,7 @@ export function escapedMarkup(call: RuntimeCapabilityCall): string {
       call.span,
     );
   // Escaping puts a backslash before some characters, so only a text that could get too long is measured first.
-  if (text.length * 2 > textLengthLimit())
+  if (text.length * 2 > MAX_TEXT_LENGTH)
     checkTextLength(escapedMarkupLength(text), "escapeMarkup", call.span);
   return escapeMarkup(text);
 }
