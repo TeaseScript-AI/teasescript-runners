@@ -171,6 +171,11 @@ function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null
   return null;
 }
 
+/** For the statement word `word` with a capital first letter: a fact, which holds also where the script has that name. */
+export function capitalWordMessage(word: string): string {
+  return `TeaseScript's own word '${word}' starts with a small letter, not a capital.`;
+}
+
 /** The words where no row speaks: what stands wrongly after the statement. */
 export function afterStatementMessage(
   source: string | null,
