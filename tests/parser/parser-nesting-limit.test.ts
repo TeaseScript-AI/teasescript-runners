@@ -30,7 +30,10 @@ test("deep linear prefix chains compile and evaluate without native recursion", 
 
 test("deep parentheses in a direct speaker property evaluate to the grouped value", () => {
   const expression = `${"(".repeat(500)}1${")".repeat(500)}`;
-  const result = playValid(`speaker vera { value: ${expression} }\nsay vera.value + 1\nexit`);
+  // A speaker's property is known only when the script runs, so `+` checks it then.
+  const result = playValid(`speaker vera { value: ${expression} }\nsay vera.value + 1\nexit`, {
+    warnings: ["TSV043", "TSV043"],
+  });
   assert.deepEqual(result.said, ["2"]);
   assert.equal(result.status, "halted");
 });

@@ -322,8 +322,6 @@ export type DiagnosticRule =
       readonly receiver: string;
       readonly member: string;
       readonly use: "read" | "call" | "store";
-      /** The speakers `receiver` may be whose blocks do not declare the property, where it may be only speakers. */
-      readonly lacking?: readonly string[];
       /** A list's `join` read: its elements' type's kinds, which decide whether a fix's call is valid. */
       readonly elements?: readonly ItemTag[];
       /** A call's receiver kinds without the method, where they are one kind of handle: its code and its sentence. */
@@ -342,13 +340,9 @@ export type DiagnosticRule =
       readonly store: SourceSite | null;
       /** The properties the receiver's objects have, which a read's sentence names (ADR 1.8). */
       readonly properties: readonly string[];
-      /** The speakers `receiver` may be, where none of their blocks declares the property (V30 §37). */
-      readonly speakers?: readonly string[];
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
-  /** An operand of the route's table that the run checks itself (`runCheckedPosition`), of the kinds it takes there. */
-  | { readonly rule: "run-checked"; readonly domain: readonly ItemTag[] }
   /**
    * ADR 0021 1.3, A8: a literal's elements, at `path` below them (key steps), of one type: the earliest element's; or a
    * run of joins' (`operator`, `+`, `+=` or `union()`), the earliest operand's elements (#1272).
@@ -425,12 +419,9 @@ export interface SiteExpectation {
  */
 export type Presence = true | "unproved";
 
-/**
- * A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. A
- * speaker's field has its speaker as root, and the field as its first step.
- */
+/** A store's root (`DiagnosticRule` `store`): how it is declared, its name, and its declaration, which a fix rewrites. */
 export interface StoreRoot {
-  readonly kind: "let" | "global" | "parameter" | "result" | "speaker";
+  readonly kind: "let" | "global" | "parameter" | "result";
   readonly name: string;
   /** The declaration as written: a variable's `let` or `global` statement, a parameter with its type and default. */
   readonly site: SourceSite | null;
@@ -518,9 +509,9 @@ export type StaticRule =
   | { readonly rule: "start-value"; readonly owner: StartValueOwner; readonly use: StartValueUse }
   /**
    * An argument of a built-in, `takePhoto`, `askImage` or an ask each of whose kinds fails at its position
-   * (`check-result/operand-errors.ts`, #3971), an operation on known durations the runtime refuses
-   * (`known-durations.ts`, #4914), a regex no search can use (`known-regexes.ts`, #8090) or a known value a handle's own
-   * property refuses (`handle-values.ts`): the code and sentence of its check.
+   * (`check-result/operand-errors.ts`, #3971), or an operation on known durations the runtime refuses
+   * (`check-result/known-durations.ts`, #4914): today's checker's code and sentence. Or a known value a handle's own
+   * property refuses (`check-result/handle-values.ts`), with its own check's.
    */
   | { readonly rule: "operand"; readonly code: CoreCode; readonly message: string }
   /**
@@ -675,7 +666,6 @@ export type CoreCode =
   | "TSV020"
   | "TSV029"
   | "TSV034"
-  | "TSV035"
   | "TSV036"
   | "TSV037"
   | "TSV039"
@@ -690,7 +680,6 @@ export type CoreCode =
   | "TSV055"
   | "TSV059"
   | "TSV062"
-  | "TSV064"
   | "TSV067"
   | "TSV075"
   | "TST002"

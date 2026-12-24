@@ -1049,7 +1049,6 @@ export function* defaultKinds(
     // #1668: the typed default's run: literal data passes the run's flow, a read the value side's (opaque)
     make: () => snapshotKinds(contract, fallback, rest),
     decision: typedDefault(
-      contract.pass.program,
       rest,
       false,
       rejectedNullDefault(contract.pass.program, fallback),

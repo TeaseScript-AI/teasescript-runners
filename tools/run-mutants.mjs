@@ -16,8 +16,7 @@
 // - Then each mutant in name order: applied, built (with the default build, only when it touches a file that build
 //   reads, as `sx-job mutants` decides, or `dist/` holds an earlier mutant's build), then TEST runs with SX_MUTANT=NAME
 //   (empty for the control), stdin empty.
-//   Verdicts: killed (TEST exited nonzero), survived (0), not played (77: TEST failed nothing and did not play all of
-//   itself, as the browser smoke on a changed build, #7911), did not build (TEST not run), timed out (past --each, by
+//   Verdicts: killed (TEST exited nonzero), survived (0), did not build (TEST not run), timed out (past --each, by
 //   default 3 times the control's seconds and at least 60), ended by SIGNAL, and "not built and no failing test named":
 //   with --build none, TEST exited nonzero on a mutant of a file the default build reads and its output names no failing
 //   test, so it may have refused to run, as the browser smoke does beside an older build (#8097). Only killed is a kill.
@@ -78,8 +77,6 @@ const EDIT_FIND = "<<<<<<< SEARCH";
 const EDIT_SPLIT = "=======";
 const EDIT_END = ">>>>>>> REPLACE";
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
-/** The status of a TEST that failed nothing but did not play all of itself (`player-smoke/changed-build.mjs`). */
-const NOT_PLAYED = 77;
 /** Seconds between a command's SIGTERM and its process group's SIGKILL. */
 const GRACE = 5;
 
@@ -640,15 +637,10 @@ function firstBuildError(log) {
   );
 }
 
-function verdictOf(result, log) {
+function verdictOf(result) {
   if (result.error !== null) return { verdict: "did not run", detail: how(result) };
   if (result.timedOut) return { verdict: "timed out" };
   if (result.signal !== null) return { verdict: `ended by ${result.signal}` };
-  if (result.status === NOT_PLAYED)
-    return {
-      verdict: "not played",
-      detail: `exit ${NOT_PLAYED}: TEST did not play all of itself; its output names what: ${log}`,
-    };
   return { verdict: result.status === 0 ? "survived" : "killed" };
 }
 
@@ -717,7 +709,7 @@ async function runMutant(mutant, context) {
       bound,
     );
     if (interrupted !== null) return result;
-    Object.assign(result, verdictOf(ran, log), { seconds: ran.seconds });
+    Object.assign(result, verdictOf(ran), { seconds: ran.seconds });
     if (result.verdict === "killed") {
       const named = failingTests(log);
       const read = mutant.paths.filter((path) => needsBuild([path]));
@@ -786,11 +778,7 @@ async function runSet(options) {
   const control = await runLogged(test[0], test.slice(1), log, { ...process.env, SX_MUTANT: "" });
   if (interrupted !== null) return interruptedExit("the control");
   if (!passed(control)) {
-    say(
-      control.status === NOT_PLAYED
-        ? `control: did not play all of itself (${how(control)}; ${log}): the set stops; run it on a tree without local changes, or leave out what was not played`
-        : `control: failed (${how(control)}; ${log}): the set stops`,
-    );
+    say(`control: failed (${how(control)}; ${log}): the set stops`);
     writePlants(out, plants, mutants, results);
     return 1;
   }

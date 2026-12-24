@@ -905,9 +905,6 @@ export interface CallExpression {
   readonly callee: Expression;
   /** For `askImage bubble(...) (...)` or `askImage prose(...) (...)`, how its question is shown, as for `say`. */
   readonly presentation?: ObjectLiteral;
-  /** For `askImage as vera (...)`, the `as` and the speaker who asks. */
-  readonly asSpan?: SourceSpan;
-  readonly speaker?: Identifier;
   readonly arguments: readonly CallArgument[];
   /** `mixed`: positional arguments followed by named ones. */
   readonly argumentStyle: "none" | "positional" | "named" | "mixed";

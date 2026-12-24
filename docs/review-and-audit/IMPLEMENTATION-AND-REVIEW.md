@@ -503,17 +503,16 @@ A blocking correctness finding should normally include a reproducible case; who 
 One bar decides whether a finding blocks, becomes an issue, or is dropped (owner, 2026-12-08). It passes when all
 three hold:
 
-1. **Ordinary use.** Somebody writes or does it with a purpose, also where no Tease uses the form yet: one plain
-   sentence says what a creator, player or host wanted there, naming no internal state of the compiler or the runtime.
-   A mistake a creator makes counts too, and so does what happens around a story, such as saving, clearing and updating.
-   It is artificial by its size, above what [`RESOURCE-LIMITS.md`](../RESOURCE-LIMITS.md) admits, or where that
-   sentence only repeats the syntax itself. The examples below show what the owner finds important; they are examples,
-   not rules, so use common sense (owner, 2026-12-24).
+1. **Ordinary use.** One plain sentence says what a creator, player or host was doing, naming no internal state of the
+   compiler or the runtime. A small script in syntax V30 accepts is ordinary use, whether or not a converted Tease has
+   the form. It is artificial by its size, above what [`RESOURCE-LIMITS.md`](../RESOURCE-LIMITS.md) admits, or where
+   no realistic authoring goal can be stated in one plain sentence (beyond repeating the syntax itself or naming an
+   internal state of the compiler or the runtime).
 2. **Harm.** A crash, or a compile or run that ends without a diagnostic, at a size `RESOURCE-LIMITS.md` admits; lost
    or corrupted saved data or a checkpoint; a wrong result; a value that reaches a use with no check; a compile error
    on code V30 does not call wrong, or a missing one that V30 asks for in code a run can reach; a dead end that nothing but a
-   reload ends; a control or text a player cannot reach, read or use at a supported screen size; a wait that a player or creator notices, where half a second can already be much (owner, 2026-12-24); a crossed trust
-   boundary; a confusing message or a repeated warning in ordinary use; and, whoever meets it and point 1 aside, an unmet acceptance criterion the owner approved or a change that breaks building, checking or testing the repository (owner, 2026-12-09). A UI design review's finding is judged by
+   reload ends; a control or text a player cannot reach, read or use at a supported screen size; a crossed trust
+   boundary; a confusing or repeated warning on ordinary TeaseScript; and, whoever meets it and point 1 aside, an unmet acceptance criterion the owner approved or a change that breaks building, checking or testing the repository (owner, 2026-12-09). A UI design review's finding is judged by
    [the UI guide](../ui/DESIGN-AND-REVIEW-UI.md).
 3. **Real timing and size.** A window is real when one operation that is slow on a supported device opens it, with its measured or documented duration there named, and one ordinary action of a player or creator uses it; holding that operation is then only how it is reproduced. A finding that needs two or more independently timed events in one order (a held reply, another tab's press and a timeout) is artificial, and so is a reply that never comes, unless its cause on a supported device or host is named (owner, 2026-12-09). Where the real duration is not known, the reviewer writes "not measured", and the coordinator may order that measurement instead of a repair. A refusal or stop that the head gives and the base does not is judged at the size it was found: the head's own limit does not put an input outside what `RESOURCE-LIMITS.md` admits. The base is the change's base, never an earlier head of its pull request, and a stop or cost at a script the base refuses is no finding (owner, 2026-12-09). A finding about how work, memory or size grows with input is judged by the growth bar ([Evidence](../DEVELOPMENT-WORKFLOW.md#evidence)) at its measured sizes when the input that grows repeats or enlarges a form that passes the ordinary-use sentence the way scripts grow: more entries, lines, questions or longer lists, not nesting far deeper than a creator writes. A form that does not pass it is artificial at any size (owner, 2026-12-09).
 
@@ -537,17 +536,10 @@ Rarity in real use still counts; an artificial setup does not. Examples:
 
 - **Counts:** a player presses Escape while a real Import of several photos commits on a slow phone, so the dialog
   closes while the import still commits behind the old session.
-- **Counts:** a creator forgets a bracket, and the message does not help them find it.
-- **Counts:** the clock of a timer of five hours is cut off at the side of the screen.
-- **Counts:** the Playroom lags: a press is answered half a second later.
-- **Artificial:** it goes wrong only when two presses happen to fall within the same fraction of a second.
-- **Artificial:** a difference of a single pixel, such as a conversation scrolled back by one.
-- **Artificial:** several rare things have to happen at once, such as a probe that pauses the completion callback of a
-  committed IndexedDB transaction, starts another tab's action during the drain, and waits out a timeout.
-- **Artificial:** code without a purpose, written only to break something.
-- **Artificial:** a size no script comes near, such as a literal list above the registry's collection limit. The limit
-  is written down in `RESOURCE-LIMITS.md`, above it only the refusal is tested, and it is raised when real scripts come
-  near (owner, 2026-12-24). A crash below that limit is judged by the harm line above.
+- **Artificial:** a probe pauses the completion callback of a committed IndexedDB transaction, starts another tab's
+  action during the drain, and waits out a timeout.
+- **Artificial:** a literal list above the registry's collection limit. A crash below that limit is judged by the
+  harm line above.
 
 ### Review convergence
 

@@ -115,7 +115,7 @@ test("a calculated receiver still reaches the speaker after the key changes its 
   for (const receiver of SPEAKER_RECEIVERS)
     for (const [setup, key] of SPEAKER_CHANGES) {
       const source = `${setup}say ${receiver}.samples[${key} - 2]\nexit`;
-      const result = playValid(source);
+      const result = playValid(source, { warnings: Array<string>(6).fill("TSV043") });
       assert.equal(result.failure, null, source);
       assert.deepEqual(result.said, ["17"], source);
     }
@@ -124,7 +124,7 @@ test("a calculated receiver still reaches the speaker after the key changes its 
 for (const [setup, key] of SPEAKER_CHANGES)
   test(`set[announcer].first reads samples after ${key}`, () => {
     const source = `${setup}say set[announcer].first.samples[${key} - 2]\nexit`;
-    const result = playValid(source);
+    const result = playValid(source, { warnings: Array<string>(6).fill("TSV043") });
     assert.equal(result.failure, null, source);
     assert.deepEqual(result.said, ["17"], source);
   });

@@ -21,11 +21,11 @@ export interface InheritedCopy {
   readonly from: PlaceId;
   readonly strip: readonly string[];
   /**
-   * The store making it, and whether the literal cells it passes are all kept (a rejected one is dead in the next pass,
+   * The store making it, and whether the literal cells it passes are all live (a rejected one is dead in the next pass,
    * #1188).
    */
   readonly store?: Definition;
-  readonly cellsKept?: boolean;
+  readonly cellsLive?: boolean;
 }
 
 /**
@@ -114,7 +114,7 @@ export type TouchPart =
       readonly from: PlaceId;
       readonly strip: readonly string[];
       readonly at: readonly string[];
-      readonly kept: boolean;
+      readonly live: boolean;
     }
   | { readonly kind: "read"; readonly source: Key; readonly at: readonly string[] }
   | { readonly kind: "landing"; readonly place: PlaceId };
@@ -129,14 +129,14 @@ export interface TouchTask {
 }
 
 /**
- * The members of a cycle of whole copies joined by kept copies (`keptGroup`): whether a rejected copy split the
- * cycle, and whether a kept copy of a fed cycle's feeder lands in them.
+ * The members of a cycle of whole copies joined by live copies (`liveGroup`): whether a rejected copy split the
+ * cycle, and whether a live copy of a fed cycle's feeder lands in them.
  */
-export interface KeptGroup {
+export interface LiveGroup {
   readonly members: readonly PlaceId[];
   readonly has: ReadonlySet<PlaceId>;
   readonly split: boolean;
-  readonly fedKept: boolean;
+  readonly fedLive: boolean;
 }
 
 /**
@@ -199,7 +199,7 @@ export interface OwnStructure {
 }
 
 /**
- * A kept store's own structure and what the held view (`held.ts`) takes beside it (`heldPoints`, `heldReads`,
+ * A live store's own structure and what the held view (`held.ts`) takes beside it (`heldPoints`, `heldReads`,
  * `heldOpens`).
  */
 export interface HeldOwn extends OwnStructure {

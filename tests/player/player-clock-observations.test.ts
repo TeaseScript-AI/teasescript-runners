@@ -247,9 +247,9 @@ test("every completion effect of an observation goes through its one lifetime de
     "bridgeOf(shown).section",
     // The section's ticket: a type, with no state behind it.
     "mintClockTicket",
-    // The time, media and sleep read at the observation's turn, and sent; a sleep the engine recorded counts as
-    // followed also for a retired observation.
-    "sendObservation",
+    "section.send",
+    // The time and media read at the observation's turn.
+    "now",
     "refusalCode",
     "endsQuietly",
     "engineError",

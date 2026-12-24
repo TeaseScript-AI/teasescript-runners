@@ -284,6 +284,8 @@ export interface FlowGraph {
   snapshotNeedsValue(node: FlowNode): boolean;
   /** The function or file whose activation runs the region's code: a block's creator's; `null` for the startup. */
   callableOf(region: number): Callable | null;
+  /** As {@link callableOf}, but `null` for a block's code, which a handler runs. */
+  ownerOf(region: number): Callable | null;
   /** The node of the expression at `site`. */
   expressionAt(site: SourceSite): FlowNode | undefined;
   /** The expression at `site` as the analysis's view writes it, whatever node stands for it there. */
@@ -303,10 +305,4 @@ export interface FlowGraph {
   placeOf(site: SourceSite): FlowNode | null | undefined;
   /** The binding node of the `for` loop whose statement or iterable is at `site`. */
   loopBindingAt(site: SourceSite): FlowNode | undefined;
-  /** The value ADR 0021 rule 1.11's list gives a condition (`listedTruth`, `flow-graph/may-run.ts`), or `null`. */
-  listedTruth(condition: Expression): boolean | null;
-  /** Where the element or property target of a store at `site` is prepared, before the stored value runs. */
-  targetAt(site: SourceSite): FlowNode | undefined;
-  /** The first node of the message at `site`: a literal's or a name's, before anything in the message runs. */
-  messageAt(site: SourceSite): FlowNode | undefined;
 }

@@ -10,7 +10,7 @@ import { effectScope, ref, shallowRef, type EffectScope, type Ref } from "vue";
 
 import { compilePlayerProject } from "../../../player/runtime/compile-project.js";
 import type { StartOptions } from "../../../player/engine-bridge/ops/session.js";
-import type { AnsweringSection, PlayerBridge } from "../../../player/runtime/player-bridge.js";
+import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../../player/runtime/runtime-view.js";
 import type { PlayerTimerPresentation } from "../../../player/presentation/model.js";
 import type { SessionExport } from "../../../player/persistence/transfer-reviews.js";
@@ -25,7 +25,6 @@ import { loadPlayerModule } from "../player-modules.js";
 import type { ClockTicket } from "../../../player/runtime/clock-ticket.js";
 import { untypedClient } from "../bridge/untyped.js";
 import { armFramesOn } from "./animation-frames.js";
-import { holdClocks } from "./page-clocks.js";
 import { inProcessBackend } from "./worker-topology.js";
 import { preparedBuild, servedPlans } from "./generated-builds.js";
 import type { PlanStart } from "../prepared-plan.js";
@@ -252,11 +251,7 @@ export async function mount(context: TestContext, source?: string, delayMs?: num
     return setTimeoutMock(...args);
   });
   let nowMs = 0;
-  const { sleep } = holdClocks(
-    context,
-    () => (nowMs += 1),
-    () => nowMs,
-  );
+  context.mock.method(performance, "now", () => (nowMs += 1));
   const provider: ScriptStorageProvider = {
     scope: "development-package:clock-work",
     load: async () => [],
@@ -292,8 +287,8 @@ export async function mount(context: TestContext, source?: string, delayMs?: num
   scopes.push(scope);
   await host.loadScriptStorage();
   const bridge = await host.bridge;
-  const start = async (script = source ?? SCRIPT) => {
-    const plan = planOf(script);
+  const start = async () => {
+    const plan = planOf(source ?? SCRIPT);
     const token = await preparedBuild(bridge, SERVED.of(plan));
     await host.prepareScript(token, {
       plan: token,
@@ -328,8 +323,6 @@ export async function mount(context: TestContext, source?: string, delayMs?: num
     timeouts,
     start,
     ...tracked,
-    /** The device sleeps for `milliseconds`: the wall clock alone moves on. */
-    sleep,
     /** The page shows again after `milliseconds` hidden: a late observation, which catches up on a copy. */
     elapse(milliseconds: number) {
       nowMs += milliseconds;
@@ -357,12 +350,6 @@ interface ClockFixture {
   observe(): Promise<PlayerSession | null>;
   before(work: string): void;
   catchUp(): void;
-  section<T>(
-    work: string,
-    current: PlayerSession,
-    owned: () => boolean,
-    body: (section: AnsweringSection, observed: PlayerSession | null) => Promise<T>,
-  ): Promise<T>;
   readonly displayTimeMs: { readonly value: number };
   readonly timers: { readonly value: readonly PlayerTimerPresentation[] };
   refreshWhile(demand: () => boolean, cadenceMs?: () => number): { readonly value: number | null };
@@ -394,7 +381,7 @@ export async function mountClock(
   const shown = shallowRef(bridge.latest(asShown(initial))!);
   const paused = ref(false);
   let now = 0;
-  const { sleep } = holdClocks(context, () => now);
+  context.mock.method(performance, "now", () => now);
   const module = await loadPlayerModule("player/vue/src/session/useRuntimeSceneClock.ts");
   // EVIDENCE: validation: Vite loaded the real source module; this is the composable's own signature, its first four inputs.
   const useClock = module.useRuntimeSceneClock as (
@@ -435,7 +422,6 @@ export async function mountClock(
     clock,
     clockScope: scope,
     advance,
-    sleep,
     stopSampling,
   };
 }

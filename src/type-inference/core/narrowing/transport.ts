@@ -229,7 +229,7 @@ export class ProofTransport {
     const ways: FlowNode[] = [];
     const asked = new Set<FlowNode>();
     for (const at of each(program.work, "eventSteps", program.flow.predecessors(join))) {
-      if (!program.liveWay(at, join)) continue;
+      if (!program.live(at) || program.flow.isDeadEdge(at, join)) continue;
       // (a way the join dominates comes back round a loop: no proof waits on its own loop)
       if (program.dom.dominates(join, at)) return null;
       const entry = this.#wayEntry(branch, at);
@@ -354,7 +354,7 @@ export class ProofTransport {
       passed.push(at);
       let live = 0;
       for (const way of each(program.work, "eventSteps", program.flow.predecessors(at)))
-        if (program.liveWay(way, at)) live += 1;
+        if (program.live(way) && !program.flow.isDeadEdge(way, at)) live += 1;
       if (live > 1) {
         found = at;
         break;
@@ -506,7 +506,7 @@ export class ProofTransport {
       if (join !== null && (yield* this.events.untouchedAfter(path, join, at))) {
         let agreed: string | null | undefined;
         for (const way of each(program.work, "eventSteps", program.flow.predecessors(join))) {
-          if (!program.liveWay(way, join)) continue;
+          if (!program.live(way) || program.flow.isDeadEdge(way, join)) continue;
           const one = program.dom.dominates(join, way)
             ? null
             : yield* this.#heldLiteral(place, way, false);

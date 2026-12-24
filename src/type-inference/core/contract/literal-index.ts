@@ -4,14 +4,7 @@ import type { Contract } from "../contract.js";
 import { sortCost, type Definition } from "../definitions.js";
 import { withoutEmpty, withWriter } from "../exact-path.js";
 import type { FlowNode } from "../flow-graph.js";
-import {
-  firstWriter,
-  makeItem,
-  mergeItems,
-  type Item,
-  type ItemTag,
-  type Writer,
-} from "../items.js";
+import { firstWriter, mergeItems, type Item, type ItemTag, type Writer } from "../items.js";
 import { memberStep } from "../method-categories.js";
 import { propertyStep } from "../program.js";
 import { sharing } from "../sharing.js";
@@ -84,7 +77,6 @@ function marksOwn(node: IndexNode): boolean {
 function indexNode(): IndexNode {
   return Retained.record("LiteralNode", {
     terms: Retained.map("LiteralNode.terms"),
-    speakers: null,
     reads: Retained.array("LiteralNode.reads"),
     exact: Retained.array("LiteralNode.exact"),
     others: Retained.array("LiteralNode.others"),
@@ -98,15 +90,6 @@ function indexNode(): IndexNode {
     firstOther: null,
     via: Retained.map("LiteralNode.via"),
   });
-}
-
-/** The item of an index node's own kind `tag`, with its first literal's token. */
-export function termItem(node: IndexNode, tag: ItemTag, token: Writer): Item {
-  return makeItem(
-    tag,
-    token,
-    tag === "speaker" && node.speakers !== null ? { speakers: node.speakers } : {},
-  );
 }
 
 /** Two places in a literal's one walk by their places at each depth (`Contract.standsAlong`): the earlier first. */
@@ -443,7 +426,7 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
     const tasks: Task[] = [];
     for (const d of cells(literal).reverse())
       // a literal's element that admission rejected is ignored (ADR 0021 1.3)
-      if (contract.pass.lists.kept(d)) tasks.push({ kind: "value", g: d, value: d.value! });
+      if (contract.pass.lists.live(d)) tasks.push({ kind: "value", g: d, value: d.value! });
     nodes.push({ node: root, tasks });
   }
   while (nodes.length > 0) {
@@ -533,17 +516,9 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
       // a term of a literal's type standing at the node
       const { site, term } = task;
       if (term.kind === "ref") {
-        const kept = cells(term.place).filter((d) => contract.pass.lists.kept(d));
-        for (const d of kept) pending.push(own({ kind: "value", g: d, value: d.value! }));
+        const live = cells(term.place).filter((d) => contract.pass.lists.live(d));
+        for (const d of live) pending.push(own({ kind: "value", g: d, value: d.value! }));
         continue;
-      }
-      if (term.kind === "atom" && term.name === "speaker") {
-        const { speakers } = program.scope;
-        const own = term.speaker === undefined ? null : speakers.of([term.speaker]);
-        node.speakers =
-          own === null || !node.terms.has("speaker")
-            ? own
-            : node.speakers && speakers.union(node.speakers, own, program.work);
       }
       for (const tag of typeTags(term))
         if (!node.terms.has(tag)) {
@@ -616,7 +591,7 @@ export function* indexWork(contract: Contract, literal: PlaceId): IdentityWork {
 }
 
 /**
- * The literal value a step's tasks are alone, where they are a term of a cell place whose one kept definition stores
+ * The literal value a step's tasks are alone, where they are a term of a cell place whose one live definition stores
  * a literal (its index then stands for the step whole), else `null`.
  */
 function aloneLiteral(
@@ -626,11 +601,11 @@ function aloneLiteral(
   if (tasks.length !== 1) return null;
   const term = tasks[0]!.term;
   if (term?.kind !== "ref") return null;
-  const kept = (contract.pass.definitions.cellDefs.get(term.place) ?? []).filter((d) =>
-    contract.pass.lists.kept(d),
+  const live = (contract.pass.definitions.cellDefs.get(term.place) ?? []).filter((d) =>
+    contract.pass.lists.live(d),
   );
-  if (kept.length !== 1 || !contract.pass.program.hasOf.has(kept[0]!.value!)) return null;
-  return contract.indexing.has(kept[0]!.value!) ? null : kept[0]!.value!;
+  if (live.length !== 1 || !contract.pass.program.hasOf.has(live[0]!.value!)) return null;
+  return contract.indexing.has(live[0]!.value!) ? null : live[0]!.value!;
 }
 
 /**

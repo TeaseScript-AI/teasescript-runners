@@ -394,13 +394,11 @@ function reserved(port: FramePort): Reservation {
   };
 }
 
-// The page's history: the hallway's entry, and above it one marker, the room's entry (`attempt`) from a press until the
-// player is back in the hallway, when the page goes back to the hallway's entry. Back from the marker leaves the room.
+// The page's history: the hallway's entry, and above it one marker for each press, the room's entry (`attempt`) from the
+// press until the player is back in the hallway, when the page goes back to the hallway's entry. Back from the marker
+// leaves the room; a marker of an ended attempt, reached by Forward, is the hallway again.
+history.replaceState({ hallway: true }, "");
 let attempt: string | null = null;
-// Whether the page stands on a marker of no attempt, reached by Forward or loaded again (#8595). It shows the hallway
-// there, so that Forward still reaches a later page; the next press takes the marker, and one Back passes both entries.
-let ended = markerOf(history.state) !== null;
-if (!ended) history.replaceState({ hallway: true }, "");
 // The view shown now, and the hallway's reads: only the latest one shows its choices.
 let shownView: View = { kind: "opening" };
 let hallwayReads = 0;
@@ -937,9 +935,7 @@ let traversed = () => {};
 async function mark() {
   await traversal;
   attempt = crypto.randomUUID();
-  if (ended) history.replaceState({ room: attempt }, "");
-  else history.pushState({ room: attempt }, "");
-  ended = false;
+  history.pushState({ room: attempt }, "");
 }
 /** The press's attempt is over: where the page still shows its marker, it goes back to the hallway's entry. */
 function retire() {
@@ -959,9 +955,8 @@ function retire() {
   }
   attempt = null;
 }
-function markerOf(state: unknown) {
-  return typeof state === "object" && state !== null && "room" in state ? state.room : null;
-}
+const markerOf = (state: unknown) =>
+  typeof state === "object" && state !== null && "room" in state ? state.room : null;
 /**
  * Exit or Back: a question or dialog of the frame's closes first, once an import's commit under way ended, which a leave
  * must not leave to be refused unseen (92797 on #6099); then the room goes at once, or a press not yet in a room is
@@ -987,6 +982,5 @@ window.addEventListener("popstate", (event) => {
   traversed();
   const marker = markerOf(event.state);
   if (attempt !== null && marker !== attempt) void leaveRoom();
-  else if (marker === null && ended) history.back();
-  ended = marker !== null && marker !== attempt;
+  else if (marker !== null && marker !== attempt) history.replaceState({ hallway: true }, "");
 });

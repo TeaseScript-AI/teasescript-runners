@@ -80,8 +80,8 @@ export type WorkCounter =
   | "checksSkipped"
   | "rejectPasses"
   | "stopPasses"
-  // #3979's rule: a request's units under the ownership policy before an unconfirmed table sent it to the base
-  // dispatch, counted apart in the base's analysis, which has its own allowance (decision 66961, clause 3)
+  // #3979's rule: a request's units under the ownership policy before a work refusal or an unconfirmed table sent it
+  // to the base dispatch, counted apart in the base's analysis, which has its own allowance (decision 66961, clause 3)
   | "ownershipAttempt"
   // admission's copies: alias keys, signatures and groups; the eligibility index; the quiet proofs of a
   // class; the member visits a proof that is not quiet makes; the structure levels
@@ -111,10 +111,8 @@ export type WorkCounter =
   // #7245: the per-call relation (`invocations/arrivals.ts`): each call bound, each statement and expression read for
   // reach, each writer lookup, each combination followed and kept
   | "arrivals"
-  // #7927: the moment table's walk (`moments/`): each node visited, each value and map made, each fact indexed for it
-  | "momentSteps"
-  // the units of the route's analyses before this one, counted apart in it (`LaterAnalysis`)
-  | "earlierAnalyses";
+  // #6463: the first route's units, counted apart when the route also analyses without outside parts
+  | "outsidePartsAttempt";
 
 /**
  * The units a kept text of `length` UTF-16 code units costs: about its size in 8-byte words, a header of
@@ -330,7 +328,7 @@ export class WorkLedger {
   public charge(counter: WorkCounter, units = 1): void {
     if (this.#sealed)
       throw new Error(
-        `Work charged (${counter}) after the route settled its answer (#3979, #7643).`,
+        `Work charged (${counter}) after the dispatch decision under an ownership table (#3979).`,
       );
     if (this.#stopped !== null || this.#apart) {
       this.#finishing += units;
@@ -366,7 +364,7 @@ export class WorkLedger {
    */
   public carry(units: number): void {
     if (this.#sealed)
-      throw new Error("Work carried after the route settled its answer (#3979, #7643).");
+      throw new Error("Work carried after the dispatch decision under an ownership table (#3979).");
     this.#carried += units;
     this.#debit?.(units, true);
   }
@@ -388,11 +386,11 @@ export class WorkLedger {
     return this.#total + this.#finishing + this.#carried;
   }
 
-  /** Whether the route sealed the ledger (`seal`): its answer settled, nothing may be charged. */
+  /** Whether the route sealed the ledger (`seal`): its decision made, nothing may be charged. */
   #sealed = false;
 
   /**
-   * Seals the ledger once the route has settled the answer it publishes (r4-483, clause 3; #7643): the published
+   * Seals the ledger once the route's decision under an ownership table is made (r4-483, clause 3): the published
    * result's known values then read stored data alone (`ReadKinds`), so any later charge is a defect, never a refusal.
    */
   public seal(): void {

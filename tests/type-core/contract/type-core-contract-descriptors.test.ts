@@ -107,38 +107,6 @@ test("a contract deeper than the native stack is assembled on the task stack", (
   assert.deepEqual(at, { kind: "integer" });
 });
 
-test("no store asks again what one before it asked, whatever part of the contract its literal needs", () => {
-  // (many sparse stores into one wide object asked every field each time, past the work allowance, #7071; a synthetic
-  // reader of an object with three fields, each an object of one number)
-  const names = new Set(["p0", "p1", "p2"]);
-  const asked: string[] = [];
-  const reader: ContractReader = {
-    level: (_place, path) => {
-      asked.push(path.join("."));
-      const tag = path.length < 2 ? "object" : "integer";
-      return { by: "decided", tags: [tag], inherited: false, unfinished: false };
-    },
-    properties: (_place, path) => (path.length === 0 ? names : new Set(["n"])),
-  };
-  // (a store's literal, as the one field it writes with a part)
-  const descriptors = new ContractDescriptors<string | null>(
-    reader,
-    (kept) => ({
-      elements: null,
-      field: () => null,
-      order: (found) => [...found],
-      written: kept === null ? null : { parted: new Set([kept]) },
-    }),
-    1,
-  );
-  for (const kept of ["p0", "p0", "p1", "p0"])
-    descriptors.result(0, [], kept, () => assert.fail("no level is too deep"));
-  assert.deepEqual(
-    asked.filter((path, index) => asked.indexOf(path) !== index),
-    [],
-  );
-});
-
 test("a written contract deeper than the native stack is one node, made on an explicit stack", () => {
   // (a list of lists `depth` deep with a whole number at the bottom, built and read without recursion)
   const depth = 12_000;

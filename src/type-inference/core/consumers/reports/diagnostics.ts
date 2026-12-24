@@ -4,7 +4,7 @@ import type { SourceSite } from "../../../graph.js";
 import type { Consumers } from "../../consumers.js";
 import { transferOf } from "../../result.js";
 import { REASON, type ItemTag } from "../../items.js";
-import { errorCodeOf } from "../../messages.js";
+import { codeOf } from "../../messages.js";
 import { siteKey } from "../../program.js";
 import type { CoreDiagnostic, DiagnosticKind, DiagnosticRule, Presence } from "../../result.js";
 import { expected } from "./expected.js";
@@ -67,7 +67,7 @@ export function error(
   const diagnostic: CoreDiagnostic = {
     class: "compile-error",
     kind,
-    code: errorCodeOf(rule),
+    code: codeOf(rule),
     site: whole && transferOf(site) !== undefined ? site : siteOf(site),
     rule,
     kinds: [...new Set(kinds)],

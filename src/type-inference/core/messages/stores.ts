@@ -2,7 +2,7 @@ import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { CONVERSIONS, conversionTo } from "../../../conversions.js";
 import { UNIT_OPERANDS } from "../../../duration.js";
-import { anyTypeDomain, assignedTypeFix, handleProperty } from "../../../handle-members.js";
+import { assignedTypeFix, handleProperty } from "../../../handle-members.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
 import type { ItemTag } from "../items.js";
@@ -62,60 +62,29 @@ function standsAt(rule: StoreRule, source: MessageSource, at: SourceSite): boole
   return below === null || below.length === 0;
 }
 
-/** The domain that a value of any other type is outside of too, where a store's place is a handle's property with one. */
-export function handleDomain(rule: StoreRule): ReturnType<typeof anyTypeDomain> {
-  return rule.handleStore === undefined
-    ? undefined
-    : anyTypeDomain(rule.handleStore.kind, rule.handleStore.name);
-}
-
 /**
- * A store's place as its sentence names it: what a handle's property takes (`handleDomain`); declared with a type; a
- * copy of a declared variable (`copyOf`, #2289); or holding the type a store's line decided, with its declaration's line
- * (`declaredOn`); an element or dict value as its collection (#1195). Lines are named from the file of `at`, the
- * diagnostic's site. `later`: the deciding store comes after the warned line, so that line gives the place its type.
+ * A store's place as its sentence names it: declared with a type; a copy of a declared variable, where the source
+ * proves it (`copyOf`, #2289); or holding the type a store decided, since that store's line, a copy's too where no
+ * declared variable is proved; a collection's element or dict value as the collection itself (#1195), which contains
+ * it. `later`: the deciding store comes after the warned line, so the place holds its type because of that line.
  */
-export function storeSubject(
-  rule: StoreRule,
-  source: MessageSource,
-  at: SourceSite,
-  later = false,
-): string {
-  const domain = handleDomain(rule);
-  if (domain !== undefined) return domain.rule;
-  const line = rule.decider === null ? null : source.lineFrom(rule.decider, at.file);
-  const since = line === null ? "" : later ? ` because of ${line}` : ` since ${line}`;
+export function storeSubject(rule: StoreRule, source: MessageSource, later = false): string {
+  const line = rule.decider === null ? null : source.line(rule.decider);
+  const since = line === null ? "" : later ? ` because of line ${line}` : ` since line ${line}`;
   // (a copy decides the place: a written type with the store that decided it)
   const copy =
-    (rule.written || rule.copied === true) && rule.decider !== null
-      ? copyOf(rule, source, at.file)
-      : null;
+    (rule.written || rule.copied === true) && rule.decider !== null ? copyOf(rule, source) : null;
   const why =
     copy === null
       ? since
       : ` because ${copy.form === "value" ? "it is a copy" : `its ${copy.form} are copies`} of ${copy.of}`;
   const collection = elementOf(rule);
   const type = collection === null ? null : typeText(rule.type);
-  const declared = declaredOn(rule, source, at);
   if (collection !== null && type !== null)
-    return `'${collection.name}'${declared} holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
+    return `'${collection.name}' holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
   if (rule.written && rule.decider === null && rule.handleStore === undefined)
     return `${capitalized(rule.into)} is declared as ${described(rule.type)}`;
-  return `${capitalized(rule.into)}${declared} holds ${described(rule.type)}${why}`;
-}
-
-/**
- * The line that declares a store's place, for a variable or parameter that started without a type (V30 §12): one whose
- * type another line decided. Empty for a property, whose declaration is not its own, and on the declaration's own line.
- */
-function declaredOn(rule: StoreRule, source: MessageSource, at: SourceSite): string {
-  const { root, decider } = rule;
-  if (decider === null || root === null || root.site === null) return "";
-  if (rule.steps.length > 0 && elementOf(rule)?.root !== true) return "";
-  const line = source.lineFrom(root.site, at.file);
-  return [decider, at].some((site) => source.lineFrom(site, at.file) === line)
-    ? ""
-    : `, declared on ${line},`;
+  return `${capitalized(rule.into)} holds ${described(rule.type)}${why}`;
 }
 
 /**
@@ -127,7 +96,6 @@ function declaredOn(rule: StoreRule, source: MessageSource, at: SourceSite): str
 function copyOf(
   rule: StoreRule,
   source: MessageSource,
-  from: number,
 ): { readonly form: "value" | "elements" | "values"; readonly of: string } | null {
   const { root, decider } = rule;
   if (
@@ -206,7 +174,7 @@ function copyOf(
     ? null
     : {
         form,
-        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on ${source.lineFrom(binding.site, from)}`,
+        of: `${first!.kind === "callExpression" ? "the result of " : ""}'${binding.name}', declared '${declared}' on line ${source.line(binding.site)}`,
       };
 }
 
@@ -259,9 +227,11 @@ export function typeAt(type: string, diagnosed: Diagnosed): string | null {
 }
 
 /**
- * How a fix declares a store's root (`subject` in its sentence, `named` in its words) with the type `type`: the whole
- * declaration as the source writes it where `codeAt` proves it there (#1268), a statement or a parameter whose text is
- * clear of the other diagnostics; else in words. `null` where the type is no form (`typeAt`) or the root no declaration.
+ * How a fix declares a store's root with the type `type` at the root (`declareAs` of the current checker): its whole
+ * declaration as the source writes it, with that type, where `codeAt` proves it in the declaration's place (#1268):
+ * a statement or a parameter, its text clear of the other diagnostics, its start value the author's
+ * own, read where it stands; else the declaration and the type in words. `subject`, the root as the sentence names
+ * it, `named` as its words name it; `null` where the type is no form (`typeAt`) or the root no declaration.
  */
 export function declaration(
   root: StoreRoot | null,
@@ -272,8 +242,7 @@ export function declaration(
   named = subject,
 ): string | null {
   const written = typeAt(type, diagnosed);
-  if (root === null || root.kind === "result" || root.kind === "speaker" || written === null)
-    return null;
+  if (root === null || root.kind === "result" || written === null) return null;
   const parameter = root.kind === "parameter";
   const code = declarationCode(root, written, source, diagnosed);
   return code === null
@@ -333,12 +302,11 @@ export function storeFix(
   diagnosed: Diagnosed,
   whole = false,
 ): string {
-  // (a handle's property: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings; none
-  // where the sentence names the values it takes, `handleDomain`)
+  // (a handle's property: the fix its own check gives, `assignedTypeMessage`, also of a value another call brings)
   if (rule.handleStore !== undefined)
-    return handleDomain(rule) === undefined
-      ? assignedTypeFix(handleProperty(rule.handleStore.kind, rule.handleStore.name)!.assign!.type)
-      : "";
+    return assignedTypeFix(
+      handleProperty(rule.handleStore.kind, rule.handleStore.name)!.assign!.type,
+    );
   if (
     rule.type.includes("integer") &&
     kinds.includes("number") &&

@@ -546,23 +546,11 @@ export interface Observation {
   readonly media: readonly MediaProgressReport[];
 }
 
-/** An observation in an op of its own, which alone reports a sleep: its reply says whether the engine recorded it. */
-export interface ClockObservation extends Observation {
-  /** How far the wall clock ran on while the page's running clock stood still, in whole milliseconds; absent for none. */
-  readonly sleptMs?: number;
-}
-
-const observes = (value: Record<string, unknown>): boolean =>
-  isTime(value.atMs) && everyItem(value.media, isMediaReport);
-
 const isObservation = (value: unknown): value is Observation =>
-  isRecord(value) && exactly(value, ["atMs", "media"]) && observes(value);
-
-const isClockObservation = (value: unknown): value is ClockObservation =>
   isRecord(value) &&
-  exactly(value, ["atMs", "media"], ["sleptMs"]) &&
-  observes(value) &&
-  absentOr(value, "sleptMs", (ms) => isTime(ms) && Number.isSafeInteger(ms));
+  exactly(value, ["atMs", "media"]) &&
+  isTime(value.atMs) &&
+  everyItem(value.media, isMediaReport);
 
 /**
  * Whether `args` has exactly `keys`, and at most the time observation the page made at the op's section turn
@@ -629,11 +617,11 @@ export function sessionOp<A, R, Sent extends A = A>(
  */
 /** A time observation at `atMs`, with the media progress played; a basis an op since replaced refuses it. */
 const observeTime = sessionOp(
-  (args): args is ClockObservation => isClockObservation(args),
+  (args): args is Observation => isObservation(args),
   (held, args) => {
-    const { atMs, media, sleptMs } = args;
+    const { atMs, media } = args;
     held.endCatchUp();
-    const result = observePlayerRuntimeTime(held.sessionForOperation(), atMs, media, sleptMs);
+    const result = observePlayerRuntimeTime(held.sessionForOperation(), atMs, media);
     return publishing(held, result.session, result.outcome);
   },
 );

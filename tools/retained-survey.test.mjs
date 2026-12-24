@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -112,39 +112,12 @@ test("--items lists the files a survey runs, each the count expects: a file the 
       "",
     ].join("\n"),
   };
-  // (the files of the checkout that holds the tool, also where it is started elsewhere, which it says, Q-736)
-  const own = mkdtempSync(join(tmpdir(), "retained-survey-own-"));
-  t.after(() => rmSync(own, { recursive: true, force: true }));
-  const tools = fileURLToPath(new URL(".", import.meta.url));
-  for (const file of [
-    "retained-survey.mjs",
-    "test-runner/test-shards.mjs",
-    "test-runner/costly-test-files.mjs",
-  ])
-    cpSync(join(tools, file), join(own, "tools", file));
-  for (const [file, text] of Object.entries({
-    ...listed,
-    "tests/type-core/a.test.ts": "",
-    "tests/type-core/b.test.ts": "",
-    "tests/type-core/messages/d.test.ts": "",
-    "other/tests/type-core/e.test.ts": "",
-  })) {
-    mkdirSync(dirname(join(own, file)), { recursive: true });
-    writeFileSync(join(own, file), text);
-  }
-  for (const [cwd, said] of [
-    [own, ""],
-    [join(own, "other"), `the files of ${own}, not of this folder\n`],
-  ]) {
-    const items = spawnSync(process.execPath, [join(own, "tools/retained-survey.mjs"), "--items"], {
-      cwd,
-      encoding: "utf8",
-    });
-    assert.deepEqual(
-      [items.status, items.stdout, items.stderr],
-      [0, "dist/tests/type-core/a.test.js\ndist/tests/type-core/messages/d.test.js\n", said],
-    );
-  }
+  const items = count(t, listed, ["--items"]);
+  assert.equal(
+    items.stdout,
+    "dist/tests/type-core/a.test.js\ndist/tests/type-core/messages/d.test.js\ndist/tests/type-core/stop/c.test.js\n",
+  );
+  assert.equal(items.status, 0);
   const run = count(t, { ...listed, "gathered/1/a.test-10.json": survey("a.test.js") });
   assert.equal(
     run.stdout,

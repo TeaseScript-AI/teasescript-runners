@@ -27,7 +27,7 @@ test(
     const moved = (importLine) => ({ "a.ts": `${helper("kept")}\n`, "b.ts": server(importLine) });
     const dropped = moveOf(before, moved('import { createNetServer } from "node:net";'));
     try {
-      const { status, out } = dropped.command("--renames", dropped.renames(splitFamily));
+      const { status, out } = dropped.run("--renames", dropped.renames(splitFamily));
       assert.equal(status, 1, out);
       assert.match(
         out,
@@ -415,7 +415,7 @@ test(
     const move = moveOf(before, after);
     t.after(() => move.done());
     const map = move.renames({ "src/old.ts": "src/new.ts" });
-    const unestablished = move.command("--renames", map);
+    const unestablished = move.run("--renames", map);
     assert.equal(unestablished.status, 1, unestablished.out);
     assert.match(
       unestablished.out,
@@ -771,7 +771,7 @@ test(
     const run = (after) => {
       const move = moveOf(before, { ...moved, ...after });
       try {
-        return move.command("--renames", move.renames({ "src/a.ts": ["src/a.ts", "src/b.ts"] }));
+        return move.run("--renames", move.renames({ "src/a.ts": ["src/a.ts", "src/b.ts"] }));
       } finally {
         move.done();
       }
@@ -882,7 +882,7 @@ test(
       assert.match(passed.out, /; bindings declared 1$/mu);
       // (the first two, of the other side and of another type-only flag, take no binding; the third takes it)
       const unmatched = [declared("removed"), declared("added", { typeOnly: false })];
-      const stale = move.command("--declare", move.declare([...unmatched, declared("added")]));
+      const stale = move.run("--declare", move.declare([...unmatched, declared("added")]));
       assert.equal(stale.status, 1, stale.out);
       for (const { side, binding: named } of unmatched)
         assert.ok(

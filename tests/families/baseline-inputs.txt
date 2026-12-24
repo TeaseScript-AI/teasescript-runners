@@ -53,7 +53,6 @@ src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
 src/lazy-defaults.ts
-src/lexer-open-text.ts
 src/lexer-string-text.ts
 src/lexer.ts
 src/list-function-rules.ts
@@ -81,9 +80,7 @@ src/parser/diagnostic-log.ts
 src/parser/finite-literals.ts
 src/parser/literals.ts
 src/parser/media.ts
-src/parser/name-and-value.ts
 src/parser/say.ts
-src/parser/signs-no-reading-accepts.ts
 src/parser/statement-end.ts
 src/parser/storage.ts
 src/parser/syntax-nodes.ts
@@ -129,7 +126,6 @@ src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
 src/plan/validation/startup-prefix.ts
 src/plan/validation/type-plans.ts
-src/plan/waits.ts
 src/prefill-rules.ts
 src/project-globals.ts
 src/project-paths.ts
@@ -269,7 +265,6 @@ src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
 src/type-inference/core/check-result/known-arguments.ts
 src/type-inference/core/check-result/known-durations.ts
-src/type-inference/core/check-result/known-regexes.ts
 src/type-inference/core/check-result/lengths.ts
 src/type-inference/core/check-result/literal-cell-checks.ts
 src/type-inference/core/check-result/literal-cell-forms.ts
@@ -410,10 +405,8 @@ src/type-inference/core/invocations/invocation.ts
 src/type-inference/core/invocations/summary.ts
 src/type-inference/core/items.ts
 src/type-inference/core/messages.ts
-src/type-inference/core/messages/asks.ts
 src/type-inference/core/messages/causes.ts
 src/type-inference/core/messages/code-forms.ts
-src/type-inference/core/messages/duration-numbers.ts
 src/type-inference/core/messages/errors.ts
 src/type-inference/core/messages/literal-cells.ts
 src/type-inference/core/messages/run-checked.ts
@@ -441,7 +434,6 @@ src/type-inference/core/narrowing/route-tests.ts
 src/type-inference/core/narrowing/routes.ts
 src/type-inference/core/narrowing/statement-tree.ts
 src/type-inference/core/narrowing/transport.ts
-src/type-inference/core/operation-rows/gives.ts
 src/type-inference/core/operator-table.ts
 src/type-inference/core/ownership.ts
 src/type-inference/core/positions.ts
@@ -475,11 +467,6 @@ src/type-inference/core/slice-syntax/positions.ts
 src/type-inference/core/slice-syntax/speaker-positions.ts
 src/type-inference/core/slice-syntax/union-reads.ts
 src/type-inference/core/solver.ts
-src/type-inference/core/speaker-fields/bind.ts
-src/type-inference/core/speaker-fields/receiver.ts
-src/type-inference/core/speaker-fields/settle.ts
-src/type-inference/core/speaker-fields/shape.ts
-src/type-inference/core/speaker-fields/speaker-set.ts
 src/type-inference/core/stop-diagnostics.ts
 src/type-inference/core/storage/key-index.ts
 src/type-inference/core/storage/plan-types.ts
@@ -493,7 +480,6 @@ src/type-inference/core/written.ts
 src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
-src/type-inference/message-speaker.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts

@@ -209,8 +209,7 @@ that may make a block due at its boundary (`blockStartAfter` gives `"boundary"`,
 boundary `Q = 2(i + 1)` is `if (rt.due(Q)) { SAVE(Q); return rt.YIELD; }` and `case Q:`, in a default's body or a
 `while`'s head too, which then dispatch. Where the statement binds or assigns the handle of the timer it starts, the
 boundary stands after that store instead, past the clears of the timer's operands, so the timer's block reads the new
-timer by its name, field or element (#7873). The store of a play with blocks has a boundary too (#8388); a play of
-video keeps its own before it, for the video it replaced. After an author call, a value return or a computed file `call` or `goto` there
+timer by its name, field or element (#7873). After an author call, a value return or a computed file `call` or `goto` there
 is no boundary, only the instruction's own code: where the driver runs the queue after the transition, the block starts
 above the destination it installs, before the next instruction there (the callee's entry, the caller's completed call,
 the file's root); a running block delays it, and a `goto` that leaves the file entry drops
@@ -226,9 +225,10 @@ then `p >= 0 || <slot> === undefined`. Such a place may share its address with a
 case is the same one. A boundary that ends a construct holding no other entered place (the store that
 ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
 `case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
-Such a boundary also counts for a join's kept copy (`changesBeforeJoin`). A `showPermanentButton` is
-`rt.showPermanentButton({ persist, block }, P, text, [c0, …])`, its records as a timer's, its handle into the
-destination's slot; a press is the session's, and the block it queues runs as a timer's.
+In a plan with a timer's, media or button block, a join's kept copy also counts a wait
+and such a boundary (`changesBeforeJoin`). A `showPermanentButton` is `rt.showPermanentButton({ persist, block }, P, text,
+[c0, …])`, its records as a timer's, its handle into the destination's slot; a press is the session's, and the block
+it queues runs as a timer's.
 
 A `save` or `delete` is its value (`null` for `delete`), copied by `rt.copy` when its key may change a value in place,
 unless nothing else holds it; then its key, walked in the expression
@@ -341,10 +341,9 @@ a root by a binding or an assignment by name while a reference prepared from it 
 reference, is still to be read is refused at the write (`instruction:<kind>:held-root`, `src/plan/held-roots.ts`). A
 call is left out of that analysis: a reference to a record's field or a global walks the binding by name where it is
 used, goes on from a speaker it reached, or reads its copy, and a call cannot rebind a variable in a slot of the frame
-that holds the reference. Where an author call, a wait, an instruction that may start a block or a change in place
-stands between a join's current value and the join (`changesBeforeJoin`), the value is read where the path ends, and the
-handle is swapped for `rt.prepareValue`'s on a copy of it, which the join reads. A wait counts in a plan without a block
-too: time moves a timer's `remaining` and a medium's `position`. An author call, a stop or a change of another variable's
+that holds the reference. Where an author call or a change in place stands between a join's current value and the
+join (`changesBeforeJoin`), the value is read where the path ends, and the handle is swapped for
+`rt.prepareValue`'s on a copy of it, which the join reads. An author call, a stop or a change of another variable's
 list (`mayChangeHeld`) is not counted for a join into a name alone whose variable no call and no block changes
 (`callFixedReferences`, `src/plan/held-roots.ts`): a local,
 a parameter or a loop variable no block shares, or a top-level variable that no block, no function a block

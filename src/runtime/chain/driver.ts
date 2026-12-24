@@ -51,12 +51,7 @@ import {
   type SlotValue,
 } from "./chain.js";
 import { tablePlace } from "./places.js";
-import {
-  blockStartsAt,
-  releaseParkedMedia,
-  returnFromChainBlock,
-  startChainBlock,
-} from "./blocks.js";
+import { releaseParkedMedia, returnFromChainBlock, startChainBlock } from "./blocks.js";
 import { type Creators, pruneCreators } from "./creators.js";
 import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { coreClick, shownPermanentButton } from "../background/permanent-buttons.js";
@@ -121,7 +116,7 @@ export function generatedExecution(
       if (due.kind === "interaction")
         timeOutWaiting(due, current, events, { awaits, parked: null, speakers, trace: trace() });
       else if (due.kind === "timer") settleTimer(due, current, events);
-      else settleDueMedia(build.plan, current, due, events, media);
+      else settleDueMedia(build.plan, current, due, events, media, execution.blockRunning);
     },
     queueClick: (current, buttonId, dueAtMs) =>
       current.pendingTimerHandlers.push(
@@ -138,7 +133,6 @@ export function generatedExecution(
  */
 export interface DrivenSession {
   readonly state: SessionState<GeneratedState>;
-  readonly flow: FlowBreaks;
   readonly execution: CatchUpExecution<GeneratedState>;
   readonly chain: ChainFrame[];
   readonly calls: ChainCalls;
@@ -154,7 +148,6 @@ export interface DrivenSession {
     | "rows"
     | "awaits"
     | "reentries"
-    | "unstoredHandles"
   >;
   readonly files: readonly Region[];
   readonly functions: Readonly<Record<number, Region>>;
@@ -163,51 +156,6 @@ export interface DrivenSession {
   readonly stops: SessionStops | null;
   /** The author units of a debug build while the operation's control may pause (#3027, step 6); else `null`. */
   readonly units: DriverUnits | null;
-}
-
-/**
- * How often the session's flow broke: at a `goto`, at an `end` that abandoned a block, at the return of a block that
- * asked, and at a question of another statement than the last one's, each call of a function being one of its own. Two
- * breaks count twice, also with no event between them. No save holds it: a restored session counts from 0 again, and a
- * block already running at the restore counts as having asked.
- */
-export interface FlowBreaks {
-  count: number;
-  /** Whether the running block asked a question; of a restored one it is not known, so it did. */
-  asked: boolean;
-  /** The last question, or `null` before the first and where a restore does not know it. */
-  question: LastQuestion | null;
-}
-
-/** A question and the place each frame of the chain had at it, which tell its statement. */
-interface LastQuestion {
-  readonly actionId: number;
-  readonly places: readonly ChainFrame["place"][];
-}
-
-/** The question that a session with `foregroundAction` waits at on `chain`, or `null`. */
-export function waitingQuestion(
-  { foregroundAction }: Pick<GeneratedState, "foregroundAction">,
-  chain: readonly ChainFrame[],
-): LastQuestion | null {
-  return foregroundAction?.kind === "interaction"
-    ? { actionId: foregroundAction.actionId, places: chain.map(({ place }) => place) }
-    : null;
-}
-
-/** Counts the question the session waits at, if any, unless it is the last one still or its statement asks again. */
-function countQuestion({ flow, state, chain }: DrivenSession): void {
-  const next = waitingQuestion(state.snapshot, chain);
-  const last = flow.question;
-  if (next === null || next.actionId === last?.actionId) return;
-  if (
-    last !== null &&
-    (last.places.length !== next.places.length ||
-      last.places.some((place, index) => place !== next.places[index]))
-  )
-    flow.count += 1;
-  flow.question = next;
-  if (runningBlock(chain) !== undefined) flow.asked = true;
 }
 
 /** What the driver does for a session's author units around each region entry. */
@@ -252,7 +200,7 @@ export function drive(session: DrivenSession): void {
     if (session.stops?.endsTurn(chain.at(-1)!) === true) return;
     // Every turn is an instruction boundary where a queued block may start: after catch-up, at a
     // callee's entry, at a completed call, after a goto, a block's return or `rt.due`'s or a release's yield.
-    if (blockStartsAt(session.build, snapshot, session.execution.blockRunning, chain.at(-1)!)) {
+    if (blockMayStart(snapshot, session.execution.blockRunning)) {
       // The frame below keeps its handles, as a caller does.
       below += heldCount(session, chain.at(-1)!);
       startChainBlock(snapshot, chain, session.build, session.creators, session.state.trace);
@@ -401,7 +349,6 @@ export function drive(session: DrivenSession): void {
         !blockMayStart(state.snapshot, session.execution.blockRunning)
       )
         throw new Error(`A region yielded at place ${frame.place} with nothing to wait on.`);
-      countQuestion(session);
     } else if (result === CALL) {
       if (fileCall !== null) pushFile(session, frame, fileCall.callFile);
       else push(session, frame, call);
@@ -420,9 +367,6 @@ export function drive(session: DrivenSession): void {
       let removed = 0;
       for (let index = root; index < chain.length - 1; index += 1)
         removed += heldCount(session, chain[index]!);
-      const abandons = chain.some(({ kind }, index) => kind === "block" && index > root);
-      if (abandons) session.flow.asked = false;
-      if (abandons || !("end" in transfer)) session.flow.count += 1;
       if ("goto" in transfer) replaceInnermostRoot(session, transfer.goto);
       else if ("label" in transfer) resetToLabel(session, frame.activation, transfer.label);
       else endActivation(session);
@@ -451,13 +395,10 @@ export function drive(session: DrivenSession): void {
     } else if (blockReturning) {
       // As at a function's return, the block's handles go with it.
       references.splice(below);
-      if (session.flow.asked) session.flow.count += 1;
-      session.flow.asked = false;
       if (!returnFromChainBlock(state, chain, session.build, session.creators)) {
         references.length = 0;
         continue;
       }
-      countQuestion(session);
       below -= heldCount(session, chain.at(-1)!);
     } else
       throw new Error(

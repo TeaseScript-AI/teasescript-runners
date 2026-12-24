@@ -1,6 +1,5 @@
 import type { TypeAnnotation } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
-import { SPEAKER_TEXT_PROPERTIES } from "../../../speaker-terms.js";
 import { VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, PlaceKind, TypeTerm } from "../../graph.js";
 import type { ItemTag } from "../items.js";
@@ -192,14 +191,6 @@ export function writtenOf(kind: PlaceKind): TypeTerm | null {
     : null;
 }
 
-/** Whether a place holds a speaker's name or title, whose setter takes only what `${...}` shows (V30 §16). */
-export function isSpeakerText(kind: PlaceKind): boolean {
-  return (
-    (kind.kind === "speakerProperty" || kind.kind === "speakerProperties") &&
-    SPEAKER_TEXT_PROPERTIES.has(kind.name)
-  );
-}
-
 /**
  * Whether a default is the literal `null` in the analysis's view: written as such, in parentheses or as an identity
  * call's argument (r4-452).
@@ -223,6 +214,12 @@ export function parsesDefault(program: AnalysisInput, fallback: PlaceId): boolea
       return c.contract.family === "conversion" && c.contract.name === "fromJson";
   }
   return false;
+}
+
+/** The kind of a unit literal: `2 s`, `1 calendar day`, `20 deg`. */
+export function unitKind(family: "unit" | "angle", name: string): ItemTag {
+  if (family === "angle") return "angle";
+  return name.startsWith("calendar ") ? "calendarDuration" : "duration";
 }
 
 /** A conversion's result as a value kind. */

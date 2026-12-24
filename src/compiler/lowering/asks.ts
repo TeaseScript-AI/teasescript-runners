@@ -477,14 +477,12 @@ export function* lowerAskImageTask(
   compiler: InstructionCompiler,
   expression: Extract<Expression, { kind: "callExpression" }>,
 ): CompileTask<LoweredExpression> {
-  const speaker = expression.speaker?.name ?? null;
-  const speakerSpan = expression.asSpan ?? expression.span;
-  const speakerTemporary = prepareInteractionSpeaker(compiler, speaker, speakerSpan);
+  const speakerTemporary = prepareInteractionSpeaker(compiler, null, expression.span);
   const asksQuestion = expression.arguments.some(
     (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
   );
   const sayTemporaries = asksQuestion
-    ? prepareQuestionSpeaker(compiler, speaker, speakerSpan)
+    ? prepareQuestionSpeaker(compiler, null, expression.span)
     : null;
   const presentation =
     sayTemporaries === null
@@ -537,7 +535,7 @@ export function* lowerAskImageTask(
     compiler.instructions.push({
       kind: "say",
       presentation: presentation?.plan ?? null,
-      speaker,
+      speaker: null,
       value: question,
       ...sayTemporaries,
       textTemporary,

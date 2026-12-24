@@ -11,7 +11,6 @@ import type { RuntimeSnapshot } from "../snapshot/state.js";
 import {
   temporalCaptureAt,
   temporalCaptureShownAt,
-  wallClockAt,
   type RuntimeTemporalCapture,
 } from "../host-data/temporal-captures.js";
 import { isPlainRecord } from "../values/plain-data.js";
@@ -39,9 +38,8 @@ export interface ContinueCaptureState extends Pick<
 }
 
 /**
- * Records a Continue capture, or the time the device slept (`recordSleepIn`), in `current`, a session state whose
- * frames, if any, stay with its caller: `suspended` is the foreground action a running block interrupted, or `null`.
- * Only `temporalCaptures` changes.
+ * Records a Continue capture in `current`, a session state whose frames, if any, stay with its caller: `suspended` is
+ * the foreground action a running block interrupted, or `null`. Only `temporalCaptures` changes.
  */
 export function recordContinueCaptureIn(
   current: ContinueCaptureState,
@@ -52,10 +50,8 @@ export function recordContinueCaptureIn(
   // A paused draw resumes in the date and time context it paused in.
   const paused = randomDrawPending(current);
   if (paused !== null) return paused;
-  const input = captureExternalData(capture);
-  if (input.ok && isPlainRecord(input.value) && Object.hasOwn(input.value, "sleptMs"))
-    return recordSleepIn(current, suspended, input.value);
   if (current.status === "failed") return invalid("A failed session accepts no Continue capture.");
+  const input = captureExternalData(capture);
   if (
     !input.ok ||
     !isPlainRecord(input.value) ||
@@ -75,55 +71,12 @@ export function recordContinueCaptureIn(
     // EVIDENCE: validation: temporalContextProblem accepted the captured context above.
     context = frozenTemporalContext(temporalContext as TemporalContext);
   }
-  return addCapture(current, suspended, wallClockMs, context);
-}
-
-/**
- * Records `{ sleptMs }`, how far the wall clock ran on while scene time stood still: the moment moves on by it from the
- * observed time. Where in the gap before the next observation the sleep lay is not known; counted from its start, work
- * due in it reads a moment too late rather than one before the sleep, whose time lock would open too early (#8560).
- */
-function recordSleepIn(
-  current: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
-  input: Readonly<Record<string, unknown>>,
-): ContinueCaptureOutcome {
-  const { sleptMs } = input;
-  const invalid = (message: string) => ({ kind: "invalidCapture", message }) as const;
-  // Checked before the addition, which rounds a small fraction away.
-  if (
-    Object.keys(input).length !== 1 ||
-    typeof sleptMs !== "number" ||
-    !Number.isSafeInteger(sleptMs) ||
-    sleptMs < 0
-  )
-    return invalid("A capture after sleep must be { sleptMs }, whole milliseconds from 0.");
-  const boundaryMs = current.observedSessionTimeMs;
-  const inForce = temporalCaptureAt(current.temporalCaptures, boundaryMs);
-  const stoodAtMs = wallClockAt(inForce, boundaryMs);
-  // Without a clock there is no moment to move, and a failed session reads none any more.
-  if (stoodAtMs === undefined || current.status === "failed")
-    return { kind: "recorded", boundaryMs };
-  const epochMs = stoodAtMs + sleptMs;
-  if (!isValidEpochMilliseconds(epochMs))
-    return invalid("sleptMs must give a moment in the years 0000 to 9999.");
-  return addCapture(current, suspended, epochMs, inForce.context);
-}
-
-/** Adds the capture in force from the observed time on, and drops those the session can no longer use. */
-function addCapture(
-  current: ContinueCaptureState,
-  suspended: ForegroundActionOf<object> | null,
-  epochMs: number,
-  context: TemporalContext,
-): ContinueCaptureOutcome {
-  const boundaryMs = current.observedSessionTimeMs;
   const sinceEventSequence = current.nextEventSequence;
   // A capture replaces the previous one only when nothing happened in between: same boundary, no new event.
   const captures = current.temporalCaptures.filter(
     (entry) => entry.boundaryMs < boundaryMs || entry.sinceEventSequence < sinceEventSequence,
   );
-  captures.push({ boundaryMs, sinceEventSequence, epochMs, context });
+  captures.push({ boundaryMs, sinceEventSequence, epochMs: wallClockMs, context });
   // The list may be long while catch-up is held, so it is replaced element by element rather than spread into a call.
   const needed = neededCaptures(current, suspended, captures);
   current.temporalCaptures.length = 0;

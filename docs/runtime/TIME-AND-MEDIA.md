@@ -11,9 +11,9 @@ next deadline or timeline event of running media, before input continues the scr
 Debug's first rewind Back takes the session as it is now, when the page's visibility changes, and on `pagehide`; while
 media only play on, or a repeat with no event begins its next pass, it observes nothing. Callbacks
 are only observation opportunities, so a throttled background callback catches up rather than losing elapsed time,
-and visibility changes never pause time. The Playroom catches up a late observation without media progress or a sleep
-on a copy of the session, in ordinary observations at each next timed event and then at the observed time, and gives the
-browser a turn after each task of them. The session shows nothing of it until it adopts the copy in one publication, with the
+and visibility changes never pause time. The Playroom catches up a late observation without media progress on a copy
+of the session, in ordinary observations at each next timed event and then at the observed time, and gives the browser
+a turn after each task of them. The session shows nothing of it until it adopts the copy in one publication, with the
 result of one observation; any operation on the session meanwhile, such as input, drops the copy, and the session
 observes in one go. An observation close to its next event, and every observation while the Playroom requests value
 tracing or random-draw control ([what Debug offers today](../DEBUGGER.md#playroom-debug)), is one observation.
@@ -23,17 +23,8 @@ catch-up continues from the saved `currentSessionTimeMs`. After a page reload, t
 [Session start and user activation](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)
 precedes that resumption, so
 waiting for Continue does not consume scene or playback time. The gap while no Playroom ran, including a device handoff,
-therefore does not consume timer time; a timer continues with its saved remaining time.
-
-While a device sleeps, scene time stands still where the browser's running clock does (a phone, a Mac or Linux laptop;
-on Windows it runs on), and waits and timers with it. A locked phone is awake part of the time, and scene time runs
-then. The Playroom's next observation moves the session's
-[moment](HOST-INTEGRATION.md#date-and-time-context) on by the time slept before anything else runs. Browsers freeze a
-hidden page, Chrome on Android after about a minute, so work that comes due while the phone is still awake is often
-observed only on the return, after a sleep. Which came first is then not known: its block reads a moment too late by
-that sleep, but none past the device's clock unless that was set back, so a time lock it makes does not open early.
-
-Absolute wall-clock deadlines belong to future scheduled events, not to timers.
+therefore does not consume timer time; a timer continues with its saved remaining time. Extreme platform suspension without any lifecycle opportunity is not covered. Absolute
+wall-clock deadlines belong to future scheduled events, not to timers.
 Presentation refresh cadence does not impose a minimum timer duration.
 
 Scene time, deadlines, a timer's running state, media samples and positions, and a reported media length keep what was

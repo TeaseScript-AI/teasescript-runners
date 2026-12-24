@@ -207,10 +207,6 @@ not leave a scrollbar, gap, or lifecycle hint. Overflow content fades/softens at
 hard-clipped; with one fixed timer the upper action fade carries scrolling controls visually behind/beneath the timer
 region.
 
-Each pane is one Tab stop, named "Timers" or "Background controls and status", while its content scrolls, as measured
-when Tab is pressed in the page (#8635); a player who comes into the page from outside it can meet an earlier answer
-once (#8682).
-
 ### Background controls and status
 
 Permanent buttons ([V30 §28](../../specifications/accepted-syntaxes-v30.md#28-permanent-buttons)) are the implemented
