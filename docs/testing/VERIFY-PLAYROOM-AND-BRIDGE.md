@@ -145,6 +145,11 @@ of the origin from `driver.openTab`; what it returns is printed. Run it alone on
 the queue, in a `--checkout` (the queue builds the Playroom there), its files given with `--in`:
 `PLAYER_SMOKE_EXTRA="$SX_IN/probe.mjs" PLAYER_SMOKE_ONLY=<scenario> node tools/player-browser-smoke.mjs`.
 
+What Firefox and WebKit do beside Chromium, `node tools/player-smoke/three-engines.mjs` plays: scenarios of your own, on
+one commit or several, with or without a patch, in a hosted room, at a phone's size, with real keys or on a bad line,
+each answer printed beside the others. Its header gives the module's form. It only prints what each engine did: what
+must keep holding belongs in the smoke or a test.
+
 A UI review's recordings come from such a module as well: `clips.recordClip` writes a play as a clip into the job's
 results, and `clips.pairClips`, or `tools/player-smoke/clips/pair.mjs` from two jobs' clips, sets two clips of one play
 side by side, both starting at its first input. `driver.swipe` and `driver.pressShown` move and press the page where it
