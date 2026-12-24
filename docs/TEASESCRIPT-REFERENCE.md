@@ -390,7 +390,8 @@ function record(count: integer) { global attempts = count, default: 0 }
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared.
+  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
+  longer has that file; only a `goto` or `call` to it fails then.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
@@ -698,7 +699,7 @@ let settings = askForm "Settings?", fields: { enabled: false, level: ["Low", "Hi
 
 ### `askImage`
 
-**Syntax:** `askImage [as speaker] ("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
+**Syntax:** `askImage("question", hint: t, allowCamera: b, allowFile: b, types: list, mime: list, allowSkip: b)`
 
 - **Gives:** a stored image reference; a `string?` when skipping may be allowed.
 - **Fails:** no parentheses; both sources off.
@@ -711,12 +712,12 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 ### `showButton`
 
 **Syntax:** `showButton "Text"` · `showButton as speaker "Text", background: c, timeout: D` ·
-`showButton("Text", D)` · `showButton(text: "Text", timeout: D)` · `let waited = showButton …`
+`let waited = showButton …`
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message.
 - **Fails:** a timeout without a unit or not above 0.
-- **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
+- **Status:** Partly built: `showButton(…)` with parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
 ```tease
@@ -1544,15 +1545,17 @@ mistakes from other languages; most errors name the replacement.
 | `;` | nothing: one statement per line |
 | `# note` | `// note` |
 | `` `text ${x}` `` | `"text ${x}"` |
+| `f"text {x}"` | `"text ${x}"` |
 | `"Score: " + 5` | `"Score: ${5}"` |
 | `if count { }` | `if count > 0 { }` |
 | `&&`, `\|\|`, `!`, `??` | `and`, `or`, `not`, `otherwise` |
 | `===`, `!==`; `i++`, `i--` | `==`, `!=`; `i += 1`, `i -= 1` |
 | `a ~= b` | `a != b` |
-| `var` | `let` |
+| `def`, `fn`, `func`, `fun`; `var`, `local` | `function`; `let` |
 | `elif`; `for (let i = 0; i < 3; i++)` | `else if`; `for i in 0..3` |
 | `for i in range(3)` | `for i in 0..3` |
-| `print(x)` | `say x` |
+| `if a:` and an indented block | `if a {`, the block, and `}` |
+| `print(x)`, `console.log(x)`, `console.error(x)`, `console.warn(x)` | `say x` |
 | `None`, `nil`, `undefined`; `True`, `False` | `null`; `true`, `false` |
 | `1 < x < 5` | `1 < x and x < 5` |
 | `set x = 1`, `procedure`, `record` | `x = 1`, `function`, an object literal |
