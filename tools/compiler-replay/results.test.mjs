@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
@@ -32,7 +32,10 @@ test("collect: an attempt stands only when its record shows its runner's own end
   try {
     const rerun = jobId("c", 5);
     rmSync(join(root, "p-areas", jobId("a", 5)), { recursive: true });
-    areaAttempt(root, jobId("a", 5), 5, { record: killed, differences: [{ mode: "src-on" }] });
+    areaAttempt(root, jobId("a", 5), 5, {
+      record: killed,
+      differences: [{ mode: "src-on", base: "a", head: "b", part: 1, parts: [2, 2] }],
+    });
     assert.deepEqual(verdict(report("p", root)).reasons, [
       "rings: incomplete: slots missing 5/16; 2 places missing",
     ]);
@@ -54,48 +57,6 @@ test("collect: an attempt stands only when its record shows its runner's own end
         ],
       },
     ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("collect: a failed shard's rerun stands in its place, and the failed job's differences and work records are never read", () => {
-  // (the failed attempt killed after it wrote a difference and a work record stalls.mjs refuses; its job's only folder
-  // its first attempt's, #5429)
-  const root = results("p", (i) =>
-    i === 3
-      ? {
-          area: {
-            record: killed,
-            differences: [
-              { generator: "g", mode: "src-on", base: "a", head: "b", part: 1, parts: [2, 2] },
-            ],
-            work: [{ work: { area: "rings", roots: [] } }],
-          },
-        }
-      : {},
-  );
-  try {
-    renameSync(
-      join(root, "p-areas", jobId("a", 3)),
-      join(root, "p-areas", `${jobId("a", 3)}.attempt1`),
-    );
-    assert.equal(verdict(report("p", root)).status, 3);
-    areaAttempt(root, jobId("c", 3), 3, {
-      record: { command: ["bash", "-c", `: replaces ${jobId("a", 3)}; run`] },
-    });
-    const r = report("p", root);
-    assert.deepEqual(verdict(r), { status: 0, reasons: [] });
-    assert.equal(r.areas.rings.shards, 16);
-    assert.deepEqual(r.differences, []);
-    assert.equal(r.stalls.unread, null);
-    assert.deepEqual(
-      r.attempts[0].attempts.map((a) => [a.id, a.stands]),
-      [
-        [jobId("a", 3), false],
-        [jobId("c", 3), true],
-      ],
-    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -170,8 +131,16 @@ test("collect reads a replacement only from a `bash -c` script's opening, and a 
     // (killed while writing its summary, with a clean rerun: the rerun stands)
     rmSync(join(root, "p-areas", second), { recursive: true });
     rmSync(join(root, "p-areas", first), { recursive: true });
-    areaAttempt(root, first, 6, { record: killed, ran: false });
-    writeFileSync(join(root, "p-areas", first, "out", "rings.log"), '{"generator":"g","sources":');
+    // (its folder its first attempt's, #5429, its work record one stalls.mjs refuses: never read)
+    const folder = `${first}.attempt1`;
+    const work = [{ work: { area: "rings", roots: [] } }];
+    areaAttempt(root, folder, 6, {
+      record: killed,
+      ran: false,
+      work,
+      differences: [{ mode: "src-on", base: "a", head: "b", part: 1, parts: [2, 2] }],
+    });
+    writeFileSync(join(root, "p-areas", folder, "out", "rings.log"), '{"generator":"g","sources":');
     areaAttempt(root, second, 6, {
       record: { command: ["bash", "-c", `: replaces ${first}; run`] },
     });

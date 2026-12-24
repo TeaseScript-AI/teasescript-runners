@@ -14,6 +14,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MovedLinesUnreadable } from "./moved-lines.mjs";
+import { checkMove, reportOf } from "./pure-move-check.mjs";
+import { CannotRun } from "./pure-move-declarations.mjs";
+
 const tool = fileURLToPath(new URL("./pure-move-check.mjs", import.meta.url));
 
 /** A function long enough that Git marks it moved: each body line well over its 20-character block threshold. */
@@ -28,7 +32,8 @@ export const helper = (name, change = "") =>
 
 /**
  * A repository at `before`, then committed at `after` (a file's text, `null` to remove it, `{ executable: text }`,
- * `{ symlink: target }`, or `{ gitlink: commit }`, a submodule entry with no checkout); `run(args)` runs the check there.
+ * `{ symlink: target }`, or `{ gitlink: commit }`, a submodule entry with no checkout); `run(args)` runs the check there
+ * in this process, `command(args)` as a command of its own.
  */
 export function moveOf(before, after) {
   const root = mkdtempSync(join(tmpdir(), "pure-move-check-"));
@@ -67,12 +72,27 @@ export function moveOf(before, after) {
   git("add", "-A");
   gitlinks(after);
   git("commit", "-qm", "after");
-  const run = (...args) => {
+  const command = (...args) => {
     const result = spawnSync(process.execPath, [tool, base, ...args], {
       cwd: root,
       encoding: "utf8",
     });
     return { status: result.status, out: result.stdout + result.stderr };
+  };
+  // `command`'s result without its process, which would load TypeScript again for each run
+  const run = (...args) => {
+    const options = { cwd: root, paths: [] };
+    for (let at = 0; at < args.length; at += 1)
+      if (args[at] === "--declare" || args[at] === "--renames")
+        options[args[at].slice(2)] = args[(at += 1)];
+      else options.paths.push(args[at]);
+    try {
+      const { lines, status } = reportOf(base, checkMove(base, options));
+      return { status, out: `${lines.join("\n")}\n` };
+    } catch (error) {
+      if (!(error instanceof CannotRun || error instanceof MovedLinesUnreadable)) throw error;
+      return { status: 2, out: `${error.message}\n` };
+    }
   };
   // (inside the fixture, so `done` removes it; untracked, so the check, which reads committed trees, never sees it)
   const declare = (entries) => {
@@ -88,6 +108,7 @@ export function moveOf(before, after) {
   return {
     root,
     run,
+    command,
     declare,
     renames,
     done: () => rmSync(root, { recursive: true, force: true }),

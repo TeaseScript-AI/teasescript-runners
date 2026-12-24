@@ -40,33 +40,52 @@ const CONSUMER_MEMBERS = "  public check(): void {\n";
 const PART = "src/type-inference/core/admission/probe.ts";
 const PART_HEAD = 'import type { Admission } from "../admission.js";\n';
 
+/** The admission and consumers files and all they import, in one project for the whole file, parsed once. */
+let held;
+/** The scratch files the last call left in it, each with the text it had, or `null` where it was added. */
+const scratch = new Map();
+function repository() {
+  if (held === undefined) {
+    held = new Project({
+      tsConfigFilePath: resolve(repositoryRoot, "tsconfig.json"),
+      skipAddingFilesFromTsConfig: true,
+    });
+    for (const file of [...admissionFiles(repositoryRoot), ...consumersFiles(repositoryRoot)])
+      held.addSourceFileAtPath(resolve(repositoryRoot, file));
+    held.resolveSourceFileDependencies();
+  }
+  // (the scratch files of the call before go back first)
+  for (const [file, text] of scratch) {
+    const source = held.getSourceFileOrThrow(resolve(repositoryRoot, file));
+    if (text === null) held.removeSourceFile(source);
+    else source.replaceWithText(text);
+  }
+  scratch.clear();
+  return held;
+}
+
 /**
  * The check's messages for the repository's admission and consumers files, each changed in memory by its `edit` (a
  * scratch copy), the files `added` in memory, and the listed `reads`. The files as they are pass the check in `pnpm run lint`
  * (`run.mjs`); these are its negative checks. Each report with the source line it stands on, trimmed (`at`).
  */
 function reportsWith(edits, added = {}, reads = READS) {
-  const project = new Project({
-    tsConfigFilePath: resolve(repositoryRoot, "tsconfig.json"),
-    skipAddingFilesFromTsConfig: true,
-  });
+  const project = repository();
   const admission = [...admissionFiles(repositoryRoot)];
   const consumers = [...consumersFiles(repositoryRoot)];
-  for (const file of [...admission, ...consumers]) {
-    const source = project.addSourceFileAtPath(resolve(repositoryRoot, file));
-    const edit = edits[file];
-    if (edit !== undefined) {
-      const text = source.getFullText();
-      const changed = edit(text);
-      assert.notEqual(changed, text, `the scratch copy of ${file} changes`);
-      source.replaceWithText(changed);
-    }
+  for (const [file, edit] of Object.entries(edits)) {
+    const source = project.getSourceFileOrThrow(resolve(repositoryRoot, file));
+    const text = source.getFullText();
+    const changed = edit(text);
+    assert.notEqual(changed, text, `the scratch copy of ${file} changes`);
+    source.replaceWithText(changed);
+    scratch.set(file, text);
   }
   for (const [file, text] of Object.entries(added)) {
     project.createSourceFile(resolve(repositoryRoot, file), text, { overwrite: true });
     (file.includes("/admission/") ? admission : consumers).push(file);
+    scratch.set(file, null);
   }
-  project.resolveSourceFileDependencies();
   return obligationInventoryDiagnostics(project.getProgram().compilerObject, repositoryRoot, {
     admission,
     consumers,
@@ -112,17 +131,11 @@ const expectStart = (messages, start, present = true) =>
 
 test("A4's folder is among admission's declared files: its derivations count; outside that set a module taking Admission is refused by name", () => {
   const inherited = "src/type-inference/core/inherited/";
+  const program = repository().getProgram().compilerObject;
+  const admission = admissionFiles(repositoryRoot);
+  const consumers = consumersFiles(repositoryRoot);
   const findings = (declared) => {
-    const project = new Project({
-      tsConfigFilePath: resolve(repositoryRoot, "tsconfig.json"),
-      skipAddingFilesFromTsConfig: true,
-    });
-    const admission = admissionFiles(repositoryRoot);
-    const consumers = consumersFiles(repositoryRoot);
-    for (const file of [...admission, ...consumers])
-      project.addSourceFileAtPath(resolve(repositoryRoot, file));
-    project.resolveSourceFileDependencies();
-    return obligationInventoryDiagnostics(project.getProgram().compilerObject, repositoryRoot, {
+    return obligationInventoryDiagnostics(program, repositoryRoot, {
       admission: declared ? admission : admission.filter((file) => !file.startsWith(inherited)),
       consumers,
       scope: admission.filter((file) => file.startsWith(inherited)),

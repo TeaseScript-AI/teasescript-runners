@@ -4,12 +4,10 @@ import { CONVERSIONS, conversionTo } from "../../../conversions.js";
 import { UNIT_OPERANDS } from "../../../duration.js";
 import { assignedTypeFix, handleProperty } from "../../../handle-members.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
-import { parse } from "../../../parser.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
 import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, StoreRoot, StoreStep } from "../result.js";
 import { bindingsOf } from "../consumers/stores/bindings.js";
-import { testedTypeOutside } from "../slice-syntax.js";
 import type { Landing, LandingStep, MessageSource } from "./site.js";
 import {
   capitalized,
@@ -341,10 +339,7 @@ export function storeFix(
   const values = known(kinds);
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
-  if (conversion !== "")
-    return whole
-      ? conversion
-      : conversion + unionBesideText(rule, place, values, source, diagnosed);
+  if (conversion !== "") return conversion;
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -474,38 +469,6 @@ function conversionFix(
       : ` To show '${text}' as text, write '${code}'.`;
   }
   return "";
-}
-
-/**
- * The written union beside the text form (V30 §12), for a number or a truth value stored in a variable or a parameter
- * that holds text; "" where the union is refused, at its declaration, as at every `global` (rulings 153290 and 155117),
- * or by the code that reads it (`MessageSource.takesUnion`).
- */
-function unionBesideText(
-  rule: StoreRule,
-  place: readonly Known[],
-  values: readonly Known[],
-  source: MessageSource,
-  diagnosed: Diagnosed,
-): string {
-  const { root, steps, type } = rule;
-  if (place[0] !== "string" || steps.length > 0) return "";
-  if (root?.kind !== "let" && root?.kind !== "parameter") return "";
-  if (root.site === null || !source.takesUnion(root.name, root.site.file)) return "";
-  const both = typeText([...type, ...values]);
-  if (both === null || (root.kind === "parameter" && !takenByName(both))) return "";
-  const declared = declaration(root, both, source, diagnosed, `'${root.name}'`);
-  return declared === null ? "" : ` To allow both, ${declared}.`;
-}
-
-/** Whether the route's screen takes a type's code at a parameter and in a type test (`testedTypeOutside`). */
-export function takenByName(type: string): boolean {
-  const statement = parse(`let value: ${type} = null\n`).program.statements[0];
-  return (
-    statement?.kind === "letStatement" &&
-    statement.typeAnnotation !== null &&
-    testedTypeOutside(statement.typeAnnotation) === null
-  );
 }
 
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */

@@ -238,7 +238,10 @@ function compileProjectFiles(
   const validationOptions: ProjectCheckOptions = {
     ...options,
     builtins: Object.freeze([...CORE_RUNTIME_BUILTINS, ...(options.builtins ?? [])]),
-    ...(options.images === undefined ? {} : { imageCatalog: catalog.images }),
+    // (an image whose path is an error counts here as it will once the path is right)
+    ...(options.images === undefined
+      ? {}
+      : { imageCatalog: [...catalog.images, ...catalog.leftOut] }),
   };
   const files = inventory.files.map(({ path, source }) => parseFile(path, source));
   let plan: InstructionPlan | null = null;
@@ -259,7 +262,9 @@ function compileProjectFiles(
   if (files[0]?.result.path !== MAIN_FILE_PATH)
     for (const file of unreadable) if (liesIn(MAIN_FILE_PATH, file)) named.add(file.path);
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
-  if (inventory.diagnostics.length === 0 && !hasErrors(catalog.diagnostics) && checked !== null) {
+  // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
+  // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
+  if (inventory.diagnostics.length === 0 && checked !== null) {
     const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
     plan = lowerProject(
       files,
@@ -289,6 +294,7 @@ function compileProjectFiles(
       reportTooDeep(files, lowered, deep);
       plan = null;
     }
+    if (hasErrors(catalog.diagnostics)) plan = null;
     // Only a plan whose whole graph is frozen: a backend's frozen part may hold a part it can still change.
     if (plan !== null && isValidatedImmutableInstructionPlan(plan))
       compiledPlans.set(plan, packedFacts(statementFacts(trace)));

@@ -148,7 +148,7 @@ onBeforeUnmount(() => observer?.disconnect());
                   >
                     Panel settings
                     <ChevronDown
-                      class="size-3 transition-transform group-data-[state=open]:rotate-180"
+                      class="size-3 transition-transform motion-reduce:transition-none group-data-[state=open]:rotate-180"
                     />
                   </span>
                   <Ellipsis class="panel-settings-compact size-4" />
