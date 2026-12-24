@@ -84,7 +84,10 @@ taps the input to start typing. The last input the Playroom's own document saw d
 default focus, and a key that switches to keyboard navigation gives it; editing keys in a field change nothing. After a
 mouse or a pen, which raise the keyboard on a phone too, and before the document's first input (a hosted room's Start is
 pressed in its parent page), the pointers decide: a hovering pointer, and a primary pointer that is not touch.
-Clicks on non-interactive parts of the Playroom should not
+When the control that has the focus goes, such as a button whose time runs out, a form or the last permanent button, and
+a question stands, the composer takes the focus where it has default focus, unless a keyboard player goes on to the next
+question's buttons. While the same question stays, a button that goes leaves a focus on nothing or on selected text
+alone. Clicks on non-interactive parts of the Playroom should not
 arbitrarily steal typing focus. A click on a permanent button, the theme or fullscreen control, or a camera view button
 gives typing focus back to the composer where it has default focus, unless text is selected; while the composer has
 nothing to answer, such as while a permanent button's block runs, it takes focus once it can. An explicitly focused

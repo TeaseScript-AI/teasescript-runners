@@ -136,7 +136,11 @@ import {
 import { followAtHeightsScenario, smartFollowScenario } from "./scenarios/smart-follow.mjs";
 import { conversationWheelScenario } from "./scenarios/conversation-wheel.mjs";
 import { transcriptMovesScenario } from "./scenarios/transcript-moves.mjs";
-import { defaultFocusScenario, keyboardScenario } from "./scenarios/keyboard.mjs";
+import {
+  defaultFocusScenario,
+  keyboardScenario,
+  lostFocusScenario,
+} from "./scenarios/keyboard.mjs";
 import { dialogActionsScenario } from "./scenarios/dialog-actions.mjs";
 import { dialogsAtLargeTextScenario, LONG_WORDS } from "./scenarios/dialogs-at-large-text.mjs";
 import {
@@ -266,6 +270,7 @@ async function main() {
         ["followAtHeights", () => followAtHeightsScenario(cdp, origin)],
         ["keyboard", () => keyboardScenario(cdp, origin)],
         ["defaultFocus", () => defaultFocusScenario(origin)],
+        ["lostFocus", () => lostFocusScenario(origin)],
         ["hostedDefaultFocus", () => hostedDefaultFocusScenario()],
         ["dialogActions", () => dialogActionsScenario(cdp, origin)],
         [
