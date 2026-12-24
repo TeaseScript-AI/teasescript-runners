@@ -79,7 +79,7 @@ function steps(
 export function routesOf(
   program: AnalysisInput,
   definitions: DefinitionIndex,
-  live: (d: Definition) => boolean,
+  kept: (d: Definition) => boolean,
   operands: (value: PlaceId) => readonly Operand[],
   fixed: Map<PlaceId, number>,
 ): Map<PlaceId, Route[]> {
@@ -95,7 +95,7 @@ export function routesOf(
   const store = (d: Definition): void => {
     work.charge("indexSteps");
     // (a store in code that never runs too: the contract counts it, as ADR 0021 checks all code, reachable or not)
-    if (!live(d)) return;
+    if (!kept(d)) return;
     if (d.kind === "const") {
       fixed.set(d.place, Math.max(fixed.get(d.place) ?? NOTHING, definedLevel(d)));
       return;

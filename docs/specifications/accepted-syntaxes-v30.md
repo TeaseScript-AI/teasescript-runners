@@ -142,6 +142,9 @@ let result = calculateDamage(
     weapon
 )
 
+say "A long line of text.",
+    2 s
+
 let music = playAudio(
     file: "music/track.mp3",
     async: true,

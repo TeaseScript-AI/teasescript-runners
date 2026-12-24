@@ -158,7 +158,7 @@ function keysOfPlace(contract: Contract, place: PlaceId): readonly Key[] {
   return memos.placeKeys.get(place) ?? [];
 }
 
-/** Per place, the first steps of its live stores below the root (a preset's changed field). */
+/** Per place, the first steps of its kept stores below the root (a preset's changed field). */
 export function subFirstOf(contract: Contract, place: PlaceId): ReadonlySet<string> {
   const memos = identityMemosOf(contract);
   if (memos.subFirst === null) {
@@ -166,7 +166,7 @@ export function subFirstOf(contract: Contract, place: PlaceId): ReadonlySet<stri
     for (const [key, list] of contract.pass.definitions.byKey) {
       const path = keyPath(key);
       contract.pass.program.work.charge("invSteps");
-      if (path.length > 0 && list.some((d) => contract.pass.lists.live(d))) {
+      if (path.length > 0 && list.some((d) => contract.pass.lists.kept(d))) {
         let steps = memos.subFirst.get(keyPlace(key));
         if (steps === undefined)
           memos.subFirst.set(keyPlace(key), (steps = Retained.set("identity.subFirst[]")));
@@ -197,7 +197,7 @@ function rootOfPlace(
     const unaliased = { key: keptKey(contract.work, at, []), guarded: false };
     aliases.set(at, unaliased);
     program.work.charge("invSteps");
-    const stores = (definitions.byKey.get(keyOf(at, [])) ?? []).filter((d) => lists.live(d));
+    const stores = (definitions.byKey.get(keyOf(at, [])) ?? []).filter((d) => lists.kept(d));
     const one =
       stores.length === 1 &&
       stores[0]!.kind === "whole" &&

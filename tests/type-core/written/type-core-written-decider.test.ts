@@ -41,7 +41,7 @@ const cold = (admission: Admission, d: Definition, path: Asked): Answer => {
 
 /** Whether the pass rejects none of the definitions an admission reads its previous rejections for. */
 const rejectsNone = ({ pass }: Admission): boolean =>
-  [...pass.definitions.byKey.values()].every((list) => list.every((d) => pass.lists.live(d)));
+  [...pass.definitions.byKey.values()].every((list) => list.every((d) => pass.lists.kept(d)));
 
 const PATHS: readonly (readonly string[])[] = [
   [],

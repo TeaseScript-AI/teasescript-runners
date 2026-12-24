@@ -114,7 +114,7 @@
    "input"
   ],
   "finds": [
-   "2 C UNTOLD | whole @letStatement, the value identifier"
+   "2 C ok | whole @letStatement: told at its place"
   ]
  },
  {
@@ -211,14 +211,14 @@
   ]
  },
  {
-  "name": "C UNTOLD | whole @letStatement, the value binaryExpression",
+  "name": "an outside value kept beside a fallback",
   "source": "let x = h otherwise 1\nx = h otherwise \"s\"\nsay \"${x}\", instant\nexit\n",
   "globals": [
    "h"
   ],
   "finds": [
-   "1 C UNTOLD | whole @letStatement, the value binaryExpression",
-   "2 C UNTOLD | whole @assignmentStatement, the value binaryExpression"
+   "1 C ok | whole @letStatement: told at its place",
+   "2 C ok | whole @assignmentStatement: told at its place"
   ]
  },
  {
@@ -328,9 +328,8 @@
    "3 P ok | store, past an operation: cell+whole",
    "3 P ok | store, past an operation: cell+whole",
    "3 C ok | whole @letStatement: cannot fail",
-   "4 C UNTOLD | whole @letStatement, the value loadExpression",
    "3 C ok | cell: cannot fail",
-   "3 C ok | cell: told at its place"
+   "3 C UNTOLD | cell, the value identifier"
   ]
  },
  {
@@ -515,15 +514,15 @@
   ]
  },
  {
-  "name": "C UNTOLD | whole @letStatement, the value indexExpression",
+  "name": "an outside value kept from a list read at an index",
   "source": "let y = [1].union([1, hostValue])[0]\nsay y, instant\nexit\n",
   "globals": [
    "hostValue",
    "hostFirst"
   ],
   "finds": [
-   "1 C UNTOLD | whole @letStatement, the value indexExpression",
-   "1 C UNTOLD | cell, the value identifier"
+   "1 C ok | whole @letStatement: told at its place",
+   "1 C ok | cell: told at its place"
   ]
  },
  {
@@ -549,15 +548,15 @@
   ]
  },
  {
-  "name": "C UNTOLD | whole @letStatement, the value callExpression get",
+  "name": "an outside value kept from a list's get",
   "source": "let y = [1, hostValue].get(0, default: 1)\nsay y, instant\nexit\n",
   "globals": [
    "hostValue",
    "hostFirst"
   ],
   "finds": [
-   "1 C UNTOLD | whole @letStatement, the value callExpression get",
-   "1 C UNTOLD | cell, the value identifier"
+   "1 C ok | whole @letStatement: told at its place",
+   "1 C ok | cell: told at its place"
   ]
  },
  {
@@ -715,7 +714,7 @@
   ]
  },
  {
-  "name": "C UNTOLD | whole @assignmentStatement, the value identifier",
+  "name": "an outside value assigned to a tested object's part",
   "source": "let a = w\nlet b = u\nif a.p0 is string {\nif flag { b = a } else { b = x }\nlet c = b.p0\nc = v\nsay c\n}\nexit\n",
   "globals": [
    "flag",
@@ -727,9 +726,9 @@
   "finds": [
    "2 P ok | store: part",
    "4 P ok | store: part",
-   "6 C UNTOLD | whole @assignmentStatement, the value identifier",
    "2 C ok | part @letStatement: told at its place",
-   "4 C ok | part @assignmentStatement: told at its place"
+   "4 C ok | part @assignmentStatement: told at its place",
+   "6 C ok | whole @assignmentStatement: told at its place"
   ]
  },
  {

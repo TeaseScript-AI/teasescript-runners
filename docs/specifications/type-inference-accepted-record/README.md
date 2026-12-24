@@ -361,3 +361,9 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-553](contract.md#r4-553) | contract | A typed parse or a load at any place of an add's argument plans past the reader gate; the add carries its element check at the call. |
 | [r4-556](contract.md#r4-556) | contract | Returns that disagree are V30 §17's error where no argument's type can choose between them; a returned variable gives its decided type. |
 | [r4-562](contract.md#r4-562) | contract | The type checker holds no objects query; a fold through a non-own read asks the place's own record. |
+| [r4-563](admission.md#r4-563) | admission | A cell a `load` gives is checked as any other cell of a literal. |
+| [r4-564](admission.md#r4-564) | admission | A cell of the literal that starts a speaker's custom property is checked where the literal alone shows the property's type. |
+| [r4-558](contract.md#r4-558) | contract | An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check. |
+| [r4-561](contract.md#r4-561) | contract | An empty part of a typed load's or parse's default takes any value where the place's own type there is one kind's. |
+| [r4-565](contract.md#r4-565) | contract | A field that some objects of a default give as `null` and others leave out is not known yet. |
+| [r4-570](admission.md#r4-570) | admission | A whole store's own outside data at its own level, into a place no contribution decides, gets its check's warning. |

@@ -77,16 +77,15 @@ test("a place published with a kind checks the external data stored into it, nam
           const kind = known === "1" ? "integer" : known === "true" ? "boolean" : "string";
           assert.equal(admittedOf(source, "out"), `decided ${kind}@${decider}`, source);
           // (named data warns where it is read; with a later decider, C1 warns at the stored value, inline data at
-          // its host value, as the cell's check does without one; the data in a literal that is another literal's
-          // only element keeps the base's answer: no element of the outer literal decides that level, r4-509;
-          // a known integer reserves the cell (#4551): it warns at the data, the store unchecked)
+          // its host value, with and without one; a literal that is another literal's only element checks no cell
+          // (r4-509), so its store stops a bad value; a known integer reserves the cell (#4551): it warns at the
+          // data, the store unchecked)
           const value = declaration + "let out = ".length;
           const end = source.indexOf("\n", declaration);
           const data = named ? source.indexOf("raw", declaration) : source.indexOf("hostValue");
           const nested = index === 1;
           const reserved = known === "1" && !nested;
-          const warned =
-            named && later && !reserved ? value : !nested || named || later ? data : null;
+          const warned = named && later && !reserved ? value : data;
           const cell = nested
             ? `${value}:${end}`
             : `${data}:${data + (named ? "raw" : "hostValue").length}`;
@@ -100,7 +99,7 @@ test("a place published with a kind checks the external data stored into it, nam
           assert.deepEqual(
             compiled,
             {
-              diagnostics: warned === null ? [] : [`warning TSV041@${warned}`],
+              diagnostics: [`warning TSV041@${warned}`],
               checks: reserved ? [] : [`${declaration}:${end} ${kind}`],
             },
             source,
@@ -302,7 +301,7 @@ const CARRIER_SHAPES: Readonly<Record<CarrierKind, readonly CarrierShape[]>> = {
       data: "an option",
       scalar: "let out = askChoice 1, D",
       collection: { none: "a button's value is never a list or a set (V30 §19, TSV029)" },
-      rule: { data: "cell" },
+      rule: { data: "cell", option: true },
     },
   ],
 };

@@ -680,8 +680,7 @@ export abstract class RouteEntries extends RouteCandidates {
         if (!again) continue;
         for (const before of each(this.#work, "indexSteps", program.flow.predecessors(loop.head))) {
           if (
-            !program.live(before) ||
-            flow.isDeadEdge(before, loop.head) ||
+            !program.liveWay(before, loop.head) ||
             !holds(this.#work, "indexSteps", before.loops, loop.head) ||
             (program.inBlockCode(before) && program.handlerOf(before) === null)
           )

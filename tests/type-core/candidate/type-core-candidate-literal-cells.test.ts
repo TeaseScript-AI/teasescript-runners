@@ -8,6 +8,7 @@ import test from "node:test";
 
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
+import { compileSource } from "../../../src/compiler.js";
 import { parse } from "../../../src/parser.js";
 import type { InterpreterEvent } from "../../../src/runtime/events.js";
 import { mayReserve } from "../../../src/type-inference/core/admission/literals/reserve.js";
@@ -728,9 +729,45 @@ const RULE_ROWS: readonly Row[] = [
     ],
   ),
   row(
-    "a speaker's field keeps the base's answer",
-    'speaker guide { tags: [7, hostValue] } | say "built", instant',
+    "a speaker's custom property, beside a store into an object's property of its name (#4557)",
+    'speaker guide { tags: [7, hostValue] } | let bag = { tags: [7] } | bag.tags[0] = 1.5 | say "built", instant',
+    [
+      [host(3), ["built"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a speaker's custom property that copies a global a later store widens keeps the base's answer (V30 §12)",
+    'global low = 7 | speaker guide { tags: [low, hostValue] } | say "built", instant | low = 1.5',
+    [[host(2.5), ["built"]]],
+  ),
+  row(
+    "a speaker's built-in name list, which its setter checks",
+    'speaker guide { petNames: ["pet", hostValue] } | say "built", instant',
     [[host("x"), ["built"]]],
+    undefined,
+    0,
+  ),
+  ...[
+    ["below it", "[7, hostValue]", "guide.tags[0] = 1.5"],
+    [
+      "through the result of a function that gives a bare list",
+      "[7, hostValue]",
+      "function team: list { | return [guide] | } | let who = team()[0] | who.tags[0] = 1.5",
+    ],
+    ["into a part", "{ low: [7, hostValue] }", "guide.tags.low = [1.5]"],
+  ].map(([name, start, store]) =>
+    row(
+      `a speaker's custom property a later store widens keeps the base's answer: ${name} (V30 §15)`,
+      `speaker guide { tags: ${start} } | ${store} | say "built", instant`,
+      [[host(2.5), ["built"]]],
+    ),
+  ),
+  row(
+    "a speaker's custom property a later add widens keeps the base's answer (V30 §15)",
+    'speaker guide { tags: [7, hostValue] } | guide.tags.add(1.5) | say "built", instant',
+    [[host(2.5), ["built"]]],
+    "an add to a list or set other than one started empty and changed only by its own adds",
   ),
   row(
     "a value the analysis does not model keeps the base's answer: a copy of `remove`'s `null`",
@@ -750,10 +787,101 @@ const RULE_ROWS: readonly Row[] = [
       [slot("x"), [READ]],
     ],
   ),
+  row(
+    "a load whose default is outside data, beside a number (#8056)",
+    'say "first", instant | save [1, load("k", default: hostValue)] as "r" | say "saved", instant',
+    [
+      [host(2), ["first", "saved"]],
+      [host("x"), ["first", "TSR058@load("]],
+    ],
+  ),
+  row(
+    "a load whose default holds a value the analysis does not model leaves another field's check (#8056)",
+    'let xs: list = [null] | let cached = xs + [5] | save {scores: [1, hostValue], parts: [[2], load("k", default: [cached[0]])]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a load whose default holds a known null beside a list of numbers keeps the base's answer (#8056)",
+    'save {scores: [1, hostValue], parts: [[2], load("k", default: [null])]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), FAULT()],
+    ],
+  ),
+  row(
+    "a duration in code that cannot run, beside outside data in a list of numbers (#8056)",
+    'if false { | let xs: number[] = [hostValue, 5 s] | } | say "played", instant',
+    [[host("x"), ["played"]]],
+  ),
+  row(
+    "a load under a computed key is checked, also where its default is a known list (#8056)",
+    'let id = "a" | save [[2], load("toys.${id}", default: [hostValue])] as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load("]],
+    ],
+  ),
+  row(
+    "a load under a computed key beside a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[3], load("k", default: [null]), load(id, default: [null])] as "r" | say "saved", instant',
+    [[host(3), ["saved"]]],
+  ),
+  row(
+    "a load inside a list beside a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[3, load(id, default: hostValue)], load("k", default: [null])] as "r" | say "saved", instant',
+    [[host(null), ["saved"]]],
+  ),
+  row(
+    "a load around a load whose default holds a known null keeps the base's answer (#8334)",
+    'let id = "a" | save [[[3], load("k", default: [null])], load(id, default: [[null]])] as "r" | say "saved", instant',
+    [[host(3), ["saved"]]],
+  ),
+  row(
+    "a load beside a variable that holds such a load gets no check, and the variable keeps its own (#8334)",
+    'let id = "a" | let p = load("k", default: [null]) | save [[3], p, load(id, default: [null])] as "r"',
+    [[host(3), ["TSR058@p, load("]]],
+    undefined,
+    1,
+  ),
+  row(
+    "a load in another field than such a load is checked (#8056)",
+    'let id = "a" | save {a: [[3], load("k", default: [null])], b: [1, load(id, default: hostValue)]} as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load(id, default: hostValue)"]],
+    ],
+  ),
+  row(
+    "a load beside a variable whose list the literal's type proves is checked (#8056)",
+    'let id = "a" | let p = [4] | save [[3], p, load(id, default: [hostValue])] as "r" | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load("]],
+    ],
+  ),
+  row(
+    "in a written place, whose type no peer decides, a load beside such a variable is checked (#8056)",
+    'let id = "a" | let p = load("k", default: []) | let xs: integer[][] = [[3], p, load(id, default: [hostValue])] | say "saved", instant',
+    [
+      [host(3), ["saved"]],
+      [host("x"), ["TSR058@load(id"]],
+    ],
+  ),
 ];
 
 test("the cell rule checks a cell only where its receiving type is established at its whole path (r4-509)", async () => {
   await judged(RULE_ROWS);
+});
+
+test("a load without its default in a literal keeps its one error (#8056)", () => {
+  const { diagnostics } = compileSource('save [1, load("k")] as "r"\nexit\n');
+  assert.deepEqual(
+    diagnostics.map(({ code }) => code),
+    ["TSV020"],
+  );
 });
 
 const NPOOL = "let pool: (number|string|null) dict = hostFirst";
