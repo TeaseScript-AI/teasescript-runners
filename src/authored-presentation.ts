@@ -1,4 +1,4 @@
-import { isMessagePresentationOption, kindCheckedOptionProblem } from "./message-presentation.js";
+import { isMessagePresentationOption } from "./message-presentation.js";
 import type {
   AssignmentStatement,
   Expression,
@@ -66,7 +66,7 @@ function presentationPropertyDiagnostics(
     );
   if (text === undefined) return toDiagnostics(message, expression);
   if ((name === "position" || name === "align") && !["left", "center", "right"].includes(text))
-    message = kindCheckedOptionProblem(name);
+    message = `A message's ${name} must be "left", "center", or "right".`;
   if ((name === "presentation" || name === "kind") && text !== "bubble" && text !== "prose")
     message = `A message's presentation must be "bubble" or "prose".`;
   return toDiagnostics(message, expression);

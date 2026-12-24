@@ -33,7 +33,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load under a computed key at openUrl": [
     "openUrl(load(hostText, default: null))",
-    { warns: ["TSV078 load(hostText, default: null)", "TSV078 hostText"] },
+    { warns: ["TSV078 load(hostText, default: null)"] },
   ],
   // (the store's check as an operation over a host value gets it; its other TSV043 says the default's `null`)
   "a parse at a store": [
@@ -43,7 +43,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load under a computed key at a store": [
     "let x = load(hostText, default: null) + 2\nsay x",
-    { warnings: ["TSV043", "TSV043", "TSV078"], checks: ["typeCheck number 'x'"] },
+    { warnings: ["TSV043", "TSV043"], checks: ["typeCheck number 'x'"] },
     ["k", "TSR027", []],
   ],
   "a parse beside a read default at openUrl": [
@@ -52,7 +52,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
   ],
   "a load beside a text default at openUrl": [
     'openUrl(load(hostText, default: "https://a.example"))',
-    { warns: ['TSV078 load(hostText, default: "https://a.example")', "TSV078 hostText"] },
+    { warns: ['TSV078 load(hostText, default: "https://a.example")'] },
     ["k", null, []],
   ],
   // (#6791's members, each standing directly where its `let` twin plans)

@@ -55,7 +55,7 @@ import { COUNT_RULES, ELEMENT_RULES, isLiteral, setsProperty } from "./messages/
 import { type Diagnosed } from "./messages/code-forms.js";
 import { numberBesideDuration } from "./messages/duration-numbers.js";
 import { errorSentence, writtenTypeMessage } from "./messages/errors.js";
-import { warnedNullMessage, warningFix, warningSentence } from "./messages/warnings.js";
+import { warningFix, warningSentence } from "./messages/warnings.js";
 import { contextSentence, originSentence, requiredSentence } from "./messages/causes.js";
 import { storageMessage } from "./messages/storage.js";
 import { literalCellMessage } from "./messages/literal-cells.js";
@@ -563,9 +563,8 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "json":
     case "absent":
     case "selection":
-      return "TSV043";
     case "run-checked":
-      return rule.warned === "range" ? "TSV010" : "TSV043";
+      return "TSV043";
   }
 }
 
@@ -715,8 +714,6 @@ export function coreMessage(diagnostic: CheckedDiagnostic, source: MessageSource
   if (diagnostic.kind === "static") return staticMessage(diagnostic.rule, source);
   const text = source.text(diagnostic.site);
   const { rule, kinds } = diagnostic;
-  if (rule.rule === "run-checked" && rule.warned !== undefined)
-    return warnedNullMessage(text, rule.warned);
   const diagnosed = diagnosedOf(diagnostic, text, alone);
   // (the route rule's error: its first sentence, and the fix of the warning it stands in for)
   if (diagnostic.class === "compile-error" && diagnostic.requiredCheck !== undefined) {

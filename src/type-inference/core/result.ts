@@ -347,15 +347,8 @@ export type DiagnosticRule =
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
-  /**
-   * An operand that the run checks itself, of the kinds it takes there: of the route's table (`runCheckedPosition`), or
-   * with `warned`, one outside it whose possible `null` only warns.
-   */
-  | {
-      readonly rule: "run-checked";
-      readonly domain: readonly ItemTag[];
-      readonly warned?: NullWarned;
-    }
+  /** An operand of the route's table that the run checks itself (`runCheckedPosition`), of the kinds it takes there. */
+  | { readonly rule: "run-checked"; readonly domain: readonly ItemTag[] }
   /**
    * ADR 0021 1.3, A8: a literal's elements, at `path` below them (key steps), of one type: the earliest element's; or a
    * run of joins' (`operator`, `+`, `+=` or `union()`), the earliest operand's elements (#1272).
@@ -442,9 +435,6 @@ export interface StoreRoot {
   /** The declaration as written: a variable's `let` or `global` statement, a parameter with its type and default. */
   readonly site: SourceSite | null;
 }
-
-/** An operand whose possible `null` only warns: an end of a range, which takes a number, or a `load`'s key, text. */
-export type NullWarned = "range" | "key";
 
 /** A variable or parameter with its own written type (#2289): its name, its declaration as written, its type. */
 export interface DeclaredBinding {
@@ -688,7 +678,6 @@ export type CoreCode =
   | "TSV035"
   | "TSV036"
   | "TSV037"
-  | "TSV038"
   | "TSV039"
   | "TSV040"
   | "TSV041"

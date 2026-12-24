@@ -280,7 +280,6 @@ src/type-inference/core/check-result/no-value-ways.ts
 src/type-inference/core/check-result/null-reads.ts
 src/type-inference/core/check-result/observations.ts
 src/type-inference/core/check-result/operand-errors.ts
-src/type-inference/core/check-result/operand-nodes.ts
 src/type-inference/core/check-result/otherwise.ts
 src/type-inference/core/check-result/own-handles.ts
 src/type-inference/core/check-result/parked-faults.ts

@@ -1,6 +1,6 @@
 import { type SyntaxKind } from "../../../src/type-inference/core/slice-syntax.js";
 import { operandRules } from "../../../src/type-inference/core/slice-syntax/operand-rules.js";
-import { ASK_OPERANDS, presentationTemplates } from "./ask-templates.js";
+import { ASK_OPERANDS } from "./ask-templates.js";
 
 /** A file of a project the guard compiles: its path and its whole source. */
 export interface TemplateFile {
@@ -587,15 +587,11 @@ export const OPERAND_TEMPLATES: Readonly<
     timeout: ['let d = showButton "Go", timeout: hostValue'],
   },
   sayStatement: {
-    color: ['say bubble(color: hostValue) "a"'],
-    ...presentationTemplates((mode) => `say ${mode} "a"`),
+    presentation: ['say bubble(color: hostValue) "a"', 'say prose(align: hostValue) "a"'],
     value: ["say hostValue"],
     pacing: ['say "a", hostValue'],
   },
-  sayExpression: {
-    ...presentationTemplates((mode) => `let said = say ${mode} "a"`),
-    pacing: ['let said = say "a", hostValue'],
-  },
+  sayExpression: { pacing: ['let said = say "a", hostValue'] },
   gotoStatement: { target: ["goto (hostValue)"] },
   callFileStatement: { target: ["call (hostValue)"] },
   interactionExpression: ASK_OPERANDS,
@@ -624,7 +620,6 @@ export const CONVERSION_INPUTS: Readonly<Record<string, string>> = {
 const EXPRESSION_OPERANDS: Readonly<
   Partial<Record<SyntaxKind, Readonly<Record<string, readonly string[]>>>>
 > = {
-  loadExpression: { key: ["let x = load(hostValue, default: 0)"] },
   callExpression: {
     ...Object.fromEntries(
       Object.entries(CONVERSION_INPUTS).flatMap(([name, text]) => [
@@ -668,7 +663,6 @@ const EXPRESSION_OPERANDS: Readonly<
     "takePhoto.tags": ["let r = takePhoto(tags: hostValue)"],
     "randomWeighted.weight": ["let r = randomWeighted([{ w: 1 }], weight: hostValue)"],
     "askImage.message": ["let r = askImage(hostValue)", "let r = askImage(message: hostValue)"],
-    ...presentationTemplates((mode) => `let r = askImage ${mode} ("Q")`),
     "askImage.hint": ['let r = askImage("Q", hint: hostValue)'],
     "askImage.allowCamera": ['let r = askImage("Q", allowCamera: hostValue)'],
     "askImage.allowFile": ['let r = askImage("Q", allowFile: hostValue)'],

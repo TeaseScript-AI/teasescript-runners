@@ -804,14 +804,9 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     saysBeforeFault: ["v"],
   },
   "deleteStatement key": storageKey("delete (_)"),
-  "loadExpression key": storageKey("let x = load((_), default: 0)"),
   // (V30 §37, ADR 0018: a say's pacing is an exact duration, not negative; an evaluated "instant" is text, #5741)
   "sayStatement pacing": pacing('say "a", _'),
   "sayExpression pacing": pacing('let m = say("a", _)'),
-  ...messageOptions("sayStatement", 'say _ "a", instant', "a"),
-  ...messageOptions("sayExpression", 'let m = say _ ("a", instant)', "a"),
-  ...messageOptions("interactionExpression", 'let r = askText _ "Q?"', "Q?"),
-  ...messageOptions("callExpression", 'let r = askImage _ ("Q?")', "Q?", ARGUMENT),
   // (V30 §29: a computed target is a script reference of the project's file; a successful `call`, which needs a second
   // file, runs in #5691's family)
   "gotoStatement target": transfer("goto"),
@@ -937,33 +932,6 @@ function pacing(use: string): Witness {
       [calendarDuration({ months: 0, days: 1, milliseconds: 0 }), "TSR065"],
     ],
   };
-}
-
-/** The options of a mode a message takes that stop the run at a wrong value (V30 §37), `use` with `_` at the mode. */
-function messageOptions(
-  row: string,
-  use: string,
-  shown: string,
-  gate = INSTRUCTION,
-): Readonly<Record<string, Witness>> {
-  const option = (name: string, mode: string, valid: string, wrong: Witness["runs"]) => [
-    `${row} presentation.${name}`,
-    {
-      domain: "text the option takes, or none where `null` keeps its default",
-      source: `${use.replace("_", `${mode}(${name}: ${UNSETTLED})`)}\nexit\n`,
-      valid: JSON.stringify(valid),
-      outside: "2",
-      gate,
-      faultAt: /say|ask\w+/.exec(use)![0],
-      ...(use.includes("ask") ? { opens: true as const } : {}),
-      runs: [[valid, [shown]], [null, [shown]], [2, "TSR050"], ...wrong],
-    } satisfies Witness,
-  ];
-  return Object.fromEntries([
-    option("position", "prose", "center", [["middle", "TSR050"]]),
-    option("align", "prose", "left", [["middle", "TSR050"]]),
-    option("font", "bubble", "Georgia", []),
-  ]);
 }
 
 /**
@@ -1679,51 +1647,3 @@ function storedFile(call: "fileToBase64" | "hashFile"): Witness {
     ],
   };
 }
-
-/** Scripts whose range end or load key may be `null`: the script, the operand warned at, and the warning's code. */
-const NULL_WARNINGS: readonly (readonly [string, string, "TSV010" | "TSV043"])[] = [
-  ['let n: integer? = load("n", default: null)\nwait (1..=n) ms\nexit\n', "n", "TSV010"],
-  ['let k: string? = load("k", default: null)\nsay load(k, default: 1)\nexit\n', "k", "TSV043"],
-  // (a value nobody knows, with a default of its own)
-  ['let id = 3\nlet n = load("n${id}", default: null)\nwait (n..=9) ms\nexit\n', "n", "TSV010"],
-  ["let n: integer? = null\nwait (1..=n) ms\nexit\n", "n", "TSV010"],
-  // (no cause is named: nothing changes the constant in the loop)
-  [
-    'const k: string? = load("k", default: null)\nrepeat 2 { say load(k, default: 1) }\nexit\n',
-    "k",
-    "TSV043",
-  ],
-];
-
-test("a possible null at a range's end or as a load's key warns with what the place needs and what a null used there does, and the run stops there (V30 §6, §13, §25, #8302)", () => {
-  for (const [source, at, code] of NULL_WARNINGS) {
-    const { plan, diagnostics } = candidate(source);
-    const needs =
-      code === "TSV010"
-        ? "A range needs a number at each end. If the Tease tries to make the range with null"
-        : "A load needs text (string) for its key. If the Tease tries to load with null as the key";
-    assert.deepEqual(
-      diagnostics.map((d) => [
-        d.severity,
-        d.code,
-        source.slice(d.span.start.offset, d.span.end.offset),
-        d.message,
-      ]),
-      [["warning", code, at, `'${at}' may be null here. ${needs}, it stops with an error.`]],
-      source,
-    );
-    const { session } = firstStop(plan!);
-    assert.equal(session.view().failure?.code, code === "TSV010" ? "TSR027" : "TSR054", source);
-  }
-});
-
-test("a range a for or randomInteger goes through keeps its own one answer (V30 §6, #8302)", () => {
-  for (const use of ["for i in 1..=n { say i }", "say randomInteger((1..=n))"])
-    assert.deepEqual(
-      candidate(`let n: integer? = load("n", default: null)\n${use}\nexit\n`).diagnostics.map(
-        (d) => [d.severity, d.code],
-      ),
-      [["error", "TSV010"]],
-      use,
-    );
-});

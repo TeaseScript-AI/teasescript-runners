@@ -858,8 +858,8 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ["save 1 as 5", "5"],
-        ["let k = 5\nsave 1 as k", "k"],
+        ["save 1 as 5", "5", "refused"],
+        ["let k = 5\nsave 1 as k", "k", "refused"],
       ],
       "TSV038",
       "Storage key must be a string.",

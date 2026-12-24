@@ -1,6 +1,6 @@
 // The browser smoke's question that stays while a timer's block waits for its sound (#8513), taking the driver's `cdp`:
-// an answer given meanwhile counts after the block, but not past a line the player had not read, and what is typed
-// meanwhile is kept.
+// an answer given meanwhile counts after the block, but not past a line the player had not read or to the block's own
+// question, and what is typed meanwhile, or erased after it, is kept.
 import {
   assertEqual,
   delay,
@@ -17,6 +17,7 @@ import {
 const START = "document.querySelector('[data-session-activation] button')";
 const REFUSE =
   "[...document.querySelectorAll('[data-foreground-controls] button')].find((button) => button.textContent.trim() === 'Refuse')";
+const IMPORT_FIELD = "document.querySelector('[data-import-text-field]')";
 const said = (text) => `document.body.innerText.includes(${JSON.stringify(text)})`;
 
 /** Holds each sound back from its first request until `release()`; `asked()` resolves once one is held. */
@@ -74,17 +75,30 @@ export async function questionStaysScenario(cdp, origin) {
       "After a new line the choice did not come back with the focus on the button pressed",
     );
     await pressEnter(cdp);
-    const field = "document.querySelector('[data-import-text-field]')";
-    await waitFor(cdp, `!!${field}`, 8_000, "The import did not show");
+    await waitFor(cdp, `!!${IMPORT_FIELD}`, 8_000, "The import did not show");
     await sounds.asked();
-    await evaluate(
-      cdp,
-      `const field = ${field}; field.value = "Be good"; field.dispatchEvent(new Event("input", { bubbles: true }));`,
-    );
+    const types = (text) =>
+      evaluate(
+        cdp,
+        `(() => { const field = ${IMPORT_FIELD}; field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event("input", { bubbles: true })); })();`,
+      );
+    await types("Be good");
     // The pause after which a draft is stored passes while the block waits.
     await delay(700);
     await sounds.release();
     await waitForKept(cdp, /Be good/u, "development-package:question-stays");
+    // Back to the text the field opened with (#8778).
+    await types("");
+    await waitForKept(cdp, /"importDraft":""/u, "development-package:question-stays");
+    await key(cdp, "Escape");
+    await refusesMeanwhile();
+    await sounds.release();
+    await waitFor(
+      cdp,
+      `${said("Leave")} && !!document.activeElement?.matches("[data-composer-input]")`,
+      8_000,
+      "The block's own question did not leave the focus to the composer",
+    );
   } finally {
     await sounds.release();
     await cdp.call("Fetch.disable");

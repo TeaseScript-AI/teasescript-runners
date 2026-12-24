@@ -1061,7 +1061,7 @@ lies over the admission.
 **Source.** #5754 (the prototype review, comment 149479, and the coordinator's decision 149501), 2026-12-22.
 
 **Bounded by:** a variable whose fallback decides its type (`let v = hostValue otherwise "a"`, #7852); a built-in's list
-argument (#6431); a parameter in a function that never returns (#7907).
+argument and a key without a row (#6431, #7908); a parameter in a function that never returns (#7907).
 
 ### r4-552
 
@@ -1134,32 +1134,3 @@ place for such a property, so the store is found by the property's name.
 
 **Bounded by.** The value itself, as in `n: hostValue otherwise 3`, and a property the two limits leave out keep the
 base's answer until the property has a place (#4557, after #7933).
-
-### r4-572
-
-**A storage key, and a message's `position`, `align` or `font`, has a row in the operand table: a kind it does not take is an error, a kind it may have is a warning.**
-
-**Rule.**
-
-1. The key of `save`, `delete` and `load`, and the options `position`, `align` and `font` written in the mode of a
-   `say`, a `say` value and every ask, are operands of the table. Where every value the operand can have is of a kind the
-   place does not take, it is a compile error in the place's own sentence: `TSV038` at a key, `TSC008` at an option. A
-   `null` option keeps its default (V30 §37).
-2. A written type alone shows the kind, whatever a call brings: the type of the place the operand reads, one copied from
-   a written place, and the written result type of the function it calls.
-3. Any other operand the compiler cannot prove right plans with one warning, `TSV078`, and the run checks it, also where
-   it may be of a kind the place does not take. A possible `null` at a load's key keeps
-   [r4-567](contract.md#r4-567)'s warning; where the key may also hold outside data, [r4-551](#r4-551)'s stands alone.
-4. In a global's start value, such an error takes precedence over the refusal of a part check for that same global. A
-   warning under ADR 0021 rule 1.11 leaves the refusal in place.
-
-**Reason.** V30 §13 asks a word for each check the maker can prevent; these compiled without one and stopped the run
-with `TSR054` or `TSR050`. The run refuses every other kind at each of these places, so nothing need be refused where
-only some values fail.
-
-**Source.** #7908 and #7851 (the prototype review 176538, decision 176551), 2026-12-24.
-
-**Bounded by:** a key behind a sign (#6847); a key or option that a call brings through a parameter without a written
-type, which warns (#2768); a read of a written union the route refuses (#3965); an option of a speaker's `bubble` or
-`prose`, and a colour (#4559); a speaker's own `font` or `presentation` (#4353). A text that is no side, such as
-`"middle"`, is a value and not a kind: the compiler reports the one it knows, and the run checks the rest.
