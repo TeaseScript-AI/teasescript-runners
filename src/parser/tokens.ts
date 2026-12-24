@@ -13,12 +13,6 @@ const CLOSING_DELIMITERS: ReadonlySet<TokenKind> = new Set([
   TokenKind.RightBrace,
 ]);
 
-/** The modes of a message, which may stand before the text of a `say` or an ask. */
-export const PRESENTATION_MODES: ReadonlySet<string> = new Set(["bubble", "prose"]);
-
-/** The words on skipping a message, which may stand right before the text of a `say`. */
-export const SKIP_WORDS: ReadonlySet<string> = new Set(["skippable", "unskippable"]);
-
 export function isExpressionStart(token: Token): boolean {
   return (
     token.kind === TokenKind.Identifier ||
@@ -43,18 +37,6 @@ export function isExpressionStart(token: Token): boolean {
   );
 }
 
-/** Tokens that start a value but cannot go on from a name before them, as an operator or a call can. */
-export const OPERAND_STARTS: ReadonlySet<TokenKind> = new Set([
-  TokenKind.Identifier,
-  TokenKind.NumberLiteral,
-  TokenKind.StringStart,
-  TokenKind.KeywordTrue,
-  TokenKind.KeywordFalse,
-  TokenKind.KeywordNull,
-  TokenKind.KeywordNot,
-  TokenKind.Bang,
-]);
-
 /** An identifier, or a word the lexer reads as a token of its own (`KEYWORD_TOKENS`), as a property name may be. */
 export function isWord(token: Token): boolean {
   return token.kind === TokenKind.Identifier || KEYWORD_TOKENS.get(token.lexeme) === token.kind;
@@ -63,54 +45,6 @@ export function isWord(token: Token): boolean {
 /** `=`, `+=` or `-=`, which after a target makes an assignment. */
 export function isAssignmentOperator({ kind }: Token): boolean {
   return kind === TokenKind.Equal || kind === TokenKind.PlusEqual || kind === TokenKind.MinusEqual;
-}
-
-export function isComparisonKind(kind: TokenKind): boolean {
-  return (
-    kind === TokenKind.EqualEqual ||
-    kind === TokenKind.BangEqual ||
-    kind === TokenKind.Less ||
-    kind === TokenKind.LessEqual ||
-    kind === TokenKind.Greater ||
-    kind === TokenKind.GreaterEqual
-  );
-}
-
-/** Binary operators, and the symbols `|` and `&` that the parser reads as `or` and `and`. */
-export function isBinaryOperatorKind(kind: TokenKind): boolean {
-  return (
-    isComparisonKind(kind) ||
-    kind === TokenKind.KeywordIs ||
-    kind === TokenKind.KeywordOr ||
-    kind === TokenKind.KeywordAnd ||
-    kind === TokenKind.KeywordOtherwise ||
-    kind === TokenKind.Pipe ||
-    kind === TokenKind.Ampersand ||
-    kind === TokenKind.RangeExclusive ||
-    kind === TokenKind.RangeInclusive ||
-    kind === TokenKind.Plus ||
-    kind === TokenKind.Minus ||
-    kind === TokenKind.Star ||
-    kind === TokenKind.Slash ||
-    kind === TokenKind.Percent
-  );
-}
-
-/** Whether an operand may stand right behind a token of `kind`; the words of commands are the caller's to know. */
-export function mayLeadValue(kind: TokenKind): boolean {
-  return (
-    isBinaryOperatorKind(kind) ||
-    kind === TokenKind.InterpolationStart ||
-    kind === TokenKind.LeftParenthesis ||
-    kind === TokenKind.LeftBracket ||
-    kind === TokenKind.LeftBrace ||
-    kind === TokenKind.Comma ||
-    kind === TokenKind.Colon ||
-    kind === TokenKind.KeywordNot ||
-    // Symbols the parser names a word for, as in `"${won ? "a" : "b"}"`.
-    kind === TokenKind.Bang ||
-    kind === TokenKind.Question
-  );
 }
 
 export function spanFrom(start: SourceSpan, end: SourceSpan): SourceSpan {

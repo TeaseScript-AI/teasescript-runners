@@ -1,4 +1,5 @@
-// The Playroom browser smoke's instant answers scenario, taking the driver's `cdp`.
+// The Playroom browser smoke's instant answers and composer states scenarios, taking the driver's `cdp`.
+import { createServer } from "node:http";
 import {
   addInitScript,
   assertEqual,
@@ -15,6 +16,7 @@ import {
   typeInto,
   value,
   waitFor,
+  waitUntil,
 } from "../driver.mjs";
 import { PAGE_CLOCK } from "../page-clock.mjs";
 
@@ -367,9 +369,47 @@ const BLOCKED_FIRST_TAB = `(() => {
   window.__opens = [];
   window.open = (url) => {
     window.__opens.push(url);
-    return window.__opens.length === 1 ? null : { opener: window, location: { replace: (to) => window.__opens.push(to) } };
+    return window.__opens.length === 1 ? null : { opener: window, document: { createElement: () => ({ click() { window.__opens.push(this.href); } }) } };
   };
 })();`;
+
+/** The tab `openUrlTab` opens on a click in Chromium: the site there is told no referrer and finds no opener. */
+async function openedTabIsToldNothing(cdp, origin) {
+  const visits = [];
+  const site = createServer((request, response) => {
+    const { pathname, searchParams } = new URL(request.url, "http://site");
+    if (pathname === "/") visits.push(`header ${request.headers.referer ?? "none"}`);
+    if (pathname === "/told") visits.push(searchParams.get("page"));
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(
+      pathname === "/"
+        ? `<script>fetch("/told?page=" + encodeURIComponent("page " + (document.referrer || "none") + ", opener " + window.opener)).then(() => close())</script>`
+        : "",
+    );
+  });
+  await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
+  try {
+    await navigate(cdp, `${origin}/smoke/`);
+    await evaluate(
+      cdp,
+      `const { openUrlTab } = await import("/smoke/url-tab.js");
+      const open = document.createElement("button");
+      open.textContent = "Open";
+      open.onclick = () => { window.__opened = openUrlTab("http://127.0.0.1:${site.address().port}/"); };
+      document.body.append(open);`,
+    );
+    await physicalClick(cdp, "button");
+    await waitUntil(cdp, () => visits.length >= 2, 8_000, "The tab did not reach its address");
+    assertEqual(
+      `${await value(cdp, "window.__opened")}: ${visits.join("; ")}`,
+      "true: header none; page none, opener null",
+      "What the site in openUrl's tab was told",
+    );
+  } finally {
+    site.closeAllConnections();
+    site.close();
+  }
+}
 
 /**
  * Composer states (`composer-states` package): Space in the empty composer types a space only while a text question
@@ -379,6 +419,7 @@ const BLOCKED_FIRST_TAB = `(() => {
  */
 export async function composerStatesScenario(cdp, origin) {
   await setViewport(cdp, 1280, 800);
+  await openedTabIsToldNothing(cdp, origin);
   const clock = await addInitScript(cdp, PAGE_CLOCK);
   const tabs = await addInitScript(cdp, BLOCKED_FIRST_TAB);
   const field = `document.querySelector('[data-composer-input]')`;
@@ -435,8 +476,8 @@ export async function composerStatesScenario(cdp, origin) {
       "The link's button did not let the script go on",
     );
     assertEqual(
-      await value(cdp, `window.__opens.join(' ')`),
-      "about:blank about:blank https://example.com/",
+      await value(cdp, `window.__opens.join('|')`),
+      "||https://example.com/",
       "The link's button did not open its address",
     );
 

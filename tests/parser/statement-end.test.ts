@@ -109,7 +109,7 @@ test("a slip that ends a statement too early is one error that shows how such a 
       ['global door = true ? "open" : "closed"', "1:20"],
     ],
     [
-      `TeaseScript has no choice with '?' and ':'. Give the variable a plain first value. After that, choose on a new line outside any comment, as in 'if score > 3 { size = "big" } else { size = "small" }'.`,
+      `TeaseScript has no choice with '?' and ':'. Give the variable a plain first value, and choose on the next line, as in 'if score > 3 { size = "big" } else { size = "small" }'.`,
       ['let who = known ? "Ada" : askText("Name?")', "1:17"],
     ],
     [
@@ -151,7 +151,9 @@ test("where no row knows the slip, the error says only what stands wrongly", () 
     ["let o = new Thing()", "1:13", "'Thing'"],
     ["let version = 1.5.2", "1:18", "'.2'"],
     ["let sure = true ?", "1:17", "'?'"],
+    ['say line as vera, "x"', "1:10", "'as'"],
     ["say line instant", "1:10", "'instant'"],
+    ['say vera "Hello"', "1:10", "'\"Hello\"'"],
     ['say "a" "b ${1  + 2}"', "1:9", "'\"b ${1  + 2}\"'"],
     ['say "a" """b\nc"""', "1:9", "the text"],
     [`say "a" "${"x".repeat(59)}"`, "1:9", "the text"],

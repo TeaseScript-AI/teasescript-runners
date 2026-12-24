@@ -120,8 +120,8 @@ test("a list length assignment names the list", () => {
   assert.deepEqual(mismatches("let xs = [1]\nxs.length = 2\nexit"), [
     [
       "TSV043",
-      "A list has no property 'length' that can be set, so 'xs.length' cannot be set. The length follows the elements: add or remove elements instead, or call the clear method to remove all of them.",
-      "xs.length",
+      "Only objects, speakers, and timer, media, and message handles have properties to assign, but this is a list (integer[]).",
+      "xs",
     ],
   ]);
 });

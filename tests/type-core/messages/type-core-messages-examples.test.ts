@@ -360,7 +360,7 @@ const cases: readonly (readonly [string, string])[] = [
   ),
   [
     "let items = [hostValue]\nsay items.join\nexit\n",
-    "If every element can be shown as text, call the join method with parentheses. Otherwise, select an element or a property first.",
+    "Call the join method with parentheses, on elements that can be shown as text.",
   ],
   [
     'function show(x: string | integer) {\n  say x.trim\n}\nshow("a")\nshow(1)\nexit\n',

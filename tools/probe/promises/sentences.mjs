@@ -87,10 +87,7 @@ export function promiseOf(d) {
   }
   found = /^The (?:fallback|default) '.*?' stands in for (.*?), but '/s.exec(m);
   if (found) return naming({ form: "fallback", allowed: kindsIn(found[1]) });
-  found =
-    /^(.*?)(?:, declared on line \d+(?: of .+?)?,)? (?:is declared as|holds?|hold) (.*?), but '/s.exec(
-      m,
-    );
+  found = /^(.*?) (?:is declared as|holds?|hold) (.*?), but '/s.exec(m);
   if (found && (d.code === "TSV041" || d.code === "TSV044")) {
     const into = placeIn(found[1]);
     // (`'xs' holds whole numbers (integer[])`: the collection stands for its elements)
