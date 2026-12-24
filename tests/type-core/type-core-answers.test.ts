@@ -895,8 +895,7 @@ test("a written union of one type repeated answers as that type does (V30 §13, 
 test("each option's nested choice selects what its own objects hold (#1233)", () => {
   // (the two options' nested lists hold the same kinds at each property, but the second's selected `text` may be a
   // text: the store into `n` would warn of it with its check, never counted with the first option as one; an object as
-  // the outer choice's button value is TSV029 (V30 §19), a warning in a list the ask only reads (#8549), so the answer
-  // holds no list to choose from)
+  // the outer choice's button value is TSV029's error (V30 §19), so the answer holds no list to choose from)
   const { answers } = analysed(
     [
       'let options = [{text: "a", value: {choices: [{value: 1, text: "x"}, {text: null}]}}, {text: "b", value: {choices: [{value: 1, text: null}, {text: "x"}]}}]',
@@ -913,7 +912,7 @@ test("each option's nested choice selects what its own objects hold (#1233)", ()
       answers.diagnostics.map((d) => [d.class, d.code]),
       answers.checks.map((c) => c.kind),
     ],
-    ["warning-runtime-check", [["warning-runtime-check", "TSV029"]], ["operand"]],
+    ["compile-error", [["compile-error", "TSV029"]], []],
   );
 });
 

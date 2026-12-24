@@ -19,6 +19,7 @@ import { inMode, MODES } from "../../helpers/type-core-oracles.js";
 import {
   OPTIONS,
   candidate,
+  insideSlice,
   sited,
   inBothOrders,
   inBothOrdersAs,
@@ -274,84 +275,116 @@ test("a for loop's range bound that is a number or text is an error at the bound
 
 /**
  * #1173 (option C): an integer-only use is checked against the type of the place it reads, a place written `number` an
- * error whatever value it holds, V30 §12: each integer-only use the candidate route reaches, over the places a use
- * reads. A `number` narrowed by `is integer` is quiet (`narrowing/type-core-narrowing-reads.test.ts`).
+ * error whatever value it holds. The current checker is the reference here: over every integer-only use the candidate
+ * route reaches and the places a use reads, the candidate's errors are the current checker's, in the four modes. A
+ * `number` narrowed by `is integer` is quiet (`narrowing/type-core-narrowing-reads.test.ts`).
  */
-test("an integer-only use of a written number place gives each use's own error at the place's read, the count over every place, in the four modes (#1173)", () => {
-  // (each use with the code of its error)
-  const uses: readonly (readonly [code: string, use: (read: string) => string])[] = [
-    ["TSV011", (read) => `repeat ${read} { say "x" }`],
-    ["TSV043", (read) => `let xs = [1, 2]\nsay xs[${read}]`],
-    ["TSV010", (read) => `for i in ${read}..3 { say i }`],
-    ["TSV010", (read) => `for i in 1..${read} { say i }`],
-    ["TSV043", (read) => `let ys = [1, 2, 3]\nsay ys.take(${read})`],
+test("an integer-only use of a written number place is the current checker's error at every use, in the four modes (#1173)", () => {
+  const uses = [
+    (read: string) => `repeat ${read} { say "x" }`,
+    (read: string) => `let xs = [1, 2]\nsay xs[${read}]`,
+    (read: string) => `for i in ${read}..3 { say i }`,
+    (read: string) => `for i in 1..${read} { say i }`,
+    (read: string) => `let ys = [1, 2, 3]\nsay ys.take(${read})`,
     // (a text method's whole-number argument: its position, count or length)
-    ["TSV043", (read) => `say "abc".substring(${read})`],
-    ["TSV043", (read) => `say "abc".substring(0, ${read})`],
-    ["TSV043", (read) => `say "abc".repeat(${read})`],
-    ["TSV043", (read) => `say "abc".padStart(${read}, "x")`],
-    ["TSV043", (read) => `say "abc".padEnd(${read}, "x")`],
+    (read: string) => `say "abc".substring(${read})`,
+    (read: string) => `say "abc".substring(0, ${read})`,
+    (read: string) => `say "abc".repeat(${read})`,
+    (read: string) => `say "abc".padStart(${read}, "x")`,
+    (read: string) => `say "abc".padEnd(${read}, "x")`,
   ];
-  // (each place a use reads: a `number`'s, whatever it holds, and a `null` are errors at every use, V30 §12)
-  const places: readonly (readonly [before: string, read: string, errs: boolean])[] = [
-    ["", "1", false],
-    ["", "1.5", true],
-    ["let ps: number[] = [1]", "ps.get(0, default: 0)", true],
-    ["let ps: integer[] = [1]", "ps.get(0, default: 0)", false],
-    ["let ps: number[][] = [[1]]", "ps.get(0, default: [0])[0]", true],
-    ["let ps: number[][] = [[1]]", "ps.get(0, default: [0]).get(0, default: 0)", true],
-    ["let ps: integer[][] = [[1]]", "ps.get(0, default: [0])[0]", false],
-    ["function f: number {\n  return 1\n}", "f()", true],
-    ["function f: integer {\n  return 1\n}", "f()", false],
-    ["function f: number[] {\n  return [1]\n}", "f().get(0, default: 0)", true],
-    ["function f: integer[] {\n  return [1]\n}", "f().get(0, default: 0)", false],
-    ["let ps: number dict = dict{a: 1}", 'ps.remove("a")', true],
-    ["let ps: integer dict = dict{a: 1}", 'ps.remove("a")', false],
-    ["let ps: number[] = [1, 2]", "ps.remove(1)", true],
-    ["let ps: number[][] = [[1], [2]]", "ps.removeFirst()[0]", true],
-    ["function f: number dict {\n  return dict{a: 1}\n}", 'f().remove("a")', true],
-    ["let ps: (number dict)? = dict{a: 1}", 'ps.remove("a")', true],
-    ["let ps: (integer dict)? = dict{a: 1}", 'ps.remove("a")', false],
-    ["let ps: number dict[] = [dict{a: 1}]", 'ps[0].remove("a")', true],
-    ["let ps: integer dict[] = [dict{a: 1}]", 'ps[0].remove("a")', false],
-    ["let ps: (number[])? = [1, 2]", "ps.removeFirst()", true],
+  const programs = (use: (read: string) => string): readonly string[] => [
+    use("1"),
+    use("1.5"),
+    // (a `get` result reads its receiver's element)
+    `let ps: number[] = [1]\n${use("ps.get(0, default: 0)")}`,
+    `let ps: integer[] = [1]\n${use("ps.get(0, default: 0)")}`,
+    // (every read form that gives a part of a written place, composed too)
+    `let ps: number[][] = [[1]]\n${use("ps.get(0, default: [0])[0]")}`,
+    `let ps: number[][] = [[1]]\n${use("ps.get(0, default: [0]).get(0, default: 0)")}`,
+    `let ps: integer[][] = [[1]]\n${use("ps.get(0, default: [0])[0]")}`,
+    // (a call's result reads its function's written result type, through `analyseCore`: functions are outside the
+    // candidate route's slice)
+    `function f: number {\n  return 1\n}\n${use("f()")}`,
+    `function f: integer {\n  return 1\n}\n${use("f()")}`,
+    `function f: number[] {\n  return [1]\n}\n${use("f().get(0, default: 0)")}`,
+    `function f: integer[] {\n  return [1]\n}\n${use("f().get(0, default: 0)")}`,
+    // (a `remove` gives a dict's value, a list's `null`; composed with an index and from a call's result)
+    `let ps: number dict = dict{a: 1}\n${use('ps.remove("a")')}`,
+    `let ps: integer dict = dict{a: 1}\n${use('ps.remove("a")')}`,
+    `let ps: number[] = [1, 2]\n${use("ps.remove(1)")}`,
+    `let ps: number[][] = [[1], [2]]\n${use("ps.removeFirst()[0]")}`,
+    `function f: number dict {\n  return dict{a: 1}\n}\n${use('f().remove("a")')}`,
+    // (a removal per member of an optional receiver, composed too)
+    `let ps: (number dict)? = dict{a: 1}\n${use('ps.remove("a")')}`,
+    `let ps: (integer dict)? = dict{a: 1}\n${use('ps.remove("a")')}`,
+    `let ps: number dict[] = [dict{a: 1}]\n${use('ps[0].remove("a")')}`,
+    `let ps: integer dict[] = [dict{a: 1}]\n${use('ps[0].remove("a")')}`,
+    `let ps: (number[])? = [1, 2]\n${use("ps.removeFirst()")}`,
+
     ...["removeFirst()", "removeLast()", "removeAt(0)"].flatMap((removal) => [
-      ["let ps: number[] = [1, 2]", `ps.${removal}`, true] as const,
-      ["let ps: integer[] = [1, 2]", `ps.${removal}`, false] as const,
+      `let ps: number[] = [1, 2]\n${use(`ps.${removal}`)}`,
+      `let ps: integer[] = [1, 2]\n${use(`ps.${removal}`)}`,
     ]),
-    ["let p: number = 1", "p", true],
-    ["let p: number = 1.5", "p", true],
-    ["let p: number? = 1", "p", true],
-    ["let p: integer = 1", "p", false],
-    ["let p = 1", "p", false],
-    ["let p = 1.5", "p", true],
-    ["let p: number = hostValue", "p", true],
+    ...[
+      "let p: number = 1",
+      "let p: number = 1.5",
+      "let p: number? = 1",
+      "let p: integer = 1",
+      "let p = 1",
+      "let p = 1.5",
+      "let p: number = hostValue",
+    ].map((declaration) => `${declaration}\n${use("p")}`),
   ];
-  const errors = (source: string): string[] =>
-    candidate(source)
-      .diagnostics.filter((d) => d.severity === "error")
+  // (the candidate's errors, or, for a use the candidate route does not lower yet (`take`), the core analysis's)
+  const errors = (result: CompilationResult) =>
+    result.diagnostics
+      .filter((d) => d.severity === "error")
       .map((d) => `${d.code}@${d.span.start.offset}`);
-  for (const [index, [code, use]] of uses.entries())
-    for (const [before, read, errs] of places) {
-      const source = `${before}\n${use(read)}\nexit\n`;
-      const expected = errs ? [`${code}@${source.lastIndexOf(read)}`] : [];
-      // (one rule, `consume`, judges the place for every use: the count over every place in the four modes, each other
-      // use over one place that errs and one that does not)
-      if (index > 0 && before !== "let p: number = 1" && before !== "let p: integer = 1") continue;
-      for (const mode of index === 0 ? MODES : MODES.slice(0, 1)) {
-        const got = inMode(mode, () => errors(source));
-        assert.deepEqual(got, expected, `${source} ${JSON.stringify(mode)}`);
-      }
+  const coreErrors = (source: string): string[] => {
+    const inside = insideSlice(() => errors(candidate(source)));
+    if (inside !== null) return inside;
+    const request = coreRequest([{ path: "main.tease", source }], ["hostValue"]);
+    assert.ok(request !== null, source);
+    return analyseCore(request)
+      .diagnostics.filter((d) => d.class === "compile-error")
+      .map((d) => `${d.code}@${d.site.start}`);
+  };
+  for (const use of uses)
+    for (const program of programs(use)) {
+      const source = `${program}\nexit\n`;
+      const current = errors(compileSource(source, OPTIONS));
+      assert.deepEqual(
+        inBothOrders(() => coreErrors(source)),
+        current,
+        source,
+      );
+      assert.deepEqual(
+        inBothOrders(() => withoutSharing(() => coreErrors(source))),
+        current,
+        `${source} (unshared)`,
+      );
     }
-  // (a receiver that may be null: its null's error and the count's stand at one site)
-  for (const [before, read] of [
-    ["let ps: (number dict)?[] = [dict{a: 1}]", 'ps[0].remove("a")'],
-    ["function f: (number dict)? {\n  return dict{a: 1}\n}", 'f().remove("a")'],
-  ] as const) {
-    const source = `${before}\nrepeat ${read} { say "x" }\nexit\n`;
-    const sites = [...new Set(errors(source).map((error) => error.split("@")[1]))].join();
-    assert.equal(sites, String(source.lastIndexOf(read)), source);
-  }
+  // (a receiver that may be null: the current checker reports the receiver's null where the core reports the use, both
+  // an error at that site, the null contributing nothing to the removed value; since AD-1 the core also reports the
+  // receiver's null there, the route rule's error, so the sites are compared once each)
+  for (const use of uses)
+    for (const program of [
+      `let ps: (number dict)?[] = [dict{a: 1}]\n${use('ps[0].remove("a")')}`,
+      `function f: (number dict)? {\n  return dict{a: 1}\n}\n${use('f().remove("a")')}`,
+    ]) {
+      const source = `${program}\nexit\n`;
+      const sites = (found: readonly string[]) => [
+        ...new Set(found.map((error) => error.split("@")[1])),
+      ];
+      const current = sites(errors(compileSource(source, OPTIONS)));
+      assert.ok(current.length > 0, source);
+      assert.deepEqual(
+        inBothOrders(() => sites(coreErrors(source))),
+        current,
+        source,
+      );
+    }
   // (a set's `remove` gives `null`, no element: its error names the null, not a number)
   const removed = coreRequest([
     {

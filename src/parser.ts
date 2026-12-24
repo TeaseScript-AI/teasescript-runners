@@ -121,12 +121,10 @@ import {
   parseReturnStatement,
 } from "./parser/declarations.js";
 import { isTypeWord, notATypeAfter, parseTypeTask } from "./parser/types.js";
-import { COMPARE_VALUES, EQUALS_FOR_COLON } from "./parser/name-and-value.js";
-import { rangeAfterIs } from "./parser/value-after-is.js";
+import { EQUALS_FOR_COLON } from "./parser/name-and-value.js";
 import {
   afterStatementMessage,
   capitalWordMessage,
-  numberWithCommaMessage,
   otherAssignmentMessage,
   percentageMessage,
   statementEndMessage,
@@ -144,9 +142,6 @@ import {
 } from "./parser/literals.js";
 import { parseDurationUnit, parseUnitSuffix } from "./parser/units.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
-
-/** See `Parser.noteAtEnd`. A function looks at what follows only where the statement does end there. */
-type EndNote = string | null | (() => string | undefined);
 
 export interface ParseResult {
   readonly program: Program;
@@ -572,12 +567,8 @@ export class Parser {
   readonly #fixOffers: FixOffer[] = [];
   /** Whether this parser reads ahead for another, which keeps what it reads for the parse that counts (see `parseOnce`). */
   #speculative = false;
-  /** What to say where a statement, or a part of one, ends at the token `at` (see `noteAtEnd`), or at a `=` further on. */
-  #endNote: {
-    readonly at: number;
-    readonly note: EndNote;
-    readonly equals?: { readonly at: number; readonly note: string };
-  } | null = null;
+  /** What a statement that ends at the token `at` says there (see `noteAtStatementEnd`). */
+  #endNote: { readonly at: number; readonly note: string | null } | null = null;
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   #equalsInCall: number | null = null;
   /**
@@ -1448,76 +1439,14 @@ export class Parser {
     );
   }
 
-  /** Whether `value`, which was just read, is a name with a `=` after it, as in `playAudio file = "a.mp3"`. */
-  public isNameWithEquals(value: Expression | null): value is Identifier {
-    return (
-      value?.kind === "identifier" &&
-      this.check(TokenKind.Equal) &&
-      this.previous().span.start.offset === value.span.start.offset
-    );
+  /** Keeps what to say about such a `,` after a command that ends here, in case the statement around it ends here too. */
+  public noteOptionWithEquals(names: readonly string[], message: string): void {
+    if (this.atOptionWithEquals(names)) this.noteAtStatementEnd(message);
   }
 
-  /**
-   * Keeps what to say about such a `,` after a command that ends here (see `noteAtEnd`): `message`, and `otherwise` for
-   * another word on the same line. A list, a call or a `say` that took the `,` as its own ends at the `=`, which may
-   * then be a comparison, too. A command inside this one that ends here keeps its note where it has the option, or where
-   * its own error is enough.
-   */
-  public noteOptionWithEquals(names: readonly string[], message: string, otherwise?: string): void {
-    if (this.keptNote() === null) return;
-    if (this.atOptionWithEquals(names)) {
-      const equals = this.current + this.offsetAfterComma()! + 1;
-      if (this.#endNote?.equals?.at !== equals)
-        this.#endNote = {
-          at: this.current,
-          note: message,
-          equals: { at: equals, note: `${message} ${COMPARE_VALUES}` },
-        };
-    } else if (
-      otherwise !== undefined &&
-      this.keptNote() === undefined &&
-      this.check(TokenKind.Comma) &&
-      isWord(this.peek(1)) &&
-      this.peek(2).kind === TokenKind.Equal
-    )
-      this.noteAtEnd(otherwise);
-  }
-
-  /**
-   * Keeps what to say about the token here, in case the statement, or the part of one, around the command that ends
-   * here cannot go on; `null` where an error before it is enough for the statement.
-   */
-  public noteAtEnd(note: EndNote): void {
+  /** Keeps what to say about the token here, in case the statement around it ends here; `null` where an error before it is enough. */
+  public noteAtStatementEnd(note: string | null): void {
     this.#endNote = { at: this.current, note };
-  }
-
-  /**
-   * The note for the token here as it was kept, `undefined` without one. A command that ends here asks this, not
-   * `noteHere`: of many commands inside each other, each would read the options that follow again.
-   */
-  public keptNote(): EndNote | undefined {
-    const { equals } = this.#endNote ?? {};
-    if (equals?.at === this.current) return equals.note;
-    return this.#endNote?.at === this.current ? this.#endNote.note : undefined;
-  }
-
-  /** What the note for the token here says, `undefined` without one. */
-  public noteHere(): string | null | undefined {
-    const note = this.keptNote();
-    return typeof note === "function" ? note() : note;
-  }
-
-  /** Reports that the part of a statement being read cannot go on here, as the command before it noted or as `message`. */
-  public reportPartEnd(
-    code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
-    message: string,
-  ): void {
-    this.reportInsertion(code, this.noteHere() ?? message);
-  }
-
-  /** What to say about a number at `at` that follows a number and a comma, as in `1,5` (see `numberWithCommaMessage`). */
-  public numberWithComma(at = this.current, separate?: string): string | null {
-    return numberWithCommaMessage(this.tokens, at, separate);
   }
 
   /**
@@ -1906,10 +1835,9 @@ export class Parser {
         (this.#atHeadBlock() || AFTER_TYPE_TEST.has(this.peek().kind));
       this.reportSpan(
         parserDiagnosticCode.invalidType,
-        (alone && word?.kind === "rangeExpression" ? rangeAfterIs(test, value, word) : null) ??
-          (alone && word?.kind === "identifier"
-            ? notATypeAfter(test, word.name)
-            : `'${test}' checks a type. Use '${negated ? "!=" : "=="}' to compare values.`),
+        alone && word?.kind === "identifier"
+          ? notATypeAfter(test, word.name)
+          : `'${test}' checks a type. Use '${negated ? "!=" : "=="}' to compare values.`,
         compared?.span ?? first.span,
       );
       return value;
@@ -2368,7 +2296,7 @@ export class Parser {
         this.skipNewlines();
         if (index === null || !this.match(TokenKind.RightBracket)) {
           if (index !== null) {
-            this.reportPartEnd(
+            this.reportInsertion(
               parserDiagnosticCode.expectedDelimiter,
               "Expected ']' after the index expression.",
             );
@@ -2435,7 +2363,6 @@ export class Parser {
         }
         sawNamed = true;
       } else {
-        const start = this.current;
         const value = yield* parseChild(
           this.parseRequiredExpressionTask(nameWithEquals ? EQUALS_FOR_COLON.call : undefined),
         );
@@ -2446,7 +2373,7 @@ export class Parser {
             span: copySpan(value.span),
           } satisfies PositionalArgument);
         }
-        if (sawNamed && value !== null) this.#reportPositionalAfterNamed(value.span, start);
+        if (sawNamed && value !== null) this.#reportPositionalAfterNamed(value.span);
         sawPositional = true;
       }
       if (argument !== null) argumentsList.push(argument);
@@ -2819,7 +2746,7 @@ export class Parser {
     message: string,
   ): void {
     this.#returnToLineEnd();
-    this.reportPartEnd(code, message);
+    this.reportInsertion(code, message);
   }
 
   /** Gives back the newlines just skipped. */
@@ -2890,7 +2817,7 @@ export class Parser {
     ) {
       return;
     }
-    const noted = this.noteHere();
+    const noted = this.#endNote?.at === this.current ? this.#endNote.note : undefined;
     if (noted !== null && !this.#reportedHere()) {
       const timer = this.shared.timers.get(this.current);
       const known = statementEndMessage({
@@ -3092,13 +3019,10 @@ export class Parser {
     if (startsBinaryOperator(this.tokens, after)) this.current = after;
   }
 
-  /** Reports the argument at `span`, which starts at token `start`. */
-  #reportPositionalAfterNamed(span: SourceSpan, start: number): void {
-    const message =
-      "A positional argument may not follow a named argument. Move it before the named arguments, or name it too.";
+  #reportPositionalAfterNamed(span: SourceSpan): void {
     this.reportSpan(
       parserDiagnosticCode.mixedArguments,
-      this.numberWithComma(start, message) ?? message,
+      "A positional argument may not follow a named argument. Move it before the named arguments, or name it too.",
       span,
     );
   }

@@ -408,18 +408,14 @@ export function roleClasses(): { readonly classes: RuleClass[]; readonly none: s
 /** The role matrix's compositions, each a name, its program before its final `exit` and its record. */
 export const COMPOSITIONS: readonly (readonly [string, string, string])[] = (() => {
   const choice = (options: string): string => `let out = askChoice ${options}\nsay "AFTER"\n`;
-  // (outside data where only a known kind types the place: its boundary, C1's check beside it and its warning, #8583)
-  const stored = (against: string, span: string): string =>
-    `D written-target warning ${span} unknown\nC copy-type out [${against}] ${span}\n` +
-    `B copy-type out [${against}] ${span}`;
   const boundary = (against: string, span: string): string =>
-    `outcome warning-runtime-check\n${stored(against, span)}`;
+    `outcome valid\nB copy-type out [${against}] ${span}`;
   // (a button's value from outside the script owes C13's warning and its check at the value, `at`, beside the boundary,
-  // #1437, and what its store owes)
+  // #1437)
   const valued = (against: string, span: string, value = "hostValue", at = span): string =>
     `outcome warning-runtime-check\nD operator warning ${at} unknown\n` +
     `C operand ${value} [integer|number|string|boolean|duration|calendarDuration|angle|date|time|datetime|` +
-    `absoluteDateTime|null] ${at}\n${stored(against, span)}`;
+    `absoluteDateTime|null] ${at}\nB copy-type out [${against}] ${span}`;
   return [
     ["choice-list", choice("[1, hostValue]"), boundary("integer", "24:33")],
     [

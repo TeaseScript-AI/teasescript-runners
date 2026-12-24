@@ -157,7 +157,7 @@ const ROWS: readonly Row[] = [
     name: "outside data in a cell of a list",
     source: "let r = findImages(all: [hostValue])\nexit\n",
     warnings: [`TSV078@24:35 (${ACTS}: an operand its instruction does not take)`],
-    fix: "Keep the value in a new variable only when the script gets to it, and check its type first.",
+    fix: "Keep this value in a new variable and check its type first.",
     runs: [[5, "TSR081@24"]],
   },
   {

@@ -92,7 +92,6 @@ src/parser/timers.ts
 src/parser/tokens.ts
 src/parser/types.ts
 src/parser/units.ts
-src/parser/value-after-is.ts
 src/plan/capture-support.ts
 src/plan/control-flow.ts
 src/plan/dataflow.ts
@@ -414,12 +413,9 @@ src/type-inference/core/messages.ts
 src/type-inference/core/messages/asks.ts
 src/type-inference/core/messages/causes.ts
 src/type-inference/core/messages/code-forms.ts
-src/type-inference/core/messages/date-sums.ts
 src/type-inference/core/messages/duration-numbers.ts
 src/type-inference/core/messages/errors.ts
 src/type-inference/core/messages/literal-cells.ts
-src/type-inference/core/messages/name-uses.ts
-src/type-inference/core/messages/other-types.ts
 src/type-inference/core/messages/run-checked.ts
 src/type-inference/core/messages/site.ts
 src/type-inference/core/messages/storage.ts

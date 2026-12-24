@@ -622,7 +622,7 @@ test("a computed prefill that may fit its ask plans: outside data warned and che
           "warning",
           "TSV078",
           "prefill: «hostValue otherwise 2»",
-          "This value may be of another type here. If it is, the Tease stops with an error at this line. Keep the value in a new variable only when the script gets to it, and check its type first. The value comes from outside the script, so its type is known only when the script runs.",
+          "This value may be of another type here. If it is, the Tease stops with an error at this line. Keep this value in a new variable and check its type first. It comes from outside the script, so its type is known only when the script runs.",
         ],
       ],
       (value) => openedBy("askNumber", value ?? 2),
@@ -1057,60 +1057,6 @@ test("choice objects with displayable or unknown text run as today's", () => {
     'let o = {text: "t", value: 1}\nlet r = askChoice o',
   ])
     asToday(`${source}\nexit\n`);
-});
-
-test("a button that never fits is an error at it; one that may not fit warns, plays where it fits and stops as the ask opens where it does not (V30 §13, §19)", () => {
-  const error = (source: string, ...sites: readonly string[]) =>
-    answers(source, {
-      plan: false,
-      diagnostics: sitedIn(source, ...sites.map((site) => `error TSV029 ${site}`)),
-    });
-  error('let c = askChoice {text: "A", value: /x/}, "C"\nexit\n', "/x/");
-  error('let names = ["a"]\nlet c = askChoice [names]\nexit\n', "[«names»]");
-  error('let b = {text: "A", value: /x/}\nlet c = askChoice b, "C"\nexit\n', "askChoice «b»");
-  // (an error inside a button is none of the button: this one has no `text` too, and the choice stops)
-  const inside =
-    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
-  assert.ok("refused" in routed(inside).answer, inside);
-
-  // `hostValue` 1 brings the misfit, 2 does not
-  const swapped = (start: string, wrong: string, option = "b") =>
-    `let b${start}\nif hostValue == 1 {\n  b = ${wrong}\n}\nlet c = askChoice ${option}, "C"\nexit\n`;
-  for (const [source, site] of [
-    [swapped(' = {text: "A"}', '{text: "A", value: /x/}'), "askChoice «b»"],
-    [swapped(": object? = null", "{text: /x/}"), "askChoice «b»"],
-    [swapped(": object? = null", "{text: /x/}", "[b]"), "askChoice [«b»]"],
-    // (an empty list gives no buttons, whatever type its elements have)
-    [
-      'let all = [{text: "A", value: /x/}]\nlet n = 0\nif hostValue == 1 {\n  n = 1\n}\nlet c = askChoice all.take(n), "C"\nexit\n',
-      "askChoice «all.take(n)»",
-    ],
-    [
-      'let all: regex[] = []\nif hostValue == 1 {\n  all = [/x/]\n}\nlet none = []\nlet c = askChoice all + none, "C"\nexit\n',
-      "askChoice «all + none»",
-    ],
-  ] as const)
-    answersWithRuns(
-      source,
-      { plan: true, diagnostics: sitedIn(source, `warning TSV029 ${site}`) },
-      [
-        [1, "failed TSR052"],
-        [2, "halted -"],
-      ],
-    );
-  const outside = 'say askChoice {text: "A", value: hostValue}, "C"\nexit\n';
-  answersWithRuns(
-    outside,
-    { plan: true, diagnostics: sitedIn(outside, "warning TSV029 hostValue") },
-    [
-      ["a", "halted -"],
-      [LIST, "failed TSR052"],
-    ],
-  );
-  // (a property another object may lack is no fault of the button that reads it: its own read tells it)
-  const lent =
-    'function button(place) {\n  return {text: "Go", value: place.id}\n}\nlet room = {}\nif hostValue == 1 {\n  room = {id: "open"}\n}\nlet c = askChoice button(room), "C"\nexit\n';
-  assert.ok(!JSON.stringify(routed(lent).answer).includes("TSV029"), lent);
 });
 
 test("a button without a value returns its text, also beside a store into another object's value (V30 §19)", () => {

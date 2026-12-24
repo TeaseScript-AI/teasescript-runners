@@ -1,4 +1,4 @@
-import type { BinaryExpression, InteractionExpression, Program } from "../../../ast.js";
+import type { InteractionExpression, Program } from "../../../ast.js";
 import { expressionParts } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import type { SourceSpan } from "../../../source.js";
@@ -14,23 +14,6 @@ export interface CompactAsk {
 }
 
 type AskKind = InteractionExpression["interactionKind"];
-
-/**
- * What an operation is to the ask it stands in: `taken`, the `+` or comparison an ask without parentheses took into its
- * question, where it could be meant for the answer; `inside`, any other in a question, and a comparison such an ask took
- * into another of its parts. No operand of either is the ask's answer.
- */
-export type AskPlace = "taken" | "inside";
-
-/**
- * A program's asks without parentheses, each by its own site's offsets, and one that took an `and` or `or` also by the
- * offsets of that operation's first operand, where the operand's error stands; and, by theirs, the operations in an
- * ask's question and the conditions an ask without parentheses took into another of its parts.
- */
-export interface ProgramAsks {
-  readonly asks: ReadonlyMap<string, CompactAsk>;
-  readonly places: ReadonlyMap<string, AskPlace>;
-}
 
 /**
  * A condition with the answer of an ask of each kind, for a message to show: a comparison some answers make true and
@@ -52,31 +35,18 @@ export const joinedAsks = (ask: CompactAsk, operator: string): string | null =>
 /** The operators whose result is true or false; any other, as in `"Hi " + name`, can make the question itself. */
 const CONDITIONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
 
-/** The asks whose answer a `+` after them could have been meant for, and those for a comparison by size. */
-const ADDED: ReadonlySet<AskKind> = new Set(["text", "number", "integer"]);
-const ORDERED: ReadonlySet<AskKind> = new Set([...ADDED, "password", "date", "time", "datetime"]);
-
 const siteKey = ({ start, end }: SourceSpan): string => `${start.offset}:${end.offset}`;
 
-export function programAsks(program: Program): ProgramAsks {
+/**
+ * A program's asks without parentheses, each by its own site's offsets, and one that took an `and` or `or` also by the
+ * offsets of that operation's first operand, where the operand's error stands.
+ */
+export function compactAsks(program: Program): ReadonlyMap<string, CompactAsk> {
   const found = new Map<string, CompactAsk>();
-  const places = new Map<string, AskPlace>();
-  // (an ask in another's question, whose own question was read with that one)
-  const nested = new Set<object>();
   someNode(program, (node) => {
     if (node.kind !== "interactionExpression") return false;
     // EVIDENCE: invariant: a parser-owned node whose kind is `interactionExpression` is one.
     const ask = node as InteractionExpression;
-    const { question } = ask;
-    if (question !== null && !nested.has(ask))
-      someNode(question, (part) => {
-        if (part.kind === "interactionExpression") nested.add(part);
-        if (part.kind === "binaryExpression") {
-          // EVIDENCE: invariant: a parser-owned node whose kind is `binaryExpression` is one.
-          places.set(siteKey((part as BinaryExpression).span), "inside");
-        }
-        return false;
-      });
     const parts = expressionParts(ask);
     let end = (ask.speaker?.span ?? ask.commandSpan).end.offset;
     for (const part of parts) end = Math.max(end, part.span.end.offset);
@@ -97,16 +67,8 @@ export function programAsks(program: Program): ProgramAsks {
       )
         first = first.left;
       if (first !== part) found.set(siteKey(first.span), { took: part.span, kind });
-      places.set(siteKey(first.span), part === question && ORDERED.has(kind) ? "taken" : "inside");
     }
-    if (
-      question?.kind === "binaryExpression" &&
-      question.operator === "+" &&
-      ADDED.has(kind) &&
-      ask.prefill === null
-    )
-      places.set(siteKey(question.span), "taken");
     return false;
   });
-  return { asks: found, places };
+  return found;
 }

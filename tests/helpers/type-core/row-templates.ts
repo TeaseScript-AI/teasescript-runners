@@ -758,10 +758,10 @@ const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The positions no row cites, each with the host global there: a cue's position, and those that refuse an unknown
- * (#5691): a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:` (#5799).
+ * The positions that hold an unknown (#5691): a cue's position, a date or time prefill, `askForm`'s `onTimeout:` and a
+ * field's `optional:` (#5799), each with the host global there, which they refuse.
  */
-const UNCITED_OPERANDS = {
+const HELD_OPERANDS = {
   playMediaStatement: {
     at: ['playAudio "a.mp3" {\n  at hostValue {\n    say "c"\n  }\n}'],
     beforeEnd: ['playAudio "a.mp3" {\n  beforeEnd hostValue {\n    say "c"\n  }\n}'],
@@ -785,24 +785,24 @@ const UNCITED_OPERANDS = {
 
 /**
  * Every operand position the declared positions sample: the guard's (`OPERAND_TEMPLATES`), a choice object's, a form
- * argument's, one no row cites, a built-in's argument and a unit's amount.
+ * argument's, a held one's, a built-in's argument and a unit's amount.
  */
 export const SAMPLED_TEMPLATES: typeof OPERAND_TEMPLATES = {
   ...OPERAND_TEMPLATES,
   ...EXPRESSION_OPERANDS,
   playMediaStatement: {
     ...OPERAND_TEMPLATES.playMediaStatement,
-    ...UNCITED_OPERANDS.playMediaStatement,
+    ...HELD_OPERANDS.playMediaStatement,
   },
   playMediaExpression: {
     ...OPERAND_TEMPLATES.playMediaExpression,
-    ...UNCITED_OPERANDS.playMediaExpression,
+    ...HELD_OPERANDS.playMediaExpression,
   },
   interactionExpression: {
     ...ASK_OPERANDS,
     ...CHOICE_OBJECT_OPERANDS,
     ...FORM_ARGUMENT_OPERANDS,
-    ...UNCITED_OPERANDS.interactionExpression,
+    ...HELD_OPERANDS.interactionExpression,
   },
 };
 

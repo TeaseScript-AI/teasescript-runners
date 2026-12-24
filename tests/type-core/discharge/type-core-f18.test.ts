@@ -329,15 +329,13 @@ const FALLBACK_CHAINS: readonly {
 })();
 
 test("a typed call keeps its reader behind any number of nested fallbacks: the landing's lookup has no nesting cut (#2406)", () => {
-  // (main cut the lookup at 256 ancestors and read the cut as a written destination, losing the call's reader; the
-  // 1,024 of two forms check for a higher cut through that depth: at a written landing the reader, at a copy the warning)
+  // (main cut the lookup at 256 ancestors and read the cut as a written destination, losing the call's reader; one
+  // 1,024 case checks for a higher cut through that depth)
   for (const mode of MODES)
     for (const chain of FALLBACK_CHAINS)
-      for (const n of mode !== MODES[0]
-        ? [256]
-        : chain === FALLBACK_CHAINS[0] || chain.form === "a written landing"
-          ? [255, 256, 1_024]
-          : [255, 256]) {
+      for (const n of mode === MODES[0] && chain === FALLBACK_CHAINS[0]
+        ? [255, 256, 1_024]
+        : [255, 256]) {
         const { form, source: sourceOf, call, reader, codes, runs } = chain;
         const where = `${form}, ${n} fallbacks (mode ${JSON.stringify(mode)})`;
         const source = sourceOf(call + " otherwise null".repeat(n));

@@ -1,30 +1,20 @@
 import { isMessagePresentationOption } from "./message-presentation.js";
 import type {
   AssignmentStatement,
-  CallExpression,
   Expression,
-  InteractionExpression,
   ObjectLiteral,
   Program,
   PropertyAccessExpression,
   Statement,
 } from "./ast.js";
-import { isAskImageCall } from "./capture-call.js";
 import { markupColorProblem, messageColorProblem, normalizeColor } from "./color.js";
-import {
-  knownVisibleText,
-  staticChoiceValue,
-  staticVisibleText,
-  type KnownValue,
-} from "./static-evaluation.js";
+import { knownVisibleText, staticVisibleText, type KnownValue } from "./static-evaluation.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
-import { namedAskArguments, unwrap } from "./expression-children.js";
 import { rejectedColorTag } from "./message-markup.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
 import { messageText } from "./runtime/values/text-length.js";
 import { quotedText } from "./runtime/values/value-text.js";
 import { shownChoice } from "./runtime/values/value-types.js";
-import type { SourceSpan } from "./source.js";
 
 /** The speaker properties that are presentation options, which `presentationPropertyDiagnostics` checks. */
 const SPEAKER_PRESENTATION_PROPERTIES: ReadonlySet<string> = new Set([
@@ -40,11 +30,6 @@ type Shown = (expression: Expression) => string | undefined;
 type Known = (expression: Expression) => KnownValue | undefined;
 /** Whether a store into the property may only reach speakers the type check names. */
 type Reaches = (target: PropertyAccessExpression) => boolean;
-/** Which places cannot run (`WayFacts.cannotRun`), and an error there as its warning (ADR 0021 rule 1.11). */
-interface DeadCode {
-  readonly cannotRun: (span: SourceSpan) => boolean;
-  readonly parked: (error: Diagnostic) => Diagnostic;
-}
 
 function presentationPropertyDiagnostics(
   name: string,
@@ -109,28 +94,22 @@ export function messageColorDiagnostics(
 }
 
 /**
- * The problems above at every authored place of `program` whose value `known` gives (V30 §37), a colour stored where
- * `reaches` says that the target is a property of speakers the type check names included, and in the text written in
- * what an ask says; in source order. In code that cannot run each is a warning, but for a speaker's declaration (ADR
- * 0021 rule 1.11).
+ * The problems above at every authored place of `program` whose value `known` gives, such as a colour held in a variable
+ * or joined from texts (V30 §37): a speaker's presentation properties, a colour stored into one where `reaches` says
+ * that the target is a property of speakers the type check names (`storedColors`), the options of a message's or a
+ * question's mode, and the text of a `say`, in source order.
  */
 export function knownPresentationDiagnostics(
   program: Program,
   known: Known,
   reaches: Reaches,
-  dead: DeadCode,
 ): readonly Diagnostic[] {
   // (a message's text: the visible text of a known scalar, where a known `null` shows no markup)
   const shown = (expression: Expression) => {
     const value = known(expression);
     return value === null ? undefined : knownVisibleText(value);
   };
-  // (the text written in an ask alone, since a test around the ask may keep another known value out, #8081; none where
-  // the analysis stopped before it knew any value, which says of no code that it cannot run)
-  const written = (expression: Expression) =>
-    known(expression) === undefined ? undefined : staticVisibleText(expression);
   const found: Diagnostic[] = [];
-  const declared: Diagnostic[] = [];
   const options = (presentation: ObjectLiteral | null | undefined) => {
     for (const property of presentation?.properties ?? [])
       found.push(...presentationPropertyDiagnostics(property.name.name, property.value, known));
@@ -142,7 +121,7 @@ export function knownPresentationDiagnostics(
       case "speakerDeclaration":
         for (const property of command.properties)
           if (SPEAKER_PRESENTATION_PROPERTIES.has(property.name.name))
-            declared.push(
+            found.push(
               ...presentationPropertyDiagnostics(property.name.name, property.value, known),
             );
         break;
@@ -154,82 +133,13 @@ export function knownPresentationDiagnostics(
       case "interactionExpression":
       case "callExpression":
         options(command.presentation);
-        for (const text of saidByAsk(command))
-          found.push(...messageColorDiagnostics(text, written));
         break;
       case "assignmentStatement":
         found.push(...storedColors(command, reaches, known));
         break;
     }
   }
-  return [...declared, ...parkedWhereDead(program, found, dead)].sort(
-    (left, right) => left.span.start.offset - right.span.start.offset,
-  );
-}
-
-/** `errors`, each inside a part of `program` that cannot run as its warning. */
-function parkedWhereDead(
-  program: Program,
-  errors: readonly Diagnostic[],
-  { cannotRun, parked }: DeadCode,
-): readonly Diagnostic[] {
-  if (errors.length === 0) return errors;
-  const spans = [...syntaxNodes(program)].flatMap((node) => {
-    // EVIDENCE: invariant: the parser gives every statement and expression its `span`.
-    const { span } = node as Partial<Statement | Expression>;
-    return span !== undefined && cannotRun(span) ? [span] : [];
-  });
-  return errors.map((error) =>
-    spans.some(
-      ({ start, end }) =>
-        start.offset <= error.span.start.offset && error.span.end.offset <= end.offset,
-    )
-      ? parked(error)
-      : error,
-  );
-}
-
-/**
- * The texts an ask certainly says in the chat as `say` does (V30 §20): its question, a form's `outro:`, and the
- * `description:` of its fields written in place (`literalFields`); none for a call that is no ask.
- */
-function saidByAsk(ask: InteractionExpression | CallExpression): readonly Expression[] {
-  const named =
-    ask.kind === "interactionExpression"
-      ? namedAskArguments(ask)
-      : isAskImageCall(ask)
-        ? ask.arguments.map((argument) => ({
-            name: argument.kind === "namedArgument" ? argument.name.name : "message",
-            value: argument.value,
-          }))
-        : [];
-  return named.flatMap(({ name, value }) =>
-    name === "message" || name === "outro"
-      ? [value]
-      : name === "fields"
-        ? literalFields(value)
-            .flatMap(literalProperties)
-            .flatMap((part) => (part.name.name === "description" ? [part.value] : []))
-        : [],
-  );
-}
-
-/**
- * The fields a form certainly has, written in place as an object or a dict (V30 §20); none for any other expression. A
- * dict's later equal key replaces an entry (V30 §40), so one before a computed key, or with one, counts only as the last.
- */
-function literalFields(fields: Expression): readonly Expression[] {
-  const written = unwrap(fields);
-  if (written.kind !== "dictLiteral") return literalProperties(written).map((field) => field.value);
-  const { entries } = written;
-  const computed = entries.findLastIndex((entry) => staticChoiceValue(entry.key) === undefined);
-  return entries.slice(Math.min(computed + 1, entries.length - 1)).map((entry) => entry.value);
-}
-
-/** The properties of an object written in place, in parentheses or not; none for any other expression. */
-function literalProperties(expression: Expression): ObjectLiteral["properties"] {
-  const written = unwrap(expression);
-  return written.kind === "objectLiteral" ? written.properties : [];
+  return found.sort((left, right) => left.span.start.offset - right.span.start.offset);
 }
 
 /**

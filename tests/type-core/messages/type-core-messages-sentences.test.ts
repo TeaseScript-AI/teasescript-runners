@@ -91,7 +91,7 @@ test("each context word's cause says why the value may be of another type, on th
     ],
   );
   word("cp9-cells/X3/element", [
-    `W TSV011 'xs[0]': ${COUNT}, but 'xs[0]' may be a number here. ${STOPS} ${ROUND} The value is a list element, ` +
+    `W TSV011 'xs[0]': ${COUNT}, but 'xs[0]' may be a number here. ${STOPS} ${ROUND} 'xs[0]' is a list element, ` +
       "and any element of the list may be a number.",
   ]);
   word("cp9-cells/r46/m3/astra-m3/external-receiver/index-store", [
@@ -104,9 +104,10 @@ test("each context word's cause says why the value may be of another type, on th
   word("cp9-cells/F19a/direct", [
     // (a store into a speaker gives it the property: no stop, #1195 rule 3)
     "W TSV043 'player.n': 'player' may not have property 'n' here. A speaker takes the property when the script runs.",
-    `W TSV011 'player.n': ${COUNT}, but 'player.n' may be a value of another type here. ${STOPS} Keep the value ` +
+    `W TSV011 'player.n': ${COUNT}, but 'player.n' may be a value of another type here. ${STOPS} Keep 'player.n' ` +
       "in a new variable, as in 'let value = player.n', and check it, as in 'if value is integer { repeat value {} }'. " +
-      "The type of the value is known only when the script runs.",
+      "The type of " +
+      "'player.n' is known only when the script runs.",
     "W TSV043 'player.n': 'player' may not have property 'n' here. If it does not, the Tease stops with an error " +
       `at this line. Assign 'player.n' before this line. ${speaker}`,
   ]);
@@ -204,8 +205,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let name: string = "Ann"\nlet copy = name\ncopy = 3\nexit\n',
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
-        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To allow both, declare " +
-        "'copy' as 'let copy: string | integer = name'.",
+        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'.",
     ],
   ],
   [
@@ -387,10 +387,10 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     "let xs = [7, null]\nsay xs[0] + 1\nexit\n",
     [
-      `W TSV043 'xs[0]': '+' needs a number, but 'xs[0]' may be null here. ${STOPS} Keep the value in a new variable, ` +
+      `W TSV043 'xs[0]': '+' needs a number, but 'xs[0]' may be null here. ${STOPS} Keep 'xs[0]' in a new variable, ` +
         "as in 'let value = xs[0]', and check it, as in 'if value != null { say value + 1 }', or give a fallback, " +
         "as in " +
-        "'(xs[0] otherwise 0)'. The value is a list element, and any element of the list may be null.",
+        "'(xs[0] otherwise 0)'. 'xs[0]' is a list element, and any element of the list may be null.",
     ],
   ],
   // C6
@@ -444,7 +444,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     "for x in 1 { }\nexit\n",
     [
-      "E TSV012 '1': A 'for' loop goes through a list, set, dict, or range, but '1' is a whole number (integer). To count, write a range of whole numbers: '1..=5' counts from 1 to 5, and '0..5' from 0 to 4.",
+      "E TSV012 '1': A 'for' loop goes through a list, set, dict, or range, but '1' is a whole number (integer).",
     ],
   ],
   // ADR 0021 1.3, A8: a literal's elements of one type
@@ -719,8 +719,10 @@ test("a word that came with its value from another line names that value's origi
   count(
     "let n = 1\nif hostValue { n = 1.5 }\nrepeat n + 1 {}\nexit\n",
     "n + 1",
-    // (`n` is set there, not the sum)
-    ROUND,
+    from(
+      "n + 1",
+      "an 'if' or another branch, so which value it gets depends on which branch runs.",
+    ),
   );
   count(
     "let n = 1\nrepeat 2 {\nrepeat n {}\nn = 1.5\n}\nexit\n",
@@ -772,7 +774,7 @@ test("a word that came with its value from another line names that value's origi
   count(
     "let xs = [1, 1.5]\nrepeat xs[0] {}\nexit\n",
     "xs[0]",
-    "The value is a list element, and any element of the list may be a number.",
+    "'xs[0]' is a list element, and any element of the list may be a number.",
   );
   count(
     "let xs = [1, 1.5]\nlet c = xs[0]\nrepeat c {}\nexit\n",
@@ -789,7 +791,7 @@ test("a word that came with its value from another line names that value's origi
   count(
     'let room = {n: 1}\nroom = {name: "hall"}\nlet c = {ok: room.n}\nrepeat c.ok {}\nexit\n',
     "c.ok",
-    "The value comes from a property that an object may lack.",
+    from("c.ok", "a property that an object may lack."),
   );
   // a reference union: each warning names its own kind, and a speaker's alone gets the speaker's fix
   const member =

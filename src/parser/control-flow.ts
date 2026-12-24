@@ -30,7 +30,6 @@ import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "
 import { parseTaggedQuery } from "./tag-queries.js";
 import { notAType, parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
-import { emptyAfterCaseIs, isEmptyWord, rangeAfterCaseIs } from "./value-after-is.js";
 
 export function parseLabelStatement(parser: Parser): LabelStatement | null {
   const keyword = parser.advance();
@@ -257,7 +256,7 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
       let typeTest: SwitchTypeTest | null = null;
       let values: readonly Expression[] | null = Object.freeze([]);
       if (parser.check(TokenKind.KeywordIs)) {
-        typeTest = yield* parseChild(parseCaseTypeTestTask(parser, subject));
+        typeTest = yield* parseChild(parseCaseTypeTestTask(parser));
         if (typeTest === null) values = null;
       } else {
         values = parseCaseValues(parser);
@@ -351,68 +350,27 @@ function atSwitchClause(parser: Parser): ReturnType<AtFollower> {
   }
 }
 
-/** What stands after a whole operand of a case. */
-const AFTER_CASE_OPERAND: ReadonlySet<TokenKind> = new Set([
-  TokenKind.LeftBrace,
-  TokenKind.Comma,
-  TokenKind.Newline,
-  TokenKind.Colon,
-]);
-
-/** The operator of a range of two numbers or names that is the whole operand of a case, as in `(-2..high) {`. */
-function rangeOperatorAhead(parser: Parser): TokenKind | null {
-  let offset = 0;
-  const skipBound = (): boolean => {
-    if (parser.peek(offset).kind === TokenKind.Minus) offset += 1;
-    const { kind } = parser.peek(offset);
-    offset += 1;
-    return kind === TokenKind.NumberLiteral || kind === TokenKind.Identifier;
-  };
-  let open = 0;
-  while (parser.peek(offset + open).kind === TokenKind.LeftParenthesis) open += 1;
-  offset += open;
-  if (!skipBound()) return null;
-  const operator = parser.peek(offset);
-  offset += 1;
-  if (!isRangeOperator(operator) || !skipBound()) return null;
-  for (; open > 0; open -= 1, offset += 1)
-    if (parser.peek(offset).kind !== TokenKind.RightParenthesis) return null;
-  return AFTER_CASE_OPERAND.has(parser.peek(offset).kind) ? operator.kind : null;
-}
-
 /** `is T` or `is not T` after `case`: one type, or a union for several, as in `case is integer | string`. */
-function* parseCaseTypeTestTask(
-  parser: Parser,
-  switched: Expression | null,
-): ParseTask<SwitchTypeTest | null> {
+function* parseCaseTypeTestTask(parser: Parser): ParseTask<SwitchTypeTest | null> {
   const keyword = parser.advance();
   parser.skipContinuationNewlines();
   const negated = parser.matchNot();
   parser.skipContinuationNewlines();
   if (parser.atComparedValue()) {
-    const test = negated ? "is not" : "is";
     const word = parser.peek();
-    const range = rangeOperatorAhead(parser);
-    const compared =
-      range === null ? null : rangeAfterCaseIs(test, switched, range === TokenKind.RangeInclusive);
-    if (compared !== null) {
-      parser.reportToken(parserDiagnosticCode.invalidType, compared, word);
-      return null;
-    }
     const after = parser.peek(1).kind;
     const alone =
       word.kind === TokenKind.Identifier &&
-      (AFTER_CASE_OPERAND.has(after) || after === TokenKind.KeywordOr);
-    if (alone && isEmptyWord(word.lexeme)) {
-      parser.reportToken(
-        parserDiagnosticCode.invalidType,
-        emptyAfterCaseIs(test, word.lexeme),
-        word,
-      );
-      return null;
-    }
-    const subject = alone ? notAType(word.lexeme).message : `'case ${test}' checks a type.`;
-    // Said of every value, since a case takes no variable and no computed value (V30 §32).
+      (after === TokenKind.LeftBrace ||
+        after === TokenKind.Comma ||
+        after === TokenKind.Newline ||
+        after === TokenKind.Colon ||
+        after === TokenKind.KeywordOr);
+    const subject = alone
+      ? notAType(word.lexeme).message
+      : `'case ${negated ? "is not" : "is"}' checks a type.`;
+    // Said of every value, since a case takes no variable and no computed value (V30 §32). Leaving out a range has no
+    // advice here: '!=' does not test whether it holds a number, and 'default' comes after every other case.
     const advice = negated
       ? `To leave out one text, number or variable, use 'if' and '!=' in place of the 'switch', as in 'if mood != "happy"' or 'if mood != favourite'.`
       : `To compare with a fixed value, such as a text or a number, write it after 'case', or several with commas, as in 'case "open", "closed"'. To compare with a variable or a computed value, use 'if' and '=='.`;

@@ -361,7 +361,7 @@ test("a pushed read's graph is built as shared work: counted to the total, never
   let outside = 0;
   let inside = 0;
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
-    if (args[0] === "structureSteps" && /frontier(\.[jt]s|\/)/u.test(new Error().stack!))
+    if (args[0] === "structureSteps" && /frontier(\.js|\/)/u.test(new Error().stack!))
       if (this.sharing) inside += 1;
       else outside += 1;
     charge.apply(this, args);
@@ -425,7 +425,7 @@ test("a chain's root index is shared work through each caller that first builds 
   let [shared, owned] = [0, 0];
   WorkLedger.prototype.charge = function (this: WorkLedger, ...args) {
     // (the index's own making: a charge inside `positions.ts`'s helper, not the accessor's frame)
-    if (/at chainOf \(.*positions\.[jt]s/.test(new Error().stack!))
+    if (/at chainOf \(.*positions\.js/.test(new Error().stack!))
       if (this.sharing) shared += 1;
       else owned += 1;
     charge.apply(this, args);

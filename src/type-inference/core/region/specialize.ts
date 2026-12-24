@@ -53,10 +53,7 @@ const STEPS = "regionSteps";
 
 /** What one regional request gave: its checked result with its own refusals listed, as the route would meet them. */
 export interface RegionalOutput {
-  /** Without `known`, which holds the request's whole analysis: each output is held until all functions' are compared. */
-  readonly checked: Required<
-    Pick<TypeCheckResult, "diagnostics" | "runtimeChecks" | "coreChecks">
-  > & { readonly known?: never };
+  readonly checked: TypeCheckResult;
   /** Its refusals: each sentence and site, in the request's own positions. */
   readonly refusals: readonly {
     readonly what: string;

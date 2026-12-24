@@ -18,20 +18,17 @@ import {
 import { codeOf, pathPhrase } from "../../messages.js";
 import { methodCategory } from "../../method-categories.js";
 import { stablePath } from "../../narrowing/narrowings.js";
-import { propertyName, siteKey } from "../../program.js";
+import { propertyName, propertyStep, siteKey } from "../../program.js";
 import { type StepOp, writtenName } from "../../projection-steps.js";
 import { propertyNames, type PropertyNamesTask } from "../../property-names.js";
 import {
   contextOf,
   offendingKinds,
-  elementStep,
-  keySteps,
   provenanceOf,
   type ContextDetail,
   type CoreDiagnostic,
   type DiagnosticKind,
   type DiagnosticRule,
-  type NullWarned,
   type Obligation,
   type ObligationKind,
   type RequiredKind,
@@ -85,7 +82,14 @@ export function nullAtOperand(
   domain: readonly ItemTag[],
   fits: readonly Item[],
 ): CoreDiagnostic {
-  const owes = nullCheck(walk, site, domain);
+  const target = walk.pass.program.textAt(site);
+  const owes = obligation(
+    "null-check",
+    site,
+    target,
+    domain.map((tag) => requiredKind(tag)),
+    `check that ${target} is not null`,
+  );
   const rule = { rule: "run-checked", domain } as const;
   const error =
     arriving === undefined
@@ -94,33 +98,6 @@ export function nullAtOperand(
   return error === null || losesCheck(walk, site, error)
     ? owed(walk, "operator", site, item, owes, rule, fits)
     : error;
-}
-
-/**
- * The warning of a possible `null` (`item`) at a place that only warns (`NullWarned`): no route is asked, and no fact
- * for a fix, as it names none.
- */
-export function warnedNull(
-  walk: Consumers,
-  site: SourceSite,
-  item: Item,
-  domain: readonly ItemTag[],
-  warned: NullWarned,
-): CoreDiagnostic {
-  const rule = { rule: "run-checked", domain, warned } as const;
-  return owed(walk, "operator", site, item, nullCheck(walk, site, domain), rule, []);
-}
-
-/** The check for `null` the run owes at `site`, an operand that takes `domain`. */
-function nullCheck(walk: Consumers, site: SourceSite, domain: readonly ItemTag[]): Obligation {
-  const target = walk.pass.program.textAt(site);
-  return obligation(
-    "null-check",
-    site,
-    target,
-    domain.map((tag) => requiredKind(tag)),
-    `check that ${target} is not null`,
-  );
 }
 
 /** The steps that read an element of a collection. */
@@ -723,9 +700,8 @@ export function storeWarning(
 }
 
 /**
- * Whether `value` is a typed load or parse whose default leaves a collection empty on the way `below`, or a copy of a
- * variable whose one whole store is its declaration with such a call, or of a part of it. After more than one copy
- * (`Contract.keyIdentity`) no store may stand on the way to that collection or in it; after one, none is looked for.
+ * Whether `value` is a typed load or parse, or a copy of a variable that holds only the one its declaration stores, or
+ * of a part of it, whose default leaves a collection empty on the way `below`.
  */
 function emptyDefault(walk: Consumers, value: PlaceId, below: readonly string[]): boolean {
   const { program, definitions, contract, values } = walk.pass;
@@ -734,22 +710,12 @@ function emptyDefault(walk: Consumers, value: PlaceId, below: readonly string[])
   let path = below;
   const copied = contract.copiedKey(value);
   if (copied !== null) {
-    const source = contract.keyIdentity(copied).key ?? copied;
-    const holder = keyPlace(source);
+    const holder = keyPlace(copied);
     const declared = definitions.declOf.get(holder);
     const stored = definitions.byKey.get(keptKey(work, holder, [])) ?? [];
     if (declared === undefined || stored.length !== 1 || stored[0] !== declared) return false;
     call = declared.value;
-    path = keptSteps(work, stepsArray(keyStepsIn(contract, source)), below);
-    const collection = path.indexOf("element");
-    if (collection >= 0 && holder !== keyPlace(copied)) {
-      for (let length = 1; length <= collection; length += 1) {
-        work.charge("checks");
-        if (definitions.byKey.has(keptKey(work, holder, path.slice(0, length)))) return false;
-      }
-      if (definitions.keysBelow(keptKey(work, holder, path.slice(0, collection))).length > 0)
-        return false;
-    }
+    path = keptSteps(work, stepsArray(keyStepsIn(contract, copied)), below);
   }
   const fallback = call === undefined ? undefined : typedDefaultPlace(contract, call);
   if (fallback === undefined || fallback === null) return false;
@@ -757,7 +723,7 @@ function emptyDefault(walk: Consumers, value: PlaceId, below: readonly string[])
   if (site === null) return false;
   const node = program.exprAt(site);
   return path.some((step, index) => {
-    if (step !== "element") return false;
+    if (step !== "element" && step !== "entry") return false;
     work.charge("checks");
     const items = walk.run(values.valueItems(fallback, node, path.slice(0, index + 1)));
     return items.every((item) => item.tag === "empty");
@@ -789,12 +755,18 @@ function loadOrigin(
     into.name !== rule.root.name
   )
     return undefined;
-  // (the place's steps below where the value lands)
-  const steps = keySteps(rule.steps);
+  // (the place's steps below where the value lands, as the rule names them)
+  const steps = rule.steps.map((step) =>
+    "property" in step
+      ? propertyStep(step.property)
+      : step.collection === "dict"
+        ? "entry"
+        : "element",
+  );
   if (d.path.length > steps.length || !d.path.every((step, index) => step === steps[index]))
     return undefined;
   const below = steps.slice(d.path.length);
-  if (below.every((step) => step === "element")) return undefined;
+  if (!below.some((step) => step !== "element" && step !== "entry")) return undefined;
   if (emptyDefault(walk, value, below)) return EMPTY_DEFAULT;
   const loadOf = (place: PlaceId | undefined): SourceSite | undefined => {
     const constraint = place === undefined ? undefined : program.opOf.get(place);
@@ -802,31 +774,27 @@ function loadOrigin(
       ? constraint.site
       : undefined;
   };
-  // a key's step as a message words it, by the kinds the analysis answers above it (`receiver`); `null` where they do
-  // not all have the step
-  const worded = (receiver: readonly Item[], step: string): string | null => {
-    const kinds = receiver.map((found) => found.tag);
-    if (kinds.length === 0) return null;
-    if (step !== "element") return kinds.every((kind) => kind === "object") ? step : null;
-    const word = elementStep(kinds);
-    return word === "entry" || kinds.every((kind) => kind === "list" || kind === "set")
-      ? word
-      : null;
-  };
+  // the receivers' kinds the analysis answers, each step's (`receiver` the items above it)
+  const fits = (receiver: readonly Item[], step: string): boolean =>
+    receiver.length > 0 &&
+    receiver.every((found) =>
+      step === "element"
+        ? found.tag === "list" || found.tag === "set"
+        : step === "entry"
+          ? found.tag === "dict"
+          : found.tag === "object",
+    );
   const node = program.exprAt(site);
-  const belowWords: string[] = [];
   for (let length = 0; length < below.length; length += 1) {
     work.charge("checks");
     const receiver = withoutEmpty(walk.run(values.valueItems(value, node, below.slice(0, length))));
-    const word = worded(receiver, below[length]!);
-    if (word === null) return undefined;
-    belowWords.push(word);
+    if (!fits(receiver, below[length]!)) return undefined;
   }
   // (the load itself, the declaration's value)
   const own = loadOf(value);
   if (own !== undefined)
     return definitions.declOf.get(d.place) === d
-      ? { load: own, holder: into.name, path: belowWords }
+      ? { load: own, holder: into.name, path: below }
       : undefined;
   // (a copy: the variable's one definition, its declaration of the load, and no definition below it on the way)
   const copied = contract.copiedKey(value);
@@ -847,19 +815,18 @@ function loadOrigin(
     mine[0] !== declared
   )
     return undefined;
-  const copiedWords: string[] = [];
   for (let length = 0; length <= path.length; length += 1) {
     work.charge("checks");
     const key = keptKey(work, holder, path.slice(0, length));
     if (definitions.loopAdds.has(key) || (length > 0 && definitions.byKey.has(key)))
       return undefined;
-    if (length < copiedSteps.length) {
-      const word = worded(withoutEmpty(walk.run(contract.contractOf(key))), path[length]!);
-      if (word === null) return undefined;
-      copiedWords.push(word);
-    }
+    if (
+      length < copiedSteps.length &&
+      !fits(withoutEmpty(walk.run(contract.contractOf(key))), path[length]!)
+    )
+      return undefined;
   }
-  return { load, holder: kind.name, path: keptSteps(work, copiedWords, belowWords) };
+  return { load, holder: kind.name, path };
 }
 
 /**

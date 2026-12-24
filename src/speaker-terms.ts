@@ -16,25 +16,18 @@ import {
 import { isList } from "./values/value-predicates.js";
 import type { SerializableRuntimeValue } from "./values/value-shapes.js";
 
-/** The genders that give a speaker's terms their words (V30 §37), in the order of {@link GENDER_TERMS}' defaults. */
-const TERM_GENDERS = ["male", "female", "nonbinary"] as const;
-
 /**
  * The terms whose defaults a speaker's `gender` gives (V30 §37, "Gender defaults and overrides", "Anatomical and arousal
- * terms", and "Dynamic action terms"): for each, its default by {@link TERM_GENDERS}, `"nonbinary"` giving only the
- * four pronouns one (ADR 0035). Another gender gives none.
+ * terms", and "Dynamic action terms"): for each, its `"male"` and its `"female"` default. Another gender gives none.
  */
-export const GENDER_TERMS: ReadonlyMap<
-  string,
-  readonly [male: string, female: string, nonbinary?: string]
-> = new Map([
+export const GENDER_TERMS: ReadonlyMap<string, readonly [male: string, female: string]> = new Map([
   ["maleFemale", ["male", "female"]],
   ["manWoman", ["man", "woman"]],
   ["boyGirl", ["boy", "girl"]],
-  ["heShe", ["he", "she", "they"]],
-  ["himHer", ["him", "her", "them"]],
-  ["hisHer", ["his", "her", "their"]],
-  ["himselfHerself", ["himself", "herself", "themself"]],
+  ["heShe", ["he", "she"]],
+  ["himHer", ["him", "her"]],
+  ["hisHer", ["his", "her"]],
+  ["himselfHerself", ["himself", "herself"]],
   ["penisVagina", ["penis", "vagina"]],
   ["cockPussy", ["cock", "pussy"]],
   ["penisClitoris", ["penis", "clitoris"]],
@@ -54,12 +47,6 @@ export const GENDER_TERMS: ReadonlyMap<
   ["wankedRubbed", ["wanked", "rubbed"]],
   ["strokerMasturbator", ["stroker", "masturbator"]],
 ]);
-
-/** The genders that give the term `name` a word. */
-export function gendersGiving(name: string): readonly string[] {
-  const words = GENDER_TERMS.get(name);
-  return TERM_GENDERS.filter((_, column) => words?.[column] !== undefined);
-}
 
 /** The random name lists of a speaker (V30 §37, "Name lists"). */
 export const SPEAKER_NAME_LISTS: ReadonlySet<string> = new Set([
@@ -291,8 +278,13 @@ export function speakerPropertyValue<T>(
   if (name === "displayName") return displayName();
   const term = GENDER_TERMS.get(name);
   if (term === undefined) return TEXT_FIELD_DEFAULTS.get(name);
-  const gender = own("gender");
-  return term[TERM_GENDERS.findIndex((known) => known === gender)];
+  const at = genderDefault(own("gender"));
+  return at === undefined ? undefined : term[at];
+}
+
+/** Which of a term's two defaults ({@link GENDER_TERMS}) `gender` gives; `undefined` for one that gives none. */
+export function genderDefault(gender: unknown): 0 | 1 | undefined {
+  return gender === "male" ? 0 : gender === "female" ? 1 : undefined;
 }
 
 /** The fields that give a speaker without a `displayName` of its own the one it reads (V30 §37). */

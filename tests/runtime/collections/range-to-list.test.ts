@@ -88,8 +88,7 @@ test("toList gives [] for a range that contains no numbers, with a warning when 
   const source = [
     "say (1..1).toList()",
     "say (5..=1).toList()",
-    // A computed bound stays silent, even where the compiler knows its value, and a range kept in a variable warns
-    // where it is written.
+    // A computed bound or a variable stays silent, even where the compiler knows its value.
     "let high = 5",
     "let reversed = 5..=1",
     "say (high..=1).toList()",
@@ -108,13 +107,8 @@ test("toList gives [] for a range that contains no numbers, with a warning when 
       "This range contains no numbers, so toList() returns []: a range never counts down. Write '1..=5' to count up.",
       "(5..=1)",
     ],
-    [
-      "TSV046",
-      "This range contains no numbers: a range never counts down. Write '1..=5' to count up.",
-      "5..=1",
-    ],
   ]);
-  assert.deepEqual(playValid(source, { warnings: ["TSV046", "TSV046", "TSV046"] }).said, [
+  assert.deepEqual(playValid(source, { warnings: ["TSV046", "TSV046"] }).said, [
     "[]",
     "[]",
     "[]",
@@ -262,7 +256,7 @@ test("a range given where a list is needed names toList in the fix", () => {
         [
           "warning",
           "TSV041",
-          "'x' holds whole numbers (integer[]) since line 7, but 'r otherwise backup' may be a value of another type here. If it is, the Tease stops with an error at this line. Keep the value in a new variable, as in 'let value = r otherwise backup', and check it, as in 'if value is integer { x += value }'. The type of the value is known only when the script runs.",
+          "'x' holds whole numbers (integer[]) since line 7, but 'r otherwise backup' may be a value of another type here. If it is, the Tease stops with an error at this line. Keep 'r otherwise backup' in a new variable, as in 'let value = r otherwise backup', and check it, as in 'if value is integer { x += value }'. The type of 'r otherwise backup' is known only when the script runs.",
         ],
         [
           "error",

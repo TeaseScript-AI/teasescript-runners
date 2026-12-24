@@ -341,7 +341,7 @@ test("ordering and arithmetic across kinds or on other values name the kinds and
       ],
       [
         "TSV043",
-        "'<' cannot combine an absolute date and time and a whole number (integer). Write an absolute date and time with the toAbsoluteDateTime function, as in 'toAbsoluteDateTime(\"2026-12-31T18:30:00Z\")'.",
+        "'<' cannot combine an absolute date and time and a whole number (integer).",
         "started < 5",
       ],
       [
@@ -357,14 +357,10 @@ test("ordering and arithmetic across kinds or on other values name the kinds and
       ],
       [
         "TSV043",
-        "'+' needs a duration or a calendar duration, but 'started' is an absolute date and time. Write the absolute date and time first, as in 'getAbsoluteDateTime() + 90 min'.",
+        "'+' needs a duration or a calendar duration, but 'started' is an absolute date and time.",
         "started",
       ],
-      [
-        "TSV043",
-        "'+' cannot combine a date and time and a whole number (integer). A date and time moves by calendar units, as in 'getDateTime() + 3 calendar days'. To move a date and time by hours, convert the date and time for the sum, as in '(getDateTime().toAbsoluteDateTime() + 3 h).toDateTime()'.",
-        "dinner + 5",
-      ],
+      ["TSV043", "'+' cannot combine a date and time and a whole number (integer).", "dinner + 5"],
     ].map((diagnostic) => ["error", ...diagnostic]),
   );
 });

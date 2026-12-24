@@ -33,7 +33,7 @@ test("a variable keeps its declared or inferred type", () => {
   assert.deepEqual(mismatches('let answer = askText "Name?"\nanswer = 5\nexit'), [
     [
       "TSV041",
-      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'answer' as 'let answer: string | integer = askText \"Name?\"'.",
+      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'.",
       "5",
     ],
   ]);

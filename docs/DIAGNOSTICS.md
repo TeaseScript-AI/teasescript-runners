@@ -31,11 +31,9 @@ A compiler diagnostic or runtime failure says what went wrong and why, naming th
 about it, as code only when that code compiles where the message says to put it and otherwise in words (owner decision,
 2026-10-28), in whole sentences without semicolons, and quotes source in single quotes, as in `'total / count'` (owner
 decision, 2026-10-09). It names its subject, such as the file, value, or place, instead of "it" or "this" (owner
-decision, 2026-10-27). After its first sentence, a checker's warning calls any value but a variable "it" or "the value",
-outside an example, but for the comparison with null, the cause at a property from outside and the owner of a property
-(#8527). A sentence that authors read uses no implementation terms, such as "compiler", "follow", or "store", unless
-they help the author fix the problem, and says "type", never "kind" (owner decision, 2026-10-27). Where a whole number
-is required, a value of type `number` is "a number that can have decimals", and the message names the
+decision, 2026-10-27). A sentence that authors read uses no implementation terms, such as "compiler", "follow", or
+"store", unless they help the author fix the problem, and says "type", never "kind" (owner decision, 2026-10-27). Where
+a whole number is required, a value of type `number` is "a number that can have decimals", and the message names the
 line that brings them; elsewhere "a number" stays the general word (owner decision, 2026-10-27). A line of another
 file is named with that file, as in `line 1 of main.tease`. A warning says its
 consequence, true for the case it reports, and how to fix it (owner decision, 2026-10-27, #1195). Give a warning only
@@ -83,28 +81,12 @@ a built-in used as a value (`TSV028`) on reads that can see that refusal, includ
 its file, even for a global. The declarations of globals and speakers, a call of a name in parentheses, and the engine's
 own checks keep their errors. What else is wrong with such a read is told once the variable has another name.
 
-A use out of reach of a variable that its file declares once gets the line of that declaration and why the use does not
-know the variable, without advice to move the declaration: outside its block, one variable would stand where each run of
-the block had its own. Where several declarations can be meant, for a protected name and in the defaults of a
-parameter's own function, the message names no line. A declaration that takes a name in use gets the line of what has
-the name there, which a host's global and a media block's own handle do not have. A `let` without a type is told to
-leave out `let` where a variable that can change has the name, a parameter and a loop's variable included (#8114).
-
 Classify literals and variable or property paths from syntax. A fix uses its subject directly in a code example only for
 a stable path. For a random selection, call, or computed index, advise keeping the value in a new variable, otherwise
-use words alone. Such advice stands as it is only where the statement evaluates the value once, whenever it runs,
-nothing it evaluates earlier changes anything, and a value that itself draws or changes something is the first thing it
-evaluates; elsewhere, a null gets the fallback alone, which stays in its place, where there is one, and any other check
-says that the variable gets its value only when the script gets to it. No new variable is advised for a value read
-through a message's own `speaker`, which no other line has. A `for` loop's warning of a wrong type advises a test that
-rules that type out only where every type of the value is known and the rest are ones the loop goes through. A list's
-`add` is advised only for a `+=` of a literal or a stable path: any other read of the list would see the add, and a call
-may change the list first. A cause that says how a place changes stands only for a variable, a property or an element,
-never for a value made where it stands, such as a call's (#8079). Removing an unsafe example keeps the advice. A join
-example uses only the non-text operand's own text, and a suggested first showable property is a plain value. A fixed
-example of a comparison is true for some values and false for others (#8079). A method call is not described as an
-assignment, a speaker's method call gets the no-methods advice without a property cause, and a literal condition gets
-`Compare it instead.` (2026-10-28, #1213).
+use words alone. Removing an unsafe example keeps the advice. A join example uses only the non-text operand's own text,
+and a suggested first showable property is a plain value. A fixed example of a comparison is true for some values and
+false for others (#8079). A method call is not described as an assignment, a speaker's method call gets the no-methods
+advice without a property cause, and a literal condition gets `Compare it instead.` (2026-10-28, #1213).
 
 Every code suggestion, including a type inside prose, uses the same validity rule: prove operand or receiver types,
 accepted result types, grouping, reads, and presence at the suggested position, accounting for severity and any divisor
@@ -118,34 +100,13 @@ argument's requirement is proved even for an unannotated parameter.
 Values the script already computes and the fix only names correctly keep the script's runtime behavior, as does a stored
 value divided on a later line (2026-10-28, #1296).
 
-A message names the cause the checker already has, and its words never change the work the analysis is charged for
-(#8079). A value that may be null and is never true or false is compared with null, not given a fallback, as a condition,
-beside `and` and after `not`; beside `or` it may be meant as the value itself, so the message still names `otherwise`. A
-null that a method gave which changes its list names that call, where the message can quote it and no other diagnostic
-but the warning of a written range that nothing reads in place touches the call, which may then be refused; one stored
-in a variable, only where the variable has at most one store after its start value and that store is the last in the
-source, which proves that no other brought it. Options of two types that stand in a form field itself are not told to
-declare a type. A property read from outside data says that its type is open too, where no other warning touches the
-read.
-
 After an error, or when a form adds a read at a new site or evaluates a receiver again, presence is proved or the advice
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
 (2026-10-28, #1296).
 
 A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
 complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
-initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
-on, the text form and the written union (V30 §12), and the union only where the script then compiles.
-
-A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
-type; the default alone where another load of the key has a default other than null, since that load may declare the key
-without null; and what gives the null, without advice, where no default is sure to compile there either. Neither a check
-nor `otherwise` is advised: beside most loads each leaves `default: null` without the declared type it needs.
-
-Text beside a number, a date or a time names another ask alone only where the operand is an `askText` or an
-`askPassword` itself, whose hash no conversion reads. A conversion of text whose value the message does not know is
-shown with `default:`, since that text may not convert. Text in an ask's question is no answer: nothing advises to
-convert it, and at most the parentheses that end the ask before the operator are named (#8114).
+initializer into a replacement declaration.
 
 A kept value uses `value`, else the first free `value2`, `value3`, and so on. Avoid identifier spellings across every
 project file, before or after the use, including functions, parameters, paired names, identifiers within text or
@@ -353,7 +314,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV007` | Duplicate property or key | error | name pass, type checker |
 | `TSV008` | `break` or `continue` outside a loop | error | name pass |
 | `TSV009` | Chained range | error | name pass |
-| `TSV010` | Invalid range bound or empty range | error or warning | type checker |
+| `TSV010` | Invalid range bound or empty range | error | type checker |
 | `TSV011` | Invalid wait, timer, repeat count, pacing, or timeout | error or warning | type checker |
 | `TSV012` | Invalid `for` loop source | error or warning | type checker |
 | `TSV013` | Duplicate function | error | name pass |
@@ -385,7 +346,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV043` | Unsupported operand, method, or property | error or warning | type checker, plan analysis, runtime |
 | `TSV044` | Mixed types | error | type checker |
 | `TSV045` | Negative list index | error | type checker, runtime |
-| `TSV046` | Test with a constant result, or range without numbers | warning | type checker |
+| `TSV046` | Test with a constant result | warning | type checker |
 | `TSV047` | Invalid `case` value | error | name pass |
 | `TSV048` | Repeated or overlapping `case` | error | name pass |
 | `TSV049` | `case` that can never match | error | type checker |

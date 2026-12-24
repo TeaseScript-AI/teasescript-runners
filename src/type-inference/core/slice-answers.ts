@@ -39,7 +39,7 @@ import {
 import { nullUseReads } from "./check-result/null-reads.js";
 import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-index.js";
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
-import type { CoreDiagnostic, NullWarned } from "./result.js";
+import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
 import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
@@ -146,7 +146,6 @@ const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
   "shown",
   "speakerField",
   "key",
-  "choice", // (what an `askChoice`'s buttons return, V30 §19, `choiceValues`)
 ]);
 
 /** C11's refusal of a partly shown list at `${…}`, unshown kinds beside an open unknown included (#5107). */
@@ -251,11 +250,7 @@ export function* outsideAnswers(
   for (const diagnostic of answers.diagnostics) {
     if (diagnostic.kind !== "operator") continue;
     const { rule } = diagnostic.rule;
-    if (
-      !ROUTE_OPERAND_RULES.has(rule) ||
-      (diagnostic.rule.rule === "choice" && diagnostic.rule.missing === true) ||
-      (rule === "key" && !index.isDictKey(diagnostic.site))
-    ) {
+    if (!ROUTE_OPERAND_RULES.has(rule) || (rule === "key" && !index.isDictKey(diagnostic.site))) {
       const refused = {
         file: diagnostic.site.file,
         span: at(diagnostic.site),
@@ -922,7 +917,7 @@ function unshownChoiceText(
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
  * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
- * `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
+ * `nullOperands`) and `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
@@ -944,7 +939,6 @@ function* runCheckedOperands(
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
-    if (buttonErred(answers, index, position, operand)) continue;
     const answered = nulls.answers.get(operand);
     if (answered === "error") continue;
     if (answered !== undefined) {
@@ -983,14 +977,8 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
     for (const [position, operand] of positionsOf(node)) {
       const held = onlyNull(answers, index, node, position, operand);
       if (held === null) continue;
-      const standing = sites.at(index.site(unwrap(operand)));
-      if (standing.some((d) => d.class === "compile-error")) {
+      if (sites.at(index.site(unwrap(operand))).some((d) => d.class === "compile-error")) {
         found.set(operand, "error");
-        continue;
-      }
-      // (`round`'s `decimals:`, whose whole-number use warns of its `null` itself, V30 §12)
-      if (standing.some((d) => d.kind === "integer-use" && d.kinds.includes("null"))) {
-        found.set(operand, "warning");
         continue;
       }
       const at = nodeOf(answers, index, operand);
@@ -1002,42 +990,7 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
       if (diagnostic !== null && outside === null) made.push(diagnostic);
       found.set(operand, error ? "error" : (outside ?? "warning"));
     }
-  for (const { operand, place } of rowlessOperands(answers, index)) {
-    const at = nodeOf(answers, index, operand);
-    const items = answers.writtenUnionAt(at) ?? answers.at(at)?.items ?? [];
-    // (also an unknown value's own `default: null`, which V30 §13 warns of)
-    const item = items.find(({ tag }) => tag === "null");
-    if (item === undefined) continue;
-    const diagnostic = answers.warnedNull(at, item, ROWLESS_TAKES[place], place);
-    if (diagnostic !== null) made.push(diagnostic);
-  }
   return { answers: found, made };
-}
-
-/** An operand the run checks that the operand table has no row for. */
-interface RowlessOperand {
-  readonly operand: Expression;
-  readonly place: NullWarned;
-}
-
-/** The kinds the run's check takes at a `RowlessOperand`: a range needs numbers (V30 §6), a storage key text (V30 §25). */
-const ROWLESS_TAKES: Readonly<Record<NullWarned, readonly ItemTag[]>> = {
-  range: ["integer", "number"],
-  key: ["string"],
-};
-
-/**
- * The operands of `RowlessOperand`: the bounds of each range but one whose bounds the graph judges as whole numbers (a
- * `for`'s and `randomInteger`'s, `rangeUses`), which the run needs as numbers as it makes the range (V30 §6); and the
- * key of each `load`, which it needs as text (V30 §25).
- */
-function* rowlessOperands(answers: Answers, index: SliceIndex): Generator<RowlessOperand, void> {
-  const judged = new Set(answers.program().flow.rangeUses.map((use) => use.operand));
-  for (const range of index.expressions)
-    if (range.kind === "rangeExpression")
-      for (const operand of [range.start, range.end])
-        if (!judged.has(unwrap(operand))) yield { operand, place: "range" };
-  for (const load of index.loads) yield { operand: load.key, place: "key" };
 }
 
 /** Every node `outsideAnswers` reads operands of (`runCheckedOperands`), but a call of a function the script declares. */
@@ -1096,7 +1049,7 @@ function onlyNull(
     (rule.form !== undefined && !rule.form(operand))
   )
     return null;
-  const takes = liftedDomain(answers, index, node, position, rule.takes);
+  const takes = domainAt(answers, index, node, position, rule.takes);
   const whole = takesWholeAlone(node, takes, rule.elements);
   if (
     takes.includes("null") ||
@@ -1128,9 +1081,9 @@ function outsideWarning(refused: Outside, run: RunCheck): Outside {
 
 /**
  * The run's check of an operand that may hold outside data of a type nothing shows (V30 §13), or of a list's elements
- * its row names; `null` for one that a store's check or a type test proves, a lost test that may hold too (`testedKinds`)
- * but at a part a written type leaves open (r4-569), in code that cannot run, and where the run gives a `default:` for
- * each value. An unknown of another origin keeps its admission's answer.
+ * its row names, whichever rule admits it; `null` for any other operand, for one that a store's check of a written or
+ * decided place or a type test proves, a lost test that may hold included (`testedKinds`), in code that cannot
+ * run, and where the run gives a `default:` for each value. An unknown of another origin keeps its admission's answer.
  */
 function fromOutside(
   answers: Answers,
@@ -1154,29 +1107,16 @@ function fromOutside(
     )
       return false;
     const node = nodeOf(answers, index, at);
-    const read = answers.at(node)?.place ?? null;
-    const admitted =
-      read === null ? null : answers.admittedType(read.id, joinSteps(read.path, steps));
-    // (a value the default rule admits only as its place's written type leaves it open, r4-569: no more than a test that
-    // still holds takes the warning V30 §13 asks away)
-    const leftOpen =
-      steps.length === 0 &&
-      rule.unknowns !== "any" &&
-      admitted !== null &&
-      admitted.by !== "undecided" &&
-      admitted.kinds.includes("unknown");
-    const tested = leftOpen ? answers.provedAllowed(node) : answers.testedKinds(node, steps);
+    const tested = answers.testedKinds(node, steps);
     const taken = takes.reduce((bits, tag) => bits | tagBits(tag), 0);
     if (tested !== null && (tested & ~taken) === 0) return false;
+    const read = answers.at(node)?.place ?? null;
+    if (read === null) return true;
     // (a store too: the setter checks it)
-    if (
-      read !== null &&
-      position === "interpolation" &&
-      isSpeakerText(answers.program().place(read.id).kind)
-    )
+    if (position === "interpolation" && isSpeakerText(answers.program().place(read.id).kind))
       return false;
+    const admitted = answers.admittedType(read.id, joinSteps(read.path, steps));
     return (
-      admitted === null ||
       admitted.by === "undecided" ||
       !admitted.kinds.every((kind) => kind === "null" || takes.includes(kind))
     );
@@ -1209,30 +1149,6 @@ function testedBelow(
     return false;
   const items = answers.valueContract(node, steps).filter((item) => item.tag !== "empty");
   return items.length > 0 && items.every((item) => takes.includes(item.tag));
-}
-
-/**
- * Whether an `askChoice`'s button has its own error, exactly at it (V30 §19, `choiceValues`): one inside it says nothing
- * of the button, and a required check's (`requiredCheck`) keeps the refusal (#8452).
- */
-function buttonErred(
-  answers: Answers,
-  index: SliceIndex,
-  position: string,
-  operand: Expression,
-): boolean {
-  return (
-    position.startsWith("askChoice.") &&
-    diagnosticSites(answers)
-      .at(index.site(unwrap(operand)))
-      .some(
-        (found) =>
-          found.class === "compile-error" &&
-          found.kind === "operator" &&
-          found.rule.rule === "choice" &&
-          found.requiredCheck === undefined,
-      )
-  );
 }
 
 /**
@@ -1287,7 +1203,7 @@ function checkedAt(
   run: RunCheck,
 ): Outside {
   const rule = operandRules(node.kind)?.[position];
-  const takes = rule === undefined ? [] : liftedDomain(answers, index, node, position, rule.takes);
+  const takes = rule === undefined ? [] : domainAt(answers, index, node, position, rule.takes);
   const lifted =
     nulls.answers.get(run.value) === "warning" ||
     (rule !== undefined &&
@@ -1314,8 +1230,7 @@ function checkedAt(
 /**
  * For the count (`Outside`'s `because`): which of `checkedAt`'s conditions holds an operand, and for a kind outside its
  * row's domain, those kinds, their items' marks and their writers' sites (`file:start-end`, the file by its place in
- * the request); at a position no row lifts, whether a prefill's rule for its place refused a part, of outside data
- * alone, that the place's written type leaves open.
+ * the request).
  */
 function heldBecause(
   answers: Answers,
@@ -1325,21 +1240,10 @@ function heldBecause(
   operand: Expression,
 ): string {
   const rule = operandRules(node.kind)?.[position];
-  if (rule === undefined || !runCheckedPosition(node.kind, position)) {
-    const read = answers.at(nodeOf(answers, index, operand))?.place ?? null;
-    const admitted = read === null ? null : answers.place(read.id, read.path).admitted;
-    return rule?.prefill !== undefined &&
-      admitted !== null &&
-      admitted.by !== "undecided" &&
-      admitted.kinds.includes("unknown") &&
-      judgedItems(answers, index, operand, []).every(
-        ({ tag }) => tag === "unknown" || tag === "empty",
-      )
-      ? "a part its place's written type leaves open"
-      : "a position no row lifts";
-  }
+  if (rule === undefined || !runCheckedPosition(node.kind, position))
+    return "a position no row lifts";
   if (rule.form !== undefined && !rule.form(operand)) return "the row's form";
-  const takes = liftedDomain(answers, index, node, position, rule.takes);
+  const takes = domainAt(answers, index, node, position, rule.takes);
   const at = nodeOf(answers, index, operand);
   const items = answers.writtenUnionAt(at) ?? judgedItems(answers, index, operand, []);
   if (!items.some((item) => item.tag !== "empty")) return "no kind";
@@ -1370,14 +1274,10 @@ function outsideBecause(what: string, tags: readonly ItemTag[], outside: readonl
   return `${what}: ${[...tags].sort().join("+")} | ${marks}${writers === "" ? "" : ` | ${writers}`}`;
 }
 
-/**
- * The conversion with a `default:` whose value `position` of `call` is, where the route plans past it
- * (`runCheckedPosition`), or `null`: `toBase64` takes no `default:`, which a conversion's sentence advises.
- */
+/** The conversion whose value `position` of `call` is, where the route plans past it (`runCheckedPosition`), or `null`. */
 function runCheckedConversion(call: CallExpression, position: string): ConversionName | null {
   const name = call.callee.kind === "identifier" ? call.callee.name : "";
   return isConversion(name) &&
-    CONVERSIONS[name].fallback !== null &&
     position === `${name}.${CONVERSIONS[name].parameter}` &&
     runCheckedPosition(call.kind, position)
     ? name
@@ -1432,22 +1332,6 @@ function domainAt(
   return base?.kind === "positionalArgument" && (knownNumber(answers, index, base.value) ?? 0) < 0
     ? ["integer"]
     : takes;
-}
-
-/**
- * The kinds a row's lift leaves to the run: `domainAt`'s, but a whole number alone at `round`'s `decimals:` (V30 §12),
- * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges.
- */
-function liftedDomain(
-  answers: Answers,
-  index: SliceIndex,
-  node: Statement | Expression,
-  position: string,
-  takes: readonly ItemTag[],
-): readonly ItemTag[] {
-  return position === "round.decimals"
-    ? ["integer"]
-    : domainAt(answers, index, node, position, takes);
 }
 
 /**
@@ -1972,13 +1856,13 @@ function defaultAdmitted(
     const reasons = item.reasons & ~REASON.missing;
     if (reasons === 0) return true;
     if (reasons !== REASON.external) return false;
-    // (outside data with no place of its own, as a host value read by name, from an undecided place or from a part a
-    // written type leaves open, r4-569; at a prefill but an `opensEmpty` one, from a written or decided place only where
-    // its type holds no `null`. The core's unknown is not narrowed by a type test)
+    // (outside data with no place of its own, as a host value read by name, or from an undecided place; at a prefill but
+    // an `opensEmpty` one, from a written or decided place only where its type holds no `null`. The core's unknown is not
+    // narrowed by a type test: inside `if m is integer { … }` today plans and the route refuses)
     if (admitted === null) return inDomain;
     return (
       admitted.by === "undecided" ||
-      ((placeKinds ?? []).every((kind) => kind === "unknown" || rule.takes.includes(kind)) &&
+      ((placeKinds ?? []).every((kind) => rule.takes.includes(kind)) &&
         (rule.prefill === undefined ||
           rule.opensEmpty === true ||
           !admitted.kinds.includes("null")))

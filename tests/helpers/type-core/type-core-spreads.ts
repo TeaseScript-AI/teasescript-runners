@@ -21,7 +21,7 @@ export const SPREAD_CASES: Readonly<Record<string, SpreadCase>> = {
   // a key's definitions below another (`DefinitionLists`): stores to one property
   stores: {
     source: (size) =>
-      `let root = {n: 0}\n${repeat(size, "root.n = 1")}\nlet box = [root, root, root]\nrepeat box[0].n {}\nexit`,
+      `let root = {n: 0}\n${repeat(size, "root.n = 1")}\nlet box = root\nrepeat box.n {}\nexit`,
   },
   // the exact-path forest's copies of a source (`ExactPath.#walkTrees`): copies of a root replaced once
   copies: {

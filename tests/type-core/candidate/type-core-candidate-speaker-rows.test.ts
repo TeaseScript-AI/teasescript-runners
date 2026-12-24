@@ -130,18 +130,24 @@ const FITTING: Readonly<Record<string, string>> = {
   gender: '"female"',
 };
 
-test("a built-in field's computed misfit gives no plan, and its fitting and external values plan", () => {
+/** The analysis without a stop, stopped by the program's allowance, and stopped by a demand's. */
+test("a built-in field's computed misfit is refused and its fitting and external values publish as today's, every value of a colour", () => {
   assert.deepEqual(Object.keys(FITTING).sort(), [...BUILT_IN_SPEAKER_PROPERTIES].sort());
   for (const field of BUILT_IN_SPEAKER_PROPERTIES) {
-    // (the value, whether the route publishes it: a list computed by `otherwise`, a misfit of every field, a colour's too,
-    // TSC008; a literal the row takes; the host global, an unknown of an external origin)
+    const cited = SPEAKER_FIELD_KINDS.get(field)?.check !== null;
+    // (a colour the runtime cannot read falls back, V30 §37 "Authored colours": no value of it is a misfit)
+    const any = SPEAKER_FIELD_KINDS.get(field)?.takes === "any";
+    // (the value, whether the route publishes it: a misfit computed by `otherwise`, which no row but a colour's takes;
+    // a literal the row takes; the host global, an unknown of an external origin, admitted with a cited check or for a
+    // colour)
     const values: readonly (readonly [string, boolean])[] = [
-      ["null otherwise [1]", false],
+      ["null otherwise [1]", any],
       [FITTING[field]!, true],
-      ["hostValue", true],
+      ["hostValue", cited || any],
     ];
     for (const [value, published] of values) {
       const files = main(`speaker boss {\n  ${field}: ${value}\n}\nsay as boss "a"`);
+      const today = compileProject(files, OPTIONS);
       for (const mode of HELD_MODES) {
         const at = `${field}: ${value} [${mode.name}]`;
         let plan: boolean;
@@ -154,7 +160,9 @@ test("a built-in field's computed misfit gives no plan, and its fitting and exte
           assert.equal(error.what, "this speaker property", at);
           plan = false;
         }
-        assert.equal(plan, published, at);
+        // (F): never a plan where today's compiler gives none
+        if (today.plan === null) assert.equal(plan, false, at);
+        else assert.equal(plan, published, at);
       }
     }
   }

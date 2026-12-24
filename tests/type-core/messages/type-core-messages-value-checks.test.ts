@@ -90,20 +90,6 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     ],
   ],
   [
-    "TSV029 held list of lists",
-    'let w = [["a"]]\nlet c = askChoice w\nexit\n',
-    [
-      "W TSV029: A choice list element must be a choice value or a choice object { value?, text, background? }, but an element of 'w' may be a list here. If it is, the Tease stops with an error at this line.",
-    ],
-  ],
-  [
-    "TSV029 held value object on one way",
-    'let w: object = {text: "t", value: 1}\nif hostValue == 1 {\n  w = {text: "t", value: {n: 1}}\n}\nlet c = askChoice w, "b"\nexit\n',
-    [
-      "W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'w.value' may be an object here. If it is, the Tease stops with an error at this line. Give the buttons text or number values, and pick the object from the answer. The value is set inside an 'if' or another branch, so which value reaches this line depends on which branch runs.",
-    ],
-  ],
-  [
     "TSV029 held in list",
     'let w = {text: {n: 1}}\nlet c = askChoice [w, "b"]\nexit\n',
     [
@@ -136,16 +122,14 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "TSV029 value warning beside a known button",
     'let c = askChoice [{text: "one", value: 1}, {text: "two", value: hostValue}][1]\nexit\n',
     [
-      'W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but \'[{text: "one", value: 1}, {text: "two", value: hostValue}][1].value\' may be a value of another type here. If it is, the Tease stops with an error at this line. The value comes from outside the script, so its type is known only when the script runs.',
-      "W TSV041: 'c' holds a whole number (integer), but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+      'W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but \'[{text: "one", value: 1}, {text: "two", value: hostValue}][1].value\' may be a value of another type here. If it is, the Tease stops with an error at this line. \'[{text: "one", value: 1}, {text: "two", value: hostValue}][1].value\' comes from outside the script, so its type is known only when the script runs.',
     ],
   ],
   [
     "TSV029 value warning within",
     'let c = askChoice dict{a: {text: "one", value: 1}, b: {text: "two", value: hostValue}}.values\nexit\n',
     [
-      'W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but the value of an element of \'dict{a: {text: "one", value: 1}, b: {text: "two", value: hostValue}}.values\' may be a value of another type here. If it is, the Tease stops with an error at this line. The value comes from outside the script, so its type is known only when the script runs.',
-      "W TSV041: 'c' holds a whole number (integer), but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+      'W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but the value of an element of \'dict{a: {text: "one", value: 1}, b: {text: "two", value: hostValue}}.values\' may be a value of another type here. If it is, the Tease stops with an error at this line. \'dict{a: {text: "one", value: 1}, b: {text: "two", value: hostValue}}.values\' comes from outside the script, so its type is known only when the script runs.',
     ],
   ],
   [
@@ -208,7 +192,6 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "TSV043 contains warning known",
     'let v = hostValue otherwise 1\nsay "abc".contains(v)\nexit\n',
     [
-      "W TSV041: 'v' holds a whole number (integer), but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       "W TSV043: contains() needs text (string) or a regex for 'part', but 'v' may be a whole number (integer) here. If it is, the Tease stops with an error at this line. Convert the value with the toString function.",
     ],
   ],
@@ -223,7 +206,6 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "TSV043 matches warning",
     'let v = hostValue otherwise "a"\nsay "abc".matches(v)\nexit\n',
     [
-      "W TSV041: 'v' holds text (string), but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is text (string) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       "W TSV043: matches() needs a regex for 'pattern', but 'v' may be text (string) here. If it is, the Tease stops with an error at this line. Write a regex such as '/[0-9]+/' instead, or make one from the text with the toRegex function.",
     ],
   ],
@@ -377,7 +359,6 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "TSV043 toJson warning direct",
     "let x = hostValue otherwise /a/\nsay toJson(x)\n",
     [
-      "W TSV041: 'x' holds a regex, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a regex first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       "W TSV043: 'x' may be a regex here, which toJson(...) cannot write. If it is, the Tease stops with an error at this line. Write plain values, such as text, numbers, lists, or dicts, instead.",
     ],
   ],
@@ -398,9 +379,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "TSV012 pair iterable",
     "for k, e in [1] { say e }\n",
-    [
-      "E TSV012: A 'for' loop with a key and a value goes through a dict, but '[1]' is a list. To go through a list with its positions, write a range, as in 'for i in 0..names.length', and read each element as 'names[i]'. Keep the list unchanged during the loop.",
-    ],
+    ["E TSV012: A 'for' loop with a key and a value goes through a dict, but '[1]' is a list."],
   ],
   [
     "TSV012 warning",
@@ -434,15 +413,14 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "G2 compound o.x",
     "let o = {x: hostValue otherwise null}\no.x += 1\nexit\n",
     [
-      "W TSV043: '+' needs a number, but 'o.x' may be null here. If it is, the Tease stops with an error at this line. Check that it is not null first.",
-      "W TSV043: '+' needs a number, but 'o.x' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that it is a number first. The value comes from outside the script, so its type is known only when the script runs.",
+      "W TSV043: '+' needs a number, but 'o.x' may be null here. If it is, the Tease stops with an error at this line. Check that 'o.x' is not null first.",
+      "W TSV043: '+' needs a number, but 'o.x' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'o.x' is a number first. 'o.x' comes from outside the script, so its type is known only when the script runs.",
     ],
   ],
   [
     "G2 compound null var",
     "let x = hostValue otherwise null\nx += 1\nexit\n",
     [
-      "W TSV041: 'x' holds a number or null, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a number first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       "W TSV043: '+' needs a number, but 'x' may be null here. If it is, the Tease stops with an error at this line. Check that 'x' is not null first.",
       "W TSV043: '+' needs a number, but 'x' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'x' is a number first. 'x' comes from outside the script, so its type is known only when the script runs.",
     ],

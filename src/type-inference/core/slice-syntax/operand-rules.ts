@@ -280,7 +280,7 @@ const PREFILL_RULES = {
     return value === undefined || Number.isSafeInteger(value);
   }),
   boolean: prefillRule(["boolean"], "materializeInteractionUi"),
-  // (an unknown held, as at `onTimeout:`: a known date or time, or `null`, only, #5691)
+  // (an unknown held, as at a cue's position and `onTimeout:`: a known date or time, or `null`, only, #5691)
   date: { ...prefillRule(["date"], "temporalPrefill"), unknowns: "none" },
   time: { ...prefillRule(["time"], "temporalPrefill"), unknowns: "none" },
   datetime: { ...prefillRule(["datetime"], "temporalPrefill"), unknowns: "none" },
@@ -541,14 +541,16 @@ const PLAY_ARGUMENTS = {
 /** A play's arguments and its cue positions (V30 §22). */
 const PLAY = {
   ...PLAY_ARGUMENTS,
-  // (a cue's position, V30 §22: a non-negative exact duration)
+  // (a cue's position, V30 §22: a non-negative exact duration; an unknown held, #5691)
   at: {
     takes: ["duration"],
+    unknowns: "none",
     today: ["TSV036"],
     check: { file: MEDIA, function: "mediaMilliseconds" },
   },
   beforeEnd: {
     takes: ["duration"],
+    unknowns: "none",
     today: ["TSV036"],
     check: { file: MEDIA, function: "mediaMilliseconds" },
   },
@@ -815,19 +817,10 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
   "script.path",
   "takePhoto.tags",
   "askImage.types",
-  "askImage.mime",
-  "askImage.allowCamera",
-  "askImage.allowFile",
-  "askImage.allowSkip",
   "encryptText.password",
   "fileToBase64.file",
   "hashFile.file",
-  "hashText.text",
-  "toBase64.text",
-  "escapeMarkup.text",
-  "randomInteger.range",
   "randomWeighted.weight",
-  "round.decimals",
 ]);
 
 /**
@@ -856,7 +849,8 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         return RUN_CHECKED_CONVERSIONS.has(name) && CONVERSIONS[name].parameter === parameter;
       if (RUN_CHECKED_VALUES.has(position)) return true;
       // (a positional argument of a number or angle function decision 81499 on #5869 names: its row and `callNumbers`
-      // both read the call's `NUMBER_FUNCTIONS` signature)
+      // both read the call's `NUMBER_FUNCTIONS` signature; `round`'s `decimals:` held, as its whole number is the
+      // checker's to prove, ruling 78169)
       if (!RUN_CHECKED_FUNCTIONS.has(name)) return false;
       return NUMBER_FUNCTIONS[name]!.parameters.includes(parameter);
     }
@@ -867,7 +861,12 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { display: true, duration: true, amount: true, label: SHOWN });
     // (a timer that gives its handle: its length as the statement's, by the same row)
     case "timerExpression":
-      return decided(kind, position, { display: true, duration: true, amount: true, label: SHOWN });
+      return decided(kind, position, {
+        display: false,
+        duration: true,
+        amount: true,
+        label: SHOWN,
+      });
     case "waitStatement":
       return decided(kind, position, { duration: true, amount: true });
     // (a say's evaluated pacing, its row's duration: `sayDurationMs` refuses every other value, the plan's words
@@ -889,16 +888,15 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { image: true });
     case "playMediaStatement":
     case "playMediaExpression":
-      // (#5691: `mediaRepeat`, `mediaMilliseconds` and `mediaRequest` refuse every other value before it plays, a cue's
-      // position among them)
+      // (its start and volume, #5691: `mediaMilliseconds` and `mediaRequest` refuse every other value before it plays)
       return decided(kind, position, {
         file: true,
-        repeat: true,
+        repeat: false,
         startAt: true,
-        endAt: true,
+        endAt: false,
         volume: true,
-        at: true,
-        beforeEnd: true,
+        at: false,
+        beforeEnd: false,
       });
     // (a computed transfer's target: `resolveDestination` refuses every value but a script reference of a file it has)
     case "gotoStatement":
@@ -908,15 +906,15 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     case "showButtonStatement":
     case "showButtonExpression":
       return decided(kind, position, { label: SHOWN, background: true, timeout: true });
-    // (the text `exportText` shows, its file name, `openUrl`'s address and its `alwaysButton:`: the UI's checks before
-    // the dialog or the button)
+    // (the text `exportText` shows, its file name and `openUrl`'s `alwaysButton:`: the UI's checks before the dialog or
+    // the button)
     case "exportTextStatement":
       return decided(kind, position, { text: true, title: SHOWN, fileName: true });
     // (the prefill `interactionPrefill` tests as the field opens, as `askText`'s)
     case "importTextExpression":
       return decided(kind, position, { title: SHOWN, prefill: true });
     case "openUrlStatement":
-      return decided(kind, position, { url: true, buttonText: SHOWN, alwaysButton: true });
+      return decided(kind, position, { url: false, buttonText: SHOWN, alwaysButton: true });
     // (a storage key: its row takes text, which `storageKey` tests before anything is stored)
     case "saveStatement":
     case "deleteStatement":
