@@ -26,7 +26,7 @@ export function parseSaveStatement(parser: Parser): SaveStatement | null {
     return null;
   }
   if (!parser.match(TokenKind.KeywordAs)) {
-    parser.reportInsertion(
+    parser.reportPartEnd(
       parserDiagnosticCode.expectedStorageKey,
       "Expected 'as' and a storage key, such as 'save score as \"player.score\"'.",
     );
