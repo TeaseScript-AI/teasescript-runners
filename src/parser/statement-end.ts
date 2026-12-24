@@ -89,8 +89,7 @@ const SENTENCES = {
   secondStatement: `Each statement stands on a line of its own. If this word starts a second one, start a new line before it.`,
 } as const;
 
-/** Which sentence of the table a row gives. */
-export type Sentence = keyof typeof SENTENCES;
+type Sentence = keyof typeof SENTENCES;
 
 type Row = (place: StatementPlace) => Sentence | null;
 
@@ -128,21 +127,12 @@ const START_ROWS: readonly Row[] = [
 
 /** How the line of `place` is written, or `null` where no row knows the slip. */
 export function statementEndMessage(place: StatementPlace): string | null {
-  return sentenceOf(firstOf(END_ROWS, place));
+  return sentenceFor(END_ROWS, place);
 }
 
 /** What to write where no statement starts with the token at `at`, or `null` where no row knows the slip. */
 export function statementStartMessage(tokens: readonly Token[], at: number): string | null {
-  return sentenceOf(statementStartRow(tokens, at));
-}
-
-/** Which sentence `statementStartMessage` gives. */
-export function statementStartRow(tokens: readonly Token[], at: number): Sentence | null {
-  return firstOf(START_ROWS, { tokens, at, start: at, startsStatement: false });
-}
-
-export function sentenceOf(row: Sentence | null): string | null {
-  return row === null ? null : SENTENCES[row];
+  return sentenceFor(START_ROWS, { tokens, at, start: at, startsStatement: false });
 }
 
 /**
@@ -173,17 +163,12 @@ export function percentageMessage(tokens: readonly Token[], at: number): string 
     : null;
 }
 
-function firstOf(rows: readonly Row[], place: StatementPlace): Sentence | null {
+function sentenceFor(rows: readonly Row[], place: StatementPlace): string | null {
   for (const row of rows) {
     const sentence = row(place);
-    if (sentence !== null) return sentence;
+    if (sentence !== null) return SENTENCES[sentence];
   }
   return null;
-}
-
-/** For the statement word `word` with a capital first letter: a fact, which holds also where the script has that name. */
-export function capitalWordMessage(word: string): string {
-  return `TeaseScript's own word '${word}' starts with a small letter, not a capital.`;
 }
 
 /** The words where no row speaks: what stands wrongly after the statement. */

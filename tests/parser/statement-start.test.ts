@@ -31,6 +31,7 @@ test("a wrong first word or sign is answered with how such a line is written", (
       `This word is no command. If it should be one, check its spelling, capital letters included. A function takes its values in parentheses, as in 'openDoor("main")', and a variable gets a value with '=', as in 'score = 20'.`,
       ['sya "Hello"', "TSP001 1:1"],
       ["openDoor door", "TSP001 1:1"],
+      ["wihle true { exit }", "TSP001 1:1"],
       ["round 2.5", "TSP001 1:1"],
       ['loop { say "x" }', "TSP001 1:1"],
     ],
