@@ -63,7 +63,11 @@ async function runCase(c: { readonly [A in Axis]: Value<A> }): Promise<Observed>
       retires: null,
     });
     if (c.edit === "edited")
-      await bridge.request(session, "applyStorageEdit", { key: "edited", value: 1 });
+      await bridge.request(session, "applyStorageEdit", {
+        key: "edited",
+        value: 1,
+        expected: null,
+      });
     // Two stops: the second acknowledges its own stop beside the first stop's incident.
     const acknowledged: Observed["stops"][number][] = [];
     for (const at of [1, 2]) {

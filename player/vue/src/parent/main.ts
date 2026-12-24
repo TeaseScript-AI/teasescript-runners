@@ -17,8 +17,6 @@ import {
 import { CONNECT_MS } from "../../../persistence/player-data/frame-port.js";
 import {
   admitFrame,
-  clearConfirmed,
-  clearReview,
   type FramePort,
   type ParentPage,
   type Reservation,
@@ -28,7 +26,7 @@ import { pageMagnified } from "../interaction/pageMagnified";
 import { type Choices, type Chosen, hallway, type RoomOffer, type SavedData } from "./hallway";
 import { parentLaunch } from "./launch";
 import { type Choice, type DebugOn, type Mounted, teaseTabs, type View } from "./ownership";
-import { cardOf, showTabMessage, SLOW_MS, UNREAD } from "./tab-message";
+import { cardOf, LAST_SAVE, showTabMessage, SLOW_MS, UNREAD } from "./tab-message";
 
 // The host's parent page of a hosted Playroom (docs/DATA-AND-API.md "The parent's port"): it frames the Playroom of
 // the package the address asks for, on the Playroom's own origin, and keeps that Tease's data in its own database.
@@ -403,10 +401,15 @@ let attempt: string | null = null;
 let shownView: View = { kind: "opening" };
 let hallwayReads = 0;
 // What the hallway's latest read offered its choices at, which a press binds its choice to: each room's kept revision,
-// and of the Debug room its saved revision, which its Clear binds too, and whether it was ever made; `null` while no
-// choice is offered.
+// and its saved revision, which its Clear binds too, and whether the Debug room was ever made; `null` while no choice is
+// offered.
 let offered: {
-  readonly normal: number;
+  readonly normal: {
+    readonly kept: number;
+    readonly saved: number;
+    /** Whether a session not proved ended is kept, also one that Start is offered beside: Clear's question names it. */
+    readonly unfinished: boolean;
+  };
   readonly debug: {
     readonly kept: number;
     readonly saved: number;
@@ -442,7 +445,7 @@ const tabs = teaseTabs(
     claim: () => data.claim(launch.scope),
     keptRevision: async (room) => (await data.revisions(scopeOf(room))).keptRevision,
     async sourceCut() {
-      const { session, reviewed } = await data.selectedForClear(launch.scope);
+      const { session, reviewed } = await data.selected(launch.scope);
       // The hallway's Continue rule, for the build the Debug room opens.
       const offer = await keptOffer(build, session);
       return offer.entry === "continue"
@@ -557,6 +560,18 @@ const tabs = teaseTabs(
             port.begin();
           } else owedBegin = () => frame === next && port.begin();
         },
+        async leave() {
+          next.dataset["room"] = "left";
+          next.inert = true;
+          if (document.fullscreenElement === next) void document.exitFullscreen().catch(() => {});
+          let waiting: ReturnType<typeof setTimeout> | undefined;
+          // A keep that does not end, as from a script that does not answer, is given up; the hallway's read follows.
+          await Promise.race([
+            port.leave(),
+            new Promise<void>((ended) => (waiting = setTimeout(ended, OFFER_MS))),
+          ]);
+          clearTimeout(waiting);
+        },
         remove() {
           clearTimeout(deadline);
           removal.disconnect();
@@ -587,7 +602,7 @@ const tabs = teaseTabs(
         identity,
         cardOf(view) !== null
           ? { kind: "card" }
-          : view.kind === "hallway"
+          : view.kind === "hallway" || view.kind === "leaving"
             ? { kind: "reading" }
             : { kind: "waiting" },
         press,
@@ -605,6 +620,12 @@ const tabs = teaseTabs(
         tabs.act();
       })();
     });
+    if (view.kind === "leaving")
+      setTimeout(() => {
+        if (shownView !== view) return;
+        hall.show(identity, { kind: "waiting" }, press, undefined, shownRoom);
+        status.textContent = LAST_SAVE;
+      }, SLOW_MS);
     if (view.kind === "hallway" && stopped === null) void showOffer(hallwayReads);
     // A check may still go on with the press (its take found the Tease let go meanwhile): its marker stays until then.
     if (!["opening", "playing", "ending", "checking"].includes(view.kind)) retire();
@@ -629,20 +650,22 @@ const tabs = teaseTabs(
  */
 async function showOffer(read: number) {
   let deadline: ReturnType<typeof setTimeout> | undefined;
-  const otherBuild = (found: Awaited<ReturnType<typeof data.selectedForClear>> | null) =>
+  const otherBuild = (found: Awaited<ReturnType<typeof data.selected>> | null) =>
     found?.session != null && !found.session.ended && found.session.identity !== build.identity;
   const observed = await Promise.race([
     // After a leave the read sees the room's last writes: the database starts it only after every write transaction
     // begun before it ended, and the retired port refuses a write not yet in one (93306 on #6099).
     (async () => {
-      const playroom = await data.selectedForClear(launch.scope);
-      const debugRoom = launch.debug ? await data.selectedForClear(scopeOf("debug")) : null;
+      const playroom = await data.selected(launch.scope);
+      const debugRoom = launch.debug ? await data.selected(scopeOf("debug")) : null;
       const stored = launch.debug ? await data.reviewOf(scopeOf("debug")) : null;
       if (otherBuild(playroom) || otherBuild(debugRoom)) await rebound();
       const debugOffer = debugRoom === null ? null : await keptOffer(build, debugRoom.session);
       return {
         offer: await keptOffer(build, playroom.session),
         kept: playroom.reviewed.keptRevision,
+        saved: playroom.reviewed.savedRevision,
+        unfinished: playroom.session !== null && !playroom.session.ended,
         debug:
           debugRoom === null || debugOffer === null || stored === null
             ? null
@@ -681,8 +704,8 @@ async function showOffer(read: number) {
     hall.show(identity, stopped, press, undefined, shownRoom);
     return;
   }
-  const { offer, kept, debug } = observed;
-  offered = { normal: kept, debug };
+  const { offer, kept, saved, unfinished, debug } = observed;
+  offered = { normal: { kept, saved, unfinished }, debug };
   offersContinue = offer.entry === "continue";
   const choices: Choices = {
     kind: "offer",
@@ -713,8 +736,9 @@ let savedOpen = false;
 async function openSaved(action: SavedData, room: Room, button: HTMLButtonElement) {
   if (savedOpen) return;
   savedOpen = true;
-  // The Debug room's Clear binds the offer it was pressed on, kept through its question.
-  const at = offered?.debug ?? null;
+  // Clear binds the offer it was pressed on, kept through its question.
+  const at = offered?.[room] ?? null;
+  const endsSession = room === "debug" || offered?.normal.unfinished === true;
   // Current while its dialog is open: a read of the hallway meanwhile, as at a wake, leaves it so; a press cannot come
   // while the dialog covers the choices, and the commit's epoch and lock query refuse what another tab took.
   const current = () => savedOpen;
@@ -724,17 +748,15 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
   try {
     const { showConfirm, showTransfer } = await import("./dialogs");
     if (!current()) return;
-    if (action === "clear" && room === "debug")
+    if (action === "clear")
       changed =
         at !== null &&
-        (await clearDebugRoom(
+        (await clearRoom(
+          room,
           at,
-          (asked) => showConfirm({ kind: "clear", room, ...asked }),
-          dark,
+          () => showConfirm({ kind: "clear", room, endsSession, dark, hallway: true }),
           current,
         ));
-    else if (action === "clear")
-      changed = await clearHere((asked) => showConfirm({ kind: "clear", ...asked }), dark, current);
     else
       await new Promise<void>((closed) =>
         showTransfer(
@@ -783,72 +805,33 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
   }
 }
 /**
- * Clear from the hallway: its question once Clear's review read the Tease (none where a session can continue now), then
- * the commit under the Tease's epoch, where no tab plays it, marking the recordings the next room deletes (`owes`).
- * Resolves whether it cleared: not where the player declined, nor where a session can continue or another tab plays the
- * Tease, which the tabs' check then shows; rejects where its review or commit failed.
+ * The hallway's Clear of `room`, its session with its saved data (97671 on #6097): its question where no tab plays the
+ * Tease, checked again after it, then the commit at both revisions of the offer `at` it was pressed on, marking the
+ * recordings the next room deletes. Resolves whether the hallway reads again, also where the room moved since (`stale`);
+ * not where the player declined or another tab plays the Tease, which the tabs' check then shows.
  */
-async function clearHere(
-  ask: (asked: { readonly dark: boolean; readonly hallway: true }) => {
-    readonly answer: Promise<boolean>;
-  },
-  dark: boolean,
+async function clearRoom(
+  room: Room,
+  at: { readonly kept: number; readonly saved: number },
+  ask: () => { readonly answer: Promise<boolean> },
   current: () => boolean,
 ): Promise<boolean> {
-  const review = await clearReview(data, launch.scope, build);
-  if (review.continueOffered) {
-    recheck();
-    return false;
-  }
-  if (!(await ask({ dark, hallway: true }).answer) || !current()) return false;
+  const playedElsewhere = async () => {
+    const played = await playingElsewhere(launch.scope);
+    if (played) recheck();
+    return played;
+  };
+  if ((await playedElsewhere()) || !(await ask().answer) || !current()) return false;
   const epoch = await data.epoch(launch.scope);
-  if (await playingElsewhere(launch.scope)) {
-    recheck();
-    return false;
-  }
-  const operationId = randomUuid();
-  await clearConfirmed(
-    data,
-    launch.scope,
-    { id: randomUuid(), epoch },
-    build,
-    operationId,
-    digestOf(["saved.clear", review.savedRevision]),
-    review,
-    data.durable,
-    current,
-  );
-  return true;
-}
-/**
- * The Debug room's Clear (97821 on #6097): its question, then, where no tab plays the Tease, the commit under its epoch
- * at both revisions of the offer `at` it was pressed on (`PlayerData.clear`'s session form). Resolves whether the
- * hallway reads again: also where the room moved since (`stale`), asking nothing again; not where the player declined
- * or another tab plays the Tease, which the tabs' check then shows.
- */
-async function clearDebugRoom(
-  at: NonNullable<NonNullable<typeof offered>["debug"]>,
-  ask: (asked: { readonly dark: boolean; readonly hallway: true }) => {
-    readonly answer: Promise<boolean>;
-  },
-  dark: boolean,
-  current: () => boolean,
-): Promise<boolean> {
-  if (!(await ask({ dark, hallway: true }).answer) || !current()) return false;
-  const epoch = await data.epoch(launch.scope);
-  if (await playingElsewhere(launch.scope)) {
-    recheck();
-    return false;
-  }
+  if (await playedElsewhere()) return false;
   try {
     await data.clear(
-      scopeOf("debug"),
+      scopeOf(room),
       { id: randomUuid(), epoch },
       randomUuid(),
       digestOf(["saved.clear", "session", at.kept, at.saved]),
-      { keptRevision: at.kept, savedRevision: at.saved, continueOffered: false },
-      false,
-      true,
+      { keptRevision: at.kept, savedRevision: at.saved },
+      room === "normal" && data.durable,
     );
   } catch (error) {
     if (!(
@@ -871,7 +854,7 @@ async function enter(choice: Chosen, room: Room) {
   if (at === null || (room === "debug" && debug === null)) return;
   const chosen: Choice =
     room === "normal"
-      ? { entry: choice, kept: at.normal }
+      ? { entry: choice, kept: at.normal.kept }
       : choice === "start" && !debug!.made
         ? { room, entry: "start", kept: debug!.kept, copied: "saved" }
         : { room, entry: choice, kept: debug!.kept };
@@ -914,7 +897,7 @@ async function debugOn(port: FramePort, dark: boolean) {
   if (held === null) return;
   let granted: DebugOn | null = null;
   try {
-    const seen = await data.selectedForClear(scopeOf("debug")).catch(() => null);
+    const seen = await data.selected(scopeOf("debug")).catch(() => null);
     if (seen === null) return;
     const { session, reviewed } = seen;
     if (session !== null && !(await held.confirm({ kind: "overwrite", dark }).catch(() => false)))

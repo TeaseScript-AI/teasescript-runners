@@ -1,5 +1,3 @@
-import type { RuntimeScriptStorageEntrySnapshot } from "../../../src/index.js";
-import { serializeValidatedRuntimeJson } from "../../../src/canonical-json.js";
 import {
   type CapturedMediaRecord,
   type CapturedMediaRepository,
@@ -7,15 +5,14 @@ import {
 } from "../../media/captured-media.js";
 import { capturedMediaReferences } from "../../media/captured-media-persistence.js";
 import { type MarkedRecordings, NONE_MARKED } from "../debug-recording/owed-deletion.js";
-import { capturedMediaReferencesIn, type KeptSessionStore } from "../kept-sessions.js";
-import { admittedStorageEntries, type ScriptStorageProvider } from "../script-storage.js";
+import {
+  capturedMediaReferencesIn,
+  DisplacedRun,
+  type KeptSessionStore,
+} from "../kept-sessions.js";
+import { storedEntries, storedText, type ScriptStorageProvider } from "../script-storage.js";
 import type { TransferView } from "./contract.js";
-import type { ParentPort } from "./frame-port.js";
-
-/** A whole-store operation the hosted frame does not have: the parent's Settings own them (docs/DATA-AND-API.md). */
-class HostedOperationUnavailable extends Error {
-  override readonly name = "HostedOperationUnavailable";
-}
+import { type ParentPort, refusalOf } from "./frame-port.js";
 
 /** The player declined Clear on the parent's page; nothing changed. */
 class ClearDeclined extends Error {
@@ -52,8 +49,8 @@ export interface HostedStores {
   exit(): void;
   /** Asks the parent to go on in the Debug room with a copy of the session (`ParentPort.toDebugRoom`). */
   toDebugRoom(): void;
-  /** The room's readiness, the parent's begin and its word on a pinch (`ParentPort`). */
-  readonly room: Pick<ParentPort, "prepared" | "onBegin" | "onMagnified">;
+  /** The room's readiness, the parent's begin, the player's leave and the parent's word on a pinch (`ParentPort`). */
+  readonly room: Pick<ParentPort, "prepared" | "onBegin" | "onLeave" | "onMagnified">;
   /** The parent's grants of input and their acknowledgment (`ParentPort`). */
   readonly input: Pick<ParentPort, "onGrant" | "granted" | "nextRequestId">;
   /**
@@ -92,6 +89,18 @@ export function hostedStores(
   const saw = (revision: number) => {
     base = Math.max(base ?? revision, revision);
   };
+  // The Clears of this lifetime (`placeSeen`): an import that replaces the place ends it.
+  let cleared = 0;
+  // The files the parent holds, as its answers said: only a release or a Clear of this lifetime takes one away. Such a
+  // file is not sent again, as a keep offers every photo of its session (#8150).
+  let held = new Set<string>();
+  const readValues = async () => {
+    // A read that a Clear overtakes says nothing of what the parent holds after it.
+    const seen = held;
+    const read = await port.read("values.read", {});
+    for (const reference of read.files) seen.add(reference);
+    return read;
+  };
   const mutate: ParentPort["mutate"] = async (op, payload) => {
     const receipt = await port.mutate(op, payload);
     saw(receipt.keptRevision);
@@ -105,17 +114,20 @@ export function hostedStores(
     },
     async add(record: CapturedMediaRecord) {
       own(record.namespace);
+      if (held.has(record.reference)) return;
       const { namespace: _namespace, ...fields } = record;
       await mutate("media.stage", { record: fields });
       staged.add(record.reference);
+      held.add(record.reference);
     },
     async delete(namespace, reference) {
       own(namespace);
+      held.delete(reference);
       await mutate("media.release", { reference });
     },
     async listReferences(namespace) {
       own(namespace);
-      return (await port.read("values.read", {})).files;
+      return (await readValues()).files;
     },
   };
   const keptSessions: KeptSessionStore = {
@@ -132,20 +144,21 @@ export function hostedStores(
         ...(selection.recording === null ? {} : { recording: selection.recording }),
       };
     },
-    async publish(requested, update, importBase) {
+    async publish(requested, update) {
       own(requested);
-      // A publish's base comes only from a session import, which the parent's Settings own; an append's `base` on the
-      // wire is the kept revision (`keptBase`).
-      if (importBase !== undefined)
-        throw new HostedOperationUnavailable("Session imports are the parent's.");
+      if (update.values === null)
+        throw new Error("The session began without the Tease's saved values.");
+      if (update.values.at !== cleared) throw new DisplacedRun();
       const carriedFiles = carried(() =>
         capturedMediaReferencesIn(update.snapshotJson, update.eventsJson),
       );
       const start = update.replaces !== undefined;
+      // The parent stores the values the save itself holds, which it verifies.
       await mutate("keep", {
         kind: start ? "start" : "append",
         from: update.eventsFrom,
         base: start ? null : keptBase(),
+        changed: update.values.changed,
         identity: update.planJson,
         save: update.snapshotJson,
         events: update.eventsJson,
@@ -154,6 +167,33 @@ export function hostedStores(
         files: carriedFiles,
       });
       selected(carriedFiles);
+    },
+    placeSeen(requested) {
+      own(requested);
+      return cleared;
+    },
+    async editValue(requested, { key, value, expected }) {
+      own(requested);
+      const files = value === null ? [] : carried(() => new Set(capturedMediaReferences(value)));
+      try {
+        await mutate("values.edit", {
+          key,
+          value: value === null ? null : storedText(value),
+          expected: expected === null ? null : storedText(expected),
+          files,
+        });
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal === "unfinished") return "unfinished";
+        if (refusal === "stale") return "changed";
+        throw error;
+      }
+      selected(files);
+      return "stored";
+    },
+    async clear(requested, endsSession) {
+      own(requested);
+      await clear(endsSession);
     },
     media: files,
     async discard(requested) {
@@ -169,54 +209,48 @@ export function hostedStores(
   const scriptStorage: ScriptStorageProvider = {
     scope,
     async load() {
-      return storedEntries((await port.read("values.read", {})).entries);
-    },
-    async write(key, value) {
-      const carriedFiles =
-        value === null ? [] : carried(() => new Set(capturedMediaReferences(value)));
-      await mutate("values.write", {
-        key,
-        value: value === null ? null : serializeValidatedRuntimeJson({ v: 1, value }),
-        files: carriedFiles,
-      });
-      selected(carriedFiles);
-    },
-    async replace(_entries: readonly RuntimeScriptStorageEntrySnapshot[]) {
-      throw new HostedOperationUnavailable("Replacing every saved value is the parent's.");
-    },
-    async clear() {
-      // The recordings it owes are marked with its id first; the parent asks the player on its own page and commits
-      // Clear against the saved revision it is sent at, with its own mark where it owes any. The deletion runs after the
-      // answer, so a recording held elsewhere does not hold up Clear (#5423). One not committed takes its marks down.
-      const clearId = randomUuid();
-      sent.add(clearId);
-      // The parent's page is reserved from the first request; a Clear not prepared ends that reservation.
-      let prepared: { savedRevision: number; marked: Awaited<ReturnType<typeof recordings.mark>> };
-      try {
-        const { savedRevision } = await port.read("saved.revision", { clearId });
-        prepared = { savedRevision, marked: await recordings.mark(clearId, savedRevision) };
-      } catch (error) {
-        sent.delete(clearId);
-        void port.read("saved.clearDropped", { clearId }).catch(() => {});
-        // The parent declined it before its question: nothing changed, as after a question declined.
-        if (error instanceof Error && "refusal" in error && error.refusal === "declined")
-          throw new ClearDeclined("The player kept the saved data.");
-        throw error;
-      }
-      const { savedRevision, marked } = prepared;
-      const { recordings: count, listDigest } = marked;
-      try {
-        await port.mutate("saved.clear", { savedRevision, recordings: count, listDigest }, clearId);
-      } catch (error) {
-        sent.delete(clearId);
-        void marked.withdraw().catch(() => {});
-        if (error instanceof Error && "refusal" in error && error.refusal === "declined")
-          throw new ClearDeclined("The player kept the saved data.");
-        throw error;
-      }
-      void resumeDeletion().catch(() => {});
+      return storedEntries((await readValues()).entries);
     },
   };
+  async function clear(endsSession: boolean) {
+    // The recordings it owes are marked with its id first; the parent asks the player on its own page and commits
+    // Clear against the revisions it is sent at, with its own mark where it owes any. The deletion runs after the
+    // answer, so a recording held elsewhere does not hold up Clear (#5423). One not committed takes its marks down.
+    const clearId = randomUuid();
+    sent.add(clearId);
+    // The parent's page is reserved from the first request; a Clear not prepared ends that reservation.
+    let read: { readonly keptRevision: number; readonly savedRevision: number };
+    let marked: Awaited<ReturnType<typeof recordings.mark>>;
+    try {
+      read = await port.read("saved.revision", { clearId });
+      marked = await recordings.mark(clearId, read.savedRevision);
+    } catch (error) {
+      sent.delete(clearId);
+      void port.read("saved.clearDropped", { clearId }).catch(() => {});
+      // The parent declined it before its question: nothing changed, as after a question declined.
+      if (refusalOf(error) === "declined")
+        throw new ClearDeclined("The player kept the saved data.");
+      throw error;
+    }
+    const { recordings: count, listDigest } = marked;
+    try {
+      const receipt = await port.mutate(
+        "saved.clear",
+        { ...read, endsSession, recordings: count, listDigest },
+        clearId,
+      );
+      saw(receipt.keptRevision);
+      cleared += 1;
+      held = new Set();
+    } catch (error) {
+      sent.delete(clearId);
+      void marked.withdraw().catch(() => {});
+      if (refusalOf(error) === "declined")
+        throw new ClearDeclined("The player kept the saved data.");
+      throw error;
+    }
+    void resumeDeletion().catch(() => {});
+  }
   // The Clears this lifetime sent but those refused: each is owed, or may be yet, whatever list of owed Clears a
   // deletion already running read (`OwedRecordings.settle`).
   const sent = new Set<string>();
@@ -245,6 +279,7 @@ export function hostedStores(
     room: {
       prepared: (outcome) => port.prepared(outcome),
       onBegin: (handler) => port.onBegin(handler),
+      onLeave: (handler) => port.onLeave(handler),
       onMagnified: (handler) => port.onMagnified(handler),
     },
     input: {
@@ -256,22 +291,6 @@ export function hostedStores(
     openTransfer,
     showTheme,
   };
-}
-
-/**
- * The saved values of the parent's rows, each `[key, '{"v":1,"value":…}']`, as the script reads them; as the browser's
- * local provider, an item it cannot read is left out.
- */
-export function storedEntries(
-  rows: readonly (readonly [string, string])[],
-): readonly RuntimeScriptStorageEntrySnapshot[] {
-  const loaded: unknown[] = [];
-  for (const [key, text] of rows) {
-    const stored = parsed(text);
-    if (typeof stored === "object" && stored !== null && "v" in stored && stored.v === 1)
-      loaded.push({ key, value: "value" in stored ? stored.value : undefined });
-  }
-  return admittedStorageEntries(loaded);
 }
 
 /** `text` parsed as a JSON object, or `text` itself where it is none: the reader that takes it refuses it. */

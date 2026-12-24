@@ -291,7 +291,7 @@ Not built: #7203
 
 ### 9. Saving does not block
 
-Not built: #7203
+Not built: #7203, for `loadAndAutosave`
 
 Saving must not block and must be efficient. His idea for that is a write-ahead log that bundles what is queued; a
 better proposal with good performance is welcome (142290). The rule he then chose, "goed idee" ("good idea") (150266):

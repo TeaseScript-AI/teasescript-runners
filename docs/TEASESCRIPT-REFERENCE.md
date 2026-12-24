@@ -1389,7 +1389,8 @@ hideCamera
 - **Takes:** a text key; plain data: text, numbers, booleans, collections, objects, ranges, durations, angles, dates,
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
-- **Fails:** speakers and handles. A failed write keeps the old data and warns.
+- **Fails:** speakers and handles. Where the browser can't store a change, a later `load` in the session still sees it,
+  and the data stored before stays with the player's kept place.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease

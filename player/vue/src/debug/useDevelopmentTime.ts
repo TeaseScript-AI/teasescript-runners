@@ -31,7 +31,6 @@ const GOES_ON: Readonly<
   permanentPress: [],
   drawResolve: ["resolveDraw"],
   drawSettle: ["resolveDraw"],
-  storageWriteDone: ["completeStorageWrite automatic"],
   service: ["answerCapture automatic", "answerFileStore automatic", "answerLock automatic"],
   mediaLoad: ["reportMediaLoad"],
   mediaLoadObserved: ["reportMediaLoad"],
@@ -142,7 +141,7 @@ export function useDevelopmentTime(
       !disposed && !interrupted && !player.stopped.value && player.generation.value === generation;
     /**
      * Waits, outside the session's queue and with the clock running, until the latest publication waits for no host
-     * answer (a save, delete, photo or draw); `false` once the jump cannot go on. Any other publication is no answer.
+     * answer (a photo, file conversion, lock step or draw); `false` once the jump cannot go on. Any other publication is no answer.
      */
     const answered = async () => {
       for (;;) {
@@ -228,7 +227,7 @@ export function useDevelopmentTime(
         playerRuntimeAwaitsHost(session.state) ? null : nextPlayerRuntimeEventMs(session.state),
       );
   }
-  // A jump that starts while the host answers a save, delete, or photo waits for that answer first.
+  // A jump that starts while a photo is being taken waits for it first.
   async function advanceBy(milliseconds: number) {
     if (canAdvance.value)
       await jump((session) => session.state.observedSessionTimeMs + milliseconds);

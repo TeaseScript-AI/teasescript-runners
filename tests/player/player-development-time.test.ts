@@ -6,8 +6,6 @@ import { effectScope, watch, type Ref } from "vue";
 import {
   activatePlayerRuntimeButton as rawActivatePlayerRuntimeButton,
   advancePlayerRuntimeTime as rawAdvancePlayerRuntimeTime,
-  completePlayerRuntimeStorageWrite as rawCompletePlayerRuntimeStorageWrite,
-  createPlayerRuntimeRestorePoint as rawCreatePlayerRuntimeRestorePoint,
   observePlayerRuntimeTime as rawObservePlayerRuntimeTime,
   playerRuntimeKeptStateJson as rawPlayerRuntimeKeptStateJson,
   reportPlayerRuntimeMediaLoad as rawReportPlayerRuntimeMediaLoad,
@@ -17,14 +15,13 @@ import {
 } from "../../player/runtime/runtime-adapter.js";
 import {
   nextPlayerRuntimeEventMs,
-  pendingPlayerRuntimeStorageWrite,
   playerRuntimeDeadlines,
   playerRuntimeUrlRequest,
 } from "../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { MediaProgressReport } from "../../src/index.js";
 import type { FreshRuntimeOptions } from "../../src/playback.js";
-import { generatedStart, restoredFrom } from "../helpers/player/generated-builds.js";
+import { generatedStart } from "../helpers/player/generated-builds.js";
 import { harness } from "../helpers/player/media/player-media.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
@@ -51,8 +48,6 @@ const test = skipping(baseTest, import.meta.url);
 // The adapter's functions, also on the sessions the composables' host holds (`helpers/player/host-sessions.ts`).
 const activatePlayerRuntimeButton = onHost(rawActivatePlayerRuntimeButton);
 const advancePlayerRuntimeTime = onHost(rawAdvancePlayerRuntimeTime);
-const completePlayerRuntimeStorageWrite = onHost(rawCompletePlayerRuntimeStorageWrite);
-const createPlayerRuntimeRestorePoint = onHost(rawCreatePlayerRuntimeRestorePoint);
 const observePlayerRuntimeTime = onHost(rawObservePlayerRuntimeTime);
 const playerRuntimeKeptStateJson = onHost(rawPlayerRuntimeKeptStateJson);
 const reportPlayerRuntimeMediaLoad = onHost(rawReportPlayerRuntimeMediaLoad);
@@ -144,53 +139,6 @@ test("+10 s at a button runs timers and its timeout in scene-time order and show
     "Done",
     "1 minute 10 seconds 1 minute 10 seconds",
   ]);
-});
-
-test("a jump waits for a write a block makes, and saves before and after it restore normally", async () => {
-  const source =
-    'timer async 2 s {\n  save 1 as "seen"\n  say "saved", instant\n}\nlet elapsed = showButton "Done"\nsay "Waited ${elapsed}", instant\nexit';
-  const options: FreshRuntimeOptions = { scriptStorage: [], persistentScriptStorage: true };
-  const build = (await generatedStart(source, options)).held;
-  const finish = (session: PlayerRuntimeSession) => {
-    const write = pendingPlayerRuntimeStorageWrite(session.state)!;
-    session = completePlayerRuntimeStorageWrite(session, write.actionId, true).session;
-    session = advancePlayerRuntimeTime(session, 10_000);
-    const restored = restoredFrom(build, createPlayerRuntimeRestorePoint(session));
-    return [session, restored].map(
-      (current) => activatePlayerRuntimeButton(advancePlayerRuntimeTime(current, 15_000))!.session,
-    );
-  };
-
-  // The block's write holds the jump at the block's scene time, where the host answers it.
-  const held = advancePlayerRuntimeTime(await started(source, options), 10_000);
-  assert.equal(held.state.observedSessionTimeMs, 2_000);
-  assert.ok(pendingPlayerRuntimeStorageWrite(held.state));
-  assert.equal(advancePlayerRuntimeTime(held, 10_000), held, "no time passes before the answer");
-
-  const [continued, restoredAfter] = finish(held);
-  const [restoredBefore] = finish(
-    restoredFrom(
-      build,
-      createPlayerRuntimeRestorePoint(
-        advancePlayerRuntimeTime(await started(source, options), 10_000),
-      ),
-    ),
-  );
-  assert.deepEqual(canonical(restoredBefore!), canonical(continued!));
-  assert.deepEqual(canonical(restoredAfter!), canonical(continued!));
-  assert.equal(continued!.state.status, "halted");
-  assert.deepEqual(
-    continued!.events.flatMap((event) => (event.kind === "say" ? [event.text] : [])),
-    ["saved", "Waited 15 seconds"],
-  );
-  assert.deepEqual(
-    continued!.events.flatMap((event) =>
-      event.kind === "actionCompleted" && event.settlement.actionKind === "storageWrite"
-        ? [event.settlement.completedAtMs]
-        : [],
-    ),
-    [2_000],
-  );
 });
 
 test("a jump plays running audio on at 1× through cues, seeks, pauses, and resumes", async () => {
@@ -490,57 +438,14 @@ async function mount(
 
 const later = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-test("+10 s continues after the host stores a block's write, at the block's scene time", async (context) => {
-  const writes: string[] = [];
+test("+10 s works during chat pacing, and not after the session ended", async (context) => {
   const { player, time, logged } = await mount(
     context,
-    'timer async 2 s {\n  save 1 as "seen"\n  say "saved", instant\n}\nlet elapsed = showButton "Done"\nexit',
+    'say "First", 20 s\nsay "Second", instant\nlet done = showButton "Done"\nexit',
     { autoSkip: false },
-    {
-      scope: "test",
-      load: async () => [],
-      write: async (key) => void writes.push(key),
-      replace: async () => {},
-      clear: async () => {},
-    },
   );
-  await time.advanceBy(10_000);
-  const session = player.session.value!;
-  assert.deepEqual(writes, ["seen"]);
-  assert.deepEqual(said(session), ["saved"]);
-  assert.ok(session.state.observedSessionTimeMs >= 10_000);
-  assert.deepEqual(
-    session.events.flatMap((event) =>
-      event.kind === "actionCompleted" && event.settlement.actionKind === "storageWrite"
-        ? [event.settlement.completedAtMs]
-        : [],
-    ),
-    [2_000],
-  );
-  assert.deepEqual(logged, ["⏩ 10 s skipped"]);
-});
-
-test("+10 s works during chat pacing, also from a pending save, and not after the session ended", async (context) => {
-  let answer = () => {};
-  const { player, time, logged } = await mount(
-    context,
-    'save 1 as "seen"\nsay "First", 20 s\nsay "Second", instant\nlet done = showButton "Done"\nexit',
-    { autoSkip: false },
-    {
-      scope: "test",
-      load: async () => [],
-      write: () => new Promise<void>((resolve) => (answer = resolve)),
-      replace: async () => {},
-      clear: async () => {},
-    },
-  );
-  // The jump starts while the host stores the save and continues once it answered.
-  assert.equal(player.session.value!.state.foregroundAction?.kind, "storageWrite");
   assert.equal(time.canAdvance.value, true);
-  const jumped = time.advanceBy(10_000);
-  await later();
-  answer();
-  await jumped;
+  await time.advanceBy(10_000);
   let session = player.session.value!;
   assert.ok(session.state.observedSessionTimeMs >= 10_000);
   assert.equal(session.state.foregroundAction?.kind, "chatPacingGate");
@@ -554,35 +459,6 @@ test("+10 s works during chat pacing, also from a pending save, and not after th
   player.update(activatePlayerRuntimeButton(session)!.session);
   assert.equal(player.session.value!.state.status, "halted");
   assert.equal(time.canAdvance.value, false);
-});
-
-test("a jump logs only the scene time it advanced, not real time observed while the host answered", async (context) => {
-  let answer = () => {};
-  const { player, time, logged } = await mount(
-    context,
-    'save 1 as "seen"\nsay "First", 20 s\nlet done = showButton "Done"\nexit',
-    { autoSkip: false },
-    {
-      scope: "test",
-      load: async () => [],
-      write: () => new Promise<void>((resolve) => (answer = resolve)),
-      replace: async () => {},
-      clear: async () => {},
-    },
-  );
-  const jumped = time.advanceBy(50);
-  // After one task the jump has observed its start and waits for the host to store the save.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  const targetMs = player.session.value!.state.observedSessionTimeMs + 50;
-  // Ordinary observations, as a timer's wake-up makes, pass that target meanwhile; the jump ends without a step.
-  for (let waited = 0; player.session.value!.state.observedSessionTimeMs < targetMs; waited += 10) {
-    assert.ok(waited < 5_000, "real time was not observed");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    await player.observe();
-  }
-  answer();
-  await jumped;
-  assert.deepEqual(logged, []);
 });
 
 test("auto-skip completes waits but leaves the player's think time and background timers real", async (context) => {
@@ -719,115 +595,7 @@ test("the creator's own press while a jump steps ends the jump early", async (co
   assert.notEqual(logged[0], "⏩ 1 s skipped");
 });
 
-/** Script storage in memory, each write of which `write` answers. */
-const storageOf = (write: () => Promise<void> = async () => {}): ScriptStorageProvider => ({
-  scope: "test",
-  load: async () => [],
-  write,
-  replace: async () => {},
-  clear: async () => {},
-});
-
-test(
-  "a jump through saves steps only once the host answered each, the clock running meanwhile",
-  { timeout: 30_000 },
-  async (context) => {
-    // A save the jump meets, which the host answers a task after the clock's own publication.
-    {
-      let answer = () => {};
-      let writing = false;
-      const wire = replies();
-      const { player, time } = await mount(
-        context,
-        'timer async 1001 ms { say "beat", instant }\nwait 1 s\nsave 1 as "seen"\nsay "saved", instant\nwait 6 s\nsay "due", instant\nwait 30 s\nexit',
-        { autoSkip: false },
-        storageOf(
-          () =>
-            new Promise<void>((resolve) => {
-              writing = true;
-              answer = resolve;
-            }),
-        ),
-        { wrapPort: wire.wrapPort },
-      );
-      // The clock's own observation reaches the timer's round (its block waits for the save) while the save is stored: the
-      // jump takes no step for that publication, and the host answers a task later.
-      let stepsMeanwhile: string[] | null = null;
-      const stop = watch(
-        player.session,
-        (session) => {
-          if (!writing || session === null || session.state.observedSessionTimeMs < 1_001) return;
-          writing = false;
-          const from = wire.posts.length;
-          setImmediate(() => {
-            stepsMeanwhile = wire.ops(from).filter((op) => op === "stepTime");
-            answer();
-          });
-        },
-        { flush: "sync" },
-      );
-      context.after(stop);
-      const fromMs = player.session.value!.state.observedSessionTimeMs;
-      await time.advanceBy(10_000);
-      assert.deepEqual(
-        stepsMeanwhile,
-        [],
-        "no step between the clock's publication and the answer",
-      );
-      const answered = wire.ops().indexOf("completeStorageWrite");
-      assert.deepEqual(
-        wire
-          .ops()
-          .slice(0, answered)
-          .filter((op) => op === "stepTime"),
-        ["stepTime"],
-        "the step that reaches the save is the last before its answer",
-      );
-      assert.deepEqual(said(player.session.value!), ["beat", "saved", "due"]);
-      assert.ok(player.session.value!.state.observedSessionTimeMs >= fromMs + 10_000);
-    }
-    // A jump pressed while a save is stored.
-    {
-      let answer = () => {};
-      // A step before the answer is held, so the jump cannot run on without one.
-      const wire = replies();
-      const { player, time } = await mount(
-        context,
-        'save 1 as "seen"\nwait 6 s\nsay "due", instant\nwait 60 s\nexit',
-        { autoSkip: false },
-        storageOf(() => new Promise<void>((resolve) => (answer = resolve))),
-        { wrapPort: wire.wrapPort },
-      );
-      const held = wire.hold("stepTime");
-      const jumped = time.advanceBy(10_000);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.deepEqual(
-        wire.ops().filter((op) => op === "stepTime"),
-        [],
-        "no step while the save is stored",
-      );
-      answer();
-      (await held)();
-      await jumped;
-      assert.deepEqual(said(player.session.value!), ["due"]);
-      assert.ok(player.session.value!.state.observedSessionTimeMs >= 10_000);
-    }
-    // Several saves across a timer (the first final review's A): it says first, as without the jump.
-    {
-      const { player, time } = await mount(
-        context,
-        'timer async 1150 ms { say "beat", instant }\nwait 1 s\nsave 1 as "old"\nsave 2 as "next"\nsave 3 as "third"\nsave 4 as "fourth"\nsay "done", instant\nwait 100 s\nexit',
-        { autoSkip: false },
-        storageOf(),
-        { delayMs: 60 },
-      );
-      const fromMs = player.session.value!.state.observedSessionTimeMs;
-      await time.advanceBy(10_000);
-      assert.deepEqual(said(player.session.value!), ["beat", "done"]);
-      assert.ok(player.session.value!.state.observedSessionTimeMs >= fromMs + 10_000);
-    }
-  },
-);
+const storageOf = (): ScriptStorageProvider => ({ scope: "test", load: async () => [] });
 
 test("a jump goes on past a media load the Playroom reports while it steps (#6588)", async (context) => {
   const wire = replies();
@@ -904,16 +672,11 @@ test("a jump ends at a link the Playroom opens by itself until its attempt ran, 
   const real = performance.now.bind(performance);
   let lateMs = 0;
   context.mock.method(performance, "now", () => real() + lateMs);
-  // Also where a save's answer, in a later batch, is what first shows the link, and where the jump's own opening
-  // observation is what first asks for it: 1.5 s pass, unobserved, before the press.
-  for (const [late, before] of [
-    [0, ""],
-    [0, 'save 1 as "before"\n'],
-    [1_500, ""],
-  ] as const) {
+  // Also where the jump's own opening observation is what first asks for it: 1.5 s pass, unobserved, before the press.
+  for (const late of [0, 1_500]) {
     const { player, time, logged } = await mount(
       context,
-      `timer async 2 s { say "two", instant }\ntimer async 5 s { say "due", instant }\nwait 1 s\n${before}openUrl("https://example.com")\nsay "tab", instant\nwait 100 s\nexit`,
+      `timer async 2 s { say "two", instant }\ntimer async 5 s { say "due", instant }\nwait 1 s\nopenUrl("https://example.com")\nsay "tab", instant\nwait 100 s\nexit`,
       { autoSkip: false },
       storageOf(),
       { delayMs: 2 },

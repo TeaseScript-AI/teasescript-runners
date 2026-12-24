@@ -323,40 +323,6 @@ test("what the pressing play leaves unpressed is counted: a timer's button seen 
   }
 });
 
-test("a press behind a held storage write is taken at once, its block running after the write's answer (#3708)", async () => {
-  // At the 2 s timer's turn, scene time is behind the observed 3 s while the first timer's write waits for its answer:
-  // the press is admitted at its observed time (docs/runtime/TIME-AND-MEDIA.md, Permanent buttons).
-  const buttons = tally();
-  const events: InterpreterEvent[] = [];
-  const { ended } = await playGenerated({
-    plan: compileValidPlan(
-      'timer async 1 s {\n  showPermanentButton "New" {\n    say "New ran", instant\n  }\n  save 1 as "held"\n}\ntimer async 2 s {\n  say "tick", instant\n}\nwait 3 s\nwait 1 s\nexit',
-    ),
-    fresh: { ...FRESH, persistentScriptStorage: true },
-    presses: "shown",
-    buttons,
-    events,
-  });
-  assert.deepEqual(
-    [ended, steps(events)],
-    [
-      "halted",
-      [
-        "timer settled at 1000",
-        "button shown",
-        "timer settled at 2000",
-        "pressed",
-        "storageWrite settled at 2000",
-        "tick",
-        "New ran",
-        "delay settled at 4000",
-        "delay settled at 5000",
-      ],
-    ],
-  );
-  assert.deepEqual(buttons, { shown: 1, again: 0, limited: 0, presses: { pressed: 1 } });
-});
-
 test("the tally counts the buttons shown and each press's outcome", async () => {
   const buttons = tally();
   await played(BUTTON, {
@@ -381,7 +347,6 @@ test("an answer is a foreground action completing: every settled action kind is 
     interaction: true,
     chatPacingGate: true,
     mediaPlayback: true,
-    storageWrite: true,
     capture: true,
     fileStore: true,
     lock: true,

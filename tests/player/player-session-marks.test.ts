@@ -17,7 +17,7 @@ import { preparedPlan } from "../helpers/prepared-plan.js";
  * its own host step; a kept session's Continue brings its kept marks; malformed marks are refused on each route.
  */
 
-const START = { wallClockMs: 0, scriptStorage: [], persistentScriptStorage: true };
+const START = { wallClockMs: 0, scriptStorage: [] };
 const SCRIPT = 'let a = askChoice "A1", "A2"\nlet b = askChoice "B1", "B2"\nexit';
 const KEPT: HistoryMarks = Object.freeze({
   editedWhileDebugging: Object.freeze({ firstEditSceneTimeMs: 1_000, editCount: 3 }),
@@ -50,7 +50,11 @@ test("an applied storage edit publishes its mark in its own host step: the edit'
   const bridge = await inProcessBridge(undefined, servedBuild);
   const session = await bridge.start(await prepared(bridge), START, false);
   await bridge.request(session, "observeTime", { atMs: 1_500, media: [] });
-  const outcome = await bridge.request(session, "applyStorageEdit", { key: "k", value: 1 });
+  const outcome = await bridge.request(session, "applyStorageEdit", {
+    key: "k",
+    value: 1,
+    expected: null,
+  });
   assert.equal(outcome.kind, "applied");
   const edited = bridge.latest(session)!;
   assert.deepEqual(edited.marks.editedWhileDebugging, {
@@ -58,7 +62,7 @@ test("an applied storage edit publishes its mark in its own host step: the edit'
     editCount: 1,
   });
   await bridge.request(session, "observeTime", { atMs: 2_000, media: [] });
-  await bridge.request(session, "applyStorageEdit", { key: "k", value: 2 });
+  await bridge.request(session, "applyStorageEdit", { key: "k", value: 2, expected: 1 });
   assert.deepEqual(bridge.latest(session)!.marks.editedWhileDebugging, {
     firstEditSceneTimeMs: 1_500,
     editCount: 2,
@@ -69,7 +73,7 @@ test("a stop after the host applied a storage edit still publishes that edit wit
   const bridge = await inProcessBridge(undefined, servedBuild);
   const session = await bridge.start(await prepared(bridge), START, false);
   await bridge.request(session, "observeTime", { atMs: 1_500, media: [] });
-  const edit = bridge.request(session, "applyStorageEdit", { key: "k", value: 1 });
+  const edit = bridge.request(session, "applyStorageEdit", { key: "k", value: 1, expected: null });
   await bridge.halt(session);
   assert.equal((await edit).kind, "applied");
   assert.ok(bridge.frozen(session));
@@ -108,7 +112,7 @@ test("every storage edit a held session takes passes the edit's mark: one adapte
   walk(root, "player/");
   assert.deepEqual(calls.sort(), [
     "player/debug/generated-replay.ts: runner.applyExternalStorageEdit(first)",
-    "player/engine-bridge/ops/input.ts: applyPlayerRuntimeStorageEdit(held.sessionForOperation(), edit)",
+    "player/engine-bridge/ops/input.ts: applyPlayerRuntimeStorageEdit(current, { key, value })",
     "player/runtime/generated-runner.ts: applyExternalStorageEdit(edit: unknown)",
     "player/runtime/generated-runner.ts: this.#session.applyExternalStorageEdit(change, given(trace))",
     "player/runtime/runtime-adapter.ts: runtime.applyExternalStorageEdit(edit)",

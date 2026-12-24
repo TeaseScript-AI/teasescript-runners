@@ -23,11 +23,7 @@ type EndingState = OwingState &
     | "defaultSpeaker"
     | "contextualSpeaker"
     | "cameraView"
-  > & {
-    foregroundAction: ActionKind;
-    readonly backgroundActions: { length: number };
-    readonly admittedPresses: { length: number };
-  };
+  > & { foregroundAction: ActionKind; readonly backgroundActions: { length: number } };
 
 /**
  * `exit`'s end of a session at `span`, its timers and media stopped by the caller: the camera hides, no background
@@ -42,7 +38,6 @@ export function haltSession(
 ): void {
   if (state.cameraView !== null) state.cameraView.shown = false;
   state.backgroundActions.length = 0;
-  state.admittedPresses.length = 0;
   state.defaultSpeaker = null;
   state.contextualSpeaker = null;
   state.status = "halted";

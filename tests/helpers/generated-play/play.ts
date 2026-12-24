@@ -425,8 +425,6 @@ export class Play {
         return this.#observe(this.#mediaEnd(action.mediaId), action.actionId);
       case "interaction":
         return this.#interaction(action);
-      case "storageWrite":
-        return complete({ kind: this.#pick(["stored", "failed"]) });
       case "capture":
         return complete(
           this.#pick(["captured", "unavailable"]) === "captured"
@@ -648,7 +646,6 @@ export function completesForegroundAction(event: InterpreterEvent): boolean {
     case "interaction":
     case "chatPacingGate":
     case "mediaPlayback":
-    case "storageWrite":
     case "capture":
     case "fileStore":
     case "lock":
@@ -672,7 +669,6 @@ function answeredByCompletion(action: ForegroundAction): boolean {
   const kind = action.kind;
   switch (kind) {
     case "interaction":
-    case "storageWrite":
     case "capture":
     case "fileStore":
     case "lock":

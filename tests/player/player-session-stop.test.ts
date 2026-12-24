@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import baseTest, { before, type TestContext } from "node:test";
 import { effectScope, nextTick, watch, type Ref } from "vue";
 
-import type * as InProcess from "../helpers/bridge/in-process.js";
-import { servedBuild } from "../helpers/player/build-registry.js";
 import type * as RuntimeView from "../../player/runtime/runtime-view.js";
 import type {
   PlayerRuntimeSession,
   PlayerRuntimeSessionOptions,
 } from "../../player/runtime/runtime-adapter.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
+import {
+  type KeptSessionStore,
+  memoryKeptSessionStore,
+} from "../../player/persistence/kept-sessions.js";
 import type { SerializableRuntimeValue } from "../../src/index.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { published } from "../helpers/debug-readers.js";
@@ -47,7 +49,7 @@ interface StopHost {
     readonly key: string;
     readonly value: SerializableRuntimeValue;
     readonly expected: SerializableRuntimeValue | undefined;
-  }): Promise<{ readonly kind: string; readonly live?: boolean }>;
+  }): Promise<{ readonly kind: string; readonly message?: string }>;
   loadScriptStorage(): Promise<void>;
   scriptStorageOptions(): PlayerRuntimeSessionOptions;
   prepare(create: PlanStart): void;
@@ -59,6 +61,7 @@ interface StopHost {
 let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   scriptStorage?: ScriptStorageProvider;
+  keptSessions?: KeptSessionStore;
   capturedMedia?: { repository: FakeMediaRepository };
   capabilities: { camera: boolean };
 }) => StopHost;
@@ -182,56 +185,24 @@ function mount<T>(context: TestContext, create: () => T): T {
 const settle = (milliseconds = 50) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const said = (host: StopHost) => host.session.value?.transcriptEntries.map((entry) => entry.text);
 
-test("a Playroom error stops the session where it stands, and late writes do not continue it", async (context) => {
+test("a Playroom error stops the session where it stands", async (context) => {
   stubBrowser(context);
-  let finishWrite!: () => void;
-  const provider: ScriptStorageProvider = {
-    scope: "test",
-    load: async () => [],
-    write: () => new Promise<void>((resolve) => (finishWrite = resolve)),
-    replace: async () => {},
-    clear: async () => {},
-  };
   const host = mount(context, () =>
-    usePlayerSession({
-      bridge: inProcessBackend(),
-      scriptStorage: provider,
-      capabilities: { camera: false },
-    }),
+    usePlayerSession({ bridge: inProcessBackend(), capabilities: { camera: false } }),
   );
-  await host.loadScriptStorage();
   host.prepare(
-    await sourceStart(
-      host.bridge,
-      'say "first", instant\nwait 0.1 s\nsave 1 as "count"\nsay "second", instant\nexit',
-      () => ({ persistentScriptStorage: true }),
-    ),
+    await sourceStart(host.bridge, 'say "first", instant\nwait 0.1 s\nsay "second", instant\nexit'),
   );
   await host.activate();
   assert.deepEqual(said(host), ["first"]);
   host.reportHostError(new TypeError("A component failed."));
   assert.equal(host.hostError.value, "TypeError");
   assert.equal(host.stopped.value, true);
-  // The wait ends and its save would be written, but nothing of the stopped session runs, and input takes none.
+  // The wait ends, but nothing of the stopped session runs, and input takes none.
   await settle(250);
   assert.deepEqual(said(host), ["first"]);
   assert.equal(host.session.value?.state.status, "waiting");
   assert.equal(await host.observe(), null);
-
-  // A save written before the stop does not continue the session when it settles.
-  host.prepare(
-    await sourceStart(host.bridge, 'save 1 as "count"\nsay "saved", instant\nexit', () => ({
-      persistentScriptStorage: true,
-    })),
-  );
-  await host.activate();
-  assert.equal(host.stopped.value, false, "a new Start runs again");
-  assert.ok(host.session.value && view.pendingPlayerRuntimeStorageWrite(host.session.value.state));
-  host.reportHostError(new TypeError("A component failed."));
-  finishWrite();
-  await settle();
-  assert.deepEqual(said(host), []);
-  assert.ok(host.session.value && view.pendingPlayerRuntimeStorageWrite(host.session.value.state));
 });
 
 // A failure capture the host refuses (`useFailureRecording.ts`, `captureRecording`), as it refuses one of a session it
@@ -292,13 +263,7 @@ test("the shown session's calls are asked for once while demands stand, ended at
   const host = scope.run(() =>
     usePlayerSession({
       bridge: inProcessBackend(),
-      scriptStorage: {
-        scope: "test",
-        load: async () => [],
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
-      },
+      scriptStorage: { scope: "test", load: async () => [] },
       capabilities: { camera: false },
     }),
   )!;
@@ -352,13 +317,7 @@ test("a session a Playroom error stopped shows its calls without a demand, which
   const host = mount(context, () =>
     usePlayerSession({
       bridge: inProcessBackend(),
-      scriptStorage: {
-        scope: "test",
-        load: async () => [],
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
-      },
+      scriptStorage: { scope: "test", load: async () => [] },
       capabilities: { camera: false },
     }),
   );
@@ -396,59 +355,6 @@ test("a session a Playroom error stopped shows its calls without a demand, which
   demand.release();
   await settle();
   assert.equal(asked, 0);
-});
-
-test("a save that settles while the stop waits for its acknowledgement is not issued again when the stop shows", async (context) => {
-  stubBrowser(context);
-  const module = await loadPlayerModule("tests/helpers/bridge/in-process.ts");
-  // EVIDENCE: validation: Vite loaded the real source module; this is its backend factory.
-  const make = module["createInProcessBackend"] as typeof InProcess.createInProcessBackend;
-  const bridge = make(
-    { commit: null, dirty: null, mode: null, appVersion: null },
-    // The stop's acknowledgement arrives late, as from a Worker.
-    { delayMs: 200, stopAsWorker: true, packageBuild: servedBuild },
-  );
-  context.after(() => bridge.client.terminate());
-  let finishWrite!: () => void;
-  let writes = 0;
-  const options = {
-    bridge: Promise.resolve(bridge),
-    capabilities: { camera: false },
-    scriptStorage: {
-      scope: "review",
-      load: async () => [],
-      replace: async () => {},
-      clear: async () => {},
-      write: () => {
-        writes += 1;
-        return new Promise<void>((resolve) => {
-          finishWrite = resolve;
-        });
-      },
-    },
-  };
-  const host = mount(context, () => usePlayerSession(options));
-  await host.loadScriptStorage();
-  host.prepare(
-    await sourceStart(host.bridge, 'save 1 as "count"\nsay "after", instant\nexit', () => ({
-      persistentScriptStorage: true,
-    })),
-  );
-  await host.activate();
-  assert.equal(writes, 1);
-  const before = published(host.session.value);
-  host.reportHostError(new TypeError("A component failed."));
-  assert.equal(host.stopped.value, true);
-  assert.equal(bridge.frozen(before), false);
-  finishWrite();
-  await settle(40);
-  assert.equal(writes, 1);
-  await settle(250);
-  assert.equal(bridge.frozen(before), true);
-  const after = published(host.session.value);
-  assert.equal(after.revision, before.revision);
-  assert.deepEqual(after.state, before.state);
-  assert.equal(writes, 1, "the stop's final publication repeats no provider write");
 });
 
 test("input admitted just before a Playroom error does not run after it", async (context) => {
@@ -547,93 +453,30 @@ test("a photo used in the same task as a Playroom error does not answer", async 
   assert.deepEqual(said(host), ["Photo"]);
 });
 
-test("a jump waiting for a save ends when a Playroom error stops the session", async (context) => {
+test("after a Playroom error, a Debug edit is refused, since a Continue would store its own values over it", async (context) => {
   stubBrowser(context);
-  let finishSave!: () => void;
-  const provider: ScriptStorageProvider = {
-    scope: "test",
-    load: async () => [],
-    write: () => new Promise<void>((resolve) => (finishSave = resolve)),
-    replace: async () => {},
-    clear: async () => {},
-  };
+  const kept = memoryKeptSessionStore();
+  const changing = context.mock.method(kept, "editValue");
   const host = mount(context, () =>
     usePlayerSession({
       bridge: inProcessBackend(),
-      scriptStorage: provider,
-      capabilities: { camera: false },
-    }),
-  );
-  const time = mount(context, () => useDevelopmentTime(host, { autoSkip: false }, () => {}));
-  await host.loadScriptStorage();
-  host.prepare(
-    await sourceStart(
-      host.bridge,
-      'wait 5 s\nsave 1 as "count"\nsay "after save", instant\nshowButton "Done"\nexit',
-      () => ({ persistentScriptStorage: true }),
-    ),
-  );
-  await host.activate();
-  let ended = false;
-  const jumping = time.advanceBy(10_000).then(() => (ended = true));
-  await settle();
-  assert.equal(typeof finishSave, "function");
-  assert.equal(ended, false, "the jump waits for the save");
-  host.reportHostError(new TypeError("A component failed."));
-  await settle();
-  assert.equal(ended, true);
-  await jumping;
-  finishSave();
-  await settle();
-  assert.deepEqual(said(host), []);
-  assert.equal(host.session.value?.state.observedSessionTimeMs, 5000);
-});
-
-test("after a Playroom error, a Debug edit does not wait for the dropped save, which is not issued again", async (context) => {
-  stubBrowser(context);
-  const stored = new Map<string, SerializableRuntimeValue>();
-  const writes: [string, SerializableRuntimeValue][] = [];
-  let finishScriptSave!: () => void;
-  const provider: ScriptStorageProvider = {
-    scope: "test",
-    load: async () => [...stored].map(([key, value]) => ({ key, value })),
-    write: (key, value) => {
-      writes.push([key, value]);
-      const store = () => void stored.set(key, value);
-      // The script's own save settles only when the test says so; the edit's at once.
-      if (writes.length > 1) return Promise.resolve(store());
-      return new Promise<void>((resolve) => (finishScriptSave = () => resolve(store())));
-    },
-    replace: async () => {},
-    clear: async () => {},
-  };
-  const host = mount(context, () =>
-    usePlayerSession({
-      bridge: inProcessBackend(),
-      scriptStorage: provider,
+      scriptStorage: { scope: "test", load: async () => [{ key: "count", value: 1 }] },
+      keptSessions: kept,
       capabilities: { camera: false },
     }),
   );
   await host.loadScriptStorage();
   host.prepare(
-    await sourceStart(host.bridge, 'save 1 as "count"\nsay "after save", instant\nexit', () => ({
-      persistentScriptStorage: true,
-    })),
+    await sourceStart(host.bridge, 'showButton "Done"\nexit', () => host.scriptStorageOptions()),
   );
   await host.activate();
-  assert.deepEqual(writes, [["count", 1]]);
   host.reportHostError(new TypeError("A component failed."));
-  finishScriptSave();
   await settle();
   assert.deepEqual(await host.editSavedData({ key: "count", value: 42, expected: 1 }), {
-    kind: "saved",
-    live: false,
+    kind: "failed",
+    message: "Saved data can't be changed right now.",
   });
-  assert.deepEqual(writes, [
-    ["count", 1],
-    ["count", 42],
-  ]);
-  assert.equal(stored.get("count"), 42);
+  assert.equal(changing.mock.callCount(), 0);
 });
 
 test("a failed state the session cannot export still names its failure, as the error dialog reads it", async (context) => {

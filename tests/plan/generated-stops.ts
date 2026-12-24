@@ -166,15 +166,7 @@ export function playStops(
       if (start === undefined || end === undefined || end === null)
         return { stops, ending: "unanswered mediaPlayback", waitingFor: null };
       kept(session.observeTime(start + end, progress(media, start + end)));
-    } else if (action.kind === "storageWrite")
-      kept(
-        session.completeAction({
-          actionId: action.actionId,
-          actionKind: "storageWrite",
-          payload: { kind: "stored" },
-        }),
-      );
-    else if (action.kind === "interaction") {
+    } else if (action.kind === "interaction") {
       const { ui } = action;
       const payload =
         ui.kind === "choice"

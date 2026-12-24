@@ -1094,9 +1094,6 @@ for (const camera of [false, true])
           await storageRead.opened;
           return [];
         },
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
       };
       const bridge = facade.createInProcessBackend(BUILD, { packageBuild: servedBuild });
       const scope = effectScope();

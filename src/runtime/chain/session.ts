@@ -35,7 +35,7 @@ import {
   updatePendingInteraction,
 } from "../operations/update-interaction.js";
 import type { ActionCompletionOutcomeOf, TimeObservationOutcome } from "../operations/model.js";
-import { blockMayStart, timerHandlerHoldsCatchUp } from "../operations/timer-lifecycle.js";
+import { blockMayStart } from "../operations/timer-lifecycle.js";
 import { RuntimeFault, RuntimeSessionError } from "../errors.js";
 import type { SettlementOf } from "../actions/model.js";
 import {
@@ -48,6 +48,7 @@ import { coreClick, type PermanentButtonProjection } from "../background/permane
 import type { MessagePresentation } from "../../message-presentation.js";
 import type { PresentationSettings } from "../../temporal.js";
 import { admittedCapabilityBuiltins, type RuntimeCapabilities } from "../host-data/capabilities.js";
+import type { RuntimeScriptStorageEntrySnapshot } from "../host-data/script-storage.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
 import { dropUnreachableRecordsFrom } from "../snapshot/record-collection.js";
 import {
@@ -93,6 +94,7 @@ import {
   pruneCreators,
 } from "./creators.js";
 import { buttonEntries } from "../entries/buttons.js";
+import { storageEntries } from "../entries/storage.js";
 import {
   pressButton,
   type PermanentButtonPressOutcome,
@@ -567,6 +569,7 @@ export class GeneratedRuntimeSession {
     const rt: GeneratedLibrary = Object.assign(runtimeLibrary(this.#state), {
       ...awaitEntries(this.#state, build, this.#calls),
       ...familyEntries({ state: this.#state, build, calls: this.#calls, creators }),
+      ...storageEntries(this.#state, build),
       ...transferEntries(this.#state, build, this.#calls, creators),
       ...timerEntries(this.#state, build, this.#calls, creators),
       ...buttonEntries(this.#state, build, this.#calls, creators),
@@ -1160,9 +1163,8 @@ export class GeneratedRuntimeSession {
   }
 
   /**
-   * A click on a shown button (`pressButton`): no code runs; an accepted click is queued or admitted, its block run
-   * when it can start. A press records nothing of its own; its block's start is the driver's
-   * (`startChainBlock`).
+   * A click on a shown button (`pressButton`): no code runs; an accepted click is queued, its block run when it can
+   * start. A press records nothing of its own; its block's start is the driver's (`startChainBlock`).
    */
   public pressPermanentButton(
     buttonId: unknown,
@@ -1180,7 +1182,6 @@ export class GeneratedRuntimeSession {
           running:
             interruption !== undefined && "buttonId" in interruption ? interruption.buttonId : null,
           mayStart: () => blockMayStart(state, execution.blockRunning),
-          held: () => timerHandlerHoldsCatchUp<PlaceOwner>(state),
           parked: execution.parkedAction(state),
           entry: ({ button }, dueAtMs) => coreClick(button, dueAtMs),
         });
@@ -1336,6 +1337,11 @@ export class GeneratedRuntimeSession {
         this.#creators,
       ),
     );
+  }
+
+  /** A copy of the script's saved values as the session holds them, which `exportSave` writes too; by key, each once. */
+  public savedValues(): readonly RuntimeScriptStorageEntrySnapshot[] {
+    return this.#read(() => copyPlainData(this.#state.snapshot.scriptStorage, "publish"));
   }
 
   /**

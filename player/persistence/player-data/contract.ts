@@ -38,6 +38,10 @@ export const PARENT_BEGIN = "teasescript-parent-begin";
 export const PARENT_MAGNIFIED = "teasescript-parent-magnified";
 /** The frame's request that the parent take the player back to the hallway: the Exit of its end or stop dialog. */
 export const FRAME_EXIT = "teasescript-frame-exit";
+/** The parent's request, as the player leaves the room, that it ask one last keep and end its session (`isParentLeave`). */
+export const PARENT_LEAVE = "teasescript-parent-leave";
+/** The frame's answer to `PARENT_LEAVE`, once that keep ended, stored or not. */
+export const FRAME_LEFT = "teasescript-frame-left";
 /** The frame's request, as Debug goes on in the Playroom, that its session go on in the Debug room as a copy. */
 export const FRAME_DEBUG = "teasescript-frame-debug";
 
@@ -51,7 +55,8 @@ export type RoomPrepared = "ready" | "changed" | "failed";
 
 /**
  * Why the parent refused an operation; `unknown` is no refusal but a transport outcome (`frame-port.ts`). `superseded`:
- * another tab claimed the Tease after this frame's lifetime did.
+ * another tab claimed the Tease after this frame's lifetime did. `unfinished`: a session that may still play is kept,
+ * whose own values a change of the saved ones would leave behind.
  */
 const REFUSALS = [
   "malformed",
@@ -63,6 +68,7 @@ const REFUSALS = [
   "aborted",
   "superseded",
   "declined",
+  "unfinished",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -105,7 +111,7 @@ export interface KeptSelection {
 export interface Operations {
   "session.read": {
     payload: Record<string, never>;
-    /** With the kept revision the selection is of, which an append names as its base. */
+    /** With the kept revision it is of, which an append names as its base. */
     result: { selection: KeptSelection | null; keptRevision: number };
   };
   keep: {
@@ -116,6 +122,11 @@ export interface Operations {
       readonly from: number;
       /** An append's base: the highest kept revision its lifetime read or a receipt showed; `null` on a start. */
       readonly base: number | null;
+      /**
+       * The keys of the saved values the run changed since its last keep, or since it began: they alone are written, as
+       * the save holds them, and one it does not hold is deleted.
+       */
+      readonly changed: readonly string[];
       /** The build identity text; `null` on an append keeps the stored one. */
       readonly identity: string | null;
       readonly save: string;
@@ -138,12 +149,18 @@ export interface Operations {
       readonly files: readonly string[];
     };
   };
-  "values.write": {
+  /**
+   * Debug's edit of one saved value while no run holds them, made where the stored value is still the one expected
+   * (`stale`) and no unfinished session is kept (`unfinished`).
+   */
+  "values.edit": {
     payload: {
       readonly operationId: string;
       readonly key: string;
       /** The value's stored text, or `null` to delete the key. */
       readonly value: string | null;
+      /** The stored text of the value the editor showed, or `null` for none. */
+      readonly expected: string | null;
       /** The files this lifetime staged that the value names: each must still be stored. */
       readonly files: readonly string[];
     };
@@ -165,14 +182,17 @@ export interface Operations {
       | { readonly status: "notCommitted" };
   };
   /**
-   * Clear, which the parent confirms on its own page, compared with the saved revision the frame read (`stale`);
-   * `declined` where the player keeps the saved data. `recordings` is how many of the frame's recordings it owes the
-   * deletion of, each marked with its id beforehand (`owed-deletion.ts`), and `listDigest` the digest of their names.
+   * Clear, which the parent confirms on its own page, its question naming the session the player can go on with where
+   * `endsSession`; `declined` where the player keeps them, `stale` where a revision the frame read moved. `recordings`
+   * is how many of the frame's recordings it owes the deletion of, each marked with its id beforehand
+   * (`owed-deletion.ts`), and `listDigest` the digest of their names.
    */
   "saved.clear": {
     payload: {
       readonly operationId: string;
+      readonly keptRevision: number;
       readonly savedRevision: number;
+      readonly endsSession: boolean;
       readonly recordings: number;
       readonly listDigest: string;
     };
@@ -189,13 +209,13 @@ export interface Operations {
   /** The frame's theme now, which the parent's dialogs take: `dark`, or light. */
   "page.theme": { payload: { readonly dark: boolean }; result: Record<string, never> };
   /**
-   * The saved revision now, which a Clear is sent at (`saved.clear`): a Clear's first request, which reserves the
+   * The revisions now, which a Clear is sent at (`saved.clear`): a Clear's first request, which reserves the
    * parent's page for it as it arrives. `clearId` names the Clear: its drop and its `saved.clear` (as `operationId`)
    * name it again.
    */
   "saved.revision": {
     payload: { readonly clearId: string };
-    result: { readonly savedRevision: number };
+    result: { readonly keptRevision: number; readonly savedRevision: number };
   };
   /** The Clear `clearId` the frame could not prepare (its recordings not marked): the page's reservation for it ends. */
   "saved.clearDropped": { payload: { readonly clearId: string }; result: Record<string, never> };
@@ -218,7 +238,7 @@ export type Result<O extends Operation> = Operations[O]["result"];
 export type Mutation =
   | "keep"
   | "session.discard"
-  | "values.write"
+  | "values.edit"
   | "media.stage"
   | "media.release"
   | "saved.clear"
@@ -296,7 +316,7 @@ const isReferences = isListOf(isReference);
 const isMutation = (value: unknown): value is Mutation =>
   value === "keep" ||
   value === "session.discard" ||
-  value === "values.write" ||
+  value === "values.edit" ||
   value === "media.stage" ||
   value === "media.release" ||
   value === "saved.clear" ||
@@ -411,6 +431,7 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
       "kind",
       "from",
       "base",
+      "changed",
       "identity",
       "save",
       "events",
@@ -419,7 +440,7 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
       "files",
     ]);
     if (found === null) return null;
-    const { operationId, kind, from, identity, save, events, files } = found;
+    const { operationId, kind, from, changed, identity, save, events, files } = found;
     // A start names no base; an append names the kept revision it builds on.
     const base = kind === "start" ? null : found["base"];
     const decoded = marks(found["marks"]);
@@ -431,6 +452,7 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
       (kind === "start" && (from !== 0 || found["base"] !== null)) ||
       !(base === null || isCount(base)) ||
       (kind === "append" && base === null) ||
+      !isTexts(changed) ||
       !(identity === null || isText(identity)) ||
       !isText(save) ||
       !isTexts(events) ||
@@ -444,6 +466,7 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
       kind,
       from,
       base,
+      changed,
       identity,
       save,
       events,
@@ -454,17 +477,18 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
   },
   "session.discard": operationOnly,
   "values.read": empty,
-  "values.write": (value) => {
-    const found = exact(value, ["operationId", "key", "value", "files"]);
+  "values.edit": (value) => {
+    const found = exact(value, ["operationId", "key", "value", "expected", "files"]);
     if (found === null) return null;
-    const { operationId, key, files } = found;
+    const { operationId, key, expected, files } = found;
     const stored = found["value"];
     return isId(operationId) &&
       isText(key) &&
       (stored === null || isText(stored)) &&
+      (expected === null || isText(expected)) &&
       isReferences(files) &&
       (stored !== null || files.length === 0)
-      ? { operationId, key, value: stored, files }
+      ? { operationId, key, value: stored, expected, files }
       : null;
   },
   "media.read": (value) => {
@@ -484,15 +508,24 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
   },
   "operation.status": operationOnly,
   "saved.clear": (value) => {
-    const found = exact(value, ["operationId", "savedRevision", "recordings", "listDigest"]);
+    const found = exact(value, [
+      "operationId",
+      "keptRevision",
+      "savedRevision",
+      "endsSession",
+      "recordings",
+      "listDigest",
+    ]);
     if (found === null) return null;
-    const { operationId, savedRevision, recordings, listDigest } = found;
+    const { operationId, keptRevision, savedRevision, endsSession, recordings, listDigest } = found;
     return isId(operationId) &&
+      isCount(keptRevision) &&
       isCount(savedRevision) &&
+      typeof endsSession === "boolean" &&
       isCount(recordings) &&
       isText(listDigest) &&
       /^[0-9a-f]{64}$/u.test(listDigest)
-      ? { operationId, savedRevision, recordings, listDigest }
+      ? { operationId, keptRevision, savedRevision, endsSession, recordings, listDigest }
       : null;
   },
   "transfer.open": (value) => {
@@ -530,6 +563,17 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
   },
 };
 
+/** Saved values as they cross the port, each its key and stored text. */
+function valueTexts(value: unknown): (readonly [string, string])[] | null {
+  if (!Array.isArray(value)) return null;
+  const entries: (readonly [string, string])[] = [];
+  for (const entry of value) {
+    if (!isTexts(entry) || entry.length !== 2) return null;
+    entries.push([entry[0]!, entry[1]!]);
+  }
+  return entries;
+}
+
 /** The exact decoder of each operation's result, as the frame receives it. */
 const RESULTS: { readonly [O in Operation]: Decoder<Result<O>> } = {
   "session.read": (value) => {
@@ -546,15 +590,12 @@ const RESULTS: { readonly [O in Operation]: Decoder<Result<O>> } = {
     const found = exact(value, ["entries", "savedRevision", "files"]);
     if (found === null) return null;
     const { savedRevision, files } = found;
-    const entries: (readonly [string, string])[] = [];
-    if (!Array.isArray(found["entries"])) return null;
-    for (const entry of found["entries"]) {
-      if (!isTexts(entry) || entry.length !== 2) return null;
-      entries.push([entry[0]!, entry[1]!]);
-    }
-    return isCount(savedRevision) && isReferences(files) ? { entries, savedRevision, files } : null;
+    const entries = valueTexts(found["entries"]);
+    return entries !== null && isCount(savedRevision) && isReferences(files)
+      ? { entries, savedRevision, files }
+      : null;
   },
-  "values.write": receipt,
+  "values.edit": receipt,
   "media.read": (value) => {
     const found = exact(value, ["record"]);
     if (found === null) return null;
@@ -578,8 +619,9 @@ const RESULTS: { readonly [O in Operation]: Decoder<Result<O>> } = {
   },
   "page.theme": empty,
   "saved.revision": (value) => {
-    const savedRevision = exact(value, ["savedRevision"])?.["savedRevision"];
-    return isCount(savedRevision) ? { savedRevision } : null;
+    const found = exact(value, ["keptRevision", "savedRevision"]);
+    const [keptRevision, savedRevision] = [found?.["keptRevision"], found?.["savedRevision"]];
+    return isCount(keptRevision) && isCount(savedRevision) ? { keptRevision, savedRevision } : null;
   },
   "saved.clearDropped": empty,
   "deletion.owed": (value) => {
@@ -677,6 +719,14 @@ export function isFrameDebug(value: unknown): boolean {
 
 export function isParentBegin(value: unknown): boolean {
   return exact(value, ["kind"])?.["kind"] === PARENT_BEGIN;
+}
+
+export function isParentLeave(value: unknown): boolean {
+  return exact(value, ["kind"])?.["kind"] === PARENT_LEAVE;
+}
+
+export function isFrameLeft(value: unknown): boolean {
+  return exact(value, ["kind"])?.["kind"] === FRAME_LEFT;
 }
 
 /** Whether a pinch magnifies the parent's page, by its message (`PARENT_MAGNIFIED`) decoded exactly, else `null`. */

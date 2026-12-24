@@ -325,8 +325,8 @@ test("a press after a button's block exited finds the button removed", async () 
   assert.equal(session.pressPermanentButton(1).outcome.kind, "removedButton");
 });
 
-/** An operation of `views`: a press of a button ID, a time observation, a run, or the foreground action's acknowledgement. */
-type Step = { readonly press: number } | { readonly observe: number } | "run" | "acknowledge";
+/** An operation of `views`: a press of a button ID, a time observation, a run, or a pending capture's refusal. */
+type Step = { readonly press: number } | { readonly observe: number } | "run" | "no camera";
 
 /**
  * After each of `steps` on a fresh session of the fixture `name`: its says, a press's outcome, the view's `runnable`
@@ -342,13 +342,13 @@ async function views(name: string, steps: readonly Step[], fresh: FreshRuntimeOp
     let pressed: string | undefined;
     let events: readonly { readonly kind: string; readonly text?: string }[];
     if (step === "run") events = session.run().events;
-    else if (step === "acknowledge") {
+    else if (step === "no camera") {
       const action = session.view().foregroundAction;
       assert.ok(action !== null);
       events = session.completeAction({
         actionId: action.actionId,
         actionKind: action.kind,
-        payload: { kind: "stored" },
+        payload: { kind: "unavailable", reason: "denied" },
       }).events;
     } else if ("press" in step) {
       const done = session.pressPermanentButton(step.press);
@@ -427,8 +427,8 @@ test("two buttons pressed at one scene time with no run between: the second wait
   ]);
 });
 
-test("two buttons pressed behind a pending storage write run on its acknowledgement, in order, before the next statement", async () => {
-  const steps: Step[] = ["run", { observe: 100 }, { press: 1 }, { press: 2 }, "acknowledge", "run"];
+test("two buttons pressed behind a pending capture run once it is answered, in order, before the next statement", async () => {
+  const steps: Step[] = ["run", { observe: 100 }, { press: 1 }, { press: 2 }, "no camera", "run"];
   const idle = [
     { buttonId: 1, busy: false },
     { buttonId: 2, busy: false },
@@ -437,17 +437,14 @@ test("two buttons pressed behind a pending storage write run on its acknowledgem
     { buttonId: 1, busy: true },
     { buttonId: 2, busy: true },
   ];
-  assert.deepEqual(
-    await views("button-same-storage", steps, { ...FRESH, persistentScriptStorage: true }),
-    [
-      { runnable: false, buttons: idle },
-      { runnable: false, buttons: idle },
-      { pressed: "pressed", runnable: false, buttons: [busy[0], idle[1]] },
-      { pressed: "pressed", runnable: false, buttons: busy },
-      { runnable: true, buttons: busy },
-      { said: ["first", "second", "saved"], runnable: false, buttons: [] },
-    ],
-  );
+  assert.deepEqual(await views("button-same-capture", steps), [
+    { runnable: false, buttons: idle },
+    { runnable: false, buttons: idle },
+    { pressed: "pressed", runnable: false, buttons: [busy[0], idle[1]] },
+    { pressed: "pressed", runnable: false, buttons: busy },
+    { runnable: true, buttons: busy },
+    { said: ["first", "second", "taken"], runnable: false, buttons: [] },
+  ]);
 });
 
 test("a say whose template removes a button and stops a timer before a part or its pacing faults keeps both, in the failed save too; without a fault it removes and stops them", async () => {

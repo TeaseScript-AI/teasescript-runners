@@ -53,5 +53,5 @@ test("a notice action runs the producer's handler", () => {
 test("only a recovery notice the player must act on is not dismissible", () => {
   assert.equal(playerNotices.audioBlocked(() => {}).dismissible, false);
   assert.equal(playerNotices.storageUnavailable().dismissible, undefined);
-  assert.equal(playerNotices.storageWriteFailed().dismissible, undefined);
+  assert.equal(playerNotices.keepRefused().dismissible, undefined);
 });

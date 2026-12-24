@@ -39,10 +39,11 @@ import type {
   FormDraft,
 } from "../../player/vue/src/interaction/useComposerState.js";
 import { coverageGaps, product, type Coordinates } from "../helpers/family-coverage.js";
-import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
+import { holding, readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { presentedAction, runtimeInput } from "../helpers/player/player-input.js";
+import { type HeldValues, keptBeside } from "../helpers/player/kept-beside.js";
 import { memoryStorage } from "../helpers/player/storage-host.js";
-import { importStorage } from "../helpers/player/import-storage.js";
+import { importStorage, setValues } from "../helpers/player/import-storage.js";
 import { playerRuntimeCalls, playerRuntimeForeground } from "../../player/runtime/runtime-view.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import {
@@ -398,13 +399,7 @@ async function page(
   // Every connection's Worker, the fresh ones included, is given the builds served when it is constructed.
   serveScripts(script, KEEPS_AT_A_QUESTION);
   const connections = await topologyConnections(context, topology);
-  const scriptStorage: ScriptStorageProvider = storage ?? {
-    scope: SCOPE,
-    load: async () => [],
-    write: async () => {},
-    replace: async () => {},
-    clear: async () => {},
-  };
+  const scriptStorage: ScriptStorageProvider = storage ?? { scope: SCOPE, load: async () => [] };
   const scope = effectScope();
   // The lock's host reads WebCrypto as the composable is set up.
   const subtle = Object.getOwnPropertyDescriptor(crypto, "subtle");
@@ -504,8 +499,9 @@ function countingSaves<S extends KeptSessionStore>(store: S): S & { saves(): num
   return {
     ...store,
     async publish(...call: Parameters<KeptSessionStore["publish"]>) {
-      await store.publish(...call);
+      const stored = await store.publish(...call);
       saves += 1;
+      return stored;
     },
     saves: () => saves,
   };
@@ -1197,9 +1193,7 @@ RERUN.rows(
     let holding = false;
     const gate: { held: (() => void) | null } = { held: null };
     const kept: KeptSessionStore = {
-      session: (scope) => store.session(scope),
-      media: store.media,
-      discard: (scope) => store.discard(scope),
+      ...store,
       publish: async (scope, update) => {
         if (holding) await new Promise<void>((resolve) => (gate.held = resolve));
         return store.publish(scope, update);
@@ -1245,24 +1239,22 @@ async function answerFirst(player: RecoveryHost): Promise<void> {
   assert.equal(result.kind, "answered");
 }
 
-/** A choice kept, its answer saved, the next keep's capture held: then the connection is lost. */
+/** A choice kept, its answer saved, the keep that would store it held: then the connection is lost. */
 const WITNESS =
   'let pick = askChoice go: "Go"\nsave pick as "picked"\nsay "after", instant\nlet next = askChoice again: "Again"\nexit';
 
 /** One run of the witness up to its loss, with stores of its own. */
 async function witnessToLoss(context: TestContext, topology: Topology) {
-  const kept = memoryKeptSessionStore();
   const storage = memoryStorage({});
-  const provider: ScriptStorageProvider = { ...storage.provider, scope: SCOPE };
+  const provider: HeldValues = { ...storage.provider, scope: SCOPE };
+  const kept = keptBeside(provider);
   const run = await page(context, topology, { kept, script: WITNESS, storage: provider });
   await run.player.activate();
   await keptAtTheQuestion(run.player, kept);
   run.connections.first.hold("captureKeep");
   await answerFirst(run.player);
   await run.connections.first.held();
-  // The page writes the save in its own task, while the next keep's capture is held.
-  await until(() => storage.writes.length > 0, "the save written", "step");
-  assert.deepEqual(storage.writes, [["picked", "go"]], "the save was written before the loss");
+  assert.deepEqual([...storage.entries], [], "the save waits for its keep");
   await run.connections.first.lose();
   run.connections.first.release();
   return { ...run, kept, storage, provider };
@@ -1292,25 +1284,7 @@ async function witnessAfter(
   );
   const posts = connection.posts;
   const from = posts.findIndex((post) => post.op === "restoreKept");
-  // The save after the kept point completes once its store write settled, and the session shows that and is kept again;
-  // the next question waits for none of it.
-  await until(
-    () => {
-      const begun = posts.slice(from).map((post) => post.op);
-      const completed = begun.indexOf("completeStorageWrite");
-      return (
-        completed >= 0 &&
-        begun.indexOf("captureKeep", completed) > completed &&
-        (player.session.value?.events.some(
-          (event) =>
-            event.kind === "actionCompleted" && event.settlement.actionKind === "storageWrite",
-        ) ??
-          false)
-      );
-    },
-    "the save completed, shown and kept",
-    "host",
-  );
+  await until(() => storage.entries.has("picked"), "the save kept with the session", "host");
   const shown = player.session.value!;
   // Ids that are this connection's own (sessions, plans) are named by their first appearance. Times are compared as
   // they are: the page's clocks are fixed for the witness (`fixedClocks`).
@@ -1322,7 +1296,6 @@ async function witnessAfter(
       return names.get(field);
     });
   return {
-    writes: storage.writes,
     entries: [...storage.entries],
     events: normalized(shown.events),
     transcriptAtContinue,
@@ -1354,7 +1327,7 @@ const CONNECTION_LOCAL = new Set(["session", "plan", "ticket", "id"]);
 
 RERUN.rows(
   "the reload witness",
-  "the restart after a loss repeats what a reload and Continue repeat: the save after the kept point runs again in both",
+  "the restart after a loss repeats what a reload and Continue repeat: the save after the kept point runs again in both, and its keep stores it",
   async (context, topology, end) => {
     fixedClocks(context);
     // Both paths start a session of their own: with one seed their saves compare.
@@ -1382,14 +1355,7 @@ RERUN.rows(
     assert.equal(reloaded.player.activation.value, "continue");
     await reloaded.player.activate();
     const b = await witnessAfter(reloaded.player, reloaded.connections.first, lost.storage);
-    assert.deepEqual(
-      r.writes,
-      [
-        ["picked", "go"],
-        ["picked", "go"],
-      ],
-      "the save runs again",
-    );
+    assert.deepEqual(r.entries, [["picked", "go"]], "the save runs again");
     assert.match(
       r.begin[0]!,
       /^\{"op":"restoreKept"/u,
@@ -1407,9 +1373,7 @@ RERUN.rows(
     const store = memoryKeptSessionStore();
     const refusal = { on: false, refused: 0 };
     const kept: KeptSessionStore = {
-      session: (scope) => store.session(scope),
-      media: store.media,
-      discard: (scope) => store.discard(scope),
+      ...store,
       publish: async (scope, update) => {
         if (refusal.on) {
           refusal.refused += 1;
@@ -1450,7 +1414,7 @@ const importing = (at: ReturnType<typeof importStorage>) => ({
 /** Saved values and kept sessions for session imports in `kept`, the values holding `local: "keep"`. */
 async function keeping(kept?: Parameters<typeof importStorage>[1]) {
   const at = importStorage(SCOPE, kept);
-  await at.provider.replace([{ key: "local", value: "keep" }]);
+  await setValues(at.kept, SCOPE, [{ key: "local", value: "keep" }]);
   return at;
 }
 
@@ -1463,10 +1427,6 @@ function replacingStorage(initial: Record<string, string>) {
   const provider: ScriptStorageProvider = {
     ...storage.provider,
     scope: SCOPE,
-    replace: async (entries) => {
-      storage.entries.clear();
-      for (const { key, value } of entries) storage.entries.set(key, value);
-    },
     load: async () => {
       if (gate.holdLoad) {
         gate.holdLoad = false;
@@ -1487,10 +1447,10 @@ RERUN.rows(
     await player.activate();
     await keptAtTheQuestion(player, kept);
     const { transfer } = await player.exportSession();
-    const read = await readForImport(player, {
-      ...transfer,
-      entries: [{ key: "foreign", value: "imported" }],
-    });
+    const read = await readForImport(
+      player,
+      holding(transfer, [{ key: "foreign", value: "imported" }]),
+    );
     // The review's last step, its read of the saved values, waits while the connection is lost.
     gate.holdLoad = true;
     const reviewing = player.reviewSessionImport(read);
@@ -1525,16 +1485,13 @@ RERUN.rows(
     await player.activate();
     await keptAtTheQuestion(player, kept);
     const { transfer } = await player.exportSession();
-    const oldRead = await readForImport(player, {
-      ...transfer,
-      entries: [{ key: "old", value: "old" }],
-    });
+    const oldRead = await readForImport(player, holding(transfer, [{ key: "old", value: "old" }]));
     const oldReview = await player.reviewSessionImport(oldRead);
     await restarted(player, connections);
-    const freshRead = await readForImport(player, {
-      ...transfer,
-      entries: [{ key: "new", value: "new" }],
-    });
+    const freshRead = await readForImport(
+      player,
+      holding(transfer, [{ key: "new", value: "new" }]),
+    );
     const freshReview = await player.reviewSessionImport(freshRead);
     assert.equal(oldRead.ticket, freshRead.ticket, "each host numbers its tickets alike");
     await assert.rejects(player.importSession(oldReview), /lost with the engine's connection/u);
@@ -1973,10 +1930,8 @@ for (const [id, read] of [
     const store = memoryKeptSessionStore();
     const reading = { broken: false };
     const kept: KeptSessionStore = {
+      ...store,
       session: (scope) => (reading.broken ? read() : store.session(scope)),
-      media: store.media,
-      discard: (scope) => store.discard(scope),
-      publish: (scope, update) => store.publish(scope, update),
     };
     const { connections, player } = await page(context, topology, { kept });
     await player.activate();
@@ -2086,10 +2041,8 @@ function swappingStore(record: () => ReturnType<KeptSessionStore["session"]>) {
   const store = memoryKeptSessionStore();
   const swap = { on: false };
   const kept: KeptSessionStore = {
+    ...store,
     session: (scope) => (swap.on ? record() : store.session(scope)),
-    media: store.media,
-    discard: (scope) => store.discard(scope),
-    publish: (scope, update) => store.publish(scope, update),
   };
   return { kept, swap };
 }
@@ -2146,10 +2099,8 @@ RERUN.rows(
     const store = memoryKeptSessionStore();
     const hidden = { on: true };
     const kept: KeptSessionStore = {
+      ...store,
       session: (scope) => (hidden.on ? Promise.resolve(null) : store.session(scope)),
-      media: store.media,
-      discard: (scope) => store.discard(scope),
-      publish: (scope, update) => store.publish(scope, update),
     };
     const { connections, player } = await page(context, topology, { kept });
     await player.activate();
@@ -2179,10 +2130,10 @@ RERUN.rows(
     await player.activate();
     await keptAtTheQuestion(player, kept);
     const { transfer } = await player.exportSession();
-    const read = await readForImport(player, {
-      ...transfer,
-      entries: [{ key: "foreign", value: "imported" }],
-    });
+    const read = await readForImport(
+      player,
+      holding(transfer, [{ key: "foreign", value: "imported" }]),
+    );
     const review = await player.reviewSessionImport(read);
     player.discardSessionReview(read);
     const posted = connections.first.posts.length;
@@ -2740,8 +2691,8 @@ RERUN.rows(
     const refusal = { on: false, refused: 0 };
     const kept: KeptSessionStore = {
       ...store,
-      publish: (scope, update, base) => {
-        if (!refusal.on) return store.publish(scope, update, base);
+      publish: (scope, update) => {
+        if (!refusal.on) return store.publish(scope, update);
         refusal.refused += 1;
         return Promise.reject(new Error("The store refused the write."));
       },
@@ -2893,10 +2844,10 @@ RERUN.rows(
     let release: (() => void) | null = null;
     const kept: KeptSessionStore = {
       ...store,
-      publish: async (scope, update, base) => {
+      publish: async (scope, update) => {
         // The first write waits until the test releases it.
         if (release === null) await new Promise<void>((resolve) => (release = resolve));
-        return store.publish(scope, update, base);
+        return store.publish(scope, update);
       },
     };
     context.after(() => release?.());
@@ -3064,7 +3015,7 @@ test("a lost bridge is reported once, by its live Playroom, not by those that en
 });
 
 test("a saved-data import confirmed in the Debug room while a recovery waits for a fresh host that issues the lost plan's token changes no saved value", async (context) => {
-  // The import's commit, the switch of the values' head that selects its staged discard, held.
+  // The import's transaction, held before it runs.
   let commitReached = false;
   let releaseCommit: () => void = () => {};
   const commitHeld = new Promise<void>((resolve) => (releaseCommit = resolve));
@@ -3072,16 +3023,14 @@ test("a saved-data import confirmed in the Debug room while a recovery waits for
   const inner = memoryKeptSessionStore();
   const kept: typeof inner = {
     ...inner,
-    async gate(scope, generation, apply) {
-      if (generation !== null) {
-        commitReached = true;
-        await commitHeld;
-      }
-      return inner.gate(scope, generation, apply);
+    async replaceScope(scope, entries, session, admit) {
+      commitReached = true;
+      await commitHeld;
+      return inner.replaceScope(scope, entries, session, admit);
     },
   };
   const own = importStorage(SCOPE, kept);
-  await own.provider.replace([{ key: "local", value: "keep" }]);
+  await setValues(inner, SCOPE, [{ key: "local", value: "keep" }]);
   const { connections, player, start } = await page(context, "worker", {
     room: "debug",
     storage: own.provider,

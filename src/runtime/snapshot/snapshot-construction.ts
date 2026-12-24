@@ -93,13 +93,6 @@ export function createFreshGeneratedState(
     capturedOptions.scriptStorage === undefined ? [] : capturedOptions.scriptStorage;
   const scriptStorageFailure = admitScriptStorageEntries(scriptStorage, "scriptStorage");
   if (scriptStorageFailure !== null) throw new TypeError(scriptStorageFailure);
-  const persistentScriptStorage =
-    capturedOptions.persistentScriptStorage === undefined
-      ? false
-      : capturedOptions.persistentScriptStorage;
-  if (typeof persistentScriptStorage !== "boolean") {
-    throw new TypeError("persistentScriptStorage must be a boolean.");
-  }
   const debugMode = capturedOptions.debugMode === undefined ? false : capturedOptions.debugMode;
   if (typeof debugMode !== "boolean") throw new TypeError("debugMode must be a boolean.");
   const playerProfile = playerProfileFromInput(capturedOptions.playerProfile);
@@ -159,13 +152,11 @@ export function createFreshGeneratedState(
     settledTimers: [],
     nextTimerId: 1,
     pendingTimerHandlers: [],
-    admittedPresses: [],
     stageImage: null,
     capturedImages: [],
     storedFiles: knownFiles,
     // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above and made them whole in place.
     scriptStorage: sortScriptStorage(scriptStorage as RuntimeScriptStorageEntrySnapshot[]),
-    scriptStoragePersistent: persistentScriptStorage,
     settledMedia: [],
     nextMediaId: 1,
     cameraView: null,

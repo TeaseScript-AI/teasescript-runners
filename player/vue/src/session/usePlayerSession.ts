@@ -18,6 +18,7 @@ import { browserImageDecoder, type ImageDecoder } from "../../../media/image-fil
 import { type LockDialogInput } from "../../../encryption/lock-service.js";
 import type { LockServices } from "../../../encryption/content-lock.js";
 import {
+  hasEnded,
   playerTemporalContext,
   playerRuntimePermanentButtons,
   type PlayerSession,
@@ -132,7 +133,7 @@ export interface PlayerSessionOptions {
   lockServices?: LockServices;
   /**
    * Durable storage for captured photos and chosen images that a saved value references, in the script storage's scope.
-   * Without a repository, they stay session media, and a persistent save that references one fails. A host with
+   * Without a repository, they stay session media, and a keep whose saved values reference one is refused. A host with
    * persistent script storage passes it, also without a repository, so that no saved reference outlives its media.
    */
   capturedMedia?: { readonly repository: CapturedMediaRepository | null };
@@ -154,13 +155,12 @@ export interface PlayerSessionOptions {
    * Where the script's session is kept, so that a reload or a later
    * visit in this browser continues it (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md
    * "Session start and user activation"); in this page's memory by default. Only a script with storage that the host
-   * prepares with `prepareScript` keeps one.
+   * prepares with `prepareScript` keeps one. Its store holds `scriptStorage`'s values too: a keep writes both.
    */
   keptSessions?: KeptSessionStore;
   /**
-   * The session imports of `keptSessions` over the browser storage `scriptStorage` keeps its values in
-   * (docs/DATA-AND-API.md#session-transfer), whose whole-values replacements `scriptStorage` makes through them
-   * (`browserScriptStorage` gives both); without it, a session import is refused.
+   * The imports of the store that holds both `keptSessions` and `scriptStorage`'s values
+   * (docs/DATA-AND-API.md#session-transfer); without it, an import into the shown script is refused.
    */
   sessionImports?: SessionImports;
   /**
@@ -241,6 +241,12 @@ export function usePlayerSession(options: PlayerSessionOptions) {
   };
   // The session composable's shared state, which its owners read: the shown session, and what holds or stops it.
   const session = shallowRef<PlayerSession | null>(null);
+  /** Whether the shown session runs or waits. */
+  const sessionLive = computed(
+    () =>
+      session.value !== null &&
+      (session.value.state.status === "running" || session.value.state.status === "waiting"),
+  );
   // While the session is paused at a random draw (DEBUGGER.md "Random draws"), it holds like an inspected state until
   // the draw is resolved.
   const drawPending = computed(() => session.value?.state.randomDraw != null);
@@ -488,7 +494,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
           options.scriptStorage,
           capturedMedia,
           browserCapturedMediaLocks(),
-          keptPhotoReferences(options.keptSessions, options.sessionImports),
+          keptPhotoReferences(options.keptSessions),
         )
       : undefined;
   // Where saved values and photos go: the room shown and its route (`session/persistence/useStorageRoute.ts`).
@@ -541,6 +547,9 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     isDisposed: () => disposed,
     inputSection: (work, body) => inputSection(work, body),
     retireRewind: (by) => retireRewind(by),
+    endSession,
+    sessionInProgress: () => sessionInProgress,
+    askedByParent,
     // A hosted room's Clear deletes the recordings it marked after its commit (`resumeDeletion`); the direct one waits
     // for it.
     clearRecordings: () =>
@@ -552,6 +561,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     inspecting: () => inspecting,
     activation: () => activation,
     beginning: () => beginning,
+    keeps: () => keptOwner,
   });
   const {
     scriptStorage,
@@ -565,10 +575,11 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     importing,
     debugEdits,
     liveSession,
-    scriptSaving,
     editSavedData,
     canClearScriptStorage,
+    savedDataUnread,
     clearScriptStorage,
+    clearEndsSession,
     holdImporting,
     rejectedUnlessStale,
     editsInFlight,
@@ -615,6 +626,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     beginning: () => beginning,
     editsInFlight: () => editsInFlight,
     keeping: () => keptOwner.keepingNow() !== null,
+    keep: () => keptOwner.settleKeepAttempt(),
     mediaReports: () => media.pendingLoadCount,
     atStop: () => atStatementStop.value,
     publishNotice: (notice) => notices.publish(notice),
@@ -1031,10 +1043,10 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     route,
     room,
     debugRoom,
-    debugEdits,
     inspecting,
+    live: sessionLive,
     held,
-    rewound,
+    errorStopped: computed(() => hostError.value !== null && !halting.value && !lost.value),
     activation,
     endSession,
     prepareStart,
@@ -1043,6 +1055,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     remember,
     clock: () => clock,
     rejectedUnlessStale,
+    savedValues: () => savedValues,
   });
   const {
     retireStaleOperations,
@@ -1079,14 +1092,13 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     dropDraft();
     camera.release();
     captureCamera.release();
-    // Issued saves still finish and store their photos before the live lock and the session media are released.
+    // Issued replacements of saved values still finish and store their photos before the live lock and the session media
+    // are released; a keep under way is not waited for.
     void Promise.all([
       capturedMediaPersistence?.close(),
       route.debugRoomStorageNow()?.drain(),
     ]).finally(() => capturedMedia.close());
   });
-
-  savedValues.watchWrites();
 
   // Export and import of saved data (`session/persistence/useSavedDataTransfer.ts`).
   const { savedScripts, reviewSavedDataImport, importSavedData } = useSavedDataTransfer({
@@ -1120,9 +1132,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     () =>
       beginning.value ||
       activation.value?.kind === "continue" ||
-      (session.value !== null &&
-        session.value.state.status !== "halted" &&
-        session.value.state.status !== "failed"),
+      (session.value !== null && !hasEnded(session.value)),
   );
   /**
    * Ends the session without running any more of it: its clock, captures, cameras, and media stop, a pending Start or
@@ -1149,6 +1159,17 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     session.value = null;
   }
 
+  /**
+   * Asks one last keep of the session as the player leaves its hosted room and ends it at once, so that nothing plays
+   * on; settles once that keep ended, stored or not (150999 on #7789). The keep takes the state from the host.
+   */
+  async function leaveRoom(): Promise<void> {
+    if (session.value !== null && !inspecting.value) clock.before("keepCapture");
+    const kept = settleKeepAttempt();
+    endSession();
+    await kept;
+  }
+
   // Both rewind views stay paused until release. A new session continues from the persisted observation,
   // excluding time while no Playroom ran. Its adoption, Debug and draws act for the activation captured at entry.
   function showSession(
@@ -1161,8 +1182,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
   ) {
     const previous = session.value;
     const paused = rewindView !== undefined;
-    // A failed write concerns the run it happened in.
-    notices.dismiss(playerNoticeKeys.storageWriteFailed);
     media.forgetReportedMedia();
     device.reset();
     media.switchReports(previous, next, rewindView ?? "replacement");
@@ -1248,22 +1267,11 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     prepareKept,
   });
 
-  /** Whether the shown session runs or waits. */
-  const sessionLive = computed(
-    () =>
-      session.value !== null &&
-      (session.value.state.status === "running" || session.value.state.status === "waiting"),
-  );
   // The screen stays on from the Start or Continue click, while the session begins, until it ends or stops; also, where
   // rewind and random draws run, while Debug holds it at an inspected state or a random draw, where a draw in its first
   // statement leaves it `ready`.
   useScreenWakeLock(
-    () =>
-      beginning.value ||
-      (session.value !== null &&
-        !stopped.value &&
-        session.value.state.status !== "halted" &&
-        session.value.state.status !== "failed"),
+    () => beginning.value || (session.value !== null && !stopped.value && !hasEnded(session.value)),
   );
   // A room change runs to its end before another starts; like an import, it replaces the saved data in use.
   let roomChange: Promise<void> = Promise.resolve();
@@ -1309,6 +1317,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
               .discard(scope)
               .catch(() => {});
           const durable = making ? await createDebugRoom(scope, false) : new Set<string>();
+          if (live) keptOwner.goOnInRoom();
           return enterDebugRoom(scope, making ? { session: live } : debugRoom.value!, durable);
         });
         await loadScriptStorage();
@@ -1327,7 +1336,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
 
   /**
    * From the debug room's start page and the player's click, starts a new debug session: with the debug room's saved
-   * data as they are, deleting only its session (`reload`), or with its saved data and photos deleted too (`reset`).
+   * data as they are, its first keep replacing the room's session (`reload`), or with all of it deleted (`reset`).
    */
   function startDebugSessionAnew(clear: "reload" | "reset"): Promise<void> {
     primeAudio();
@@ -1423,9 +1432,9 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     return kept;
   });
   /**
-   * Clicks a permanent button at the observed time, like other input, once: the runtime queues its block or admits the
-   * click at that time behind a storage write; a click it does not take is dropped, though its observation stays. A
-   * click of the session shown when it was made, whose button shows inactive until its reply.
+   * Clicks a permanent button at the observed time, like other input, once: the runtime queues its block; a click it
+   * does not take is dropped, though its observation stays. A click of the session shown when it was made, whose button
+   * shows inactive until its reply.
    */
   async function pressPermanentButton(buttonId: number) {
     if (atStatementStop.value || pressing.value.has(buttonId)) return;
@@ -1545,6 +1554,11 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     owner: rewindOwner,
   };
 
+  /** Shows a session whose keeps' saved values to compare with are set; Debug's rewind shows its own states itself. */
+  function showGivenSession(next: PlayerSession) {
+    showSession(next, activationRun.current());
+  }
+
   return {
     session: computed(() => session.value),
     /**
@@ -1611,7 +1625,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
       debugHasData: computed(
         () =>
           room.value === "debug" &&
-          (debugRoom.value?.session === true || (storedEntries.value?.length ?? 0) > 0),
+          (debugRoom.value?.session === true || savedValues.hasStored.value),
       ),
       /**
        * Whether Debug on may try to copy the normal session shown, which runs or waits, over the debug room's session; a
@@ -1647,18 +1661,22 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     /** Whether the host persists script storage, so the Playroom offers to clear it. */
     hasScriptStorage: scriptStorage !== undefined,
     canClearScriptStorage,
+    /** Whether the browser's saved data could not be read, so Clear is not offered. */
+    savedDataUnread: readonly(savedDataUnread),
     // Asked on the parent's page, held from the press to its answer.
     clearScriptStorage: () =>
-      askedByParent() ? heldForParent(clearScriptStorage, false) : clearScriptStorage(),
+      askedByParent() ? heldForParent(clearScriptStorage, "failed") : clearScriptStorage(),
+    clearEndsSession,
     /**
-     * The saved values as stored now, read freshly through the provider in issue order and made whole as a session reads
-     * them (#4130), for Debug's Storage tab; rejects when storage cannot be read. `savedDataRevision` changes when this
-     * Playroom changed them.
+     * The saved values as stored, read freshly and made whole as a session reads them (#4130), for Debug's Storage tab;
+     * with `asNow`, a running session's keep is tried first, which stores those it changed unless the browser refuses.
+     * Rejects when storage cannot be read. `savedDataRevision` changes when this Playroom changed them.
      */
-    readSavedData: () =>
-      scriptStorage
-        ? scriptStorage.load().then(admittedStorageEntries)
-        : Promise.reject(new Error("This script keeps no saved data.")),
+    readSavedData: async ({ asNow = false } = {}) => {
+      if (!scriptStorage) throw new Error("This script keeps no saved data.");
+      if (asNow && liveSession()) await settleKeepAttempt();
+      return admittedStorageEntries(await scriptStorage.load());
+    },
     savedDataRevision: computed(() => savedDataRevision.value),
     editSavedData,
     /** Whether Debug can change saved values now, and whether a running session takes the change too. */
@@ -1672,8 +1690,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
         !inspecting.value &&
         activation.value?.kind !== "continue",
       live: liveSession(),
-      /** The running session's own write waits for the host; Debug edits wait until it settled. */
-      scriptSaving: scriptSaving(),
     })),
     /** Whether Debug changed this session's saved values: from which scene time and how often; for its debug export. */
     debugEdits: computed(() => debugEdits.value),
@@ -1697,16 +1713,16 @@ export function usePlayerSession(options: PlayerSessionOptions) {
             const found = exportableSession.value;
             // Not while saved data changes, a room switch among them: that request ends this one.
             if (clearing.value || importing.value) return Promise.resolve(false);
-            return heldForParent(
-              () =>
-                options.openParentTransfer!(kind, {
-                  title: scriptName,
-                  sessionInProgress: sessionInProgress.value,
-                  sessionExport: "unavailable" in found ? found.unavailable : null,
-                  debugRoom: shownRoom.value === "debug",
-                }),
-              false,
-            );
+            return heldForParent(async () => {
+              // The parent's export reads what is stored: the session's keep comes first, as in `savedScripts`.
+              if (kind === "export") await settleKeepAttempt();
+              return options.openParentTransfer!(kind, {
+                title: scriptName,
+                sessionInProgress: sessionInProgress.value,
+                sessionExport: "unavailable" in found ? found.unavailable : null,
+                debugRoom: shownRoom.value === "debug",
+              });
+            }, false);
           },
     /** Whether a hosted Playroom holds its input until the parent's grant (`parentInput.ts`). */
     parentHeld: readonly(parentHeld),
@@ -1920,8 +1936,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
       writeListeners.add(listener);
       return () => void writeListeners.delete(listener);
     },
-    /** Shows `next` as the Playroom's session from now on; Debug's rewind shows its own states through its owner. */
-    showSession: (next: PlayerSession) => showSession(next, activationRun.current()),
+    showSession: showGivenSession,
     update,
     prepareInput,
     /** Debug's rewind (DEBUGGER.md "Rewind"): how the session host shows the states it restores. */
@@ -1931,6 +1946,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     prepareRestore,
     activate,
     toStartPage,
+    leaveRoom,
     /** The source text of a file of the script, or `null` when its host did not supply it. */
     scriptSource,
     /** Changes whenever a session ends as it plays, including at its Start; not when Debug's rewind restores an end. */

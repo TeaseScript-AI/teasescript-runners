@@ -101,9 +101,11 @@ function transferAt(session: PlayerRuntimeSession): SessionTransfer {
   };
 }
 
-/** A transfer of a fresh session of `SOURCE`'s build at its question (`transferAt`). */
+/** A transfer of a session of `SOURCE`'s build at its question, begun with the saved value (`transferAt`). */
 const generatedTransfer = async (): Promise<SessionTransfer> =>
-  transferAt(await generatedSessionOf(SOURCE_BUILD));
+  transferAt(
+    await generatedSessionOf(SOURCE_BUILD, { scriptStorage: [{ key: "photo", value: photo }] }),
+  );
 
 async function prepared(
   bridge: PlayerBridge,

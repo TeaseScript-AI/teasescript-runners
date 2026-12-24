@@ -628,8 +628,8 @@ interface Lifted {
 /**
  * One part per schedule the lowering's lifted parts hand their consumer (`src/compiler/lowering`): instructions within
  * the instant (an author call; a lazy default, whose task runs only when the lookup owes it); a stop in the part itself
- * (an author call that waits; an ask, as a storage write or a waiting say stops, here after an operand stored before
- * it); another block run during that stop (a button's, a timer's, a media's finish block).
+ * (an author call that waits; an ask, as a waiting say stops, here after an operand stored before it); another block
+ * run during that stop (a button's, a timer's, a media's finish block).
  */
 const LIFTED = (c: string): Readonly<Record<string, Lifted>> => ({
   "an author call": {

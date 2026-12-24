@@ -5,7 +5,7 @@ import {
   startedPlace,
 } from "./instruction-places.js";
 import type { Instruction, InstructionPlan } from "./model.js";
-import type { PlanWaits } from "./waits.js";
+import { type PlanWaits, waitRole } from "./waits.js";
 
 /**
  * The resume places a frame of generated code is saved at, read from the plan alone; fault handling and debug stops
@@ -28,8 +28,8 @@ export type ResumeRole =
   /** A label of a file's root region, where a `goto` of the label enters it, as `entry`. */
   | "label"
   /**
-   * `2i + 1` of an instruction that may wait (a `wait`, a `say` that is not instant, media, an interaction, a capture,
-   * a storage write): the frame waits on its action, or the action has settled and the frame has not run on.
+   * `2i + 1` of an instruction that may wait (a `wait`, a `say` that is not instant, media, an interaction, a
+   * capture): the frame waits on its action, or the action has settled and the frame has not run on.
    */
   | "await"
   /** `2i + 1` of a file store or a lock, which waits and then runs instruction `i` again. */
@@ -351,25 +351,28 @@ function instructionRoles(instruction: Instruction): {
   /** Whether its result is handed to the next instruction, which releases it. */
   readonly handoff: boolean;
 } {
-  const none = { waits: null, call: null, releases: false, handoff: false } as const;
+  const none = {
+    waits: waitRole(instruction),
+    call: null,
+    releases: false,
+    handoff: false,
+  } as const;
   switch (instruction.kind) {
-    case "say":
-      return instruction.pacing === "instant" ? none : { ...none, waits: "await" };
-    case "wait":
-    case "storageWrite":
-    case "playMedia":
-      return { ...none, waits: "await" };
     case "interaction":
-      return { ...none, waits: "await", handoff: instruction.destinationTemporary !== null };
+      return { ...none, handoff: instruction.destinationTemporary !== null };
     case "capture":
-      return { ...none, waits: "await", handoff: true };
+      return { ...none, handoff: true };
     case "fileStore":
     case "lock":
-      return { ...none, waits: "reentry", releases: true };
+      return { ...none, releases: true };
     case "callFunction":
       return { ...none, call: "call" };
     case "transfer":
       return instruction.mode === "call" ? { ...none, call: "fileCall" } : none;
+    case "say":
+    case "wait":
+    case "storageWrite":
+    case "playMedia":
     case "declareGlobal":
     case "declareSpeaker":
     case "setDefaultSpeaker":
@@ -411,11 +414,6 @@ function instructionRoles(instruction: Instruction): {
     case "end":
       return none;
   }
-  instruction satisfies never;
-  // EVIDENCE: every kind of the model returns above; a plan from outside it can still hold another at run time.
-  throw new Error(
-    `No resume roles for instruction kind ${String((instruction as Instruction).kind)}.`,
-  );
 }
 
 /**

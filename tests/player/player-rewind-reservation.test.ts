@@ -15,13 +15,20 @@ import { PARKED_OPS } from "../../player/engine-bridge/parked-ops.js";
 import { decodeMessage } from "../../player/engine-bridge/transport.js";
 import type * as ClientModule from "../../player/engine-bridge/client.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
-import { memoryKeptRoomStore, type KeptRoomStore } from "../../player/persistence/kept-sessions.js";
+import {
+  memoryKeptRoomStore,
+  memoryKeptSessionStore,
+  type KeptRoomStore,
+  type KeptSessionStore,
+  type SessionImports,
+} from "../../player/persistence/kept-sessions.js";
 import type { StorageBundle } from "../../player/persistence/storage-transfer.js";
 import type { PlanStart } from "../helpers/prepared-plan.js";
 import { preparedByPage, sourceStart } from "../helpers/prepared-plan.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { hostRestoredBuild, loadHostFacade, onHost } from "../helpers/player/host-sessions.js";
 import { memoryStorage } from "../helpers/player/rewind-host.js";
+import { importsThrough } from "../helpers/player/import-storage.js";
 import { holdClocks } from "../helpers/player/page-clocks.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
@@ -82,7 +89,7 @@ interface Host {
   update(session: PlayerSession): void;
   setDebugTracing(on: boolean): void;
   setDebugMode(on: boolean): void;
-  clearScriptStorage(): Promise<boolean>;
+  clearScriptStorage(): Promise<string>;
   editSavedData(edit: {
     readonly key: string;
     readonly value: number;
@@ -129,6 +136,7 @@ let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   readonly nextConnection?: () => Promise<PlayerBridge>;
   readonly scriptStorage: ScriptStorageProvider;
+  readonly sessionImports?: SessionImports;
   readonly rewindSeeks?: RewindSeeks;
   readonly room?: "debug";
   readonly debugRooms?: KeptRoomStore;
@@ -309,6 +317,7 @@ async function mount(
     readonly debugForms?: boolean;
     readonly nextConnection?: () => Promise<PlayerBridge>;
     readonly debugRooms?: KeptRoomStore;
+    readonly keptSessions?: KeptSessionStore;
     readonly resolveAsset?: (path: string) => string | null;
     readonly capabilities?: { readonly camera?: boolean };
     // A clock at Start, which a lock's suggested time lock needs.
@@ -331,11 +340,13 @@ async function mount(
       bridge: Promise.resolve(bridge),
       ...(options.nextConnection && { nextConnection: options.nextConnection }),
       scriptStorage: storage.provider,
+      sessionImports: importsThrough(storage.provider),
       rewindSeeks: seeks.seeks,
       ...(options.debugForms === true || options.debugRooms !== undefined
         ? { room: "debug" as const }
         : {}),
       ...(options.debugRooms === undefined ? {} : { debugRooms: options.debugRooms }),
+      ...(options.keptSessions === undefined ? {} : { keptSessions: options.keptSessions }),
       ...(options.resolveAsset === undefined ? {} : { resolveAsset: options.resolveAsset }),
       ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
     }),
@@ -599,6 +610,7 @@ interface BackHost {
   records(): boolean;
   witnessRow(shown: StandIn): number;
   observe(): Promise<StandIn | null>;
+  keep(): Promise<boolean>;
   quiesce(): void;
   seek(row: number): Promise<never>;
   refused(reason: string): void;
@@ -611,19 +623,21 @@ interface BackOwner {
   revoked(by: "activation"): void;
 }
 
-test("a first Back holds only once its observation published the session it observed; with none it is refused as busy, overtaken by a new activation it is dropped, and a second click meanwhile does nothing (#6744)", async () => {
+test("a first Back holds only once its observation published the session it observed, that was kept, or the browser refused it, and the time since was observed too; with none, or a keep that does not end, it is refused as busy, overtaken by a new activation it is dropped, and a second click meanwhile does nothing (#6744)", async (context) => {
   const module = await loadPlayerModule("player/vue/src/session/rewindOwner.ts");
   assert.equal(typeof module.createRewindOwner, "function");
   // The stand-ins carry every field the owner's admission reads (`quietAt`, `follow`).
   // EVIDENCE: validation: the bundle's owner factory, checked callable above, narrowed to what a Back reaches.
   const create = module.createRewindOwner as (host: BackHost) => BackOwner;
   const cases = {
-    published: ["observe", "park", "seek 1"],
+    published: ["observe", "keep", "observe", "park", "seek 1"],
     "no observation": ["observe", "refused busy"],
     "a failed observation": ["observe", "refused busy"],
     "a new activation": ["observe"],
-    "a second click": ["observe", "park", "seek 1"],
+    "a second click": ["observe", "keep", "observe", "park", "seek 1"],
+    "a keep that does not end": ["observe", "keep", "refused busy"],
   };
+  context.mock.timers.enable({ apis: ["setTimeout"] });
   for (const [answer, expected] of Object.entries(cases)) {
     const log: string[] = [];
     let epoch = 1;
@@ -654,6 +668,13 @@ test("a first Back holds only once its observation published the session it obse
       records: () => true,
       witnessRow: (at) => at.id,
       observe: () => (log.push("observe"), observation.promise),
+      keep: () => {
+        log.push("keep");
+        if (answer !== "a keep that does not end") return Promise.resolve(false);
+        // Its wait has begun by the next microtask.
+        queueMicrotask(() => context.mock.timers.tick(10_000));
+        return new Promise(() => {});
+      },
       quiesce: () => {},
       seek: (row) => (log.push(`seek ${row}`), new Promise(() => {})),
       refused: (reason) => void log.push(`refused ${reason}`),
@@ -669,7 +690,10 @@ test("a first Back holds only once its observation published the session it obse
       owner.follow(shown);
     }
     if (answer === "a failed observation") observation.reject(new Error("No observation."));
-    else observation.resolve(answer === "published" || answer === "a second click" ? shown : null);
+    else
+      observation.resolve(
+        answer === "no observation" || answer === "a new activation" ? null : shown,
+      );
     await back;
     assert.deepEqual(log, expected, answer);
   }
@@ -712,33 +736,6 @@ for (const [name, busy] of Object.entries(BUSY))
       "host",
     );
   });
-
-test("Back while an answer's save is between the provider and its answer is refused as busy", async (context) => {
-  browser(context);
-  const seeks = standInSeeks();
-  const script = SCRIPT.replace(
-    "wait 60 s",
-    'save "written" as "saved"\nsay "past save", instant\nwait 60 s',
-  );
-  // The normal room, whose saves reach the provider the test holds.
-  const page = await mount(context, seeks, gate(), script, "normal");
-  const { host, storage } = page;
-  await answer(host, "One", "first One");
-  const release = storage.holdWrites();
-  assert.equal(await host.prepareInput(), true);
-  host.update(choose(host.session.value!, "Red"));
-  await until(() => storage.calls.includes("write saved"), "the provider write starts", "host");
-  void host.rewind.owner.back(0);
-  assert.ok(refusedAsBusy(host), "refused as busy at once");
-  assert.equal(host.rewind.owner.holds.value, false, "refused while the write is unanswered");
-  release();
-  await until(() => says(host).includes("past save"), "the save is answered", "host");
-  await until(
-    () => (host.rewind.owner.back(0), host.rewind.owner.holds.value),
-    "Back is admitted once the save was answered",
-    "host",
-  );
-});
 
 test("Back while a takePhoto() capture awaits the host is refused as busy, and admitted once it was answered", async (context) => {
   browser(context);
@@ -1233,7 +1230,7 @@ test("a call view asked for while the first point loads is asked for once the re
 test("Clear while held is refused at its admission: the hold stands", async (context) => {
   const { host, seeks, earlier } = await started(context);
   await reviewing(host, seeks, earlier);
-  assert.equal(await host.clearScriptStorage(), false);
+  assert.equal(await host.clearScriptStorage(), "failed");
   assert.equal(host.rewind.owner.phase.value, "reviewing");
   assert.equal(host.session.value, earlier);
 });
@@ -1245,7 +1242,22 @@ test("Back while Clear writes, at a session the script's error stopped, is refus
     'let address = "ftp://example.com"\nopenUrl(address)',
   );
   const seeks = standInSeeks();
-  const { host, storage, bridge } = await mount(context, seeks, undefined, failing, "normal");
+  const store = memoryKeptSessionStore();
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => (enter = resolve));
+  const blocked = new Promise<void>((resolve) => (release = resolve));
+  const keptSessions: KeptSessionStore = {
+    ...store,
+    clear: async (...args) => {
+      enter();
+      await blocked;
+      await store.clear(...args);
+    },
+  };
+  const { host, bridge } = await mount(context, seeks, undefined, failing, "normal", false, {
+    keptSessions,
+  });
   await answer(host, "One", "first One");
   await answer(host, "Red", "second Red");
   await until(
@@ -1253,17 +1265,6 @@ test("Back while Clear writes, at a session the script's error stopped, is refus
     "the script failed, and the connection is quiet",
     "host",
   );
-  const { provider } = storage;
-  const clear = provider.clear.bind(provider);
-  let enter!: () => void;
-  let release!: () => void;
-  const entered = new Promise<void>((resolve) => (enter = resolve));
-  const blocked = new Promise<void>((resolve) => (release = resolve));
-  provider.clear = async () => {
-    enter();
-    await blocked;
-    await clear();
-  };
   const clearing = host.clearScriptStorage();
   await entered;
   void host.rewind.owner.back(0);
@@ -1521,18 +1522,16 @@ test("Back while a keep's store write is under way is refused as busy, and admit
   );
 });
 
-test("Back while a Storage edit is under way is refused as busy", async (context) => {
+test("Back right after a Storage edit, before its request is posted, is refused as busy", async (context) => {
+  // A page that keeps its session: the edit is saved with it.
   browser(context);
-  const seeks = standInSeeks();
-  // The normal room, whose saves reach the provider the test holds.
-  const { host, storage } = await mount(context, seeks, gate(), SCRIPT, "normal");
-  const release = storage.holdWrites();
+  const { host } = await mount(context, standInSeeks(), gate(), SCRIPT, "debug", true);
+  await answer(host, "One", "first One");
+  await pause(100);
   const edit = host.editSavedData({ key: "edited", value: 1, expected: undefined });
-  await until(() => storage.calls.includes("write edited"), "the edit writes", "host");
   void host.rewind.owner.back(0);
   assert.ok(refusedAsBusy(host), "refused as busy at once");
   assert.equal(host.rewind.owner.holds.value, false);
-  release();
   assert.equal((await edit).kind, "saved");
 });
 
@@ -1542,8 +1541,7 @@ test("Back while an import replaces the saved data is refused as busy", async (c
   const replace = provider.replace.bind(provider);
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  // EVIDENCE: fixture: the test's own provider, whose replacement it holds.
-  (provider as { replace: typeof replace }).replace = async (entries) => {
+  provider.replace = async (entries) => {
     await held;
     return replace(entries);
   };

@@ -10,16 +10,15 @@ import type { PlayTrace } from "./trace.js";
 
 /**
  * The stores a row states at its play's end, each by name and compared whole: the root activation's variables (main's,
- * or after a `goto` to a file that file's), the globals, each speaker's properties, the script's storage by key and
- * whether it is persistent, and the messages a handle reaches, in id order (`docs/runtime/INTERACTIONS.md`, "Message
- * handles"). A store the row does not state is not compared.
+ * or after a `goto` to a file that file's), the globals, each speaker's properties, the script's storage by key, and the
+ * messages a handle reaches, in id order (`docs/runtime/INTERACTIONS.md`, "Message handles"). A store the row does not
+ * state is not compared.
  */
 export interface Stores {
   readonly variables?: Readonly<Record<string, unknown>>;
   readonly globals?: Readonly<Record<string, unknown>>;
   readonly speakers?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly storage?: Readonly<Record<string, unknown>>;
-  readonly persistent?: boolean;
   readonly messages?: readonly unknown[];
 }
 
@@ -132,7 +131,6 @@ function storesOf(state: Record_, variables: PlainData) {
         ({ value }) => referenced(value, speakerIds),
       ),
     storageKeys: () => storage().map(({ key }) => key),
-    persistent: () => state.scriptStoragePersistent,
     messages: () => listed<PlainData>("messages", "liveMessages"),
     profile: () => byName("profile", listed<Named>("profile", "playerProfile")),
   };
@@ -147,14 +145,7 @@ export function wrongStores(trace: PlayTrace, stores: Stores): string | null {
     throw new Error("a continued play has no root variables: state them on a plain play");
   // EVIDENCE: invariant: `check` placed `state` as `STATE`, an object with its stores.
   const got = storesOf((trace.operations.at(-1)?.state ?? trace.start) as Record_, trace.variables);
-  for (const store of [
-    "variables",
-    "globals",
-    "speakers",
-    "storage",
-    "persistent",
-    "messages",
-  ] as const) {
+  for (const store of ["variables", "globals", "speakers", "storage", "messages"] as const) {
     const wanted = stores[store];
     if (wanted === undefined) continue;
     const value = got[store]();
@@ -174,7 +165,7 @@ export type Way = "plain" | "restored" | "forked";
 export interface State extends Stores {
   readonly way: Way;
   readonly profile?: Readonly<Record<string, unknown>>;
-  /** The storage by key after each operation, a play of several operations' (`acknowledged`). */
+  /** The storage by key after each operation, a play of several operations'. */
   readonly views?: readonly Readonly<Record<string, unknown>>[];
 }
 
@@ -195,44 +186,19 @@ export const object = (properties: Readonly<Record<string, unknown>>) => ({
 /** A reference to the speaker `identifier`, as a store holds it once read (`referenced`). */
 export const speaker = (identifier: string) => ({ kind: "speakerReference", identifier });
 
-/**
- * The storage after each operation of a play of a run, then for each of `completions` its completion and the run after
- * it (`answered`): `start`, changed by each write the host `stored` at its completion, a `null` value deleting its key,
- * never by a `failed` one, nor by a completion of another action, `null` (`docs/runtime/VALUES-AND-STORAGE.md`).
- */
-export function acknowledged(
-  start: Readonly<Record<string, unknown>>,
-  completions: readonly (
-    readonly [outcome: "stored" | "failed", key: string, value: unknown] | null
-  )[],
-): Readonly<Record<string, unknown>>[] {
-  const views = [start];
-  let view = start;
-  for (const completion of completions) {
-    if (completion !== null && completion[0] === "stored") {
-      const [, key, value] = completion;
-      const { [key]: _removed, ...rest } = view;
-      view = value === null ? rest : { ...rest, [key]: value };
-    }
-    views.push(view, view);
-  }
-  return views;
-}
-
 /** Each store of a state, as a row states it. */
 interface Whole {
   readonly variables: Readonly<Record<string, unknown>>;
   readonly globals: Readonly<Record<string, unknown>>;
   readonly speakers: Readonly<Record<string, unknown>>;
   readonly storage: Readonly<Record<string, unknown>>;
-  readonly persistent: boolean;
   readonly messages: readonly unknown[];
   readonly profile: Readonly<Record<string, unknown>>;
 }
 
 /**
  * The stores `fresh` gives a session at its start, which a store a row does not state keeps to its end: no variables,
- * the host's globals in their order, no speakers, the storage, the persistence flag (`false` without one), no messages,
+ * the host's globals in their order, no speakers, the storage, no messages,
  * and the profile, each name list as a list (`docs/runtime/VALUES-AND-STORAGE.md`).
  */
 function inputs(fresh: FreshRuntimeOptions): Whole {
@@ -241,7 +207,6 @@ function inputs(fresh: FreshRuntimeOptions): Whole {
     globals: { ...fresh.globals },
     speakers: {},
     storage: Object.fromEntries((fresh.scriptStorage ?? []).map(({ key, value }) => [key, value])),
-    persistent: fresh.persistentScriptStorage ?? false,
     messages: [],
     profile: Object.fromEntries(
       Object.entries(fresh.playerProfile ?? {}).map(([name, value]) => [
@@ -313,7 +278,6 @@ export function wrongState(trace: PlayTrace, state: State): string | null {
     "globals",
     "speakers",
     "storage",
-    "persistent",
     "messages",
     "profile",
   ]);
@@ -323,7 +287,6 @@ export function wrongState(trace: PlayTrace, state: State): string | null {
     globals: state.globals ?? given.globals,
     speakers: state.speakers ?? given.speakers,
     storage: state.storage ?? given.storage,
-    persistent: state.persistent ?? given.persistent,
     messages: state.messages ?? given.messages,
     profile: state.profile ?? given.profile,
   };
@@ -332,7 +295,6 @@ export function wrongState(trace: PlayTrace, state: State): string | null {
     "globals",
     "speakers",
     "storage",
-    "persistent",
     "messages",
     "profile",
   ]);
@@ -349,7 +311,6 @@ export function wrongState(trace: PlayTrace, state: State): string | null {
       "globals",
       "speakers",
       "storage",
-      "persistent",
       "messages",
       "profile",
     ]);

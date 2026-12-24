@@ -1,19 +1,15 @@
-import type { ResumePlace } from "../../plan/instruction-places.js";
 import type { ExpressionPlan, TypeCheckPlan, TypePlan } from "../../plan/model.js";
-import { awaitResumePlace } from "../../plan/resume-rows.js";
 import type { GeneratedBuild } from "../chain/build.js";
 import type { GeneratedState } from "../chain/chain.js";
-import type { WaitingFamily } from "../chain/waiting-kinds.js";
 import {
   acceptedLoadDefault,
   repairedLoad,
   storedForLoad,
 } from "../expression-rules/storage-load.js";
 import { storageKey, storageKeyPlace, storageKeyType } from "../host-data/script-storage.js";
-import { requestStorageWrite, storageWriteRequested } from "../statement-rules/storage-write.js";
+import { writeStorage } from "../statement-rules/storage-write.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
-import { settleStorageWrite } from "../operations/storage-write-completion.js";
 import { assertValueType, type StoreChecks } from "../values/value-types.js";
 import { type DefaultPair, warn } from "./calls.js";
 import type { PlaceId, SessionState } from "./library.js";
@@ -21,9 +17,9 @@ import { atPlace } from "./support.js";
 
 /**
  * The entries of script storage, for a session of generated code that waits (`../chain/`), by the shared rules
- * (`storedForLoad`, `acceptedLoadDefault`: `../expression-rules/storage-load.ts`; `requestStorageWrite`): a `load` and its
- * default's check and repair, which give a value of their own, and a `save` or `delete`, which waits at its await when
- * storage is persistent. A load's or a write's key that is not text fails `TSR054` (`storageKey`) at `K.key`'s span.
+ * (`storedForLoad`, `acceptedLoadDefault`: `../expression-rules/storage-load.ts`; `writeStorage`): a `load` and its
+ * default's check and repair, which give a value of their own, and a `save` or `delete`. A load's or a write's key that
+ * is not text fails `TSR054` (`storageKey`) at `K.key`'s span.
  */
 export interface StorageEntries {
   /**
@@ -63,15 +59,9 @@ export interface StorageEntries {
     fallback: NativeValue,
   ): NativeValue;
   /**
-   * long-comment -- A storage write's defects, checks in their order and two outcomes are this entry's alone.
-   * A `save` of `value` or a `delete` (`value` `null`) under `key`, by `requestStorageWrite`. Defects first: a
-   * `K.resume` that is not `P`'s own await, `2i + 1` of `P`'s instruction `i` (condition 2 of `README.md`'s `P`), and
-   * a delete given a `value` other than `null`. Then the key; a value a save cannot keep,
-   * `TSV043` at `P`'s instruction's span; the value against the type its key stores, `TSR058` at `K.value`'s span.
-   * Session-local storage then changes at once; persistent storage gets a write, owned by `state.execution.requestOwner`
-   * for `K.resume`'s await, frozen in a snapshot's key order as the foreground action, the status `"waiting"`, and an
-   * `actionRequested` event with a copy, its request's checks and event at `P`'s instruction's span. `value` is the
-   * value it had before `key` was evaluated (V30 §5), which `storageWriteCode` copies where the key could change it.
+   * A `save` of `value` or a `delete` (`value` `null`, else a defect) under `key`, by `writeStorage`: `TSV043` at `P`'s
+   * instruction's span, `TSR058` at `K.value`'s; storage changes at once. `value` is the value it had before `key` was
+   * evaluated (V30 §5), which `storageWriteCode` copies where the key could change it.
    */
   storageWrite(
     constant: StorageWriteConstant,
@@ -103,11 +93,10 @@ export type LoadedDefaultConstant = { readonly typeCheck?: TypeCheckPlan } & (
   | { readonly repair: TypePlan; readonly key: string; readonly load: PlaceId }
 );
 
-/** A `save`'s or `delete`'s constant: its key's place, its value's (`null` for `delete`), and its await `2i + 1`. */
+/** A `save`'s or `delete`'s constant: its key's place and its value's (`null` for `delete`). */
 export interface StorageWriteConstant {
   readonly key: PlaceId;
   readonly value: PlaceId | null;
-  readonly resume: ResumePlace;
 }
 
 /**
@@ -165,7 +154,7 @@ function rescuedStores(
 }
 
 /** The storage entries of the session `state` is: `build` gives its plan's storage types and its table's places. */
-function storageEntries(
+export function storageEntries(
   state: SessionState<GeneratedState>,
   build: Pick<GeneratedBuild<unknown>, "plan" | "places">,
 ): StorageEntries {
@@ -237,58 +226,14 @@ function storageEntries(
       }),
     storageWrite: (constant, place, value, key) =>
       atPlace(state, place, () => {
-        state.ownAwait(place, constant.resume);
         if (constant.value === null && value !== null) throw new Error("A delete takes no value.");
-        const snapshot = state.snapshot;
-        const span = state.instructionSpan(place);
         const stored = toCanonical(value);
-        const { key: text, write } = requestStorageWrite(
-          snapshot,
-          build.plan,
-          stored,
-          toCanonical(key),
-          {
-            key: state.span(constant.key),
-            value: constant.value === null ? null : state.span(constant.value),
-            instruction: span,
-          },
-          () => state.execution.requestOwner(snapshot, awaitResumePlace(constant.resume)),
-          () => state.execution.parkedAction(snapshot),
-        );
-        // Its record now, or when the host acknowledges a persistent write (#3027 step 7).
-        if (write === null) {
-          state.trace?.storage(text, stored);
-          return;
-        }
-        snapshot.foregroundAction = write;
-        snapshot.status = "waiting";
-        state.trace?.awaitStorage(write.actionId, text, stored);
-        state.events.push(storageWriteRequested(write, span));
+        const text = writeStorage(state.snapshot, build.plan, stored, toCanonical(key), {
+          key: state.span(constant.key),
+          value: constant.value === null ? null : state.span(constant.value),
+          instruction: state.instructionSpan(place),
+        });
+        state.trace?.storage(text, stored);
       }),
   };
 }
-
-/**
- * The storage write's row of the waiting-kinds table (`../chain/waiting-kinds.ts`): its entries, its acknowledgement,
- * the stored values its records make a save hold; it hands on no result.
- */
-export const STORAGE_WRITE: WaitingFamily<"storageWrite", StorageEntries> = {
-  kind: "storageWrite",
-  admitted: true,
-  names: { plural: "storage writes", singular: "a storage write" },
-  entries: ({ state, build }) => storageEntries(state, build),
-  complete: (active, request, { state, awaits, parked, trace }) => {
-    const owner = awaits.get(active.place);
-    if (owner === undefined) throw new Error(`The place ${active.place} is no await of the plan.`);
-    return settleStorageWrite(
-      state,
-      active,
-      request,
-      { owner: { place: active.place }, span: owner.span, parked },
-      () => undefined,
-      (stored) => trace?.storageAcknowledged(active.place, active.actionId, stored),
-    );
-  },
-  fields: ["scriptStorage"],
-  handoff: false,
-};

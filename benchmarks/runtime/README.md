@@ -13,7 +13,7 @@ as `ending`, how a workload or a failure probe ends: `halted`, or `failed` with 
   play them. The earlier search was replaced with a computation of our own (#8502): do not compare the `garden-lamps`
   cases' figures with its figures.
 - The interactive workloads (#1797), small extracts of the mechanism of a converted package that `origin` names, with
-  neutral texts: accepted answers to helpers 19 frames deep, completed forms, committed storage writes and a failed one,
+  neutral texts: accepted answers to helpers 19 frames deep, completed forms, storage writes,
   completed file operations, entered files of a project, and a text of 65,536 code points (300,032 on demand) and a list
   of 10,000 items. Beside them, `garden-lamps-rests-150` is the garden search at 150 moves with a 10 ms rest every 1,000
   steps of light, inside a function's loops. Their sizes are workload dimensions, not limits. Packages
@@ -49,8 +49,8 @@ arguments, where the session receives it and before it runs, with the tape's ent
 `completeAction`'s media store questions and answers with the entry's recorded ones: a different call fails there,
 also one with the same effect. A tape entry gives as many arguments as its call takes. A project case
 (`project`, `files` in order) compiles with `compileProject`; `fresh` adds session options such as
-`persistentScriptStorage`. `saidSha256` states a case's texts by the SHA-256 of their canonical JSON when they are long.
-`edits` (`tapeEdits` for the tape) make a variant from another case's file, so that the variants share one file, in
+`scriptStorage`. `saidSha256` states a case's texts by the SHA-256 of their canonical JSON when they are long.
+`edits` make a variant from another case's file, so that the variants share one file, in
 order: `{ replace, with }` replaces a text the file holds exactly once, `{ repeat, times }` makes the one run of that
 whole line `times` lines long. The hashes are the result's.
 

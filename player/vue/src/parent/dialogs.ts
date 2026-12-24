@@ -19,7 +19,7 @@ import SavedDataExport from "../shell/SavedDataExport.vue";
 import SavedDataImport from "../shell/SavedDataImport.vue";
 import { defaultPlayerThemeIntents, usePlayerTheme } from "../shell/usePlayerTheme";
 import { useHeldKeyGuard } from "../shell/heldKeys";
-import ParentConfirm from "./ParentConfirm.vue";
+import ClearConfirm from "../shell/ClearConfirm.vue";
 import OverwriteConfirm from "./OverwriteConfirm.vue";
 import RestartConfirm from "./RestartConfirm.vue";
 import "../style.css";
@@ -80,14 +80,16 @@ function mountDialog(
   return close;
 }
 
-/**
- * Asks Clear's question, of the Playroom or of the Debug room (`room`), or Debug on's whether to overwrite the debug
- * session: `answer` resolves whether the player confirmed, once the dialog closed; `close` closes it unanswered.
- */
-export function showConfirm(
-  asked: Over & { readonly kind: "clear" | "overwrite"; readonly room?: Room },
-): { readonly answer: Promise<boolean>; readonly close: () => void } {
-  return ask(asked.kind, asked, asked.room);
+/** Clear's question, of a room and whether it ends a session the player can go on with, or Debug on's overwrite. */
+type Confirm =
+  | { readonly kind: "clear"; readonly room: Room; readonly endsSession: boolean }
+  | { readonly kind: "overwrite" };
+/** Asks `asked`: `answer`, whether the player confirmed, once the dialog closed; `close` closes it unanswered. */
+export function showConfirm(asked: Over & Confirm): {
+  readonly answer: Promise<boolean>;
+  readonly close: () => void;
+} {
+  return ask(asked, asked);
 }
 
 /**
@@ -98,17 +100,13 @@ export function showRestart(asked: {
   readonly dark: boolean;
   readonly room?: Room;
 }): Promise<boolean> {
-  return ask("restart", { dark: asked.dark, hallway: true }, asked.room).answer;
+  return ask({ dark: asked.dark, hallway: true }, { ...asked, kind: "restart" }).answer;
 }
 
-/**
- * Asks the question of `kind`, of `room` (Clear's of the Playroom without one): `answer`, whether the player confirmed;
- * `close` closes it unanswered.
- */
+/** Asks the question of `asked`: `answer`, whether the player confirmed; `close` closes it unanswered. */
 function ask(
-  kind: "clear" | "overwrite" | "restart",
   over: Over,
-  room?: Room,
+  asked: Confirm | { readonly kind: "restart"; readonly room?: Room },
 ): { readonly answer: Promise<boolean>; readonly close: () => void } {
   let close = () => {};
   const answer = new Promise<boolean>((resolve) => {
@@ -124,11 +122,11 @@ function ask(
             model["onUpdate:open"](false);
           },
         };
-        return kind === "restart"
-          ? h(RestartConfirm, room === undefined ? props : { ...props, room })
-          : kind === "overwrite"
+        return asked.kind === "clear"
+          ? h(ClearConfirm, { ...props, room: asked.room, endsSession: asked.endsSession })
+          : asked.kind === "overwrite"
             ? h(OverwriteConfirm, props)
-            : h(ParentConfirm, { ...props, room: room ?? "normal" });
+            : h(RestartConfirm, asked.room === undefined ? props : { ...props, room: asked.room });
       },
       () => resolve(confirmed),
     );

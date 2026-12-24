@@ -51,15 +51,6 @@ export interface RuntimePermanentButtonInvocationSnapshot {
   count: number;
 }
 
-/**
- * A click taken behind a storage write that held catch-up, waiting for catch-up to queue its block at `observedAtMs`,
- * after the work due by then (`processDueWorkThrough`); until then the button is inactive and its click survives a save.
- */
-export interface RuntimeAdmittedPressSnapshot {
-  readonly buttonId: number;
-  readonly observedAtMs: number;
-}
-
 /** A session of generated code's queue entry of a click on `button`, due at `dueAtMs`; who showed it is kept beside. */
 export function coreClick(
   button: PermanentButtonCore,
@@ -79,7 +70,6 @@ export function coreClick(
  */
 export interface PermanentButtonState {
   readonly pendingTimerHandlers: readonly QueuedSource[];
-  readonly admittedPresses: readonly RuntimeAdmittedPressSnapshot[];
   readonly backgroundActions: readonly (NonNullable<ActionKind> | PermanentButtonAction)[];
 }
 
@@ -108,12 +98,9 @@ export function shownPermanentButton<S extends PermanentButtonState>(
   return permanentButtonActions(snapshot).find((action) => action.button.buttonId === buttonId);
 }
 
-/**
- * The buttons that are inactive: a click of each is admitted or queued, or it is `running`, the button whose block
- * runs.
- */
+/** The buttons that are inactive: a click of each is queued, or it is `running`, the button whose block runs. */
 function busyButtons(snapshot: PermanentButtonState, running: number | null): Set<number> {
-  const busy = new Set<number>(snapshot.admittedPresses.map((press) => press.buttonId));
+  const busy = new Set<number>();
   for (const invocation of snapshot.pendingTimerHandlers)
     if ("buttonId" in invocation) busy.add(invocation.buttonId);
   if (running !== null) busy.add(running);
@@ -128,7 +115,6 @@ export function buttonBusy(
 ): boolean {
   return (
     running === buttonId ||
-    snapshot.admittedPresses.some((press) => press.buttonId === buttonId) ||
     snapshot.pendingTimerHandlers.some(
       (invocation) => "buttonId" in invocation && invocation.buttonId === buttonId,
     )
@@ -142,7 +128,6 @@ export interface ButtonRemovalState
     OwingState,
     Pick<RuntimeSnapshot, "nextEventSequence" | "currentSessionTimeMs"> {
   readonly pendingTimerHandlers: QueuedSource[];
-  readonly admittedPresses: RuntimeAdmittedPressSnapshot[];
   readonly backgroundActions: (NonNullable<ActionKind> | PermanentButtonAction)[];
 }
 
@@ -163,8 +148,8 @@ export interface ButtonHooks<S> {
 }
 
 /**
- * Removes the buttons that match, with their queued and admitted clicks, publishing a `removed` settlement for each. A
- * block that already runs finishes, and its button does not return. Any session's state, `hooks` its own.
+ * Removes the buttons that match, with their queued clicks, publishing a `removed` settlement for each. A block that
+ * already runs finishes, and its button does not return. Any session's state, `hooks` its own.
  */
 export function removePermanentButtons<S extends ButtonRemovalState>(
   snapshot: S,
@@ -182,10 +167,6 @@ export function removePermanentButtons<S extends ButtonRemovalState>(
     if ("buttonId" in invocation && ids.has(invocation.buttonId)) {
       snapshot.pendingTimerHandlers.splice(index, 1);
     }
-  }
-  for (let index = snapshot.admittedPresses.length - 1; index >= 0; index -= 1) {
-    if (ids.has(snapshot.admittedPresses[index]!.buttonId))
-      snapshot.admittedPresses.splice(index, 1);
   }
   for (const action of removed) {
     const completionEventSequence = settlementSequence(

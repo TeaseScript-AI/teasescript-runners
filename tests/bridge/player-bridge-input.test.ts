@@ -14,7 +14,6 @@ import {
   importPlayerRuntimeText,
   cancelPlayerRuntimeImport,
   closePlayerRuntimePopup,
-  completePlayerRuntimeStorageWrite,
   draftPlayerRuntimeForm,
   draftPlayerRuntimeImport,
   openPlayerRuntimeUrl,
@@ -31,7 +30,6 @@ import {
 } from "../../player/runtime/runtime-adapter.js";
 import {
   activePlayerRuntimeInteraction,
-  pendingPlayerRuntimeStorageWrite,
   playerRuntimeForeground,
   playerRuntimePermanentButtons,
   type PlayerSession,
@@ -49,23 +47,17 @@ import {
 } from "../helpers/player/generated-builds.js";
 
 /*
- * The input ops' bridge: the player's answers, the permanent buttons, and the storage write's acknowledgement and
- * Debug's edit, as ops of the engine's host. On the tape's generated build they answer every input over a Worker and
+ * The input ops' bridge: the player's answers, the permanent buttons and Debug's edit, as ops of the engine's host. On
+ * the tape's generated build they answer every input over a Worker and
  * refuse malformed or stale input without effect in-process.
  */
 
 const BUILD = { commit: null, dirty: null, mode: null, appVersion: null };
 const PLAYER_WORKER = new URL("../../player/engine-bridge/node-worker.js", import.meta.url);
-// Persistent storage: a save waits for the host's acknowledgement.
-const START = {
-  wallClockMs: 0,
-  temporalContext: DEFAULT_TEMPORAL_CONTEXT,
-  scriptStorage: [],
-  persistentScriptStorage: true,
-};
+const START = { wallClockMs: 0, temporalContext: DEFAULT_TEMPORAL_CONTEXT, scriptStorage: [] };
 const HELD: HeldMedia = [{ reference: "photo-1", kind: "image" }];
 
-/** A script with every input in turn, a permanent button, a save, and a value an edit changes. */
+/** A script with every input in turn, a permanent button, and a value an edit changes. */
 const SCRIPT = [
   'showPermanentButton "Tick" {',
   '    say "tick", instant',
@@ -83,7 +75,6 @@ const SCRIPT = [
   'let imported = importText(title: "Notes")',
   'let dropped = importText(title: "More")',
   'openUrl("https://example.com")',
-  'save 1 as "kept"',
   'showButton "End"',
   'let edited: integer? = load "edited", default: null',
   'say "edited ${edited}", instant',
@@ -156,21 +147,13 @@ const TAPE: readonly (readonly [string, Step])[] = [
   ["cancel import", answer("cancelImport")],
   ["url", answer("openUrl", {}, null)],
   [
-    "write",
-    (shown) => {
-      const write = pendingPlayerRuntimeStorageWrite(shown.state);
-      assert.ok(write, "the save waits for the host");
-      return { op: "completeStorageWrite", args: { actionId: write.actionId, stored: true } };
-    },
-  ],
-  [
     "press",
     (shown) => ({
       op: "pressPermanentButton",
       args: { buttonId: playerRuntimePermanentButtons(shown.state)[0]!.buttonId },
     }),
   ],
-  ["edit", () => ({ op: "applyStorageEdit", args: { key: "edited", value: 7 } })],
+  ["edit", () => ({ op: "applyStorageEdit", args: { key: "edited", value: 7, expected: null } })],
   ["end", answer("activateButton")],
   ["last", answer("activateButton")],
 ];
@@ -249,7 +232,6 @@ test("the input and storage ops (#1873) answer every input of the tape in a Work
         ["import", "completed"],
         ["cancel import", "completed"],
         ["url", "completed"],
-        ["write", "completed"],
         ["press", "pressed"],
         ["edit", "applied"],
         ["end", "completed"],
@@ -282,7 +264,6 @@ function direct(
     readonly draft: string | null;
     readonly reference: string;
     readonly held: HeldMedia;
-    readonly stored: boolean;
     readonly buttonId: number;
     readonly key: string;
     readonly value: number;
@@ -322,8 +303,6 @@ function direct(
       return cancelPlayerRuntimeImport(session);
     case "openUrl":
       return openPlayerRuntimeUrl(session);
-    case "completeStorageWrite":
-      return completePlayerRuntimeStorageWrite(session, a.actionId, a.stored);
     case "pressPermanentButton":
       return pressPlayerRuntimePermanentButton(session, a.buttonId);
     case "applyStorageEdit":
@@ -382,8 +361,7 @@ test("the input and storage ops (#1873) refuse malformed arguments, and a stale 
     ["answerImage", { actionId, reference: "r", held: {}, input: null }],
     ["stepFormField", { actionId, fieldId: "f", draft: 3 }],
     ["pressPermanentButton", { buttonId: "1" }],
-    ["completeStorageWrite", { actionId, stored: "yes" }],
-    ["applyStorageEdit", { key: 1, value: 2 }],
+    ["applyStorageEdit", { key: 1, value: 2, expected: null }],
     ["applyStorageEdit", { key: "k" }],
   ] as const)
     await assert.rejects(

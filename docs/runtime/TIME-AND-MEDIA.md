@@ -60,8 +60,8 @@ with running loaded media reported as playing on at 1× from their last sample. 
 expiry block and passes of repeating media without cues run nothing, so they are passed within one observation, as
 silent catch-up passes them; such media stop a jump only at their end. Blocks, timeouts, and continuations
 therefore run in scene-time order, and a block's change to playback or its `save`, `delete`, or `takePhoto()` applies
-before later events; the jump waits while such a host answer is pending. The Playroom then seeks its media elements to
-the reported playhead and rebases its clock on the new observed time. A session with jumps is an ordinary session:
+before later events; the jump waits while a host answer, such as the photo, is pending. The Playroom then seeks its media
+elements to the reported playhead and rebases its clock on the new observed time. A session with jumps is an ordinary session:
 `getAbsoluteDateTime()` differences and elapsed results include the jumped time, and checkpoints record no jump.
 
 A Debug statement stop of generated code ([Playroom Debug](../DEBUGGER.md#playroom-debug)) holds execution, not time: an observation
@@ -111,17 +111,16 @@ can `stop()` a later timer before it expires, and a timer it starts orders by it
 
 Time reaches waits and timers only through `observeTime`; a Playroom cannot complete them. Host input (an interaction
 answer, a pacing skip or a button's click) happens at the observed time, so `completeAction` returns `executionPending`
-without changing anything while scene time is behind the observed time or a due expiry block can run; a click behind a
-storage write is taken instead ([Permanent buttons](#permanent-buttons)). A storage write acknowledgement
-is the exception: it is accepted at the current scene time (see [Script storage](VALUES-AND-STORAGE.md#script-storage)), as is a debugging tool's
-storage edit. The Playroom then runs the engine
+without changing anything while scene time is behind the observed time or a due expiry block can run. A debugging tool's
+storage edit is the exception: it is accepted at the current scene time (see
+[Script storage](VALUES-AND-STORAGE.md#script-storage)). The Playroom then runs the engine
 and retries with the same action ID; if a block ended or replaced that action, the retry reports it as no longer
 active. A failed session accepts no host input: such a request is `invalidPayload`, and Playrooms schedule no further
 observation for it.
 
 Expiry blocks compile to parameterless handler regions. A runtime entry starts the first queued block before executing
 the next instruction, including from `waiting`, unless a block is already running, a single-instruction commit window is
-open (an interaction result handoff or a settled terminal action), or a host step is pending: a storage write, capture,
+open (an interaction result handoff or a settled terminal action), or a host step is pending: a capture,
 file store, or lock `work` step. The block runs in an interrupt call frame that saves the interrupted position,
 temporaries, scope and loop depth, the scene time the block started (`startedAtMs`), and the interrupted foreground
 delay, interaction, reading time, media wait, or lock `ask` step. The interrupt frame may exceed `maxCallDepth` by one
@@ -172,16 +171,16 @@ action holds the button record: `buttonId`, `text`, `persist`, its block's param
 (`handler: "button"`), and the root of the activation that showed it (`rootScopeId`), in which the block runs. Shown
 buttons keep creation order. `button.remove()`, and a transfer that leaves the activation of a non-persistent
 button as it stops a non-persistent timer, settle the action with an `actionCompleted` `removed` settlement that is not
-retained as `lastSettlement` and drop its admitted or queued click; removing a removed button does nothing. `exit` clears every
-button and admitted click without events.
+retained as `lastSettlement` and drop its queued click; removing a removed button does nothing. `exit` clears every
+button without events.
 
 When the player clicks a button, the Playroom submits that click through its build's session (`pressPermanentButton`);
 `completeAction` cannot target it. A click is host input at the observed time while the session waits. It is
-`executionPending` while the script runs, a due block can run, or scene time is behind the observed time while nothing
-holds it; `busy` while the button's click is admitted or queued or its block runs; `removedButton` for an issued ID that
+`executionPending` while the script runs, a due block can run, or scene time is behind the observed time; `busy` while
+the button's click is queued or its block runs; `removedButton` for an issued ID that
 is no longer shown;
 `unknownButton` for an unissued one; and `invalidPayload` for a malformed ID or a failed session. These change nothing.
-A `pressed` click publishes `permanentButtonPressed`; unless it is admitted (below), it joins the end of
+A `pressed` click publishes `permanentButtonPressed` and joins the end of
 `pendingTimerHandlers` due at the current scene time (`{ buttonId, handlerFunctionId, rootScopeId, dueAtMs, count: 1 }`).
 Its block then starts like a timer expiry
 block, under the interrupt, suspension, return, `goto`, and `exit` rules of
@@ -189,13 +188,7 @@ block, under the interrupt, suspension, return, `goto`, and `exit` rules of
 meanwhile finishes. `permanentButtonProjection` gives the shown buttons in creation order with `buttonId`, `text`, and
 `busy`.
 
-A storage write holds catch-up behind a queued block (`timerHandlerHoldsCatchUp`), so a click after a later observation
-would come before work the scene has not reached (#3708). Such a click, and any click while clicks wait so, is
-admitted instead: `pressed` and `permanentButtonPressed` at once, it joins the end of `admittedPresses` as
-`{ buttonId, observedAtMs }`, the observed time. Catch-up settles the work due by that time first, work due at it
-included, then reaches it and queues the click's block there, before the next admitted click and before any later work;
-its silent rounds and passes stop there too. A removal or an `exit` before then drops the click. The Playroom shows a
-button inactive from its click until the reply, after which the runtime's `busy` holds.
+The Playroom shows a button inactive from its click until the reply, after which the runtime's `busy` holds.
 
 ## Stage image and media playback
 

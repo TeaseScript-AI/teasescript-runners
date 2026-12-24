@@ -99,14 +99,12 @@ const SAVE_STATE_KEYS = [
   "settledTimers",
   "settledMedia",
   "pendingTimerHandlers",
-  "admittedPresses",
   "liveMessages",
   "stageImage",
   "cameraView",
   "capturedImages",
   "storedFiles",
   "scriptStorage",
-  "scriptStoragePersistent",
 ] as const;
 
 /** The state's keys a session holds that a save does not: the format the envelope names, and a speaker no stop has. */
@@ -136,8 +134,8 @@ interface UnadmittedContent {
 
 /**
  * The first field of `state` holding content of a family this runtime does not save yet, or `null`: captured images,
- * stored files and script storage unless an admitted family's records hold them, an action of a kind `WAITING_KINDS`
- * does not admit, and a handoff of a result no admitted family hands on.
+ * and stored files unless an admitted family's records hold them, an action of a kind `WAITING_KINDS` does not admit,
+ * and a handoff of a result no admitted family hands on.
  */
 function unadmittedContent(state: GeneratedState): UnadmittedContent | null {
   const refuse = (field: string, group: string, need: string): UnadmittedContent => ({
@@ -159,7 +157,6 @@ function unadmittedContent(state: GeneratedState): UnadmittedContent | null {
   for (const [field, group] of [
     ["capturedImages", "captured images"],
     ["storedFiles", "stored files"],
-    ["scriptStorage", "script storage"],
   ] as const)
     if (!familyField(field) && state[field].length > 0) return refuse(field, group, "empty");
   const handoff = state.interactionResultHandoff;
@@ -494,12 +491,10 @@ const SESSION_KEYS: readonly Exclude<
   "settledTimers",
   "nextTimerId",
   "pendingTimerHandlers",
-  "admittedPresses",
   "stageImage",
   "capturedImages",
   "storedFiles",
   "scriptStorage",
-  "scriptStoragePersistent",
   "settledMedia",
   "nextMediaId",
   "cameraView",

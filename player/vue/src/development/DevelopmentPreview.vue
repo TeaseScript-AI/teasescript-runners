@@ -4,11 +4,7 @@ import { Activity, FlaskConical, ScanLine, SlidersHorizontal } from "@lucide/vue
 import { Button } from "@/components/ui/button";
 import type { CapturedMediaRepository } from "../../../media/captured-media.js";
 import type { PageRecorder } from "../../../persistence/debug-recording/page-recorder.js";
-import {
-  browserScriptStorage,
-  type KeptImportStore,
-  type KeptSessionStore,
-} from "../../../persistence/kept-sessions.js";
+import type { SavedDataStore } from "../../../persistence/kept-sessions.js";
 import type { PlayerBridge } from "../../../runtime/player-bridge.js";
 import type { PlayerTimerKind } from "../../../presentation/model.js";
 import {
@@ -17,7 +13,6 @@ import {
   type PlayerNotice,
 } from "../../../presentation/notices.js";
 import { browserSavedData } from "../../../persistence/saved-data.js";
-import { createLocalScriptStorage } from "../../../persistence/script-storage.js";
 import type { PlayerThemeIntent } from "../../../theme/palette.js";
 import BackgroundControlsFixture from "./BackgroundControlsFixture.vue";
 import { prepareHostedScript, type ScriptHost, type ScriptIdentity } from "../hostedScript";
@@ -61,7 +56,7 @@ const props = defineProps<{
   /** The engine's host, which the page started (`main.ts`). */
   bridge: Promise<PlayerBridge>;
   capturedMediaRepository?: CapturedMediaRepository | null;
-  keptSessions?: KeptSessionStore & KeptImportStore;
+  keptSessions: SavedDataStore;
   /** The package `?package=<id>` selects; the preview plays it instead of a development scenario. */
   packageHost?: ScriptHost | null;
   /** Debug's recording of the package's sessions (docs/DEBUGGER.md "Recording"), which hears the page's engine. */
@@ -85,12 +80,8 @@ const player = usePlayerSession(
         ...(packageHost.release === undefined
           ? {}
           : { release: () => packageHost.release?.() ?? null }),
-        // Whole-values replacements go through the kept sessions' session imports.
-        ...(props.keptSessions
-          ? browserScriptStorage(browserStorage(), packageHost.storageScope, props.keptSessions)
-          : {
-              scriptStorage: createLocalScriptStorage(browserStorage(), packageHost.storageScope),
-            }),
+        scriptStorage: props.keptSessions.values(packageHost.storageScope),
+        sessionImports: props.keptSessions,
         // As in the default build: an image the script saves a reference to stays in this browser for later runs.
         capturedMedia: { repository: props.capturedMediaRepository ?? null },
         savedData: browserSavedData(
@@ -98,7 +89,7 @@ const player = usePlayerSession(
           props.capturedMediaRepository ?? null,
           props.keptSessions,
         ),
-        ...(props.keptSessions && { keptSessions: props.keptSessions }),
+        keptSessions: props.keptSessions,
         ...(props.recorder && { recorder: props.recorder }),
         debug: false,
         debugPackage: { id: packageHost.storageScope, version: null },
@@ -109,7 +100,9 @@ const player = usePlayerSession(
         capabilities: { camera: cameraScenario || viewfinderScenario },
         debug: false,
         ...(cameraScenario && {
-          scriptStorage: createLocalScriptStorage(browserStorage(), "development-camera"),
+          scriptStorage: props.keptSessions.values("development-camera"),
+          sessionImports: props.keptSessions,
+          keptSessions: props.keptSessions,
           capturedMedia: { repository: props.capturedMediaRepository ?? null },
           savedData: browserSavedData(
             browserStorage(),
@@ -125,7 +118,7 @@ const sampleNotices: readonly PlayerNotice[] = [
   { key: "preview-error", level: "error", message: "The camera stopped unexpectedly." },
   playerNotices.storageUnavailable(),
   playerNotices.audioBlocked(() => player.withdrawNotice(playerNoticeKeys.audioBlocked)),
-  playerNotices.storageWriteFailed(),
+  playerNotices.keepRefused(),
 ];
 function showSampleNotices() {
   for (const notice of sampleNotices) player.publishNotice(notice);

@@ -9,7 +9,7 @@ import {
 import { formatDuration } from "../../duration.js";
 import type { SourceSpan } from "../../source.js";
 import { type RuntimeTimerSettlementSnapshot, type TimerActionOf } from "../actions/model.js";
-import { holdsCatchUp, interruptibleAction } from "../actions/interrupts.js";
+import { interruptibleAction } from "../actions/interrupts.js";
 import type { ActionCompletedEvent, DeveloperWarningEvent } from "../events.js";
 import { sampleRangeInteger } from "../random/random-draws.js";
 import { nextXorShift32 } from "../random/random.js";
@@ -51,22 +51,6 @@ export function blockMayStart<Owner extends object, S extends CatchUpState<Owner
   if (!timerHandlerQueuedAndUnblocked<Owner, S>(state, blockRunning)) return false;
   const foreground = state.foregroundAction;
   return foreground === null || interruptibleAction(foreground) !== null;
-}
-
-/**
- * A queued block waits for a foreground host step that `holdsCatchUp` says holds catch-up, also one made inside a
- * running block. Catch-up holds at the block's due time, so the block still runs at that scene time once the host
- * answers.
- */
-export function timerHandlerHoldsCatchUp<Owner extends object>(
-  snapshot: CatchUpState<Owner>,
-): boolean {
-  return (
-    snapshot.status === "waiting" &&
-    snapshot.foregroundAction !== null &&
-    holdsCatchUp(snapshot.foregroundAction) &&
-    snapshot.pendingTimerHandlers.length > 0
-  );
 }
 
 function timerHandlerQueuedAndUnblocked<Owner extends object, S extends CatchUpState<Owner>>(

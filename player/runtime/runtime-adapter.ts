@@ -271,6 +271,11 @@ export class PlayerRuntimeEngine {
     return this.runtimeAt(at).exportSave();
   }
 
+  /** The script's saved values as publication `at`'s session holds them. */
+  savedValues(at: PlayerRuntimePublication): ReturnType<GeneratedPlayerRunner["savedValues"]> {
+    return this.runtimeAt(at).savedValues();
+  }
+
   /**
    * Begins the recording of publication `at`'s runner at its state (#3040), dropping a catch-up copy, which carries the
    * recording it began from.
@@ -422,11 +427,6 @@ function ended(runtime: GeneratedPlayerRunner): boolean {
 export interface PlayerRuntimeSessionOptions {
   /** The script's stored values from the host's storage provider. */
   readonly scriptStorage?: readonly RuntimeScriptStorageEntrySnapshot[];
-  /**
-   * Whether the host persists script storage. Then every `save` and `delete` waits until the host reports the write
-   * through `completePlayerRuntimeStorageWrite`; otherwise storage is session-local.
-   */
-  readonly persistentScriptStorage?: boolean;
   /** The player's zone and date and time presentation, captured when the session starts. */
   readonly temporalContext?: TemporalContext;
   /** The UTC wall clock when the session starts, in epoch milliseconds. */
@@ -601,6 +601,10 @@ export function createPlayerRuntimeRestorePoint(
 export function playerRuntimeKeptStateJson(session: PlayerRuntimeSession): string {
   return session.engine.exportSave(session);
 }
+
+/** The script's saved values that state holds. */
+export const playerRuntimeSavedValues = (session: PlayerRuntimeSession) =>
+  session.engine.savedValues(session);
 
 /**
  * What Debug's Variables view lists for the session: its variables with bounded previews, read now, and its active
@@ -1363,27 +1367,6 @@ function completePlayerAction(
 }
 
 /**
- * Reports whether the host persisted a pending write, then continues execution. A failed write keeps the previous
- * value and the runtime reports warning TSW014. A report for a write that is no longer pending changes nothing.
- */
-export function completePlayerRuntimeStorageWrite(
-  session: PlayerRuntimeSession,
-  actionId: number,
-  stored: boolean,
-): PlayerRuntimeControlResult<PlayerCompletionOutcome> {
-  const request = {
-    actionId,
-    actionKind: "storageWrite",
-    payload: { kind: stored ? "stored" : "failed" },
-  };
-  const operation = session.engine.call(session, (runtime) => runtime.completeAction(request));
-  return Object.freeze({
-    session: applyOperation(session, operation, "completed"),
-    outcome: operation.outcome,
-  });
-}
-
-/**
  * Publishes one runtime operation; when its outcome is `continueOn`, the run that the operation makes eligible follows
  * it first.
  */
@@ -1436,7 +1419,6 @@ const REFUSALS: ReadonlySet<string> = new Set<
   "invalidEdit",
   "invalidRequest",
   "invalidState",
-  "storageWritePending",
   "busy",
   "removedButton",
   "unknownButton",

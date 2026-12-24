@@ -60,7 +60,6 @@ import {
   playerRuntimePacingGate,
   playerRuntimePermanentButtons,
   playerRuntimeUrlRequest,
-  pendingPlayerRuntimeStorageWrite,
 } from "../../player/runtime/runtime-view.js";
 import { sessionTransferText } from "../../player/persistence/session-transfer.js";
 import { INSTRUCTION_PLAN_VERSION, type InstructionPlan } from "../../src/plan/model.js";
@@ -77,7 +76,7 @@ import {
   servedBuild,
   servedSoFar,
 } from "../helpers/player/build-registry.js";
-import { buildId, generatedBuildOf } from "../helpers/player/generated-builds.js";
+import { generatedBuildOf } from "../helpers/player/generated-builds.js";
 import {
   answeringBridge,
   asMalformed,
@@ -1182,9 +1181,9 @@ test("a session of generated code plays audio and video from the Playroom's load
 
 /** An outside edit of the stored value `key`; `value` may be one no storage holds, which the engine refuses. */
 const edit =
-  (key: string, value: unknown): Step =>
+  (key: string, value: unknown, expected: number): Step =>
   (recorder, session) =>
-    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value) });
+    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value), expected });
 
 /** The field `key` of a kept session's text as JSON, wherever its engine's format puts it: the first found. */
 function keptField(json: string, key: string): string | undefined {
@@ -1200,7 +1199,7 @@ function keptField(json: string, key: string): string | undefined {
 }
 
 const [STORAGE_CASE] = cases("storage-default-waits");
-test("a session of generated code starts with stored values, takes outside edits and acknowledges its persistent write, kept and restored at an ask", async () => {
+test("a session of generated code starts with stored values and takes outside edits, kept and restored at an ask", async () => {
   const replay = replaying([STORAGE_CASE]);
   const { builds, build } = await sources("storage-default-waits");
   // `level` is not stored, so its default asks. `kept` is stored and nothing touches it; `other` is edited at the ask.
@@ -1209,19 +1208,11 @@ test("a session of generated code starts with stored values, takes outside edits
       { key: "kept", value: 3 },
       { key: "other", value: 9 },
     ],
-    persistentScriptStorage: true,
   };
   // At the ask: an edit the session takes, and one whose value no storage holds.
-  const before = [edit("other", 11), edit("other", { kind: "unknown" })];
+  const before = [edit("other", 11, 9), edit("other", { kind: "unknown" }, 11)];
   const after: Step[] = [
     (recorder, session) => typed("7")(recorder, session, waitingFor(session).actionId),
-    // `save level` waits for the host's write, which an edit does not pass.
-    edit("other", 12),
-    (recorder, session) =>
-      recorder.request(session, "completeStorageWrite", {
-        actionId: pendingPlayerRuntimeStorageWrite(session.state)!.actionId,
-        stored: true,
-      }),
   ];
   const generated = await playSteps(
     () => generatedInProcess(builds),
@@ -1230,11 +1221,12 @@ test("a session of generated code starts with stored values, takes outside edits
     before,
     after,
   );
-  replay(generated.steps, STORAGE_CASE);
+  // The record ends at Continue: the answer after it is stated below.
+  replay(generated.steps.slice(0, -1), STORAGE_CASE);
   replay.done();
   assert.deepEqual(
     generated.outcomes.map((outcome) => outcome?.kind),
-    ["applied", "invalidEdit", "completed", "storageWritePending", "completed"],
+    ["applied", "invalidEdit", "completed"],
   );
   // The kept session holds the stored value the Start gave and the edit, which the restored session reads and keeps
   // again.
@@ -1566,63 +1558,6 @@ for (const [backend, open] of [
     });
   }
 
-/**
- * `block-write-settled`, its call view turned on after Start: its timer falls due at 1 s while the write waits, and
- * the write's acknowledgement starts the block over nothing parked. Its steps.
- */
-async function playSettledWrite(open: () => Promise<PlayerBridge>, source: PrepareSource) {
-  const steps: Capture[] = [];
-  const bridge = await open();
-  try {
-    const recorder = new Recorder(bridge, "live", steps);
-    const session = await recorder.start(await prepared(bridge, source), {
-      persistentScriptStorage: true,
-    });
-    await recorder.viewCalls(session);
-    await recorder.request(session, "observeTime", { atMs: 1_000, media: [] }, "view");
-    const write = pendingPlayerRuntimeStorageWrite(bridge.latest(session)!.state);
-    assert.ok(write !== null);
-    await recorder.request(
-      session,
-      "completeStorageWrite",
-      { actionId: write.actionId, stored: true },
-      "view",
-    );
-    return steps;
-  } finally {
-    bridge.client.terminate();
-  }
-}
-
-for (const [backend, open] of [
-  ["in-process", generatedInProcess],
-  ["a Node Worker", onWorker],
-] as const) {
-  const [key] = cases(`block-write-settled/${backendKey(backend)}`);
-  test(`a block a write's acknowledgement starts shows its call in that publication, the call view on, ${backend}`, async () => {
-    const replay = replaying([key]);
-    const { builds, build } = await sources("block-write-settled");
-    const generated = await playSettledWrite(() => open(builds), build);
-    replay(generated, key);
-    replay.done();
-    // The write waits at Start and once the timer fell due, which queues its block; acknowledged, the block runs its
-    // wait over nothing parked.
-    assert.deepEqual(
-      stopsAt(generated, "foregroundAction", "suspendedAction").map((stop, index) => [
-        ...stop,
-        generated[index]!.held!.state.queuedBlocks,
-      ]),
-      [
-        ["live start 1", null, "storageWrite", null, 0],
-        ["live viewCalls 1", [], "storageWrite", null, 0],
-        ["live observeTime 1", [], "storageWrite", null, 1],
-        ["live completeStorageWrite 1", ["timer"], "delay", null, 0],
-      ],
-      "block-write-settled: each step's calls, foreground and parked action, and queued blocks",
-    );
-  });
-}
-
 /*
  * Permanent buttons (#3036): a press reaches the session of generated code through the Playroom's op. In-process, each
  * fixture's steps (`ButtonPlay`) are played plain on one connection, then kept, ended, restored on a fresh one and
@@ -1645,11 +1580,6 @@ const reply =
     typed(text)(recorder, session, waitingFor(session).actionId);
 const skipReading: Step = (recorder, session) =>
   recorder.request(session, "skipPacing", { actionId: waitingFor(session).actionId });
-const acknowledgeWrite: Step = (recorder, session) =>
-  recorder.request(session, "completeStorageWrite", {
-    actionId: pendingPlayerRuntimeStorageWrite(session.state)!.actionId,
-    stored: true,
-  });
 
 /**
  * A fixture's play: its steps, each with what it gives (its outcome's kind and the state's buttons, `*` busy, `-` for
@@ -1675,7 +1605,6 @@ interface ButtonPlay {
   readonly worker?: true;
 }
 
-const STORAGE = { persistentScriptStorage: true };
 const BUTTON_PLAYS: readonly ButtonPlay[] = [
   {
     fixture: "button-press",
@@ -1697,20 +1626,6 @@ const BUTTON_PLAYS: readonly ButtonPlay[] = [
     transcript: ["shown", "click 1", "after wait 1", "click 2", "after wait 2", "n 2", "removed"],
     keptAt: [0, 2, 5],
     worker: true,
-  },
-  {
-    fixture: "button-same-storage",
-    labels: ["Same", "Same"],
-    what: "two presses behind a pending storage write, both queued, run on its acknowledgement",
-    options: STORAGE,
-    steps: [
-      [observe(100), "observed 1,2"],
-      [press(1), "pressed 1*,2"],
-      [press(2), "pressed 1*,2*"],
-      [acknowledgeWrite, "completed -"],
-    ],
-    transcript: ["first", "second", "saved"],
-    keptAt: [0, 2, 3],
   },
   {
     fixture: "button-paced",
@@ -1937,50 +1852,6 @@ for (const play of BUTTON_PLAYS)
     });
   }
 
-// A click behind a storage write that holds the scene, after a later observation, is admitted at its time (#3708); the
-// session is kept there and continued on a fresh connection, which observes past a timer due after the click before
-// the write is acknowledged. Expected from docs/runtime/TIME-AND-MEDIA.md, Permanent buttons; no record of today's.
-for (const [backend, open] of [
-  ["in-process", generatedInProcess],
-  ["a Node Worker", onWorker],
-] as const)
-  test(`a click admitted behind a storage write is kept, continued and runs at its time, before a timer due after it, ${backend}`, async () => {
-    const script = [
-      'showPermanentButton "A" {\n  say "a", instant\n}',
-      'showPermanentButton "B" {\n  say "b", instant\n}',
-      'let t = timer async 102 ms {\n  say "timer", instant\n}',
-      'save 1 as "seen"',
-      'say "back", instant',
-      "wait 1 s",
-      "exit",
-    ].join("\n");
-    const build = generatedBuildOf(script);
-    const id = buildId(build);
-    const log: string[] = [];
-    const statuses: string[] = [];
-    const steps = (sent: readonly Step[]) => sent.map((step) => logged(step, log, statuses));
-    const run = await playSteps(
-      () => open({ [id]: build }),
-      { kind: "package", id },
-      STORAGE,
-      steps([observe(100), press(1), observe(101, "observeInput"), press(2)]),
-      steps([observe(103), acknowledgeWrite, observe(2_000)]),
-    );
-    assert.deepEqual(log, [
-      "observed 1,2",
-      "pressed 1*,2",
-      "observed 1*,2",
-      "pressed 1*,2*",
-      "observed 1*,2*",
-      "completed 1,2",
-      "observed -",
-    ]);
-    assert.deepEqual(
-      run.end.transcriptEntries.flatMap((entry) => (entry.kind === "message" ? [entry.text] : [])),
-      ["a", "back", "b", "timer"],
-    );
-  });
-
 /**
  * A stop of a play: its fixture and Start's host data; for one a running block parks (`parked`), whether a reading time
  * is skipped before the scene time is caught up to 1 s, where the block runs, and its own wait as the source writes it.
@@ -2019,9 +1890,6 @@ const WAITING_STOPS: Readonly<Record<string, { readonly waits: Stop; readonly pa
   mediaPlayback: {
     waits: { fixture: "media-start" },
     parks: { fixture: "media-block-timer", parked: { skip: false, wait: "wait 1 s" } },
-  },
-  storageWrite: {
-    waits: { fixture: "block-write-settled", options: { persistentScriptStorage: true } },
   },
   capture: { waits: { fixture: "capture" } },
   fileStore: { waits: { fixture: "file-roundtrip" } },

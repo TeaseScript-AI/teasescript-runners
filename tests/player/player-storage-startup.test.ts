@@ -4,19 +4,15 @@
 
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
-import { nextTick } from "vue";
-import {
-  pendingPlayerRuntimeStorageWrite,
-  type PlayerSession,
-} from "../../player/runtime/runtime-view.js";
+import { type PlayerSession } from "../../player/runtime/runtime-view.js";
 import type { SerializableRuntimeValue } from "../../src/index.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { AMSTERDAM, utc } from "../helpers/runtime/temporal-fixtures.js";
 import { loadHostFacade } from "../helpers/player/host-sessions.js";
 import {
-  acknowledged,
   deferred,
   createHost,
+  settled,
   start,
   memoryStorage,
   said,
@@ -42,14 +38,15 @@ test("Vue host reloads before each Start and falls back to session-local storage
     write: async () => {
       writes++;
     },
-    replace: async () => {},
+    replace: async () => {
+      if (loads === 2) writes++;
+    },
     clear: async () => {},
   });
   const first = await start(
     host,
     'let answer: integer? = load "answer", default: null\nsay answer, instant\nexit',
   );
-  assert.equal(keptState(first).state.scriptStoragePersistent, true);
   assert.deepEqual(
     first.transcriptEntries.map((entry) => entry.text),
     ["1"],
@@ -61,14 +58,12 @@ test("Vue host reloads before each Start and falls back to session-local storage
     'save "local" as "answer"\nlet answer: string? = load "answer", default: null\nsay answer, instant\nexit',
   );
   assert.deepEqual(host.scriptStorageOptions(), {});
-  assert.equal(keptState(local).state.scriptStoragePersistent, false);
   assert.equal(local.state.status, "halted");
-  assert.equal(pendingPlayerRuntimeStorageWrite(local.state), null);
   assert.deepEqual(
     local.transcriptEntries.map((entry) => entry.text),
     ["local"],
   );
-  assert.equal(host.canClearScriptStorage.value, false);
+  assert.deepEqual([host.canClearScriptStorage.value, host.savedDataUnread.value], [false, true]);
   assert.equal(writes, 0);
   assert.deepEqual(
     host.notices.value.map(({ key, level }) => [key, level]),
@@ -80,7 +75,6 @@ test("Vue host reloads before each Start and falls back to session-local storage
     'let answer: integer? = load "answer", default: null\nsay answer, instant\nexit',
   );
   assert.equal(loads, 3);
-  assert.equal(keptState(recovered).state.scriptStoragePersistent, true);
   // A successful load withdraws the unavailable-storage notice.
   assert.deepEqual(host.notices.value, []);
   assert.deepEqual(
@@ -112,7 +106,7 @@ test("Vue host clears once, and no Start begins until the clear settles", async 
   );
   const first = host.clearScriptStorage();
   assert.equal(host.canClearScriptStorage.value, false);
-  assert.equal(await host.clearScriptStorage(), false);
+  assert.equal(await host.clearScriptStorage(), "failed");
   assert.equal(host.activation.value, null);
   // Read through a function: an assertion narrows the reactive value's type for the rest of the test.
   const current = (): PlayerSession | null => host.session.value;
@@ -120,7 +114,7 @@ test("Vue host clears once, and no Start begins until the clear settles", async 
   assert.equal(current(), null);
 
   clearing.resolve();
-  assert.equal(await first, true);
+  assert.equal(await first, "cleared");
   assert.equal(clears, 1);
   assert.equal(host.activation.value, "start");
   await host.activate();
@@ -216,16 +210,13 @@ test("Play again starts from the values the previous run saved and deleted", asy
       if (value === null) stored.delete(key);
       else stored.set(key, value);
     },
-    replace: async () => {},
+    replace: async (entries) => {
+      stored.clear();
+      for (const { key, value } of entries) stored.set(key, value);
+    },
     clear: async () => {},
   });
-  // Each stored write reports in a later task; play on until the run ends.
-  const playOut = async () => {
-    for (let step = 0; step < 10 && host.session.value?.state.status !== "halted"; step++) {
-      await nextTick();
-      context.mock.timers.tick(0);
-      await acknowledged();
-    }
+  const said = () => {
     assert.equal(host.session.value?.state.status, "halted");
     return host.session.value!.transcriptEntries.at(-1)?.text;
   };
@@ -240,10 +231,11 @@ test("Play again starts from the values the previous run saved and deleted", asy
       "exit",
     ].join("\n"),
   );
-  assert.equal(await playOut(), "1 old");
+  assert.equal(said(), "1 old");
   await host.toStartPage();
   await host.activate();
-  assert.equal(await playOut(), "2 none");
+  assert.equal(said(), "2 none");
+  await settled();
   assert.deepEqual([...stored], [["runs", 2]]);
 });
 

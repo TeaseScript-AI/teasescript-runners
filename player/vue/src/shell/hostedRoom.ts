@@ -4,8 +4,8 @@ import type { ScriptFailure } from "../start-and-end/ScriptProblems.vue";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 
 /**
- * A hosted room's way back to its parent's hallway (#5853): the end and stop dialogs' Exit asks the parent, which
- * removes the room at once (92775 on #5853).
+ * A hosted room's way back to its parent's hallway (#5853): the end and stop dialogs' Exit asks the parent, which hides
+ * the room at once (92775 on #5853) and removes it after its last keep (150999 on #7789).
  */
 export interface RoomExit {
   exit(): void;
@@ -17,7 +17,10 @@ export interface RoomExit {
  */
 export function hostedRoom(
   stores: Pick<HostedStores, "entry" | "exit" | "room">,
-  player: Pick<PlayerSessionHost, "activation" | "boundRead" | "activate" | "startAnew">,
+  player: Pick<
+    PlayerSessionHost,
+    "activation" | "boundRead" | "activate" | "startAnew" | "leaveRoom"
+  >,
   failure: Readonly<Ref<ScriptFailure | null>>,
 ): RoomExit {
   // Ready once the room read the selection its choice was offered at and can do what the player chose there: Start, or
@@ -42,5 +45,6 @@ export function hostedRoom(
     if (stores.entry === "restart") player.startAnew();
     void player.activate();
   });
+  stores.room.onLeave(() => player.leaveRoom());
   return { exit: () => stores.exit() };
 }

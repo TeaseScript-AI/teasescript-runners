@@ -35,7 +35,6 @@ import {
   type TimerActionIn,
   type TimerEvents,
   type TimerHooks,
-  timerHandlerHoldsCatchUp,
   type TimerState,
 } from "./timer-lifecycle.js";
 import { type TraceStore } from "../debug/debug-trace.js";
@@ -176,20 +175,8 @@ function processDueWorkThrough<S extends CatchUpState<SettlementOwnerOf<S>>>(
   if (current.status === "failed") return;
   const blockRunning = (state: S): boolean => execution.blockRunning(state);
   for (;;) {
-    if (
-      runnable<SettlementOwnerOf<S>, S>(current, blockRunning) ||
-      timerHandlerHoldsCatchUp<SettlementOwnerOf<S>>(current)
-    )
-      return;
+    if (runnable<SettlementOwnerOf<S>, S>(current, blockRunning)) return;
     const due = nextDueWork<SettlementOwnerOf<S>>(current);
-    const press = current.admittedPresses[0];
-    // An admitted click is input at its time: work due by then goes first, then its block is queued there.
-    if (press !== undefined && (due === null || press.observedAtMs < due.deadlineMs)) {
-      current.currentSessionTimeMs = Math.max(current.currentSessionTimeMs, press.observedAtMs);
-      current.admittedPresses.shift();
-      execution.queueClick(current, press.buttonId, press.observedAtMs);
-      continue;
-    }
     if (due === null) {
       current.currentSessionTimeMs = current.observedSessionTimeMs;
       for (const action of current.backgroundActions) {
@@ -256,18 +243,15 @@ function nextDueWork<Owner extends object>(state: CatchUpState<Owner>): DueWork<
 }
 
 /**
- * The earliest other timed work, the first admitted click, or the observed time, by `(deadline, phase, action ID)`:
- * at one deadline, the observed time (phase 0, action ID `Infinity`) follows only the work of phase 0; media departures
- * are phase 1 and the admitted click phase 2, after all work at its time; within a phase the lower action ID goes first.
+ * The earliest other timed work, or the observed time, by `(deadline, phase, action ID)`: at one deadline, the observed
+ * time (phase 0, action ID `Infinity`) follows only the work of phase 0; media departures are phase 1; within a phase
+ * the lower action ID goes first.
  */
 function nextOtherWork<Owner extends object>(
   snapshot: CatchUpState<Owner>,
   actionId: number,
 ): { readonly deadlineMs: number; readonly phase: number; readonly actionId: number } {
   let boundary = { deadlineMs: snapshot.observedSessionTimeMs, phase: 0, actionId: Infinity };
-  const press = snapshot.admittedPresses[0];
-  if (press !== undefined && press.observedAtMs < boundary.deadlineMs)
-    boundary = { deadlineMs: press.observedAtMs, phase: 2, actionId: Infinity };
   for (const candidate of timedWorkOf<Owner>(snapshot)) {
     const work = { ...candidate, phase: workPhase(candidate) };
     if (candidate.actionId !== actionId && precedes(work, boundary)) {
@@ -308,7 +292,7 @@ export interface DelayPositions<in out S extends CatchUpState<SettlementOwnerOf<
 /**
  * A session's catch-up: its positions; `settleOtherWork`, which settles due work other than a delay or reading time
  * whole (a timer's round, a media event, a button's timeout) in the state catch-up runs on, its completion events in
- * `events`; and `queueClick`, which queues the block of a shown button's admitted click. One is made per catch-up.
+ * `events`. One is made per catch-up.
  */
 export interface CatchUpExecution<
   in out S extends CatchUpState<SettlementOwnerOf<S>>,
@@ -318,7 +302,6 @@ export interface CatchUpExecution<
     current: S,
     events: CompletionSink<SettlementOwnerOf<S>>,
   ): void;
-  queueClick(current: S, buttonId: number, dueAtMs: number): void;
 }
 
 /**

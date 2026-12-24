@@ -155,7 +155,6 @@ function dueWorkOf<Owner extends object>(action: PendingActionOf<Owner>): DueWor
     }
     case "mediaPlayback":
     case "permanentButton":
-    case "storageWrite":
     case "capture":
     case "fileStore":
     case "lock":
@@ -216,7 +215,6 @@ function blockWorkOf<Owner extends object>(
     case "interaction":
     case "mediaPlayback":
     case "permanentButton":
-    case "storageWrite":
     case "capture":
     case "fileStore":
     case "lock":
