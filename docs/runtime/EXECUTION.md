@@ -200,7 +200,9 @@ Unterminated nested content remains structured: `TSL003` reports an unterminated
 an unterminated block string, and `TSL005` reports an unterminated interpolation. A quote at a valid expression-start
 position begins a nested string. In a single-line string, so does a quote inside a bracket, parenthesis, or brace that
 the interpolation opened when two more quotes follow on its line, such as the label of a command in a list or the text
-of a `say` in a block. Any other quote remains the outer string's recovery boundary.
+of a `say` in a block. Any other quote remains the outer string's recovery boundary. A script that does not compile, and
+whose errors may come from a quote, is read once more with each single-line string without its closing quote
+[ended at its line](../DIAGNOSTICS.md#lexer-tsl).
 
 ### Canonical source-to-runtime route
 

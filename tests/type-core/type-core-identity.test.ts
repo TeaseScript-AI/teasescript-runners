@@ -509,8 +509,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/check-result/media-values.ts": [1, "values: a play's `repeat:` written `true`"],
   "core/check-result/operand-errors.ts": [
-    5,
-    "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands",
+    6,
+    "values: an operand as written (a list, a read), a list's elements written in place, and its own place beside the call's other operands; a pacing as the call it is",
   ],
   "core/check-result/otherwise.ts": [4, "values: a fallback's read and its literals"],
   "core/check-result/own-handles.ts": [

@@ -70,9 +70,9 @@ test("adding text to a number identifies the text", () => {
 test("subtracting a number from a duration identifies the number", () => {
   assert.deepEqual(mismatches("let pause = 5 s\npause -= 2\nexit"), [
     [
-      "TSV041",
-      "'pause' holds a duration, so a whole number (integer) cannot be subtracted from it. Give the number a unit, such as '2 s'.",
-      "2",
+      "TSV035",
+      "'-' cannot combine a duration and a whole number (integer). A number counts as a time only with a unit after it, as in '5 s' or '(5 + 10) s'.",
+      "pause -= 2",
     ],
   ]);
 });

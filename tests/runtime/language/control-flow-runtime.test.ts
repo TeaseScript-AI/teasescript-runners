@@ -46,8 +46,9 @@ test("a range that contains no numbers runs its loop no time, with a warning whe
     );
     assert.deepEqual(playValid(source, { warnings: ["TSV046"] }).said, ["after"]);
   }
-  // A computed bound, a variable, or a global gets no range warning, even where the compiler knows its value. A loop
-  // over a constant expression such as `(2 + 2)..=1` still never runs its body, which is reported as code that never runs.
+  // A computed bound, a variable, or a global gets no range warning, even where the compiler knows its value, and a
+  // range kept in a variable one where it is written. A loop over a constant expression such as `(2 + 2)..=1` still
+  // never runs its body, which is reported as code that never runs.
   assert.deepEqual(
     said(
       runSource(
@@ -65,7 +66,7 @@ test("a range that contains no numbers runs its loop no time, with a warning whe
           "exit",
         ].join("\n"),
         1,
-        ["TSV065"],
+        ["TSV046", "TSV065"],
       ),
     ),
     ["2"],

@@ -475,7 +475,8 @@ say [1, 2]
 - **Gives:** without pacing, a time from the player's settings; with `D`, exactly `D`; `instant` or `0 s`, none. The
   next statement, also a `wait` or timer, starts after it. A skippable message can be clicked away; the default is the
   speaker's `defaultSaySkippable`, else skippable.
-- **Fails:** a number without a unit; a negative or calendar duration.
+- **Fails:** a number without a unit; a negative or calendar duration; a call that gives nothing, such as
+  `music.stop()` below a comma too many.
 - **Status:** Implemented · [ADR 0018](decisions/0018-first-standard-library-poc-contract.md#say)
 
 ```tease
