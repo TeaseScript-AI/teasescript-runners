@@ -228,36 +228,6 @@ test("a field that some objects of a parse's list default lack stays missing whe
     );
 });
 
-test("a field some objects of a default give as `null` and others leave out holds its own `null` where a line types it (V30 §15, #8305)", () => {
-  const use =
-    "let w = v.take(1)\nif hostValue == 1 { w[0].n = 5 }\nsay toJson(w, files: false)\nexit\n";
-  const objects = "[{a: 1, n: null}, {a: 2}]";
-  for (const read of [`load("k", default: ${objects})`, `fromJson("no", default: ${objects})`]) {
-    const { status, said } = runWith(candidatePlan(`let v = ${read}\n${use}`), 0);
-    assert.deepEqual([status, said], ["halted", ['[{"a":1,"n":null}]']], read);
-  }
-});
-
-test("a value a parse's list holds is never read as `null` because a line cannot take one not known yet (V30 §15, #8305)", () => {
-  const parse =
-    'let v = fromJson("[{\\"a\\": 7, \\"n\\": 4}]", default: [{a: 1, n: null}, {a: 2}])\n';
-  for (const source of [
-    `${parse}let t = 0\nt += v[0].n otherwise 0\nsay t\nexit\n`,
-    `function show(q) { say q }\n${parse}show(v[0].n otherwise 0)\nexit\n`,
-    `${parse}if hostValue == 1 { v[0].n = 5 }\nsay v[0].n otherwise 0\nexit\n`,
-  ]) {
-    let plan: InstructionPlan | null;
-    try {
-      ({ plan } = compileSourceWithBackend(source, OPTIONS, CORE_BACKEND));
-    } catch (error) {
-      if (!(error instanceof CandidateOutsideSlice)) throw error;
-      continue;
-    }
-    assert.ok(plan !== null, source);
-    assert.deepEqual(runWith(plan, 0).said, ["4"], source);
-  }
-});
-
 test("a typed parse's or load's contract stays the one the core decided, or its program leaves the slice, in three layers, in both orders", () => {
   // a default that reads a variable reads it at the call (F18): the plan's type is the core's answer there,
   // a `null` field open (any value), in both orders

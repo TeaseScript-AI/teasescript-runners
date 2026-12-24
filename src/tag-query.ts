@@ -24,9 +24,6 @@ export const TAG_QUERY_MATCHES = {
   scripts: "script",
 } as const satisfies Readonly<Record<TagQueryExpression["catalog"], string>>;
 
-/** A tag query by its catalog and what it selects, as the type checker's graph names it. */
-export type TagQueryName = `${TagQueryExpression["catalog"]}.${TagQueryExpression["select"]}`;
-
 export function isTagListOption(name: string): name is TagListOption {
   return TAG_LIST_OPTIONS.includes(name);
 }
@@ -39,21 +36,13 @@ const QUERY_FORM =
   'Inside a tag query, write tags in quotes and combine them with and, or, not, and comparisons such as "punishment" > 3.';
 
 /**
- * What a query that is one bare name may mean besides a tag. Beside another test, `all:` could match something else, or
- * read the variable after that test instead of before it.
- */
-const NAME_FROM_VARIABLE =
-  " For a tag name in a variable, use the option 'all:', as in 'showImage tagged all: [place]' or 'findImages(all: [place])'. The option 'all:' asks for every tag in the list, and 'any:' for at least one, but an empty list leaves nothing out. A variable that already holds a list of tag names stands there without brackets.";
-
-/**
  * Converts a parsed predicate such as `("bedroom" or "bathroom") and "punishment" > minimum` to postfix steps. A quoted
  * name tests a tag; a quoted name before a comparison reads the tag's number, compared with an ordinary expression.
  * Returns `null` after reporting the first part that is not a tag predicate, or at a quoted name that is `recovered`
- * from an error already reported. `whole` says that the query has no other predicate and no option.
+ * from an error already reported.
  */
 export function tagPredicateSteps(
   expression: Expression,
-  whole: boolean,
   report: (message: string, span: SourceSpan) => void,
   recovered: (literal: StringLiteral) => boolean,
 ): TagQueryStep[] | null {
@@ -106,9 +95,7 @@ export function tagPredicateSteps(
       });
     } else {
       report(
-        node.kind === "identifier"
-          ? `Write the tag name in quotes: "${node.name}".${whole && node === unwrap(expression) ? NAME_FROM_VARIABLE : ""}`
-          : QUERY_FORM,
+        node.kind === "identifier" ? `Write the tag name in quotes: "${node.name}".` : QUERY_FORM,
         node.span,
       );
       return null;

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 
-import type { Expression, Identifier, Statement, SwitchStatement } from "../../../src/ast.js";
+import type { Expression, Identifier, Statement } from "../../../src/ast.js";
 import { isAskImageCall } from "../../../src/capture-call.js";
 import { CORE_RUNTIME_BUILTINS } from "../../../src/compiler.js";
 import { compileStableProject, type LoweringTrace } from "../../../src/compiler/compile-program.js";
 import type { ControlOrigin } from "../../../src/compiler/lowering/compiler.js";
 import { staticText, unwrap } from "../../../src/expression-children.js";
 import { parse } from "../../../src/parser.js";
-import { type FlowEdge, PlanControlFlow } from "../../../src/plan/control-flow.js";
+import { PlanControlFlow } from "../../../src/plan/control-flow.js";
 import { expressionPlanChildren } from "../../../src/plan/expression-children.js";
 import type { InstructionPlan } from "../../../src/plan/model.js";
 import { blockStartAfter } from "../../../src/plan/resume-rows.js";
@@ -143,7 +143,6 @@ function lower(
 // ------------------------------------------------------------------------------------------------- the plan's side
 
 /**
- * long-comment -- invariant: the rules by which a function or a file of the plan returns
  * Which functions and files of the plan can return, by the rules of the graph's `decideReturns`, on instructions: a
  * function returns at a `return`; a file at an `end` of its top level, at an `end` in a function it calls, through a
  * file it starts with `goto` that returns, or at an `end` of a block whose registering instruction the session reaches
@@ -240,8 +239,9 @@ function planReturns(lowered: Lowered): {
           targetsOf(index).some((file) => files.has(file))
         )
           ends = true;
-        for (const { edge, target } of lowered.ways.successors(index)) {
-          if (target === null || !unit.unit(target)) continue;
+        for (const { edge, target } of flow.successors(index)) {
+          if (target === null || !unit.unit(target) || !lowered.ways.possible(index, edge.kind))
+            continue;
           if (
             edge.kind === "resume" &&
             instruction.kind === "callFunction" &&
@@ -293,103 +293,18 @@ function planSuccessors(lowered: Lowered): (index: number) => number[] {
   return successorsGiven(lowered, planReturns(lowered));
 }
 
-/**
- * The value of a condition written with literals and switch names alone (ADR 0021 rule 1.11), or `undefined`, also where
- * only the runtime's own operator tells (a join or an order of texts).
- */
-function writtenValue(lowered: Lowered, expression: Expression): Scalar | undefined {
-  const node = unwrap(expression);
-  const value = (part: Expression) => writtenValue(lowered, part);
-  if (node.kind === "booleanLiteral" || node.kind === "numberLiteral") return node.value;
-  if (node.kind === "stringLiteral") return staticText(node);
-  if (node.kind === "identifier") {
-    const start = lowered.switchReads.get(node);
-    return start === undefined ? undefined : value(start);
-  }
-  if (node.kind === "unaryExpression") {
-    const operand = value(node.operand);
-    if (node.operator === "not") return typeof operand === "boolean" ? !operand : undefined;
-    if (typeof operand !== "number") return undefined;
-    return node.operator === "-" ? -operand : operand;
-  }
-  if (node.kind !== "binaryExpression") return undefined;
-  const [left, right] = [value(node.left), value(node.right)];
-  if (left === undefined || right === undefined) return undefined;
-  if (node.operator === "==") return left === right;
-  if (node.operator === "!=") return left !== right;
-  if (typeof left === "boolean" && typeof right === "boolean") {
-    if (node.operator === "and") return left && right;
-    return node.operator === "or" ? left || right : undefined;
-  }
-  if (typeof left !== "number" || typeof right !== "number") return undefined;
-  return NUMBERS[node.operator]?.(left, right);
-}
-
-type Scalar = boolean | number | string;
-
-const NUMBERS: Readonly<Record<string, (left: number, right: number) => Scalar>> = {
-  "<": (left, right) => left < right,
-  "<=": (left, right) => left <= right,
-  ">": (left, right) => left > right,
-  ">=": (left, right) => left >= right,
-  "+": (left, right) => left + right,
-  "-": (left, right) => left - right,
-  "*": (left, right) => left * right,
-};
-
-/** The one way on that each `if`, `while` or `case` takes whose condition or values are written, by its instruction. */
-function writtenWays(lowered: Lowered): ReadonlyMap<number, FlowEdge["kind"]> {
-  const out = new Map<number, FlowEdge["kind"]>();
-  for (const [index, origin] of lowered.trace.origins) {
-    if (origin.kind === "operand" || origin.kind === "default") continue;
-    const { statement } = origin;
-    const holds =
-      origin.kind === "case"
-        ? writtenCase(lowered, origin.statement, origin.index)
-        : "condition" in statement
-          ? writtenValue(lowered, statement.condition)
-          : undefined;
-    if (typeof holds !== "boolean") continue;
-    if (origin.kind === "loop") out.set(index, holds ? "iterate" : "exhausted");
-    else out.set(index, holds ? "true" : "false");
-  }
-  return out;
-}
-
-/** Whether a written subject goes into the `case` at `at`, or `undefined` where a range or a type test may take it. */
-function writtenCase(
-  lowered: Lowered,
-  { subject, cases }: SwitchStatement,
-  at: number,
-): boolean | undefined {
-  const value = writtenValue(lowered, subject);
-  const { values, typeTest } = cases[at]!;
-  if (value === undefined || typeTest !== null) return undefined;
-  const taken = values.map((each) => writtenValue(lowered, each));
-  if (taken.includes(value)) return true;
-  return taken.includes(undefined) ? undefined : false;
-}
-
-/**
- * The lowering's control flow, a call going on after it only when its callee is one of `returns`. An instruction of
- * `written` goes that way alone, whatever the type check says of it: its answer can be the graph's own.
- */
+/** The lowering's control flow, a call going on after it only when its callee is one of `returns`. */
 function successorsGiven(
   lowered: Lowered,
   returns: { readonly functions: ReadonlySet<number>; readonly files: ReadonlySet<number> },
-  written: ReadonlyMap<number, FlowEdge["kind"]> = new Map(),
 ): (index: number) => number[] {
   const { plan, flow, ways } = lowered;
   return (index) => {
     const instruction = plan.instructions[index];
     if (instruction === undefined) return [];
     const out: number[] = [];
-    const only = written.get(index);
-    const onward =
-      only === undefined
-        ? ways.successors(index)
-        : flow.successors(index).filter(({ edge }) => edge.kind === only);
-    for (const { edge, target } of onward) {
+    for (const { edge, target } of flow.successors(index)) {
+      if (!ways.possible(index, edge.kind)) continue;
       if (edge.kind === "computed") {
         for (const file of plan.files) out.push(file.entryInstruction);
         continue;
@@ -412,6 +327,13 @@ function successorsGiven(
         if (!files.some((file) => returns.files.has(file))) continue;
       }
       out.push(target);
+    }
+    // `Reachability`'s rule: a `continue` of a loop that runs its body at least once may also end it.
+    if (instruction.kind === "loopControl" && instruction.action === "continue") {
+      const start = flow.loopStart(instruction.loopId);
+      const loop = start === undefined ? undefined : plan.instructions[start];
+      if (start !== undefined && loop?.kind === "loopStart" && ways.runsOnce(start))
+        out.push(loop.target);
     }
     for (const handler of flow.handlersOf(index)) {
       const definition = flow.functionById(handler);
@@ -830,19 +752,11 @@ function leads(graph: FlowGraph, from: FlowNode, to: FlowNode, avoid: FlowNode):
   return false;
 }
 
-/**
- * The differences between the graph and the lowering, each written as `relation subject: lowering=… graph=…`. For a
- * test that a wrong one is found, `plant` names a node to read as one the graph says cannot run, or changes the ways the
- * type check gives the plan.
- */
-export function flowDifferences(
-  program: FlowProgram,
-  plant: (graph: FlowGraph, ways: DeadWays) => FlowNode | null = () => null,
-): string[] {
+/** The differences between the graph and the lowering, each written as `relation subject: lowering=… graph=…`. */
+export function flowDifferences(program: FlowProgram): string[] {
   const files = filesOf(program);
   const lowered = lower(program.name, files);
   const graph = buildFlowGraph(lowered.programs, lowered.switchReads);
-  const planted = plant(graph, lowered.ways);
   const dom = dominators(graph);
   const found: string[] = [];
   const note = (subject: string, lowering: unknown, graphValue: unknown): void => {
@@ -863,13 +777,13 @@ export function flowDifferences(
   const successors = planSuccessors(lowered);
   const root = lowered.plan.files[0]!.startInstruction;
   const live = reachable(root, successors);
-  // What rule 1.11 says cannot run, the plan never reaches where each call returns and a condition or a `switch` of
-  // literals and switch names goes its one way (`writtenWays`).
+  // What rule 1.11 says cannot run, the plan never reaches where each call returns: the graph's own forms aside (a
+  // comparison of literals, a switch), each a program's refinement.
   const everyReturn = {
     functions: new Set(lowered.plan.functions.map((definition) => definition.id)),
     files: new Set(lowered.plan.files.map((_, file) => file)),
   };
-  const mayRun = reachable(root, successorsGiven(lowered, everyReturn, writtenWays(lowered)));
+  const mayRun = reachable(root, successorsGiven(lowered, everyReturn));
   const planDominates = planDominance(root, live, successors);
   const markers = markersOf(program.name, graph, lowered);
   // (each graph by itself, so that neither answers for the other)
@@ -917,8 +831,7 @@ export function flowDifferences(
   for (const a of markers) {
     const liveA = live.has(a.instruction);
     note(`live ${a.text}`, liveA, !a.node.dead);
-    if (!a.node.mayRun || a.node === planted)
-      note(`may run ${a.text}`, mayRun.has(a.instruction), false);
+    if (!a.node.mayRun) note(`may run ${a.text}`, mayRun.has(a.instruction), false);
     if (!liveA || a.node.dead) continue;
     const fromA = planReach.get(a.instruction) ?? reachable(a.instruction, successors);
     planReach.set(a.instruction, fromA);

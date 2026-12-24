@@ -201,20 +201,6 @@ const ROWS: readonly Row[] = [
     runs: [],
   },
   {
-    name: "outside data in the default of a function nobody calls",
-    source:
-      'function rest(count = round(hostValue)) {\n  say "${count}", instant\n}\nsay "hello", instant\nexit\n',
-    warnings: [],
-    runs: [],
-  },
-  {
-    name: "outside data in the default of a function that runs",
-    source:
-      'rest()\nexit\nfunction rest(count = round(hostValue)) {\n  say "${count}", instant\n}\n',
-    warnings: [`TSV078@40:49 (${ACTS}: an argument that its built-in checks)`],
-    runs: [],
-  },
-  {
     name: "outside data as the text of fromJson, whose default: takes what is no JSON",
     source: 'say "${fromJson(hostValue, default: 0)}"\nexit\n',
     warnings: [],

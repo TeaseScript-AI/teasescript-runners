@@ -12,6 +12,18 @@
 }}
 ], "variables": []}
 ],
+"a say that fails leaves a global its pacing changed as today's": [
+{"source": "say hostOther, hostValue.add(2)\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":1}}, "ending": "failed", "operations": [
+{"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"runtimeFailure","sequence":1,"code":"TSR050","message":"Say pacing is a duration or instant, but this is null. Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}}
+], "changed": {
+"globals": [{"name":"hostValue","value":{"kind":"list","items":[1]}},{"name":"hostOther","value":{"kind":"list","items":[{"kind":"list","items":["a"]}]}},{"name":"hostPacing","value":1}],
+"nextEventSequence": 2,
+"status": "failed",
+"failure": {"code":"TSR050","message":"Say pacing is a duration or instant, but this is null. Use a duration such as '3 s'.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":31,"line":0,"column":31}}}
+}}
+], "variables": []}
+],
 "a say that fails leaves a global a call's argument changed as today's": [
 {"source": "say toString(hostValue.add(2)), hostPacing\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1]},"hostOther":{"kind":"list","items":[{"kind":"list","items":["a"]}]},"hostPacing":"bad"}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [

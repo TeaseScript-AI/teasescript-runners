@@ -249,7 +249,9 @@ export class StatementTree {
                 "indexSteps",
                 program.flow.predecessors(loop.exit),
                 (before) =>
-                  program.liveWay(before, loop.exit) && before.statement?.kind !== "breakStatement",
+                  program.live(before) &&
+                  !flow.isDeadEdge(before, loop.exit) &&
+                  before.statement?.kind !== "breakStatement",
               );
             break;
           default:

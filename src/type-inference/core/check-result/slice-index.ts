@@ -35,7 +35,7 @@ import type {
 import { authorFunctions } from "../slice-syntax.js";
 import { type AddCall, addCall, addRoot, temporaryAdd } from "../slice-syntax/operand-rules.js";
 import { listMethod } from "../../../list-methods.js";
-import { authorCallee, isStatement } from "../slice-syntax/union-reads.js";
+import { authorCallee } from "../slice-syntax/union-reads.js";
 import { type SourceSpan } from "../../../source.js";
 import { PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import {
@@ -930,32 +930,6 @@ export function statementPlace(
   const place =
     statement.kind === "labelStatement" ? undefined : answers.graph.placeOf(index.site(statement));
   return place === undefined ? nodeOf(answers, index, statement) : place;
-}
-
-/**
- * Whether the code at `site` (`at`, where the caller holds it) may run by rule 1.11's list (`CoreProgram.mayRun`), `null`
- * where no code of the program stands: by the node there, else the nearest one around it, else its statement's place (a
- * store's target has no node).
- */
-export function mayRunAt(
-  answers: Answers,
-  index: SliceIndex,
-  site: SourceSite,
-  at: Expression | Statement | undefined = index.findExpressionAt(site) ??
-    index.findStatementAt(site),
-): boolean | null {
-  const program = answers.program();
-  const own = answers.graph.expressionAt(site) ?? answers.graph.statementAt(site);
-  if (own !== undefined) return program.mayRun(own);
-  let around = at;
-  while (around !== undefined && !isStatement(around)) {
-    const node = flowNodeAt(answers, index, around);
-    if (node !== undefined) return program.mayRun(node);
-    around = index.parentOf(around) ?? index.statementOf(around);
-  }
-  if (around === undefined) return null;
-  const place = statementPlace(answers, index, around);
-  return place !== null && program.mayRun(place);
 }
 
 /**

@@ -411,7 +411,7 @@ const CONTROLS: readonly (readonly [string, string, string, string])[] = [
     "guarded conversion",
     "let xs = null\nfunction refill { xs = [1] }\nif xs != null { refill()\n let wrong: string = xs.toSet() }",
     "warning-runtime-check",
-    "call call",
+    "call call call",
   ],
   [
     "guarded length",

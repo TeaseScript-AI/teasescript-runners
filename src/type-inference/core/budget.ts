@@ -111,8 +111,8 @@ export type WorkCounter =
   // #7245: the per-call relation (`invocations/arrivals.ts`): each call bound, each statement and expression read for
   // reach, each writer lookup, each combination followed and kept
   | "arrivals"
-  // the units of the route's analyses before this one, counted apart in it (`LaterAnalysis`)
-  | "earlierAnalyses";
+  // #6463: the first route's units, counted apart when the route also analyses without outside parts
+  | "outsidePartsAttempt";
 
 /**
  * The units a kept text of `length` UTF-16 code units costs: about its size in 8-byte words, a header of

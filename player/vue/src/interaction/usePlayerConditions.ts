@@ -11,7 +11,6 @@ import {
 } from "vue";
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { playerLastInput } from "../shell/usePlayerKeyboardFocus";
-import { pageMagnified } from "./pageMagnified";
 
 // Playroom conditions describe independent constraints, not device classes. Keep
 // feature-specific fit measurements with their owner and pass them in here.
@@ -55,13 +54,14 @@ export function providePlayerConditions(requiredDockWidth: ComputedRef<number>):
     if (!visual?.width)
       return { width: window.innerWidth, height: window.innerHeight, left: 0, top: 0 };
     const { width, height, offsetLeft: left, offsetTop: top } = visual;
+    // The page's own width, whatever part of it shows: no scale enters it, nor whether the page fits its screen.
     const whole = document.documentElement.getBoundingClientRect().width;
     const shown = viewport.value;
     // Heights less than a tenth of a pixel apart are one height computed at two scales: a step of a pinch changes none.
     const settled = (size: number, before: number) =>
       Math.abs(size - before) < 0.1 ? before : Math.round(size * 1000) / 1000;
     const size = { width: whole, height: settled(height * (whole / width), shown.height) };
-    return pageMagnified() ? { ...shown, ...size, magnified: true } : { ...size, left, top };
+    return whole - width < 0.1 ? { ...size, left, top } : { ...shown, ...size, magnified: true };
   }
 
   function update() {

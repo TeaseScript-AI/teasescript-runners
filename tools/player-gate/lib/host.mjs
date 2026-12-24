@@ -9,8 +9,8 @@
 //
 // `playerApp` serves another Playroom build (a gate variant) at `/player/` in place of the tree's; `answer`, a
 // scenario's own responses, is asked first and answers a request by returning `true`; `/gate-blank` is an empty page of
-// the origin, where the keep scenario reads the store with no Playroom running. Every row names this policy
-// (`HOST_POLICY`).
+// the origin, where the keep scenario reads the store with no Playroom running. The report states this policy beside
+// every number (`HOST_POLICY`).
 import { readFile, readdir } from "node:fs/promises";
 import { join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
