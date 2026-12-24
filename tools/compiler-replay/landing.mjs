@@ -29,8 +29,7 @@
 // the same way, into the folder, and writes `reading.txt`, which it prints, and `reading.json`, the files of another
 // replay's earlier reading moved to a folder of its prefix there; its second line names a
 // capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
-// then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282), and a line where a
-// change raises the plan's version, which no comparison counts (`planVersionText`, #8593). A change given a
+// then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282). A change given a
 // `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
 // one given a `--packages-ledger` of `<owner>/<prefix>` and no `--ledger` has its set read from that prefix as a ledger
 // for the set alone, as the `evidence` command queues both there (#7801): only where that run's evidence report finds
@@ -47,8 +46,7 @@
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680), and with
-// `--by-change` the change where each moves. Of several
+// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
@@ -1037,7 +1035,6 @@ export function readOut({
         .map((part) => `; no ${part} ledger read for ${unread[part].join(", ")}`)
         .join(""),
     ...(batch.capped == null ? [] : [cappedText(batch.capped), ...dailyLines(batch.capped)]),
-    ...(batch.planVersion == null ? [] : [batch.planVersion]),
     ...(evidence === null ? [] : [PACKAGES_LACK]),
     "",
     "Remainder:",
@@ -1050,7 +1047,7 @@ export function readOut({
   if (unheld.some(answers) || beyond.length > 0)
     lines.push(
       "",
-      "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
+      "What differs in each source, base beside head (a background command, which queues jobs and waits for them):",
       `CASES_JSON=${replay.cases} node tools/compiler-replay.mjs apart ${replay.prefix} --owner ${owner}`,
     );
 

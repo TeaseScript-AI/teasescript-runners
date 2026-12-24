@@ -1,5 +1,4 @@
-// The browser smoke's Tab stops between the top bar and Start (#8684) and between Send and a permanent button (#8635),
-// taking the driver's `cdp`.
+// The browser smoke's Tab stops between Send and a permanent button (#8635), taking the driver's `cdp`.
 import {
   assertEqual,
   evaluate,
@@ -32,9 +31,10 @@ exit
 
 const field = "[data-composer-input]";
 const focusField = (cdp) => evaluate(cdp, `document.querySelector('${field}').focus();`);
-async function stopsTo(cdp, last) {
+async function stopsToPause(cdp) {
+  await focusField(cdp);
   const stops = [];
-  while (stops.at(-1) !== last && stops.length < 6) {
+  while (stops.at(-1) !== "Pause" && stops.length < 6) {
     await key(cdp, "Tab");
     stops.push(
       await value(
@@ -45,34 +45,12 @@ async function stopsTo(cdp, last) {
   }
   return stops.join();
 }
-async function stopsToPause(cdp) {
-  await focusField(cdp);
-  return stopsTo(cdp, "Pause");
-}
-async function stopsToStart(cdp) {
-  await evaluate(
-    cdp,
-    "[...document.querySelectorAll('[data-player-top-bar] button')].at(-1).focus();",
-  );
-  return stopsTo(cdp, "Start");
-}
 
-/**
- * Tab goes from the top bar to Start, and from Send to a permanent button; the start page's, the clocks' and the
- * buttons' box are stops, with a name, while they scroll.
- */
+/** Tab goes from Send to a permanent button; the clocks' and the buttons' box are stops, with a name, while they scroll. */
 export async function railStopsScenario(cdp, origin) {
   await setViewport(cdp, 1366, 768);
   await navigate(cdp, `${origin}/player/?package=work-sources`);
   await waitFor(cdp, visible("[data-session-start]"));
-  assertEqual(await stopsToStart(cdp), "Start", "The stops to Start on a page that fits");
-  await setViewport(cdp, 1366, 200);
-  assertEqual(
-    await stopsToStart(cdp),
-    "Start page,Start",
-    "The stops to Start on one that scrolls",
-  );
-  await setViewport(cdp, 1366, 768);
   await physicalClick(cdp, "[data-session-start]");
   await waitFor(cdp, visible(field));
   await waitFor(cdp, visible('[data-permanent-button="1"]'));

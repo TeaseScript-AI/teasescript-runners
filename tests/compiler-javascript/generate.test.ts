@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import baseTest from "node:test";
+import { pathToFileURL } from "node:url";
 import { compileFunction } from "node:vm";
 
 import {
@@ -24,7 +26,6 @@ import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import type { TypeAnalysisBackend } from "../../src/type-inference/backend.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { downTheStack } from "../helpers/down-the-stack.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -73,6 +74,45 @@ function regions(files: readonly string[]): ProgramRegions {
 async function loadProgram(module: string): Promise<LoadedProgram> {
   // EVIDENCE: `programModule` writes `export default function program(rt)` returning files, functions and blocks.
   return (await import(`data:text/javascript,${encodeURIComponent(module)}`)) as LoadedProgram;
+}
+
+/**
+ * The plan of `guards/30000` of the families' builtin-value spreads, whose 30,000-term `and` chain nests 30,008 deep
+ * in the plan: deeper than native `JSON.stringify` reaches.
+ */
+/** A families generator module: its named cases (the families' module contract). */
+interface FamilyModule {
+  readonly cases: readonly (readonly [string, string])[];
+}
+
+async function deepPlan(): Promise<InstructionPlan> {
+  // Each import's path written out, so that a walk of the test's imports follows it.
+  // EVIDENCE: the families' modules: `sources.mjs` exports `sourcesOf`, a generator module its cases (their contract).
+  const { sourcesOf } = (await import(
+    pathToFileURL(resolve(process.cwd(), "tests/families/sources.mjs")).href
+  )) as {
+    sourcesOf(
+      generator: FamilyModule,
+    ): {
+      readonly name: string;
+      readonly files: readonly { readonly path: string; readonly source: string }[];
+      readonly globals: readonly string[];
+    }[];
+  };
+  // EVIDENCE: as above: a generator module exports its cases.
+  const generator = (await import(
+    pathToFileURL(
+      resolve(
+        process.cwd(),
+        "tests/families/copies/builtin-values/wide-builtin-value-and-spread-source-forms.mjs",
+      ),
+    ).href
+  )) as FamilyModule;
+  const source = sourcesOf(generator).find((candidate) => candidate.name === "guards/30000")!;
+  return compiled(
+    Object.fromEntries(source.files.map((file) => [file.path, file.source])),
+    source.globals,
+  );
 }
 
 test("only the plan object a compilation returned generates; a copy, however exact, is refused first", () => {
@@ -144,11 +184,9 @@ test("a compilation whose plan holds a part its backend can still change is not 
 });
 
 test("a plan nested deeper than native JSON reaches generates, and its table and module are written", async () => {
-  const plan = downTheStack(25_000, () =>
-    compiled({ "main.tease": `let ok = ${"true and ".repeat(15_000)}true\nexit` }),
-  );
+  const plan = await deepPlan();
   assert.throws(() => JSON.stringify(plan), RangeError);
-  assert.ok(downTheStack(25_000, () => generateJavaScript(plan)).module.length > 0);
+  assert.ok(generateJavaScript(plan).module.length > 0);
   // The plan's digest is of its JSON text, the bytes `writeJson` gives too.
   const digest = validatedPlanSha256(plan);
   assert.equal(digest, createHash("sha256").update(writeJson(plan)).digest("hex"));

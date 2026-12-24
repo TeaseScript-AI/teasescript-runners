@@ -21,7 +21,6 @@ import {
   redactingOutput,
   withoutToken,
 } from "./forge.mjs";
-import { linesBack } from "../accepted-record/lines-back.mjs";
 import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
 import {
@@ -144,9 +143,7 @@ push      push this checkout's HEAD to its branch, and for a ready pull request 
           ready does. While a ready, rerun or push of NAME's still waits for the pull request's check, push says so
           and queues behind it: it pushes once that check has ended and the turn is its own (#7713). A draft
           or a closed one takes a push at any time, without a wait. --force-with-lease replaces only
-          the head the forge gives, as after a rebase, and names the lines of the accepted record that the replaced
-          head's commits had taken out and this one holds again, as its pages merge by union without a conflict (Q-773).
-          A merge head not yet on the forge is refused for a ready one,
+          the head the forge gives, as after a rebase. A merge head not yet on the forge is refused for a ready one,
           as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready.
           HEAD is pushed from the pull request's own branch, or detached on top of its head, as a repair for somebody
           else is, with no other open pull request's head in between; any other is refused, naming both branches,
@@ -1178,23 +1175,6 @@ export async function run({
           `#${number}: the push failed: ${pushed.error?.message ?? `exit ${pushed.status}`}\n`,
         );
         return 1;
-      }
-      if (values["force-with-lease"] && head !== pull.head.sha) {
-        const base = baseOf(pull);
-        for (const sha of [base, pull.head.sha])
-          if (sha !== "" && git("cat-file", "-e", `${sha}^{commit}`).status !== 0)
-            git("fetch", "-q", "--no-tags", "origin", sha);
-        const again =
-          base === "" ? [] : linesBack({ cwd, env }, { base, old: pull.head.sha, head });
-        if (again.length > 0)
-          stdout.write(
-            `#${number}: the accepted record holds lines again that commits up to ${pull.head.sha.slice(0, 10)} had ` +
-              "taken out: its pages merge by union, which brings them back in a rebase commit by commit. Read the " +
-              "entries around them, and take them out where they are this change's (each place they stand):\n" +
-              again
-                .map(({ page, line, text }) => `  ${page}:${line} ${text.slice(0, 100)}\n`)
-                .join(""),
-          );
       }
       if (!ready) {
         stdout.write(`#${number} pushed to ${branch}\n`);

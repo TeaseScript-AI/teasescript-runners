@@ -15,13 +15,7 @@ import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.
 import { playGenerated } from "../generated-play/generated-play.js";
 import type { PlainData } from "../generated-play/record.js";
 import { canonicalDigest } from "../runtime-state-comparison.js";
-import {
-  RECORD_COMMIT,
-  RECORD_FROZEN,
-  recordAgain,
-  recordingCommit,
-  writeOnExit,
-} from "../frozen-files.js";
+import { RECORD_COMMIT, RECORD_FROZEN, recordingCommit, writeOnExit } from "../frozen-files.js";
 import { SWEEP } from "../sweep.js";
 import type { Host, Row, Run } from "./direct-requirements.js";
 import { HELD_MODES } from "../type-core-held-host.js";
@@ -154,13 +148,10 @@ export function frozenPlays(
   assert.deepEqual(
     byKey(plays),
     [...keys].sort(),
-    `${file}: not the plays of its planned unstated hosts${AGAIN}`,
+    `${file}: not the plays of its planned unstated hosts`,
   );
   return { file, plays, keys, rows: names, checked: new Set(), recorded: data.recorded, record };
 }
-
-/** How a failed check says to record its file again: a run without the full sweep plays only a part of the rows. */
-const AGAIN = recordAgain("TEASESCRIPT_SWEEP=full ");
 
 const byKey = (plays: Readonly<Record<string, FrozenPlay>>): string[] => Object.keys(plays).sort();
 
@@ -273,7 +264,7 @@ async function planned(
       }
       const held = frozen.plays[label];
       assert.ok(held !== undefined, `${frozen.file} holds no play of ${label}`);
-      assert.deepEqual(play.frozen, held, label + AGAIN);
+      assert.deepEqual(play.frozen, held, label);
       continue;
     }
     const said = play.events.flatMap((event) => (event.kind === "say" ? [event.text] : []));
