@@ -62,6 +62,15 @@ export function parkedRefusal(what: string, span: SourceSpan): Diagnostic {
   );
 }
 
+/** An error that rule 1.11 parks, as the warning the compiler reports. */
+export function parkedOf(error: Diagnostic): Diagnostic {
+  return {
+    ...error,
+    severity: DiagnosticSeverity.Warning,
+    message: `${error.message} ${PARKED_SENTENCE}`,
+  };
+}
+
 const DECIDED = new WeakMap<CheckedDiagnostic, boolean>();
 
 /** Whether `diagnostic` is an error that rule 1.11 makes a warning, each diagnostic decided once. */
