@@ -161,6 +161,13 @@ test("a message with 'as', and a speaker's own property, read 'speaker' without 
   );
   assert.equal(result.failure, null);
   assert.deepEqual(result.said, ["Mistress Mistress!", "MISTRESS?"]);
+  const image = playValid(
+    `${VERA}\nlet image = askImage as vera ("\${speaker.title}?", hint: "For \${speaker.title}")\nexit`,
+    { warnings: ["TSV042", "TSV043", "TSV042", "TSV043"] },
+  );
+  const action = image.session.view().foregroundAction;
+  assert.ok(action?.kind === "interaction" && action.ui.kind === "image");
+  assert.deepEqual([image.said, action.ui.hint], [["Mistress?"], "For Mistress"]);
 });
 
 test("an askImage reads the speaker who asks, not that of a 'say as' around it", () => {
