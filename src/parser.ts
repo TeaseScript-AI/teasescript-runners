@@ -60,6 +60,13 @@ import {
   type Braces,
 } from "./parser/blocks.js";
 import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
+import {
+  endOfBracketPart,
+  mayLeadText,
+  ownBrackets,
+  skipPastCloser,
+  type OwnBrackets,
+} from "./parser/bracket-recovery.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import {
   copySpan,
@@ -68,10 +75,12 @@ import {
   isBinaryOperatorKind,
   isComparisonKind,
   isExpressionStart,
+  OPENERS,
   OPERAND_STARTS,
   isWord,
   PRESENTATION_MODES,
   spanFrom,
+  startsBinaryOperator,
   withSmallLetter,
 } from "./parser/tokens.js";
 import { parseSayParts, parseSayValue, parseSpeakerStatement } from "./parser/say.js";
@@ -221,13 +230,11 @@ function spansNode(program: Program, start: number, end: number): boolean {
 }
 
 /** What the parsers over one token list share. */
-interface SharedParse {
+interface SharedParse extends OwnBrackets {
   /**
-   * For each token, its innermost enclosing opener, if any: inside `(` or `[` a newline may continue a type, and an
-   * expression directly inside `${` does not continue before an operator (V30 §1).
+   * For each opening delimiter, the index of the delimiter that closes it, of any kind, once one is looked up
+   * (`closerOf`). It tells where a group ends when looking ahead; for whether a bracket is closed, use `ownClosers`.
    */
-  readonly openers: readonly (TokenKind | undefined)[];
-  /** For each opening delimiter, the index of the delimiter that closes it, once one is looked up. */
   closers: ReadonlyMap<number, number> | null;
   /** The braces of the file, or `null` until a missing `}` asks for them. */
   braces: Braces | null;
@@ -648,7 +655,7 @@ export class Parser {
   public constructor(
     public readonly tokens: readonly Token[],
     shared: SharedParse = {
-      openers: innermostOpeners(tokens),
+      ...ownBrackets(tokens),
       closers: null,
       braces: null,
       parsedParts: new Map(),
@@ -991,11 +998,11 @@ export class Parser {
   /**
    * Reads the first word of a statement with a small letter (`readCapitalWord`) where the statement fails with the word
    * as a name, and the rest of the line fits the small word, or a block of statements opens behind it before a recovery
-   * skips anything. A word in a list, a call or parentheses stays as it is.
+   * skips to the end of a line. A word in a list, a call or parentheses stays as it is.
    */
   *#readCapitalStatement(): ParseTask<void> {
-    const { smallLetters, openers } = this.shared;
-    const opener = openers[this.current];
+    const { smallLetters } = this.shared;
+    const opener = this.#openerKind();
     if (opener !== undefined && opener !== TokenKind.LeftBrace) return;
     const before = smallLetters?.replaced.length ?? 0;
     const { expectedStatement } = parserDiagnosticCode;
@@ -1500,11 +1507,11 @@ export class Parser {
       !(this.check(TokenKind.KeywordSay) || commandFacts(this.peek().lexeme)?.value === true)
     )
       return false;
-    const opener = this.shared.openers[this.current];
+    const opener = this.#openerKind();
     const ahead = yield* parseChild(this.#pastValueHere());
     if (ahead === null) return false;
     ahead.skipNewlines();
-    return ahead.check(TokenKind.Comma) || CLOSERS[ahead.peek().kind] === opener;
+    return ahead.check(TokenKind.Comma) || OPENERS[ahead.peek().kind] === opener;
   }
 
   public *parseOr(): ParseTask<Expression | null> {
@@ -1842,7 +1849,7 @@ export class Parser {
       );
       return value;
     }
-    const opener = this.shared.openers[this.current];
+    const opener = this.#openerKind();
     const type = yield* parseChild(
       parseTypeTask(
         this,
@@ -2284,6 +2291,7 @@ export class Parser {
       }
       if (this.match(TokenKind.LeftBracket)) {
         const start = expression;
+        const opener = this.current - 1;
         this.skipNewlines();
         if (this.atGroupEnd(true)) {
           this.reportMissingCloser(
@@ -2300,7 +2308,7 @@ export class Parser {
               parserDiagnosticCode.expectedDelimiter,
               "Expected ']' after the index expression.",
             );
-          }
+          } else if (!mayLeadText(start) && skipPastCloser(this, opener)) continue;
           return expression;
         }
         expression = Object.freeze({
@@ -2872,9 +2880,17 @@ export class Parser {
 
   /**
    * Skips the rest of a statement to its line break, or to the `}` of the statement block it is in (see
-   * `atBraceCloser`); with `stopAtRightBrace`, to any `}`, as a statement in a block and some commands always did.
+   * `atBraceCloser`); with `stopAtRightBrace`, to any `}`, as a statement in a block and some commands always did. Inside
+   * a bracket that is closed, it skips the rest of a part to where the bracket goes on (see `endOfBracketPart`).
    */
   public synchronizeStatement(stopAtRightBrace = false): void {
+    const end = this.insideDelimiters
+      ? endOfBracketPart(this, this.current, true, stopAtRightBrace)
+      : null;
+    if (end !== null) {
+      this.current = end;
+      return;
+    }
     // As in `#skip`.
     if (this.#onTrial) return this.#endTrial();
     while (
@@ -2884,6 +2900,12 @@ export class Parser {
     ) {
       this.advance();
     }
+  }
+
+  /** The kind of the innermost bracket or `${` around the token here, if any. */
+  #openerKind(): TokenKind | undefined {
+    const opener = this.shared.openers[this.current];
+    return opener === undefined ? undefined : this.tokens[opener]!.kind;
   }
 
   /**
@@ -2913,26 +2935,6 @@ export class Parser {
   public closerOf(opener: number): number | undefined {
     this.shared.closers ??= delimiterClosers(this.tokens);
     return this.shared.closers.get(opener);
-  }
-
-  /**
-   * Skips the rest of a malformed compact interaction: to the end of its statement, or inside a grouping to the
-   * grouping's closing delimiter, which the grouping then reads, so the statements after it still parse.
-   */
-  public skipInteractionRest(): void {
-    if (!this.insideDelimiters) {
-      this.synchronizeStatement();
-      return;
-    }
-    let depth = 0;
-    while (!this.check(TokenKind.EndOfFile)) {
-      if (OPENING_TOKENS.has(this.peek().kind)) depth += 1;
-      else if (CLOSING_TOKENS.has(this.peek().kind)) {
-        if (depth === 0) return;
-        depth -= 1;
-      }
-      this.#skip();
-    }
   }
 
   public synchronizeProperty(): void {
@@ -2989,8 +2991,7 @@ export class Parser {
   }
 
   /** A statement keyword, or a protected statement-only command, which can never be a value. */
-  public atStatementStart(): boolean {
-    const token = this.peek();
+  public atStatementStart(token = this.peek()): boolean {
     return (
       isStatementStart(token.kind) ||
       (token.kind === TokenKind.Identifier && LINE_STATEMENTS.has(token.lexeme))
@@ -3014,7 +3015,7 @@ export class Parser {
   #skipNewlinesBeforeOperator(): void {
     if (!this.insideDelimiters || !this.check(TokenKind.Newline)) return;
     // V30 §1 does not list `${...}`, so its own expression ends at the newline, whatever encloses the string.
-    if (this.shared.openers[this.current] === TokenKind.InterpolationStart) return;
+    if (this.#openerKind() === TokenKind.InterpolationStart) return;
     const after = this.shared.newlineRuns.ends[this.current]!;
     if (startsBinaryOperator(this.tokens, after)) this.current = after;
   }
@@ -3313,19 +3314,6 @@ function continuesExpression(kind: TokenKind): boolean {
   );
 }
 
-/**
- * Whether the token at `index` starts a binary operator, also a symbol that the parser reads as a word operator, such
- * as `&&`, `||`, or `??`. After a value, `-` and `+` subtract and add; `not` and `!` only negate the value after them.
- * A single `|` only separates the types of a union, which the type's own context continues (see `TypeContext`).
- */
-function startsBinaryOperator(tokens: readonly Token[], index: number): boolean {
-  const token = tokens[index]!;
-  const next = tokens[index + 1];
-  if (token.kind === TokenKind.Question || token.kind === TokenKind.Pipe)
-    return next?.kind === token.kind && next.span.start.offset === token.span.end.offset;
-  return isBinaryOperatorKind(token.kind);
-}
-
 const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(["+", "-", "*", "/", "%"]);
 
 /** For each comparison operator, the one that holds exactly when it does not. */
@@ -3365,13 +3353,6 @@ function tokenValue(token: Token): string {
   return "value" in token ? token.value : "";
 }
 
-const CLOSERS: Readonly<Partial<Record<TokenKind, TokenKind>>> = {
-  [TokenKind.RightParenthesis]: TokenKind.LeftParenthesis,
-  [TokenKind.RightBracket]: TokenKind.LeftBracket,
-  [TokenKind.RightBrace]: TokenKind.LeftBrace,
-  [TokenKind.InterpolationEnd]: TokenKind.InterpolationStart,
-};
-
 function newlineRuns(tokens: readonly Token[]): SharedParse["newlineRuns"] {
   const starts = new Int32Array(tokens.length);
   const ends = new Int32Array(tokens.length);
@@ -3381,24 +3362,6 @@ function newlineRuns(tokens: readonly Token[]): SharedParse["newlineRuns"] {
   for (let index = tokens.length - 1; index >= 0; index -= 1)
     ends[index] = !newline(index) ? index : newline(index + 1) ? ends[index + 1]! : index + 1;
   return { starts, ends };
-}
-
-function innermostOpeners(tokens: readonly Token[]): (TokenKind | undefined)[] {
-  const contexts: (TokenKind | undefined)[] = [];
-  const openers: TokenKind[] = [];
-  for (const token of tokens) {
-    const innermost = openers.at(-1);
-    contexts.push(innermost);
-    if (
-      token.kind === TokenKind.LeftParenthesis ||
-      token.kind === TokenKind.LeftBracket ||
-      token.kind === TokenKind.LeftBrace ||
-      token.kind === TokenKind.InterpolationStart
-    )
-      openers.push(token.kind);
-    else if (CLOSERS[token.kind] !== undefined && innermost === CLOSERS[token.kind]) openers.pop();
-  }
-  return contexts;
 }
 
 /**
