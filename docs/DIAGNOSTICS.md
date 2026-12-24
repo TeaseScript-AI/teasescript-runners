@@ -95,8 +95,6 @@ When an assignment types an object's property but checks the value the object co
 property and where the narrowest expression owning it gets its value, in words. Advise giving the property its type in a
 `load` default only when that type excludes null and the origin is proved: the load is bound once, the property path is
 plain with no other definition at any prefix, and the receiver's category is proved (2026-10-30, #1488). For a property
-below a collection that a `load` or `fromJson` default leaves empty, as `names` in `{ names: [] }`, give no advice: it
-would ask for an element the creator never meant (2026-12-23, #6048). For a property
 below a partly external value, this advice precedes the generic whole-value test, except that a declared place without a
 type test keeps its existing advice. Find the owning expression through object literals, selected list elements, and
 either `otherwise` operand. Where the value's destination is unknown or outside the checked place's path, keep the
@@ -310,7 +308,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV061` | Wait or timer written in days or weeks | warning | compiler |
 | `TSV062` | Fallback that is never used | warning | type checker |
 | `TSV063` | `speaker` without a speaker | error | name pass |
-| `TSV064` | Invalid regex | error | name pass, type checker |
+| `TSV064` | Invalid regex | error | name pass |
 | `TSV065` | Code that never runs | warning | plan analysis |
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
@@ -406,9 +404,6 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV057`
   - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only
-- `TSV064`
-  - name pass: a regex literal whose flags or pattern do not compile, among them one over the size limits
-  - type checker: a regex literal that compiles, but with which every search of a text would stop at its start (`regex.nfa-nesting` in [Resource limits](RESOURCE-LIMITS.md))
 - `TST004`
   - parser: a tag that a file header gives two different numbers (`conflictingTagMessage`)
   - compiler: the same rule with the same text, naming the image, for the keywords of an image

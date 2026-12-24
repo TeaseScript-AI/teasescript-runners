@@ -33,7 +33,6 @@ import { Consumers, sameStores } from "./consumers.js";
 import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
-import { nullAtOperand } from "./consumers/reports/warnings.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -633,7 +632,10 @@ export interface Answers {
   readonly graph: FlowGraph;
   /** Whether the request's ownership table owns any read (#3979): the route then screens the base dispatch too. */
   readonly ownsAny: boolean;
-  /** Whether the analysis ran under an ownership table (r4-483). */
+  /**
+   * Whether the analysis ran under an ownership table (r4-483): a work refusal of the route's later questions then gives
+   * the base dispatch its own allowance (clause 3 of #3979's design round 2).
+   */
   readonly speculative: boolean;
   /** A property access's step as the program's resolver gives it (`CoreProgram.accessStep`). */
   accessStep(access: PropertyAccessExpression): ResolvedStep;
@@ -720,16 +722,6 @@ export interface Answers {
   applied(node: FlowNode): boolean;
   /** The binding a read at `node` reads, or `null` where it is no read of one. */
   bindingAt(node: FlowNode): PlaceId | null;
-  /**
-   * What a possible `null` (`item`) owes at `node`, an operand of kinds `domain` that the run checks itself, beside the
-   * items that fit there: the error or warning any consumer's `null` gets (`nullAtOperand`); `null` for no value's node.
-   */
-  nullAtOperand(
-    node: FlowNode,
-    item: Item,
-    domain: readonly ItemTag[],
-    fits: readonly Item[],
-  ): CoreDiagnostic | null;
   /**
    * #2768: the function whose body holds `node`, where it has one live call site, answered in one and the same
    * environment wherever it runs (`Environments.reached`); a read there of a value other than its own parameters' is
@@ -881,8 +873,8 @@ export interface Answers {
 }
 
 /**
- * The end of an analysis under the ownership policy, by a pass that does not confirm its table: its units, for the base
- * dispatch's analysis to report.
+ * The end of an analysis under the ownership policy, by a work refusal or a pass that does not confirm its table: its
+ * units, for the base dispatch's analysis to report.
  */
 class SpeculativeRefusal extends Error {
   public constructor(readonly units: number) {
@@ -892,23 +884,24 @@ class SpeculativeRefusal extends Error {
 
 /**
  * The core's answers, published after its last pass; past a limit it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10),
- * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); an
- * unconfirmed table reruns the base dispatch on its own allowance, the attempt counted apart.
+ * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); a
+ * work refusal there or an unconfirmed table reruns the base dispatch on its own allowance, `ownershipWork` counted apart.
  * `dispatches` records the prior work in each root ledger before indexing. Regions debit their parent. `holdForms`: r4-518.
  */
 export function analyseCore(
   request: CoreAnalysisRequest,
   ownership = true,
+  ownershipWork = 0,
   dispatches?: Map<WorkLedger, number>,
   holdForms = true,
   /** The request's syntax index, given where literal cells may be reserved (`reserveCells`), #4551. */
   index?: SliceIndex,
 ): Answers {
   try {
-    return analysedCore(request, ownership, 0, dispatches, holdForms, index);
+    return analysedCore(request, ownership, ownershipWork, dispatches, holdForms, index);
   } catch (error) {
     if (!(error instanceof SpeculativeRefusal)) throw error;
-    return analysedCore(request, false, error.units, dispatches, holdForms, index);
+    return analysedCore(request, false, ownershipWork + error.units, dispatches, holdForms, index);
   }
 }
 
@@ -926,12 +919,12 @@ function analysedCore(
   if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
   if (
     request.callMode?.kind === "retryWithoutEnvironments" &&
-    (ownershipWork === 0 || request.later === undefined)
+    (ownershipWork === 0 || request.withoutOutsideParts === undefined)
   )
     program.work.record("environmentAttempt", request.callMode.previousWork);
-  // Only the first dispatch carries the earlier analyses. Retries already include them in their sum.
-  else if (request.later !== undefined && dispatches?.size === 0)
-    program.work.record("earlierAnalyses", request.later.earlierWork);
+  // Only the first dispatch carries the other route. Retries already include it in their sum.
+  else if (request.withoutOutsideParts !== undefined && dispatches?.size === 0)
+    program.work.record("outsidePartsAttempt", request.withoutOutsideParts);
   dispatches?.set(program.work, program.work.whole);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
   let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
@@ -1044,6 +1037,7 @@ function analysedCore(
     }
   } catch (error) {
     if (!(error instanceof BudgetExhausted)) throw error;
+    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
   // the written types' own errors (V30 §13's union rule), from the declarations alone
@@ -1054,6 +1048,7 @@ function analysedCore(
   } catch (error) {
     // (the answers' own setup after the finished analysis: its questions spend the same limit)
     if (!(error instanceof BudgetExhausted)) throw error;
+    if (speculative && error.limit === "work") throw new SpeculativeRefusal(program.work.whole);
     throw analysisRefusal(program.flow, program.work, error.limit, null);
   }
 }
@@ -1195,13 +1190,6 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
     case "vdn": {
       const node = parts[1] === "-" ? null : (program.flow.nodes[Number(parts[1])] ?? null);
       return values.onlyNull(Number(parts[0]), node);
-    }
-    case "lih": {
-      const facts = [...pass.definitions.loopAdds.values()]
-        .flat()
-        .find((d) => d.loop?.loop.head.id === Number(parts[1]))?.loop;
-      if (facts === undefined) throw new Error(`No loop is written '${key}'.`);
-      return values.heldBy(facts, parts[0] === "contract" ? "contract" : "exact");
     }
     case "lp": {
       // (`Contract.gathered`: its kind, literal, range, node, flags, path and rest)
@@ -1665,25 +1653,6 @@ class CoreAnswers implements Answers {
   public bindingAt(node: FlowNode): PlaceId | null {
     const value = this.#valueOf(node);
     return value === null ? null : (this.#pass.program.occurrenceOf.get(value) ?? null);
-  }
-
-  public nullAtOperand(
-    node: FlowNode,
-    item: Item,
-    domain: readonly ItemTag[],
-    fits: readonly Item[],
-  ): CoreDiagnostic | null {
-    const value = this.#valueOf(node);
-    const site = value === null ? null : (this.#pass.program.ownPlaces[value]?.site ?? null);
-    if (site === null) return null;
-    const own = this.at(node)?.items ?? [];
-    // (a read of outside data holds its written type's `null` as part of its unknown, ADR 0021 rule 1.7)
-    const arriving =
-      own.find(({ tag }) => tag === "null") ??
-      own.find(({ tag, reasons }) => tag === "unknown" && (reasons & REASON.external) !== 0);
-    return this.#consumers.withFacts(
-      nullAtOperand(this.#consumers, site, item, arriving, domain, fits),
-    );
   }
 
   public oneEnvironment(node: FlowNode): number | null {

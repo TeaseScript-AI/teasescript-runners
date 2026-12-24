@@ -265,7 +265,6 @@ src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
 src/type-inference/core/check-result/known-arguments.ts
 src/type-inference/core/check-result/known-durations.ts
-src/type-inference/core/check-result/known-regexes.ts
 src/type-inference/core/check-result/lengths.ts
 src/type-inference/core/check-result/literal-cell-checks.ts
 src/type-inference/core/check-result/literal-cell-forms.ts
@@ -435,7 +434,6 @@ src/type-inference/core/narrowing/route-tests.ts
 src/type-inference/core/narrowing/routes.ts
 src/type-inference/core/narrowing/statement-tree.ts
 src/type-inference/core/narrowing/transport.ts
-src/type-inference/core/operation-rows/gives.ts
 src/type-inference/core/operator-table.ts
 src/type-inference/core/ownership.ts
 src/type-inference/core/positions.ts

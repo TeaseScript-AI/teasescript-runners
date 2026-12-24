@@ -869,8 +869,6 @@ export function errorSentence(
   diagnosed: Diagnosed,
 ): string {
   switch (rule.rule) {
-    case "run-checked":
-      throw new Error("An error of the rule 'run-checked' is the route rule's (`requiredCheck`).");
     case "store":
       // (a handle's property, in the words of the handle's own check: one message for the one rule)
       if (rule.handleStore !== undefined)

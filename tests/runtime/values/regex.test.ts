@@ -312,13 +312,13 @@ test("a search through a long chain of lazy repeats stops at a fixed depth, not 
   assert.equal(sayWithin(MAX_REGEX_WORK, '"zz".contains(/(?:a??){499}/)'), "true");
   for (const method of ["contains", "matches", "find", "capture", "indexOf", "findAll"])
     assert.equal(
-      sayWithin(MAX_REGEX_WORK, `"zz".${method}(toRegex("(?:a??){500}", default: /x/))`),
+      sayWithin(MAX_REGEX_WORK, `"zz".${method}(/(?:a??){500}/)`),
       TOO_MUCH_WORK,
       method,
     );
   // Ten times as deep passes the stack limit of V8 hosts, and stops the same way.
   assert.equal(
-    sayWithin(MAX_REGEX_WORK, '"zz".contains(toRegex("(?:a??b??c??d??e??){999}", default: /x/))'),
+    sayWithin(MAX_REGEX_WORK, '"zz".contains(/(?:a??b??c??d??e??){999}/)'),
     TOO_MUCH_WORK,
   );
 });

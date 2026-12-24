@@ -117,18 +117,15 @@ test("an add before a later property write keeps the check at another copy (#646
   assert.equal(run(2).status, "halted");
 });
 
-const openLoad = 'let v = load("k", default: [{ a: 1, n: null }, { a: 2 }])\n';
-
-test("a fitting copy through an identity function before a later property write still plans, beside a default's open field too (#6463, #8305)", () => {
+test("a fitting copy through an identity function before a later property write still plans (#6463)", () => {
   const source =
     "function pass(w) {\n    return w\n}\nfunction put(x: object) {\n    let o = pass(x)\n    o.v = 1\n}\nput(raw)\nexit\n";
+  const files = [{ path: "main.tease", source }];
+  const { plan } = publishedRoute(files, ["raw"]);
+  assert.ok(plan !== null && plan !== "outside");
   const raw = { kind: "object" as const, properties: [{ name: "v", value: 2 }] };
-  for (const text of [source, openLoad + source]) {
-    const { plan } = publishedRoute([{ path: "main.tease", source: text }], ["raw"]);
-    assert.ok(plan !== null && plan !== "outside", text);
-    assert.equal(runGlobals(plan, { raw }).status, "halted", text);
-  }
-  const request = coreRequest([{ path: "main.tease", source }], ["raw"])!;
+  assert.equal(runGlobals(plan, { raw }).status, "halted");
+  const request = coreRequest(files, ["raw"])!;
   const { gates, sites } = coreScreenCensus(request);
   const listed = coreGates(request).gates;
   assert.ok(listed.every((gate) => gate.lift !== undefined));
@@ -137,15 +134,6 @@ test("a fitting copy through an identity function before a later property write 
     sites.map(({ refusal }) => refusal.site),
     listed.map(({ refusal }) => refusal.site),
   );
-});
-
-test("an outside value's part is checked also where a default's field is typed `null` (#8305)", () => {
-  const source = `${openLoad}let t = 0\nt += v[0].n otherwise 0\nlet o = { v: 0 }\nfunction put(x: object) {\n    o = x\n}\nput(raw)\nexit\n`;
-  const { plan } = publishedRoute([{ path: "main.tease", source }], ["raw"]);
-  assert.ok(plan !== null && plan !== "outside");
-  const raw = { kind: "object" as const, properties: [{ name: "v", value: "bad" }] };
-  const { start, end } = spanIn(source, "o = «x»");
-  assert.equal(runGlobals(plan, { raw }).failure, `TSR058@${start}:${end}`);
 });
 
 const fieldCopy =

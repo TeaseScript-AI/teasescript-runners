@@ -90,10 +90,13 @@ export interface StoredCalendarDuration extends DurationParts {
 
 export type AnyDuration = StoredDuration | StoredCalendarDuration;
 
-/** Whether a record is an exact duration with a finite `milliseconds` and no other key. */
-export function isStoredDurationRecord(value: Record<string, unknown>): boolean {
+/** Whether a record is an exact duration with a finite `milliseconds` and exactly these keys besides. */
+export function isStoredDurationRecord(
+  value: Record<string, unknown>,
+  otherKeys: readonly string[] = [],
+): boolean {
   return (
-    hasExactly(value, ["kind", "milliseconds"]) &&
+    hasExactly(value, ["kind", "milliseconds", ...otherKeys]) &&
     value.kind === "duration" &&
     typeof value.milliseconds === "number" &&
     Number.isFinite(value.milliseconds)
@@ -101,11 +104,15 @@ export function isStoredDurationRecord(value: Record<string, unknown>): boolean 
 }
 
 /**
- * Whether a record is a calendar duration with whole `months` and `days`, a finite `milliseconds`, and no other key.
+ * Whether a record is a calendar duration with whole `months` and `days`, a finite `milliseconds`, and exactly these
+ * keys besides.
  */
-export function isStoredCalendarDurationRecord(value: Record<string, unknown>): boolean {
+export function isStoredCalendarDurationRecord(
+  value: Record<string, unknown>,
+  otherKeys: readonly string[] = [],
+): boolean {
   return (
-    hasExactly(value, ["kind", "months", "days", "milliseconds"]) &&
+    hasExactly(value, ["kind", "months", "days", "milliseconds", ...otherKeys]) &&
     value.kind === "calendarDuration" &&
     Number.isSafeInteger(value.months) &&
     Number.isSafeInteger(value.days) &&

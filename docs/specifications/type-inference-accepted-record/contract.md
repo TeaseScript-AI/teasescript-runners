@@ -782,7 +782,9 @@ among them in one request, prove the branch runs: `p`'s kind passes `is T`, the 
 argument's source type, whatever literal, read, operator, comparison or relay gave it; a left-out one's default's,
 computed or not), a number literal by its value (`2.0` is whole, `0.5` not; a computed number has no such value, so it
 passes `is number` alone); a call whose fact for `p` is not known, or does not pass, gets no error (one from outside
-data may get the check below). A store in any other arm, or under any other test, keeps the base's answer.
+data may get the check below). Such stores are judged on the work the allowance leaves once every other store is:
+where it does not suffice, the others' errors and checks stand and these keep their answers. A store in any other arm,
+or under any other test, keeps the base's answer.
 Then each live call (its result node live: a call whose callee cannot return is not) outside a block, directly or
 through calls each made at such a top level of a function that pass the parameters on unchanged, binds each parameter's
 kind: an argument's source type (above), a list literal's from its elements' kinds where they agree (an integer beside
@@ -803,8 +805,8 @@ follows brings `p` a value the checker answers as outside data alone (some kind 
 other `null`; a copy of a host global so too) and `is T` lets through a type one of the place's families does not take;
 a value the checker knows, or has not worked out, or that a test narrows, and a chain not followed, keep its answer
 (#7414). Any other call, chain or form, the list part of #7352 among them (the lowering's chosen check takes a name
-stored into a name), gives no error and leaves the answer as it was (#7245). This judgement spends the analysis's work
-limit as every step does: past it the script is refused ([r4-459](stops-and-finishing.md#r4-459), #7643).
+stored into a name), and every store where this proof does not fit the work the allowance leaves, gives no error and
+leaves the answer as it was (#7245).
 
 **Reason.** V30 §11 and ADR 0021 rule 1.5: the requirement comes from the body, and each call types the parameter from
 its own argument; a parameter the body never stores into holds one of its calls' arguments or its default at every use,
@@ -1074,13 +1076,12 @@ root binding: admission there
 holds, without `null`, one or more kinds, all `object` (#1275's rule for stores); where it does not, the request takes
 the base dispatch, and the completion loses the roots' obligations. An internal step's name (`element`, `entry`,
 `index`, `iteration`) is a property already (`propertyStep`). The guard's work is
-counted apart, so a request it certifies no table for is the base dispatch's on its allowance; where a pass does not
-confirm the table, the base dispatch has its own allowance, the attempt counted apart (`ownershipAttempt`), and a work
-refusal under a table refuses the script (#7643). On the
+counted apart, so a request it certifies no table for is the base dispatch's on its allowance; a work refusal under a
+table gives the base dispatch its own allowance, the attempt counted apart (`ownershipAttempt`). On the
 candidate route a request whose table owns a read passes the base dispatch's eligibility screen first, and a refusal
-there stands; a request left to the base dispatch keeps it in its regional lift and proofs. With a table or without, no
-unit is charged once the route has settled its answer: the answers the compile asks later (each read's admitted kinds)
-are stored before, and the ledger is then sealed, so a later charge fails.
+there stands; a request left to the base dispatch keeps it in its regional lift and proofs. Under a table no unit is
+charged after the dispatch decision: the answers the compile asks later (each read's admitted kinds) are stored inside
+it, and the ledger is then sealed, so a later charge fails.
 
 **Reason.** The runtime reads an object's own field of any name as its property, so a field named `first` or `year`
 owes what one named `p` owes (V30 §§12, 13; ADR 0021 rules 1.3, 1.4, 5.4). F11's opaque selection gave it a member
@@ -1666,8 +1667,8 @@ object literal is: its receivers, use guard, kept bindings, frozen table and per
 under the table a read of the field is the form's own field, typed by its descriptor (V30 §20). Whether an ask is such
 a form is read on the source as its author wrote it, never on the analysis's view, where an identity call around the
 fields reads as its argument ([r4-452](#r4-452)): a form so wrapped keeps the base dispatch, table and refusal alike. A
-request that holds such a form and is left to the base dispatch (no table, or an unconfirmed one) is refused at the
-ask where an ownable read's receiver is not a collection literal; the base dispatch's
+request that holds such a form and is left to the base dispatch (no table, an unconfirmed one, a work refusal under
+one) is refused at the ask where an ownable read's receiver is not a collection literal; the base dispatch's
 eligibility screen asks no such question, so its own refusals still stand.
 
 **Reason.** The syntax screen refused such a form before (#5346). Lifting the screen alone left a read of the field to
@@ -2023,91 +2024,3 @@ fold of #1747 is built, it asks the place #7927 makes, not a second query beside
 **Reason.** Only the query's own tests asked it, and an expected later use does not justify code nobody runs.
 
 **Source.** Ruling 155117 on #8064, 2026-12-22; #8091, step 9.
-### r4-558
-
-**An operand the run checks itself, kept out by a possible `null` alone, gets the use's required check.**
-
-**Rule.** This extends [r4-444](#r4-444)'s decision, with all that bounds it, to an operand at a position the route
-plans past with TSV078. Where every other kind the operand may hold fits the position and its row does not admit it, the
-decision gives the compile error where a route brings the `null` without a check, and otherwise the warning that the
-value may be `null`, with a plan and the run's own check. The refusal goes only where that error, or an error the
-analysis has at the operand already, stands, or where the operand is planned past; a script stopped by a proved operator
-error shows that error alone, as at every use. An operand the rows admit already, or one the route already plans past,
-keeps its answer.
-
-Where the answer is the warning and the operand may also hold outside data of a type nothing shows, that data's one
-warning ([r4-551](admission.md#r4-551) rule 1) stands alone: the type test it asks for keeps the `null` out too. The
-error stays the `null`'s, as V30 §13 excepts a value of unknown type only where its own `default: null`, or an unknown
-value passed on as its default, brings the `null`.
-
-The answer is the warning also where the value that brings the `null` is one of a closed list, read there or past a
-copy, a property or a copied object: a selection or an element of a collection, an author function's result, an
-`otherwise`, what a collection's `get` or `remove…` gave, or a choice's value. The items of these no longer tell a
-`null` that a check or a store had already kept out, so the error would be wrong for a right script. A property of a
-copied object warns too where the same read of its source, at the copy, has no proved `null`: the copy is answered as
-its source. So a declared `T?` from outside that a branch or a loop stores into the source warns past the copy, where
-V30 §13 asks the error; that error returns with the walk (#7927). The list goes when #5041 and #6833 are repaired
-(#8356).
-
-**Reason.** V30 §13 gives one answer for a `null` at a use, and the run checks these operands as it checks a `repeat`'s
-count, so a script that replaces the `null` and then waits plays. Tied to the error that was made, no operand loses its
-refusal in silence: a selection has a note of its own at its place that nobody sees.
-
-**Source.** #8081 (the prototype review 159219, decision 159240, ruling 157978 on the block, the flag and the helper)
-and #8294 (rulings 161895, 161971 and 162811 on the closed list, 165545 on outside data), 2026-12-23.
-
-**Bounded by:** a conversion's value, a list operand, an operand that holds only `null` and one with another kind that
-does not fit keep their own rules or the refusal. The decision has the limits it has at every use: a list's element
-(#3269), a loop's variable and a use after an unrelated branch (#3855), and a call's argument whose `null` a loop or a
-label brings back, as [r4-451](#r4-451) counts the call itself (#3854), warn where V30 asks the error; a use after a
-store that replaces the `null` warns where V30 proves it (#6833).
-### r4-561
-
-**An empty part of a typed load's or parse's default takes any value where the place's own type there is one kind's.**
-
-**Rule.** Where the default of a `load` or `fromJson` gives no value at a part, as at an element of `[]`, `set[]` or
-`dict{}`, and the place the call lands in types that part, the call reads any value there and the store into the place
-checks it. This holds only where the place's type at that part, and at each level below it that it types, is written, or
-is of one kind (whole numbers and numbers are one, `null` aside) and carries no transfer mark ([r4-458](#r4-458)). Any
-other keeps the refusal, and so does a part the default gives as `null` or as a value of unknown type.
-
-**Reason.** V30 §13: `default: []` gives a list whose element type is not settled yet; §12: a value the compiler cannot
-know is checked where a place of known type takes it. So `let xs = load("k", default: [])` and then `xs.add(1)` plays,
-and a stored text stops at the `let`. A type joined from several stores or from all calls is wider than V30 §11 and §12
-give one store or call: a helper that loads a list, joins its parameter to it and saves it kept `[1, "a"]` without a
-word. A `decider` does not tell the two apart, since a joined place has one as well.
-
-**Source.** #6048: page 161141, prototype review 162538, decision 162558; #8384: review 163337, ruling 163425; 2026-12-23.
-
-**Bounded by.** Where the call is part of a list or set literal beside a part that types it, the check stands without its
-warning (#7852). The refused helper, and two functions or branches that bring different kinds, are #2768's; lists that
-functions join to `[]`, with no load, are #8276's.
-
-### r4-565
-
-**A field that some objects of a default give as `null` and others leave out is not known yet.**
-
-**Rule.**
-
-1. Such a field of a `load` or `fromJson` (`nullOrAbsent`) is an unknown value beside the default's own `null` (V30 §13
-   and §15). The load keeps whatever is stored there; each use is checked, and a place that types the field takes the
-   `null`.
-2. Where the route refuses a program that has such a field at a construct it does not cover, its answer is the one with
-   the field typed `null`, from a further analysis with an allowance of its own, the work before it recorded apart as
-   #6463's (`routeOutcome`); an analysis that runs out of work refuses the program (`TSC012`), as the answer with the
-   `null` would write it over a stored value (#7643). A stored value is then still
-   read as `null` there, and a `save` or a second `load` of the key is checked against that type, so a compile error
-   comes or goes with a line that may concern another key (#8488). A line that refuses a value not known yet causes it,
-   such as a sum, or a parameter or a result without a written type. #2768 ends it, and nothing else may use the
-   further analysis.
-3. A `load` or `fromJson` of unknown result type whose default's value comes from such a field is such a line, unless
-   it goes into a variable that takes any value: it would stop the script at a stored value of another type.
-4. A `fromJson`'s field below an element of a written collection is never typed `null` so: the program stays refused,
-   and no value the text holds is read as `null`. From a collection that may be empty, such as a dict filled key by
-   key, point 2 holds.
-
-**Reason.** Typed `null`, the field gave a stored score as `null`, and the next `save` wrote that over it. Whether a line
-refuses the open field is known only when the analysis ends, and no kind already carried on can be taken back.
-
-**Source.** #8305, decisions 164356 and 164521, rulings 166375 (the allowance) and 167230 (points 2 to 4) on #8434,
-2026-12-23; decision 169472 on #7643 (work that runs out), 2026-12-24.

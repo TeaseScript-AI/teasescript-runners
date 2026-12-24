@@ -343,8 +343,6 @@ export type DiagnosticRule =
     }
   /** C6: an element selection (`.first`, `.removeLast()`, `${...}`) of `collection`. */
   | { readonly rule: "selection"; readonly collection: string; readonly member: string }
-  /** An operand of the route's table that the run checks itself (`runCheckedPosition`), of the kinds it takes there. */
-  | { readonly rule: "run-checked"; readonly domain: readonly ItemTag[] }
   /**
    * ADR 0021 1.3, A8: a literal's elements, at `path` below them (key steps), of one type: the earliest element's; or a
    * run of joins' (`operator`, `+`, `+=` or `union()`), the earliest operand's elements (#1272).
@@ -511,9 +509,9 @@ export type StaticRule =
   | { readonly rule: "start-value"; readonly owner: StartValueOwner; readonly use: StartValueUse }
   /**
    * An argument of a built-in, `takePhoto`, `askImage` or an ask each of whose kinds fails at its position
-   * (`check-result/operand-errors.ts`, #3971), an operation on known durations the runtime refuses
-   * (`known-durations.ts`, #4914), a regex no search can use (`known-regexes.ts`, #8090) or a known value a handle's own
-   * property refuses (`handle-values.ts`): the code and sentence of its check.
+   * (`check-result/operand-errors.ts`, #3971), or an operation on known durations the runtime refuses
+   * (`check-result/known-durations.ts`, #4914): today's checker's code and sentence. Or a known value a handle's own
+   * property refuses (`check-result/handle-values.ts`), with its own check's.
    */
   | { readonly rule: "operand"; readonly code: CoreCode; readonly message: string }
   /**
@@ -682,7 +680,6 @@ export type CoreCode =
   | "TSV055"
   | "TSV059"
   | "TSV062"
-  | "TSV064"
   | "TSV067"
   | "TSV075"
   | "TST002"

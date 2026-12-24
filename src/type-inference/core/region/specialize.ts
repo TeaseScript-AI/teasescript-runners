@@ -66,8 +66,8 @@ export interface RegionalOutput {
 
 /**
  * The route's analysis of a regional request with its refusals listed, its every charge debited to the compile's
- * ledger; `null` where the region itself ends at a refusal the listing cannot pass: the function keeps the base's
- * answer. A stop the debit raises is thrown as the compile's own.
+ * ledger; `null` where the region itself ends (a refusal the listing cannot pass, its own allowance): the function keeps
+ * the base's answer. A stop the debit raises is thrown as the compile's own.
  */
 export type RunRegion = (request: RegionalRequest, debit: Debit) => RegionalOutput | null;
 

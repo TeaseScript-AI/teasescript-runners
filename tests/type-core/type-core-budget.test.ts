@@ -19,7 +19,7 @@ import {
   itemsSignature,
   mergeItems,
 } from "../../src/type-inference/core/items.js";
-import { compileProject, compileProjectWithBackend, compileSource } from "../../src/compiler.js";
+import { compileProjectWithBackend, compileSource } from "../../src/compiler.js";
 import { analyseCore } from "../../src/type-inference/core/answers.js";
 import { CORE_BACKEND } from "../../src/type-inference/core/backend.js";
 import { diagnosticSites } from "../../src/type-inference/core/check-result/diagnostic-sites.js";
@@ -439,91 +439,6 @@ test("at every limit below a compile's least, it is refused with one TSC012 alon
       );
     }
   }
-});
-
-/**
- * #7643: scripts whose route has a step after the analysis, or a further analysis, that a limit once left out in
- * silence or told as another refusal.
- */
-const PUT = "function put(x, y) {\n  let v = x\n  v = y\n  say v, instant\n}\n";
-const GUARDED = "function put(x, y) {\n  if y is integer { x = y }\n  say x, instant\n}\n";
-const ANNOUNCE =
-  "function announce(old, fresh) {\n  wait 1 ms\n  old = fresh\n  say old, instant\n}\n";
-const TAGGED: readonly [string, string] = [
-  'let wanted = 3\ngoto tagged "punishment" < wanted\n',
-  '---\ntags: punishment: 2\n---\nsay "b", instant\nexit\n',
-];
-const AT_A_LIMIT: readonly (readonly [string, string, string?])[] = [
-  ["the error of a call at a store", `${PUT}put(1, 2)\nput("p", "q")\nput(1, "q")\nexit\n`],
-  [
-    "a tested store's check, fed from outside",
-    `${GUARDED}function relay(y) {\n  put(1, y)\n  put("p", y)\n}\nrelay(hostValue)\nexit\n`,
-  ],
-  [
-    "a tested store's error beside a check from outside",
-    `${GUARDED}put("o", hostValue)\nput("p", 3)\nexit\n`,
-  ],
-  [
-    "the check of an outside object's parts",
-    "let o = {v: 0}\nfunction put(x: object) {\n  o = x\n}\nput(hostValue)\nsay o.v, instant\nexit\n",
-  ],
-  [
-    "a default's open field, which a poorer answer writes as null over the saved value",
-    'let board = load("league", default: [{id: 1, points: null}, {id: 2}])\nsave board as "league"\nexit\n',
-  ],
-  ["a tagged goto's known value, asked after the plan", ...TAGGED],
-  [
-    "a check chosen at the store",
-    `${ANNOUNCE}announce(0, hostValue)\nannounce("New", hostValue)\nexit\n`,
-  ],
-  [
-    "an error at an object's own field `first`, which the dispatch without its table only warns of",
-    'let a = {first: "x"}\nlet n: integer = a.first\nsay n, instant\nexit\n',
-  ],
-  [
-    "a constant's error beside a refusal",
-    'const o = { n: 1 }\no.n = 2\nspeaker vera { firstName: "Vera" }\nlet p = vera\np.firstName = "Ada"\nexit\n',
-  ],
-];
-
-test("at every limit a script gives one TSC012 and no plan, or the answer it gives with room, in every mode (#7643)", () => {
-  for (const [what, source, second] of AT_A_LIMIT)
-    for (const mode of MODES) {
-      const files = [
-        ...main(source),
-        ...(second === undefined ? [] : [{ path: "part.tease", source: second }]),
-      ];
-      const answer = (limit?: number): string => {
-        const { plan, diagnostics } = inMode(mode, () =>
-          compileProject(files, {
-            globals: ["hostValue"],
-            ...(limit === undefined ? {} : { typeAnalysisWorkLimit: limit }),
-          }),
-        );
-        return plan === null && diagnostics.length === 1 && diagnostics[0]!.code === "TSC012"
-          ? "TSC012"
-          : JSON.stringify([plan, diagnostics]);
-      };
-      const whole = answer();
-      assert.notEqual(whole, "TSC012", what);
-      let [low, high] = [1, WORK_FLOOR];
-      while (low < high) {
-        const middle = Math.floor((low + high) / 2);
-        if (answer(middle) === whole) high = middle;
-        else low = middle + 1;
-      }
-      // (the limits just below hold what the last step gives; the others every earlier step's)
-      const below = [
-        ...Array.from({ length: 8 }, (_, i) => low - 1 - i),
-        ...Array.from({ length: 40 }, (_, i) => Math.floor((low * i) / 40) + 1),
-      ];
-      for (const limit of below)
-        assert.equal(
-          answer(limit),
-          "TSC012",
-          `${what}: ${limit} of ${low} ${JSON.stringify(mode)}`,
-        );
-    }
 });
 
 test("the work limit is a positive whole number: anything else is refused before the compile (#2801)", () => {

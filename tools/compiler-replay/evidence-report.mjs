@@ -45,7 +45,7 @@
 // `coreOutcome(request, "past")` (`src/type-inference/core/backend.ts`), so they show that the analysis stands, and the
 // plan and diagnostics that route makes of it. It passes the syntax screen; in `outcomeOf`, the gates of a key's
 // declarations, reads of a written union, answers outside the slice, tests that never match, unproved stores of outside
-// data, copy cycles and literal cells, each a refusal or a warning; and `perCallStores`, the store checks and errors of
+// data, copy cycles and literal cells, each a refusal or a warning; and `perCallOutcome`, the store checks and errors of
 // single calls, so it can plan where a creator's compile gives an error. The check at publication (`coreCheckResult`)
 // does run and can refuse. The set compiles as a creator's compile does and shows all of these, over its own sources;
 // `tools/refusal-count.mjs` gives each package's real outcome.
