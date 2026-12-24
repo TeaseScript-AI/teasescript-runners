@@ -108,7 +108,7 @@ test("a '=' that is no name's keeps the error it had", () => {
     ['let song = playAudio async "a.mp3", b = 2', "TSP002 1:35", "is already complete before ','"],
     // No command, but a property named like one.
     ['let x = { playAudio: "a" }, volume = 5', "TSP002 1:27", "is already complete before ','"],
-    ['showButton "Go", colour = "red"', "TSP032 1:16", "only 'background:' and 'timeout:'"],
+    ['showButton "Go", colour = "red"', "TSP032 1:16", "only background: and timeout:"],
     ['let names = { "Ada", "Bo" }', "TSP004 1:15", "Expected an object property name."],
   ] as const) {
     const [first] = errors(`${source}\nexit`);

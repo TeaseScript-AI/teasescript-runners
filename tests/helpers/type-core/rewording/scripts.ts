@@ -105,6 +105,7 @@ const ROWS: readonly Row[] = [
   { source: "let a = \nexit\n" },
   { source: "for (let i = 0; i < 3; i++) {\n  say i\n}\nexit\n" },
   { source: "let a = 1\na++\nexit\n" },
+  { source: 'say f"Hi {name}"\nexit\n' },
   { source: "let a = 1 === 2\nexit\n" },
   { source: "let a = [1, 2\nexit\n" },
   { source: "wait 5\nexit\n" },
