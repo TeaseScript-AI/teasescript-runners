@@ -266,7 +266,7 @@ test("a global with default: starts with that value and assigns its value where 
       },
     ]),
     [
-      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Give 'attempts' a start value that suits every place that reads it before its new value comes. Do that with 'default:', as in 'global score = points, default: 0', or declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.",
+      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Give 'attempts' a start value that suits every place that reads it before its new value comes. Do that with 'default:', as in 'global score = points, default: 0', or declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. Null suits only where the type allows it and those places handle null.",
     ],
   );
   // A compact ask takes the prefill, so the start value would ask the player; grouping gives a default to the global.

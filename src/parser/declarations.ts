@@ -14,11 +14,6 @@ import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "../parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { parseGlobalSpeaker } from "./say.js";
-import {
-  declarationEqualMessage,
-  declarationStartMessage,
-  EQUAL_AFTER_COLON,
-} from "./statement-end.js";
 import { copySpan, spanFrom } from "./tokens.js";
 import { parseTypeAnnotation } from "./types.js";
 import { adviseDeclaredDuration } from "./units.js";
@@ -127,31 +122,17 @@ function parseDeclarationParts(
     parser.synchronizeStatement();
     return null;
   }
-  const severalWords = declarationStartMessage(parser.tokens, parser.current);
-  if (severalWords !== null) {
-    // Only before an `as` is the first word surely the name, which may be a protected one.
-    if (parser.peek(1).kind === TokenKind.KeywordAs) parser.declarationName("other");
-    else parser.advance();
-    parser.reportInsertion(parserDiagnosticCode.expectedEqual, severalWords);
-    parser.synchronizeStatement();
-    return null;
-  }
   const name = parser.declarationName("other");
   let typeAnnotation: TypeAnnotation | null = null;
   if (parser.match(TokenKind.Colon)) {
-    if (parser.check(TokenKind.Equal))
-      parser.reportToken(parserDiagnosticCode.invalidType, EQUAL_AFTER_COLON, parser.peek());
-    else typeAnnotation = parseTypeAnnotation(parser);
+    typeAnnotation = parseTypeAnnotation(parser);
     if (typeAnnotation === null) {
       parser.synchronizeStatement();
       return null;
     }
   }
   if (!parser.match(TokenKind.Equal)) {
-    parser.reportInsertion(
-      parserDiagnosticCode.expectedEqual,
-      declarationEqualMessage(parser.tokens, parser.current) ?? missingEqual,
-    );
+    parser.reportInsertion(parserDiagnosticCode.expectedEqual, missingEqual);
     parser.synchronizeStatement();
     return null;
   }
