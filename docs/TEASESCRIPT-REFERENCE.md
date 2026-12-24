@@ -390,7 +390,8 @@ function record(count: integer) { global attempts = count, default: 0 }
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared.
+  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
+  longer has that file; only a `goto` or `call` to it fails then.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
