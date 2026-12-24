@@ -21,8 +21,7 @@
 // `<prefix>-*` and its last change "replayed" `<batch>`; every other field stays. It waits for nothing: it prints the
 // `sx-job wait` to run in the background, bound by `--max 55m`, the queue's most for one wait, which a landing replay
 // can take whole (#7079); on NOT ENDED (exit 3) the same wait runs again in a new background command, since one
-// command's waits share those 55 minutes. Run it as a background command itself: with the packages it can take over ten
-// minutes, a foreground command's limit (#8680). `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
+// command's waits share those 55 minutes. `--dry`: submit's and evidence's `--dry`, nothing pushed or recorded.
 //
 // `landing-read`: refused (3) while a job of the last submission has not ended. Collects it, and each `--ledger` (a
 // change's own replay, collected again, or its saved `collect --json`) and `--packages-ledger` (`evidence-report`'s)
@@ -43,8 +42,7 @@
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
-// never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, it prints the `apart` command, which shows both trees' (#8680). Of several
+// never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
 // source `<name>@<n>` no ledger names is held, as a note, by one whose largest size under n of the same generator and
@@ -997,14 +995,6 @@ export function readOut({
   ];
   if (reruns.length > 0)
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
-  // (work and questions alone are no answer: `apart` leaves them out)
-  const answers = ({ what }) => what.some((each) => each !== "work" && each !== "questions");
-  if (unheld.some(answers) || beyond.length > 0)
-    lines.push(
-      "",
-      "What differs in each source, base beside head (a background command, which queues jobs and waits for them):",
-      `CASES_JSON=${replay.cases} node tools/compiler-replay.mjs apart ${replay.prefix} --owner ${owner}`,
-    );
 
   const out = Object.entries(batch.leftOut ?? {}).flatMap(([area, cases]) =>
     cases.map((left) => ({ area, ...left })),

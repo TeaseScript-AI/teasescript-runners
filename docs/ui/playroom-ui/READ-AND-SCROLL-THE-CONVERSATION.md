@@ -59,8 +59,7 @@ to what keyboard focus reaches, shows a frame or more after it, the transcript's
 up to six for a wheel turned towards where it can still go, by half a pixel or more or by any line or page (#7698), and
 while a finger, the thumb or a press on its track is held, until its release, cancel or the page is left: what arrived
 meanwhile shows then. While the thumb is held still, automatic scrolling waits until release; dragging can reveal new
-messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view for a user
-who navigates by keys; focus a form's field gives back to one who taps or clicks scrolls nothing (#8617).
+messages sooner. Return to latest hides meanwhile. Focus left out of view by that move comes back into view.
 Start, Continue, and the states Debug's rewind shows open at the end of their history, as does a session's first content
 when the script shows it only once the host answered, such as after a media request.
 

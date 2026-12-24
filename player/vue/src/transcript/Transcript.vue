@@ -28,7 +28,6 @@ import { recordSpeakerAvatarMessage, speakerAvatarPalette } from "./speakerAvata
 import { adjoins, isProse, shownEntryIndex, shownPosition } from "./transcriptPresentation";
 import { ConversationWindow } from "./conversationWindow";
 import { readerAfterMove, showsReturn, travelled, type Reader } from "./conversationFollow";
-import { playerPointerModality } from "@/shell/usePlayerKeyboardFocus";
 
 const props = defineProps<{
   entries: readonly PlayerTranscriptEntryPresentation[];
@@ -974,8 +973,7 @@ function onWheel({ deltaY, deltaMode }: WheelEvent) {
   if (travels && !deferring.value) endHold();
   hold(travels ? LATE_WHEEL_FRAMES : undefined);
 }
-// Keyboard focus moved into the conversation. For a player who taps or clicks it holds nothing: neither a press on an
-// answer's choice nor the focus a form's field gives back, which `:focus-visible` takes for a key's (#8617).
+// Keyboard focus moved into the conversation; a pointer's focus, as on an answer's choice, holds nothing.
 function onFocusIn(event: FocusEvent) {
   // Not the view or a message focus goes back to after an update, which keeps the view where it is.
   const target = event.target;
@@ -983,7 +981,7 @@ function onFocusIn(event: FocusEvent) {
     !(target instanceof Element) ||
     target === scrollElement.value ||
     target.matches(".transcript-entry") ||
-    playerPointerModality()
+    !target.matches(":focus-visible")
   )
     return;
   focusHeld = target;
